@@ -30,7 +30,7 @@
   function knowledgeLines(t) {
     const out = [];
     for (const [side, targets] of Object.entries(t.knowledgeAtEnd || {})) {
-      const n = targets && typeof targets === "object" ? Object.keys(targets).length : 0;
+      const n = targets && typeof targets === "object" ? Object.keys(targets).filter((k) => !k.startsWith("_")).length : 0;
       if (n) out.push(`${side}: learned about ${n} ${n === 1 ? "fighter" : "fighters"}`);
     }
     return out;

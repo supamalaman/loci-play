@@ -49,6 +49,7 @@
     guarded:       { name: "Guarded",       text: "Gives very little away.", open: true, deck: { allDifficulty: 1 } },
     stubborn:      { name: "Stubborn",      text: "Slow to change plans, even when they aren't working.", open: true, unlocks: [] },
     proud:         { name: "Proud",         text: "Can't let a challenge go unanswered.", difficulty: 1, unlocks: ["taunt"] },
+    summonerPride: { name: "Summoner's pride", text: "A summon cheapened is a summon refused. While the orgonite charm is worn, they will not call the palace.", difficulty: 2 },
     fearful:       { name: "Fearful",       text: "Afraid underneath; it only shows when things go very badly for them.", difficulty: 2, unlocks: ["frighten"] },
     impatient:     { name: "Impatient",     text: "Hates waiting; acts before thinking.", open: true, unlocks: ["makeItWait"] },
     loyal:         { name: "Loyal",         text: "Will put themselves between an ally and harm.", difficulty: 2, unlocks: ["threatenAlly"] },
@@ -393,7 +394,7 @@
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
       /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh"],
-    psychology: ["swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "fearful", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
+    psychology: ["swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
       "attentionToDetail", "culinaryTraining", "directorsVision", "knowsPeople", "methodActing", "focused", "scattered", "sampler", "adrenalineJunkie", "artist", "unendingChant", "shipsEngineer", "arcaneMastery",
@@ -431,6 +432,7 @@
   };
   const traitDynamics = {
     citesPrecedent:{counters:["imaginative"],synergies:["attentionToDetail","truthSeeker"]},
+    summonerPride: { counters: ["fearful"], synergies: ["proud"] },
     scout: { counters: ["rivalrous", "impatient"], synergies: ["curious", "collaborative", "truthSeeker", "hiker"] },
     discernment:{counters:["impatient","fool"],synergies:["curious","truthSeeker","genius"]},
     courageous: { counters: ["fearful", "skittish"], synergies: ["loyal", "proud", "honorable"] },
@@ -1032,10 +1034,10 @@
       { kind: "tell", text: "Tunes something small and fiddly before every big number.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "The instruments are wood and wire: break them and the band goes quiet.", difficulty: 1 },
       { kind: "realization", text: "Every recast repeats the last basic: read one bar and you have read the song.", difficulty: 2 } ] },
-    big_game_hunter: { traits: ["heavyBones", "scout", "playfulness"], obs: [   // merge spec H2 section 12 (2026-11-07): the tell is the single-minded watch (an Observe of her shows the Quarry and her count); the spec's weakness and realization name Charged, which lands in H3, so H1's two lines stay until then
+    big_game_hunter: { traits: ["heavyBones", "scout", "playfulness"], obs: [   // merge spec section 12 (2026-11-07): the tell is the single-minded watch (an Observe of her shows the Quarry and her count); H3d swaps in the weakness and realization that name the Charge (loop 1a1d2ab637c-7e15), the weakness with Planted Feet's exception (H3c)
       { kind: "tell", text: "Watches one of you and ignores the rest; hefts the greatsword before she commits.", difficulty: 1 },
-      { kind: "weakness", channel: "citrinitas", text: "One catalogue at a time: flood the field and her notes spread thin.", difficulty: 2 },   // H1 line kept: the spec section 12 weakness names Charged, which lands in H3 (H3 swaps it in)
-      { kind: "realization", text: "She hits hardest what she has studied, and hardest of all on something bigger than her: hide from her looks, and meet her first swing with a smaller fighter.", difficulty: 2 } ] },   // H1 line kept until H3 (Charged)
+      { kind: "weakness", channel: "nigredo", text: "Move her: a knockback or a drag shakes her Charge loose unless she has planted her feet, and only another catch wins it back.", difficulty: 2 },
+      { kind: "realization", text: "She hits hardest what she has studied. Hide from her, feed her a different quarry, and count her Charge.", difficulty: 2 } ] },
     burlesque_dancer: { traits: ["theLook", "playfulness"], chanceTraits: [["methodActing", 0.5]], obs: [
       { kind: "tell", text: "Holds still for one beat too long before the reveal.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "No audience, no leverage: smoke, walls, and averted eyes.", difficulty: 1 },

@@ -118,12 +118,66 @@
       }
       return out;
     }
+    // Growth Gap GG1: the smallest holding footprint around the caster. An exact port of the reference
+    // oracle (sims/pieces/card-frontier-proof.mjs) read over the charted ground of spec GROWTH_GAP.md section 1:
+    // Manhattan distance, 4-neighbourhood, core = radius-2 disc sorted by (y, x), smallest defect wins with
+    // lex-earliest witness on ties. Halo nodes are the in-bounds same-dream charted walkable tiles (water and
+    // unknown glyphs excluded); edges require equal base arena height. Units, barriers, overlays, objects and
+    // cards never enter the count. valid is false when the anchor itself is not charted ground.
+    function frontierOf(s, ax, ay) {
+      const key = (x, y) => x + "," + y, man = (x, y) => Math.abs(x - ax) + Math.abs(y - ay);
+      const baseH = (x, y) => (s.arena.height?.[y]?.[x] || 0);
+      const charted = (x, y) => {
+        if (man(x, y) > 3 || !H.inside(s, x, y) || !H.dreamSame(s, ax, ay, x, y)) return false;
+        if (typeof H.surfaceAt === "function" && H.C?.tiles && !H.C.tiles[H.surfaceAt(s, x, y)]) return false;   // unknown glyphs are blocked
+        if (H.waterAt(s, x, y)) return false;   // water glyphs are excluded even when wadable
+        const t = H.tileAt(s, x, y); if (!t || t.blocksMove) return false;
+        return true;
+      };
+      const tiles = [];
+      for (let y = ay - 3; y <= ay + 3; y++) for (let x = ax - 3; x <= ax + 3; x++) if (charted(x, y)) tiles.push([x, y]);
+      const halo = new Set(tiles.map((t) => key(t[0], t[1])));
+      const graph = new Map([...halo].map((id) => { const [x, y] = id.split(",").map(Number); return [id, [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([dx, dy]) => [x + dx, y + dy]).filter(([nx, ny]) => halo.has(key(nx, ny)) && baseH(nx, ny) === baseH(x, y)).map(([nx, ny]) => key(nx, ny))]; }));
+      const core = [...halo].filter((id) => { const [x, y] = id.split(",").map(Number); return man(x, y) <= 2; }).sort((p, q) => { const [ax2, ay2] = p.split(",").map(Number), [bx, by] = q.split(",").map(Number); return ay2 - by || ax2 - bx; });
+      const origin = key(ax, ay);
+      const seed = new Set([origin, ...(graph.get(origin) || []).filter((id) => graph.has(id))]);
+      const defect = (footprint) => { const outside = new Set(); for (const id of footprint) for (const edge of graph.get(id) || []) if (graph.has(edge) && !footprint.has(edge)) outside.add(edge); return outside.size; };
+      const minima = [null, null];
+      for (let mask = 0; mask < 2 ** core.length; mask++) {
+        const witness = core.filter((_, i) => (mask & (1 << i)) !== 0);
+        if (witness.length > seed.size + 1 || !witness.includes(origin)) continue;
+        const footprint = new Set(witness), reached = new Set([origin]);
+        for (const id of reached) for (const edge of graph.get(id) || []) if (footprint.has(edge)) reached.add(edge);
+        if (reached.size !== footprint.size) continue;
+        const n = defect(footprint);
+        for (const i of [0, 1]) {
+          if (i === 1 && [...seed].some((t) => !footprint.has(t))) continue;
+          const best = minima[i];
+          const lexEarlier = best && witness.some((tile, j) => witness.slice(0, j).every((prefix, k) => prefix === best.witness[k]) && core.indexOf(tile) < core.indexOf(best.witness[j]));
+          if (!best || n < best.n || (n === best.n && (witness.length < best.witness.length || (witness.length === best.witness.length && lexEarlier)))) minima[i] = { n, witness };
+        }
+      }
+      const valid = halo.has(origin);
+      const raw = valid ? [defect(new Set([origin])), defect(seed)] : [0, 0];
+      const capacity = valid ? minima.map((best) => best.n) : [0, 0];
+      const ready = valid && seed.size > 1 && capacity[0] > 0 && capacity[0] === capacity[1];
+      const rawReady = valid && seed.size > 1 && raw[0] > 0 && raw[0] === raw[1];
+      return { valid, raw, capacity, ready, rawReady, witness: minima.map((best) => best?.witness || null) };
+    }
+    const frontierPlateau = (s, ax, ay) => frontierOf(s, ax, ay);
     function conditionReason(s, a, card) {
       const c = card.condition, need = () => `Needs: ${lib().needs(card)}.`;
       if (c.id === "none") return null;
       if (c.id === "foeWithin") return foesOf(s, a).some((t) => dist(s, a.x, a.y, t.x, t.y) <= c.n && visibleFoe(s, a, t)) ? null : need();
       if (c.id === "foeLfBelow") return foesOf(s, a).some((t) => dist(s, a.x, a.y, t.x, t.y) <= (card.range || dat().rules.foeLfRange) && visibleFoe(s, a, t) && foeFrac(t) < c.n) ? null : need();
       if (c.id === "selfLfBelow") return a.maxLF > 0 && a.lf / a.maxLF < c.n ? null : need();
+      if (c.id === "frontierPlateau") {   // Growth Gap: spec text table (GROWTH_GAP.md): ready, rising, closed and uncharted each name their own reason
+        const f = frontierPlateau(s, a.x, a.y);
+        if (!f.valid) return "Needs charted dry ground.";
+        if (f.ready) return null;
+        if (f.capacity[0] === 0 && f.capacity[1] === 0) return "Closed pocket. Find ground with an exit.";
+        return `Capacity ${f.capacity[0]} → ${f.capacity[1]}. Find ground where it holds.`;
+      }
       if (c.id === "allyDown") return allyDown(s, a) ? null : need();
       if (c.id === "hurtSinceTurn") return hurtSinceTurn(s, a) ? null : need();
       if (c.id === "roundAtLeast") return s.round >= c.n ? null : need();
@@ -294,6 +348,7 @@
       const entry = by.deck[index]; if (!entry) return "That is not a card in your deck.";
       const card = L.byId(entry.id);
       if (!card || (card.status !== "live" && !entry.proto)) return "That card is no longer in the game.";
+      if (entry.id === "refuge" && !(s.refugeLab && a.id === "player" && a.controller !== "ai")) return "Refuge is a practice card: play it in the Two Exits lab.";
       if (!dat().rules.liveKinds.includes(card.kind)) return `${dat().kinds[card.kind].label} cards are not playable yet.`;
       if (entry.used) return `Played in round ${entry.usedRound}.`;
       if (by.turnStamp === a.ownerTurns) return "One card per turn: you already played one.";
@@ -335,7 +390,7 @@
     function options(s, id) {
       const L = lib(), by = book(s, id), a = s.actors?.[id];
       if (!by || !a || !live()) return [];
-      return by.deck.map((entry, index) => {
+      const rows = by.deck.map((entry, index) => {
         const card = L.byId(entry.id);
         if (!card) return { index, id: entry.id, name: entry.id, kind: null, kindLabel: "", text: "", cost: 0, state: "blocked", reason: "That card is no longer in the game.", needsTarget: false, targets: [] };
         const picks = card.target === "foe" || card.target === "tile" || card.target === "ally";   // C4: a zone's tile and an equip's unit are picked like a foe
@@ -344,6 +399,14 @@
         return { index, id: card.id, name: card.name, kind: card.kind, kindLabel: dat().kinds[card.kind].label, rarity: card.rarity, cost: card.cost, text: L.textOf(card), triggers: card.kind === "set" ? card.trigger : [],
           state: entry.used ? "used" : reason ? "blocked" : "ready", reason: reason || "", needsTarget: picks, targets };
       });
+      if (rows.some((r) => r.id === "refuge")) {   // Growth Gap: the proof-station row names the live pairs; GG2 explains them
+        const f = frontierPlateau(s, a.x, a.y);
+        const shown = !f.valid ? "Needs charted dry ground." : f.ready ? `Capacity ${f.capacity[0]} → ${f.capacity[1]}. Frontier holds.` : (f.capacity[0] === 0 && f.capacity[1] === 0) ? "Closed pocket. Find ground with an exit." : `Capacity ${f.capacity[0]} → ${f.capacity[1]}. Find ground where it holds.`;
+        const refugeRow = rows.find((r) => r.id === "refuge");
+        if (refugeRow && f.valid) refugeRow.text = shown;   // the ready/blocked row help names the state pair; the card face keeps the rule text
+        rows.push({ index: "proof", id: "refuge-proof", name: "Frontier proof", kind: "proof", kindLabel: "proof", rarity: "common", cost: 0, text: f.valid ? `Capacity ${f.capacity[0]} → ${f.capacity[1]} (raw ${f.raw[0]} → ${f.raw[1]})` : "Capacity — (raw —)", state: "blocked", reason: shown, needsTarget: false, targets: [] });
+      }
+      return rows;
     }
 
     // ── playing ──
@@ -455,7 +518,10 @@
       entry.used = true; entry.usedRound = s.round; by.turnStamp = a.ownerTurns; by.played += 1;
       // A skeptic in sight gathers evidence through the witness hook in log() (belief-conversion.js); the public line is generic.
       const cp = s.cardplay;
-      a = cardEvent(s, a, card, `${a.name} plays ${card.name}. ${L.textOf(card)}`);
+      if (card.id === "refuge") {   // Growth Gap: the owner-side proof annotation names the committed pair; foes read the same line without it
+        const f = frontierPlateau(s, a.x, a.y);
+        a = cardEvent(s, a, card, `${a.name} plays ${card.name}. ${L.textOf(card)} Capacity ${f.capacity[0]} → ${f.capacity[1]}. Frontier holds.`, `${a.name} plays ${card.name}. ${L.textOf(card)}`);
+      } else a = cardEvent(s, a, card, `${a.name} plays ${card.name}. ${L.textOf(card)}`);
       cp.depth += 1;
       try { resolve(s, a, card, target); } finally { cp.depth -= 1; }
       return null;
@@ -754,11 +820,14 @@
       for (const id of Object.keys(loadouts)) {
         const cfg = loadouts[id]?.cards, a = s.actors[id];
         if (!a || !cfg || !Array.isArray(cfg.deck) || !cfg.deck.length) continue;
+        const namedLab = !!s.refugeLab && a.id === "player" && a.controller !== "ai";   // Growth Gap: the staged Refuge prototype is playable only in the named practice route, by the named human player
+        const deck = cfg.deck.filter((cid) => cid !== "refuge" || namedLab);
+        if (!deck.length) continue;
         const playerSide = a.side === "player", lab = !!s.devPlayground && playerSide;   // §19: prototypes ride player decks; the lab deck skips ownership
         const base = cfg.cap ?? dat().rules.cap.ceiling, natural = L.limitsFor({ cap: base, traits: traitIds(a) });
         const lim = cfg.limitsApplied ? { cap: base, maxCards: Math.min(cfg.maxCards ?? natural.maxCards, natural.maxCards) } : natural;   // Card Battler (AD1a): once, after the ordinary cap; limitsApplied keeps the caller's cap and clamps the count to the helper (never the ordinary 12 default)
-        const v = L.validate(cfg.deck, { owned: lab ? null : (cfg.owned || null), cap: lim.cap, proto: playerSide, maxCards: lim.maxCards });
-        if (v.legal.length < cfg.deck.length) (dropped ||= []).push({ id, cut: cfg.deck.length - v.legal.length, why: v.errors.map((e) => e.text) });
+        const v = L.validate(deck, { owned: lab ? null : (cfg.owned || null), cap: lim.cap, proto: playerSide, maxCards: lim.maxCards });
+        if (v.legal.length < deck.length) (dropped ||= []).push({ id, cut: deck.length - v.legal.length, why: v.errors.map((e) => e.text) });
         if (v.legal.length) by[id] = freshBook(v.legal, lim.maxCards);
       }
       if (dat().rules.enemyDecks && !opts?.noEnemyDecks && !SECRET_ENCOUNTERS.includes(s.encounter)) {   // `opts.noEnemyDecks`: a staged scenario (tests/helpers/battle.mjs duel) keeps its enemies deck-free unless it asks for decks

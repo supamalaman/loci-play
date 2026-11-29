@@ -1203,6 +1203,14 @@
 .cc-rarity-gem.is-diamond { clip-path:polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .cc-rarity-gem.is-star { clip-path:polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 .cc-rarity-gem.is-hexagon { clip-path:polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); } .cc-deck-line.is-bad { color:#e9a46a; }
+/* C7c (R-20261123-46): a played card rises over the arena with its art, holds and fades; still (no movement) when animation is off or the OS asks for reduced motion. */
+.cc-cardplay { position:absolute; left:50%; top:50%; z-index:6; display:flex; flex-direction:column; align-items:center; gap:6px; transform:translate(-50%,-50%); pointer-events:none; animation:cc-cardplay-in 1.5s ease-out both; }
+.cc-cardplay img { display:block; height:min(62%, 260px); max-height:260px; width:auto; border-radius:8px; box-shadow:0 0 0 2px #e9c46a, 0 12px 32px #000a; }
+.cc-cardplay-plain { display:flex; align-items:center; justify-content:center; width:150px; height:210px; border:2px solid #e9c46a; border-radius:8px; background:linear-gradient(160deg,#171a2b,#0b0d14); color:#f3f3ff; font-weight:700; text-align:center; padding:8px; box-sizing:border-box; }
+.cc-cardplay-caption { padding:3px 10px; border-radius:6px; background:#0b0d14e6; color:#f3f3ff; font-size:max(var(--pn-text-floor), calc(13px * var(--pn-text-step))); white-space:nowrap; }
+.cc-cardplay.is-still { animation:none; }
+@keyframes cc-cardplay-in { 0% { opacity:0; transform:translate(-50%,-30%) scale(.8); } 20% { opacity:1; transform:translate(-50%,-50%) scale(1); } 80% { opacity:1; transform:translate(-50%,-50%) scale(1); } 100% { opacity:0; transform:translate(-50%,-56%) scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .cc-cardplay { animation:none; } }
 
 /* AP where you act: the command panel's AP readout, and a dimmed-but-openable opener */
 .cc-ap-head { margin-left: auto; font: 700 max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) ui-monospace, Menlo, monospace; color: #fff0b4; text-transform: none; letter-spacing: 0; white-space: nowrap; }

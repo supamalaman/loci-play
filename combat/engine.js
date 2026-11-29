@@ -386,7 +386,7 @@
         imitation: { carried: (opts.imitatedTraits || []).slice() },
         self: clone(opts.self || insightRules?.createSelf?.({ seed: opts.selfSeed ?? opts.seed ?? 0, catalogAdditions: mirrorRules?.data?.catalogAdditions || [] }) || { version: 1, traits: [] }),
         mirror: { resolvable: [], dreamsBefriended: [...new Set(opts.mirror?.dreamsBefriended || [])], resolvedThisBattle: [], channelsUsed: [], lfLostByRound2: 0, initialInventory: (opts.startingInventory || []).length },
-        wild: clone(opts.initialWild || []), wildWet: {}, wildTreated: [], wildBait: [], wildRecent: {}, wildSpawnCounts: {}, wildTelegraphs: [], dreamRecent: {},
+        wild: clone(opts.initialWild || []), wildWet: {}, wildTreated: [], wildBait: [], wildRecent: {}, wildSpawnCounts: {}, wildRemains: [], wildTelegraphs: [], dreamRecent: {},
         openingTempo: clone(opts.openingTempo || {}), openingTempoUsed: {},
         earthworksMoved: 0, gaiaWarned: false, gaiaAwakeningPending: false, gaiaInvoked: false,
         seq: 0, log: [], outcome: null, learning: [], stats: { edges: {}, abilityUses: {}, multiHits: 0 },
@@ -551,6 +551,7 @@
       // Beads carried in from the account (C18; Mala 2026-10-11: a bead is a consumable you can keep as long as you like).
       // The DEV playground (Mala, 2026-10-13) carries one of every orb whatever the account holds, and opens the Gold Form.
       if (opts.devPlayground) s.devPlayground = true;
+      if (opts.refugeLab) s.refugeLab = true;   // Growth Gap GG1: named practice route for the staged Refuge prototype (not the dev playground)
       if (opts.bossRush) s.bossRush = true;
       if (opts.houses !== false) H.spawnHouse(s);   // a contested house near the center, on a roll (engine/houses.js)
       for (const u of Object.values(s.actors)) if (u.boss === "gaia") { H.setGaiaForm(s, u, bossRules?.data?.bosses?.gaia?.startForm || "restored"); H.landState(s).gaia = u.id; }   // she starts as the Living Accord   // the boss rush (docs/boss-rush.md): read by the data center's turn-one roll
@@ -1071,11 +1072,11 @@
         units: Object.values(s.actors).map((a) => ({ id: a.id, side: a.side, x: a.x, y: a.y, lf: a.lf, maxLF: a.maxLF, defeated: a.defeated, status: clone(a.status), ...(a.communed ? { plant: true } : {}), ...(a.boss === "gaia" ? { gaia: true } : {}), ...(a.awakened ? { awakened: true, size: { w: a.size?.w || 1, h: a.size?.h || 1 } } : {}) })),
         dams: (s.terrainEffects||[]).filter(e=>e.kind==="checkDam"&&s.actors[e.owner]?.ownerTurns<e.expiresAt).map(e=>key(e.x,e.y)),
         gardens: (s.terrainEffects||[]).filter(e=>e.kind==="rainGarden"&&s.actors[e.owner]?.ownerTurns<e.expiresAt).flatMap(e=>e.tiles), drains: (s.terrainEffects||[]).filter(e=>(e.kind==="drainage"||e.kind==="loadPath")&&s.actors[e.owner]?.ownerTurns<e.expiresAt).flatMap(e=>(e.tiles||[]).map(([x,y])=>key(x,y))),   // drains share the line: engine.js stays under its 1500-line budget (engine-parts.test.mjs)
-        wild: clone(s.wild), wet: clone(s.wildWet), treated: s.wildTreated.slice(), bait: clone(s.wildBait), recent: clone(s.wildRecent), spawnCounts: clone(s.wildSpawnCounts),
+        wild: clone(s.wild), wet: clone(s.wildWet), treated: s.wildTreated.slice(), bait: clone(s.wildBait), recent: clone(s.wildRecent), spawnCounts: clone(s.wildSpawnCounts), remains: clone(s.wildRemains || []),
         gaiaInvoked: !!s.gaiaInvoked, gaiaAwakeningPending: !!s.gaiaAwakeningPending, gaiaProvokedBy: s.gaiaProvokedBy || null };
     }
     function saveWildWorld(s, w) {
-      s.arena = engineArena(w.arena); s.wild = clone(w.wild); s.wildWet = clone(w.wet); s.wildTreated = w.treated.slice(); s.wildBait = clone(w.bait); s.wildRecent = clone(w.recent); s.wildSpawnCounts = clone(w.spawnCounts || {});
+      s.arena = engineArena(w.arena); s.wild = clone(w.wild); s.wildWet = clone(w.wet); s.wildTreated = w.treated.slice(); s.wildBait = clone(w.bait); s.wildRecent = clone(w.recent); s.wildSpawnCounts = clone(w.spawnCounts || {}); s.wildRemains = clone(w.remains || []);   // W4: kill remains ride the snapshot both ways
       s.gaiaInvoked = !!w.gaiaInvoked; s.gaiaAwakeningPending = !!w.gaiaAwakeningPending;
       for (const u of w.units) { const a = s.actors[u.id]; if (a) { a.x = u.x; a.y = u.y; if (typeof u.status?.entangled === "number") a.status.entangled = { lostMove: u.status.entangled, expiresAt: a.ownerTurns + 1 }; refreshDrowning(s, a, "is swept into water"); } }
     }
@@ -1346,6 +1347,7 @@
       mindIntel: (s, viewerId) => (MindDuel ? MindDuel.intel(s, viewerId) : null),   // Mind duel: window data for the UI
       placeCivilian: (s, spec) => H.Civilian.present(s, spec),
       touristTestOptions: () => ({ encounter:"firstWall",title:"The Tourist · postcard test",seed:5,tourist:{at:[2,3]},startingActor:"player",arenaData:{name:"Camera Garden",map:Array(8).fill("............"),objects:[{id:"fern",kind:"plant",type:"Fern",form:"groundcover",material:"plant",x:5,y:1,hp:12,blocksMove:false}]},participants:[{id:"player",character:"warden",side:"player",at:[5,3]},{id:"student",character:"student",side:"enemy",at:[10,6]}] }),
+      refugeLabTestOptions: () => H.refugeLabTestOptions(),   // Growth Gap GG1 lab (queries.js)
       multitudes: (s, id) => H.Multitudes.view(s, s.actors[id]), multitudesTestOptions, embodiedConceptsTestOptions: () => ({ encounter: "firstWall", focusedDreamTest: true, title: "Embodied Concepts · test", seed: 53, startingActor: "player", initialSummons: [], rules: { embodiedConcepts: { ...C.rules.embodiedConcepts, enabled: true } }, arenaData: { name: "Embodiment test", map: Array(7).fill("..........."), objects: [] }, participants: [{ id: "player", character: "warden", side: "player", at: [3, 3] }, { id: "student", character: "student", side: "enemy", at: [8, 3] }] }),   // reachability: the opt-in rides opts.rules (folded here: engine.js stays under its cap)
       aiFailure, aiSnapshot, stallPreview, deathDoorOdds, proficientSummonerTestOptions: () => H.proficientSummonerTestOptions(), summonProfile, summonReadiness, dreamReadiness: (s, id, key, unlocked) => H.dreamReadiness(s, id, key, unlocked), summonQuestionHints: H.summonQuestionHints, emergentIdeas: (s, id) => EmergentIdeas?.active(s.actors[id]) || [], performerTestOptions, focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions, summonTrueFormTestOptions, archivistTestOptions, fullCourtPressOptions,
       markTrace: (s, id) => H.States.markTrace(s, id),

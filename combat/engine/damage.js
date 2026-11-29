@@ -470,6 +470,13 @@
       if (potency > 0) s.turnDamageCounts[countKey] = hitCount;
       const autoRules = C.rules.adaptationAutoAttune || { secondHitMultiplier: 0.75, laterHitMultiplier: 0.5, stackingFloor: 0.4 };
       const autoMultiplier = isTakeoffUnit(tgt) ? 1 : hasAdaptation && hitCount >= 3 ? autoRules.laterHitMultiplier : hasAdaptation && hitCount === 2 ? autoRules.secondHitMultiplier : 1;
+      // Room of Trials RT1b (R-20261127-19): divine adaptation. In the Divine Emissary chamber the boss hardens per
+      // damage channel for the whole Trial (not per turn): the same falloff numbers as the adaptation kit, its own
+      // store (s.divineAdapt, reset at Trial start), no permanent learn. Only the chamber Emissary reads it.
+      const divineStore = (s.divineAdapt && tgt.boss === "emissary") ? s.divineAdapt.counts : null;
+      const divineHit = divineStore ? (divineStore[damageType] || 0) + (potency > 0 ? 1 : 0) : 0;
+      if (divineStore && potency > 0) divineStore[damageType] = divineHit;
+      const divineMultiplier = isTakeoffUnit(tgt) ? 1 : divineHit >= 3 ? autoRules.laterHitMultiplier : divineHit === 2 ? autoRules.secondHitMultiplier : 1;
       let braceMultiplier = 1, physicallyBlocked = false;
       if ((inst?.directHit || sealedHit) && tgt.status.guard) notes.push(`Direct hit: ${tgt.name}'s guard cannot answer the unpredictable blow.`);
       if (inst?.bypassGuard && tgt.status.guard) notes.push(`Stored energy isn't the original hit: ${tgt.name}'s guard can't answer the release.`);
@@ -492,6 +499,7 @@
         }
       }
       if (autoMultiplier < 1) notes.push(`Adaptation auto-attunes to repeated ${C.damageTypes[damageType]?.name || damageType} hits this turn (hit ${hitCount}): ×${autoMultiplier}.`);
+    if (divineMultiplier < 1) { mult *= Math.max(autoRules.stackingFloor, divineMultiplier); notes.push(`The Divine Emissary adapts to repeated ${C.damageTypes[damageType]?.name || damageType} hits this Trial (hit ${divineHit}): ×${divineMultiplier}.`); }
       // Craftsmanship [opp-adaptation-reads-the-habit]: what is done the same way every time is the easiest thing to prepare
       // for. Against a target that has adapted to this channel, practice counts as bluntedCap stacks.
       { const K = C.concepts.craftsmanship?.craft, st = src?.practice && inst?.ability && src.practice.ability === inst.ability ? src.practice.stacks : 0;
@@ -553,6 +561,7 @@
       if (tgt.form?.golden) { const gm = bossRules?.data?.integratedSelf?.damageTakenMul ?? 0.75; mult *= gm; notes.push(`The Integrated Self takes ×${gm} damage.`); }
       let formFlat = 0;
       { const gd = potency > 0 ? ClassRuntime?.homology?.guard(s, src, tgt, inst) : 0; if (gd) { formFlat -= gd; notes.push(`Ancestral Guard: ${gd} off the damage to ${tgt.name} (a guarded technique).`); } }   // Homology H5: the first cast of a guarded technique, once
+      { const pf = potency > 0 ? (ClassRuntime?.pratfallFlat?.(s, src, tgt, inst, potency) || 0) : 0; if (pf) { formFlat += pf; notes.push(`Pratfall Timing: ${-pf} off the first 10+ technique this round.`); } }   // Clown SA4a
       if (bossRules?.formDamage && (tgt.form?.learned || src?.form?.learned)) { const fd = bossRules.formDamage(src, tgt, inst, damageType, potency); mult *= fd.mul; formFlat += fd.flat; notes.push(...fd.notes); }   // learned forms
       // Ceaseless Adaptation (the Cyborg form, docs/brain-chip.md): the count lives on the form, one number per damage
       // type, for as long as the form lasts. Never an immunity. Adaptation's own auto-attune takes its place if he has it.

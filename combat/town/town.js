@@ -103,7 +103,8 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   // Mount the town in `host`. opts: spriteUrl(key) → image URL; nav: [{ id, label }]; onOpen(id) when a door, an NPC's
-  // errand or a side-menu entry is chosen. Returns { destroy, state }.
+  // errand or a side-menu entry is chosen; onTalk(npc) when E is pressed beside an NPC (the Palace topic panel).
+  // When absent, or when onTalk returns false, the town's own lines talk runs. Returns { destroy, state }.
   // The Pond dive (dive/dive-ui.js; claude-sunken-ruins-spec 4.1, slice R1) walks its own layout here with four more
   // options, each absent for the town, which then draws and walks exactly as before: ground (surface -> two colours),
   // sight ({ radius, seen: [building ids always drawn], dark: colour past the lamp }: only tiles and buildings within
@@ -141,6 +142,8 @@
       }
       const near = nearby(S.pos, town); if (!near) return;
       if (near.kind === "door") return opts.onOpen?.(near.it.opens);
+      // A host screen can answer its own NPCs (the Palace topic panel). Returning false falls through to town talk.
+      if (near.kind === "npc" && opts.onTalk && opts.onTalk(near.it) !== false) return;
       S.talk = { npc: near.it, line: 0, offered: false };
       S.facing = { back: near.it.at[1] + near.it.at[0] < S.pos[0] + S.pos[1], left: near.it.at[0] - near.it.at[1] < S.pos[0] - S.pos[1] };
       showTalk();
@@ -176,8 +179,16 @@
       let dx = 0, dy = 0;
       for (const k of S.keys) { dx += KEYS[k][0]; dy += KEYS[k][1]; }
       dx = Math.sign(dx); dy = Math.sign(dy);
-      S.moving = !!(dx || dy) && !S.talk;
-      if (S.moving) { S.facing = facingFor(S.facing, dx, dy); S.pos = step(S.pos, dx, dy, dt, town); S.t += dt; opts.onMove?.(S.pos); }
+      S.moving = false;
+      if ((dx || dy) && !S.talk) {
+        S.facing = facingFor(S.facing, dx, dy);
+        const next = step(S.pos, dx, dy, dt, town);
+        const distance = Math.hypot(next[0] - S.pos[0], next[1] - S.pos[1]);
+        S.pos = next;
+        S.moving = distance > 0;
+        S.t += distance / SPEED;
+        opts.onMove?.(S.pos);
+      }
       const near = S.talk ? null : nearby(S.pos, town);
       if ((near && near.it) !== (S.near && S.near.it)) {
         S.near = near; prompt.hidden = !near;
@@ -222,7 +233,7 @@
     function drawFigure(f) {
       let key, flip = false;
       if (f.warden) { const [cycle, n] = frameFor(S.facing, S.moving, S.t, !!S.talk); key = `town/warden-${cycle}-${n}`; flip = S.facing.left; }
-      else key = f.sprite;
+      else { key = f.sprite; flip = !!f.faceLeft; }   // Mind Palace MP1: a greeted resident turns toward the player (palace-ui sets faceLeft on openTalk)
       const im = img(key); if (!im.complete || !im.naturalWidth) return;
       const h = HEIGHT[f.warden ? "town/warden" : f.sprite] || 96, k = h / im.naturalHeight, w = im.naturalWidth * k;
       const [sx, sy] = project(f.at[0], f.at[1]);

@@ -937,6 +937,30 @@
       H.concentrationCheck?.(s, a, before - a.lf);   // the sting tests focus like any blow (docs/concentration.md)
       if (p.turnsLeft <= 0) a.status.poison = null;
     }
+    function coilTick(s, a) {   // S3 Crushing Coil: a foe held in standing water takes 4 at their turn start; silent on dry land
+      if (!a || a.defeated || !grappled(s, a)) return;
+      const hold = s.actors[a.status.grappled.owner];
+      if (!hold || hold.defeated || hold.id === a.id || hold.side === a.side) return;
+      const hp = hold.embodied && !hold.defeated ? hold.embodied : hold;
+      if (!(hp.primary === "swale" && hp.secondary === "leverage")) return;   // the Tidewrestler pair holds the coil
+      if (!H.waterAt(s, a.x, a.y)) return;
+      (s.wildWet ||= {})[a.x + "," + a.y] = true;   // their tile stays wet
+      const before = a.lf; a.lf = Math.max(1, a.lf - 4);   // pressure, not the kill (the merge and Maelstrom finish); mirrors poison's floor
+      if (before === a.lf) return;   // floored at 1 LF: nothing happened, so say nothing
+      log(s, { kind: "effect", actor: hold.id, target: a.id, tiles: [[a.x, a.y]], text: `the coil tightens: ${a.name} loses ${before - a.lf} LF.`,
+        why: ["Crushing Coil: a foe held in standing water takes 4 at their turn start; their tile stays wet."] });
+      H.concentrationCheck?.(s, a, before - a.lf);
+    }
+    function dragStruggle(s, a, t, timing) {   // S4 Drag to the Deep: resolve one held struggle at advantage in water
+      const st = t.status?.submission; if (!st || t.defeated) return false;
+      const R = subR(s); if (!R) return false;
+      st.rounds += 1;
+      const push = timing ? 2 : 1;
+      st.meter += push; st.ties = 0;   // advantage means the round is the holder's: no dice, no ties
+      log(s, { kind: "grapple", actor: a.id, target: t.id, text: `Drag to the Deep resolves the struggle at advantage: meter ${st.meter > 0 ? "+" : ""}${st.meter}${timing ? " — the pool keeps perfect time" : ""}.`, why: [`Drag to the Deep: the held struggle resolves at advantage in water${timing ? "; blend pair swaps in the Timing combo" : ""}.`] });
+      if (st.meter >= R.meter) submitFoe(s, a, t, `${a.name} drags ${t.name} down: the pool decides.`);
+      return true;
+    }
     // a.vessel: the Animal Tamer marked believes he cannot die, and a man who cannot die does not run (Muse's TAMER_KIT.md,
     // proposed and taken 2026-10-15 for Mala to confirm). The mark is cleared when the vessel falls (damage.js).
     const neverFlees = (a) => (a?.traits || []).some((t) => insightRules?.data?.traits?.[typeof t === "string" ? t : t?.id]?.neverFlees);
@@ -1483,7 +1507,7 @@
       }
       return out;
     }
-    return { friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, entangle,
+    return { friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

@@ -547,6 +547,10 @@
       witnessed_opening: { trait:"playfulness", trigger:"accepted non-none designated response to this owner's announced Feint", effect:{palmAp:25,palmPf:3}, bound:"once per owner turn; token expires at owner turn end; pair required", counter:"Answer none, approach so the thread stays slack, or deny sight." },
       loose_wrist: { trait:"looseWrist", trigger:"paid single-target nigredo line with positive pull", effect:{rangeAdd:1}, bound:"once; independent hard caps remain; no pair required", counter:"Stay outside the extra tile or deny sight." },
     }, "magenta-trickster"),
+    clown: B(["foldAway","pie","slapstickTrip","propComedy","kitchenSink"], {primaryBasic:"foldAway", primaryRefined:"pie", secondaryBasic:"slapstickTrip", secondaryRefined:"propComedy"}, {
+      slapstick: { trigger:"this Clown is Pushed or knocked Prone", effect:{moveAdd:2, inspiration:1, nextTurnOnly:true}, bound:"+2 move on the next turn only; +1 Inspiration once per gag", counter:"Do not shove or trip it; wait out the next turn." },
+      pratfall_timing: { trigger:"the first technique each round that would deal 10+ to this Clown", effect:{flat:-2, minPotency:10}, bound:"first 10+ technique of the round; ordinary Strike is excluded", counter:"Lead with Strike, or spend a second 10+ after the pratfall is spent." },
+    }, "clown"),
   };
   return { builds };
 });

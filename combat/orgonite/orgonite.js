@@ -57,7 +57,7 @@
   }
   function charmChoice(traits) {
     const ids = (traits || []).map((t) => (typeof t === "string" ? t : t?.id)).filter(Boolean);
-    if (ids.includes("fullBeliever")) return "refuse";
+    if (ids.includes("summonerPride")) return "refuse";
     if (ids.includes("fearful") || ids.includes("nonBeliever")) return "prefer";
     return "neutral";
   }

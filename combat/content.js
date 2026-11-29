@@ -409,6 +409,7 @@
         // Archivist is empathic but holds neither technique, so nothing changes for her.
         empathic: { pioneerPatch: { bonus: 6, when: [["hurtAllyBy", 2], "noOwnPatch"] }, nurseLog: { bonus: 7, when: [["hurtAllyBy", 2], "noOwnPatch"] } },
         attentionToDetail: {statute:{bonus:7,when:["auditNoStatute",["foeNear",4]]},verify:{bonus:8,when:["auditRumour"]}},
+        playfulness: { foldAway: { bonus: 6, when: [["foeNear", 4]] }, slapstickTrip: { bonus: 8, when: [["foeNear", 1]] }, pie: { bonus: 6, when: [["foeNear", 4]] }, kitchenSink: { bonus: 10, when: [["foeNear", 4]] } },
         // Liturgist (hot-build cuts F3, the Chitinous Archbishop): post the law first, then mark who stands in it.
         liturgist: { statute: { bonus: 8, when: ["auditNoStatute"] },
           markTheVessel: { bonus: 6, when: ["statuteFoe"] } },
@@ -2667,6 +2668,7 @@
     for (const id of ["chargeWave", "hurlFeast", "vowOpenHand", "vowNeverQuench", "vowSharedBowl"]) { const home = concepts.bird_mountain; if (home && abilities[id] && !home.abilities.includes(id)) home.abilities.push(id); }
     Object.assign(abilities, ClassRuntime.auditor.abilities);
     Object.assign(abilities, ClassRuntime.magenta.abilities);
+    Object.assign(abilities, ClassRuntime.clown.abilities);
     if(!concepts.laws_of_gods_of_men.abilities.includes("objection"))concepts.laws_of_gods_of_men.abilities.push("objection");
     abilities.survey.freeFirst="turn"; abilities.survey.freeFirstTraits=["attentionToDetail"];
     for (const [cls, [p, sec]] of Object.entries(ClassRuntime.CLASS_PAIRS)) {
@@ -2683,6 +2685,8 @@
         { id: "treasure_hunter-path", label: "Discovery + Alternate Pathway", primary: "discovery", secondary: "pathway", reserve: ["extraction"], lens: {} }] });
     if (characters.auditor_goblin) Object.assign(characters.auditor_goblin,{traits:["twentyTwentyVision","attentionToDetail","citesPrecedent"],wheelhouse:"indexing",wheelhouseEnabled:true,reserve:["indexing"],conceptPool:["laws_of_gods_of_men","discovery","indexing"],configs:[{id:"auditor-main",label:"Law + Discovery",primary:"laws_of_gods_of_men",secondary:"discovery",reserve:["indexing"],lens:{}},{id:"auditor-ledger",label:"Law + Indexing",primary:"laws_of_gods_of_men",secondary:"indexing",reserve:["discovery"],lens:{}}]});
     if (characters.magenta_trickster) Object.assign(characters.magenta_trickster,{traits:["competitive","playfulness","looseWrist"],wheelhouse:"sightline",wheelhouseEnabled:true,reserve:["sightline"],conceptPool:["deception","elasticity","sightline"],configs:[{id:"magenta-main",label:"Deception + Elasticity",primary:"deception",secondary:"elasticity",reserve:["sightline"],lens:{}}]});
+    if (characters.clown) Object.assign(characters.clown,{traits:["fool","playfulness"],wheelhouse:"deception",wheelhouseEnabled:true,reserve:["deception"],conceptPool:["folding","collage","deception"],configs:[{id:"clown-main",label:"Folding + Collage",primary:"folding",secondary:"collage",reserve:["deception"],lens:{}},{id:"clown-box",label:"Folding + Deception",primary:"folding",secondary:"deception",reserve:["collage"],lens:{}}]});
+    if (abilities.foldAway) Object.assign(abilities.foldAway, { freeFirst: "turn", freeFirstFor: ["clown"], reactive: true, reveal: `${abilities.foldAway.reveal} The Clown's first Fold Away on its own turn each round is free; answers pay full.` });
     if (characters.hanuman) Object.assign(characters.hanuman, { traits: ["loyal", "courageous", "playfulness", "rivalrous"], startStates: ["hanumanBase", "hanumanForgotten"],
       learned: ["formBase", "formMonkey", "formGiant", "vanish"], allyFavors: ["jambavan"] });
     if (characters.jambavan) characters.jambavan.traits = ["contemplative", "traditionalist", "honorable"];

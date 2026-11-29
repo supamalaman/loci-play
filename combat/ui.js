@@ -143,6 +143,7 @@
     { id: "ccWildsClash", label: "Wilds Clash", title: "Themed battle: wilds crew against wilds crew", options: () => E.themedBattleOptions("wilds", "ranger", "animalTamer", "mutant_boar", "boarman", "Wilds Clash · themed battle") },
     { id: "ccMelee", label: "Sub-faction Melee", title: "Four crews, last standing wins: street vs stage vs lab vs wilds", options: () => E.meleeTestOptions() },
     { id: "ccSageDemo", label: "Sage demonstration", title: "Teach mode: the Sage declares turn 0 and demonstrates vow-bound play", teachOnly: true, options: () => SG.demoOptions() },
+    { id: "ccRefugeLab", label: "Two Exits", title: "Growth Gap teaching lab: hold the open plaza, walk the corridor bay, play Refuge from the row", options: () => E.refugeLabTestOptions() },
   ];
   const MENU_DRAWERS = [
     { id: "drawer:move", label: "Move ▸", title: "Move", has: (id) => ["move", "jump", "climb", "disengage", "breakGrapple"].includes(id) || id === "scramble" || id.startsWith("press:") },
@@ -1394,6 +1395,7 @@
       if (id === "codex") return showCodex();
       if (id === "courthouse") return showCourthouse();   // Investigate I5b: the Courthouse door (claude-investigate-spec 12.1)
       if (id === "dive") return showDive("town");   // Sunken ruins R1: the Pond dive (claude-sunken-ruins-spec 4.1)
+      if (id === "palace") return showPalace("town");   // Mind Palace MP1: visit the summons where they live
       U.menuView = "classic";
       U.setupPanels = { deck: U.setupPanels.deck, scenarios: id === "scenarios", character: id === "character", index: id === "index", threat: id === "threat" };
       U.focusPanel = ["scenarios", "character", "index", "threat"].includes(id) ? id : null;   // a town door opens its own room (Mala, 2026-10-27: "all three of these open the same window")
@@ -1501,6 +1503,12 @@
     // The Museum (M2; specs/MUSEUM.md T8): twelve plinths, Place / Take back. C10: the panel lives in town/museum-ui.js.
     // The Pond dive (sunken ruins R1, claude-sunken-ruins-spec 4.1; dive/dive-ui.js). The walker is the town's, so the
     // overlay keeps the town's frame and the town's key rule (U.mode "town": the battle keys and Enter-to-start stay out).
+    function showPalace(from = "town") {
+      const ov = $("ccOverlay"), UI = root.ConceptCombatPalaceUI; U.mode = "town"; stopAi(); ov.hidden = false;
+      if (!UI || !TOWN) { U.mode = "setup"; ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>Mind Palace</h2><p>The Palace doors are shut today.</p><button type="button" id="ccPalaceBack">← Back to town</button></div>`; $("ccPalaceBack").onclick = () => showSetup(); return; }
+      ov.classList.add("cc-town-host");
+      UI.mount(ov, { account: () => U.account, Town: TOWN, back: () => { U.mode = "setup"; ov.classList.remove("cc-town-host"); if (from === "town") return showTown(); if (from === "sheet") return showSheet(U.sheetReturnMode || "setup"); return showSetup(); } });
+    }   // Mind Palace MP1: walk the hall, talk to the residents, leave by the gate (codex-mind-palace-visit-spec)
     function showDive(from = "town") {
       const ov = $("ccOverlay"), UI = root.ConceptCombatDiveUI; U.mode = "town"; stopAi(); ov.hidden = false;
       if (!UI || !TOWN) { U.mode = "setup"; ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>The Pond</h2><p>The water is too dark to dive today.</p><button type="button" id="ccDiveBack">← Back to town</button></div>`; $("ccDiveBack").onclick = () => showSetup(); return; }
@@ -1807,6 +1815,7 @@
         <label>Main Character <select id="ccMainCharacter">${Object.entries(C.characters).filter(([id,ch])=>id==="warden"||(!ch.randomEventOnly&&ch.configs)).map(([id,ch])=>`<option value="${id}" ${id===mainClass()?"selected":""}>${esc(ch.name)}</option>`).join("")}</select></label>
         <label>Load saved character <select id="ccSavedCharacter"><option value="">Choose a saved build…</option>${U.savedCharacters.map((ch,i)=>`<option value="${i}">${esc(ch.name)}</option>`).join("")}</select></label>
         <p><button type="button" id="ccHomeSheet">Character sheet</button> <span class="cc-muted">who you are: Fame, perks, body, victories</span></p>
+        <p><button type="button" id="ccMindPalace">Enter Mind Palace</button> <span class="cc-muted">visit your summons where they live</span></p>
         <section class="cc-loadout-card" aria-label="Character loadout and lenses">
           ${packageControls(mainClass())}
           <div class="cc-loadout-pair">
@@ -1842,6 +1851,7 @@
       ov.querySelectorAll("[data-challenge]").forEach((b) => { b.onclick = () => { U.setupFoe = b.dataset.challenge; U.setupAlly = npcRoster.find(n => n.id !== U.setupFoe)?.id; U.bringAlly = false; const ally = ov.querySelector("#ccWithAlly"); if (ally) ally.checked = false; const sel = $("ccEncounter"); if (sel) { sel.value = "rosterScrimmage"; sel.onchange?.({ target: sel }); } startSafely({ encounter: "rosterScrimmage", opener: "player" }); }; });
       ov.querySelector(".cc-item-pack").ontoggle=ev=>{U.setupPanels.pack=ev.currentTarget.open;};
       $("ccHomeSheet").onclick = () => showSheet(U.townOn && U.menuView === "town" ? "town" : "setup");
+      $("ccMindPalace").onclick = () => showPalace(U.townOn && U.menuView === "town" ? "town" : "setup");
       $("ccMainCharacter").onchange=ev=>selectMain(ev.target.value);
       $("ccSavedCharacter").onchange=ev=>{const saved=U.savedCharacters[Number(ev.target.value)];if(ev.target.value===""||!saved||!C.characters[saved.classId])return;U.character={...saved,lens:{...saved.lens}};U.setupLenses=U.character.lens;if(saved.sprite)U.spritePackages[saved.classId]=saved.sprite;store.set("loci:combat:sprite-packages",U.spritePackages);store.set(CHAR_KEY,U.character);showSetup();};
       $("ccSaveBuild").onclick=()=>{const name=$("ccCharacterName").value.trim()||`${C.characters[mainClass()].name} build`;const saved={...U.character,classId:mainClass(),name,lens:{...U.setupLenses},sprite:chosenSprite(mainClass())};const i=U.savedCharacters.findIndex(c=>c.name===name);if(i<0)U.savedCharacters.push(saved);else U.savedCharacters[i]=saved;store.set("loci:combat:saved-characters",U.savedCharacters);showSetup();flashTip("Character saved.");};
@@ -2409,12 +2419,13 @@
       const rb = FM?.respectBlock ? FM.respectBlock(U.account) : null;   // Respect (FAME.md 12.6, slice R-a): beside Fame, being feared beside being liked
       const respectHtml = rb ? `<section class="cc-gaia-regard cc-sheet-social" id="ccSheetRespect"><h3>Respect</h3><p>${esc(rb.line)}</p><p class="cc-muted">Every new boss you beat raises it; a rematch does not.</p></section>` : "";
       ov.innerHTML = `<div class="cc-card cc-sheet" role="dialog" aria-label="Character sheet"><header><div><!-- slot: a keeper's face goes here (S6 names who speaks; none until then) --><h2>Character sheet</h2><p class="cc-muted">${esc(main.name)} · Level ${U.account.level} · ${U.account.xp} XP · ${U.account.wins}/${U.account.battles} wins · ${U.account.unlocked.length} summons unlocked${titles.length ? ` · ${titles.map(esc).join(", ")}` : ""}${fb ? ` · <span id="ccSheetChip">Fame ${fb.level} · ${esc(fb.tier)}</span>` : ""}</p></div>
-          <button type="button" id="ccSheetBack">Back</button><button type="button" id="ccSheetLedger">Ledger House</button></header>
+          <button type="button" id="ccSheetBack">Back</button><button type="button" id="ccSheetLedger">Ledger House</button><button type="button" id="ccSheetPalace">Mind Palace</button></header>
         ${fameHtml}${respectHtml}${gaiaBlock()}<div id="ccSheetBodyWrap">${imitationBlock()}${bodyBlock()}</div><div id="ccSheetGrowth">${perksBlock()}${victoriesBlock()}${stakesBlock()}</div>${wearingCard()}</div>`;
       const toAccount = () => { U.sheetReturnMode = null; U.mode = returnMode; showAccount(); };   // the Ledger sees the mode the sheet was opened from, never "sheet": its Close then returns there instead of stranding the player on the sheet
       $("ccSheetBack").onclick = () => { U.sheetReturnMode = null; if (returnMode === "town") return showTown(); if (returnMode === "account") return toAccount(); if (returnMode === "setup") return showSetup(); ov.hidden = true; U.mode = returnMode; render(); };
       $("ccSheetLedger").onclick = toAccount;
-      const trialDoor = { account: () => U.account, begin: (id) => startSafely({ randomEncounter: true, opener: "player", tandemTrial: id }), back: () => showSheet(returnMode) };
+      $("ccSheetPalace").onclick = () => showPalace("sheet");
+      const trialDoor = { account: () => U.account, begin: (id) => startSafely({ randomEncounter: true, opener: "player", tandemTrial: id }), beginEmissary: () => startSafely({ randomEncounter: true, opener: "player", emissaryTrial: true }), back: () => showSheet(returnMode) };
       root.ConceptCombatTandemWing?.attach(ov, trialDoor);
       const trialReturnMode = returnMode === "account" ? U.accountReturnMode : returnMode;
       if (["setup", "town", "over"].includes(trialReturnMode)) root.ConceptCombatRoomOfTrials?.attach(ov, trialDoor);
@@ -2990,13 +3001,14 @@
       }) : undefined;
       const presetParticipants = encounter === "warfare" ? C.encounters.warfare.actors : escape ? C.encounters.escapeShip.actors : sealed ? sealed.participants : rush ? BR.battleOptions(U.rush).participants : participants;
       const scnCtx = () => ({ wins: U.account.wins || 0, recent: SCN ? SCN.recentTags(U.account.history) : [], lastArena: (U.account.history || []).slice(-1)[0]?.arena || null, board: acceptedPosting(), forceChain: !!o?.workTheJob, G, V, Climate, rules: C.rules, characters: C.characters, mainCharacter: mainClass(), RandomEvents: root.ConceptCombatRandomEvents, eventParticipantsFor: E.eventParticipantsFor, W, Pickups: root.ConceptCombatPickups, encounters: C.encounters, warfareEventOptions: E.warfareEventOptions, foughtBeside: U.account.foughtBeside || [] });
-      const chosen = o && o.randomEncounter ? (SCN ? SCN.choose(seed, scnCtx()) : { kind: THB?.roll(seed) ? "theme" : "plain", id: THB?.roll(seed) || null }) : null;   // one draw per battle: theme (one in five, unchanged), scenario, or plain
+      const chosen = o && o.randomEncounter ? (SCN ? SCN.choose(seed, scnCtx()) : { kind: THB?.roll(seed) ? "theme" : "plain", id: THB?.roll(seed) || null }) : null;   // one draw per battle: theme (one in three, R-20261126-05), scenario, or plain
       const themeRoll = chosen?.kind === "theme" ? chosen.id : null;   // themed battles: the roll keeps the hero side, terrain and weather
       U.theme = null; U.themeMidShown = false; U.dispatchPlayed = false;
       const rolled = () => { const b = E.randomEncounterOptions(seed, playerLoadout, terrainChoice, { foughtBeside: U.account.foughtBeside || [], everything: !!o.everything, mainCharacter:mainClass() }); return SCN ? SCN.prepare(b, seed, scnCtx()) : b; };   // prepare: the map used last battle is skipped once
-      U.setupOpts = o && o.randomEncounter ? (o.tandemTrial ? SM.Trial.options(o.tandemTrial, seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : themeRoll ? THB.apply(rolled(), themeRoll, seed) : chosen?.kind === "scenario" ? SCN.apply(rolled(), chosen.id, seed, { ...scnCtx(), tier: chosen.tier }) : rolled())
+      U.setupOpts = o && o.randomEncounter ? (o.tandemTrial ? SM.Trial.options(o.tandemTrial, seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : o.emissaryTrial ? root.ConceptCombatRoomOfTrials.emissaryBattleOptions(seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : themeRoll ? THB.apply(rolled(), themeRoll, seed) : chosen?.kind === "scenario" ? SCN.apply(rolled(), chosen.id, seed, { ...scnCtx(), tier: chosen.tier }) : rolled())
         : { encounter, startingActor: opener, seed, randomizeNPCs: rosterMode || encounter === "warfare", participants: presetParticipants || undefined, loadouts: { player: playerLoadout }, ...(warfareWild ? { initialWild: warfareWild } : {}), ...(resolvedArena ? { arenaData: resolvedArena } : {}) };
       if (o && o.tandemTrial && !U.setupOpts) throw new Error("The Trial could not be set up on this seed. Try again.");   // Tandem T2c: Trial.options found no seed the scenario takes (startSafely restores the account)
+      if (o && o.emissaryTrial && !U.setupOpts) throw new Error("The chamber could not be set up on this seed. Try again.");   // RT1b: emissaryBattleOptions found no seed the scenario takes (same restore)
       if (encounter === "warfare" && !(o && o.randomEncounter)) Object.assign(U.setupOpts, E.warfareEventOptions(seed, { foughtBeside: U.account.foughtBeside || [], mainCharacter: mainClass() }));   // scaled-up events, aggressive reinforcements
       U.setupOpts.mode = (o && o.randomEncounter && U.setupOpts.mode) || gameMode;
       U.theme = U.setupOpts.theme || null;   // themed battle: Arantxa narrates its open, mid-fight and result beats
@@ -3327,6 +3339,7 @@
       }   // kept: refused, but the state changed (contempt of court)
       U.s = r.state; U.mode = modeAfterEngineAction(U.s); U.actions.push(a); if (TP && U.tapeRec) TP.noteAction(U.tapeRec, fxBefore, a);   // Fight Tapes: the committed action and its round
       if (a.type === "riteComplete" && U.s.actors[a.actor]?.riteAugment?.ultMul > 1 && Ceremony) { const r = Ceremony.rite("tea", {}); if (Tracks) for (const c of r.cues) Tracks.cue(c.slot, c.opts || {}); flashTip(r.beats.join(" ")); }   // Tea T1: the seal beats twice and thumps (respec's eat pattern)
+      try { root.ConceptCombatCardPlayFx?.play(document, document.querySelector(".cc-arena"), root.ConceptCombatCardPlayFx.cuesFor(E, U.s, U.s.log.slice(logFrom), controlledId(U.s), CardsUI), { motion: U.fullAnimation && !params.fast }); } catch (error) { console.warn("Card play animation failed", error); }   // Battle Cards C7c (R-20261123-46): a played card shows its art over the arena, to the viewers the awareness rule allows; a throw here must never stop act() after the state moved
       announceSystemNote(a);   // Observe teaches O3: the first successful observe of a kind notes the system, once per account
       if (U.s.outcome && U.account?.stakeEscrow && !U.account.stakeEscrow.outcome) { U.account = { ...U.account, stakeEscrow: { ...U.account.stakeEscrow, outcome: U.s.outcome.winner || "none" } }; saveAccount(); }   // decided: record it before anything below can throw
       drainStakes();   // W5.3: settled wagers return to the purse after every act
@@ -5857,6 +5870,7 @@
         if (it.id === "climb") { U.mode = "climb"; U.cursor = E.climbOptions(s, controlledId(s))[0].to; return render(); }
         if (it.id === "disengage") return act({ type: "disengage", actor: "player" });
         if (it.id === "card:show") return act({ type: "showHand", actor: "player" });   // Battle Cards (C1): Show your hand
+        if (it.id === "card:proof") return render();   // Growth Gap: the proof-station row is info only (numbers live in the row; GG2 explains them)
         if (it.id?.startsWith("card:")) {   // a card: a target card enters target mode on the ringed tiles; a self card plays at once
           const row = E.cards.options(s, controlledId(s))[it.card];
           if (!row?.needsTarget) return act({ type: "playCard", actor: "player", card: it.card, target: null });

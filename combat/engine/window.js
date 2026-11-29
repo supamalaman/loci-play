@@ -84,7 +84,7 @@
       const coverOnly = !targeted && !inst.announced;   // W1c: in a reactive window a non-target answers only by covering (announced keeps wall answers for off-tile defenders)
       for (const x of H.availableAbilities(s, d.id, { answers: true })) {
         const m = x.m, def = H.ab(x.id);
-        if (coverOnly && x.id !== "fixedGaze" && x.id !== "purpleLitany" && x.id !== "guestPortion" && x.id !== "objection") continue;
+        if (coverOnly && x.id !== "fixedGaze" && x.id !== "purpleLitany" && x.id !== "guestPortion" && x.id !== "objection" && x.id !== "foldAway") continue;
         if (def?.answer) { if (answerReady(s, d, x, atk, def, inst)) out.push({ kind: "technique", ability: x.id, target: [atk.x, atk.y], apCost: answerAp(s, m, d, inst), pf: H.inspiredPay(s, d, m) ? 0 : m.cost, name: m.name, answer: true, ...(H.inspiredPay(s, d, m) ? { inspired: true } : {}) }); continue; }
         if (!def?.reactive || d.pf < m.cost || !canPayAp(s, d, answerAp(s, m, d, inst))) continue;
         if ((m.oncePerTurn && (d.onceTurns || {})[x.id] === d.ownerTurns) || (m.oncePerBattle && (d.onceBattle || {})[x.id])) continue;   // a spent once-a-turn or once-a-battle art (a worn soul's lent Rebound, R-20261124-06) is not offered
@@ -100,6 +100,15 @@
         const opt = (at) => ({ kind: "technique", ability: x.id, target: at, apCost: answerAp(s, m, d, inst), pf: m.cost, name: m.name });
         if (x.id === "objection") { const offer=ClassRuntime.auditor.option(s,d,inst,shown,H); if(offer)out.push({...opt(offer.target),...offer}); continue; }
         if (x.id === "plateChoir") { const offer = ClassRuntime?.law?.choirOption(s, d, inst, H); if (offer) out.push({ ...opt(offer.target), ...offer }); continue; }   // Chitinous Archbishop (F3): law/law.js
+        if (x.id === "foldAway") {   // Clown SA4a: Fold Away answers a ranged 2+ hit on an ally within 4
+          if (!atk || inst.ability === "strike" || inst.delivery === "contact" || dist(s, atk.x, atk.y, d.x, d.y) < (RD(s)?.minRange ?? 2)) continue;
+          for (const u of opponentsOn(s, atk, inst.tiles, false)) {
+            if (u.side !== d.side || u.defeated || u.id === d.id || u.status?.foldedAway) continue;
+            if (dist(s, d.x, d.y, u.x, u.y) > 4) continue;
+            out.push({ ...opt([u.x, u.y]), foldFor: u.id });
+          }
+          continue;
+        }
         if (x.id === "guestPortion") {   // SH2: every attacked ally within 4 of her seated guest, nearest guest takes it
           for (const u of opponentsOn(s, atk, inst.tiles, false)) {
             if (u.side !== d.side || u.defeated || dist(s, atk.x, atk.y, u.x, u.y) < (RD(s)?.minRange ?? 2)) continue;
@@ -143,6 +152,10 @@
       const targets = opponentsOn(s, a, inst.tiles, false);
       const cover = [];   // W1c: Fixed Gaze covers an ally of a target (reactiveOptions offers it; only it)
       for (const t of targets) for (const g of Object.values(s.actors)) if (g.side === t.side && g.id !== t.id && !g.defeated && !g.notArrived && !targets.some((u) => u.id === g.id) && !cover.some((u) => u.id === g.id) && dist(s, g.x, g.y, t.x, t.y) <= 2) cover.push(g);
+      for (const t of targets) for (const o of Object.values(s.actors)) {   // Clown SA4a: a Clown within 4 of an attacked ally may Fold them away from a ranged 2+ shot
+        if (o.side !== t.side || o.id === t.id || o.defeated || o.notArrived || targets.some((u) => u.id === o.id) || cover.some((u) => u.id === o.id)) continue;
+        if ((o.character === "clown" || (o.primary === "folding" && o.secondary === "collage")) && dist(s, o.x, o.y, t.x, t.y) <= 4) cover.push(o);
+      }
       for (const t of targets) for (const o of Object.values(s.actors)) {   // Guest's Portion (SH2): a shaman whose seated guest stands near an attacked ally may answer for them
         if (o.side !== t.side || o.id === t.id || o.defeated || o.notArrived || targets.some((u) => u.id === o.id) || cover.some((u) => u.id === o.id)) continue;
         if (Object.values(s.actors).some((g) => !g.defeated && g.companion?.guest && g.companion.owner === o.id && dist(s, g.x, g.y, t.x, t.y) <= 4)) cover.push(o);

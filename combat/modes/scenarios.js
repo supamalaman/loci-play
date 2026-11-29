@@ -4,7 +4,7 @@
 // once per battle; the answer is one of three kinds, and the battle is built from it:
 //
 //   theme     one roll in five, exactly as before (modes/themed-battles.js; the roll is that module's own `roll`)
-//   scenario  half of the other 80%: a premise plus an objective from modes/scenarios-data.js   (40% of all battles)
+//   scenario  half of the other two-thirds: a premise plus an objective from modes/scenarios-data.js   (a third of all battles)
 //   plain     the rest: the random encounter as it always was
 //
 //   choose(seed, ctx)                → { kind: "theme"|"scenario"|"plain", id, tier? }   (ctx: wins, recent, lastArena)
@@ -23,7 +23,7 @@
   else root.ConceptCombatScenarios = factory(root.ConceptCombatScenariosData, root.ConceptCombatThemedBattles || null);
 })(typeof self !== "undefined" ? self : this, function (DATA, THB) {
   const SCENARIOS = DATA.SCENARIOS;
-  const SHARE = 0.5;                       // of the non-theme rolls (PROVISIONAL, D1: 40% of all battles are scenarios)
+  const SHARE = 0.5;                       // of the non-theme rolls (a third of all battles are scenarios: (1 - 1/3) * 1/2)
   const TIER_WINS = [3, 8];                // wins for tier 2 and tier 3 (PROVISIONAL, D4)
   // Cooldown (PROVISIONAL): a scenario seen in the last `blocked` battles weighs 0, in battles up to `eased` back weighs 0.4. `blocked` is 4 at
   // most and is scaled to the pool, min(4, pool - 1) (AP-01, Mala approved 40%): with two scenarios it is 1, so the pool never empties and the
@@ -361,7 +361,7 @@
     const sideOf = (character) => (groups ? groups.find((g) => g.ids.includes(character)).crew : "enemy");
     const ids = warfare ? [] : groups ? groups.flatMap((g) => g.ids) : fixed ? fixed.slice() : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((p) => p.character) : unbound ? [] : pickFoes(S, base, seed, tier, ctx).ids;
     let n = warfare ? (base.participants || []).filter((p) => p.side === "enemy").length : ids.length, maxLF = LF_BY_COUNT[n];
-    const foes = warfare ? [] : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((f) => ({ ...f, maxLF, ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) })) : ids.map((character, i) => ({ id: `random-foe-${i + 1}`, character, side: sideOf(character), at: null, maxLF, ...(S.foes?.traits?.[character] ? { traits: S.foes.traits[character].slice() } : {}), ...(S.foes?.boss?.[character] ? { boss: S.foes.boss[character] } : {}), ...(S.foes?.look?.[character]?.name ? { name: S.foes.look[character].name } : {}), ...(S.foes?.look?.[character]?.sprite ? { sprite: S.foes.look[character].sprite } : {}), ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) }));   // foes.traits: a scenario grants a class a trait (Spilled Pot); foes.aggressive: Hostage Hall
+    const foes = warfare ? [] : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((f) => ({ ...f, maxLF, ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) })) : ids.map((character, i) => ({ id: `random-foe-${i + 1}`, character, side: sideOf(character), at: null, maxLF: S.foes?.lf?.[character] ?? maxLF, ...(S.foes?.traits?.[character] ? { traits: S.foes.traits[character].slice() } : {}), ...(S.foes?.boss?.[character] ? { boss: S.foes.boss[character] } : {}), ...(S.foes?.look?.[character]?.name ? { name: S.foes.look[character].name } : {}), ...(S.foes?.look?.[character]?.sprite ? { sprite: S.foes.look[character].sprite } : {}), ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) }));   // foes.traits: a scenario grants a class a trait (Spilled Pot); foes.aggressive: Hostage Hall; foes.lf: a drawn class's own maximum LF in place of the shared LF_BY_COUNT share (Big Game, R-20261123-43)
     const others = warfare ? base.participants : (base.participants || []).filter((p) => !/^random-foe-/.test(p.id));
     let out = warfare ? { ...base } : { ...base, participants: [others[0], ...foes, ...others.slice(1)] };   // the player first, the foes, then the ally and event arrivals (the engine's order)
     if (S.quiet && !warfare) out = { ...out, participants: (out.participants || []).filter((p) => !p.eventActor && p.id !== "random-ally-1"), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => e.type === "weather"), scenario: { ...(out.scenario || {}), ally: null } };   // teaching: a quiet duel — no ally, no event arrivals; weather stands

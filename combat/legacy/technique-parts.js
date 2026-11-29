@@ -873,6 +873,17 @@
         "lingering"
       ]
     },
+    "crushingCoil": {
+      "riders": [
+        "class:hold",
+        "lingering"
+      ]
+    },
+    "dragToTheDeep": {
+      "riders": [
+        "class:hold"
+      ]
+    },
     "elsewhereOnCue": {
       "riders": [
         "class:departureFor"
@@ -2312,6 +2323,11 @@
         "pull"
       ]
     },
+    "maelstromHold": {
+      "riders": [
+        "class:hold"
+      ]
+    },
     "smallDoses": {
       "riders": [
         "class:antifragileDose"
@@ -3251,6 +3267,12 @@
     palmTheThread: {riders:["class:magenta","thread-attach"],requires:{pairs:[["deception","elasticity"]]}},
     snapTheThread: {riders:["class:magenta","thread-snap","consume-once"],requires:{pairs:[["deception","elasticity"]]}},
     theLastCardReturns: {riders:["class:magenta","announced","consume-once"],mechanics:["thread-return"],requires:{pairs:[["deception","elasticity"]]}},   // 3-rider display cap; `mechanics` keeps thread-return (stage 1.3.577)
+    foldAway: {riders:["class:clown","pocket"],requires:{pairs:[["folding","collage"]]}},
+    pie: {riders:["class:clown","damage","stun"],requires:{pairs:[["folding","collage"]]}},
+    slapstickTrip: {riders:["class:clown","knockback"],requires:{pairs:[["folding","collage"]]}},
+    propComedy: {riders:["class:clown","line","damage"],requires:{pairs:[["folding","collage"]]}},
+    kitchenSink: {riders:["class:clown","announced","spread:radius"],requires:{pairs:[["folding","collage"]]}},
+    jackInTheBox: {riders:["class:clown","announced","spread:radius"],requires:{pairs:[["folding","deception"]]}},
     // Prophecy S2 (R-20261124-20): Augury's seals. A prophecy's readings race; the payoff is whichever manifests (prophecy/prophecy.js).
     castTheLots: {riders:["signal","prophecy","root"], mechanics:["prophecy","root","bankedTempo"]},
     doubleMeaning: {riders:["line","damage","prophecy"], mechanics:["prophecy","damage","stagger"]}

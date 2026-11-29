@@ -1,6 +1,6 @@
 "use strict";
 // Themed battles in Randomize (Mala, 2026-10-18: "sometimes there are battles like Knights of the Round Table where you
-// fight a group of knights who have relevant cutscenes"; one roll in five). A themed roll keeps everything the random
+// fight a group of knights who have relevant cutscenes"; one roll in three, R-20261126-05). A themed roll keeps everything the random
 // encounter rolled for the player's side (hero, allies, terrain, weather, phase of day) and replaces the opponents with
 // a themed lineup. Arantxa narrates the theme at the open, once mid-fight, and at the result (dialogue/narrator.js).
 // Classes can repeat (two Knights is fine); a lineup entry's `name` tells same-class fighters apart.
@@ -13,7 +13,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory(require("../terrain/terrain-data.js"));
   else root.ConceptCombatThemedBattles = factory(root.ConceptCombatTerrain);
 })(typeof self !== "undefined" ? self : this, function (TD) {
-  const CHANCE = 0.2;
+  const CHANCE = 1 / 3;   // rotation thirds (Mala, 2026-11-26): one roll in three is themed (was one in five)
   const KEEP_EVENTS = new Set(["weather", "ally"]);   // events that do not bring in other opponents
   const F = (character, name, side) => ({ character, ...(name ? { name } : {}), ...(side ? { side } : {}) });
 

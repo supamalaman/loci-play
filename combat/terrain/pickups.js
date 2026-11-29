@@ -24,6 +24,7 @@
     upsCell:     { name: "UPS cell",           biomes: {}, near: ["dataCenter"], text: "A power cell ripped from a data center." },
     dataCore:    { name: "Data core",          biomes: {}, near: ["dataCenter"], text: "Server intel pried from a data center." },
     fish:        { name: "Raw salema",         biomes: {}, near: ["w", "~"], text: "A salema porgy, fresh from the water. Eat it for vivid dreams." },
+    feather:     { name: "Feathers",            biomes: {}, near: [], text: "Flight feathers where a bird fell. Crafting material." },   // W4: ducks, chicken and moa kills can drop it (R-20261127-15)
   };
   // Food the account catalog already defines (account/items-data.js consumables). `weight` is its share of the one edible pair a
   // biome gets; the item's own effect (heal, ultCharge) is what useItem applies, so nothing is repeated here.

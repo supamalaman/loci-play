@@ -81,6 +81,10 @@
     const faithfulResponses = (s, a, opts) => (hasTrait(a, "faithful") && a.status?.oath && !a.status.oath.broken ? opts.filter((o) => !(o.to && faithfulRetreat(s, a, o.to))) : opts);
     function shownTrait(s, a, act, workflow) {
       const ids = (a.traits || []).map(t => typeof t === "string" ? t : t?.id).filter(Boolean), has = (id) => ids.includes(id);
+      if (act.type === "summon" && (a.passives?.summonPhiAdd || 0) > 0 && OG()?.charmChoice?.(a.traits) === "prefer") {
+        if (has("fearful")) return { trait: "fearful", goal: "summon" };
+        if (has("nonBeliever")) return { trait: "nonBeliever", goal: "summon" };
+      }
       if (act.type === "stall" && has("gambler") && a.lf / a.maxLF <= (summonRules?.data?.rules?.deathDoor?.gambler?.bankBelowLf ?? 0.35)) return { trait: "gambler", goal: "prepare" };
       if (act.type === "insight" && act.action === "report" && has("scout")) return { trait: "scout", goal: "support" };
       if ((act.type === "scramble" || act.type === "playDead") && has("survivalInstincts")) return { trait: "survivalInstincts", goal: "survive" };
@@ -1159,17 +1163,19 @@
       const communeFirst = out.some((c) => (c.type === "commune" && communeFirstFor(s, a, c.object)) || (c.type === "communeStructure" && awakenFirstFor(s, a, c.object)));
       if (summonQuestions && summonRules && summonRules.callsPalace(a) && !communeFirst && !a.communed && !a.dream && !a.aggressive && (id === "player" || callNeed(s, a, out))) {   // K1: only a familiar caller (O1), an ally only from need (O6); commune bodies, dreams and aggressive units still don't consider it
         const unlocked = summonRules.familiarSet(a, s.unlockedSummons || []);   // K1 O2: the caller's own set
+        let prideRefused = false;
         for (const key of unlocked) {
           if (!summonReadiness || !summonReadiness(s, id, key, unlocked).ok) continue;
           const q = summonQuestions.pickQuestion(key, `${s.seed}:${s.round}:${id}:${key}`, { hintCount: summonQuestionHints ? summonQuestionHints(s, id, key) : 0 });
           if (!q) continue;
           const act = { type: "summon", actor: id, summon: key, unlocked: unlocked.slice(), questionId: q.id, answer: q.answer };
-          if ((a.passives?.summonPhiAdd || 0) > 0 && OG()?.charmChoice?.(a.traits) === "refuse") continue;
+          if ((a.passives?.summonPhiAdd || 0) > 0 && OG()?.charmChoice?.(a.traits) === "refuse") { prideRefused = true; continue; }
           const occupied = new Set(Object.values(s.actors).filter((u) => !u.defeated).map((u) => `${u.x},${u.y}`));
           const at = summonRules.placeSummon(s.arena, [a.x, a.y], occupied);
           if (at && OG()?.inField(s.arena.objects, at[0], at[1])) continue;
           if (apply(s, act, { preview: true }).ok) out.push(act);
         }
+        if (prideRefused && withObservation && !s.preview) log(s, { kind: "traitShown", actor: a.id, trait: "summonerPride", tiles: [[a.x, a.y]], text: `${a.name}'s pride will not pay the charm's tax.` });
       }
       if (summonRules && dreamReadiness && summonRules.callsPalace(a) && !communeFirst && !a.communed && !a.dream && !a.aggressive && (id === "player" || callNeed(s, a, out))) {   // D2: unlocked dreams are considered beside palace familiars (no question; same exclusions)
         const unlocked = summonRules.familiarSet(a, s.unlockedSummons || []);   // K1 O2: dreams reach only the player character

@@ -1200,6 +1200,8 @@
         if (inst.knockback && !t.defeated && !s.outcome) knock(s, a, t, inst.knockback, inst, "push");
         if (inst.pull && !t.defeated && !s.outcome) knock(s, a, t, inst.pull, inst, "pull");
         if (ab(inst.ability)?.startsSubmission && !t.defeated && !s.outcome) startClinchHold(s, a, t, inst);   // via the card, not the manifest (manifest is an allowlist; engine.js is capped)
+        if (ab(inst.ability)?.maelstromHold && !t.defeated && !s.outcome) maelstromDrown(s, a, t, inst);
+        if (ab(inst.ability)?.dragToTheDeep && !t.defeated && !s.outcome) dragResolve(s, a, t, inst);   // S4: same card-flag pattern, no manifest change   // S3: same card-flag pattern, no manifest change
         { const fr = ab(inst.ability)?.formRider; if (fr && bossRules?.formRider && !s.outcome) { const fc = H.formCtx(s, a, t); fc.leapt = !!inst.formLeapt; bossRules.formRider(a, t, fr, fc); inst.formLeapt = fc.leapt; } }   // learned forms
       }
       { const fr = ab(inst.ability)?.formRider; if (fr && bossRules?.formCastRider && !s.outcome) bossRules.formCastRider(a, fr, H.formCtx(s, a), inst.tiles || []); }
@@ -1440,6 +1442,24 @@
       t.tempo = Math.max(0, (t.tempo || 0) - G.apCut);
       log(s, { kind: "grapple", actor: a.id, target: t.id, held: true, tiles: [[t.x, t.y]], text: `${a.name}'s ${inst.name || "clinch"} takes hold of ${t.name}: no movement or dodging until the end of round ${s.round + G.rounds}, and the submission struggle begins.` });
     }
+    function maelstromDrown(s, a, t, inst) {   // S3: the whole pool closes on foes the caster holds in water
+      if (t.side === a.side || t.defeated) return;
+      const g = t.status?.grappled;
+      if (!g || g.owner !== a.id || !H.grappled(s, t)) return;   // only a live hold the caster owns
+      if (!H.waterAt(s, t.x, t.y)) return;   // dry held foes ride it out
+      H.submitFoe(s, a, t, "The whole pool closes: a held foe in the water taps out.");
+    }
+    function dragResolve(s, a, t, inst) {   // S4 Drag to the Deep: announced merge on a held foe; advantage in water, Timing combo on the blend pair
+      const hp = a.embodied && !a.defeated ? a.embodied : a;
+      const timing = hp.primary === "swale" && hp.secondary === "timing";   // the blend pair always carries Timing
+      a.dragTimingCombo = !!timing;   // the flag round-trips on every cast, even dry or hold-less ones
+      if (t.side === a.side || t.defeated) { log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${a.name} holds the Drag: no friendly struggles, no dead ones.` }); return; }
+      const g = t.status?.grappled;
+      if (!g || g.owner !== a.id || !H.grappled(s, t)) { log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${a.name}'s Drag finds no hold: the pool closes on nothing.` }); return; }
+      if (!H.waterAt(s, t.x, t.y)) { log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name} is out of the water: the merge lands plain, no struggle runs.` }); return; }
+      if (!t.status?.submission) { log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name} is held but the struggle was never pressed: nothing to resolve.` }); return; }
+      H.dragStruggle(s, a, t, timing);
+    }
     function knock(s, a, t, n, inst, direction = "push") {
       const current = direction === "current";
       if (!current) n = H.fruitPushBonus?.(s, a, t, n, direction) ?? n;   // Sinkerfruit (respec S2b1): Mainspring
@@ -1454,7 +1474,7 @@
         const shifted = t.x !== x || t.y !== y;
         t.x = x; t.y = y;
         if (shifted) H.breakHoldsApart?.(s, t);   // forced apart, the hold breaks at once (Mala, 2026-10-26)
-        if (shifted && !current) ClassRuntime?.hunterForcedMove?.(s, a, t, classH());   // Big Game Hunter: an enemy's shove knocks Charged loose (merge spec H3a)
+        if (shifted) ClassRuntime?.hunterForcedMove?.(s, current ? null : a, t, classH(), current ? "The current" : null);   // Big Game Hunter: an enemy's shove or a water current knocks Charged loose (H3a, R-20261127-06)
         if (t.wild) { const live = s.wild.find(m => m.id === t.id); if (live) { live.x = x; live.y = y; } }
         // Established Guard's counter is a shove that actually moves him. A slam into a wall never calls place.
         if (shifted && t.status?.establishedGuard) {

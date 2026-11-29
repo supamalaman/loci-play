@@ -366,12 +366,15 @@
       }
       return out;
     }
+    function refugeLabTestOptions() {   // Growth Gap GG1: spec 17x10 room (open at (4,4), proof station (11,4), practice foe (15,4)); the foe stands down for rounds 1-2
+      return { encounter: "firstWall", title: "Two Exits · Refuge lab", seed: 41, startingActor: "player", refugeLab: true, noEnemyDecks: true, arenaData: { name: "Two Exits", map: ["#################","#.......#########","#.......#########","#.......###.#####","#...............#","#.......#########","#.......#########","#.......#########","#################","#################"], objects: [] }, participants: [{ id: "player", character: "warden", side: "player", at: [4, 4] }, { id: "foe", character: "soldier", side: "enemy", at: [15, 4], standDownUntil: 2 }], loadouts: { player: { cards: { deck: ["refuge"] } } } };
+    }
     function proficientSummonerTestOptions() {
       return { encounter: "firstWall", focusedDreamTest: true, proficientSummonerTest: true, title: "Proficient Summoner · emergent idea test", seed: 43, startingActor: "player", initialSummons: [],
         arenaData: { name: "Emergent Ideas test", map: Array(7).fill("..........."), objects: [] },
         participants: [{ id: "player", character: "warden", side: "player", at: [3,3] }, { id: "student", character: "student", side: "enemy", at: [9,3] }],
         loadouts: { player: { primary: "barrier", secondary: "imagination", reserve: ["elasticity"], traits: ["fullBeliever"] } } };
     }
-    return { canRecover, snapBack, snapBackReady, animatedBodyRules, toonFloor, summonPhiAdd, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
+    return { refugeLabTestOptions, canRecover, snapBack, snapBackReady, animatedBodyRules, toonFloor, summonPhiAdd, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
   })();
 });

@@ -17,6 +17,8 @@
 //   foes.lead: classId                                  one fixed foe, always drawn first and counted in `count` (the crew fills the rest)
 //   foes.traits: { classId: [traitId...] }              traits granted to that class when it is drawn as a foe (Spilled Pot: Kitchen Animism); a granted trait carries its passives at spawn (R-20261115-38)
 //   foes.look: { classId: { name?, sprite? } }         the drawn foe's name and sprite folder for this scenario (The Vocation: the maid's Vocational form, R-20261115-63)
+//   foes.lf: { classId: n }                           that drawn foe's maximum LF in place of the shared share (LF_BY_COUNT); the others keep the share (Big Game: the giant, R-20261123-43)
+//   companion: { character, lf? }                     one AI ally beside the player (random-ally-1), placed by the scenario; `lf` starts it below its maximum (Tandem T5a); without `lf` it starts full (Big Game)
 //   houses: "always"                                    rules.houses.chance becomes { default: 1 } for this battle
 //   foes: { fixed: [], unbound: summonId, at: [[x, y]] }           a tandem's Trial (Tandem T2c): the only foe is that tandem, unbound; without `at` it arrives where a called summon would, within 2 tiles of the player; never rolled (chainOnly), begun from the Tandem wing
 //   plants: [{ type, at: [x, y] }...]                   a vegetation species or object made on that tile by the game's own maker, replacing any object
@@ -204,7 +206,7 @@
         result: { player: "He gets his picture, and you get his thanks.", enemy: "The camera is found later, and not the man.",
           none: "The park keeps its picture, and so does he, somewhere." } } },
 
-    sasquatchSighting: { id: "sasquatchSighting", name: "Sasquatch Sighting", minTier: 3, weight: 1,   // SC14
+    sasquatchSighting: { id: "sasquatchSighting", name: "Sasquatch Sighting", minTier: 3, weight: 2,   // SC14 (R-20261126-05: bumped so the pair shows)
       arenas: ["banyanGrove"],
       foes: "roll", count: [1, 1],
       tourist: true,
@@ -334,7 +336,7 @@
 
     // Tall Grass (Wild Food Web W3, claude-wild-food-web-spec section 8; teaching scenario; tier 2, R-20261111-06): a tiger lies in the
     // grass three tiles from a feral pig. The telegraph names only "something" in the grass; the tiger springs on the pig, ×1.5 from cover.
-    tallGrass: { id: "tallGrass", name: "Tall Grass", minTier: 2, weight: 1,
+    tallGrass: { id: "tallGrass", name: "Tall Grass", minTier: 2, weight: 2,   // R-20261126-05: bumped so the pair shows
       arenas: ["banyanGrove", "banyanEdgeGlade"],
       foes: "roll", count: [1, 2],
       wild: [{ kind: "tiger", near: "cover", reason: "it was lying in the grass all along" }, { kind: "feralPig", near: "cover", closeTo: "tiger", gap: 3, reason: "wanders in from the brush" }],
@@ -399,6 +401,17 @@
         mid: { when: { foeHolds: "on-attacked" }, text: "There — a counter face-down. Attack them and spring it, or take a hard look: the plan stays down, but what can fire, fires." },
         result: { player: "You stood through whatever they set. The crater keeps no secrets now.", enemy: "They held the crater. Next time, study them first.",
           none: "Nobody springs anything, and the round limit comes. The face-down card goes back to the dark with its holder." } } },
+
+    thePratfall: { id: "thePratfall", name: "The Pratfall", minTier: 1, weight: 1,   // SA4a teaching: a Clown who is shoved gets +2 move next turn (Slapstick)
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["clown"], at: [[5, 2]] },
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "A Clown holds the crater. Shove it and the fall becomes a run: it gains +2 move on its next turn. Watch the first heavy technique of the round — it eats two off the pie.",
+        mid: { when: { round: 2 }, text: "If you pushed it, it is already closing the gap. The kitchen sink reaches four tiles, no more." },
+        result: { player: "The tent folds up. The gag is over.", enemy: "It tripped you, then ran the extra two tiles, then served everything.",
+          none: "Nobody falls, and the round limit comes with the pockets still full." } } },
 
     theOpenDoor: { id: "theOpenDoor", name: "The Open Door", minTier: 1, weight: 1,   // SH4 teaching: her table is already full; striking guests loses the race
       arenas: ["punchbowlRim"],
@@ -689,7 +702,7 @@
         mid: { when: { round: 3 }, text: "When the court adjourns, the Magistrate is an ordinary foe. A pact of your own vouches the same way at any trial where you are the accused, and the Bonds window remembers whether he spoke." },
         result: { player: "The Magistrate is down. A lent pact writes nothing; a Full Bond of your own would remember this hearing.", enemy: "The Magistrate wins. Next time, let Jatayu speak before the charge is heard out.",
           none: "The rounds run out with the Magistrate still standing." } } },
-    underTheCanal: { id: "underTheCanal", name: "Under the Canal", minTier: 1, weight: 1,   // teaching Sunken Ruins BD1 (specs/SUNKEN_RUINS.md section 7): Warden starts on canalGarden water against a Swimmer foe; hint names Dive, breath, and that surfacing brings everyone up. Appended last (C11)
+    underTheCanal: { id: "underTheCanal", name: "Under the Canal", minTier: 1, weight: 1,   // teaching Sunken Ruins BD1 (specs/SUNKEN_RUINS.md section 7): Warden starts on canalGarden water against a Swimmer foe; hint names Dive, breath, and that surfacing brings everyone up. Appended last (C11) until RT1b
       arenas: ["canalGarden"],
       foes: { fixed: ["sailor"], at: [[7, 3]] },
       quiet: true,
@@ -699,6 +712,26 @@
         mid: { when: { round: 3 }, text: "A swimmer holds breath longer below than a land fighter. Keep an eye on your air and make for the rope before it runs out." },
         result: { player: "The canal is yours, above and below.", enemy: "The swimmer took the water. Next time watch your breath and use the rope.",
           none: "The fight runs out along the canal." } } },
+    bigGame: { id: "bigGame", name: "Big Game", minTier: 2, weight: 1,   // teaching the Big Game Hunter (H3d, claude-big-game-hunter-merge-spec section 17; R-20261123-30, R-20261123-41): she fights beside the player (companion) on Quarry Ledge, against the giant and two small foes that can shove her. Appended last so the termination sixths keep their members (C11); tier 2 so the pinned tier-1 lists stay as they are
+      arenas: ["quarryLedge"],
+      foes: { fixed: ["kumbhakarna", "mutant_boar", "animalTamer"], at: [[8, 5], [7, 2], [9, 3]], lf: { kumbhakarna: 100 } },   // random-foe-1 is the giant, the bounty's mark, at 100 LF (the two small foes keep the 38 share; R-20261123-43); the boar's Runaway Mass and the Tamer's Resonant Pulse both knock her about
+      companion: { character: "big_game_hunter" },   // no lf: she starts at her own maximum
+      quiet: true,
+      objective: { kind: "bounty", deadline: 12, onDeadline: "lose", targetId: "random-foe-1" },   // the clock: bring the giant down by round 12 (objectives.js bounty; targetId names him)
+      text: {
+        open: "The Big Game Hunter fights beside you, and the big game sleeps on the ledge: Kumbhakarna, the giant. Bring him down within 12 rounds. His Giant's Reach is a line attack, and she can catch a line with Read the Charge: caught from her Quarry, it leaves her Charged, and her next Strike, Cross Reference or Apex on him deals x1.5.",
+        mid: { when: { round: 3 }, text: "The boar and the Tamer can shove her, and a shove knocks her Charge loose unless she has planted her feet. Keep them off her while she works on the giant." },
+        result: { player: "The giant is down. That was the big game.", enemy: "The giant still stands. Next time keep the boar and the Tamer off her: a shove knocks her Charge loose.",
+          none: "The rounds run out with the giant still standing." } } },
+    theDivineEmissary: { id: "theDivineEmissary", name: "The Divine Emissary", minTier: 1, weight: 1, chainOnly: true,   // Room of Trials RT1b (spec section 8; R-20261127-19): the untamable chamber, begun from the Room (web/combat/summons/room-of-trials.js); the numbers are the row's (survive 5, punchbowlRim). Never rolled. Appended last (C11)
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["boss-emissary"], boss: { "boss-emissary": "emissary" }, at: [[7, 3]], aggressive: true },
+      quiet: true,
+      objective: { kind: "survive", deadline: 5, onDeadline: "win", exact: true, hero: true },
+      text: {
+        open: "The Divine Emissary stands unbound at the far end of the hall: no user, no leash, no strain, and it cannot be tamed. It learns the channels you strike it with and hardens against the repeated ones, and it does not pause, study, or wait: it closes. Stay on your feet for 5 rounds. Fall first and the Trial keeps nothing from you; refusing costs nothing.",
+        mid: { when: { round: 3 }, text: "Round three. It has your measure in every channel you repeated: vary the blow or stop feeding it the same one, and keep clear of its reach." },
+        result: { player: "Five rounds, and you are still standing. The chamber bows but keeps its occupant: nothing is tamed, and nothing is learned. The adaptation died with the Trial.", enemy: "You fell before the count ran out. The chamber keeps its occupant, and your adaptation with it: nothing you showed it leaves this hall.", none: "The count ends with nothing settled." } } },
   };
 
   return { SCENARIOS, LAW };

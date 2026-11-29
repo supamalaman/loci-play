@@ -13,7 +13,7 @@
     const OG = () => (typeof module === "object" && module.exports ? (() => { try { return require("../orgonite/orgonite.js"); } catch { return null; } })() : globalThis.ConceptCombatOrgonite) || null;
     const Banquet = () => (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet) || null;   // the Chef's banquet room (a kind of s.film)
     const { Auras, C, EmergentIdeas, EnemySummons, ClassRuntime, Climate, Director, EM, MaidSystems, Performers, SHADE, Stealth, Vows, actorAt, addStun, auraH, beastTick, callCompanion, companionTick, cornerAdvice, bossRules, classH, conceptName,
-      currentId, dist, dreamSpaceRules, edgeUsed, hasSight, heightAt, insightRules, isMonster, key, log, monsterApply, monsterCtx, poisonTick,
+      currentId, dist, dreamSpaceRules, edgeUsed, hasSight, heightAt, insightRules, isMonster, key, log, monsterApply, monsterCtx, poisonTick, coilTick,
       presidentContext, presidentRules, presidentUnits, processRandomEvents, progress, refreshDrowning, ritualTick, riteTick, runWildEnvironment, settleHomeward,
       summonRules, syncPresidentUnit, updateWildTelegraphs } = H;
     // defined by parts installed after this one: reached through H when called
@@ -380,6 +380,7 @@
       if (debtPaid) log(s, { kind: "tempo", actor: a.id, text: `${a.name} pays ${debtPaid} AP of tempo debt${a.tempoDebt ? ` (${a.tempoDebt} remains)` : ""}.` });
       H.Debt?.turnStart(s, a, H);   // W2.2: prison skips; earned tempo auto-pays the book
       H.restitutionDue?.(s, a);   // property rights: a restitution debtor pays its installment (engine/houses.js)
+      if (a.status?.foldedAway) { a.tempo = 0; if (!s.preview) { ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }   // Clown SA4a: a pocketed body sits out its turn (the husk pattern) until it pops; Clown.turnStart above already spilled a pocket whose Clown fell. Ending here keeps the later AP adds (catharsis, delegated judgment, Dream Space) off it
       if (H.chanted?.(s, a.id)) { a.tempo = 0; log(s, { kind: "ritual", actor: a.id, text: `${a.name} hangs suspended in a capture chant and cannot act.` }); }   // a dream creature being taken into a bead
       if (a.status.stun) {
         const lost = Math.min(a.tempo, a.status.stun.points);
@@ -396,6 +397,7 @@
       riteTick(s, a);   // Rites (Muse-2): the bank hold ticks beside the capture chant
       H.FireDance?.checkBreaks(s);   // Fire Dance D1: soaked/defeat/side-change breaks hold at once
       poisonTick(s, a);   // after the turn's action points are set, so the loss is felt this turn
+      coilTick(s, a);   // S3 Crushing Coil: a foe held in water by the Tidewrestler pair takes 4 at their turn start
       if (H.Injury?.bleedTick(s, a)) { endTurn(s); return; }   // wound-bleed is honest LF damage: a corpse yields the turn
       if (a.status.catharsis && a.status.catharsis.expiresAt <= a.ownerTurns) a.status.catharsis = null;
       if (a.status.catharsis) a.tempo += a.status.catharsis.apPerTurnAdd || 0;

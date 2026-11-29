@@ -24,7 +24,7 @@
     // Wild Food Web W1 (claude-wild-food-web-spec, Mala R-20261108-01; numbers provisional, Mala 2026-11-09 "prov numbers good"):
     // a kind's `eats` lists the wild kinds it hunts (weight = preference) before people; prey within fearRange of a kind that
     // eats it scatters; a kill feeds the hunter for fedRounds rounds; a hunter is followMul likelier to appear while its prey is out.
-    hunt: { preyMul: 2, fearRange: 4, fedRounds: 2, followMul: 2, seekRange: 6 },
+    hunt: { preyMul: 2, fearRange: 4, fedRounds: 2, followMul: 2, seekRange: 6, remainsRounds: 2 },   // W4: kill remains draw the dog for remainsRounds rounds (R-20261127-14)
   };
 
   // form: "unit" (a body that moves and attacks), "front" (a moving surge), "field" (a set of tiles that spreads)

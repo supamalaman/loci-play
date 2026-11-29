@@ -96,6 +96,10 @@
       if (eff.some((e) => e.key === "lethalSave")) t += `; while it lasts, once, a blow that would defeat ${ally ? "it" : "you"} leaves ${ally ? "it" : "you"} at 1 LF`;
       return t + "." + needsTail(card);
     }
+    if (card.id === "refuge") {   // Growth Gap GG1: the face keeps the spec text-table rule line; the live pair lives in the row reason and help, not the face
+      const w = card.effects.find((e) => e.key === "ward");
+      return `Refuge · Frontier Proof. Play where your frontier holds as your footprint grows. Gain a ${w.protection}-point ward until your next turn.`;
+    }
     const range = card.range || rules.defaultRange;   // instant and set
     let first = !(card.kind === "set" && card.trigger[0] === "onAttacked");
     const foe = [], self = [];

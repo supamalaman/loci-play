@@ -229,6 +229,22 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     }
     return null;
   }
+  // ── the remains (Wild Food Web W4, spec 8; R-20261127-14, R-20261127-16) ──
+  // A wild-vs-wild kill leaves remains on the prey's tile for remainsRounds rounds. The dog, and only the dog,
+  // detours to fresh remains when huntFor finds no live prey (live prey first). The telegraph names them through
+  // targetFor's `why`, like every other destination.
+  function scavengeFor(w, m) {
+    if (m.kind !== "wolf" || eating(w, m)) return null;
+    const def = W.monsters[m.kind], d = (r) => man(r.x, r.y, m.x, m.y);
+    const reach = def.seekUnits ?? HUNT().seekRange ?? 6;
+    const fresh = (w.remains || []).filter((r) => r.until >= w.round && d(r) <= reach)
+      .sort((a, b) => d(a) - d(b) || (a.id < b.id ? -1 : 1));
+    const r = fresh[0];
+    if (!r) return null;
+    if (d(r) <= 1) return { remains: r.id, tile: [m.x, m.y], why: "the remains" };
+    const rt = route(w, [m.x, m.y], (x, y) => man(x, y, r.x, r.y) === 1 && !unitAt(w, x, y) && !wildAt(w, x, y), 99, !!def.waterOnly, !!def.deepWater);
+    return rt ? { remains: r.id, tile: rt.path[rt.path.length - 1], why: "the remains" } : null;
+  }
   // ── the pounce (Wild Food Web W3, spec 4.5) ──
   // The tiger leaps up to def.leap tiles onto open ground beside its target, over low things (height, a hedge, a bench, a planter:
   // anything of sight height 1 or less) but never across terrain that blocks movement (pool, tree, pillar) or a tall object (a tree).
@@ -248,6 +264,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     const def = W.monsters[m.kind];
     if (eating(w, m)) return null;
     { const h = huntFor(w, m); if (h) return h; }
+    { const s = scavengeFor(w, m); if (s) return s; }   // W4: live prey first; the dog detours to remains only with no hunt on
     if (m.kind === "gaia") {
       let unit = living(w).find(u => u.id === m.target && !isGaia(u));
       if (!unit) unit = prey(w).slice().sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1))[0];
@@ -394,6 +411,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   }
   function actUnit(w, m, events) {
     if (m.fed) { if (eating(w, m)) return; delete m.fed; }   // a fed hunter rests on its kill (D2), then hunts again
+    if (w.remains?.some((r) => r.until < w.round)) w.remains = w.remains.filter((r) => r.until >= w.round);   // W4: stale remains stop drawing scavengers
     if (scatter(w, m, events)) return;
     const def = W.monsters[m.kind], t = targetFor(w, m), fromCover = !!def.leap && inCover(w, m);
     let leapt = false, amb = 1;
@@ -448,7 +466,18 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
         const amount = Math.round(strikeOf(def) * (HUNT().preyMul ?? 2) * amb);
         events.push({ kind: "wildHunt", id: m.id, target: p.id, tiles: [[p.x, p.y]], text: `${def.name} goes for the ${preyName(p.kind)}.` });
         hurtIn(w, p, amount, null, events);
-        if (p.done) { m.fed = { until: w.round + (HUNT().fedRounds ?? 2), on: p.kind }; events.push({ kind: "wildFed", id: m.id, text: `${def.name} is eating.` }); }
+        if (p.done) {
+          m.fed = { until: w.round + (HUNT().fedRounds ?? 2), on: p.kind }; events.push({ kind: "wildFed", id: m.id, text: `${def.name} is eating.` });
+          (w.remains ||= []).push({ id: "r" + w.round + "-" + p.id, kind: p.kind, x: p.x, y: p.y, until: w.round + (HUNT().remainsRounds ?? 2) });   // W4: the kill leaves remains for scavengers (R-20261127-14)
+        }
+      }
+      return;
+    }
+    if (t.remains) {   // W4: scavenging (R-20261127-14). On the remains, eat; still walking there, keep quiet: no bite this round
+      const r = (w.remains || []).find((x) => x.id === t.remains);
+      if (r && r.until >= w.round && man(m.x, m.y, r.x, r.y) <= 1) {
+        w.remains = (w.remains || []).filter((x) => x !== r);
+        events.push({ kind: "wildScavenge", id: m.id, tiles: [[r.x, r.y]], text: `${def.name} scavenges the remains.` });
       }
       return;
     }
@@ -651,7 +680,9 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       m.done = "defeated";
       // Loot v1: fallen wilds drop field items to the ground (contestable by either side). Names are local: this module has no pickups import.
       // The porgy always leaves its body: a raw salema, ready to eat.
+      // W4 (R-20261127-15): a fallen bird always leaves feathers, a crafting drop.
       const WILD_LOOT = m.kind === "porgy" ? { chance: 1, items: [["fish", "Raw salema"]] }
+        : ["ducks", "chicken", "moa"].includes(m.kind) ? { chance: 1, items: [["feather", "Feathers"]] }
         : { chance: 0.4, items: [["bait", "Bait"], ["flare", "Flare"], ["noisemaker", "Noisemaker"], ["waterCan", "Watering can"], ["borate", "Borate treatment"]] };
       if (roll(w, m.id, "loot") < WILD_LOOT.chance) {
         const [item, name] = WILD_LOOT.items[Math.floor(roll(w, m.id, "loot-item") * WILD_LOOT.items.length)];

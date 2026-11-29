@@ -9,7 +9,7 @@
   const botanist=a=>has(a,"botanist")||has(a,"horticultureExpertise");
   function knowledge(s,a,write=false){
     const all=s.insight?.knowledge||{};
-    if(write)return (s.insight.knowledge[a.id] ||= {});
+    if(write)return (((s.insight ||= {}).knowledge ||= {})[a.id] ||= {});
     return all[a.id]||{};
   }
   function cognitive(s,a,write=false){
@@ -35,14 +35,35 @@
   // A fact is recorded only after a paid observation or a successful verification has resolved.
   // Receipts belong to actors; shared facts do not count as personal Discernment or practice.
   const enabled=s=>s.rules.knowledgeSharing!==false;
+  const entryKey=subject=>subject||"_field";
+  function readEntries(s,actorId,subject){
+    return s.insight?.knowledge?.[actorId]?._entries?.[entryKey(subject)]||null;
+  }
+  function ensureEntries(s,actorId,subject,entryId=null){
+    const viewer=(((s.insight ||= {}).knowledge ||= {})[actorId] ||= {});
+    if(entryId) {
+      const order=(viewer._order ||= []);
+      if(!order.includes(entryId))order.push(entryId);
+    }
+    const bySub=(viewer._entries ||= {});
+    return (bySub[entryKey(subject)] ||= {});
+  }
   function recordFact(s,a,fact,method="observe") {
-    if(!enabled(s)||!a)return false;
+    if(!enabled(s)||!a||!fact||!fact.id)return false;
+    if(readEntries(s,a.id,fact.subject)?.[fact.id]||(s.insight?.knowledge?.[a.id]?._order||[]).includes(fact.id)||s.findings?.holders?.[a.id]?.[fact.id])return false;
+    const origin=fact.origin||a.id, originName=fact.originName||a.name;
+    const entry={...fact,origin,originName,via:a.id,viaName:a.name,method,round:s.round};
+    ensureEntries(s,a.id,fact.subject,fact.id)[fact.id]=entry;
     const db=s.findings ||= {facts:{},holders:{}};
     const book=db.holders[a.id] ||= {};
-    if(book[fact.id])return false;
-    db.facts[fact.id] ||= {...fact,origin:a.id,originName:a.name,method,round:s.round};
+    db.facts[fact.id] ||= {...fact,origin,originName,method,round:s.round};
     book[fact.id]={via:a.id,viaName:a.name,round:s.round,method};
     return true;
+  }
+  function recordDemonstrated(s,a,subject,trait) {
+    if(!subject||!trait)return false;
+    const name=s.actors?.[subject]?.name||subject;
+    return recordFact(s,a,{id:`demonstrated:${subject}:${trait}`,kind:"demonstrated",subject,trait,text:`${name} demonstrated ${trait}.`},"demonstrated");
   }
   function recordCards(s,a,subject,cards,method="observe") {
     for(const card of cards||[])recordFact(s,a,{id:`card:${subject}:${card.id}`,kind:"card",subject,card:card.id,text:card.text||card.tell||card.id},method);
@@ -56,16 +77,45 @@
     if(f.kind==="lot") return !!s.stakes&&s.stakes.leaderId===f.subject&&s.stakes.state==="agreed";   // I4b: the concealed lot stays known while the wager stands
     if(f.kind==="location") {const u=s.actors[f.subject];return !!u&&!u.defeated&&u.x===f.at[0]&&u.y===f.at[1];}
     if(f.kind==="evidence") return (s.cls?.lawEvidence?.[f.accused]?.[f.owner]||[]).some(e=>e.id===f.entry&&e.grade==="found");   // P1 (R-20261121-18): the witness's statement, once taken, stands while the breach is on the ledger, even if the plant or structure is later destroyed; serving the sentence ends it
-    return !!s.insight?.decks?.[f.subject]?.cards.some(c=>c.id===f.card);
+    if(f.kind==="deep") return !f.subject||!!s.actors?.[f.subject]||!!(s.arena?.objects||[]).some(o=>o.id===f.subject);
+    if(f.kind==="demonstrated") return !!(f.subject&&f.trait&&s.actors?.[f.subject]);
+    if(f.kind==="card") return !!s.insight?.decks?.[f.subject]?.cards.some(c=>c.id===f.card);
+    return false;
   }
-  function factsOf(s,a){return Object.keys(s.findings?.holders?.[a.id]||{}).map(id=>s.findings.facts[id]).filter(f=>validFact(s,f));}
+  function entriesOf(s,a,subject=null,kind=null) {
+    if(!a)return [];
+    const viewer=s.insight?.knowledge?.[a.id];
+    const bySub=viewer?._entries||{};
+    const buckets=subject!=null?[bySub[entryKey(subject)]]:Object.values(bySub);
+    const byId={};
+    for(const bucket of buckets)for(const e of Object.values(bucket||{}))if(e?.id)byId[e.id]=e;
+    const out=[], seen=new Set();
+    const push=e=>{
+      if(!e||seen.has(e.id))return;
+      seen.add(e.id);
+      if(kind&&e.kind!==kind)return;
+      if(validFact(s,e))out.push(e);
+    };
+    for(const id of viewer?._order||[])push(byId[id]);
+    for(const e of Object.values(byId))push(e);
+    return out;
+  }
+  function factsOf(s,a){
+    const out=[], seen=new Set();
+    for(const e of entriesOf(s,a)) { seen.add(e.id); out.push(e); }
+    for(const id of Object.keys(s.findings?.holders?.[a?.id]||{})) {
+      if(seen.has(id))continue;
+      const f=s.findings.facts?.[id];
+      if(validFact(s,f)) { seen.add(id); out.push(f); }
+    }
+    return out;
+  }
   function share(s,from,receivers,h) {
     if(!enabled(s))return 0;
     let count=0;
     for(const f of factsOf(s,from))for(const to of receivers) {
       if(to.id===from.id||to.side!==from.side||!eligible(to)||to.notArrived||to.escaped)continue;
-      const receipts=(s.findings.holders[to.id] ||= {});
-      if(receipts[f.id])continue;
+      if(readEntries(s,to.id,f.subject)?.[f.id]||(s.insight?.knowledge?.[to.id]?._order||[]).includes(f.id)||s.findings?.holders?.[to.id]?.[f.id])continue;
       if(f.kind==="card") {
         const all=knowledge(s,to,true),deck=s.insight.decks[f.subject];
         const k=all[f.subject] ||= h.insightRules.spawnKnowledge(deck);
@@ -87,7 +137,10 @@
         const t=s.traps[f.index],key=`${t.x},${t.y}:${t.ownerSide||"?"}`;
         (to.trapSeen ||= {})[key]=true;
       }
-      receipts[f.id]={via:from.id,viaName:from.name,round:s.round,method:"report"};count++;
+      ensureEntries(s,to.id,f.subject,f.id)[f.id]={...f,via:from.id,viaName:from.name,round:s.round,method:"report"};
+      const db=(s.findings ||= {facts:{},holders:{}});
+      db.facts[f.id] ||= {...f};
+      (db.holders[to.id] ||= {})[f.id]={via:from.id,viaName:from.name,round:s.round,method:"report"};count++;
       h.log(s,{kind:"knowledgeShare",actor:from.id,target:to.id,fact:f.id,subject:f.subject,
         text:`${to.name} learns from ${from.name}: ${f.text}`,
         why:["Reported knowledge unlocks its normal tactical uses, but grants no personal observation bonus or study practice."]});
@@ -110,7 +163,7 @@
   function findingNoteOptions(s,a) {
     if(!enabled(s)||!a||a.id!=="player"||a.defeated)return [];
     const noted=new Set((s.findingNotes||[]).map(n=>n.id));
-    return factsOf(s,a).filter(f=>!noted.has(f.id)).map(f=>({id:f.id,name:f.text,source:s.findings.holders[a.id][f.id]}));
+    return factsOf(s,a).filter(f=>!noted.has(f.id)).map(f=>({id:f.id,name:f.text,source:s.findings?.holders?.[a.id]?.[f.id]||{via:f.via||f.origin,viaName:f.viaName||f.originName,round:f.round,method:f.method}}));
   }
   function credit(s,a,target,facts,h){
     recordCards(s,a,target.id,facts,"observe");
@@ -253,5 +306,5 @@
     if (act.type === "observe" || act.type === "investigate") return look?.actors?.[act.target]?.dream ? "dream" : "unit";
     return null;
   }
-  return {recordFact,recordCards,validFact,factsOf,share,findingNoteOptions,has,nature,botanist,knowledge,cognitive,setCognitive,plantBook,structureBook,discoveries,credit,damageBonus,eligible,hidden,plantPlan,options,value,nextStep,systemNoteFor,SYSTEM_NOTE_KINDS,observeKindOf};
+  return {recordFact,recordDemonstrated,recordCards,validFact,entriesOf,factsOf,share,findingNoteOptions,has,nature,botanist,knowledge,cognitive,setCognitive,plantBook,structureBook,discoveries,credit,damageBonus,eligible,hidden,plantPlan,options,value,nextStep,systemNoteFor,SYSTEM_NOTE_KINDS,observeKindOf};
 });

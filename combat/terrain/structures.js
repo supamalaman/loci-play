@@ -153,7 +153,8 @@
     a = setTile(a, x, y, b.under, null);
     const td = { ...(a.terrainDamage || {}) };
     delete td[k];
-    a = { ...a, terrainDamage: td };
+    // DT1-skin: the source def is gone after setTile, so record its skin on the arena ledger (DT6 reads it).
+    a = { ...a, terrainDamage: td, terrainSkin: { ...(a.terrainSkin || {}), [k]: b.rubbleArt } };
     events.push({ kind: "bridgeFall", at: [x, y], damage: b.collapseDamage, stagger: true, text: `The floor gives way at (${x},${y}).` });
     return damageObjectsAt(a, x, y, b.collapseDamage, ctx.from, events);
   }
@@ -162,7 +163,7 @@
   // Each bridge is hit once per attack; each cliff tile takes damage and may slide.
   // Breakable floors run after the bridge and cliff branches and before the solid count.
   function groundImpact(arena, tiles, potency, ctx = {}) {
-    let a = { ...arena, structures: arena.structures || [], terrainDamage: arena.terrainDamage || {} };
+    let a = { ...arena, structures: arena.structures || [], terrainDamage: arena.terrainDamage || {}, terrainSkin: arena.terrainSkin || {} };
     const events = [], bridgesHit = new Set();
     let solid = 0;
     for (const [x, y] of tiles) {

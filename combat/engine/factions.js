@@ -151,6 +151,7 @@
       H.summonRules?.Trial?.battleStart(s, opts, H);   // Tandem T2c: a failed Trial's price, the free first call, and the unbound tandem of a Trial battle (summons/tandem-trial.js)
       if (typeof opts.afterCreate === "function") opts.afterCreate(s, { placeCivilian: (spec) => H.Civilian.present(s, spec) });
       if (opts.scenarioBattle === "theOpenDoor") { const G = typeof module === "object" && module.exports ? require("../guests/guests.js") : globalThis.ConceptCombatGuests; G?.openDoor?.(s, H); }   // SH4 teaching: The Open Door starts with her table full (kept out of engine.js for the size cap)
+    if (opts.scenarioBattle === "theDivineEmissary") s.divineAdapt = { counts: {} };   // Room of Trials RT1b (R-20261127-19): the chamber Trial starts with a clean adaptation store; the battle state carries it, so leaving or failing ends it with nothing learned
     }
     // SC17 salvage (slice 4): a pickup by a player-side unit counts toward Salvage Run's n. Moved here from engine.js at merge (engine cap).
     function scenarioPickup(s, unit, got) {

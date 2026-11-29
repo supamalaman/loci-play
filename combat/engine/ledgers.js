@@ -20,6 +20,16 @@
       s.bondVouches = (Array.isArray(opts.orderCarry?.vouches) ? opts.orderCarry.vouches : []).map((v) => ({ ...v }));   // Bonds B6: who may vouch at the player's trial (law/courtroom.js vouchersFor)
       s.crewRep = {};   // Reputation R1a (muse-reputation-ledger-spec, R-20261122-19): the battle copy of account.crewRep, seeded whole (R-20261110-72)
       for (const [sub, v] of Object.entries(opts.crewRep && typeof opts.crewRep === "object" ? opts.crewRep : {})) if (Object.hasOwn(C.subfactions || {}, sub) && Number.isFinite(v)) s.crewRep[sub] = repClamp(v);
+      const testRun = !!(opts.testBattle || opts.devPlayground || opts.focusedDreamTest || opts.testMenu);
+      let carry = {};
+      if (!testRun && opts.knowledgeCarry && typeof opts.knowledgeCarry === "object" && !Array.isArray(opts.knowledgeCarry)) {
+        try { carry = JSON.parse(JSON.stringify(opts.knowledgeCarry)); } catch { carry = {}; }
+      }
+      s.knowledgeCarry = carry;   // Knowledge Ledger K1 (W15, R-20261110-71): cross-battle knowledge enters through ledgers.js; empty in test battles
+    }
+    function exportKnowledgeCarry(s) {   // Knowledge Ledger K1 (W15, R-20261110-71): read-side carry door for battle-end settlement
+      if (!s?.knowledgeCarry || typeof s.knowledgeCarry !== "object" || Array.isArray(s.knowledgeCarry)) return {};
+      try { return JSON.parse(JSON.stringify(s.knowledgeCarry)); } catch { return {}; }
     }
 
     // ── Reputation (muse-reputation-ledger-spec; R-20261122-19, R-20261122-21) ──
@@ -574,6 +584,6 @@
       }
     };
 
-    return { Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, Rep: { repOf, addRep } };
+    return { Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, exportKnowledgeCarry, Rep: { repOf, addRep } };
   })();
 });
