@@ -1005,6 +1005,7 @@
       let foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && H.Factions.atWar(s, a, t) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t))));
       if (a.status.onePossession?.expiresAt > a.ownerTurns && a.status.onePossession.targetId) foes = foes.filter(t => t.id === a.status.onePossession.targetId);
       if (a.forceTarget && a.forceTargetUntil >= s.round && foes.some((t) => t.id === a.forceTarget)) foes = foes.filter((t) => t.id === a.forceTarget);
+      { const tray = H.trayBinder(s, a); if (tray && foes.some((t) => t.id === tray.id)) foes = foes.filter((t) => t.id === tray.id); }   // SA4b2 Sample Tray: the same rule as the player's refusal (conditions.js)
       // Pet Fighting (insight-data.js): a Pet Fighter's pet goes for the other side's pets while any stand.
       if (H.Courtroom?.hasBench(a, H)) for (const t of foes) if (H.Courtroom.aiConvene(s, H, a, t.id)) out.push({ type: "convene", actor: id, target: t.id });
       if (petOf(a) && H.hasTrait(s.actors[petOf(a)], "petFighting")) { const pets = foes.filter((t) => petOf(t)); if (pets.length) foes = pets; }
@@ -1052,7 +1053,8 @@
       if (Vows && !a.form?.golden && H.C?.characters?.[a.character]?.swearsWord && !a.wordGiven) { const once = a.vowApTax > 0 ? null : "spentTomorrow";
         if (once) out.push({ type: "vow", actor: id, target: "word", vow: { boon: "dharmasBow", restrictions: ["openGuard", once] } }); }
       { const vg = Vows && !a.form?.golden && vowTechGains(s, a, foes, authoredAbilities);   // technique stances: one flip analysis per candidate set, gains stashed on the candidate (cand.dmg precedent) — no extra manifest walk
-        if (vg) for (const boon of ["farShot", "heavyHands", "piercingOath"]) {
+        if (vg) for (const boon of ["farShot", "heavyHands", "piercingOath", "taintedBlade"]) {
+          if (boon === "taintedBlade" && !(vg.taintedBlade > 0)) continue;   // IR3: only swear Tainted Blade when facing an unpoisoned regenerator
           if (Vows.live(s, a).some((v) => v.on === "technique" && v.boon === boon)) continue;
           const pay = vowTechPay(s, a, Vows.BOONS[boon].price);
           if (pay) out.push({ type: "vow", actor: id, target: "technique", vow: { boon, restrictions: pay }, vowGain: vg[boon] });
@@ -1573,7 +1575,7 @@
       const marks = (foes || []).filter((t) => !t.notArrived && t.side !== "bystander");
       const dazeGuns = damage.filter(({ m }) => m.target === "enemy" && (!m.area || m.area.shape === "single") && m.delivery !== "field");   // Stunning Restraint: only aimed single-target damage can carry the rider
       if ((!guns.length && !reachGuns.length && !dazeGuns.length) || !marks.length) return null;
-      const out = { farShot: 0, heavyHands: 0, piercingOath: 0, dazingBlow: 0 };
+      const out = { farShot: 0, heavyHands: 0, piercingOath: 0, dazingBlow: 0, taintedBlade: 0 };
       for (const { m } of reachGuns) for (const f of marks) {
         const reach = m.delivery === "routed" ? m.routeBudget : m.range, d = dist(s, a.x, a.y, f.x, f.y);
         if (d > reach + 1 || (m.delivery !== "routed" && d <= reach)) continue;   // keep the existing printed-range horizon
@@ -1592,6 +1594,9 @@
             if (short > 0 && short <= 2) out.heavyHands = Math.max(out.heavyHands, MOTIVE.kill);
             const ward = f.status?.ward?.protection || 0;
             if (ward >= 8) out.piercingOath = Math.max(out.piercingOath, Math.min(ward, m.potency) * 0.9);
+            // IR3: Tainted Blade suppresses Instantaneous Regeneration (+20 LF/turn); score high only against an unpoisoned poisonable regenerator.
+            if (f.passives?.regenPerTurn > 0 && !f.wild && !isMonster(f) && !(f.status?.poison?.turnsLeft > 0))
+              out.taintedBlade = Math.max(out.taintedBlade, (s.rules.instantRegeneration?.lf ?? 20) + 4);
           }
         }
       }

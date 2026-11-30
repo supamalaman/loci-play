@@ -296,6 +296,18 @@
     // would double the rate for the Actor (triage 2026-11-04); the Hypnotist gets the Look by holding
     // the trait, and the tests pin the shared trigger, not a new one.
     const TandemAnswer = () => (typeof module === "object" && module.exports ? require("../summons/tandem-answer.js") : globalThis.ConceptCombatTandemAnswer);   // Tandem T5b: the Answer (summons/tandem-answer.js)
+    // Tofu sisters (SA4b1, claude-twice-stated-applied-spec; R-20261124-19). Kaiba-shaped like wobble: the trio are
+    // event-only enemies with no class-builds rows, so the character (or a granted passive of the same id) is the key.
+    // sill_watch: +2 potency on the Archer's ranged technique at a foe that walked, jumped or climbed this round (the
+    // three move actions stamp `movedRound`, actions-movement.js). nigari_sets: the Archer's first ranged hit of the battle
+    // Slows its target 1 until the end of its next turn (`status.nigariSlow`, read by moveBudgetFor). press_cloth:
+    // an ally next to the Warden takes 1 less from an area technique (a field, or any area shape but single: radius, plus,
+    // line, cone, board), never below 0.
+    const TOFU = { sillWatch: 2, nigariSlow: 1, pressCloth: 1 };
+    const tofuHas = (u, cls, pid) => !!u && (u.character === cls || !!u.passives?.[pid]);
+    const tofuRanged = (src, tgt, inst) => !!src && !!tgt && !!inst && inst.ability !== "strike" && inst.effect !== "strike" && inst.delivery !== "contact" && Math.abs(src.x - tgt.x) + Math.abs(src.y - tgt.y) >= 2;   // Latch Dose's "ranged" (above)
+    const tofuArea = (inst) => !!inst && (inst.delivery === "field" || (!!inst.area?.shape && inst.area.shape !== "single"));   // an area technique: a field, or any shape but single (the reading at ~1099 below)
+    const movedThisRound = (s, u) => u.movedRound === s.round;
     function hit(s, src, tgt, inst, potency, why, opts = {}) {
       const sealedHit = s.film?.kind === "banquet";   // the Chef's table is sealed: every landed hit inside is direct, with or without an inst (no guard, established guard, ward or godly agility)
       if (tgt && inst?.answeredBy?.includes(tgt.id)) { log(s, { kind: "negate", actor: src?.id, target: tgt.id, answered: true, text: `${inst.name} meets ${tgt.name}'s answer and is gone.` }); return 0; }   // My Answer Has Changed (window.js castAnswer)
@@ -304,6 +316,7 @@
       potency=H.Contracts?.specialize(s,src,tgt,inst,potency)??potency;
       if (src?.redInk && potency > 0) { potency += 2; why = (why || []).concat(["Red Ink burns in the blood: +2 potency."]); }   // W9.4: the rented strength hits first
       { const lent = potency > 0 ? summonRules?.Tandem?.lentPotency(src) : 0; if (lent) { potency += lent; why = (why || []).concat([`${src.name}'s lent tiles: +${lent} potency.`]); } }   // Tandem T2b: made of what it strikes
+      if (potency > 0 && src && tgt && src.side !== tgt.side && tofuHas(src, "tofu_archer", "sill_watch") && tofuRanged(src, tgt, inst) && movedThisRound(s, tgt)) { potency += TOFU.sillWatch; why = (why || []).concat([`Sill Watch: ${tgt.name} moved this round: +${TOFU.sillWatch} potency.`]); }   // Tofu Archer SA4b1
       if (src && potency > 0 && tgt?.prey?.by === src.id) { potency += tgt.prey.bonus; why = (why || []).concat([`${src.name} has noticed ${tgt.name}: +${tgt.prey.bonus} potency.`]); delete tgt.prey; }   // Notice Prey (Eldritch F6): her next hit on the marked foe lands +4, then the mark is spent
       { const bonus = potency > 0 ? (summonRules?.Tandem?.bonusPotency?.(src, tgt) || 0) : 0; if (bonus) { potency += bonus; why = (why || []).concat([`${src.name}'s form potency: +${bonus} potency.`]); } }   // Tandem T4: form strike bonus
       // A bleed-out skips the who-may-hit gates: the wound was dealt when the bleed was applied, this only finishes it.
@@ -609,6 +622,10 @@
         dmg = Math.max(0, dmg - 2);
         notes.push(`${tgt.name} wobbles: soft curd absorbs 2 of the blow (first hard hit this round).`);
       }
+      if (dmg > 0 && tofuArea(inst)) {   // Press Cloth (Tofu Warden SA4b1): an ally beside her takes 1 less from an area technique, never below 0
+        const press = Object.values(s.actors).find((w) => w && w.id !== tgt.id && !w.defeated && !w.notArrived && w.side === tgt.side && tofuHas(w, "tofu_warden", "press_cloth") && H.dist(s, w.x, w.y, tgt.x, tgt.y) === 1);
+        if (press) { dmg = Math.max(0, dmg - TOFU.pressCloth); notes.push(`Press Cloth: ${press.name} beside ${tgt.name} takes ${TOFU.pressCloth} off the blast.`); }
+      }
       { const napa = dmg > 0 && H.Communion?.totemAura?.(s, tgt, "hitLess", H.dist);   // Napa Totem (ingredient totems T2): its leaves take 2 off every hit on an ally within 2, never below 1
         const cover = dmg > 0 && tgt.status?.forestCover?.until >= s.round ? tgt.status.forestCover : null;   // SH3 Forest spirit: the same cut for the pulse's round, and it does not add to a Napa totem
         if (napa) { if (dmg > napa.def.hitFloor) { const cut = Math.min(napa.def.hitLess, dmg - napa.def.hitFloor); dmg -= cut; notes.push(`${napa.totem.name}: −${cut} (its leaves layer over ${tgt.name}).`); } }
@@ -735,6 +752,11 @@
       log(s, { kind: "damage", actor: src ? src.id : null, target: tgt.id, at:[tgt.x,tgt.y], amount: applied, lfLost: Math.max(0, before - tgt.lf), ability: inst && inst.ability, ...(warded ? { warded, wardBroke } : {}),
         damageType, text: `${opts.label || (inst ? inst.name : "Hit")} → ${tgt.name}: ${applied} LF (${remaining}) · ${C.damageTypes[damageType]?.name || damageType}.`, why: notes, edge: opts.edge });
       latchDoseBank(s, src, tgt, Math.max(0, before - tgt.lf), inst);   // Florence (F2): a ranged hit on her or a near ally banks Dose
+      if (!s.preview && applied > 0 && src && !tgt.defeated && src.side !== tgt.side && !src.nigariSet && tofuHas(src, "tofu_archer", "nigari_sets") && tofuRanged(src, tgt, inst)) {   // Nigari Sets (Tofu Archer SA4b1): once a battle
+        src.nigariSet = true;   // its own status (moveBudgetFor reads it), so a live moveAdd buff or slow keeps its amount, owner and length
+        tgt.status.nigariSlow = { label: "Nigari-set", owner: src.id, amount: TOFU.nigariSlow, expiresAt: tgt.ownerTurns + 2 };
+        log(s, { kind: "effect", actor: src.id, target: tgt.id, text: `Nigari Sets: the shot sets like curd; ${tgt.name} is Slowed ${TOFU.nigariSlow}.` });
+      }
       ClassRuntime?.Martial?.onDamage(s, src, tgt, Math.max(0, before - tgt.lf), classH());   // Martial Artist: fight counters, charge/feast spill
       if (src && dmg > 0 && !s.preview) { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onHit(s, src, tgt, dmg, H); }   // admiration: a big shot writes the ledger
       if (inst?.holy && src && tgt !== src && dmg > 0 && !s.preview && s.rules.holy) {   // docs/holy.md: holy power struck in plain sight, so skeptics may start to believe and the strikers' side may be inspired

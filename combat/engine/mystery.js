@@ -28,7 +28,7 @@
       const mine = lists(s)[a.side] || (lists(s)[a.side] = []);
       const spent = (s.mysterySpent ||= { player: 0, enemy: 0 });
       if ((spent[a.side] || 0) >= RULES(s).budget) return `Face-down budget spent (${RULES(s).budget} per side).`;
-      const m = manifest(s, a, ability, {});
+      const m = manifest(s, a, ability, { faceDown: true });   // faceDown: a set is not a cast here (Burlesque Dancer SA4c: a Spotlit or Teased set pays no tax and spends nothing)
       if (m.tier !== "ultimate" && m.effect !== "damage") return `${m.name} can't be set face-down: only ultimates and attacks can be announced on reveal.`;   // MCR-03: eligibility before charging
       const mastered = !!s.rules.mastery && (a.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === s.rules.mastery.trait);
       if (m.tier === "ultimate" && !mastered && (a.ultimateCharge || 0) < s.rules.ultimateChargeMax) return `Setting ${m.name} needs a full ultimate bar (have ${a.ultimateCharge || 0}).`;   // MCR-04: the bar is validated (and paid) at set
@@ -44,7 +44,7 @@
       if (freeFirst === "turn") (a.freeTurns ||= {})[ability] = a.ownerTurns;   // free-first stamps at set, like commit
       if (freeFirst === "battle") (a.freeBattle ||= {})[ability] = true;
       spent[a.side] = (spent[a.side] || 0) + 1;
-      mine.push({ unitId: a.id, side: a.side, ability, trigger, target: target ?? null, setRound: s.round || 1, age: 0, n: (spent.player || 0) + (spent.enemy || 0) });   // n (Investigate I4b): this battle's set count at placement, so each face-down card has its own identity for a read
+      mine.push({ unitId: a.id, side: a.side, ability, trigger, target: target ?? null, ...(ability === "drown" ? { phiPaid: freeFirst ? 0 : m.cost } : {}), setRound: s.round || 1, age: 0, n: (spent.player || 0) + (spent.enemy || 0) });   // n (Investigate I4b): this battle's set count at placement, so each face-down card has its own identity for a read
       log(s, { kind: "mystery", actor: a.id, text: `${a.name} sets a face-down card (${mine.length} down).`, why: ["Paid now, triggers later. The table sees a count, never contents."] });
       return null;
     }
@@ -69,7 +69,7 @@
       if (outer) (s.pendingStack ||= []).push(outer);
       const unstack = () => { if (outer && s.pendingStack?.at(-1) === outer) s.pendingStack.pop(); };
       const act = { type: "ability", actor: a.id, ability: card.ability, target: targetOverride ?? card.target ?? undefined, announce: true, revelation: 1 };
-      const err = H.handlers.ability(s, a, act, { prepaid: true });
+      const err = H.handlers.ability(s, a, act, { prepaid: true, phiPaid: card.phiPaid });
       if (err) { unstack(); mine.splice(Math.min(i, mine.length), 0, card); return err; }   // hold: reveal did not complete
       if (s.pending === outer) unstack();   // no inner window opened: the live pending was never displaced
       log(s, { kind: "mystery", actor: a.id, ability: card.ability, text: `${a.name} reveals ${ab(card.ability)?.name || card.ability} face-up! (${why})`, why: ["Revealing announces at T1: the show begins."] });

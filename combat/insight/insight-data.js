@@ -78,7 +78,8 @@
     weakToRubedo:    { name: "Critical weakness: resonance", text: "The right frequency undoes them: Rubedo ×1.75.", difficulty: 2, combat: { extra: { channelDamageMul: { rubedo: 1.75 } } } },
     swimmer: { name: "Swimmer", text: "Keeps their head above water during unexpected immersion.", difficulty: 1, open: true },
     breathHolder: { name: "Breath-Holder", text: "Holds a long breath: going under in the shallows keeps them Concealed a turn longer, the first shove each battle does not move them, and +2 turns of breath below the surface.", open: true },   // Pearl Diver; its readers: class-runtime.js diveDescend and the displacement hold, astral.js deepBreathFor (1.3.578 merge fix: categorised, so it needs a row)
-    theDeep: { name: "The Deep", text: "Can open an underwater map of its own from a water tile.", difficulty: 1, open: true },
+    theDeep: { name: "The Deep", text: "Can open an underwater map of its own from a water tile. Drown returns 2 ΦF for each other owned basin, no more than the ΦF paid.", difficulty: 1, open: true },
+    theFare: { name: "The Fare", text: "The first time each ally is ferried in a battle, they gain 2 ward until spent or the battle ends; a stronger existing ward is kept instead.", difficulty: 1, open: true },
     // Lab record (docs/concept-design-brief.md 4b), 2026-11-11. Reference Strong 520, not sold. Comparison: Swimmer (difficulty 1, not sold) only skips surprise immersion. Sinks Like a Stone is the opposite weakness. Gills also skips the cannot-swim start and clears a drowning mark already on the holder. Dry fights are unchanged, so the reference stays Strong. Drawback: nothing on dry ground. If it were sold, removal would be 1040. Not form-only. Biology, so not imitable. Born on the Teal Eel and the Remora Adventurer. Left out of the graft catalog as what those two are, until Mala says the Lab grafts it onto other bodies.
     gills: { name: "Gills", text: "Breathes the water. Drowning does not start, and a drowning mark already on them ends, including when they also cannot swim.", difficulty: 2, open: true },
     sinksLikeAStone: { name: "Critical weakness: can't swim", text: "Sinks like a stone: water drowns them, and drowning hits ×2.5.", difficulty: 2, combat: { extra: { cantSwim: true, drowningDamageMul: 2.5 } } },
@@ -394,7 +395,7 @@
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
       /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh"],
-    psychology: ["swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
+    psychology: ["theFare", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
       "attentionToDetail", "culinaryTraining", "directorsVision", "knowsPeople", "methodActing", "focused", "scattered", "sampler", "adrenalineJunkie", "artist", "unendingChant", "shipsEngineer", "arcaneMastery",
@@ -1038,10 +1039,10 @@
       { kind: "tell", text: "Watches one of you and ignores the rest; hefts the greatsword before she commits.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Move her: a knockback or a drag shakes her Charge loose unless she has planted her feet, and only another catch wins it back.", difficulty: 2 },
       { kind: "realization", text: "She hits hardest what she has studied. Hide from her, feed her a different quarry, and count her Charge.", difficulty: 2 } ] },
-    burlesque_dancer: { traits: ["theLook", "playfulness"], chanceTraits: [["methodActing", 0.5]], obs: [
-      { kind: "tell", text: "Holds still for one beat too long before the reveal.", difficulty: 1 },
-      { kind: "weakness", channel: "nigredo", text: "No audience, no leverage: smoke, walls, and averted eyes.", difficulty: 1 },
-      { kind: "realization", text: "Every gaze she holds is AP you never spend: look away early and cheap.", difficulty: 2 } ] },
+    burlesque_dancer: { traits: ["theLook", "playfulness", "ambitious"], chanceTraits: [["methodActing", 0.5]], obs: [
+      { kind: "tell", text: "Holds still for one beat too long before the reveal: whoever she catches looking pays to look away (Spotlit, Teased).", difficulty: 1 },
+      { kind: "weakness", channel: "nigredo", text: "No audience, no leverage: smoke, walls, and anyone who cannot see her.", difficulty: 1 },
+      { kind: "realization", text: "A Spotlight costs you only if you look away: aim your next technique at her, or break her sight line before she casts. Never start a turn beside her.", difficulty: 2 } ] },
     clown: { traits: ["fool", "playfulness"], chanceTraits: [["curious", 0.5]], obs: [
       { kind: "tell", text: "Pats its pockets down before anything big comes out of them.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "Short arms: everything it does reaches four tiles or fewer.", difficulty: 1 },

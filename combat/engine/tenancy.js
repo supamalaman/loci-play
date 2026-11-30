@@ -1,6 +1,6 @@
 "use strict";
 // Exile tenancy in battle (slice T0a, the Aziza slice; spec ~/loci-orbit/ready-to-review/claude-anime-exile-spec/specs/EXILE_TENANCY.md,
-// plan ~/loci-orbit/claude/exile-t0a/PLAN.md). A tenant is NOT a summon: it has no body, no turns and no turnsLeft. It lodges with a host
+// plan ~/loci-orbit/claude/exile-t0a/PLAN.md). Housing attaches a tenant profile to a host. This profile has no body or turns. The tenant lodges with a host
 // and lends power. The account (account/tenancy.js) decides who is housed and at what Coherence; a battle receives it as opts.tenant
 // { id, coherence } and this part puts a small block on the host, a.tenant. With no opts.tenant every function here does nothing and
 // logs nothing, so a host that never tenants plays exactly the battle it played before (spec test T14).
@@ -34,7 +34,7 @@
       hero.tenant = { id: t.id, coherence, hostId: hero.id, power: row.power, rung: rung.id, label: rung.label, efficacy: rung.efficacy, lent: rung.lends,
         uses: row.uses, usesMax: row.uses, rentDue: !!(rung.lends && row.rent), heldBack: false, ...(t.last ? { last: t.last } : {}), ...(t.borrowed ? { borrowed: true } : {}) };
       s.tenancy = { host: hero.id };
-      log(s, { kind: "effect", actor: hero.id, text: `${nameOf(t.id)} lodges with ${hero.name}: ${acc.trackerLine(coherence)}.`, why: ["Exile tenancy: a tenant has no body and no turns; it lends its power from Guest up (Coherence 20)."] });
+      log(s, { kind: "effect", actor: hero.id, text: `${nameOf(t.id)} lodges with ${hero.name}: ${acc.trackerLine(coherence)}.`, why: ["Housing lends its power from Guest up (Coherence 20). A Familiar call is separate from the lent power."] });
     }
     const tenantOf = (s, a) => (a && a.tenant && a.tenant.hostId === a.id && s.tenancy && s.tenancy.host === a.id ? a.tenant : null);
     const tenantKitOf = (a) => (a && a.tenant && a.tenant.hostId === a.id && a.tenant.lent ? [a.tenant.power] : []);

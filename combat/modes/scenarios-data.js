@@ -412,6 +412,16 @@
         mid: { when: { round: 2 }, text: "If you pushed it, it is already closing the gap. The kitchen sink reaches four tiles, no more." },
         result: { player: "The tent folds up. The gag is over.", enemy: "It tripped you, then ran the extra two tiles, then served everything.",
           none: "Nobody falls, and the round limit comes with the pockets still full." } } },
+    theSpotlight: { id: "theSpotlight", name: "The Spotlight", minTier: 1, weight: 1,   // SA4c teaching: the Burlesque Dancer taxes every eye on her; break her sight line, never start a turn beside her
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["burlesque_dancer"], at: [[5, 2]] },
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "A Dancer holds the stage. If she Spotlights you, your next technique costs 4 more unless you aim it at her. Start a turn beside her and her stage presence steals a fifth of it.",
+        mid: { when: { round: 2 }, text: "Every Spotlight you spend gives her Inspiration. Out of her sight she cannot Spotlight you: walls, and more than six tiles, keep you clear. Once Spotlit, only aiming at her spares you the tax." },
+        result: { player: "The curtain comes down. The room breathes again.", enemy: "Every eye stayed on her, and every eye paid.",
+          none: "The round limit comes with the house still watching." } } },
 
     theOpenDoor: { id: "theOpenDoor", name: "The Open Door", minTier: 1, weight: 1,   // SH4 teaching: her table is already full; striking guests loses the race
       arenas: ["punchbowlRim"],
@@ -732,6 +742,17 @@
         open: "The Divine Emissary stands unbound at the far end of the hall: no user, no leash, no strain, and it cannot be tamed. It learns the channels you strike it with and hardens against the repeated ones, and it does not pause, study, or wait: it closes. Stay on your feet for 5 rounds. Fall first and the Trial keeps nothing from you; refusing costs nothing.",
         mid: { when: { round: 3 }, text: "Round three. It has your measure in every channel you repeated: vary the blow or stop feeding it the same one, and keep clear of its reach." },
         result: { player: "Five rounds, and you are still standing. The chamber bows but keeps its occupant: nothing is tamed, and nothing is learned. The adaptation died with the Trial.", enemy: "You fell before the count ran out. The chamber keeps its occupant, and your adaptation with it: nothing you showed it leaves this hall.", none: "The count ends with nothing settled." } } },
+    theManticoreHeals: { id: "theManticoreHeals", name: "The Manticore Heals", minTier: 2, weight: 1,   // teaching Instantaneous Regeneration IR3 (claude-instant-regeneration-spec; R-20261122-77, -78, -81, -82): Boss Frogan regenerates 20 LF every turn unless poisoned; nettles on the field and the Tainted Blade vow both stop it. Appended last (C11); tier 2 so tier-1 lists stay pinned
+      arenas: ["gardenCourt"],
+      foes: { fixed: ["boss-frogan"], boss: { "boss-frogan": "frogan" }, at: [[7, 3]] },
+      wild: [{ kind: "nettleCaterpillar", near: "host", reason: "it was on the garden's leaves all along" }],
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Frogan is here as an Omega threat, and his flesh knits back every turn, faster than ordinary blows wound him. Any poison stops the regeneration completely: swear Tainted Blade under Vows, then draw blood with a technique, or turn the giant nettle caterpillar on the garden's leaves against him.",
+        mid: { when: { round: 3 }, text: "Keep poison on him before his turn starts. While poisoned he heals nothing; once it wears off, swear Tainted Blade again and draw blood with a technique, or lure him into the nettles." },
+        result: { player: "Frogan is down. Poison broke the loop.", enemy: "Frogan outlasted you. Next time keep poison on him so his regeneration never runs.",
+          none: "The rounds run out with Frogan still knitting himself back together." } } },
   };
 
   return { SCENARIOS, LAW };

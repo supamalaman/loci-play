@@ -1,0 +1,199 @@
+{
+  "size_class": "person",
+  "world_height": 1.2,
+  "minimum_pixel_size_px": 96,
+  "runtime_consumed": false,
+  "source": "source/Aziza Spectral Goddess Sprite Sheet.png",
+  "poses": {
+    "idle": {
+      "canvas": [
+        204,
+        260
+      ],
+      "content_w": 196,
+      "content_h": 252,
+      "foot": [
+        102.0,
+        256
+      ]
+    },
+    "walk": {
+      "canvas": [
+        221,
+        260
+      ],
+      "content_w": 213,
+      "content_h": 252,
+      "foot": [
+        110.5,
+        256
+      ]
+    },
+    "dodge": {
+      "canvas": [
+        236,
+        251
+      ],
+      "content_w": 228,
+      "content_h": 243,
+      "foot": [
+        118.0,
+        247
+      ]
+    },
+    "knockback": {
+      "canvas": [
+        228,
+        258
+      ],
+      "content_w": 220,
+      "content_h": 250,
+      "foot": [
+        114.0,
+        254
+      ]
+    },
+    "punch": {
+      "canvas": [
+        249,
+        260
+      ],
+      "content_w": 241,
+      "content_h": 252,
+      "foot": [
+        124.5,
+        256
+      ]
+    },
+    "cast-off": {
+      "canvas": [
+        265,
+        261
+      ],
+      "content_w": 257,
+      "content_h": 253,
+      "foot": [
+        132.5,
+        257
+      ]
+    },
+    "cast": {
+      "canvas": [
+        195,
+        260
+      ],
+      "content_w": 187,
+      "content_h": 252,
+      "foot": [
+        97.5,
+        256
+      ]
+    },
+    "block": {
+      "canvas": [
+        244,
+        259
+      ],
+      "content_w": 236,
+      "content_h": 251,
+      "foot": [
+        122.0,
+        255
+      ]
+    },
+    "knocked-out": {
+      "canvas": [
+        222,
+        186
+      ],
+      "content_w": 214,
+      "content_h": 178,
+      "foot": [
+        111.0,
+        182
+      ]
+    },
+    "ultimate": {
+      "canvas": [
+        279,
+        260
+      ],
+      "content_w": 271,
+      "content_h": 252,
+      "foot": [
+        139.5,
+        256
+      ]
+    },
+    "portrait-neutral": {
+      "canvas": [
+        304,
+        279
+      ],
+      "content_w": 296,
+      "content_h": 271,
+      "foot": [
+        152.0,
+        275
+      ]
+    },
+    "portrait-happy": {
+      "canvas": [
+        301,
+        279
+      ],
+      "content_w": 293,
+      "content_h": 271,
+      "foot": [
+        150.5,
+        275
+      ]
+    },
+    "portrait-angry": {
+      "canvas": [
+        299,
+        279
+      ],
+      "content_w": 291,
+      "content_h": 271,
+      "foot": [
+        149.5,
+        275
+      ]
+    },
+    "portrait-sad": {
+      "canvas": [
+        303,
+        279
+      ],
+      "content_w": 295,
+      "content_h": 271,
+      "foot": [
+        151.5,
+        275
+      ]
+    },
+    "portrait-surprised": {
+      "canvas": [
+        304,
+        279
+      ],
+      "content_w": 296,
+      "content_h": 271,
+      "foot": [
+        152.0,
+        275
+      ]
+    }
+  },
+  "idle_alpha_size_px": [
+    196,
+    252
+  ],
+  "content_height_px": 252,
+  "foot_point_px": [
+    102.0,
+    256
+  ],
+  "note": "Triage SURGERY. world_height 1.2 (Mala, R-20261115-31: her halo and wisps take part of the height, so her body matches a person's at 1.2); she floats, so the foot point is the lowest wisp. Consumer: claude-anime-exile-spec slice T0 (Aziza, R-20261105-10), unbuilt."
+}

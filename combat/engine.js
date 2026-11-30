@@ -105,7 +105,7 @@
     }
     // ClassRuntime helpers: the engine primitives the class runtime is allowed to use.
     const relayH = () => ({ ...classH(), strikeRange: (s, a) => H.strikeRange(s, a), manifest: (s, a, id) => manifest(s, a, id), target: (...p) => H.target(...p) });
-    const classH = () => ({ lensOf, States: H.States, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, dist, actorAt, inside, tileAt, barrierAt, heightAt, addStun, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
+    const classH = () => ({ lensOf, States: H.States, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, dist, actorAt, inside, tileAt, barrierAt, heightAt, addStun, applyEntryEffects, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
       ability:id=>ab(id), conceptChannel:id=>C.conceptDamageTypes[id], accountItems,
       releaseSong:(s,a,radius)=>{for(const u of Performers.units(s))if(dist(s,a.x,a.y,u.x,u.y)<=radius&&dreamSame(s,a.x,a.y,u.x,u.y)&&s.actors[u.status?.held?.by]?.side!==u.side)delete u.status?.held;
         s.terrainEffects=(s.terrainEffects||[]).filter(e=>!(e.kind==="pastedFragment"&&e.side!==a.side&&e.tiles.some(([x,y])=>dist(s,a.x,a.y,x,y)<=radius&&dreamSame(s,a.x,a.y,x,y))));},
@@ -530,6 +530,7 @@
         if (!(u.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === "superHealing")) u.traits.push("superHealing");
         u.passives.healPerTurn = 6; u.passives.healPerTurnName = "void flesh";
       }
+      H.froganRegen(s);   // Boss Frogan IR3: boss-only regeneration + open trait card (queries.js, core budget)
       // Fixed alternating initiative; the opener is selectable for testing, and a round starts with them.
       const opener = s.order.indexOf(opts.startingActor || rules.startingActor);
       if (opener > 0) s.order = s.order.slice(opener).concat(s.order.slice(0, opener));
@@ -667,13 +668,14 @@
       if (removed?.fragment?.kind === "thorns") return ",";
       return (!s.arena.map[y] || x < 0 || x >= s.arena.map[y].length) ? (s.log && log(s, { kind: "system", text: `(${x},${y}) is past the map edge: treated as pillar.` }), "#") : s.arena.map[y][x];   // past the world is wall, never a crash (Mala hit the raw read 3×, 2026-10-16)
     }
+    const HEIGHT_FLOOR = -1, HEIGHT_CEILING = 3;
     const heightAt = (s, x, y) => {
       if (planViewActive(s)) return 0;
       const projection = activeTerrainEffect(s, "projection", x, y);
       if (projection?.property === "height") return projection.value;
       const base = s.arena.height?.[y]?.[x] || 0;
       const modifier = s.barriers?.find((b) => b.x === x && b.y === y)?.heightDelta || 0;
-      return Math.max(0, Math.min(3, base + modifier));
+      return Math.max(HEIGHT_FLOOR, Math.min(HEIGHT_CEILING, base + modifier));
     };
     function tileAt(s, x, y) {
       const groundTile = C.tiles[surfaceAt(s, x, y)] || C.tiles["."];
@@ -799,7 +801,7 @@
     }
     const flowFull = (s, a) => s.rules.flowState?.enabled !== false && (a.ultimateCharge ?? 0) >= (s.rules.ultimateChargeMax || 100);   // Flow state reads the bar live: the buffs fall off the moment it is spent
     const moveBudgetFor = (s, a) => { if (a.structure) return 0;   // SH2 Totem: structures don't move (actor flag; only the Totem carries it)
-    if (a.awakened) return ((Tsukumogami?.data?.rules?.moveBySize || [])[a.awakened.size] ?? 3) + (H_hasTrait(a, "light") ? 1 : 0) - (H_hasTrait(a, "rigid") ? 1 : 0); const base = Math.max(H.moveFloor(a), Math.floor(s.rules.moveBudget/(a.status.slowStart&&a.status.slowStart.expiresAt>a.ownerTurns?2:1)) - (a.status.stagger ? 1 : 0) - H.tangleCut(a) + (a.status.moveAdd?.expiresAt>a.ownerTurns ? a.status.moveAdd.amount : 0) + (a.pathwayPromise ? 2 : 0) + H.Instinct.move(a) + (ClassRuntime ? ClassRuntime.moveMods(a).budgetAdd : 0) + (a.passives?.moveBudgetAdd || 0) + (s.rules.cybernetic && H_hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.move : 0) + (s.rules.ascended && H_hasTrait(a, s.rules.ascended.trait) ? s.rules.ascended.move : 0) + (Auras ? Auras.moveBudgetAdd(s, a, auraH()) : 0) + (Bonds ? Bonds.moveBudgetAdd(s, a) : 0) + (H.Communion?.totemAura?.(s, a, "move", dist)?.def.move || 0) + (flowFull(s, a) ? s.rules.flowState?.moveAdd || 0 : 0)); const frac = H.soulFrac?.(a) ?? 1; return base === 0 || frac >= 1 ? base : Math.max(1, Math.round(base * frac)); };   // Bonds: Blessing of Malnote   // + Super Speed   // ClassRuntime: Flight   // Flow: +move on a full bar   // a thinning soul shortens the budget
+    if (a.awakened) return ((Tsukumogami?.data?.rules?.moveBySize || [])[a.awakened.size] ?? 3) + (H_hasTrait(a, "light") ? 1 : 0) - (H_hasTrait(a, "rigid") ? 1 : 0); const base = Math.max(H.moveFloor(a), Math.floor(s.rules.moveBudget/(a.status.slowStart&&a.status.slowStart.expiresAt>a.ownerTurns?2:1)) - (a.status.stagger ? 1 : 0) - (a.status.nigariSlow?.expiresAt > a.ownerTurns ? a.status.nigariSlow.amount : 0) - H.tangleCut(a) + (a.status.moveAdd?.expiresAt>a.ownerTurns ? a.status.moveAdd.amount : 0) + (a.pathwayPromise ? 2 : 0) + H.Instinct.move(a) + (ClassRuntime ? ClassRuntime.moveMods(a).budgetAdd : 0) + (a.passives?.moveBudgetAdd || 0) + (s.rules.cybernetic && H_hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.move : 0) + (s.rules.ascended && H_hasTrait(a, s.rules.ascended.trait) ? s.rules.ascended.move : 0) + (Auras ? Auras.moveBudgetAdd(s, a, auraH()) : 0) + (Bonds ? Bonds.moveBudgetAdd(s, a) : 0) + (H.Communion?.totemAura?.(s, a, "move", dist)?.def.move || 0) + (flowFull(s, a) ? s.rules.flowState?.moveAdd || 0 : 0)); const frac = H.soulFrac?.(a) ?? 1; return base === 0 || frac >= 1 ? base : Math.max(1, Math.round(base * frac)); };   // Bonds: Blessing of Malnote   // + Super Speed   // ClassRuntime: Flight   // Flow: +move on a full bar   // a thinning soul shortens the budget
     // Stable Dijkstra for weighted movement; route topology stays unit-cost BFS-shaped.
     function paths(s, fromX, fromY, budget, kind, goal) {
       const prev = new Map([[key(fromX, fromY), null]]); const d = new Map([[key(fromX, fromY), 0]]);
@@ -830,7 +832,7 @@
           const thornTax=kind==="route"&&(s.terrainEffects||[]).some(e=>e.kind==="thorn"&&e.tiles?.some(([tx,ty])=>tx===nx&&ty===ny)&&s.actors[e.owner]?.ownerTurns<e.expiresAt&&s.actors[e.owner]?.side!==actorAt(s,fromX,fromY)?.side);
           const cost = kind === "move" ? H.moveCost(s, x, y, nx, ny, mover, flyer) : 1 + (kind === "route" ? (garden ? 1 : 0) + (dam ? 2 : 0) + (thornTax ? 1 : 0) : 0);
           if (!Number.isFinite(cost) || dd + cost > budget || (d.has(k) && d.get(k) <= dd + cost)) continue;
-          d.set(k, dd + cost); prev.set(k, [x, y]); q.push({ at: [nx, ny], cost: dd + cost });
+          d.set(k, dd + cost); prev.set(k, [x, y]); if (!(kind === "move" && H.gateStop?.has(k))) q.push({ at: [nx, ny], cost: dd + cost });   // SA4b2 Gate Stands (conditions.js movePaths)
         }
       }
       return { dist: d, prev, pathTo(x, y) {
@@ -1310,7 +1312,7 @@
         targets: Object.values(s.actors).filter((target) => !Courtroom.canConvene(s, H, id, target.id)).map((target) => target.id),
       } : null,
       waterState: (s,x,y) => H.waterState(s,x,y), updateWater: s => H.updateWater(s), recoverWater: (s,id) => H.waterRecovery(s,s.actors[id]),
-      abilitiesOf: (s, id) => abilitiesOf(s.actors[id]), riteDraws: (def) => H.riteDraws(def), decider, aiAction, inspectAiAction: (s, options) => H.withAiTrace(() => aiAction(s), options), replay, answerTransfer, progress, report, mysteryFoeView: (s, side) => H.mysteryFoeCount(s, side), mysteryOwnView: (s, side) => (s.mystery?.[side] || []).map((c) => ({ ...c })),
+      abilitiesOf: (s, id) => abilitiesOf(s.actors[id]), riteDraws: (def) => H.riteDraws(def), decider, aiAction, inspectAiAction: (s, options) => H.withAiTrace(() => aiAction(s), options), replay, answerTransfer, progress, report, wakeTally: (s) => H.wakeTally(s), recordWake: (s) => H.recordWake(s), mysteryFoeView: (s, side) => H.mysteryFoeCount(s, side), mysteryOwnView: (s, side) => (s.mystery?.[side] || []).map((c) => ({ ...c })),
       previewCurrent: (s,at,actor) => H.previewCurrent(s,at,actor),
       // For tests and sims: land a hit or a stun through the real pipeline, and read the monster context.
       testEntry: (s, srcId, unitId, x, y) => { const u = s.actors[unitId]; u.x = x; u.y = y; applyEntryEffects(s, s.actors[srcId], u, x, y, "is forced into"); },

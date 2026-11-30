@@ -451,13 +451,13 @@
     ferryman: B(["ferry", "convergingRoutes", "bindingTerm", "sanctuaryVow", "lastCrossing"], { secondaryBasic: "bindingTerm", secondaryRefined: "sanctuaryVow" }, {
       strong_back: { trigger: "ferrying or shoved", effect: { rangeAdd: 1, resistFirst: true }, bound: "range 5; first displacement held", counter: "Shove twice." },
       tollkeeper: { trigger: "a passenger owes", effect: { tollAp: 12 }, bound: "12 instead of 10", counter: "Cross once: the first is free." },
-      the_fare: { trigger: "first Ferry each battle", effect: { tollAp: 0 }, bound: "once", counter: "None: the river gives one." },
+      the_fare: { trigger: "Ferry an ally", effect: { ward: 2 }, bound: "once per ally per battle; keep a stronger ward", counter: "Break the ward or bypass it." },
     }, "ferryman"),
     // Pearl Diver (Swale + Stealth, 2026-10-24): shape the water, strike from it, burst it.
     pearl_diver: B(["checkDam", "bioswale", "descent", "undertow", "drown"], { primaryBasic: "checkDam", primaryRefined: "bioswale" }, {
       breath_holder: { trigger: "concealed by descent, or shoved", effect: { concealAdd: 1, resistFirst: true }, bound: "quiet +1 turn; first displacement held", counter: "Shove twice; wait out the quiet." },
       tide_reader: { trigger: "placing a swale effect", effect: { rangeAdd: 1 }, bound: "placed swale effects only", counter: "None: she reads far water." },
-      the_deep: { trigger: "drowning", effect: { discountPhiPerBasin: 2 }, bound: "2 per basin beyond the first, never below 0", counter: "Break basins before the bar fills." },
+      the_deep: { trigger: "Drown resolves", effect: { refundPhiPerBasin: 2 }, bound: "2 per other basin, no more than ΦF paid", counter: "Break basins before the bar fills." },
     }, "pearl_diver"),
     // Posterity suit warriors (Mala, 2026-11-04: Manavu cuts; magic woven into the suit as technology).
     orgonite_trooper: B(["stealPresent", "investFuture", "deployWorkstation", "calibrateTool", "orgoniteLance"], { primaryBasic: "stealPresent", primaryRefined: "investFuture", secondaryBasic: "deployWorkstation", secondaryRefined: "calibrateTool" }, {
@@ -551,6 +551,10 @@
       slapstick: { trigger:"this Clown is Pushed or knocked Prone", effect:{moveAdd:2, inspiration:1, nextTurnOnly:true}, bound:"+2 move on the next turn only; +1 Inspiration once per gag", counter:"Do not shove or trip it; wait out the next turn." },
       pratfall_timing: { trigger:"the first technique each round that would deal 10+ to this Clown", effect:{flat:-2, minPotency:10}, bound:"first 10+ technique of the round; ordinary Strike is excluded", counter:"Lead with Strike, or spend a second 10+ after the pratfall is spent." },
     }, "clown"),
+    burlesque_dancer: B(["spotlight","tease","smize","fanDance","showstopper"], {primaryBasic:"spotlight", primaryRefined:"tease", secondaryBasic:"smize", secondaryRefined:"fanDance"}, {
+      stage_presence: { trigger:"an enemy starts its turn adjacent to this Dancer", effect:{apLoss:20, range:1}, bound:"once per enemy per round, per Dancer; never below 0 AP", counter:"Do not start a turn next to her: step away before your turn ends." },
+      encore_call: { trigger:"this Dancer dodges out of an enemy's attack (a dodge that leaves its reach)", effect:{moveAdd:1, nextTurnOnly:true}, bound:"+1 move on her next turn only; its own status, never the shared movement buff", counter:"Attack when she cannot dodge: no reaction left this round, no room to move, or held in a grapple." },
+    }, "burlesque-dancer"),
   };
   return { builds };
 });

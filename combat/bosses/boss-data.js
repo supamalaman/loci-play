@@ -226,6 +226,29 @@
       orb: "orbOfTheTallyman",   // revealed 2026-10-20: the Ledger-Sworn form
     },
 
+    // Frogan, Omega boss (claude-instant-regeneration-spec IR3; R-20261122-77, -78, -81, R-20261123-01):
+    // 1x1 manticore hopper with 320 LF and Instantaneous Regeneration (granted on boss spawn only in engine.js).
+    // Roster/playable Frogan in content.js stays without the trait. IR4 upgrades his ultimate to Featherfall Rift.
+    frogan: {
+      name: "Frogan", kind: "frogan", omega: true, size: { w: 1, h: 1 }, lf: 320, concepts: ["boundary", "threshold"],
+      look: "Frogan, the manticore hopper: green-scaled, swift across thresholds, flesh knitting back as fast as it tears.",
+      teaches: "20 LF a turn outheals ordinary blows: poison stops the regeneration completely.",
+      abilities: {
+        thresholdLeap: A({ name: "Threshold Leap", delivery: "line", range: 5, potency: 14, channel: "albedo", cost: 0,
+          mechanism: "A manticore lunge across the boundary: straight-line strike.", counter: "Keep cover or step off the line." }),
+        boundarySweep: A({ name: "Boundary Sweep", delivery: "field", area: { shape: "radius", radius: 2 }, potency: 12, channel: "nigredo", cost: 0, knockback: 1,
+          mechanism: "A wide sweep of tail and blade: hits everyone within 2 and shoves them back.", counter: "Stay outside radius 2." }),
+        manticoreSting: A({ name: "Manticore Sting", delivery: "routed", routeBudget: 5, potency: 13, channel: "citrinitas", cost: 0,
+          mechanism: "A darting strike that turns corners around obstacles.", counter: "Block the route or stay beyond 5 tiles." }),
+      },
+      enragedUnlocks: {
+        gildedPlume: A({ name: "Gilded Plume", delivery: "field", area: { shape: "radius", radius: 3 }, potency: 16, channel: "rubedo", cost: 0,
+          mechanism: "A burst of golden feathers across radius 3.", counter: "Enraged only — poison him and finish him before he recovers." }),
+        thresholdRend: A({ name: "Threshold Rend", delivery: "line", range: 6, potency: 18, channel: "albedo", cost: 0,
+          mechanism: "A tearing line blow down the open lane.", counter: "Step off the line or break sight." }),
+      },
+    },
+
     // World Goddess: ascended Gaia, when the Heart of the Court breaks. Omega, and not on the Boss Rush
     // (rush: false). She holds that one field. Life and potency below are PROVISIONAL.
     worldGoddess: {
@@ -595,6 +618,7 @@
       oni:    { sheet: `${BOSS_SHEETS}/Oni Boss.png`, poses: "boss", runtimeFolder: "oni-boss" },
       dragon: { sheet: `${BOSS_SHEETS}/Dragon Boss.png`, poses: "boss", runtimeFolder: "dragon-boss" },
       tallyman: { sheet: "~/loci/staged-art/tallyman-review", poses: "boss", runtimeFolder: "tallyman", note: "Muse's cut of The Tallyman Pixel Sprite Sheet (2026-10-18), installed after the reveal (2026-10-20): 10 poses, enraged scaled to match, dialogue heads in tallyman/heads/." },
+      frogan: { sheet: "combat/sprites/frogan", poses: "boss", runtimeFolder: "frogan", note: "Frogan Omega boss uses the live frogan combat sprite folder (claude-instant-regeneration-spec IR3)." },
       // Gaia: one sheet per FORM (the land's condition), not per health. Neither has an enraged pose.
       gaia:   { poses: "form", sheet: `${ART}/bosses/gaia-boss-large.png`, forms: {
                 disturbed: { sheet: `${ART}/bosses/gaia-boss-large.png`, idle: `${ART}/bosses/gaia-large-idle-cutout.png`, runtimeFolder: "gaia-wounded", note: "The Wounded Ground: the large fractured tree-body." },

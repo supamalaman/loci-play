@@ -25,9 +25,16 @@
     const scheduled = new Map(Account.benefitOrder.map((row) => [row.id, row]));
     const legacyLevels = new Map(account.order.map((id, index) => [id, Account.rules.unlockLevels[index]]));
     const ids = new Set(["raven", ...scheduled.keys(), ...owned]);
+    if (account.exiles?.aziza?.status === "housed") ids.add("aziza");
     return [...ids].flatMap((id) => {
       const def = data.summons[id];
       if (!def) return [];
+      if (def.tenantOnly) {
+        const tenant = account.exiles?.[id];
+        if (tenant?.status !== "housed") return [];
+        return [{ id, def, role: data.attitudes[def.attitude]?.label, state: "met",
+          why: def.identity, label: data.azizaStageLine(tenant.coherence) }];
+      }
       const met = owned.has(id), entry = scheduled.get(id);
       const gate = account.familiars ? Account.familiarGates[id] : legacyLevels.get(id);
       if (!met && gate == null) return [];
@@ -94,7 +101,7 @@
         const image = isDream ? `${def.sprite}/idle.png` : portrait(def.sprite || id);
         const names = isDream ? [def.concept] : [def.standIn?.primary, def.standIn?.secondary];
         const concepts = names.filter(Boolean).map(conceptName).join(" + ");
-        const kind = isDream ? `Dream · tier ${def.beliefTier}` : [role, `Rating ${rating}`].filter(Boolean).join(" · ");
+        const kind = isDream ? `Dream · tier ${def.beliefTier}` : [role, rating == null ? "" : `Rating ${rating}`].filter(Boolean).join(" · ");
         const context = isDream ? (state === "level" ? "" : `Level ${gate}`) : title(def.room);
         return `<article class="cc-familiar-card" data-state="${state}" data-familiar="${esc(id)}">
           <div class="cc-familiar-art">${image ? `<img src="${esc(image)}" alt="">` : ""}</div>

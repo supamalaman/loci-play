@@ -10,6 +10,18 @@
   const events = ["summoned", "dismissed", "attack", "hit", "hurt", "ally_hurt", "low_lf", "ordered", "ultimate", "defeat", "rethink"];
 
   const voices = {
+    aziza: { summary: "Protective and composed. She speaks of paths, thresholds and finding home.", lines: {
+      summoned: ["You left a light on. I followed it."],
+      dismissed: ["I'll keep the way home clear."],
+      attack: ["This path is closed to you."],
+      hit: ["You heard me."],
+      hurt: ["I still know where I stand."],
+      ally_hurt: ["Here. Follow my voice."],
+      low_lf: ["Stay close while I find my footing."],
+      ordered: ["I know a way back."],
+      ultimate: ["Everyone who can hear me, come home."],
+      defeat: ["Keep the light on for me."],
+      rethink: ["A different way, then."] } },
     the_king: { summary: "Grave, formal, bound by his own law.", lines: {
       summoned: ["The court is in session.", "You called. The law answers."],
       dismissed: ["The session is adjourned.", "Rule well while I am gone."],

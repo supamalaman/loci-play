@@ -40,9 +40,29 @@
     };
   }
 
+  // Tenancy remains the authority for eligibility and the active slot. Presentation is per tenant, not a combat actor.
+  const TENANT_FORMS = { aziza: { name: "Aziza", astral: "aziza", summoned: "aziza-tenant" } };
+  function tenants(account, tenancy) {
+    if (!tenancy) return [];
+    const main = tenancy.mainTenant(account);
+    const catalog = tenancy.catalogIds();
+    return tenancy.housed(account).map((id) => {
+      const form = TENANT_FORMS[id] || { name: titleCase(id), astral: id, summoned: id };
+      const coherence = account.exiles[id].coherence;
+      return { id: `tenant:${id}`, tenantId: id, kind: "tenant", name: form.name, wing: "tenant", room: "tenant room",
+        sprite: form.astral, summonedSprite: form.summoned, tracker: tenancy.trackerLine(coherence), main: id === main, slot: catalog.indexOf(id) };
+    });
+  }
+
   // Fixed slot per resident: room order within council/living wings, first free slot in single-slot wings, overflow by id.
   function place(residents) {
     const used = new Set();
+    const tenantSlot = (i) => {
+      if (i < PD.WINGS.tenant.slots.length) return PD.WINGS.tenant.slots[i].slice();
+      const n = i - PD.WINGS.tenant.slots.length, side = Math.floor(Math.sqrt(n)), offset = n - side * side;
+      const x = offset <= side ? offset : side, y = offset <= side ? side : 2 * side - offset;
+      return [18.5 + 3 * x, 2.5 + 3 * y];
+    };
     const take = (wing) => {
       const slots = PD.WINGS[wing].slots;
       for (let i = 0; i < slots.length; i++) if (!used.has(wing + ":" + i)) { used.add(wing + ":" + i); return slots[i].slice(); }
@@ -52,6 +72,7 @@
     for (const r of residents) {
       const wing = r.wing || PD.ROOM_WING[r.room] || "overflow";
       r.wing = wing;
+      if (wing === "tenant" && r.slot >= 0) { r.at = tenantSlot(r.slot); continue; }
       if (wing === "council" || wing === "living") {
         // Stable per room: the slot follows the room's place in the wing order, never the roster (spec: stable positions).
         const order = PD.ROOM_ORDER.filter((room) => PD.ROOM_WING[room] === wing);
@@ -89,6 +110,7 @@
   }
 
   function knowVariants(r) {
+    if (r.kind === "tenant") return [`${r.tracker}. ${r.main ? "I am your main tenant for battle." : "I live here in the Palace."}`];
     const s = r.entry || {}, tf = s.trueForm || {}, out = [];
     for (const t of tf.traits || []) if (t && t.name) out.push(`${t.name}: ${t.text || "no account yet"}.`);
     if (tf.technique && tf.technique.name) out.push(`${tf.technique.name}: ${tf.technique.text || "no account yet"}.`);
@@ -121,5 +143,5 @@
     return ok ? { state: "ok", path: idlePath(r.sprite) } : { state: "missing", path: null, reason: `no idle for ${r.name} (${r.sprite})` };
   }
 
-  return { roster, place, topicsFor, knowVariants, signsFor, faceLeft, idlePath, assetState, titleCase };
+  return { roster, tenants, place, topicsFor, knowVariants, signsFor, faceLeft, idlePath, assetState, titleCase };
 });

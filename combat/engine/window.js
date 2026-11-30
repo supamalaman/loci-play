@@ -125,6 +125,7 @@
           if (x.id === "fixedGaze" && coverOnly) { for (const t of opponentsOn(s, atk, inst.tiles, false)) if (t.side === d.side && t.id !== d.id && !t.defeated && !t.status?.ward && dist(s, d.x, d.y, t.x, t.y) <= 2) out.push({ ...opt([t.x, t.y]), coverFor: t.id }); continue; }   // W1c cover: the image meets a shot at an unwarded ally within 2 (a warded ally needs nothing; the image never overwrites)
           if (x.id === "purpleLitany" && !seesItComing(s, d, inst)) continue;   // Purple Litany (Bishop F4): a twin of Fixed Gaze with no prepaid image; the ranged gate is the same
           if (x.id === "wardField" && (!seesItComing(s, d, inst) || inst.ability === "strike" || inst.delivery === "contact" || dist(s, atk.x, atk.y, d.x, d.y) < 2)) continue;   // Ward Field (Shardback F5a): ranged 2+ only, never a Strike or contact hit
+          if (x.id === "smize" && (!targeted || !seesItComing(s, d, inst) || inst.ability === "strike" || inst.delivery === "contact" || !atk || dist(s, atk.x, atk.y, d.x, d.y) < (RD(s)?.minRange ?? 2))) continue;   // Burlesque Dancer SA4c: Smize answers a ranged 2+ shot at her
           if (inst.breakWard && d.id === inst.breakWardFoe) continue;   // Cipher break (Eldritch F6): her next Cipher refined ignores one ward on the marked foe
           if (x.id === "ossifiedWard" && (!seesItComing(s, d, inst) || inst.ability === "strike" || inst.delivery === "contact" || dist(s, atk.x, atk.y, d.x, d.y) < 2 || d.ossifiedRound === s.round)) continue;   // Ossified Ward (Eldritch F6): ranged 2+ only, never a Strike or contact hit, once a round
           if (x.id === "purpleLitany" && coverOnly) { for (const t of opponentsOn(s, atk, inst.tiles, false)) if (t.side === d.side && t.id !== d.id && !t.defeated && !t.status?.ward && dist(s, d.x, d.y, t.x, t.y) <= 2) out.push({ ...opt([t.x, t.y]), coverFor: t.id }); continue; }
@@ -246,7 +247,8 @@
       const caught = perfect || crescendoAnswer || fixedPrimed || auditPrimed || sunPrimed || wardPrimed || ossifiedPrimed ? 1 : hidden ? RD(s).fromCover.rushed : RD(s).rushed ?? 1;
       if(opt.ability==="objection"){ClassRuntime.auditor.sustain(s,d,attack,{...opt,caught},H);delete d.status.auditPrimed;}
       if (opt.ability === "plateChoir") ClassRuntime.law.choirSustain(s, d, attack, { ...opt, caught }, H);   // F3: store the Choir; tax a named attacker
-      if (opt.ability === "wardField") ClassRuntime?.shardback?.wardBerm(s, d, s.actors[attack?.owner], H, log);   // F5a: the berm rises toward the shooter
+      if (opt.ability === "wardField") ClassRuntime?.shardback?.wardBerm(s, d, s.actors[attack?.owner], H, log);
+      if (opt.ability === "smize") ClassRuntime?.dancer?.smizeAnswer(s, d, s.actors[attack?.owner], H);   // Burlesque Dancer SA4c: the answer Spotlights the shooter   // F5a: the berm rises toward the shooter
       if (fixedPrimed) { const atk = s.actors[attack.owner]; const litany = opt.ability === "purpleLitany"; const gazeName = litany ? "Purple Litany" : "Fixed Gaze"; if (atk && !atk.defeated) { atk.status.offTempo = { banned: attack.ability, expiresAt: (atk.ownerTurns ?? 0) + 2, by: d.id }; log(s, { kind: "respond", actor: d.id, target: atk.id, ability: opt.ability, primed: true, text: litany ? `${d.name}'s Purple Litany meets ${atk.name}'s ${attack.name} whole: the dome holds. ${atk.name} is off-tempo: ${H.ab?.(attack.ability)?.name || attack.ability} is forbidden for a round.` : `${d.name}'s Fixed Gaze meets ${atk.name}'s ${attack.name} whole: the held image holds. ${atk.name} is off-tempo: ${H.ab?.(attack.ability)?.name || attack.ability} is forbidden for a round.`, why: [`${gazeName}, primed: the Fixed foe's shot meets the whole ward, and the shooter cannot repeat the technique for a round.`] }); } H.Inspiration?.cash(s, d, litany ? "Look." : "Stay."); }   // W1c: a primed gaze cashes (the Hypnotist's line; Bishop F4 cashes "Look."; the round-cap and Inspiration cap live in cash)
       if (m.effect === "parry" && d.status.parry) { const pn = d.status.parry.name || "Rebound"; Object.assign(d.status.parry, crescendoAnswer ? { reacted: true, label: `${pn} (Crescendo)` } : perfect ? { reacted: true, perfect: true, label: `${pn} (perfect)` } : { reacted: true, rushed: caught, label: `${pn} (rushed)` }); }   // armed by the reaction: catching this hit costs no second one
       if (m.effect === "membrane" && d.status.membrane && !perfect && !crescendoAnswer) Object.assign(d.status.membrane, { rushed: caught, label: "Membrane (rushed)" });
@@ -354,6 +356,7 @@
         else if (!hasAgility(d, s)) d.tempoDebt = (d.tempoDebt || 0) + dodgeAp;   // godly agility: the debt never lands
         if (!freeRead) d.reaction -= 1; else d.freeReactionVs = null;
         d.x = opt.to[0]; d.y = opt.to[1];
+        if (opt.safe) ClassRuntime?.dancer?.encore(s, d, s.actors[p.attacker], H);   // Burlesque Dancer SA4c: Encore Call, a dodge out of the attack's reach
         log(s, { kind: "respond", actor: id, response: "reposition", safe: !!opt.safe, apCost: dodgeAp, text: `${d.name} dodges to (${d.x},${d.y})${p.inst.convene ? (opt.safe ? ", beyond the court’s reach" : ", still in the court’s reach") : (opt.safe ? ", out of the announced area" : ", still inside the area")}; ${dodgeAp ? `${dodgeAp} AP ${spendsNow ? "spent now" : hasAgility(d, s) ? "debt-free (godly agility)" : "charged as next-turn tempo debt"}` : "no action points"}${freeRead ? "; free reaction" : "; reaction spent"}.` });
       } else if (act.response === "dodgeThrow") {
         const opt = responseOptions(s, d, p.inst).find((o) => o.kind === "dodgeThrow" && o.to[0] === (act.to || [])[0] && o.to[1] === act.to[1]);
@@ -364,6 +367,7 @@
         if (!freeRead) d.reaction -= 1; else d.freeReactionVs = null;
         d.x = opt.to[0]; d.y = opt.to[1];
         if (d.status?.concealed) delete d.status.concealed;
+        if (opt.safe) ClassRuntime?.dancer?.encore(s, d, s.actors[p.attacker], H);   // Burlesque Dancer SA4c: Encore Call
         const atk = s.actors[p.attacker], bleedTurns = 2 + ((s.log.length * 7 + s.round * 13) % 4);   // deterministic 2-5 (this H has no seededChance)
         log(s, { kind: "respond", actor: id, response: "dodgeThrow", safe: !!opt.safe, apCost: throwAp, text: `${d.name} throws mid-dodge to (${d.x},${d.y}) (${throwAp ? `${throwAp} AP${spendsNow ? " spent now" : " charged as next-turn tempo debt"}` : "no action points"}; reaction spent).` });
         if (atk && !atk.defeated) {

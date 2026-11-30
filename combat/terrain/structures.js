@@ -27,7 +27,7 @@
 
   function setTile(a, x, y, ch, h) {
     const map = ch == null ? a.map : a.map.map((r, yy) => (yy === y ? r.slice(0, x) + ch + r.slice(x + 1) : r));
-    const height = h == null ? a.height : a.height.map((r, yy) => (yy === y ? r.slice(0, x) + String(h) + r.slice(x + 1) : r));
+    const height = h == null ? a.height : a.height.map((r, yy) => (yy === y ? (Array.isArray(r) ? r.map((v, xx) => xx === x ? h : v) : r.slice(0, x) + String(h) + r.slice(x + 1)) : r));
     return { ...a, map, height };
   }
 

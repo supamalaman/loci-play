@@ -375,6 +375,22 @@
         participants: [{ id: "player", character: "warden", side: "player", at: [3,3] }, { id: "student", character: "student", side: "enemy", at: [9,3] }],
         loadouts: { player: { primary: "barrier", secondary: "imagination", reserve: ["elasticity"], traits: ["fullBeliever"] } } };
     }
-    return { refugeLabTestOptions, canRecover, snapBack, snapBackReady, animatedBodyRules, toonFloor, summonPhiAdd, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
+    // Boss Frogan (claude-instant-regeneration-spec IR3; R-20261122-77, -78, -81), moved out of engine.js create() for the
+    // core budget (T-ER1-2): regeneration is boss-only; post-build trait grants don't recompute combat mods, so set
+    // passives.regenPerTurn directly as with the Emissary, and open the trait's insight card at spawn.
+    function froganRegen(s) {
+      const insightRules = H.insightRules;
+      for (const u of Object.values(s.actors)) {
+        if (u.boss !== "frogan") continue;
+        if (!(u.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === "instantRegeneration")) u.traits.push("instantRegeneration");
+        u.passives.regenPerTurn = s.rules.instantRegeneration?.lf ?? 20;
+        const T = insightRules?.data?.traits?.instantRegeneration, dk = s.insight?.decks?.[u.id];
+        if (T && dk?.cards && !dk.cards.some((c) => c.trait === "instantRegeneration")) {
+          dk.cards.unshift({ id: `${u.character}:trait:instantRegeneration`, kind: "trait", trait: "instantRegeneration", text: `${T.name}: ${T.text}`, open: true, difficulty: 0, spiritual: false, unlocks: T.unlocks || [] });
+          const kn = s.insight.knowledge?.[u.id]; if (kn?.revealed && !kn.revealed.includes(dk.cards[0].id)) kn.revealed.push(dk.cards[0].id);   // open card: known at spawn, like spawnKnowledge
+        }
+      }
+    }
+    return { froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, animatedBodyRules, toonFloor, summonPhiAdd, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
   })();
 });

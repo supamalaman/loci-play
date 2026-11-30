@@ -3273,9 +3273,21 @@
     propComedy: {riders:["class:clown","line","damage"],requires:{pairs:[["folding","collage"]]}},
     kitchenSink: {riders:["class:clown","announced","spread:radius"],requires:{pairs:[["folding","collage"]]}},
     jackInTheBox: {riders:["class:clown","announced","spread:radius"],requires:{pairs:[["folding","deception"]]}},
+    spotlight: {riders:["class:dancer","tax","inspiration"],requires:{pairs:[["tension","glamour"],["tension","lyricism"]]}},   // Burlesque Dancer SA4c
+    tease: {riders:["class:dancer","tax","spread:radius"],requires:{pairs:[["tension","glamour"],["tension","lyricism"]]}},
+    smize: {riders:["class:dancer","ward","reactive"],requires:{pairs:[["tension","glamour"]]}},
+    fanDance: {riders:["class:dancer","line","knockback"],requires:{pairs:[["tension","glamour"]]}},
+    showstopper: {riders:["class:dancer","announced","stun"],requires:{pairs:[["tension","glamour"]]}},
+    torchSong: {riders:["class:dancer","announced","damage"],requires:{pairs:[["tension","lyricism"]]}},
     // Prophecy S2 (R-20261124-20): Augury's seals. A prophecy's readings race; the payoff is whichever manifests (prophecy/prophecy.js).
     castTheLots: {riders:["signal","prophecy","root"], mechanics:["prophecy","root","bankedTempo"]},
-    doubleMeaning: {riders:["line","damage","prophecy"], mechanics:["prophecy","damage","stagger"]}
+    doubleMeaning: {riders:["line","damage","prophecy"], mechanics:["prophecy","damage","stagger"]},
+    // Boss Frogan (IR3, claude-instant-regeneration-spec): five boss abilities (3 normal, 2 enraged).
+    thresholdLeap: {riders:[],source:"boss:frogan"},
+    boundarySweep: {riders:["knockback"],source:"boss:frogan"},
+    manticoreSting: {riders:[],source:"boss:frogan"},
+    gildedPlume: {riders:[],source:"boss:frogan:enraged"},
+    thresholdRend: {riders:[],source:"boss:frogan:enraged"}
   });
   TECHNIQUE_IDS = Object.keys(PARTS).sort();
   const clone = x => x == null ? null : JSON.parse(JSON.stringify(x));

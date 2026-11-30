@@ -38,7 +38,7 @@
     const palace = source;
     return Object.entries(SD.summons).map(([id, s]) => {
       const room = (palace.rooms || {})[s.room] || {};
-      const bond = room.recalled ? 2 : room.visited ? 1 : 0;
+      const bond = s.tenantOnly ? 0 : room.recalled ? 2 : room.visited ? 1 : 0;
       return { id, name: s.name, attitude: s.attitude, room: s.room, bond, unlocked: bond > 0, duration: R.baseDuration + (bond === 2 ? R.bondBonusDuration : 0) };
     });
   }
@@ -74,8 +74,12 @@
   }
 
   // bond 2 / potencyMul come from the summon question (questions.scoreAnswer) or the palace recall.
-  function makeSummonActor(id, { owner = "player", at, bond = 1, potencyMul = 1, durationAdd = 0, program = null, form = null } = {}) {
+  function makeSummonActor(id, { owner = "player", at, bond = 1, potencyMul = 1, durationAdd = 0, program = null, form = null, coherence = null } = {}) {
     const s = SD.summons[id];
+    const stage = s.tenantOnly && coherence != null ? SD.azizaStage(coherence) : null;
+    const untimed = stage?.duration === null;
+    const turnsLeft = untimed ? null : Math.max(1, (stage?.duration ?? R.baseDuration) + (bond === 2 ? R.bondBonusDuration : 0) + durationAdd);
+    const maxLF = stage?.maxLF ?? R.maxLF;
     const tandemBlock = s.tandem ? JSON.parse(JSON.stringify(s.tandem)) : null;
     if (tandemBlock && Array.isArray(tandemBlock.programs) && tandemBlock.programs.length) {
       tandemBlock.activeProgram = program && tandemBlock.programs.some((p) => p.id === program) ? program : tandemBlock.programs[0].id;
@@ -85,10 +89,10 @@
       shape = Tandem.applyForm(tandemBlock, Math.min(tandemBlock.forms.length, 3, Math.max(1, Math.floor(form) || 1)));
     return {
       id: `summon-${id}`, name: shape.name, ...(shape.winged ? { winged: true } : {}), side: "player", controller: "ai", character: id, ...(shape.sprite || s.sprite ? { sprite: shape.sprite || s.sprite } : {}),   // a summon drawn from another body's art (Gaia); a molting tandem's form sheet (T5a)
-      summon: { key: id, owner, turnsLeft: Math.max(1, R.baseDuration + (bond === 2 ? R.bondBonusDuration : 0) + durationAdd), bond, potencyMul, ...(tandemBlock ? { tandem: tandemBlock } : {}) },   // Tandem T1: the row's tandem block rides on the actor; palace bond is untouched (R-20261114-10)
+      summon: { key: id, owner, turnsLeft, bond, potencyMul: potencyMul * (stage?.potency ?? 1), ...(stage ? { coherence, untimed } : {}), ...(tandemBlock ? { tandem: tandemBlock } : {}) },
       attitude: s.attitude, weights: SD.attitudes[s.attitude].weights,
       primary: s.standIn.primary, secondary: s.standIn.secondary,
-      maxLF: R.maxLF, lf: R.maxLF, x: at[0], y: at[1],
+      maxLF, lf: maxLF, x: at[0], y: at[1],
     };
   }
 
@@ -112,7 +116,7 @@
     if (spent && D.oncePerBattle) return no("already used this battle");
     if (!(apLeft > 0)) return no("no action points left");
     if (active.length >= R.maxActive) return no("a summon is already on the field");
-    const pool = unlocked.filter((id) => SD.summons[id] && !(R.oncePerEncounter && used.includes(id))).sort();
+    const pool = unlocked.filter((id) => SD.summons[id] && !SD.summons[id].tenantOnly && !(R.oncePerEncounter && used.includes(id))).sort();
     if (!pool.length) return no("no unlocked summon left to come");
     if (apLeft < deathDoorNeed(gambler)) return no(`fewer than the ${deathDoorNeed(gambler)} action points a summon costs${gambler ? " a Gambler" : ""}`);
     const chance = deathDoorChance(apLeft, gambler);
@@ -298,6 +302,7 @@
   }
 
   function afterOwnTurn(actor) {
+    if (actor.summon.untimed) return { actor, expired: false };
     const turnsLeft = actor.summon.turnsLeft - 1;
     return { actor: { ...actor, summon: { ...actor.summon, turnsLeft } }, expired: turnsLeft <= 0 };
   }
@@ -436,7 +441,7 @@
   }
 
   // The order is lost if the summon leaves before firing (expired or defeated).
-  function orderLost(summon) { return !!(summon.summon?.order && (summon.defeated || summon.summon.turnsLeft <= 0)); }
+  function orderLost(summon) { return !!(summon.summon?.order && (summon.defeated || (!summon.summon.untimed && summon.summon.turnsLeft <= 0))); }
 
   // A summon is a fresh body, not a copy of its summoner (Mala, 2026-10-27: a Napoleon called during the Warden Symbiote
   // came out wearing it, and turned into the Warden when it ended; "summons should have their own traits for balance
@@ -470,13 +475,19 @@
   // Each caller's own set (O2, O3): the player character keeps the account's list (familiars and dreams) plus the Raven;
   // anyone else gets its class's `familiars`, or the Raven if it has only the trait. Ids with no data row are dropped,
   // so a keeper's set stays empty until the Raven lands (K2). No dream key ever reaches a non-player caller.
+  function azizaCoherence(actor) {
+    const tenant = actor?.tenant;
+    return actor?.id === "player" && tenant?.id === "aziza" && tenant.hostId === actor.id && !tenant.borrowed ? tenant.coherence : null;
+  }
   function familiarSet(actor, accountList = []) {
     if (!callsPalace(actor)) return [];
     if (actor.id === "player") {   // + a summon a teaching scenario lends for this battle only (lentSummons: the Mosaic, Tandem T2b; R-20261115-15)
-      const lent = (actor.lentSummons || []).filter((id) => !!SD.summons[id] && !accountList.includes(id)), list = [...accountList, ...lent];
+      const lent = (actor.lentSummons || []).filter((id) => !!SD.summons[id] && !accountList.includes(id));
+      const list = [...accountList, ...lent].filter((id) => !SD.summons[id]?.tenantOnly);
+      if (azizaCoherence(actor) != null) list.push("aziza");
       return SD.summons.raven && !list.includes("raven") ? [...list, "raven"] : list;
     }
-    return [...new Set(classFamiliars(actor) || ["raven"])].filter((id) => !!SD.summons[id]);
+    return [...new Set(classFamiliars(actor) || ["raven"])].filter((id) => !!SD.summons[id] && !SD.summons[id].tenantOnly);
   }
   // Once per battle, per caller (O5): s.summonUsed keeps the player's calls as bare ids, exactly as before (pacts, death's
   // door and opening summons read them that way), and any other caller's as "<caller>@<id>" ("@", not ":", because dream
@@ -487,8 +498,14 @@
   const NOT_A_CALLER = "Only you, and those who keep a familiar, can call one.";
   function canCall(actor, battle, id, accountList = []) {
     if (!callsPalace(actor)) return { ok: false, reason: NOT_A_CALLER };
+    const coherence = id === "aziza" ? azizaCoherence(actor) : null;
+    if (id === "aziza") {
+      if (coherence == null) return { ok: false, reason: "House Aziza before calling her." };
+      if (battle.active?.includes("summon-aziza")) return { ok: false, reason: "Aziza is already on the field." };
+    }
     { const unfit = Tandem ? Tandem.admission(id, SD.summons[id]) : []; if (unfit.length) return { ok: false, reason: `Not admitted as a tandem: ${unfit[0]}.` }; }   // Tandem T1: a tandem row that fails admission cannot be called
-    return canSummon({ ...battle, used: usedBy(battle.used, actor.id) }, id, { unlocked: familiarSet(actor, accountList) });
+    const result = canSummon({ ...battle, used: usedBy(battle.used, actor.id) }, id, { unlocked: familiarSet(actor, accountList) });
+    return result.ok && coherence != null ? { ...result, coherence, duration: SD.azizaStage(coherence).duration } : result;
   }
   return { Tandem, Trial, callsPalace, familiarSet, usedKey, usedBy, canCall, NOT_A_CALLER, ownerState, freshen, revealTrueForm, revealMaxForm, maxRoom, activeForm, activeUltimate, trueFormTechnique, imaginaryFriendHost, deathDoor, deathDoorChance, deathDoorNeed, available, canSummon, placeSummon, placementTiles, makeSummonActor, afterOwnTurn, pickTarget,
     canOrderUltimate, orderUltimate, resolveUltimate, orderLost, data: SD };

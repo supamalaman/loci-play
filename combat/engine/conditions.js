@@ -507,7 +507,8 @@
     // destination is unreachable (never compels the impossible); consumed by the move it constrains or that defies it.
     const directiveLive = (s, a) => { const d = a.status?.moveDirective; return d && (d.untilRound == null || s.round <= d.untilRound) ? d : null; };
     function directiveDestOpen(s, a, dest) {
-      return !!H.paths(s, a.x, a.y, H.Injury.moveBudget(s, a, H.moveBudgetFor(s, a)), "move").pathTo(dest[0], dest[1]);
+      H.gateStop = gateStops(s, a);   // SA4b2: a destination past the Tofu Warden's gate is unreachable for a walk, so the directive sleeps
+      try { return !!H.paths(s, a.x, a.y, H.Injury.moveBudget(s, a, H.moveBudgetFor(s, a)), "move").pathTo(dest[0], dest[1]); } finally { H.gateStop = null; }
     }
     function consumeDirective(s, a, end, defied) {
       const d = directiveLive(s, a); if (!d) return;
@@ -961,6 +962,42 @@
       if (st.meter >= R.meter) submitFoe(s, a, t, `${a.name} drags ${t.name} down: the pool decides.`);
       return true;
     }
+    function tidewrestlerHolder(s) {   // S5: the wake belongs to a Tidewrestler battle; same pair check as the Coil
+      for (const a of Object.values(s.actors || {})) {
+        const hp = a.embodied && !a.embodied.defeated ? a.embodied : a;
+        if (hp.primary === "swale" && hp.secondary === "leverage") return a;
+      }
+      return null;
+    }
+    function wakeTally(s) {   // S5 light wake, pure: what the Kraken leaves behind (call once the battle is over)
+      const holder = tidewrestlerHolder(s);
+      if (!holder) return null;
+      const wetTiles = Object.keys(s.wildWet || {}).sort();
+      const spared = Object.values(s.actors || {})
+        .filter((a) => a.spared && a.defeatedBy === holder.id)
+        .map((a) => a.name || a.id);
+      if (!wetTiles.length && !spared.length) return null;
+      return { holder: holder.id, wetTiles, spared };
+    }
+    function recordWake(s) {   // S5: write the wake into the battle log once, so tapes and review carry it
+      if (!s || s.wakeRecorded) return null;
+      s.wakeRecorded = true;
+      const w = wakeTally(s);
+      if (!w) return null;
+      if (w.wetTiles.length) {
+        const shown = w.wetTiles.slice(0, 12).join(" ");
+        const rest = w.wetTiles.length > 12 ? ` and ${w.wetTiles.length - 12} more` : "";
+        log(s, { kind: "wake", actor: w.holder, tiles: w.wetTiles.slice(0, 12).map((k) => k.split(",").map(Number)),
+          text: `The water remembers: ${w.wetTiles.length} tile${w.wetTiles.length === 1 ? "" : "s"} stay${w.wetTiles.length === 1 ? "s" : ""} wet (${shown}${rest}).`,
+          why: ["S5 light wake: wet tiles persist in the battle record instead of vanishing with the state."] });
+      }
+      if (w.spared.length) {
+        log(s, { kind: "wake", actor: w.holder,
+          text: `Spared and counted: ${w.spared.join(", ")} (${w.spared.length}).`,
+          why: ["S5 light wake: foes the Tidewrestler spared are tallied, not just tapped out."] });
+      }
+      return w;
+    }
     // a.vessel: the Animal Tamer marked believes he cannot die, and a man who cannot die does not run (Muse's TAMER_KIT.md,
     // proposed and taken 2026-10-15 for Mala to confirm). The mark is cleared when the vessel falls (damage.js).
     const neverFlees = (a) => (a?.traits || []).some((t) => insightRules?.data?.traits?.[typeof t === "string" ? t : t?.id]?.neverFlees);
@@ -1334,6 +1371,7 @@
     function friction(s, a) {
       if (a.status?.slowStart?.expiresAt > a.ownerTurns) return "a slow start";
       if (a.status?.stagger) return "a stagger";
+      if (a.status?.nigariSlow?.expiresAt > a.ownerTurns) return "a nigari slow";   // Tofu Archer SA4b1
       if (H.tangleCut(a) > 0) return "a tangle";
       if (a.status?.moveAdd?.expiresAt > a.ownerTurns && a.status.moveAdd.amount < 0) return "slowed steps";
       if ((H.Injury?.gradeOf(a, "legs") || 0) >= 1) return "a hurt leg";
@@ -1352,8 +1390,61 @@
     // The move pathfinder for a unit's own move (the move action and moveOptions): engine.js paths() lets a water runner
     // step onto deep water only while H.waterRun names it, so a dodge, a rout or an AI approach never routes one there.
     function movePaths(s, a, budget) {
+      H.waterRun = waterRunner(s, a) ? a.id : null; H.gateStop = gateStops(s, a);   // SA4b2 Gate Stands: engine.js paths() records a gate tile but walks no farther
+      try { return H.paths(s, a.x, a.y, budget, "move"); } finally { H.waterRun = null; H.gateStop = null; }
+    }
+    // SA4b2, the Tofu sisters' two holds (R-20261129-04, -05, -08). Each keys on the class or a granted passive of the same
+    // id, the shape of wobble and of SA4b1 (the trio are event-only enemies with no class-builds rows).
+    const tofuHolds = (u, cls, pid) => !!u && !u.defeated && (u.character === cls || !!u.passives?.[pid]);
+    const touching = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
+    // Gate Stands: the tiles next to (a Map of tile key to the Warden) a live enemy Tofu Warden end a foe's walk. A flyer passes. The walker's own tile is where
+    // paths() starts, so it is always walked from: a foe that starts beside her may walk away. Only the walk reads it (movePaths): jumps, climbs, pushes, dodges.
+    function gateStops(s, a) {
+      if (!a || H.ClassRuntime?.flies(a)) return null;
+      let out = null;
+      for (const w of Object.values(s.actors)) {
+        if (w.id === a.id || w.side === a.side || !tofuHolds(w, "tofu_warden", "gate_stands")) continue;
+        for (const [dx, dy] of H.DIRS) { const x = w.x + dx, y = w.y + dy; if (!out?.has(H.key(x, y))) (out ||= new Map()).set(H.key(x, y), w); }
+      }
+      return out;
+    }
+    // The reason the move action gives for a tile the gate cut off (one it could reach with no gate), or null.
+    function gateRefusal(s, a, budget, tx, ty) {
+      const stops = gateStops(s, a); if (!stops) return null;
       H.waterRun = waterRunner(s, a) ? a.id : null;
-      try { return H.paths(s, a.x, a.y, budget, "move"); } finally { H.waterRun = null; }
+      try { return H.paths(s, a.x, a.y, budget, "move").pathTo(tx, ty) ? `Gate Stands: ${[...stops.values()][0].name} holds the gate. A walk that steps next to ${[...stops.values()][0].name} ends there.` : null; } finally { H.waterRun = null; }
+    }
+    // (turns.js endTurn: an owner turn's end; a True Speed beat end returns before the upkeep and binds nobody.)
+    // Sample Tray: a unit that ends its own turn next to a live enemy Tofu Yokai is bound until the end of its next turn, at
+    // most once a round. While it stays next to her and has not walked, jumped or climbed (the three move actions clear it), a
+    // technique that would hit one of its foes and not her is refused (attacks only, R-20261129-08); one that hits her spends
+    // it. The AI's foe list narrows to her the same way (ai.js candidates).
+    function trayTurnEnd(s, a) {
+      if (!a || a.defeated || a.trayRound === s.round) return;
+      const y = Object.values(s.actors).find((u) => u.id !== a.id && u.side !== a.side && tofuHolds(u, "tofu_yokai", "sample_tray") && touching(a, u));
+      if (!y) return;
+      a.trayRound = s.round;
+      a.status.sampleTray = { label: "Smells the tofu", owner: a.id, source: y.id, expiresAt: a.ownerTurns + 2 };
+      log(s, { kind: "status", actor: y.id, target: a.id, text: `Sample Tray: ${a.name} smells ${y.name}'s tofu.`, why: [`While ${a.name} stays next to ${y.name} and until it walks, jumps or climbs, its next attack must include ${y.name} (through the end of its next turn).`] });
+    }
+    function trayBinder(s, a) {
+      const b = a?.status?.sampleTray; if (!b || !(b.expiresAt > a.ownerTurns)) return null;
+      const y = s.actors[b.source]; return y && !y.defeated && touching(a, y) ? y : null;
+    }
+    const trayVictims = (s, a, m, t) => {   // the foes a technique would hit: its targets and the units on its tiles
+      if (!(m.target === "enemy" || m.effect === "damage" || (m.potency || 0) > 0)) return [];
+      const on = new Set((t.tiles || []).map(([x, y]) => H.key(x, y)));
+      return Object.values(s.actors).filter((u) => !u.defeated && u.id !== a.id && u.side !== a.side && ((t.targets || []).includes(u.id) || on.has(H.key(u.x, u.y))));
+    };
+    function trayRefusal(s, a, m, t) {
+      const y = trayBinder(s, a); if (!y) return null;
+      const hit = trayVictims(s, a, m, t);
+      return hit.length && !hit.some((u) => u.id === y.id) ? `Sample Tray: ${a.name} smells ${y.name}'s tofu. Aim this attack at ${y.name}, or walk away first.` : null;
+    }
+    function traySpend(s, a, m, t) {
+      const y = trayBinder(s, a); if (!y || s.preview || !trayVictims(s, a, m, t).some((u) => u.id === y.id)) return;
+      delete a.status.sampleTray;
+      log(s, { kind: "status", actor: a.id, target: y.id, text: `${a.name} has a go at ${y.name}'s tray: the smell lets go.` });
     }
     // Keeps a.speedState ("blur" | "friction") in step with the rule and logs each change once. The status card reads it.
     function speedSync(s, a) {
@@ -1507,7 +1598,7 @@
       }
       return out;
     }
-    return { friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, entangle,
+    return { friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

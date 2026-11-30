@@ -65,7 +65,7 @@
         if (!def) return "No such summon.";
         if (!summonRules.callsPalace(a)) return summonRules.NOT_A_CALLER;   // K1 O1: the player character, a familiarKeeper, or a class with familiars (Mala, 2026-11-07)
         const unlocked = summonRules.familiarSet(a, act.unlocked || []).includes(act.summon);   // K1 O2: only from the caller's own set
-        if (!unlocked) return `${def.name} is not unlocked yet.`;
+        if (!unlocked) return def.tenantOnly ? "House Aziza before calling her." : `${def.name} is not unlocked yet.`;
         const cost = summonProfile(s, a.id, act.summon);   // Tandem T2c: a passed tandem's first call costs nothing
         if (Array.isArray(act.unlocked) && a.id === "player") s.unlockedSummons = act.unlocked.slice();   // remembered for death's door (the player's list only: K1, an ally's call carries its own set)
         const can = summonReadiness(s, a.id, act.summon, act.unlocked);
@@ -84,8 +84,9 @@
         if (cost.freeCall) summonRules.Trial?.spendFree(s, a, act.summon, log);
         if (s.summonQuestionBoost > 0) { score.correct = true; score.bond = 2; score.durationBonus = 1; score.potencyMul = 1.2; s.summonQuestionBoost--; }
         if (score.correct) s.summonCorrectAnswers++;
-        const raw = summonRules.makeSummonActor(act.summon, { owner: a.id, at, bond: score.bond, potencyMul: score.potencyMul, durationAdd: a.passives?.summonDurationAdd || 0, program: act.program, form: s.tandemForms?.[act.summon] });   // Tandem T4: the form the account says it has reached (tandem-trial.js battleStart), never one the action names
+        const raw = summonRules.makeSummonActor(act.summon, { owner: a.id, at, bond: score.bond, potencyMul: score.potencyMul, durationAdd: a.passives?.summonDurationAdd || 0, program: act.program, form: s.tandemForms?.[act.summon], coherence: can.coherence });   // Tandem form and tenant Coherence come from battle state, not the action.
         const summon = liveSummon(s,a,raw);
+        if (can.coherence != null) summon.passives.damageDealtMul = summonRules.data.azizaStage(can.coherence).potency;
         summonRules.Tandem?.noteGrowth(s, summon, {}); summonRules.Tandem?.applyRung?.(s, summon, log);   // Tandem T6: it arrives at its ladder rung   // Tandem T4: it was out this battle (the account reads it at the end)
         if (hasTrait(a, "attentionToDetail")) { summon.maxLF = summon.lf = Math.round(summon.maxLF * 1.25); log(s, { kind: "effect", actor: a.id, target: summon.id, text: `Attention to Detail: ${summon.name} arrives sturdier (${summon.maxLF} LF).` }); }
         a.status.imaginedRehearsal = null;
@@ -95,7 +96,8 @@
         if (s.dreamSpace && dreamSpaceRules?.summonTurnTicks(s.dreamSpace) === false) s.dreamSpace.summons.push(summon.id);
         s.order.splice(s.turnIndex + 1, 0, summon.id); s.summonUsed.push(summonRules.usedKey(a.id, act.summon));   // K1 O5: once per battle, per caller
         const prog = summonRules.Tandem?.activeProgram?.(summon);
-        log(s, { kind: "summon", actor: summon.id, text: `${summon.name} arrives at (${at[0]},${at[1]}) for ${summon.summon.turnsLeft} turns${prog ? ` · Program: ${prog.name}` : ""}${score.correct ? ". Correct: " + score.explain : ". " + score.explain}` });
+        const stay = summon.summon.untimed ? "for the rest of the battle or until defeated" : `for ${summon.summon.turnsLeft} turns`;
+        log(s, { kind: "summon", actor: summon.id, text: `${summon.name} arrives at (${at[0]},${at[1]}) ${stay}${prog ? ` · Program: ${prog.name}` : ""}${score.correct ? ". Correct: " + score.explain : ". " + score.explain}` });
       },
       callPact(s, a, act) {
         if (a.form?.golden) return "The Integrated Self has no need to summon.";

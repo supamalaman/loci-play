@@ -27,11 +27,22 @@
     const w = T.winnerOf(t);
     return w === "player" ? `<span class="cc-tape-badge win">Win</span>` : w === "none" || w === "draw" ? `<span class="cc-tape-badge">Draw</span>` : `<span class="cc-tape-badge loss">Loss</span>`;
   };
+  // knowledgeAtEnd is s.insight.knowledge, keyed by actor id (loop 1a226350aae). Every actor gets its own entry at spawn
+  // (insight.js spawnKnowledge: revealed, progress, invested). As a viewer, the same entry also holds one entry per target
+  // it has read cards about (knowledge[viewer][target]), the place deck ("place:<name>"), and K1's ledger of facts by
+  // subject (_entries; observation.js recordFact), where Investigate files face-down cards and a concealed lot without a
+  // target entry (actions-observe.js). A viewer has learned about a fighter when it holds a target entry for it, or a
+  // ledger entry for a subject that is itself an actor in the tape (so plants and "_field" do not count).
+  const DECK_FIELDS = new Set(["revealed", "progress", "invested"]);
   function knowledgeLines(t) {
-    const out = [];
-    for (const [side, targets] of Object.entries(t.knowledgeAtEnd || {})) {
-      const n = targets && typeof targets === "object" ? Object.keys(targets).filter((k) => !k.startsWith("_")).length : 0;
-      if (n) out.push(`${side}: learned about ${n} ${n === 1 ? "fighter" : "fighters"}`);
+    const out = [], cards = Array.isArray(t.cards) ? t.cards : [], know = t.knowledgeAtEnd || {};
+    const nameOf = (id) => cards.find((c) => c && c.id === id)?.name || id;
+    for (const [viewer, k] of Object.entries(know)) {
+      if (!k || typeof k !== "object" || Array.isArray(k)) continue;
+      const read = Object.keys(k).filter((id) => !DECK_FIELDS.has(id) && !id.startsWith("_") && !id.includes(":"));
+      const filed = Object.keys(k._entries && typeof k._entries === "object" ? k._entries : {}).filter((id) => id !== viewer && Object.hasOwn(know, id));
+      const n = new Set([...read, ...filed]).size;
+      if (n) out.push(`${nameOf(viewer)} learned about ${n} ${n === 1 ? "fighter" : "fighters"}`);
     }
     return out;
   }

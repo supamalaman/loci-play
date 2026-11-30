@@ -341,6 +341,7 @@
       observeSummon(s, a, act) {   // Observe teaches O2c (D7): study a summon's palace room: the first study each battle adds +1 hint to its calling question
         const def = summonRules?.data?.summons?.[act.summon];
         if (!def) return "No such summon.";
+        if (def.tenantOnly && !summonRules.familiarSet(a).includes(act.summon)) return "House Aziza before studying her room.";
         if (!def.room) return `${def.name} has no palace room to study.`;   // Tandem T2b: the Mosaic is lent from the Tandem wing, not the palace
         if (!H.Observation.eligible(a)) return "This unit cannot study a palace room.";
         if (s.summonHints?.[a.id]?.[act.summon]) return "Already studied this battle: no new hint.";

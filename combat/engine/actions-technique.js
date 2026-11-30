@@ -127,6 +127,7 @@
         const aim = act.target || (m.target === "self" ? [a.x, a.y] : null);
         const t = target(s, src, m, aim?.[0], aim?.[1], act);
         if (!t.ok) return t.error;
+        { const no = H.trayRefusal(s, a, m, t); if (no) return no; }   // SA4b2 Sample Tray: a bound attack must include the Yokai, refused before any cost
         { const me = ClassRuntime?.mise?.validate(s, a, act, m, classH()); if (me) return me; }   // Mise en Place: the whole station plan, before anything is paid
         { const he = ClassRuntime?.homology?.validate(s, a, act, m, classH()); if (he) return he; }   // Homology: the two techniques compared, before anything is paid
         if (m.timing === "delayed" && !(t.targets || []).some(id=>s.actors[id] && !s.actors[id].defeated && !s.actors[id].notArrived))
@@ -161,6 +162,8 @@
         if (m.tier === "ultimate" && !internal?.prepaid) H.Inspiration.ultimateFired(s, a);   // Legend's Cloth (JG1): every cast ultimate counts once: bar, mastery or sequel; a prepaid card counted at its set (mystery.js)
         if (!s.preview) ClassRuntime?.auditor?.committed(s,a,{...m,id:act.ability},{...classH(),Factions:H.Factions,Parley:H.Parley});
         if (!s.preview) ClassRuntime?.magenta?.commit?.(s, a, {...m,id:act.ability, targets: t.targets}, classH());
+        H.traySpend(s, a, m, t);   // SA4b2 Sample Tray: a committed attack that hits the Yokai lets go (never in a preview)
+        if (!s.preview) ClassRuntime?.dancer?.commit?.(s, a, { ...m, id: act.ability }, classH());   // Burlesque Dancer SA4c: a Spotlight or Tease is spent at the cast; a Spotlight spent is her Inspiration
         s.stats.abilityUses[act.ability] = (s.stats.abilityUses[act.ability] || 0) + 1; H.Exposure.used(s, a, act.ability, m);
         if (crescendoFree) H.Inspiration.crescendoFreeUsed(a, act.ability);   // the free cast is spent at commit
         if (m.crescendo) H.Inspiration.crescendoArm(s, a, m);   // the Crescendo spends its Inspiration and bends the rule once the cast is committed
@@ -226,7 +229,7 @@
         const announcedTiles = deception ? rangeEnvelope(s, a, claimedRange) : t.tiles;
         const aimed = t.aim || act.target;
         const civilianTarget = a.id === "player" && Array.isArray(aimed) ? actorAt(s, ...aimed) : null;
-        const inst = { ...m, gap:act.gap||"north", ignoreCover:act.ability==="longView", owner: a.id, origin:[src.x,src.y], sourceHeight: heightAt(s, src.x, src.y), mult, tiles: t.tiles, announcedTiles, deception, claimedRange, part: act.part || "foliage",
+        const inst = { ...m, ...(act.ability === "drown" ? { phiPaid: internal?.prepaid ? (internal.phiPaid ?? 0) : (!freeFirst && !inspired ? m.cost : 0) } : {}), gap:act.gap||"north", ignoreCover:act.ability==="longView", owner: a.id, origin:[src.x,src.y], sourceHeight: heightAt(s, src.x, src.y), mult, tiles: t.tiles, announcedTiles, deception, claimedRange, part: act.part || "foliage",
           section: t.section || null, sourceTile: t.source || null, projectionProperty: t.property || null, projectionAxis: t.axis || null, projectionStoppedAt: t.stoppedAt || null, fragment: t.fragment || null, fragmentId: act.fragmentId || null,
           route: t.route || null, cureChoice: t.cureChoice, targets: t.targets || [], ...(civilianTarget?.side === "civilian" ? { courtTarget: civilianTarget.id } : {}), aim: t.aim || act.target || null, maidFilth: !!t.maidFilth, objective:act.objective||t.objective||null, surrender:act.surrender||null, stake:act.stake||null, method:act.method||null, force:act.force||null, gear:act.gear||null,
           misePlan: act.stations || null, miseOrder: act.order || null, rule:act.rule||null, participants:act.participants||null, restriction:act.restriction||null, orderAbility:act.orderAbility||null, orderTarget:act.orderTarget||null,

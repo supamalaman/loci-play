@@ -7,9 +7,9 @@
 //   mount(host, ctx)  ctx = { account(), Town, back() } (setAccount unused: visits write nothing)
 //   current()         the open visit's { town, session }, or null (the page test drives it)
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./palace-data.js"), require("./palace.js"), require("../summons/summons-data.js"));
-  else root.ConceptCombatPalaceUI = factory(root.ConceptCombatPalaceData, root.ConceptCombatPalace, root.ConceptCombatSummonData);
-})(typeof self !== "undefined" ? self : this, function (PD, Palace, SD) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./palace-data.js"), require("./palace.js"), require("../summons/summons-data.js"), require("../account/tenancy.js"));
+  else root.ConceptCombatPalaceUI = factory(root.ConceptCombatPalaceData, root.ConceptCombatPalace, root.ConceptCombatSummonData, root.ConceptCombatTenancy);
+})(typeof self !== "undefined" ? self : this, function (PD, Palace, SD, Tenancy) {
   const esc = (s) => String(s ?? "").replace(/[&<>\x22]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\x22": "&quot;" }[c]));
   let open = null;   // one visit at a time: a new mount closes the last one
   let visits = 0;    // session visit counter: the know variant is deterministic within a visit
@@ -17,8 +17,9 @@
   // Passed tandems from the account record (account/account.js tandemsPassed: status "passed").
   const passedTandems = (account) => Object.entries((account && account.tandems) || {}).filter(([, r]) => r && r.status === "passed").map(([id]) => id);
 
-  function buildTown() {
-    return { SIZE: PD.SIZE, surfaceAt: PD.surfaceAt, buildings: PD.buildings, npcs: [], start: PD.start, TILE_W: PD.TILE_W, TILE_H: PD.TILE_H };
+  function buildTown(residents) {
+    const size = Math.max(PD.SIZE, ...residents.filter((r) => r.at).map((r) => Math.ceil(Math.max(...r.at) + 2)));
+    return { SIZE: size, surfaceAt: (x, y) => PD.surfaceAt(x, y) || (x >= 0 && y >= 0 && x < size && y < size ? "marble" : null), buildings: PD.buildings, npcs: [], start: PD.start, TILE_W: PD.TILE_W, TILE_H: PD.TILE_H };
   }
 
   // Summon idle art lives under its own folder; town object sprites are flat files (spec: reuse indoor art).
@@ -33,9 +34,9 @@
   function mount(host, ctx) {
     if (open) { open.town.destroy(); open = null; }
     const account = ctx.account();
-    const residents = Palace.place(Palace.roster(account, SD, passedTandems(account)));
-    const town = buildTown();
-    for (const r of residents) if (r.at) town.npcs.push({ id: "res-" + r.id, name: r.name, sprite: r.sprite, at: r.at, resident: r });
+    const residents = Palace.place([...Palace.roster(account, SD, passedTandems(account)), ...Palace.tenants(account, Tenancy)]);
+    const town = buildTown(residents);
+    for (const r of residents) if (r.at) town.npcs.push({ id: "res-" + r.id, name: r.name, sprite: r.sprite, at: r.at, resident: r, ...(r.tenantId === "aziza" ? { height: 115.2 } : {}) });
     addSigns(town, residents);
     const visitIndex = visits++;
     host.innerHTML = "";
@@ -65,13 +66,15 @@
       modal.setAttribute("aria-label", `Talk to ${r.name}`);
       modal.style.cssText = "position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:20;max-width:460px;width:92%;padding:16px";
       modal.returnFocus = document.activeElement;
-      const img = Palace.idlePath(r.sprite);
+      const img = r.kind === "tenant" ? `combat/sprites/${r.sprite}/portrait-neutral.png` : Palace.idlePath(r.sprite);
       modal.innerHTML = `<div class="cc-card cc-palace-card"><h3 style="margin:0 0 6px">Talk to ${esc(r.name)}</h3>` +
         `<img src="${esc(img)}" alt="${esc(r.name)}" style="max-width:180px;display:block;margin:0 0 8px" data-palace-portrait>` +
         `<div data-palace-topics>${topics.map((t, i) => `<button type="button" data-palace-topic="${i}" style="display:block;width:100%;text-align:left;margin:6px 0">${esc(t.label)}</button>`).join("")}</div>` +
         `<p class="cc-palace-line cc-muted" aria-live="polite">Choose a topic.</p>` +
         `<button type="button" data-palace-back style="margin-top:6px">Back (Esc)</button></div>`;
       inner.appendChild(modal);
+      const portrait = modal.querySelector("[data-palace-portrait]");
+      if (portrait) portrait.onerror = () => { portrait.alt = `${r.name}: portrait unavailable`; };
       if (npc.faceLeft) { const portrait = modal.querySelector("[data-palace-portrait]"); if (portrait) portrait.style.transform = "scaleX(-1)"; }   // the portrait faces with the figure
       modal.querySelector("[data-palace-back]").onclick = () => closeTalk(true);
       for (const btn of modal.querySelectorAll("[data-palace-topic]")) {
@@ -103,6 +106,7 @@
       onOpen: (id) => { if (!ended && id === "leave") end(); },
       onTalk: (npc) => openTalk(npc),
       title: "Mind Palace", ground: PD.GROUND, spriteUrl,
+      centerOnPlayer: town.SIZE > PD.SIZE,
       startAt: PD.start.at, startFacing: PD.start.facing,
     });
     addEventListener("keydown", onKey);   // window, like town: document never sees window-dispatched keys

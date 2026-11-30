@@ -50,7 +50,7 @@
     council: { slots: [[2.5, 3.5], [5.5, 3.5], [8.5, 3.5], [11.5, 3.5], [14.5, 3.5]] },
     living: { slots: [[2.5, 6.5], [2.5, 9.5], [12.5, 9.5], [2.5, 12.5], [13.5, 12.5]] },
     mosaic: { slots: [[7.5, 7.5]] },
-    tenant: { slots: [[9.5, 5.5]] },   // MP1: the wing is marked but empty, so it always shows the Quiet Sign; MP2 fills it with housed tenants
+    tenant: { slots: [[9.5, 5.5], [9.5, 12.5]] },
     overflow: { slots: [[5.5, 9.5], [8.5, 9.5], [6.5, 12.5], [11.5, 11.5]] },
   };
   const ROOM_WING = {
@@ -67,6 +67,7 @@
     mitsuko: "Leave the bench clear. Someone always needs a moment before they're ready to speak.",
     the_king: "I moved the throne back. There's room for one more chair now.",
     mosaic: "The first tile from each foe stays with me. The same foe can't give me another.",
+    "tenant:aziza": "The hall will take you back outside. My door is the one I leave open.",
   };
 
   const TOPICS = [

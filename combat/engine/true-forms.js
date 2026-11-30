@@ -146,6 +146,7 @@
       for (const id of field?.summons || []) {
         const summon = s.actors[id]; if (!summon || summon.defeated) continue;
         Object.assign(summon, dreamSpaceRules.onCloseSummon(summon));
+        if (summon.summon?.untimed) continue;
         log(s, { kind: "summon", actor: summon.id, text: summon.summon?.maxForm ? `${summon.name} stays: a MAX form outlives the dream.` : `${summon.name} will linger for one more turn as the Dream Space closes.` });   // MAX keeps its doubled turns (dreamspace.js onCloseSummon)
       }
     }

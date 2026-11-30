@@ -13,6 +13,10 @@
   const reward = { correct: { bond: 2, durationBonus: 1, potencyMul: 1.2 }, wrong: { bond: 1, durationBonus: 0, potencyMul: 1 } };
 
   const bank = {
+    aziza: [
+      { id: "aziza-steady", prompt: "At what Coherence does Aziza first match a standard Familiar’s base strength and stay?", choices: ["50 Coherence", "20 Coherence", "100 Coherence"], answer: 0, explain: "She is Faint below 50, then matches a standard Familiar until Full Coherence." },
+      { id: "aziza-coherence", prompt: "When does Aziza stay until defeated or the battle ends?", choices: ["At 100 Coherence", "At 50 Coherence", "As soon as she is housed"], answer: 0, explain: "At 50 Coherence Aziza matches a standard Familiar's base strength and stay. At 100 she grows stronger and has no turn limit." },
+    ],
     the_king: [
       { id: "king-law", prompt: "While There Is Only the Law holds, what can't the King do?", choices: ["Move", "Attack", "Be damaged"], answer: 0,
         explain: "The law binds its owner too: the King is rooted while his allies are protected." },

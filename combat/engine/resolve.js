@@ -141,7 +141,7 @@
           const protection = Math.round(inst.potency);
           if ((u.status.ward?.protection || 0) <= protection) u.status.ward = { label: "Imagined shelter", owner: u.id, ...(company ? {} : { image: true }), protection, expiresAt: u.ownerTurns + 1 };   // image: the Hold the Image ward Fixed Gaze fires (not the ultimate's)
           const stay = u.summon || u.summonBinding;
-          const extend = company && stay && !stay.imaginedExtension;
+          const extend = company && stay && !stay.untimed && !stay.imaginedExtension;
           if (extend) { stay.turnsLeft += R.summonTurnAdd; stay.imaginedExtension = true; }
           log(s, { kind: "imagination", actor: a.id, target: u.id, text: `${u.name} holds ${u.status.ward.protection} ward${extend ? ` and gains ${R.summonTurnAdd} remaining turn once for this incarnation` : ""}. Wards are replaced, never added.` });
         }
@@ -311,7 +311,7 @@
         const tiles = inst.tiles.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0])
           .filter(([x, y]) => !(ClassRuntime?.gradeResisted && ClassRuntime.gradeResisted(s, a, x, y, classH())));   // As-Built tiles hold out of the terrace
         if (!tiles.length) { log(s, { kind: "earthwork", actor: a.id, text: `${a.name}'s terrace finds no tile it can reshape: every tile holds its as-built shape.` }); return; }
-        const total = tiles.reduce((sum, [x, y]) => sum + s.arena.height[y][x], 0), base = Math.floor(total / tiles.length), remainder = total % tiles.length;
+        const total = tiles.reduce((sum, [x, y]) => sum + s.arena.height[y][x], 0), base = Math.floor(total / tiles.length), remainder = ((total % tiles.length) + tiles.length) % tiles.length;
         let cutUnits = 0; const changed = [];
         tiles.forEach(([x, y], i) => {
           const old = s.arena.height[y][x], next = base + (i < remainder ? 1 : 0);
@@ -1222,7 +1222,7 @@
       return { mult, why: `Splash ×${mult.toFixed(2)}: ${n} tiles caught.` };
     }
     function moduleArena(arena) {
-      return { ...clone(arena), height: (arena.height || []).map((row) => row.join("")) };
+      return { ...clone(arena), height: (arena.height || []).map((row) => Array.isArray(row) ? row.slice() : Array.from(row, Number)) };
     }
     function engineArena(arena) {
       return { ...arena, height: (arena.height || []).map((row) => typeof row === "string" ? Array.from(row, Number) : row) };

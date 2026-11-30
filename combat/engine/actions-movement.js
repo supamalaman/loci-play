@@ -69,9 +69,9 @@
         if((a.committed?.noRetreat||a.promise?.surrender==="retreat")&&presidentRules&&!presidentRules.canMove({...presidentUnits(s).find(u=>u.id===a.id),committed:{noRetreat:true}},{x:tx,y:ty},presidentUnits(s).filter(u=>u.side!==a.side)))return "Your commitment has surrendered retreat: that move would increase your distance from the nearest enemy.";
         const baseBudget = H.Injury.moveBudget(s, a, moveBudgetFor(s, a) - (a.pathwayPromise ? 2 : 0));   // the homeward extra sits on top of the legs-adjusted base
         const budget = H.Injury.moveBudget(s, a, moveBudgetFor(s, a)), moveMap = H.movePaths(s, a, budget), route = moveMap.pathTo(tx, ty);   // Injury: the move action reads the same legs budget as moveOptions (wounded −1, maimed 0)
-        if (!route || route.length < 2) return `Not reachable within ${budget} move points.`;
+        if (!route || route.length < 2) return H.gateRefusal(s, a, budget, tx, ty) || `Not reachable within ${budget} move points.`;   // SA4b2: a tile the gate cut off says so
         { const wet = H.wetEnd(s, a, tx, ty); if (wet) return wet; }   // True Super Speed: a runner who cannot swim crosses deep water but does not stop on it
-        const from = [a.x, a.y], spent = moveMap.dist.get(key(tx, ty));
+        const from = [a.x, a.y], spent = moveMap.dist.get(key(tx, ty)), gate = H.gateStops(s, a);   // SA4b2: the gate tiles, read before the walk
         if (a.pathwayPromise && spent > baseBudget && dist(s, tx, ty, a.pathwayPromise.x, a.pathwayPromise.y) >= dist(s, a.x, a.y, a.pathwayPromise.x, a.pathwayPromise.y)) return "The extra homeward movement is only available when this move reduces distance to the declared destination.";
         const dir = H.directiveLive(s, a);   // destination directives (machine P2): a live directive names the next endpoint
         const dirOpen = dir && H.directiveDestOpen(s, a, dir.dest);
@@ -82,7 +82,7 @@
         const spendError = spendTempo(s, a, moveCost, "Move"); if (spendError) return spendError;
         H.consumeMoveMods(s, a, route);   // movement money (machine P1): a paid move spends once-mods
         if (H.waterRunner(s, a)) a.waterRunning = true;   // True Super Speed: deep tiles crossed mid-run start no drowning (conditions.js refreshWaterDrowning)
-        a.moved = true; a.walkedThisTurn = (a.walkedThisTurn || 0) + route.length - 1; const traversed = [from];
+        a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; a.walkedThisTurn = (a.walkedThisTurn || 0) + route.length - 1; const traversed = [from];
         for (const [x, y] of route.slice(1)) {
           const prev = [a.x, a.y]; a.x = x; a.y = y; traversed.push([x, y]);
           const drop = heightAt(s, prev[0], prev[1]) - heightAt(s, x, y);
@@ -105,6 +105,7 @@
           provokeOpportunity(s, a, prev, [x, y]);
           if (a.defeated) break;
         }
+        if (!a.defeated && gate?.has(key(a.x, a.y))) log(s, { kind: "status", actor: gate.get(key(a.x, a.y)).id, target: a.id, text: `Gate Stands: ${a.name} walks up to ${gate.get(key(a.x, a.y)).name} and stops.`, why: ["A walk that steps next to the Tofu Warden ends there."] });
         delete a.waterRunning;   // True Super Speed: the run is over; wherever it ended, water counts again
         if (a.awakened && a.awakened.size >= 3 && !a.defeated) {   // Tsukumogami: a size-3 footfall staggers every unit it ends beside, like a slam
           const tiles = footprint(a), near = new Set();
@@ -162,7 +163,7 @@
         if (drop < 2) return "Jump is only needed for a drop of 2 or more levels.";
         if (tileAt(s, tx, ty).blocksMove || (barrierAt(s, tx, ty) && !barrierAt(s, tx, ty).passable) || unitAt(s, tx, ty)) return "The landing tile is blocked.";
         if (sized(a) && !footOpen(s, a, tx, ty, "move")) return "The landing has no room for the whole body.";   // TS-01: a big body must fit its footprint where it lands
-        const from = [a.x, a.y], fromHeight = heightAt(s, a.x, a.y); spendTempo(s, a, jumpCost(s, a), "Jump"); a.x = tx; a.y = ty; a.moved = true; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
+        const from = [a.x, a.y], fromHeight = heightAt(s, a.x, a.y); spendTempo(s, a, jumpCost(s, a), "Jump"); a.x = tx; a.y = ty; a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
         applyFall(s, a, a, fromHeight, heightAt(s, tx, ty), true, "jumping"); applyEntryEffects(s, a, a, tx, ty);
         if (!a.defeated) provokeOpportunity(s, a, from, [tx, ty]);
         log(s, { kind: "jump", actor: a.id, path: [from, [tx, ty]], text: `${a.name} jumps down ${drop} levels to (${tx},${ty}).` });
@@ -178,7 +179,7 @@
         if (!climbOptions(s, a.id).some(o => o.to[0] === tx && o.to[1] === ty)) return "Choose an adjacent ledge you can climb.";   // TS-01: climbOptions already drops ledges the whole footprint cannot fit
         const climbCost = H.climbCost(s, a);
         const spendError = spendTempo(s, a, climbCost, "Climb"); if (spendError) return spendError;
-        const from = [a.x, a.y], rise = heightAt(s, tx, ty) - heightAt(s, a.x, a.y); a.x = tx; a.y = ty; a.moved = true; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
+        const from = [a.x, a.y], rise = heightAt(s, tx, ty) - heightAt(s, a.x, a.y); a.x = tx; a.y = ty; a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
         log(s, { kind: "climb", actor: a.id, path: [from, [tx, ty]], text: `${a.name} climbs ${rise} levels to (${tx},${ty}); the climb uses the main action.` });
         applyEntryEffects(s, a, a, tx, ty);
         if (!a.defeated) provokeOpportunity(s, a, from, [tx, ty]);

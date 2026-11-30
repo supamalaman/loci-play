@@ -71,7 +71,33 @@
 
   // standIn: concepts from content.js the summon uses until its own concepts exist.
   // proposed: Mala's concept design (primary/secondary/reserve/personal), kept verbatim.
+  function azizaStage(coherence) {
+    if (coherence >= 100) return { name: "Full Coherence", maxLF: 70, duration: null, potency: 1.35 };
+    if (coherence >= 50) return { name: "Steady", maxLF: rules.maxLF, duration: rules.baseDuration, potency: 1 };
+    return { name: "Faint", maxLF: 30, duration: 2, potency: 0.8 };
+  }
+
+  function azizaStageLine(coherence) {
+    const stage = azizaStage(coherence);
+    return `Coherence ${coherence}/100 · ${stage.name} · ${stage.maxLF} base LF · ${stage.duration == null ? "no turn limit" : `${stage.duration} base turns`}`;
+  }
+
   const summons = {
+    aziza: {
+      name: "Aziza", room: "aziza-tenant", sprite: "aziza-tenant", tenantOnly: true,
+      attitude: "protective", standIn: { primary: "pathway", secondary: "boundary" },
+      identity: "The One Who Knows the Ways. Housing Aziza makes her callable. At 50 Coherence she matches a familiar; at 100 she stays until defeated or the battle ends.",
+      signature: {
+        name: "Manifest Aziza", status: "ready", mechanism: "Call your housed tenant. Coherence sets her Life Force, strength and stay.",
+        constraint: "Uses the normal familiar slot and call cost. Once per battle.",
+        counters: ["Defeat her battle body", "Leave a timed manifestation to expire"],
+      },
+      ultimate: {
+        name: "Find the Way Home",
+        mechanism: "Recover Life Force for nearby allies on her next turn.",
+        play: { type: "heal", radius: 2, heal: 12, text: "Heals allies within 2 tiles. The base heal is 12 LF, scaled by her Coherence and the summon answer." },
+      },
+    },
     the_king: { name: "The King", trueForm: { sprite: "the-king-true-form", name: "The King · True Form", provisional: true,
       maxLFMul: 1.4, potencyMul: 1.1, pfRegenAdd: 0, revealEffect: { kind: "royalTribute" },
       // Royal Tribute is read by account/loot.js (rollDrops): one guaranteed extra roll, rarer odds on every roll.
@@ -568,5 +594,5 @@
     ultimate_announcements: "Reveal target or area and timing before accepting defensive responses.",
   };
 
-  return { rules, attitudes, summons, implementation, ultimateTypes };
+  return { rules, attitudes, summons, implementation, ultimateTypes, azizaStage, azizaStageLine };
 });

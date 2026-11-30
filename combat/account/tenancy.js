@@ -30,6 +30,8 @@
   }
   const ex = (account) => (account && account.exiles && typeof account.exiles === "object" ? account.exiles : {});
   const nameOf = (id) => R().exiles[id]?.name || id;
+  // Palace room addresses follow catalog order. Append new exiles; never reorder existing entries.
+  const catalogIds = () => Object.keys(R().exiles);
 
   function rungOf(coherence) {
     const c = clamp(coherence), rungs = R().rungs;
@@ -111,5 +113,5 @@
     return { account: { ...account, exiles: e }, line: `${nameOf(id)} is erased from this save.` };
   }
 
-  return { rungOf, trackerLine, housed, mainTenant, battleOpts, offerFor, accept, decline, settle, exorcise };
+  return { rungOf, trackerLine, catalogIds, housed, mainTenant, battleOpts, offerFor, accept, decline, settle, exorcise };
 });

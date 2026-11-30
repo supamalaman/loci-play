@@ -21,6 +21,8 @@
     recovery: { name: "Recovery", help: "Treatment advances at the patient's turn start. Damage interrupts it unless treatment is held through one disturbance." },
     entangled: { name: "Entangled", help: "Tangled growth: movement reduced while it holds." }, rooted: { name: "Rooted", help: "Movement is unavailable while the binding holds." },
     stagger: { name: "Staggered", help: "Knocked off stride by a fall: −1 movement while it lasts." }, silenced: { name: "Silenced", help: "That harm channel is refused until your next turn — and no singing." }, choked: { name: "Choked" },
+    nigariSlow: { name: "Slowed (nigari)", help: "The Tofu Archer's first shot set like curd: −1 movement until the end of your next turn." },
+    sampleTray: { name: "Smells the tofu", help: "The Tofu Yokai's tray: while you stay next to it and until you walk, jump or climb, your next attack must include it (through the end of your next turn)." },
     slowStart: { name: "Slow start", help: "Slow off the mark: movement halved while it lasts." }, grounded: { name: "Grounded", help: "Wet wings: a grounded flyer walks until dry." }, held: { name: "Held", help: "No listed freedoms while contact holds. Break contact, answer with resonance, or wait it out." },
     scramble: { name: "Scrambling", help: "Hurt and running: +2 movement and swing-free steps until your next turn." },
     moveAdd: { name: "Movement boosted", help: "Stride lengthened: movement increased while it lasts." }, rangeBuff: { name: "Range enhanced", help: "Eyes up: line techniques reach farther." }, lockMove: { name: "Movement locked", help: "Pinned: no movement until your next turn." },

@@ -380,7 +380,7 @@
       if (debtPaid) log(s, { kind: "tempo", actor: a.id, text: `${a.name} pays ${debtPaid} AP of tempo debt${a.tempoDebt ? ` (${a.tempoDebt} remains)` : ""}.` });
       H.Debt?.turnStart(s, a, H);   // W2.2: prison skips; earned tempo auto-pays the book
       H.restitutionDue?.(s, a);   // property rights: a restitution debtor pays its installment (engine/houses.js)
-      if (a.status?.foldedAway) { a.tempo = 0; if (!s.preview) { ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }   // Clown SA4a: a pocketed body sits out its turn (the husk pattern) until it pops; Clown.turnStart above already spilled a pocket whose Clown fell. Ending here keeps the later AP adds (catharsis, delegated judgment, Dream Space) off it
+      if (a.status?.foldedAway) { a.tempo = 0; if (!s.preview) { log(s, { kind: "effect", actor: a.id, text: `${a.name} sits out the turn inside the Clown's pocket.` }); ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }   // Clown SA4a: pocketed bodies sit out before later AP additions
       if (H.chanted?.(s, a.id)) { a.tempo = 0; log(s, { kind: "ritual", actor: a.id, text: `${a.name} hangs suspended in a capture chant and cannot act.` }); }   // a dream creature being taken into a bead
       if (a.status.stun) {
         const lost = Math.min(a.tempo, a.status.stun.points);
@@ -660,6 +660,7 @@
         if (dist(s, b.x, b.y, a.x, a.y) > 2) continue;
         visageGaze(s, b, [[a.x, a.y]]);
       }
+      H.trayTurnEnd(s, a);   // SA4b2 Sample Tray: a turn ended next to an enemy Tofu Yokai binds the next attack
       beastTick(s, a);   // C18: a released beast counts down its three turns
       log(s, { kind: "turn-end", actor: a.id, text: `${a.name} ends the turn.` });   // 6. turn-end events/upkeep: none authored in v0.1
       if(a.promise&&presidentRules&&!a.defeated){const outcome=presidentRules.checkPromise(presidentUnits(s).find(u=>u.id===a.id),presidentUnits(s),{...presidentContext(s),round:s.round});if(outcome!=="pending"){const ratified=!!a.office;const r=presidentRules.resolvePromise(presidentUnits(s).find(u=>u.id===a.id),outcome,{ratified});syncPresidentUnit(s,r.actor);for(const ev of r.events){if(ev.kind==="breach"){if(ev.damage)hit(s,a,a,null,ev.damage,["The breached promise's escrow penalty is settled."],{label:"Credibility Debt",damageType:"albedo"});log(s,{kind:"promise",actor:a.id,text:`${a.name}'s promise is breached; ${ev.lostStake} ΦF stake is lost.`});}else if(ev.kind==="payout"){for(const t of Object.values(s.actors).filter(u=>u.side===a.side&&!u.defeated&&dist(s,a.x,a.y,u.x,u.y)<=3))t.lf=Math.min(t.maxLF,t.lf+ev.heal);log(s,{kind:"promise",actor:a.id,text:`${a.name}'s promise is fulfilled; nearby allies recover up to ${ev.heal} LF.`});}else log(s,{kind:"promise",actor:a.id,text:ev.kind==="mandate"?`${a.name} earns Mandate for one later authority technique.`:`${a.name} repairs Credibility Debt through a fulfilled promise.`});}if(a.accord&&outcome==="fulfilled"){for(const b of presidentRules.accordBenefit(a))if(s.actors[b.id]&&!s.actors[b.id].defeated)s.actors[b.id].lf=Math.min(s.actors[b.id].maxLF,s.actors[b.id].lf+b.heal);a.accord=null;log(s,{kind:"accord",actor:a.id,text:"The Accord is fulfilled; each bound participant recovers 12 LF."});}}}
@@ -683,7 +684,7 @@
         if (a.lf > before) log(s, { kind: "heal", actor: maturePatch.owner, target: a.id, tiles: [[a.x, a.y]], text: `${a.name} recovers ${a.lf - before} LF in the mature Succession patch.` });
         if (a.lf > before && s.actors[maturePatch.owner]) sapAfterHeal(s, s.actors[maturePatch.owner], a, a.lf - before);
       }
-      if (a.summon && summonRules) {
+      if (a.summon && !a.summon.untimed && summonRules) {
         const frozen = dreamSpaceRules && !dreamSpaceRules.summonTurnTicks(dreamSpaceRules.contains(s.dreamSpace, a.x, a.y) ? s.dreamSpace : null);
         const extra = OG()?.extraTicks(s.arena.objects, a.x, a.y) || 0;
         const ticks = (frozen ? 0 : 1) + extra;

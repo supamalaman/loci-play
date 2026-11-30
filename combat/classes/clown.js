@@ -303,7 +303,7 @@
     if (!a) return;
     if (a.status?.foldedAway) {
       const by = a.status.foldedAway.by && s.actors[a.status.foldedAway.by];
-      if (!by || by.defeated) { popFell(s, a, H); return; }   // the pocket died with its Clown (a non-hit death): fall out where folded
+      if (!by || by.defeated || by.husk) { popFell(s, a, H); return; }   // an inactive Clown cannot hold the pocket
       a.tempo = 0; return;
     }
     if (a.status?.prone) a.status.prone = null;

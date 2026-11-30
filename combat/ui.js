@@ -253,6 +253,7 @@
   const CARD_FAMILIARS = ["ember-moth", "hedge-sprite", "gatepost-sentry", "stone-warden", "pair-of-lanterns", "long-memory"];   // Battle Cards C3: the summon cards' familiars (keys match their sprite folders and their card art keys)
   for (const key of CARD_FAMILIARS) SPRITE_DIR[key] = key;
   SPRITE_DIR.control = "control";   // benchmark instrument (docs/control.md); its sheet faces right (eye-checked 2026-11-07, reversing the 2026-10-20 call), so it is in SPRITE_FACES_RIGHT below
+  SPRITE_DIR["aziza-tenant"] = "aziza-tenant";
   const SUMMON_SPRITES = ["the_king", "mitsuko", "inner_child", "perimeter_guardian", "napoleon", "kobe", "aristotle", "genghis_khan", "zherm", "little_king", "raven"];
   SUMMON_SPRITES.push("mosaic");   // Mosaic (T2a summon / Ordeal): faces right
   SPRITE.archivist="#ddad58";SPRITE["archivist-kaiba"]="#ddad58";
@@ -278,6 +279,7 @@
     "commune-hibiscus": 1.8, "commune-plumbago": 1.8, "commune-mockOrange": 1.8, "commune-indianHawthorn": 1.8, "commune-naupaka": 1.8, "commune-ti": 1.8, "commune-ohelo": 1.8, "commune-ukiuki": 1.8, "commune-pitcherPlant": 1.8,
     "commune-monstera": 1.4, "commune-cobraLily": 1.4, "commune-venusFlytrap": 1.4,
     "commune-akulikuli": 1.1, "commune-sundew": 1.1, "commune-nativeFern": 1.1,
+    "aziza-tenant": 1,
     raven: 0.25 };   // Raven K2: tiny, world height 0.25 of a person (Mala, 2026-10-31); pinned equal to sprites/raven/size.json
   for (const look of C?.characters?.arantxa?.variants || []) { SPRITE_DIR[look] ||= look; SPRITE[look] ||= SPRITE.arantxa; }   // Arantxa's gowns (seeded per battle in the engine)
   const SPRITE_POSES = Object.fromEntries([...new Set(Object.values(SPRITE_DIR))].map((folder) => [folder, PLAYER_POSES]));
@@ -286,6 +288,7 @@
   const invTax = (s, u) => (root.ConceptCombatInjury?.gradeOf(u, "head") || 0) === 1 ? (s.rules.injury?.headWoundedObserveAp ?? 10) : 0;   // Investigate pays the Observe head-wound tax (Mala, 2026-10-31)
   const SPRITE_FACES_RIGHT = Object.fromEntries(Object.keys(SPRITE_DIR).map((sprite) => [sprite, sprite === "warden" || sprite === "agi"]));
   SPRITE_FACES_RIGHT.greedigut = true;
+  SPRITE_FACES_RIGHT["aziza-tenant"] = true;
   SPRITE_FACES_RIGHT.triumvirate_hero = true;   // trio T3a: claude-triumvirate-cut's directional poses face right as drawn (its NOTE, Facing)   // Exile G1: claude-greedigut-cut, casts mirrored to face right with the rest (R-20261116-11)
   SPRITE_FACES_RIGHT["auditor-goblin"]=true; SPRITE_FACES_RIGHT.auditor_goblin=true;   // goblin W2 rev 1 (Bulwark IN stage return, item 3): the character key draws the same right-facing sheet
   SPRITE_FACES_RIGHT["magenta-trickster"]=true; SPRITE_FACES_RIGHT.magenta_trickster=true;   // Magenta Trickster MT1: consume cursor-magenta-trickster-cut
@@ -604,6 +607,7 @@
   for (const key of ["tofu-yokai", "tofu-archer", "tofu-warden"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Tofu trio (claude-bestiary-art-spec B2): the same five portraits a bark shows from heads/
   FACE_ART["brood-mite"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the mite's five portraits were cut as portrait-<x>.png, a name nothing reads; face-<x>.png are the same files (claude-bestiary-art-spec B1-a)
   FACE_ART["feathered-shaman"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Shaman's Feathered look: the cut's portrait-<x>.png land as face-<x>.png (Mala, 2026-11-11)
+  FACE_ART["aziza-tenant"] = ["neutral", "happy", "angry", "sad", "surprised"];
   FACE_ART.mosaic = ["neutral", "happy", "angry", "sad", "surprised"];   // Mosaic (T2a summon / Ordeal): five mood portraits
   for (const key of ["mad-scientist", "smith"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // NPC faces S5 keepers (cursor-npc-faces-s5-cut): registered at merge (Bowsprit IN, 1.3.569); the keepers read them through keepers.js artPath
   // Hot-build cuts F1 (cursor-hotbuilds-cuts-spec): the Forum five (folders in SPRITE_DIR above). A colour for the token fallback; the five
@@ -622,7 +626,7 @@
     const has = FACE_ART[sprite]; if (!has) return null;
     const pick = has.includes(expression) ? expression : has.includes("neutral") ? "neutral" : null;
     if (!pick) return null;
-    const prefix = sprite === "mosaic" ? "portrait" : "face";
+    const prefix = sprite === "mosaic" || sprite === "aziza-tenant" ? "portrait" : "face";
     return `combat/sprites/${sprite}/${prefix}-${pick}.png`;
   };
   // One portrait contract for arguments and conversations: never borrow another unit's face.
@@ -2611,13 +2615,13 @@
       return [
         { id: "warden", name: "Warden", group: "You", sub: pair(U.character.primary, U.character.secondary) || "Choose concepts" },
         ...npcRoster.map((ch) => ({ id: ch.id, name: ch.name, group: "Cast", sub: ch.configs?.[0]?.label || pair(ch.primary, ch.secondary) })),
-        ...summons.map(([id, s]) => ({ id, name: s.name, group: "Summons", sub: `${pair(s.standIn.primary, s.standIn.secondary)} · stand-in` })),
-      ].map((e) => ({ ...e, folder: SPRITE_DIR[chosenSprite(e.id)] || null }));
+        ...summons.map(([id, s]) => ({ id, name: s.name, group: "Summons", sprite: s.sprite, sub: `${pair(s.standIn.primary, s.standIn.secondary)} · stand-in` })),
+      ].map((e) => ({ ...e, folder: SPRITE_DIR[chosenSprite(e.id)] || SPRITE_DIR[e.sprite] || null }));
     }
     function studioSheet(id) {
       const summonDef = SM?.data?.summons?.[id];
       if (C.characters[id]) return { sheet: C.characters[id], summonDef: null };
-      if (summonDef) return { summonDef, sheet: { ...summonDef, sprite: id, primary: summonDef.standIn.primary, secondary: summonDef.standIn.secondary,
+      if (summonDef) return { summonDef, sheet: { ...summonDef, sprite: summonDef.sprite || id, primary: summonDef.standIn.primary, secondary: summonDef.standIn.secondary,
         conceptPool: [summonDef.standIn.primary, summonDef.standIn.secondary], configs: [{ label: `${C.concepts[summonDef.standIn.primary]?.name} + ${C.concepts[summonDef.standIn.secondary]?.name} · battle stand-in` }] } };
       return { sheet: C.characters.warden, summonDef: null };
     }
@@ -4253,7 +4257,7 @@
       // panels below then draw only what lies on the ground. Painted from the terrain as it stands, not the authored map.
       const continuous = !cam && GROUND && s.arena.ground === "continuous";
       if (continuous) { const rows = [], hts = [];
-        for (let y = 0; y < s.arena.h; y++) { let r = "", hr = ""; for (let x = 0; x < s.arena.w; x++) { r += E.geometry.surfaceAt(s, x, y); hr += E.geometry.heightAt(s, x, y); } rows.push(r); hts.push(hr); }
+        for (let y = 0; y < s.arena.h; y++) { let r = "", hr = []; for (let x = 0; x < s.arena.w; x++) { r += E.geometry.surfaceAt(s, x, y); hr.push(E.geometry.heightAt(s, x, y)); } rows.push(r); hts.push(hr); }
         GROUND.paint(g, { map: rows, height: hts }, { tw, th, riseY: geo.riseY, ox: geo.ox, oy: geo.oy }); }
       if (!cam) for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
         const [px, py] = tileXY(x, y);
@@ -4263,8 +4267,9 @@
         const palette = astralTile ? { top: "#3b2f6b", side: "#231c45", ink: "#cbb8ff" } : groundStyle(ch), pool = ch === "~", pillar = ch === "#";
         const height = E.geometry.heightAt(s, x, y);
         if (!continuous) {
-        if (height > 0) {
-          const floorY = py + height * geo.riseY;
+        const southHeight = y + 1 < s.arena.h ? E.geometry.heightAt(s, x, y + 1) : 0;
+        if (height > 0 || height > southHeight) {
+          const floorY = py + Math.max(height, height - southHeight) * geo.riseY;
           g.fillStyle = palette.side; g.beginPath(); g.moveTo(px + 2, py + th - 2); g.lineTo(px + tw - 2, py + th - 2); g.lineTo(px + tw - 2, floorY + th - 2); g.lineTo(px + 2, floorY + th - 2); g.closePath(); g.fill();
           g.strokeStyle = `${palette.ink}66`; g.lineWidth = 1; g.stroke();
           // Stratified retaining faces make a terrace read as built grade, not floating tiles.
@@ -5267,7 +5272,7 @@
         { id: "tech", label: "Techniques ▸", opensIfShort: true, off: !E.availableAbilities(U.s, controlledId(U.s)).some(x => x.affordable||x.contract?.next?.kind==="invoke"||x.contract?.canPrepare),
           why: E.availableAbilities(U.s, controlledId(U.s)).some(x => x.affordable||x.contract?.next?.kind==="invoke"||x.contract?.canPrepare) ? "The techniques your concepts give you, grouped by concept. Each row shows its AP and ΦF cost." : "No technique is affordable right now: check each row's AP and ΦF cost." },
         ...(FamiliarPicker ? [{ id: "familiars", label: "Familiars ▸", why: "See the familiars you have met and how to meet more. Make choices between battles." }] : []),
-        ...(SM && (SM.callsPalace(p) || (p.beastSummons || []).length || Object.keys(U.account?.contracts?.pacts || {}).length) ? [{ id: "summons", label: `${SM.callsPalace(p) ? `Call a familiar ▸ (${SM.familiarSet(p, summonUnlocks()).filter(id => SM.data.summons[id]).length} met · ${E.summonProfile(s,p.id).apCost} AP)` : "Call an ally ▸"}`, off: !summonUnlocks().some(id => E.summonReadiness(s,p.id,id,summonUnlocks()).ok) && !(p.beastSummons || []).some((b) => !s.beastCalled?.[`${p.id}:${b.key}`]) && !pactCallable(s, p) && !s.pactActive,
+        ...(SM && (SM.callsPalace(p) || (p.beastSummons || []).length || Object.keys(U.account?.contracts?.pacts || {}).length) ? [{ id: "summons", label: `${SM.callsPalace(p) ? `Call a familiar ▸ (${SM.familiarSet(p, summonUnlocks()).filter(id => SM.data.summons[id]).length} met · ${E.summonProfile(s,p.id).apCost} AP)` : "Call an ally ▸"}`, off: !SM.familiarSet(p, summonUnlocks()).some(id => E.summonReadiness(s,p.id,id,summonUnlocks()).ok) && !(p.beastSummons || []).some((b) => !s.beastCalled?.[`${p.id}:${b.key}`]) && !pactCallable(s, p) && !s.pactActive,
           why: "Browse ally calls. Each call shows its costs and any conditions." }] : []),
         ...(SM ? Object.values(s.actors).filter(a => a.summon && a.summon.owner === p.id && !a.defeated).map(a => {
           const def = SM.data.summons[a.summon.key], ult = SM.activeUltimate(a), can = SM.canOrderUltimate(p, a, { ultimateChargeMax: s.rules.ultimateChargeMax });
@@ -5457,10 +5462,11 @@
       if (U.menu === "cook") return Cook.available(p.inventory || [], { inBattle: true, cook: Cook.isCook(p) }).map((rid) => { const r = Cook.recipes[rid], ap = p.passives?.cookApOverride ?? Cook.rules.cookAp[r.field ? "field" : "full"];
         return { id: `cook:${rid}`, recipe: rid, label: `${r.name} → ${Loot.data.consumables[r.out]?.name || r.out} · ${ap} AP`, why: r.teach, off: p.tempo < ap }; });
       if (U.menu === "drop") return (p.inventory || []).map((id, i) => ({ id: `drop:${id}:${i}`, drop: id, label: `Drop ${Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id}`, why: `Set ${Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id} down and leave it behind. Costs no AP.` }));
-      if (U.menu === "summons") return [...SM.available({ unlocked: SM.familiarSet(p, summonUnlocks()) }).filter(x => x.unlocked && SM.callsPalace(p)).map(x => {   // K1 O2: the caller's own set
+      if (U.menu === "summons") return groupSummonCalls([...SM.available({ unlocked: SM.familiarSet(p, summonUnlocks()) }).filter(x => x.unlocked && SM.callsPalace(p)).map(x => {   // K1 O2: the caller's own set
         const cost = E.summonProfile(s, p.id, x.id), can = E.summonReadiness(s, p.id, x.id, summonUnlocks());
+        const stage = x.id === "aziza" ? ` · ${SM.data.azizaStageLine(p.tenant.coherence)}` : "";
         const tax = !cost.freeCall && (p.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === "attentionToDetail") ? 5 : 0;   // sturdier craft costs slightly (engine/actions.js summonTax; none on a free first call)
-        return { id: x.id, summon: x.id, label: `${x.name} · ${cost.apCost + tax} AP · ${cost.phiCost} ΦF${cost.freeCall ? " (first call free)" : ""} · ${cost.active.length}/${cost.maxActive} active`,
+        return { id: x.id, summon: x.id, label: `${x.name}${stage} · ${cost.apCost + tax} AP · ${cost.phiCost} ΦF${cost.freeCall ? " (first call free)" : ""} · ${cost.active.length}/${cost.maxActive} active`,
           why: can.ok ? `${C.concepts[SM.data.summons[x.id].standIn.primary].name} + ${C.concepts[SM.data.summons[x.id].standIn.secondary].name}${cost.emergentIdea ? ` · Proficient Summoner: ${cost.wardProtection}-point ward refreshed each summon turn` : ""}` : can.reason, off: !can.ok };
       }), ...(p.beastSummons || []).map((b) => {   // creatures learned by swallowing their beads (account/beads.js): called like a released bead, once a battle
         const cost = E.summonProfile(s, p.id), used = !!s.beastCalled?.[`${p.id}:${b.key}`];
@@ -5484,7 +5490,7 @@
           return { id: `dreamCall:${id.slice(11)}`, dreamKey: id, label: `Dream: ${def.name} · ${cost.apCost} AP · ${cost.phiCost} ΦF · ${cost.turns} turns`,
             why: can.ok ? `${C.concepts[def.concept]?.name || def.concept} · ${def.drawback?.text || ""} Answers once a battle.` : can.reason, off: !can.ok };
         }).filter(Boolean) : []),
-        ...(PC && SM && s.pactActive && !s.actors[s.pactActive.summonId]?.defeated ? [{ id: "dismissPact", label: `Dismiss ${SM.data.summons[s.pactActive.line]?.name || "summon"} · free`, off: controlledId(s) !== s.pactActive.owner, why: controlledId(s) !== s.pactActive.owner ? "Only the caller dismisses the call." : "Send them home cleanly: builds standing toward the rate. Free, and keeps your turn." }] : [])];
+        ...(PC && SM && s.pactActive && !s.actors[s.pactActive.summonId]?.defeated ? [{ id: "dismissPact", label: `Dismiss ${SM.data.summons[s.pactActive.line]?.name || "summon"} · free`, off: controlledId(s) !== s.pactActive.owner, why: controlledId(s) !== s.pactActive.owner ? "Only the caller dismisses the call." : "Send them home cleanly: builds standing toward the rate. Free, and keeps your turn." }] : [])]);
       if (U.menu === "strike") return [...["head", "arms", "legs"].map((z) => ({ id: `aim:${z}`, aim: z, label: `Aim ▸ ${z} (+${s.rules.injury.aimAp} AP, −${Math.round(s.rules.injury.aimMiss * 100)}%)${U.strikeAim === z ? " · SET" : ""}`, why: "A called shot: a landed blow wounds that zone whatever the damage. Pick an effort below to throw it." })),
         { id: "aim:none", aimClear: true, label: `Aim ▸ none${!U.strikeAim ? " · SET" : ""}`, why: "Strike without a called shot: no extra AP and no added miss chance." },
         ...[10, 25, 40, 50, 75, 100, 125, 150].filter(points => points <= (E.mindset(s, controlledId(s))?.noOverclock ? Math.min(p.tempo, s.rules.actionCosts.strikeMax) : Math.min(p.tempo + s.rules.maxTempoDebt, s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction))).map(points => ({ id: String(points), effort: points, why: `A blow worth ${Math.round(s.rules.strike.potency * points / s.rules.actionCosts.strike)} potency for ${points} AP, no ΦF. You pick its target next. ${points > p.tempo ? `Tempo debt: ${points - p.tempo} AP, repaid from your next turn's budget.` : "No tempo debt."}`, label: `${points > s.rules.actionCosts.strikeMax ? "Overclocked strike" : points === 10 ? "Quick jab" : points === 50 ? "Committed strike" : points === 25 ? "Balanced strike" : "Heavy strike"} · ${points} AP · ${Math.max(0,points-p.tempo)} debt · ${Math.round(s.rules.strike.potency * points / s.rules.actionCosts.strike)} potency` })),
@@ -5710,7 +5716,7 @@
           const opener = flat.find((it) => it.id === sub); if (!opener) continue;
           U.menu = sub; let kids = []; try { kids = gate(subItems() || []); } catch { kids = []; }
           const path = [drawerOf(opener)?.title, cleanLabel(opener.label)].filter(Boolean).join(" ▸ ");
-          for (const k of kids) if (!k.drawer && !SUBMENUS.includes(k.id) && !k.header) out.push(entry(sub, k, path, opener.off));
+          for (const k of kids) if (!k.drawer && !SUBMENUS.includes(k.id) && !k.header) out.push(entry(sub, k, sub === "summons" && k.group ? `${path} ▸ ${k.group}` : path, opener.off));
         }
       } finally { U.menu = saved; }
       return out;
@@ -5790,17 +5796,27 @@
       return [4, "Other"];
     }
     const groupGear = (rows) => rows.map((it, i) => ({ it, i, g: gearGroup(it) })).sort((a, b) => a.g[0] - b.g[0] || a.i - b.i).map(({ it, g }) => ({ ...it, group: g[1] }));
-    // Collapsible groups (Mala, 2026-10-30): in the Techniques list and the Gear drawer a group of two or more rows is one
-    // header you open or close. Closed by default; the choice is kept (localStorage) across turns and battles. A closed
-    // group's rows leave the list, so arrows and Enter walk only what is shown; a one-row group stays a flat header.
-    const FOLD_VIEWS = ["tech", "drawer:gear"], FOLD_KEY = "loci:combat:menu-open:v1";
+    function groupSummonCalls(rows) {
+      const groups = { "Palace Summons": [], "Familiars": [], "Tandems": [], "Tenants": [] };
+      for (const row of rows) {
+        const id = row.summon || row.pactLine || (row.id === "dismissPact" ? U.s.pactActive?.line : null);
+        const def = SM.data.summons[id];
+        const group = def?.tenantOnly ? "Tenants" : def?.tandem ? "Tandems"
+          : row.beastKey || row.dreamKey || id === "raven" ? "Familiars" : "Palace Summons";
+        groups[group].push({ ...row, group });
+      }
+      return Object.values(groups).flat();
+    }
+    // Calls always fold by category. Techniques and gear fold when they have multiple rows.
+    // Closed rows leave the keyboard list, and the open state persists across battles.
+    const FOLD_VIEWS = ["tech", "drawer:gear", "summons"], FOLD_KEY = "loci:combat:menu-open:v1";
     const foldId = (g) => `${U.menu}|${g}`;
     function foldRows(rows) {
       if (!FOLD_VIEWS.includes(U.menu)) return rows;
       const raw = store.get(FOLD_KEY, {}), open = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}, out = [];
       for (const [i, it] of rows.entries()) {
         const n = it.group ? rows.filter((x) => x.group === it.group).length : 0;
-        if (n < 2) { out.push(it); continue; }
+        if (!n || (n === 1 && U.menu !== "summons")) { out.push(it); continue; }
         const isOpen = !!open[foldId(it.group)];
         if (it.group !== rows[i - 1]?.group) out.push({ id: `fold:${foldId(it.group)}`, fold: true, group: it.group, count: n, open: isOpen, label: it.group, off: false,
           help: `${it.group}: ${n} ${n === 1 ? "row" : "rows"}. ${isOpen ? "Open: Enter closes it." : "Closed: Enter opens it."}` });
@@ -6380,7 +6396,10 @@
       if (!q) return flashTip("No question is available for that summon.");
       U.pendingSummon = { id, q }; const ov = $("ccOverlay"); ov.hidden = false;
       const auto = U.s.summonQuestionBoost > 0;
-      ov.innerHTML = `<div class="cc-card"><h2>Call ${esc(SM.data.summons[id].name)}</h2><p>${esc(q.prompt)}</p>${q.choices.map((c, i) => `<button type="button" class="cc-item" data-answer="${i}" ${auto && i !== q.answer ? "disabled" : ""}>${esc(c)}${auto && i === q.answer ? " · Field guide" : ""}</button>`).join("")}<p class="cc-muted">Correct: +1 turn and a stronger ultimate. Wrong or skipped: ally still arrives at base strength. Mnemonic Charm removes a wrong choice; Palace Key adds a turn.</p><button type="button" id="ccSummonSkip">Skip · call at base strength</button><button type="button" id="ccSummonCancel">Cancel</button></div>`;
+      const untimed = id === "aziza" && SM.data.azizaStage(p.tenant.coherence).duration === null;
+      const reward = untimed ? "Correct: stronger ultimate. Wrong or skipped: Aziza still arrives at her Full Coherence strength and has no turn limit. Mnemonic Charm removes a wrong choice."
+        : "Correct: +1 turn and a stronger ultimate. Wrong or skipped: ally still arrives at base strength. Mnemonic Charm removes a wrong choice; Palace Key adds a turn.";
+      ov.innerHTML = `<div class="cc-card"><h2>Call ${esc(SM.data.summons[id].name)}</h2><p>${esc(q.prompt)}</p>${q.choices.map((c, i) => `<button type="button" class="cc-item" data-answer="${i}" ${auto && i !== q.answer ? "disabled" : ""}>${esc(c)}${auto && i === q.answer ? " · Field guide" : ""}</button>`).join("")}<p class="cc-muted">${reward}</p><button type="button" id="ccSummonSkip">Skip · call at base strength</button><button type="button" id="ccSummonCancel">Cancel</button></div>`;
       ov.querySelectorAll("[data-answer]").forEach(b => b.onclick = () => beginSummonPlacement(id, q, +b.dataset.answer));
       ov.querySelector("#ccSummonSkip").onclick = () => beginSummonPlacement(id, q, null);
       ov.querySelector("#ccSummonCancel").onclick = () => { U.pendingSummon = null; ov.hidden = true; U.mode = "menu"; U.menu = "root"; render(); };
@@ -6675,7 +6694,7 @@
           ${a.notArrived ? `<div class="cc-muted">Arrives round ${a.arrivesRound}</div>` : ""}
           ${(() => { const line = CardsUI && E.cards ? CardsUI.unitLine(E.cards.viewFor(s, controlledId(s), a.id)) : ""; return line ? `<div class="cc-muted cc-cards-line">${esc(line)}</div>` : ""; })()}
           ${a.companion ? `<div class="cc-muted">In ${esc(s.actors[a.companion.owner]?.name || "their fighter")}'s corner · leaves in ${a.companion.turnsLeft} turn${a.companion.turnsLeft === 1 ? "" : "s"}</div>` : ""}
-          ${a.summon ? `<div class="cc-muted">${a.summon.unbound ? "Unbound · the Trial's tandem" : `Ally · returns in ${a.summon.turnsLeft} turns`}${a.summon.trueForm ? ` · True Form: ×${a.summon.trueFormPotencyMul} technique potency · +${SM?.data.summons[a.summon.key]?.trueForm?.pfRegenAdd || 0} ΦF regen` : ""}</div>${a.summon.trueForm ? trueFormSummary(a) : ""}${a.summon.tandem && SM?.Tandem ? SM.Tandem.cardFor(s, a, esc) + (SM.Tandem.strained(a) ? `<div class="cc-bad">Strained: move and guard only this turn.</div>` : "") : ""}` : ""}
+          ${a.summon ? `<div class="cc-muted">${a.summon.unbound ? "Unbound · the Trial's tandem" : a.summon.untimed ? "Ally · no turn limit" : `Ally · returns in ${a.summon.turnsLeft} turns`}${a.summon.trueForm ? ` · True Form: ×${a.summon.trueFormPotencyMul} technique potency · +${SM?.data.summons[a.summon.key]?.trueForm?.pfRegenAdd || 0} ΦF regen` : ""}</div>${a.summon.trueForm ? trueFormSummary(a) : ""}${a.summon.tandem && SM?.Tandem ? SM.Tandem.cardFor(s, a, esc) + (SM.Tandem.strained(a) ? `<div class="cc-bad">Strained: move and guard only this turn.</div>` : "") : ""}` : ""}
           ${a.id === "player" ? `<div class="cc-charge-help">ULT: +${s.rules.ultimateChargePerConcept} per ability · +${s.rules.ultimateChargePairBonus} when alternating primary/secondary · +${s.rules.ultimateChargePairBonus} when their composition changes the move. Damage adds none.</div><div class="cc-muted">Items ${a.inventory?.length || 0}/${a.inventoryCapacity || 2}: ${(a.inventory || []).map(id => esc(Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id)).join(", ") || "none"}</div>${typeof gearLine === "function" ? gearLine() : ""}` : ""}
           ${enemy ? `<div class="cc-muted cc-known">Known: ${known.length ? esc(known.join(", ")) : "nothing yet (Observe, or wait for them to act)"}</div>` : ""}
         </div>`;
@@ -6705,6 +6724,7 @@
     let tapesDrawer = null;
     function sealTape() {
       if (!TP || !U.s?.outcome || !U.tapeCards) return;
+      try { E.recordWake?.(U.s); } catch (error) { console.warn("Fight wake failed", error); }   // S5: the wake lands in the log before the tape reads it
       try {
         const tape = TP.sealTape({ E, s: U.s, cards: U.tapeCards, actions: U.tapeRec?.actions || [], text: logText(),
           practice: !!(U.s.focusedDreamTest || U.s.devPlayground || U.practiceBattle || testBattle()), scenario: SCN?.tagOf?.(U.s) ?? null, build: root.ConceptCombatVersion || null });

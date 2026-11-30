@@ -14,7 +14,7 @@
   }
   function normalizeArena(input){
     const map=input.map.map(row=>Array.isArray(row)?row.join(''):row);
-    const height=(input.height||map.map(row=>'0'.repeat(row.length))).map(row=>Array.isArray(row)?row.map(Number).join(''):row);
+    const height=(input.height||map.map(row=>'0'.repeat(row.length))).map(row=>Array.isArray(row)?row.map(Number):Array.from(row,Number));
     return {...input,map,height,spawns:input.spawns||{player:[],enemy:[]}};
   }
   function levelAt(a,x,y){return Number(a.height[Math.max(0,Math.min(a.height.length-1,Math.floor(y)))][Math.max(0,Math.min(a.map[0].length-1,Math.floor(x)))])*LEVEL;}

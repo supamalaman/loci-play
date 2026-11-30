@@ -124,7 +124,7 @@
   const summonTurnTicks = (field) => !(field && field.type === "dreamSpace" && rules.summons.durationFrozen);
   function onCloseSummon(actor) {
     if (!actor?.summon) return actor;
-    if (actor.summon.maxForm) return actor;   // MAX outlives the dream: its doubled turns are never linger-clamped
+    if (actor.summon.maxForm || actor.summon.untimed) return actor;   // MAX and untimed bodies are never linger-clamped.
     return { ...actor, summon: { ...actor.summon, turnsLeft: Math.min(actor.summon.turnsLeft, rules.summons.lingerOnClose) } };
   }
 

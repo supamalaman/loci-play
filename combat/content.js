@@ -68,7 +68,6 @@
       lie: { uses: 1, restPerTurn: 4, restCap: 8, standAp: 10, painShare: 0.10, discoverPoints: 2, discoverPerRank: 1, maxTurnsDown: 6 } },
     guardReduction: { min: 0.15, max: 0.5 },    // stronger when more tempo remains to commit
     adaptationAutoAttune: { secondHitMultiplier: 0.75, laterHitMultiplier: 0.5, stackingFloor: 0.4 },
-    stunActionPoints: 15,
     rangeMetric: "manhattan",                    // "manhattan" | "chebyshev"
     fallDamagePerLevel: 8,                        // drop 2 = 8 LF; drop 3 = 16 LF
     slamDamage: 4,
@@ -272,7 +271,7 @@
     // other side can out-invest you, or break it (every stake is lost). Numbers are a first cut for the sim.
     houses: { chance: { default: 0.3, warfareField: 0.5, oculusCourt: 0.5, gardenCourt: 0.45, canalGarden: 0.4, punchbowlRim: 0.2, quarryLedge: 0.2, loiTerraces: 0.25 },
       sprites: ["house-cottage", "house-manor", "house-rowhouse", "house-suburban"], hp: 30, cover: 0.5, price: 40,
-      stakeCap: 200, rubbleRounds: 2, dividend: { base: 6, growth: 3, growthTurns: 4, bankPer: 25, cap: 26 },
+      stakeCap: 200, dividend: { base: 6, growth: 3, growthTurns: 4, bankPer: 25, cap: 26 },
       // AI: buy when the dividend over `horizon` rounds beats the price; `apValue` turns action points into score; a unit
       // that ends its move beside a house it can use is worth `site` more (siege and hold both start there).
       // A bonus, not the flow of the battle (Mala, 2026-10-15): only units within `notice` tiles care about the house.
@@ -409,7 +408,8 @@
         // Archivist is empathic but holds neither technique, so nothing changes for her.
         empathic: { pioneerPatch: { bonus: 6, when: [["hurtAllyBy", 2], "noOwnPatch"] }, nurseLog: { bonus: 7, when: [["hurtAllyBy", 2], "noOwnPatch"] } },
         attentionToDetail: {statute:{bonus:7,when:["auditNoStatute",["foeNear",4]]},verify:{bonus:8,when:["auditRumour"]}},
-        playfulness: { foldAway: { bonus: 6, when: [["foeNear", 4]] }, slapstickTrip: { bonus: 8, when: [["foeNear", 1]] }, pie: { bonus: 6, when: [["foeNear", 4]] }, kitchenSink: { bonus: 10, when: [["foeNear", 4]] } },
+        playfulness: { spotlight: { bonus: 6, when: [["foeNear", 6]] }, tease: { bonus: 5, when: [["foeNear", 6]] }, showstopper: { bonus: 10, when: [["foeNear", 6]] }, torchSong: { bonus: 8, when: [["foeNear", 6]] },   // Burlesque Dancer SA4c: the set-ups score near zero on damage, so her Playfulness plays to the room
+          foldAway: { bonus: 6, when: [["foeNear", 4]] }, slapstickTrip: { bonus: 8, when: [["foeNear", 1]] }, pie: { bonus: 6, when: [["foeNear", 4]] }, kitchenSink: { bonus: 10, when: [["foeNear", 4]] } },
         // Liturgist (hot-build cuts F3, the Chitinous Archbishop): post the law first, then mark who stands in it.
         liturgist: { statute: { bonus: 8, when: ["auditNoStatute"] },
           markTheVessel: { bonus: 6, when: ["statuteFoe"] } },
@@ -507,7 +507,8 @@
     // Forced movement (Mala, 2026-10-30): a holder or a held unit moved by anything but its own Move, Jump or Climb (knockback, pull,
     // throw, dash, swap, teleport, dodge, terrain) loses the hold at once, beside each other or not. Seams: engine/conditions.js settleHolds, breakHoldsApart.
     spirit: { stage: 3, outAt: 1.5, winAt: 1.5, lfLine: 0.6, focusBonus: 2, protectBonus: 2, spiritCap: 4, dangerNear: 6, dangerFoe: 0.25, spacingAlly: 2, spacingFoe: 1, tempoHold: 2 },   // group spirit (SPIRIT-ORDER SPEC): stage 0 = off, 1 = Focus+Protect, 2 = +Spacing+Tempo, 3 = +roles (Halves measured per stage on the sim pipeline)
-    orders: { ap: 10, rounds: 3, threshold: 2, weight: 3, max: 6, complyBar: 3, nearMiss: 1.5, roleBonus: 4, trustMax: 5, vow: { swear: 1, kept: 1, broken: -2 } },   // vow: Crossings V1 (R-20261121-26), respect each ally gives a witnessed vow   // talk orders (SPIRIT-ORDER SPEC half 2): bond mirrors the advice constants (threshold/weight/max); complyBar/nearMiss weigh bond × fit × sense
+    orders: { ap: 10, rounds: 3, threshold: 2, weight: 3, max: 6, complyBar: 3, nearMiss: 1.5, roleBonus: 4, vow: { swear: 1, kept: 1, broken: -2 } },   // vow: Crossings V1 (R-20261121-26), respect each ally gives a witnessed vow
+    warp: { debtPerSquare: 5 },   // Warp Metric WM1: exotic debt is 5 AP per tile, squared, taken at the next turn start (staged slipBubble potencyDefinition).
     grapple: { ap: 35, range: 1, base: 0.6, guardPenalty: 0.25, stunnedBonus: 0.2, apCut: 30, rounds: 1,
       // break (Mala, 2026-10-11): on its own turn a held unit can break the hold. It always works and costs more than
       // the `apCut` the hold already took, so staying held is the cheaper choice and breaking is the freer one.
@@ -568,11 +569,8 @@
     mystery: { budget: 3, expiry: 2, triggers: ["on-attacked", "on-turn-start", "manual"], triggerWords: { "on-attacked": "when attacked", "on-turn-start": "at turn start", manual: "at will" }, ai: { ripPerCard: 3, setWaitMul: 0.7, ripRiskMul: 1, setMaxPerTrigger: 1, setPatienceMul: 0.6, braveUltSet: 2 } },   // ripPerCard (Muse AI-half-1): what the AI adds to an Observe it already wants when the target holds any face-down card (Observe rips one); set* (Muse AI-S1): the wait discount and the per-setter per-trigger cap (the trigger outlook has no knob of its own: it is aiLedger.threatRangeSelf, the same threatening-foe range the AI prices worn protection over); ripRiskMul retained for S3's manual risk (S1/S2 price no watcher discount: a live rip holds the card); setPatienceMul (Muse AI-S2): the longer-wait discount of an on-turn-start set; braveUltSet (AI-S2): what a brave setter adds to burying a full bar; all provisional   // triggerWords (Investigate I4b, R-20261109-11 (2)): what the player reads for a trigger, in the read lines, the Set dropdown and the face-down tray
     repositionTiles: 2,                          // defensive reposition after an announcement
     delayedResponseWindow: true,                 // a landing delayed area effect lets its target spend the reaction (guard/reposition)
-    lensChangeInCombat: "tempoCost",
-    swapActivation: "nextOwnerTurnStart",
     rounding: "round",                           // applied once, at final per-target resolution
     unitsBlockSight: false,
-    fogOfWar: true,                              // combat visibility/targeting still follows line of sight; board art stays visible
     windowSight: 4,                              // outside a window, Manhattan tiles from the glass that can still see in
     aiUltimateFromRound: 0,                      // Mala 2026-10-15: AI ultimates as soon as the bar is full; > 0 only in sim arms
     barriersBlockOwnSide: false,                 // a wall negates only opposing line deliveries
@@ -2653,6 +2651,7 @@
     }
     for (const [id, w] of Object.entries(W)) {
       const def = Kits.staged[id]; if (!def || abilities[id]) continue;
+      if (id === "slipBubble" || id === "carryTheBubble" || id === "alcubierreRun") continue;   // Warp Metric WM1: warp techniques stay staged, cast from a test loadout only, until WM4 names a holder (T-WM0b pins staged-not-catalogued)
       const { kind, needs, buff, ...content } = w;
       abilities[id] = { ...def, ...content, area: content.area || def.area || { shape: "single" }, potency: content.potency ?? def.potency ?? 0, range: content.range ?? def.range ?? 0,
         pairs: ClassRuntime.pairsFor(id), classKind: kind || null, classNeeds: needs || null, classBuff: buff || null, effectCategory: def.effectCategory || "conditional" };
@@ -2669,6 +2668,7 @@
     Object.assign(abilities, ClassRuntime.auditor.abilities);
     Object.assign(abilities, ClassRuntime.magenta.abilities);
     Object.assign(abilities, ClassRuntime.clown.abilities);
+    Object.assign(abilities, ClassRuntime.dancer.abilities);   // Burlesque Dancer SA4c graduate
     if(!concepts.laws_of_gods_of_men.abilities.includes("objection"))concepts.laws_of_gods_of_men.abilities.push("objection");
     abilities.survey.freeFirst="turn"; abilities.survey.freeFirstTraits=["attentionToDetail"];
     for (const [cls, [p, sec]] of Object.entries(ClassRuntime.CLASS_PAIRS)) {
@@ -2687,6 +2687,8 @@
     if (characters.magenta_trickster) Object.assign(characters.magenta_trickster,{traits:["competitive","playfulness","looseWrist"],wheelhouse:"sightline",wheelhouseEnabled:true,reserve:["sightline"],conceptPool:["deception","elasticity","sightline"],configs:[{id:"magenta-main",label:"Deception + Elasticity",primary:"deception",secondary:"elasticity",reserve:["sightline"],lens:{}}]});
     if (characters.clown) Object.assign(characters.clown,{traits:["fool","playfulness"],wheelhouse:"deception",wheelhouseEnabled:true,reserve:["deception"],conceptPool:["folding","collage","deception"],configs:[{id:"clown-main",label:"Folding + Collage",primary:"folding",secondary:"collage",reserve:["deception"],lens:{}},{id:"clown-box",label:"Folding + Deception",primary:"folding",secondary:"deception",reserve:["collage"],lens:{}}]});
     if (abilities.foldAway) Object.assign(abilities.foldAway, { freeFirst: "turn", freeFirstFor: ["clown"], reactive: true, reveal: `${abilities.foldAway.reveal} The Clown's first Fold Away on its own turn each round is free; answers pay full.` });
+    // Burlesque Dancer SA4c (R-20261129-13): the headliner, packed with her wheelhouse Lyricism blend (Tension + Lyricism holds Torch Song).
+    if (characters.burlesque_dancer) Object.assign(characters.burlesque_dancer,{traits:["theLook","playfulness","ambitious"],wheelhouse:"lyricism",wheelhouseEnabled:true,reserve:["lyricism"],conceptPool:["tension","glamour","lyricism"],configs:[{id:"dancer-main",label:"Tension + Glamour",primary:"tension",secondary:"glamour",reserve:["lyricism"],lens:{}},{id:"dancer-torch",label:"Tension + Lyricism",primary:"tension",secondary:"lyricism",reserve:["glamour"],lens:{}}]});
     if (characters.hanuman) Object.assign(characters.hanuman, { traits: ["loyal", "courageous", "playfulness", "rivalrous"], startStates: ["hanumanBase", "hanumanForgotten"],
       learned: ["formBase", "formMonkey", "formGiant", "vanish"], allyFavors: ["jambavan"] });
     if (characters.jambavan) characters.jambavan.traits = ["contemplative", "traditionalist", "honorable"];
@@ -2749,8 +2751,8 @@
     if (characters.florence_oloo) Object.assign(characters.florence_oloo, { traits: ["steadyHands", "clinician", "doNoHarm"], wheelhouse: "inference", wheelhouseEnabled: true, reserve: ["inference"], conceptPool: ["diffusion", "innovation", "inference"], configs: [{ id: "florence-main", label: "Diffusion + Innovation", primary: "diffusion", secondary: "innovation", reserve: ["inference"], lens: {} }, { id: "florence-notes", label: "Diffusion + Inference", primary: "diffusion", secondary: "inference", reserve: ["innovation"], lens: {} }] });   // Florence Oloo (hot-build cuts F2): her three traits and the Inference wheelhouse
     if (characters.chitin_bishop) Object.assign(characters.chitin_bishop, { traits: ["theLook", "entrainer", "gentleHand"], wheelhouse: "resonance", wheelhouseEnabled: true, reserve: ["resonance"], conceptPool: ["glamour", "focus", "resonance"], configs: [{ id: "bishop-main", label: "Glamour + Focus", primary: "glamour", secondary: "focus", reserve: ["resonance"], lens: {} }, { id: "bishop-dome", label: "Glamour + Resonance", primary: "glamour", secondary: "resonance", reserve: ["focus"], lens: {} }] });   // Chitin Bishop (hot-build cuts F4): The Look, Entrainer, Gentle Hand and the Resonance wheelhouse
     if (characters.seedkeeper) characters.seedkeeper.traits = ["cacheMinded", "hardy", "posterity"];   // Seedkeeper (Codex, 2026-10-24): 4 caches, Hardy vs field, first bury cheap
-    if (characters.ferryman) characters.ferryman.traits = ["strongBack", "tollkeeper", "theFare"];   // Ferryman (Codex, 2026-10-24): range 5 + holds first shove, 12-AP tolls, first Ferry free
-    if (characters.pearl_diver) characters.pearl_diver.traits = ["breathHolder", "tideReader", "theDeep"];   // Pearl Diver (Codex, 2026-10-24): long conceal + holds first shove, +1 swale range, cheap Drown per basin
+    if (characters.ferryman) characters.ferryman.traits = ["strongBack", "tollkeeper", "theFare"];   // Ferryman (Codex, 2026-10-24): range 5 + holds first displacement; The Fare gives 2 battle-long ward once per ally; first crossing free, later Tollkeeper tolls 12
+    if (characters.pearl_diver) characters.pearl_diver.traits = ["breathHolder", "tideReader", "theDeep"];   // Pearl Diver (Codex, 2026-10-24): long conceal + holds first displacement, +1 swale range; The Deep opens an underwater map and refunds Drown by other basins, bounded by paid ΦF and capacity
     // Posterity suit warriors (Mala, 2026-11-04): three traits each (physio / psych / value). No touchedByMagic: technology is not magic. Artist credit follows the cut.
     if (characters.orgonite_trooper) Object.assign(characters.orgonite_trooper, { traits: ["heavyArmor", "dutiful", "steward"], artist: "@ManavuArt" });
     if (characters.leviathan_suit) Object.assign(characters.leviathan_suit, { traits: ["hardy", "restless", "dreamer"], artist: "@ManavuArt" });

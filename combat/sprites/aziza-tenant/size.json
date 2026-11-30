@@ -1,0 +1,199 @@
+{
+  "size_class": "person",
+  "world_height": 1.0,
+  "minimum_pixel_size_px": 96,
+  "runtime_consumed": false,
+  "source": "source/Aziza\u2019s Golden Sprite Sheet.png",
+  "poses": {
+    "idle": {
+      "canvas": [
+        285,
+        264
+      ],
+      "content_w": 121,
+      "content_h": 256,
+      "foot": [
+        145.5,
+        260
+      ]
+    },
+    "walk": {
+      "canvas": [
+        283,
+        264
+      ],
+      "content_w": 197,
+      "content_h": 256,
+      "foot": [
+        138.5,
+        260
+      ]
+    },
+    "dodge": {
+      "canvas": [
+        283,
+        264
+      ],
+      "content_w": 213,
+      "content_h": 242,
+      "foot": [
+        147.5,
+        260
+      ]
+    },
+    "knockback": {
+      "canvas": [
+        282,
+        264
+      ],
+      "content_w": 197,
+      "content_h": 243,
+      "foot": [
+        144.5,
+        260
+      ]
+    },
+    "punch": {
+      "canvas": [
+        287,
+        264
+      ],
+      "content_w": 234,
+      "content_h": 244,
+      "foot": [
+        150.0,
+        260
+      ]
+    },
+    "cast-off": {
+      "canvas": [
+        285,
+        264
+      ],
+      "content_w": 248,
+      "content_h": 246,
+      "foot": [
+        157.0,
+        260
+      ]
+    },
+    "cast": {
+      "canvas": [
+        283,
+        264
+      ],
+      "content_w": 184,
+      "content_h": 256,
+      "foot": [
+        142.0,
+        260
+      ]
+    },
+    "block": {
+      "canvas": [
+        283,
+        264
+      ],
+      "content_w": 211,
+      "content_h": 256,
+      "foot": [
+        147.5,
+        260
+      ]
+    },
+    "knocked-out": {
+      "canvas": [
+        279,
+        264
+      ],
+      "content_w": 203,
+      "content_h": 164,
+      "foot": [
+        121.5,
+        260
+      ]
+    },
+    "ultimate": {
+      "canvas": [
+        289,
+        264
+      ],
+      "content_w": 250,
+      "content_h": 256,
+      "foot": [
+        146.0,
+        260
+      ]
+    },
+    "portrait-neutral": {
+      "canvas": [
+        290,
+        324
+      ],
+      "content_w": 282,
+      "content_h": 316,
+      "foot": [
+        145.0,
+        320
+      ]
+    },
+    "portrait-happy": {
+      "canvas": [
+        283,
+        324
+      ],
+      "content_w": 275,
+      "content_h": 316,
+      "foot": [
+        141.5,
+        320
+      ]
+    },
+    "portrait-angry": {
+      "canvas": [
+        283,
+        324
+      ],
+      "content_w": 275,
+      "content_h": 316,
+      "foot": [
+        141.5,
+        320
+      ]
+    },
+    "portrait-sad": {
+      "canvas": [
+        282,
+        324
+      ],
+      "content_w": 274,
+      "content_h": 316,
+      "foot": [
+        141.0,
+        320
+      ]
+    },
+    "portrait-surprised": {
+      "canvas": [
+        286,
+        324
+      ],
+      "content_w": 278,
+      "content_h": 316,
+      "foot": [
+        143.0,
+        320
+      ]
+    }
+  },
+  "idle_alpha_size_px": [
+    121,
+    256
+  ],
+  "content_height_px": 256,
+  "foot_point_px": [
+    145.5,
+    260
+  ],
+  "note": "Triage SURGERY. world_height 1.0 (person): Aziza's Tenant form, the body she takes when she manifests in the real world (R-20261115-16); her Spectral form (astral, the voice in the host's mind) is sprites/aziza. Consumer: claude-anime-exile-spec slice T0 (Aziza), unbuilt."
+}

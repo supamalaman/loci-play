@@ -202,7 +202,8 @@
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
       const zoom = Math.max(0.7, Math.min(1.4, H / 720));
       const [wx, wy] = project(S.pos[0], S.pos[1]), [mx, my] = project(town.SIZE / 2, town.SIZE / 2);
-      const px = wx * 0.65 + mx * 0.35, py = wy * 0.65 + my * 0.35;   // the camera leans toward the town's middle, so the edge of the map never fills the screen
+      const lean = opts.centerOnPlayer ? 0 : 0.35;
+      const px = wx * (1 - lean) + mx * lean, py = wy * (1 - lean) + my * lean;
       g.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (W / 2 - px * zoom), dpr * (H * 0.56 - py * zoom));
       g.imageSmoothingEnabled = false;
       g.fillStyle = (sight && sight.dark) || "#1c2a22"; g.fillRect(px - W / zoom, py - H / zoom, 2 * W / zoom, 2 * H / zoom);
@@ -234,8 +235,10 @@
       let key, flip = false;
       if (f.warden) { const [cycle, n] = frameFor(S.facing, S.moving, S.t, !!S.talk); key = `town/warden-${cycle}-${n}`; flip = S.facing.left; }
       else { key = f.sprite; flip = !!f.faceLeft; }   // Mind Palace MP1: a greeted resident turns toward the player (palace-ui sets faceLeft on openTalk)
-      const im = img(key); if (!im.complete || !im.naturalWidth) return;
-      const h = HEIGHT[f.warden ? "town/warden" : f.sprite] || 96, k = h / im.naturalHeight, w = im.naturalWidth * k;
+      const im = img(key);
+      if (!im.complete) return;
+      if (!im.naturalWidth) { const [x, y] = project(f.at[0], f.at[1]); g.fillStyle = "#ffe9a8"; g.font = "bold 12px sans-serif"; g.textAlign = "center"; g.fillText(`${f.name}: art unavailable`, x, y - 12); return; }
+      const h = f.height || HEIGHT[f.warden ? "town/warden" : f.sprite] || 96, k = h / im.naturalHeight, w = im.naturalWidth * k;
       const [sx, sy] = project(f.at[0], f.at[1]);
       g.fillStyle = "#00000040"; g.beginPath(); g.ellipse(sx, sy, w * 0.32, w * 0.14, 0, 0, Math.PI * 2); g.fill();
       if (flip) { g.save(); g.translate(sx, 0); g.scale(-1, 1); g.drawImage(im, -w / 2, sy - h, w, h); g.restore(); }
