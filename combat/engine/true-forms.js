@@ -136,7 +136,7 @@
       log(s, { kind: "heal", actor: m.owner, target: unit.id, tiles: [[x, y]], text: `${unit.name} eats a mushroom and recovers ${unit.lf - before} LF.`, why: ["Zherm's Sporefall: a mushroom heals only a damaged unit, once."] });
     }
     function fullCourtPressOptions(s,id) {
-      const unit=s.actors[id];if(!unit?.fullCourtPress || unit.defeated || unit.summon?.holdPosition || unit.status.rooted?.expiresAt>unit.ownerTurns || unit.status.lockMove?.expiresAt>unit.ownerTurns || Vows?.refuses(s,unit,"move")) return [];
+      const unit=s.actors[id];if(!unit?.fullCourtPress || unit.defeated || unit.status?.buried || unit.summon?.holdPosition || unit.status.rooted?.expiresAt>unit.ownerTurns || unit.status.lockMove?.expiresAt>unit.ownerTurns || Vows?.refuses(s,unit,"move")) return [];
       const out=[];for(let y=0;y<s.arena.h;y++)for(let x=0;x<s.arena.w;x++)if(H.astralSameRegion(s,unit.x,unit.y,x,y) && !tileAt(s,x,y).blocksMove && (!(unit.committed?.noRetreat || unit.promise?.surrender==="retreat") || !presidentRules || presidentRules.canMove({...presidentUnits(s).find(u=>u.id===unit.id),committed:{noRetreat:true}},{x,y},presidentUnits(s).filter(u=>u.side!==unit.side))) && !actorAt(s,x,y) && !barrierAt(s,x,y) && !(s.wild || []).some(u=>u.form==="unit"&&u.x===x&&u.y===y))out.push({to:[x,y]});
       return out;
     }

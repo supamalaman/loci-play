@@ -132,6 +132,7 @@
   const WIN_OVER_THRESHOLD = 3;
   let valenceFn = null;
   const useValence = (fn) => { valenceFn = typeof fn === "function" ? fn : null; };
+  const valenceOf = (s, a, b) => (valenceFn && a && b ? Number(valenceFn(s, a, b)) || 0 : 0);   // Chef W2: the guest AI's warmth term (banquet/banquet.js guestLean)
   function valenceAdd(s, speaker, subject) {
     if (!valenceFn || !speaker || !subject) return 0;
     const noMeal = SECRET_ENCOUNTERS.has(s?.encounter);   // R-20261125-11: secret fights exclude the meal share from talk/terms odds (natural valence stays)
@@ -374,6 +375,6 @@
 
   // Immortal: still knocked out like anyone, but never dies (no kill for Assassinate; the win is non-lethal).
   const isImmortal = (u) => has(u, "immortal") || IMMORTALS.has(u?.character);
-  return { rules, COMPANY, COMPANY_BY_RANK, stillFighting, companyMul, useValence, valenceAdd, SECRET_ENCOUNTERS, UNREASONABLE_TRAITS, WIN_OVER_THRESHOLD, reasonable, reluctant, winOver, fondHint, PERSUADERS, DUTY, IMMORTALS, isImmortal, speech, language, cannotTalk, willingness, fallenAllies, persuasion, persuasionBreakdown, traitsOf, talkChance, resolveTalk, termsChance, canTerms, comeToTerms, npcTalkTarget, npcTalkOdds, npcTalk,
+  return { rules, COMPANY, COMPANY_BY_RANK, stillFighting, companyMul, useValence, valenceOf, valenceAdd, SECRET_ENCOUNTERS, UNREASONABLE_TRAITS, WIN_OVER_THRESHOLD, reasonable, reluctant, winOver, fondHint, PERSUADERS, DUTY, IMMORTALS, isImmortal, speech, language, cannotTalk, willingness, fallenAllies, persuasion, persuasionBreakdown, traitsOf, talkChance, resolveTalk, termsChance, canTerms, comeToTerms, npcTalkTarget, npcTalkOdds, npcTalk,
     answerOffer, blocks, options, locked, lock, allPersuaded, standingDown };
 });

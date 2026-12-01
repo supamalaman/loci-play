@@ -108,7 +108,8 @@
   if (doc) { if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", autoDebug); else autoDebug(); }
 
   // F3: Bastion Collapse painter. The script owns time; this is a pure function of (script, folded, caster, t).
-  // Off unless asked. Iso is not mine until F5. No WebGL means the 2D painter keeps the frame.
+  // Off unless asked. Iso is not mine: F5 keeps the flat-view-only rule (the iso call waits on Mala seeing
+  // the flat view in play, Decision 4). No WebGL means the 2D painter keeps the frame.
   const STORE_KEY = "loci:combat:fx3";
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   const seg = (t, a, b) => clamp01((t - a) / Math.max(1e-6, b - a));
@@ -288,5 +289,6 @@
     } catch (e) { cannot("paint: " + String(e && e.message || e).slice(0, 160)); return false; }
   }
 
-  root.FX3 = { state, load, layerFor, debugQuad, libUrl, LIB_VERSION, QUAD, slabsAt, holds, mine, paint, release, sync, styleFor, windows, squeezeFor, STORE_KEY };
+  // F5: the WebGL answer paint() uses, exported so the popup filter asks the same question paint() will.
+  root.FX3 = { state, load, layerFor, debugQuad, libUrl, LIB_VERSION, QUAD, slabsAt, holds, mine, paint, release, sync, styleFor, windows, squeezeFor, STORE_KEY, webgl: webglAvailable };
 })(typeof window !== "undefined" ? window : globalThis);

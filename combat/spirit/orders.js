@@ -188,6 +188,28 @@
     for (const w of ws) deed(s, a.id, w, n);
     return ws.length;
   }
+  // Crossings K1 (claude-crossings-spec section 5; R-20261130-28): feeding an ally is a deed. A server writes
+  // s.servedBy[eaterId] = [{ from, item }] when a dish goes into an ally's pack (classes/hot-pot.js, Serve Mapo Tofu, which
+  // refuses yourself); when that ally eats it, the eater's respect for the server and the pair's trust both ways move once
+  // per pair per battle (s.fedPairs). Food nobody served is no deed. Numbers: rules.orders.fed.
+  // A served dish that leaves the pack uneaten (dropped, taken) is forgotten: keep no more entries of an
+  // item than the eater holds, newest first, so a later bowl of the same name is not taken for the served one.
+  function settle(s, eater, held = eater?.inventory || []) {
+    const q = s.servedBy?.[eater?.id]; if (!q) return;
+    const left = {}; for (const it of held) left[it] = (left[it] || 0) + 1;
+    s.servedBy[eater.id] = q.reverse().filter((e) => (left[e.item] = (left[e.item] || 0) - 1) >= 0).reverse();
+  }
+  function onEat(s, eater, item) {
+    settle(s, eater, [...(eater?.inventory || []), item]);
+    const q = s.servedBy?.[eater?.id], i = q ? q.findIndex((e) => e.item === item) : -1;
+    if (s.preview || i < 0) return 0;
+    const { from } = q.splice(i, 1)[0], server = s.actors?.[from], F = R(s).fed || {}, k = pairKey(s, from, eater.id);
+    if (!server || server.side !== eater.side || !living(eater) || (s.fedPairs ||= {})[k]) return 0;
+    s.fedPairs[k] = true;
+    deed(s, from, eater.id, F.respect || 0);
+    bumpTrust(s, server.character, eater.character, F.trust || 0); bumpTrust(s, eater.character, server.character, F.trust || 0);
+    return 1;
+  }
   function onSave(s, saviorId, H) {
     const p = s.actors?.[saviorId]; if (!p) return;
     for (const w of watchers(s, p.side, [saviorId])) deed(s, saviorId, w, 2);
@@ -346,5 +368,5 @@
     return { account: { ...account, trust: JSON.parse(JSON.stringify(s.trust || {})), respect }, lines };
   }
 
-  return { ROLES, active, watchers, deed, respectOf, trustOf, bumpTrust, fitOf, senseOf, compliance, refusalLine, issue, orderValue, onHit, onMove, onProtect, onSave, onVow, onDeath, roundHook, observeNotes, carryOpts, settleOrders };
+  return { ROLES, active, watchers, deed, respectOf, trustOf, bumpTrust, fitOf, senseOf, compliance, refusalLine, issue, orderValue, onHit, onMove, onProtect, onSave, onVow, settle, onEat, onDeath, roundHook, observeNotes, carryOpts, settleOrders };
 });

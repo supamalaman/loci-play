@@ -21,6 +21,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory(require("./class-builds.js"),require("./esker.js"),require("../performers/performers.js"),require("../stealth/stealth.js"),require("../police/police.js"),require("../monkey/monkey.js"),require("../director/director.js"),require("../actor/actor.js"),require("../law/law.js"),require("../martial/martial.js"),require("./hot-pot.js"),require("../teleology/teleology.js"),require("../mise/mise.js"),require("../graph/homology-rules.js"),require("./posterity-suits.js"),require("../guests/guests.js"),require("./auditor-goblin.js"),require("./magenta-trickster.js"),require("./clown.js"),require("./burlesque-dancer.js"));
   else root.ConceptCombatClassRuntime = factory(root.ConceptCombatClassBuilds,root.ConceptCombatEsker,root.ConceptCombatPerformers,root.ConceptCombatStealth,root.ConceptCombatPolice,root.ConceptCombatMonkey,root.ConceptCombatDirector,root.ConceptCombatActor,root.ConceptCombatLaw,root.ConceptCombatMartial,root.ConceptCombatHotPot,root.ConceptCombatTeleology,root.ConceptCombatMise,root.ConceptCombatHomologyRules,root.ConceptCombatPosteritySuits,root.ConceptCombatGuests,root.ConceptCombatAuditor,root.ConceptCombatMagenta,root.ConceptCombatClown,root.ConceptCombatBurlesqueDancer);
 })(typeof self !== "undefined" ? self : this, function (CBmod, Esker, Performers, Stealth, Police, Monkey, Director, Actor, Law, Martial, HotPot, Teleology, Mise, Homology, Suits, Guests, Auditor, Magenta, Clown, Dancer) {
+  const reqChef = () => require("./chef.js"), Chef = () => (typeof module === "object" && module.exports ? reqChef() : (typeof self !== "undefined" ? self : globalThis).ConceptCombatChef) || null;   // Chef W2 (classes/chef.js), read lazily: no new factory argument
   const CB = CBmod.builds;
   const CLASS_PAIRS = { auditor_goblin: ["laws_of_gods_of_men", "discovery"], agent_swarm: ["hardware", "cybernetic_ecology"], rapper:["lyricism","collage"], musician:["harmony","resonance"], bard:["harmony","complementarity"], jazz_musician:["lyricism","harmony"], knight: ["barrier", "interposition"], pharaoh: ["legitimacy", "boundary"], daedalus: ["berm", "section"], samurai: ["timing", "sightline"],
     gemini: ["complementarity", "resonance"], wizard: ["pipeline", "selectivity"], jujutsu_sorcerer: ["reciprocal_obligation", "boundary"], super_hero: ["load_distribution", "interposition"], esker: ["interposition", "berm"],
@@ -102,6 +103,7 @@
     // Mise en Place (Mala, 2026-10-28; web/combat/mise/mise.js). Held by the Chef (chef: [mise_en_place, hospitality]); whoever equips the concept still gets these (pairsFor leaves rackAndLabel and parallelPrep unpaired).
     rackAndLabel: X("miseStation", {target:"tile",range:2}),
     parallelPrep: X("miseStation", {target:"tile",range:3}),
+    welcome: X("chefWelcome", { target: "enemy", range: 3 }),   // Chef W2: Welcome is cast (classes/chef.js; the room is banquet/banquet.js)
     everythingInItsPlace: X("miseStation", {target:"tile",range:3}),
     // Homology (Mala, 2026-11-04: given to the Field Botanist; web/combat/graph/homology-rules.js). The same entries homology-rules.js `playable()` writes, now static so content.js promotes the abilities.
     comparativeAnatomy: X("homologyCompare", {target:"enemy",range:5}),
@@ -1744,6 +1746,7 @@
     const martialTarget=Martial.target(s,a,m,tx,ty,H); if(martialTarget)return martialTarget;
     const teleologyTarget=Teleology.target(s,a,m,tx,ty,H); if(teleologyTarget)return teleologyTarget;
     const miseTarget=Mise.target(s,a,m,tx,ty,H); if(miseTarget)return miseTarget;
+    { const e = Chef()?.target(s, a, m, tx, ty, H); if (e) return e; }   // the Chef's Welcome (classes/chef.js)
     const directorTarget=Director.target(s,a,m,tx,ty,H); if(directorTarget)return directorTarget;
     const w = wire[m.id || m.ability]; if (!w || w.effect !== "classEffect") return null;
     if (["tmMark", "tmEffigy", "tmLong", "tmPack"].includes(w.kind) && !s.rules.tamer) return { ok: false, error: "The tamer's craft is switched off (rules.tamer)." };   // a sim baseline
@@ -2099,6 +2102,7 @@
     if(Martial.resolve(s,a,inst,H))return true;
     if(Teleology.resolve(s,a,inst,H))return true;
     if(Mise.resolve(s,a,inst,H))return true;
+    if (Chef()?.resolve(s, a, inst, H)) return true;   // the Chef's Welcome (classes/chef.js)
     if(Homology?.resolve(s,a,inst,H))return true;
     if(Director.resolve(s,a,inst,H))return true;
     if(Actor.resolve(s,a,inst,H))return true;
@@ -2603,7 +2607,7 @@
       case "regrade": {   // INVENTION: cut down a level where raised, fill up one where at grade; the spoil stays in the tile (no stock, no Gaia count, no succession reset)
         if (gradeResisted(s, a, tx, ty, H)) break;
         const h0 = s.arena.height?.[ty]?.[tx] ?? 0, h1 = h0 >= 1 ? h0 - 1 : h0 + 1;
-        if (s.arena.height?.[ty]) s.arena.height[ty][tx] = h1;
+        if (s.arena.height?.[ty]) { s.arena.height[ty][tx] = h1; (s.gradingChanged ||= []).push([tx, ty]); }
         const rdx = Math.sign(tx - a.x), rdy = Math.sign(ty - a.y);
         const dir = Math.abs(tx - a.x) >= Math.abs(ty - a.y) ? [rdx, 0] : [0, rdy];
         (S(s).graded ||= {})[tx + "," + ty] = { by: a.id, dir };
@@ -3659,6 +3663,7 @@
     const martialValue=Martial.aiValue(s,a,cand,H);if(martialValue!=null)return martialValue;
     const teleologyValue=Teleology.aiValue(s,a,cand,H);if(teleologyValue!=null)return teleologyValue;
     const miseValue=Mise.aiValue(s,a,cand,H);if(miseValue!=null)return miseValue;
+    { const e = Chef()?.aiValue(s, a, cand, H); if (e != null) return e; }   // the Chef's Welcome (classes/chef.js)
     const directorValue=Director.aiValue(s,a,cand,H);if(directorValue!=null)return directorValue;
     { const e = Esker.aiValue(s, a, cand, wire[cand.ability], H); if (e != null) return e; }   // Esker (classes/esker.js)
     { const e = HotPot.aiValue(s, a, cand, wire[cand.ability], H); if (e != null) return e; }   // the Hot Pot Berserker

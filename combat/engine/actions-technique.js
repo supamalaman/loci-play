@@ -128,6 +128,7 @@
         const t = target(s, src, m, aim?.[0], aim?.[1], act);
         if (!t.ok) return t.error;
         { const no = H.trayRefusal(s, a, m, t); if (no) return no; }   // SA4b2 Sample Tray: a bound attack must include the Yokai, refused before any cost
+        if (t.borrowSource) { const price = H.C.abilities.placeFill.grading.borrow; m.cost += price.phi; m.tempoCost += price.ap; }
         { const me = ClassRuntime?.mise?.validate(s, a, act, m, classH()); if (me) return me; }   // Mise en Place: the whole station plan, before anything is paid
         { const he = ClassRuntime?.homology?.validate(s, a, act, m, classH()); if (he) return he; }   // Homology: the two techniques compared, before anything is paid
         if (m.timing === "delayed" && !(t.targets || []).some(id=>s.actors[id] && !s.actors[id].defeated && !s.actors[id].notArrived))
@@ -231,7 +232,7 @@
         const civilianTarget = a.id === "player" && Array.isArray(aimed) ? actorAt(s, ...aimed) : null;
         const inst = { ...m, ...(act.ability === "drown" ? { phiPaid: internal?.prepaid ? (internal.phiPaid ?? 0) : (!freeFirst && !inspired ? m.cost : 0) } : {}), gap:act.gap||"north", ignoreCover:act.ability==="longView", owner: a.id, origin:[src.x,src.y], sourceHeight: heightAt(s, src.x, src.y), mult, tiles: t.tiles, announcedTiles, deception, claimedRange, part: act.part || "foliage",
           section: t.section || null, sourceTile: t.source || null, projectionProperty: t.property || null, projectionAxis: t.axis || null, projectionStoppedAt: t.stoppedAt || null, fragment: t.fragment || null, fragmentId: act.fragmentId || null,
-          route: t.route || null, cureChoice: t.cureChoice, targets: t.targets || [], ...(civilianTarget?.side === "civilian" ? { courtTarget: civilianTarget.id } : {}), aim: t.aim || act.target || null, maidFilth: !!t.maidFilth, objective:act.objective||t.objective||null, surrender:act.surrender||null, stake:act.stake||null, method:act.method||null, force:act.force||null, gear:act.gear||null,
+          route: t.route || null, borrowSource: t.borrowSource || null, dustFill: !!t.dustFill, cureChoice: t.cureChoice, targets: t.targets || [], ...(civilianTarget?.side === "civilian" ? { courtTarget: civilianTarget.id } : {}), aim: t.aim || act.target || null, maidFilth: !!t.maidFilth, objective:act.objective||t.objective||null, surrender:act.surrender||null, stake:act.stake||null, method:act.method||null, force:act.force||null, gear:act.gear||null,
           misePlan: act.stations || null, miseOrder: act.order || null, rule:act.rule||null, participants:act.participants||null, restriction:act.restriction||null, orderAbility:act.orderAbility||null, orderTarget:act.orderTarget||null,
           announced: !!act.announce, revelation: act.announce ? Math.max(1, Math.min(3, Math.round(+act.revelation || 1))) : 0, quickened, role: act.role || null, directHit: !!(hasTrait(a, "drunkenMonkey") || m.directHit) };   // direct-hit: the style grants it to every attack; techniques may carry it; role: the Actor's audition pick
         if (dreamUltimate) {

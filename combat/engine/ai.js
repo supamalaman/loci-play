@@ -243,9 +243,15 @@
       const was = st.answerPreview; st.answerPreview = true;
       try { const r = apply(st, cand, { preview: true }); if (r.ok) delete r.state.answerPreview; return r; } finally { if (was) st.answerPreview = was; else delete st.answerPreview; } };
     let lookaheadFollow = null;
+    // AI Sight V2 (claude-ai-sight-spec, R-20261129-20, -21): the lookahead also looks past a plain strike (V1 found it
+    // traded working strikes for techniques, docs/ai-switchboard.md) and past the setup actions: an item, a summon, an aura.
+    // No standing term (R-20261129-21: only standing that survives the answers and the option's own score has not counted).
+    // A technique or strike already reads it after the answers settle (rawScore: previewAnswered, then standingValue);
+    // an item, summon or aura prices itself and returns before standingValue, but none of them leaves a standing status.
+    const LOOKAHEAD_TYPES = new Set(["ability", "strike", "useItem", "summon", "aura"]);
     const lookaheadValue = (st, a, cand) => {
       lookaheadFollow = null;
-      if (cand.type !== "ability") return 0;
+      if (!LOOKAHEAD_TYPES.has(cand.type)) return 0;
       const AM = amFor(st, a);
       let s2 = applyOpen(st, cand, AM);
       if (!s2.ok) return 0;
@@ -334,6 +340,15 @@
       if (dc.kind === "banquet") { const B = typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet; return traceAiReturn("aiDecide:banquet", ({ type: "banquetChoose", actor: dc.actor, choice: B.aiChoice(s, s.actors[dc.actor]) })); }   // the Chef's table: a guest chooses first
       if (dc.kind === "judgment") return traceAiReturn("aiDecide:judgment", ({ type: "trialJudgment", actor: dc.actor, move: H.Courtroom.aiJudgment(s, H) }));   // M2b (1.3): an AI-driven accused answers a guilty verdict
       const a = s.actors[dc.actor];
+      if (dc.kind === "turn" && a.status?.buried) return traceAiReturn("aiDecide:digOut", { type: "digOut", actor: a.id });
+      if (dc.kind === "turn" && a.tempo >= 4) { const buriedAlly = Object.values(s.actors).find(u => u.id !== a.id && u.side === a.side && !u.defeated && u.status?.buried && dist(s,a.x,a.y,u.x,u.y) <= 1); if (buriedAlly) return traceAiReturn("aiDecide:digOutAlly", { type: "digOut", actor: a.id, target: buriedAlly.id }); }
+      if (dc.kind === "turn" && s.themedBattle === "undercut" && s.round <= 2) {
+        if (a.id === "foe-2" && s.actors["foe-1"] && !s.actors["foe-1"].status?.buried) return { type: "end", actor: a.id };
+        if (a.id === "foe-1" && s.arena.height?.[5]?.[4] === -1) {
+          if (a.x === 4 && a.y === 5) return { type: "end", actor: a.id };
+          const step = { type: "move", actor: a.id, to: [4,5] }; if (apply(s, step, { preview: true }).ok) return step;
+        }
+      }
       if (dc.kind === "turn" && a.summon?.order && !a.summon.ultimateUsed && !a.defeated)
         return traceAiReturn("aiDecide:L211", ({ type: "resolveSummonUltimate", actor: a.id }));
       if (dc.kind === "turn" && a.status?.detained && (a.status.detained.until == null || a.status.detained.until >= a.ownerTurns)) return traceAiReturn("aiDecide:L212", ({ type: "end", actor: a.id }));   // Detained: beforeAbility, Strike and Move all refuse (previews skip those checks), but end/stall stay open — bank it and wait (end auto-stalls when tempo remains)
@@ -776,7 +791,7 @@
           if (cand.type !== "scramble" && cand.type !== "playDead" && (!bestReal || sc > bestReal.sc)) bestReal = { sc, to, cand, harm };
           if (sc > 0 && !CALLS.has(cand.type) && (!hold || !to || hold(to)) && (!bestRemoval || sc > bestRemoval.sc) && removesFoe(st, predicted.state, a)) bestRemoval = { sc, to, cand, harm };   // a held unit's removal stays inside its hold
           if (!to && (!bestStay || sc > bestStay.sc)) bestStay = { sc, to, cand, harm };
-          if (LA && cand.type === "ability") scored.push({ sc, to, cand, st, harm });
+          if (LA && LOOKAHEAD_TYPES.has(cand.type)) scored.push({ sc, to, cand, st, harm });
           if (hold && (!to || hold(to)) && (!held || sc > held.sc)) held = { sc, to, cand, harm };
         }
       }
@@ -785,7 +800,7 @@
       if (hold && held && held.sc > 0) { if (aiTrace) traceAiEvent("override", { reason: "held-commitment", action: held.cand, to: held.to, value: held.sc }); best = held; }   // Exposure: a Dutiful unit keeps to his wall while there is something worth doing there
       if (best && CALLS.has(best.cand.type) && bestRemoval) { if (aiTrace) traceAiEvent("override", { reason: "call-yields-to-removal", previous: best.cand, action: bestRemoval.cand, to: bestRemoval.to, value: bestRemoval.sc }); best = bestRemoval; }   // K2 rework (R-20261115-40): kill-beats-all holds over a familiar or dream call
       if (LA && scored.length && !(hold && held && held.sc > 0)) {   // a kept hold is a vow, not a score: lookahead never breaks it
-        for (const o of scored.filter((x) => x.sc > 0).sort((x, y) => y.sc - x.sc).filter((x, i, all) => all.findIndex((y) => (y.cand.ability || y.cand.type) === (x.cand.ability || x.cand.type) && JSON.stringify(y.cand.target) === JSON.stringify(x.cand.target)) === i).slice(0, 4)) {
+        for (const o of scored.filter((x) => x.sc > 0).sort((x, y) => y.sc - x.sc).filter((x, i, all) => all.findIndex((y) => (y.cand.ability || y.cand.item || y.cand.summon || y.cand.type) === (x.cand.ability || x.cand.item || x.cand.summon || x.cand.type) && JSON.stringify(y.cand.target) === JSON.stringify(x.cand.target)) === i).slice(0, 4)) {
           const la = lookaheadValue(o.st, a, o.cand);
           if (aiTrace) traceAiEvent("lookahead", { action: o.cand, to: o.to, base: o.sc, bonus: la, value: o.sc + la });
           if (la > 0 && (!best || o.sc + la > best.sc)) { const changed = !best || (o.sc <= best.sc && (o.cand.type !== best.cand.type || o.cand.ability !== best.cand.ability || targetKey(o.cand) !== targetKey(best.cand))); best = { sc: o.sc + la, to: o.to, cand: o.cand, harm: o.harm }; laPick = changed ? { rec: best, la, follow: lookaheadFollow } : null; }   // I2: lookahead is the reason only when it changed the pick
@@ -993,6 +1008,7 @@
     }
     function candidates(s, id, keepObservation = false, withObservation = true) {
       const a = s.actors[id]; const out = [];
+      if (a.status?.buried) return [{ type: "digOut", actor: id }];
       if((a.learned||[]).some(id=>ab(id)?.contract))for(const x of availableAbilities(s,id)){const c=x.contract;if(c?.next?.kind==="invoke"&&!c.spent&&a.tempo>=10)out.push({type:"contractSpeak",actor:id,ability:x.id,words:c.next.words});if(c?.canPrepare&&a.tempo>=20)out.push({type:"contractPrepare",actor:id,ability:x.id});}
       if (dreamerCan(s, a)) out.push({ type: "dreamSpace", actor: id });
       out.push(...totemWakes(s, a));   // ingredient totems T2: an Animist or Kitchen Animism holder may wake an ingredient (scored from need)

@@ -14,6 +14,7 @@
 //   accept(account, id)         → { account, line }   she moves in at Coherence 1
 //   decline(account, id)        → { account, line }   a free rejection; she may ask again after rules.tenancy.offer.declineRest battles
 //   settle(account, report)     → { account, lines, moves }   once per completed real battle, win or lose; report { won, heldBack, uses, usesMax }
+//   standing(account, sub)      → the crew's standing on account.crewRep, 0 to 100 (neutral 50 when unset); Exile T1a: it drives the offer odds
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatTenancy = factory();
@@ -49,13 +50,22 @@
       .sort((a, b) => (e[a].housedAt || 0) - (e[b].housedAt || 0) || (a < b ? -1 : a > b ? 1 : 0));
   }
   const mainTenant = (account) => housed(account)[0] || null;
+  // Crew standing (Exile T1a, R-20261130-31): the one store is account.crewRep (the battle copy is s.crewRep, engine/ledgers.js repOf/addRep).
+  // The account side reads and writes it by the same rules: a whole number 0 to 100, an unset crew reads neutral. A test pins this to repOf.
+  const subOf = (id) => R().exiles[id]?.subfaction || "exiles";
+  function standing(account, sub = "exiles") {
+    const v = account && account.crewRep && typeof account.crewRep === "object" ? account.crewRep[sub] : undefined;
+    return Number.isFinite(v) ? v : R().offer.neutral;
+  }
+  const repClamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
   function battleOpts(account) {
     const id = mainTenant(account); if (!id) return null;
     const last = ex(account)[id].last;
     return { tenant: { id, coherence: clamp(ex(account)[id].coherence), ...(last ? { last: { delta: last.delta || 0, reason: String(last.reason || "") } } : {}) } };
   }
 
-  // Door 1, pulled forward from T1 (R-20261115-49): a flat chance at the start of a random battle. Never in a test or practice start, never before
+  // Door 1, pulled forward from T1 (R-20261115-49): a chance at the start of a random battle, scaled by the exile's crew standing (Exile T1a:
+  // chance x standing / neutral, at most 1; neutral standing is the flat T0a chance). Never in a test or practice start, never before
   // minBattles completed battles, never for an exile already housed, never within declineRest battles of a decline. The roll is seeded from the
   // account and its battle count (no Math.random: a live test that starts a random battle must not flake), so asking twice in one battle count
   // gets the same answer. `force` (1 or 0) is for a browser test.
@@ -66,7 +76,8 @@
     if (!open.length || force === 0 || force === "0") return null;
     if (force === 1 || force === "1") return open[0];
     if (battles < o.minBattles) return null;
-    return hash(`exile-offer:${account.created || account.name || ""}:${battles}`) < o.chance ? open[0] : null;
+    const odds = Math.min(1, o.chance * standing(account, subOf(open[0])) / o.neutral);
+    return hash(`exile-offer:${account.created || account.name || ""}:${battles}`) < odds ? open[0] : null;
   }
 
   function accept(account, id) {
@@ -106,12 +117,17 @@
   }
 
   // Exile G1 T8: Greedigut's win (host at 0 LF while he is present, or an accepted surrender) erases the main tenant
-  // for this save only. Crew standing and approach-halving are T2. Other housed exiles stay.
+  // for this save only. Other housed exiles stay. Exile T1a (R-20261130-31): the one betrayal halves her crew's standing, so later offers
+  // come half as often (offerFor reads it); a T2 zero-Coherence loss will use the same door.
   function exorcise(account) {
     const id = mainTenant(account); if (!id) return { account, line: "" };
     const e = { ...ex(account) }; delete e[id];
-    return { account: { ...account, exiles: e }, line: `${nameOf(id)} is erased from this save.` };
+    const sub = subOf(id), had = standing(account, sub), now = repClamp(had * R().offer.exorcised);
+    const crew = need("../content.js", "ConceptCombatContent").subfactions?.[sub]?.name || sub;
+    const rep = { ...(account.crewRep && typeof account.crewRep === "object" ? account.crewRep : {}), [sub]: now };
+    const line = `${nameOf(id)} is erased from this save.` + (now < had ? ` ${crew} will remember this: standing ${had} → ${now}, so they will ask to lodge with you less often.` : "");
+    return { account: { ...account, exiles: e, crewRep: rep }, line };
   }
 
-  return { rungOf, trackerLine, catalogIds, housed, mainTenant, battleOpts, offerFor, accept, decline, settle, exorcise };
+  return { rungOf, trackerLine, catalogIds, housed, mainTenant, battleOpts, offerFor, accept, decline, settle, exorcise, standing };
 });

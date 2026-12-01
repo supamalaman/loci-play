@@ -39,6 +39,7 @@
         // A monster of the mind (a dream creature on the other side) can be taken too (Mala, 2026-10-14: the ritual is
         // meant to tame the monsters that plague the mind). It is an actor, not a wild unit.
         const dreamt = actorAt(s, tx, ty), mind = dreamt && dreamt.dream && !dreamt.defeated && !dreamt.boss && dreamt.side !== a.side && !dreamt.tamed ? dreamt : null;
+        if (dreamt?.status?.buried) return "That unit is buried and cannot be targeted.";
         // Gaia (Mala, 2026-10-26): the Wounded Ground can be taken too; the ritual binds her as a summon (ritualTick), not a bead.
         const gaia = !mind && dreamt && dreamt.boss === "gaia" && !dreamt.defeated && dreamt.gaiaForm === "disturbed" && dreamt.side !== a.side ? dreamt : null;
         const m = mind || gaia || (s.wild || []).find(w => w.form === "unit" && w.x === tx && w.y === ty);
@@ -179,6 +180,8 @@
         if (tea) g.ultMul = R.teaUltMul ?? 2;
         const observance = Vows?.riteEvent(s, a, "teaRiteSealed", H, tea) || 0;
         g.charges += observance;
+        s.teaSeals = Array.isArray(s.teaSeals) ? s.teaSeals : [];   // Tea T2: the victory gateway reads each rite-seal (sealer + side + steps + tea-last) at victory
+        s.teaSeals.push({ sealer: a.id, side: a.side, teaLast: tea, steps: rite.steps.length });
         H.Rites.clear(s, a);   // L1: the seal empties the ledger record with the mirror
         log(s, { kind: "ritual", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} seals the rite: ${g.charges} charge${g.charges === 1 ? "" : "s"}${g.potencyAdd ? `, +${g.potencyAdd} potency` : ""}${g.rangeAdd ? `, +${g.rangeAdd} range` : ""}${g.piercing ? ", piercing" : ""}${g.bleedRider ? `, ${g.bleedRider} bleed` : ""}. Check techniques to spend them.${dreamFed ? " The dream feeds the rite." : ""}${witness ? " Someone beside them witnesses it." : ""}${ground ? " The ground feeds it." : ""}${plant ? " A communed plant leans in." : ""}` });
         if (observance) log(s, { kind: "vow", actor: a.id, text: `Full Observance: the tea seal gains ${observance} rite charge.` });

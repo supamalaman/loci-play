@@ -58,6 +58,7 @@
       if (entr) a.side = real === "player" ? "enemy" : "player";   // the entranced perceive sides swapped
       else if (loosed) a.side = H.States.anySideOf(a);
       try {
+        if (tx != null && actorAt(s, tx, ty)?.status?.buried && m.target !== "tile" && m.target !== "self") return { ok: false, error: "That unit is buried and cannot be targeted." };
         { const leash = H.summonRules?.Tandem?.aimRefusal(s, a, tx, ty, dist); if (leash) return { ok: false, error: leash }; }   // Tandem T1: a tandem aims only within its leash, and not at all while strained
         if (tx != null && (m.delivery === "line" || m.delivery === "routed")) {
           const occ = actorAt(s, tx, ty);
@@ -136,10 +137,17 @@
         if (m.effect !== "gradeTerrace") {
           if (!gradeableSoil(s, tx, ty)) return fail("Cut and fill require open turf or mulch without occupants, objects, or structures.");
           const h = s.arena.height[ty][tx];
-          if (m.effect === "gradeCut" && h < 1) return fail("This tile is already at the lowest grade.");
+          if (m.effect === "gradeCut" && h < 0) return fail("This tile is already at the lowest grade.");
           if (m.effect === "gradeCut" && (a.earthStock || 0) >= 12) return fail("Earth stock is full (12 soil units); place some fill first.");
-          if (m.effect === "gradeFill" && !(a.earthStock > 0)) return fail("No cut soil is banked. Excavate a tile before placing fill.");
           if (m.effect === "gradeFill" && h >= 3) return fail("This tile is already at the maximum grade.");
+          if (m.effect === "gradeFill" && !(a.earthStock > 0)) {
+            if (H.Vows?.live(s, a).some(v => v.on === "technique" && v.boon === "dustToSoil")) return { ok: true, tiles: [[tx, ty]], dustFill: true };
+            const grading = H.structures || (typeof module === "object" && module.exports ? require("../terrain/structures.js") : globalThis.ConceptCombatStructures);
+            if (!grading?.borrowGrade) return fail("Borrowing soil is unavailable.");
+            const pick = grading.borrowGrade(s.arena, [tx, ty], (x, y) => gradeableSoil(s, x, y) && !s.cls?.graded?.[x + "," + y], s.gradingChanged || []);
+            if (pick.error) return fail(pick.error);
+            return { ok: true, tiles: [[tx, ty]], borrowSource: pick.source };
+          }
           return { ok: true, tiles: [[tx, ty]] };
         }
         const tiles = areaTiles(s, a, m, tx, ty).filter(([x, y]) => gradeableSoil(s, x, y));
@@ -214,7 +222,7 @@
           thorns: surface === "*" || tileAt(s, tx, ty).hazard > 0 || object?.trait === "thorns" || object?.status?.hazard > 0,
           absorbOneLine: !!b?.absorbsLine,
           wallProtection10: !!(b && b.protection >= 10 && b.blocksSight !== false),
-          membrane: !!unit?.status?.membrane,
+          membrane: !!unit?.status?.membrane && !unit?.status?.buried,
           growthStage: !!(patch && patch.stage >= 2 && patch.side !== a.side),
         }[kind];
         if (!eligible) return fail(`There is no ${kind} fragment at (${tx},${ty}).`);
@@ -225,6 +233,7 @@
         if (!fragment) return fail("Choose one of your held fragments to paste.");
         if (tx == null || !inside(s, tx, ty) || dist(s, a.x, a.y, tx, ty) > m.range) return fail(`Choose a tile within ${m.range} of the pasted fragment.`);
         const unit = actorAt(s, tx, ty);
+        if (unit?.status?.buried && ["ward", "buff", "trait", "membrane"].includes(fragment.kind)) return fail("That unit is buried and cannot be targeted.");
         if (["ward", "buff", "trait"].includes(fragment.kind)) {   // Cut Out's loot: onto any character, yourself included (Mala, 2026-10-18)
           if (!unit || unit.defeated) return fail("A stolen ward, buff or trait goes onto a character on the tile.");
           if (fragment.kind === "trait" && (unit.traits || []).some((t) => (t?.id || t) === fragment.value.trait)) return fail(`${unit.name} already has that trait.`);

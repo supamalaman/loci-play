@@ -29,6 +29,7 @@
     const family = {
       fullCourtPress(s,a,act) {
         const unit=s.actors[act.unit];if(!unit || unit.side!==a.side || !unit.fullCourtPress)return "Choose an ally with an unused Full Court Press relocation.";
+        if(unit.status?.buried)return "That unit is buried and cannot be relocated.";
         if(!fullCourtPressOptions(s,unit.id).some(o=>o.to[0]===act.to?.[0]&&o.to[1]===act.to?.[1]))return "Choose an open tile; movement vows and position locks still apply.";
         if(ClassRuntime){const no=ClassRuntime.beforeMove(s,unit,classH());if(no)return no;}
         unit.x=act.to[0];unit.y=act.to[1];delete unit.fullCourtPress;
@@ -48,6 +49,7 @@
         const arming = (s.arena.objects || []).find((o) => (o.hp ?? 0) > 0 && o.side === a.side && ((o.type === "foundry" && dist(s, a.x, a.y, o.x, o.y) <= 2) || (o.type === "keep" && Math.max(Math.abs(o.x - a.x), Math.abs(o.y - a.y)) === 1)));
         const foundryBonus = !arming ? 0 : s.actors[arming.owner]?.character === "starfarer" ? 3 : 2;   // Settlement: the line arms its strikers; Ship's Engineer: her works arm +3 (Mala, 2026-10-19)
         { const [lx, ly] = act.target || []; const leash = H.summonRules?.Tandem?.aimRefusal(s, a, lx, ly, dist); if (leash) return leash; }   // Tandem T1: a strike answers to the leash and the strain too
+        if (act.target && actorAt(s, ...act.target)?.status?.buried) return "That unit is buried and cannot be targeted.";
         const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || (s.wild.find((m) => m.form === "unit" && m.x === tx && m.y === ty) ? { ...s.wild.find((m) => m.form === "unit" && m.x === tx && m.y === ty), wild: true, side: "wild", status: {} } : null);
         if (act.aim) {
           if (!["head", "arms", "legs"].includes(act.aim)) return "Aim at head, arms, or legs.";

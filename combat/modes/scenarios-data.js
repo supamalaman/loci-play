@@ -27,6 +27,7 @@
 //   objective.exact: true                              the deadline is not moved by the tier; objective.hero: true (survive) loses the moment the hero is down
 //   lendTenant: exileId                                 the exile lodges with the player at Guest for this battle only, borrowed: it settles nothing (Exile T0a: Aziza)
 //   lend: [summonId...]                                 summons lent to the player for this battle only (Tandem T2b: the Mosaic); never an unlock
+//   lendConcept: conceptId, lendPrimary: conceptId      concepts lent as the player's secondary / primary for this battle only (Prophecy S2; Chef W2); never an unlock
 //   quiet: true                                        a quiet duel: no rolled ally, no event arrivals (participants or schedule); weather stands. Teaching duels (SC22+).
 //   objective: { kind }                                 required; slice 1 has only "classic" (no deadline field)
 //   text: { open, mid: { when, text }, result: { player, enemy, none } }   same beats as a theme (Arantxa narrates them); when: { round } | { houseOwned } | { firstFall } | { foeHolds: trigger | true }; `none` is the
@@ -676,6 +677,19 @@
         open: "The Eldritch Intruder sniffs for a jailer, and it has decided you will do. Observe her and she still reads you back: her first look at you costs more. Verify a rumour and her next Cipher refined ignores one ward; let her scream and the cone stands revealed.",
         mid: { when: { round: 3 }, text: "Name it aloud: albedo is her weak channel. She answers ranged shots with Ossified Ward — whole only against Greedigut, half against you." },
         result: { player: "The Intruder is down. Nothing hunts you now.", enemy: "It read you, then it hit what it read. Next time name it aloud early, and do not stand where it screamed.",
+          none: "The rounds run out." } } },
+    chefsWelcome: { id: "chefsWelcome", name: "The Chef's Welcome", minTier: 2, weight: 1,   // teaching Chef W2 (claude-chef-hotbuild-spec section 23.3; R-20261130-04): Mise en Place + Hospitality
+      // are lent as the player's pair for this battle (lendPrimary, lendConcept), so Welcome is in the kit; one soldier the game plays. Seat it within 3:
+      // a whole soldier that can win rejects and fights at the table with no guard or dodge; a hurt one, out of ΦF, accepts the meal and may stand down.
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["soldier"], at: [[7, 3]] },
+      lendPrimary: "mise_en_place", lendConcept: "hospitality",
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Mise en Place and Hospitality are yours for this battle: you are the Chef. Walk within 3 of the soldier and cast Welcome. It chooses: accept the meal, or reject hospitality and fight you at the table where nobody can guard or dodge.",
+        mid: { when: { round: 3 }, text: "A guest that is whole and can win rejects. Hurt it first, or let it spend its ΦF, and the meal looks better: a reasonable guest that eats with you would rather stand down than hurt you." },
+        result: { player: "The table was set, and the battle is yours.", enemy: "The soldier refused the meal and won the fight. Next time set the table when it is hungry.",
           none: "The rounds run out." } } },
     whatWasForetold: { id: "whatWasForetold", name: "What Was Foretold", minTier: 2, weight: 1,   // teaching Prophecy S2 (muse-prophecy-spec; R-20261124-20, and R-20261115-55: "S2 Augury carries it"): Augury is lent as the player's
       // secondary for this battle (lendConcept) against one soldier. Cast the Lots or Double Meaning seals a prophecy; the soldier's own next turn makes one reading true, or none.

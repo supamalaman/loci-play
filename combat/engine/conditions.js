@@ -917,8 +917,12 @@
       if (live > lostMove || (live === lostMove && cur?.expiresAt >= a.ownerTurns + 1)) return;
       a.status.entangled = { lostMove, expiresAt: a.ownerTurns + 1 };
     };
+    // Poison immunity is a stated property of the target (R-20261130-14, -15: one rule for every poison): a unit's own `immune`, or its
+    // dream monster's (dream/enemy-dreams-data.js: every dream monster). Wild creatures are not immune; their poison ticks in wild/monsters.js.
+    const immuneTo = (u, kind) => (u?.immune || []).includes(kind) || (isMonster(u) && (EM.data.monsters[u.monster].immune || []).includes(kind));
     function applyPoison(s, unit, def, sourceId, how) {
-      const P = def.poison; if (!P || unit.defeated || unit.wild || isMonster(unit)) return;
+      const P = def.poison; if (!P || unit.defeated || immuneTo(unit, "poison")) return;
+      unit.status ||= {};   // a wild creature's record carries no status until its first poison
       s.poisonN = (s.poisonN || 0) + 1;
       let turns = P.minTurns + Math.floor(seededChance(`${s.seed}:poison:${unit.id}:${s.poisonN}`) * (P.maxTurns - P.minTurns + 1));
       const src = sourceId ? s.actors[sourceId] || (s.wild || []).find((m) => m.id === sourceId) : null;   // anime batch: Yanagi's grandchildren deal +1 round...
@@ -1524,15 +1528,16 @@
         { id: "wilds-2", character: "mutant_boar", side: "wilds", at: [6, 5] },
       ] };
     }
-    function devPlaygroundOptions() {
-      return { encounter: "firstWall", devPlayground: true, title: "DEV Playground · max ULT, 1000 AP, every orb, Gold Form, live punching bag", seed: 7, startingActor: "player",
+    function devPlaygroundOptions(extra = {}) {
+      const cartoon = !!extra.cartoonBody;
+      return { encounter: "firstWall", devPlayground: true, cartoonBody: cartoon, title: cartoon ? "DEV Playground · Cartoon body" : "DEV Playground · max ULT, 1000 AP, every orb, Gold Form, live punching bag", seed: 7, startingActor: "player",
         rules: { actionPointsPerTurn: 1000 },
         arenaData: { name: "DEV Playground", map: Array(7).fill("..........."), objects: [] },
         participants: [
-          { id: "player", character: "warden", at: [3, 3] },
+          { id: "player", character: "warden", at: [3, 3], ...(cartoon ? { traits: ["animatedBody"] } : {}) },
           { id: "bag", character: "soldier", side: "enemy", at: [7, 3], name: "Punching Bag", maxLF: 5000, standDownUntil: 9999 },
         ],
-        loadouts: { player: { ultimateCharge: 100 } }, vessels: { shard: 3, bead: 2, orb: 1, free: 0 } };
+        loadouts: { player: { ultimateCharge: 100, ...(cartoon ? { traits: ["animatedBody"] } : {}) } }, vessels: { shard: 3, bead: 2, orb: 1, free: 0 } };
     }
     // Learned forms (2026-10-17; docs/learned-forms.md): what bosses.js formRider / holdTick need from the engine, for one
     // caster (and target); and the hero's learned forms carried in from the account (opts.learnedFormsMap by character).

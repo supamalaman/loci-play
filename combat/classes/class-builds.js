@@ -440,7 +440,7 @@
       early_service: { trigger: "a station he lays in round 1 or 2", effect: { graceRounds: 1 }, bound: "once per station, fixed when laid; a renewal clears it; Everything in Its Place never gets it", counter: "Walk onto or prune the station; hit him before it pays." },
       stocked_line: { trigger: "a Strike while his stations stand fresh", effect: { strikeAddPerFreshStation: 2 }, bound: "max +6 (three stations); only stations at full strength count; Strike only", counter: "Walk onto, prune or outwait the stations: they are public." },
       line_cook: { trigger: "the Cook action", effect: { fullRecipes: true }, bound: "35 AP full / 20 AP field; ingredients and AP as anyone's", counter: "Take his ingredients." },
-    }, "chef"), { staged: ["welcome", "guestRight", "chefsTable"] }),   // slice 1: these three are authored (kits-data staged) but not castable yet: tests that cast a kit skip build.staged
+    }, "chef"), { staged: ["guestRight", "chefsTable"] }),   // W2: Welcome is castable (class-runtime wire, classes/chef.js); Guest Right and Chef's Table stay staged: tests that cast a kit skip build.staged
     // Seedkeeper (Longtermism + Succession, 2026-10-24): bury now, the future digs up.
     seedkeeper: B(["buryCache", "timedBloom", "pioneerPatch", "nurseLog", "theFutureArrives"], { secondaryBasic: "pioneerPatch", secondaryRefined: "nurseLog" }, {
       cache_minded: { trigger: "burying", effect: { cacheCap: 4 }, bound: "4 caches; blooms stay 2", counter: "Dig nothing." },

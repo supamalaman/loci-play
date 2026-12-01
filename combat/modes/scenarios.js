@@ -427,6 +427,10 @@
       const P = out.loadouts?.player || {};
       out = { ...out, loadouts: { ...(out.loadouts || {}), player: { ...P, secondary: S.lendConcept } } };
     }
+    if (typeof S.lendPrimary === "string" && S.lendPrimary) {   // Chef W2 teaching: the primary lent too, so a pair-only technique (Welcome: Mise en Place + Hospitality) is in reach; nothing is written to the account
+      const P = out.loadouts?.player || {};
+      out = { ...out, loadouts: { ...(out.loadouts || {}), player: { ...P, primary: S.lendPrimary } } };
+    }
     if (typeof S.answerTeach === "string" && S.answerTeach) out = { ...out, answerTeach: S.answerTeach };
     if (S.lendVouch && typeof S.lendVouch === "object") out = { ...out, lendVouch: { ...S.lendVouch } };   // Bonds B6 teaching: a vouch lent for this battle; nothing is written to the account
     if (S.stageHearing && typeof S.stageHearing === "object") out = { ...out, stageHearing: { ...S.stageHearing, count: { ...(S.stageHearing.count || {}) } } };   // Bonds B6 teaching: court opens on the player at battle start   // Tandem T5b: the lent tandem may show the Answer here; nothing is written to the account

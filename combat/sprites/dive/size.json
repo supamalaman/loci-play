@@ -1,0 +1,10 @@
+{
+  "size_class": "scenery",
+  "minimum_pixel_size_px": null,
+  "runtime_consumed": false,
+  "note": "Sunken ruins R0a props (Earring BD, 2026-11-30). The dive draws each as a one-tile building (town.js drawBuilding: width = size x TILE_W 64 px, bottom-anchored); world_height is that drawn height over the Warden's 96 px.",
+  "props": {
+    "rope": { "file": "rope.png", "canvas": [192, 480], "footprint": [1, 1], "drawn_px": [64, 160], "world_height": 1.67, "foot": [96, 479], "source": "assets/library-source/Sunken Ruins Rope Prop.png" },
+    "airBell": { "file": "airBell.png", "canvas": [384, 380], "footprint": [1, 1], "drawn_px": [64, 63], "world_height": 0.66, "foot": [192, 379], "source": "assets/library-source/Sunken Ruins Air Bell Prop.png" }
+  }
+}

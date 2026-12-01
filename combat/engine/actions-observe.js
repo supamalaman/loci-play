@@ -222,9 +222,11 @@
         bySubject[deck.subject.key] = result.know; H.Observation.setCognitive(s,a,result.cognitive);
         (s.observationTurns ||= {})[a.id]=a.ownerTurns;
         scoutNoted(s, a, deck.subject.key);
-        const place={key:deck.subject.key,grants:result.grants,familiarity:H.recallFamiliarity?.(a, result.familiarity) ?? result.familiarity};   // Perfect Recall (S6c): +1 familiarity on every Observe
+        const recalled = H.recallFamiliarity?.(a, result.familiarity, Climate.cardShare(deck), Climate.data.observe.familiarityShare) ?? result.familiarity;   // Perfect Recall (S6c; R-20261130-17): one more hidden card's share on every Observe, never past the cap
+        const place={key:deck.subject.key,grants:result.grants,familiarity:recalled};
         if(a.id==="player")s.placeObservation=place;else(s.placeObservations ||= {})[a.id]=place;
         for (const line of result.lines) log(s, { kind: "observePlace", actor: a.id, text: line });
+        if (recalled > result.familiarity) log(s, { kind: "observePlace", actor: a.id, text: `Perfect Recall adds one more card of the sky: place familiarity (sky) ${Math.round(recalled * 100)}%.` });
         const forecast = Climate.forecast(s.weatherState, moduleArena(s.arena), { seed: s.seed, round: s.round, rounds: result.grants.forecastRounds });
         if (forecast.length) log(s, { kind: "observePlace", actor: a.id, text: `Weather forecast: ${forecast.map(item => `Round ${item.round}, ${Climate.data.weather[item.weather]?.name || item.weather}`).join(" · ")}.` });
         if (result.grants.subtleMicro) {

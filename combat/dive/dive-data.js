@@ -2,7 +2,7 @@
 // The Pond dive, slices R1 + R2 + R3 (claude-sunken-ruins-spec, specs/SUNKEN_RUINS.md 4.1, 4.3, 4.4; R-20261124-02). The layout is
 // town-shaped data, so town/town.js `step`, `collides` and `nearby` walk it unchanged: { SIZE, surfaceAt, buildings,
 // npcs, start }. Here `buildings` are the rope, the air bells, and the band-1 sites (R2), and `npcs` is empty. Each one
-// answers E through its `opens` string, which dive/dive-ui.js handles. The art is stand-ins until R0 (4.1, 4.6). R3 adds
+// answers E through its `opens` string, which dive/dive-ui.js handles. The rope and the air bells draw their R0a props (sprites/dive/rope.png, airBell.png, one bell sprite for both); the sites stay stand-ins until the rest of R0 (4.1, 4.6). R3 adds
 // `find` on some sites and `rules.regrowDives` (3).
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -126,9 +126,9 @@
     1: {
       id: 1, name: "The Last island", depth: "-20 m", age: "about 8,000 years ago", SIZE: 20, surfaceAt: band1Surface,
       buildings: [
-        { id: "rope", name: "The rope", sprite: "objects/pillarAncientStone", at: [10, 16], size: 1, opens: "rope", verb: "Surface" },
-        { id: "bellWest", name: "Air bell", sprite: "objects/cistern", at: [5, 5], size: 1, opens: "bell:bellWest", verb: "Breathe the trapped air" },
-        { id: "bellEast", name: "Air bell", sprite: "objects/cistern", at: [15, 6], size: 1, opens: "bell:bellEast", verb: "Breathe the trapped air" },
+        { id: "rope", name: "The rope", sprite: "dive/rope", at: [10, 16], size: 1, opens: "rope", verb: "Surface" },
+        { id: "bellWest", name: "Air bell", sprite: "dive/airBell", at: [5, 5], size: 1, opens: "bell:bellWest", verb: "Breathe the trapped air" },
+        { id: "bellEast", name: "Air bell", sprite: "dive/airBell", at: [15, 6], size: 1, opens: "bell:bellEast", verb: "Breathe the trapped air" },
         ...BAND1_SITES,
       ],
       npcs: [],

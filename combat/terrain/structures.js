@@ -203,5 +203,49 @@
     return null;
   }
 
-  return { isGroundTargeting, groundImpact, cliffInfo, cliffTiles, bridgeAt, nearestWalkable };
+  // Preview the deterministic end-of-turn collapse without changing the battle or opening windows.
+  function settleGrades(arena, changed) {
+    const out = { ...arena, map: arena.map.slice(), height: arena.height.map(row => Array.from(row, Number)) };
+    const width = out.map[0].length, touched = new Set(changed.map(([x, y]) => y * width + x)), slumps = [];
+    const wall = (x, y) => { const tile = D.terrain[out.map[y][x]]; return tile?.blocksMove && !(tile.tags || []).includes("water"); };
+    for (;;) {
+      let best = null;
+      for (const k of touched) {
+        const x = k % width, y = Math.floor(k / width);
+        if (wall(x, y)) continue;
+        for (const [dx, dy] of DIRS) {
+          const nx = x + dx, ny = y + dy;
+          if (!inside(out, nx, ny) || wall(nx, ny)) continue;
+          const delta = out.height[y][x] - out.height[ny][nx];
+          if (Math.abs(delta) < 2) continue;
+          const high = delta > 0 ? [x, y] : [nx, ny], low = delta > 0 ? [nx, ny] : [x, y];
+          const hk = high[1] * width + high[0], lk = low[1] * width + low[0], steep = Math.abs(delta);
+          if (!best || steep > best.steep || (steep === best.steep && (lk < best.lk || (lk === best.lk && hk < best.hk)))) best = { high, low, hk, lk, steep };
+        }
+      }
+      if (!best) break;
+      const [hx, hy] = best.high, [lx, ly] = best.low, ch = out.map[hy][hx], tile = D.terrain[ch];
+      const crumble = (tile?.tags || []).includes("hard") && !(tile?.tags || []).includes("water");
+      if (crumble) out.map[hy] = out.map[hy].slice(0, hx) + "*" + out.map[hy].slice(hx + 1);
+      out.height[hy][hx]--; out.height[ly][lx]++;
+      slumps.push({ from: best.high, to: best.low, material: crumble ? "*" : ch, crumble });
+      touched.add(best.hk); touched.add(best.lk);
+    }
+    return { arena: out, slumps };
+  }
+
+  function borrowGrade(arena, target, eligible, priorChanges = []) {
+    const [x, y] = target, height = +arena.height[y][x];
+    const candidates = [[1,-1],[1,1],[-1,1],[-1,-1]].map(([dx, dy], order) => ({ x: x + dx, y: y + dy, order }))
+      .filter(p => inside(arena, p.x, p.y) && +arena.height[p.y][p.x] > -1 && eligible(p.x, p.y))
+      .sort((a, b) => +arena.height[b.y][b.x] - +arena.height[a.y][a.x] || a.order - b.order);
+    for (const p of candidates) {
+      const copy = { ...arena, height: arena.height.map(row => Array.from(row, Number)) };
+      copy.height[p.y][p.x]--; copy.height[y][x]++;
+      if (settleGrades(copy, [...priorChanges, [p.x, p.y], target]).arena.height[y][x] > height) return { source: [p.x, p.y] };
+    }
+    return { error: candidates.length ? "That soil would only slide back." : "No banked soil, and no soil beside it that can be borrowed." };
+  }
+
+  return { isGroundTargeting, groundImpact, cliffInfo, cliffTiles, bridgeAt, nearestWalkable, settleGrades, borrowGrade };
 });

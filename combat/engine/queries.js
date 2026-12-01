@@ -30,6 +30,7 @@
     const animatedBodyRules = () => AB()?.RULES || null;
     const toonFloor = (s, a) => AB()?.bleedFloor(s, a, { hasTrait: H.hasTrait }) || 0;   // engine.js traps (size-capped core: one call)
     const snapBackReady = (s, a) => !!AB()?.snapBackReady(s, a, abDeps());
+    const bodyStyle = (a) => AB()?.bodyStyle?.(a, H.hasTrait) || null;
     function summonPhiAdd(actor, cost) {
       const extraPhi = actor?.passives?.summonPhiAdd || 0;
       return extraPhi ? { ...cost, phiCost: (cost.phiCost || 0) + extraPhi } : cost;
@@ -70,7 +71,7 @@
         if (vb.rangeAdd) { if (m.delivery === "routed") { const before = m.routeBudget; m.routeBudget = Math.max(1, m.routeBudget + vb.rangeAdd); liveRangeChange = m.routeBudget !== before; }
           else if (m.range > 0) { const before = m.range; m.range = Math.max(1, m.range + vb.rangeAdd); liveRangeChange = m.range !== before && m.target !== "self" && !(m.delivery === "field" && m.area?.shape !== "single"); } }
         if (vb.piercing) m.piercing = true;
-        const receipt = `${vb.potencyAdd ? ` +${vb.potencyAdd} potency` : ""}${liveRangeChange ? ` +${vb.rangeAdd} range` : ""}${vb.piercing ? " piercing" : ""}`;
+        const receipt = `${vb.potencyAdd ? ` +${vb.potencyAdd} potency` : ""}${liveRangeChange ? ` +${vb.rangeAdd} range` : ""}${vb.piercing ? " piercing" : ""}${m.effect === "gradeFill" && Vows?.live(s, a).some(v => v.on === "technique" && v.boon === "dustToSoil") ? " soil from airborne dust when stock is empty" : ""}`;
         m.notes.push(`Oath-bound (${vb.names.join(" + ")}):${receipt || " no applicable change"}.`);
       }
       if (!m.restrained && (Vows?.restraintMul?.(s, a) ?? 1) !== 1 && (m.potency || 0) > 0 && m.effect === "damage") {
@@ -140,6 +141,7 @@
       return { actor: currentId(s), kind: "turn" };
     }
     function moveOptions(s, id) {
+      if (s.actors[id]?.status?.buried) return [];
       if (ClassRuntime && ClassRuntime.beforeMove(s, s.actors[id], classH())) return [];   // ClassRuntime: a vowed unit has no moves
       if (Vows && Vows.refuses(s, s.actors[id], "move") && s.actors[id]?.side !== "player") return [];   // Vows: AI Rooted stays dark; player tiles light so confirmVow can fire
       if (H.States?.refusesKind(s, s.actors[id], "move")) return [];   // States: a gate holds movement
@@ -181,7 +183,7 @@
         if (dist(s, a.x, a.y, x, y) <= reach && !(x === a.x && y === a.y && m.range !== 0)) range.push([x, y]);
         const at = actorAt(s, x, y);
         if (Parley && at && (Parley.blocks(s, a, at) || Parley.reluctant?.(s, a, at))) continue;   // Parley: terms, talked down, distracted; Chef W4 AI reluctance (player units never filtered)
-        const t = target(s, a, m, x, y, options); if (t.ok) legal.push({ at: [x, y], tiles: t.tiles, route: t.route || null, section: t.section || null });
+        const t = target(s, a, m, x, y, options); if (t.ok) legal.push({ at: [x, y], tiles: t.tiles, route: t.route || null, section: t.section || null, borrowSource: t.borrowSource || null, dustFill: !!t.dustFill });
       }
       // Distributed Intelligence: a damaging technique can also be aimed from any of his towers (class-runtime relayFor).
       const origins = m.potency > 0 ? ClassRuntime?.relayOrigins?.(s, a) || [] : [];
@@ -391,6 +393,6 @@
         }
       }
     }
-    return { froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, animatedBodyRules, toonFloor, summonPhiAdd, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
+    return { froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, bodyStyle, animatedBodyRules, toonFloor, summonPhiAdd, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
   })();
 });

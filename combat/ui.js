@@ -128,6 +128,7 @@
   // The setup screen's test battles, in menu order. Each is a fixed practice lineup built by the engine; nothing in
   // them is saved. The ids are kept from the buttons they replaced (tests start battles by id).
   const TEST_BATTLES = [
+    { id: "ccUndercutTest", label: "Undercut", title: "Cut a trench, fill beside an opponent, and see the collapse and Dig Out", options: () => ({ encounter: "firstWall", title: "Undercut · grading practice", themedBattle: "undercut", startingActor: "player", seed: 17, arenaData: G.designed("warfareField"), participants: [{id:"player",character:"warden",side:"player",at:[2,5]},{id:"foe-2",character:"student",side:"enemy",at:[5,5]},{id:"foe-1",character:"student",side:"enemy",at:[4,6]}], loadouts: {player:{primary:"gradingDrainage",secondary:null}} }) },
     { id: "ccFocusedDreamTest", label: "Tourist", title: "Protect the Tourist: he photographs the garden and sends a postcard if he gets out alive", options: () => E.touristTestOptions() },
     { id: "ccCompressDreamTest", label: "Focused Dream", title: "Full ULT. Open Dream Space, compress it to radius 2 and fight across the sealed edge", options: () => E.focusedDreamTestOptions() },
     { id: "ccEmergentIdeaTest", label: "Summoner", title: "Practice Imagination + Full Believer: two summons, cheaper calls, renewing wards", options: () => E.proficientSummonerTestOptions() },
@@ -137,6 +138,7 @@
     { id: "ccArchivistTest", label: "Archivist ally", title: "The Warden with the Archivist beside him, against a Student", options: () => E.archivistTestOptions() },
     { id: "ccTrueFormTest", label: "Mitsuko's true form", title: "Mitsuko starts beside you; open Dream Space to reveal her armored true form", options: () => E.summonTrueFormTestOptions() },
     { id: "ccDevPlayground", label: "DEV playground", title: "Max ULT, 1000 AP, one of every orb and the Gold Form in Gear, and a live punching bag that never fights back", options: () => E.devPlaygroundOptions() },
+    { id: "ccCartoonBody", label: "Cartoon body", title: "DEV playground with Animated Body: you are a cartoon you can inspect, squash, and Recover", options: () => E.devPlaygroundOptions({ cartoonBody: true }) },
     { id: "ccStreetBrawl", label: "Street Brawl", title: "Themed battle: street crew against street crew", options: () => E.themedBattleOptions("street", "mma_fighter", "kickboxer", "rapper", "hypebeast", "Street Brawl · themed battle") },
     { id: "ccStageShowdown", label: "Stage Showdown", title: "Themed battle: stage crew against stage crew", options: () => E.themedBattleOptions("stage", "musician", "bard", "actor", "supermodel", "Stage Showdown · themed battle") },
     { id: "ccLabLockdown", label: "Lab Lockdown", title: "Themed battle: lab crew against lab crew", options: () => E.themedBattleOptions("lab", "scientist", "robot_mechanic", "hacker", "defective_machine", "Lab Lockdown · themed battle") },
@@ -641,7 +643,8 @@
   function pickableConceptIds(concepts) { return Object.keys(concepts).filter((id) => !concepts[id].sealed && !concepts[id].aiOnly); }
   function portraitMarkup(unit, expression="speaking", facesRight=true) {
     const p=portraitSource(unit,expression),name=unit?.name || "Speaker";
-    return `<div class="cc-conversation-portrait ${p.isFace?"is-face":"is-idle"}">${p.src?`<img data-portrait data-portrait-idle="${esc(p.idle || "")}" data-portrait-flip="${shouldFlipSprite(p.key,facesRight)?-1:1}" style="transform:scaleX(${p.isFace?1:shouldFlipSprite(p.key,facesRight)?-1:1})" src="${esc(p.src)}" alt="${esc(name)}">`:""}<span class="cc-portrait-placeholder" role="img" aria-label="${esc(name)}" ${p.src?"hidden":""}>${esc(name.slice(0,1))}</span></div>`;
+    const cartoon=root.ConceptCombatCartoon?.bodyStyle?.(unit)==="cartoon";
+    return `<div class="cc-conversation-portrait ${p.isFace?"is-face":"is-idle"}${cartoon?" is-cartoon":""}">${p.src?`<img data-portrait${cartoon?" class=\"cc-cartoon-body\"":""} data-portrait-idle="${esc(p.idle || "")}" data-portrait-flip="${shouldFlipSprite(p.key,facesRight)?-1:1}" style="transform:scaleX(${p.isFace?1:shouldFlipSprite(p.key,facesRight)?-1:1})" src="${esc(p.src)}" alt="${esc(name)}">`:""}<span class="cc-portrait-placeholder" role="img" aria-label="${esc(name)}" ${p.src?"hidden":""}>${esc(name.slice(0,1))}</span>${cartoon?`<span class="cc-cartoon-label">Cartoon body</span>`:""}</div>`;
   }
   function bindPortraitFallbacks(container) {
     container.querySelectorAll("img[data-portrait]").forEach(img=>{
@@ -649,6 +652,10 @@
         if(fallback && img.getAttribute("src")!==fallback){img.closest(".cc-conversation-portrait").className="cc-conversation-portrait is-idle";img.style.transform=`scaleX(${img.dataset.portraitFlip || 1})`;img.src=fallback;}
         else {img.hidden=true;img.nextElementSibling.hidden=false;}};
       img.onerror=failed;if(img.complete && !img.naturalWidth)failed();
+      if (img.classList.contains("cc-cartoon-body") && root.ConceptCombatCartoon) {
+        const ink = () => { if (img.naturalWidth) root.ConceptCombatCartoon.applyPortrait(img, img, typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches); };
+        if (img.complete && img.naturalWidth) ink(); else img.addEventListener("load", ink, { once: true });
+      }
     });
   }
   const conversationUnit=(s,id)=>s?.actors?.[id] || s?.wild?.find(u=>u.id===id);
@@ -851,7 +858,10 @@
         summonVoices: root.ConceptCombatSummonVoices, dreamVoices: root.ConceptCombatDreamVoices }) : null;
     U.sheet = "warden"; U.setupEncounter = null;
     U.fullAnimation = store.get("loci:combat:full-animation", !matchMedia("(prefers-reduced-motion: reduce)").matches); U.closeup=null;
-    U.fx3 = !!store.get("loci:combat:fx3", false);
+    // FX3 F5 (Decision 2): on by default in the Mac app, the only host with the native bridge; everywhere else
+    // (browsers, the public build, test pages) it stays off until switched on. The frame-cost evidence is in the NOTE.
+    const hasNativeApp = !!(typeof window !== "undefined" && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.loci);
+    U.fx3 = !!store.get("loci:combat:fx3", hasNativeApp);
     U.pace = store.get("loci:combat:pace", "normal") === "slow" ? "slow" : "normal"; setPace(U.pace); U.reading = null; U.logCap = null;
     host.innerHTML = `
       <div class="cc">
@@ -2957,6 +2967,7 @@
     // A new battle starts the camera clean: no stale ease target, pause, hold or deferred frame from the last battle on this mount.
     function resetFollow() { cancelAnimationFrame(U.camRaf); U.camRaf = null; clearTimeout(U.followHoldT); U.followHoldT = null; U.cam = null; U.followPaused = false; U.followForce = false; U.followAfter = null; U.followStamp = null; syncFollowBar(); }
     function start(o) {
+      root.ConceptCombatCartoon?.clearCache?.();   // AB1b: a new fight drops disposable cartoon textures
       const ov = $("ccOverlay");
       const load = o && o.loadout ? o.loadout : "be";
       const opener = o && o.opener ? o.opener : (ov.querySelector("input[name=ccOpen]:checked") || {}).value || "player";
@@ -3049,9 +3060,10 @@
         U.setupOpts.courtPrior = worst || law ? { ...(worst || {}), law, ...(second ? { second } : {}) } : null;
       }
       resetFollow();
-      U.s = E.create({ ...U.setupOpts, receiptId: `tourist-${Date.now()}-${seed}`, cognitive: U.account.cognitive, seeds: U.account.seeds, orgonite: { player: U.account.orgonite || 0 }, inspiration: U.setupOpts?.inspiration ?? (U.account.inspiration || 0), victories: U.setupOpts?.victories ?? (U.account.victories || {}), emissaryMemory: U.setupOpts?.emissaryMemory ?? (U.account.emissary || {}), self: U.account.self, mirror: U.account.mirror, unlockedSummons: U.account.unlocked, contracts: U.account.contracts, imitatedTraits: IM ? IM.carried(U.account) : [], gaiaBoons: GB && !U.setupOpts?.focusedDreamTest ? GB.battleOptions(GB.of(U.account).standing) : [], perkMods: A.perkMods(U.account) }); U.s.ruinsAcct = { read: { ...(U.account.dive?.read || {}) }, taken: { ...(U.account.dive?.taken || {}) }, dives: U.account.dive?.dives || 0 }; U.actions = []; U.report = null; U.answered = null; U.fxPlayer?.skip(); if (root.FX3) FX3.release(); U.fxFrame = null; U.bubbles = []; U.actionCues = {}; U.facing = {};   // Sunken Ruins BD3: read-only dive-record snapshot for ruins below (the engine never writes the account)
+      U.s = E.create({ ...U.setupOpts, receiptId: `tourist-${Date.now()}-${seed}`, cognitive: U.account.cognitive, seeds: U.account.seeds, orgonite: { player: U.account.orgonite || 0 }, inspiration: U.setupOpts?.inspiration ?? (U.account.inspiration || 0), victories: U.setupOpts?.victories ?? (U.account.victories || {}), emissaryMemory: U.setupOpts?.emissaryMemory ?? (U.account.emissary || {}), self: U.account.self, mirror: U.account.mirror, unlockedSummons: A.unlockedSummons(U.account), contracts: U.account.contracts, imitatedTraits: IM ? IM.carried(U.account) : [], gaiaBoons: GB && !U.setupOpts?.focusedDreamTest ? GB.battleOptions(GB.of(U.account).standing) : [], perkMods: A.perkMods(U.account) }); U.s.ruinsAcct = { read: { ...(U.account.dive?.read || {}) }, taken: { ...(U.account.dive?.taken || {}) }, dives: U.account.dive?.dives || 0 }; U.actions = []; U.report = null; U.answered = null; U.fxPlayer?.skip(); if (root.FX3) FX3.release(); U.fxFrame = null; U.bubbles = []; U.actionCues = {}; U.facing = {};   // Sunken Ruins BD3: read-only dive-record snapshot for ruins below (the engine never writes the account)
       if (!practice && root.ConceptCombatInjury) { const kept = U.setupOpts?.injuries ?? U.account.injuries ?? {}; for (const a of Object.values(U.s.actors)) if (a.side === "player" && kept[a.character]) a.injuries = root.ConceptCombatInjury.begin(a, a, { injuries: kept }); }   // wounds cross battles (practice bodies arrive clean)
       if (!practice && U.s.actors.player) for (const text of Loot?.speakingLines?.(U.account) || []) U.s.log.push({ round: U.s.round, kind: "announce", actor: "player", text });   // Active Jinki (J1): round 1 names each soul that speaks
+      if (!practice && !testBattle() && root.ConceptCombatCasebook) for (const c of root.ConceptCombatCasebook.carryInto(U.s, U.account, C.characters)) U.s.log.push({ round: U.s.round, kind: "trial", actor: c.unitId, text: `${c.name} is known to the court: ${c.n} open count${c.n === 1 ? "" : "s"} from before.` });   // Investigate I5c (12.3, 12.6): an open case's crimes come in on one unit of its class as counts the court can charge
       U.tapeCards = TP ? TP.captureEntering(E, U.s) : null; U.tapeRec = { actions: [] }; U.lastTapeId = null;   // Fight Tapes FT1: the entering stat cards, once, after create and the carried wounds
       U.stakeHeld = null; U.stakeSeen = 0; U.pactSeen = 0;   // W1.5+W5.3: no held vessels, no settled wagers at battle start   // pacts: no drained codes either
       if (typeof CombatTitles !== "undefined" && U.s && !U.s.titlesAnnounced) {   // W9.5: titles are worn into battle — announced, with Heat before a crowd (no stats: honor, not armor)
@@ -3167,7 +3179,27 @@
       const rp=resolvePose(tkey,pose,"",special), isSpecial=!!special&&rp.pose===special;
       return `<img class="cc-duel-art${big?" cc-duel-big":""}${isSpecial?` cc-duel-special cc-duel-special-${special}`:""}" data-key="${esc(tkey||"")}"${isSpecial?` data-special="${special}"`:""} src="combat/sprites/${folder}/${rp.pose}.png" alt="${esc(unit.name)}">`;
     }
+    // FX3 F5 (R-20261127-05): when 3D effects are on and FX3 paints this technique, the enlarged attack
+    // close-up is replaced by the 3D effect. Only attack scenes are dropped (hits carry no kind, dodges are
+    // kind "dodge", and both carry the painted ability); every other scene (dream, boon, events, words,
+    // reports, other abilities) still opens, even a boon the painted action itself granted.
+    // Kept when the cast folds nothing (open ground: paint() would draw no slabs), in the iso view,
+    // without WebGL, and while the library is still loading (the 2D close-up covers the first cast) —
+    // in all of those FX3 cannot paint, so `mine` alone is not the question.
+    function fx3ReplacesPopup(sc, folded) {
+      if (!sc || (sc.kind && sc.kind !== "dodge")) return false;
+      if (typeof sc.ability === "undefined" || !(folded || []).length) return false;
+      if (!root.FX3 || typeof root.FX3.mine !== "function" || typeof root.FX3.webgl !== "function") return false;
+      if (!U.fx3 || !U.fullAnimation || params.fast) return false;
+      if (!root.FX3.webgl()) return false;
+      const st = root.FX3.state || {};
+      if (st.status !== "ready" && !st.version) return false;
+      return !!root.FX3.mine({ on: true, fullAnimation: true, iso: !!isoOn(), playing: true, script: { cue: { ability: sc.ability } } });
+    }
     function openAttackPopup(scenes) {
+      if(!scenes.length)return;
+      const fx3Folded = lastFolded(U.s);   // F5: this cast's folded walls (bastionFold writes them onto the act entry)
+      scenes = scenes.filter((sc) => !fx3ReplacesPopup(sc, fx3Folded));
       if(!scenes.length)return;
       const now=performance.now();let end=0;const ends=scenes.map(sc=>(end+=sceneMs(sc)));U.closeup={scenes,ends,index:0,started:now,until:now+end,focus:document.activeElement};
       host.querySelector(".cc-main").inert=true;host.querySelector(".cc-side").inert=true;$("ccOverlay").inert=true;
@@ -4660,6 +4692,7 @@
     }
     function drawActor(a, active) {
       const { tw, th } = geo, fw = a.size?.w || 1, fh = a.size?.h || 1; const [cx, cy] = centre(a.x + (fw - 1) / 2, a.y + (fh - 1) / 2);
+      if (a.status?.buried && !a.defeated) { g.save(); g.fillStyle = "#71583d"; g.beginPath(); g.ellipse(cx, cy + th * .12, tw * .36, th * .22, 0, Math.PI, 2 * Math.PI); g.fill(); g.fillStyle = "#fff1c8"; g.font = `bold ${Math.round(tw*.16)}px sans-serif`; g.textAlign = "center"; g.fillText("Buried", cx, cy + th*.15); g.restore(); return; }
       // Tsukumogami: a settled or collapsed body flashes once, then only the map art remains.
       if (a.awakened && a.defeated) {
         const since = performance.now() - ((a.settledBack ? U.settledFlash?.[a.id] : U.collapsedFlash?.[a.id]) || 0);
@@ -4694,25 +4727,35 @@
         }
         const bodyFrame = U.fullAnimation && !params.fast && !animation && !a.defeated && !a.status?.playingDead && FXS?.bodyCastFrame?.(U.fxFrame?.bodyCasts?.[a.id]);
         const bodyCastImg = bodyFrame ? transformImage("fx/musical", bodyFrame.name) : null;
-        if (bodyCastImg || (img && img.complete && img.naturalWidth)) {
+        const isCartoon = (E.bodyStyle?.(a) || root.ConceptCombatCartoon?.bodyStyle?.(a)) === "cartoon";
+        const reducedToon = !U.fullAnimation || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+        const poseArt = (img && img.complete && (img.naturalWidth || img.width)) ? img : null;
+        const drawImg = isCartoon && poseArt ? root.ConceptCombatCartoon.styleSprite(poseArt, { pose, reduced: reducedToon }) : poseArt;
+        const drawCast = isCartoon && bodyCastImg ? root.ConceptCombatCartoon.styleSprite(bodyCastImg, { pose: "cast", reduced: reducedToon }) : bodyCastImg;
+        if (drawCast || drawImg) {
           const baseY = cy + th * .1;
+          const art = drawImg || img || drawCast;   // stage 1.3.582 merge fix (Kevel AD, Bilboes IN): a body-cast frame with no pose image drew from an undefined img
+          const artW = art.naturalWidth || art.width, artH = art.naturalHeight || art.height;
           // Poses share idle's pixel scale (as in the duel scene), so a low pose like knockback stays low instead of being stretched to standing height.
           const idleArt = !animation && poses?.idle?.naturalHeight ? poses.idle : null;
-          const poseRatio = !bodyCastImg && idleArt && pose !== "idle" ? Math.min(1.5, Math.max(.35, img.naturalHeight / idleArt.naturalHeight)) : 1;
+          const poseRatio = !drawCast && idleArt && pose !== "idle" && artH ? Math.min(1.5, Math.max(.35, artH / idleArt.naturalHeight)) : 1;
           const imageH = (pose === "knocked-out" && !a.boss ? tw * .23 : tw * .568 * poseRatio) * (SPRITE_SCALE[actorKey] || ((a.size?.w || 1) > 1 || (a.size?.h || 1) > 1 ? BIG_UNIT_SCALE : 1)) * transformScale;   // a multi-tile unit with no scale of its own is drawn at the boss scale (Mala, 2026-10-27: wounded Gaia "is supposed to be larger")
-          const imageW = bodyCastImg ? 0 : imageH * img.naturalWidth / img.naturalHeight;
+          const imageW = drawCast ? 0 : imageH * artW / artH;
           const targetIsRight = U.facing[a.id] ?? aggroIsRight(a);
           const bodyArt = FXS?.bodyAura(a, U.s.rules), bodyImg = bodyArt ? transformImage(`auras/${bodyArt}`, "frame-1") : null;   // fx-sprites.js: power / communing aura behind the unit
           if (bodyImg) { const ah = imageH * 1.55, aw = ah * bodyImg.naturalWidth / bodyImg.naturalHeight; g.save(); g.globalAlpha = .62 + Math.sin(now / 260) * .14; g.drawImage(bodyImg, cx - aw / 2, baseY + ah * .06 - ah, aw, ah); g.restore(); }
+          const pulse = isCartoon ? root.ConceptCombatCartoon.squashPulse(a, now, pose, reducedToon) : { sx: 1, sy: 1 };
           g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = a.defeated ? .78 : 1;
           const f4sx = fx3Squeeze(U.s, a);
-          g.translate(cx, 0); if (shouldFlipSprite(actorKey, targetIsRight)) g.scale(-f4sx, 1); else g.scale(f4sx, 1);
-          if (bodyCastImg) {
+          g.translate(cx, 0); g.translate(0, baseY);
+          if (shouldFlipSprite(actorKey, targetIsRight)) g.scale(-f4sx * pulse.sx, pulse.sy); else g.scale(f4sx * pulse.sx, pulse.sy);
+          g.translate(0, -baseY);
+          if (drawCast) {
             const scale = imageH / bodyFrame.bodyHeight;
-            g.drawImage(bodyCastImg, -bodyFrame.footX * scale, baseY - bodyFrame.footY * scale,
-              bodyCastImg.naturalWidth * scale, bodyCastImg.naturalHeight * scale);
+            const cw = drawCast.naturalWidth || drawCast.width, ch = drawCast.naturalHeight || drawCast.height;
+            g.drawImage(drawCast, -bodyFrame.footX * scale, baseY - bodyFrame.footY * scale, cw * scale, ch * scale);
             spriteLog("fx", bodyFrame.name, a);
-          } else g.drawImage(img, -imageW / 2, baseY - imageH, imageW, imageH);
+          } else g.drawImage(drawImg, -imageW / 2, baseY - imageH, imageW, imageH);
           g.restore();
           drawActorOverlays(a, active, cx, cy, h, tw, th);
           drawFxMarks(a,cx,cy,tw,th);
@@ -4722,8 +4765,11 @@
       // body: cloak + head + concept glyph (original primitives)
       // FX3 F4: squeeze the body width while the slabs meet; rings, wards, status and the LF bar stay unsqueezed.
       const f4sxp = fx3Squeeze(U.s, a);
-      g.save(); g.translate(cx, 0); g.scale(f4sxp, 1); g.translate(-cx, 0);
-      g.fillStyle = col; g.beginPath(); g.moveTo(cx - bw / 2, cy + th * .1); g.lineTo(cx + bw / 2, cy + th * .1); g.lineTo(cx + bw * .32, cy - h * .55); g.lineTo(cx - bw * .32, cy - h * .55); g.closePath(); g.fill();
+      const primCartoon = (E.bodyStyle?.(a) || root.ConceptCombatCartoon?.bodyStyle?.(a)) === "cartoon";
+      const primPulse = primCartoon ? root.ConceptCombatCartoon.squashPulse(a, performance.now(), "idle", !U.fullAnimation) : { sx: 1, sy: 1 };
+      g.save(); g.translate(cx, cy + th * .1); g.scale(f4sxp * primPulse.sx, primPulse.sy); g.translate(-cx, -(cy + th * .1));
+      g.fillStyle = primCartoon ? "#7cc6a4" : col; g.beginPath(); g.moveTo(cx - bw / 2, cy + th * .1); g.lineTo(cx + bw / 2, cy + th * .1); g.lineTo(cx + bw * .32, cy - h * .55); g.lineTo(cx - bw * .32, cy - h * .55); g.closePath(); g.fill();
+      if (primCartoon) { g.strokeStyle = "#14101c"; g.lineWidth = 3; g.stroke(); }
       g.fillStyle = "#00000033"; g.fillRect(cx - bw / 2, cy - h * .05, bw, h * .07);
       g.fillStyle = "#f3e2c8"; g.beginPath(); g.arc(cx, cy - h * .7, tw * .12, 0, 7); g.fill();
       g.fillStyle = "#1c1a21"; const fx = a.side === "player" ? 1 : -1; g.fillRect(cx + fx * tw * .03, cy - h * .73, tw * .03, tw * .04);
@@ -5166,9 +5212,9 @@
       const s = U.s, d = E.decider(s), a = d ? s.actors[d.actor] : null;
       const p = controlledFighter(s);
       if (s.film && !p) {   // the player is off-camera (stashed): the set is the whole banner
-        const mine = s.film.owner === "player";
-        $("ccBanner").innerHTML = `<span>Round ${s.round} · ${esc(s.arena.name)} (the battle holds its breath)</span><b>🎬 ON SET · Take ${s.film.turn}</b>` +
-          (mine ? `<button id="ccCallCut" title="Wrap the shoot now. Counts as a dud (35 AP debt, no premiere, streak ends).">Call CUT · dud</button>` : "") +
+        const mine = s.film.owner === "player", meal = s.film.kind === "banquet";   // Chef W2 (R-20261130-05): a banquet is the Chef's table, not a film set
+        $("ccBanner").innerHTML = `<span>Round ${s.round} · ${esc(s.arena.name)} (the battle holds its breath)</span><b>${meal ? `🍽 THE CHEF'S TABLE · ${esc(s.actors[s.film.hostId]?.name || "the host")} and ${esc(s.actors[s.film.guests?.[0]]?.name || "a guest")}` : `🎬 ON SET · Take ${s.film.turn}`}</b>` +
+          (mine && !meal ? `<button id="ccCallCut" title="Wrap the shoot now. Counts as a dud (35 AP debt, no premiere, streak ends).">Call CUT · dud</button>` : "") +
           `<span class="cc-pip">Seeds ${U.account.seeds}</span>`;
         const cut = $("ccCallCut");
         if (cut) cut.onclick = () => { if (!act({ type: "callCut", actor: "player" })) flashTip("No film of yours is shooting."); };
@@ -5198,7 +5244,7 @@
           `<span class="cc-pip ${p.reaction ? "" : "used"}">Reaction ${p.reaction ? "●" : "○"}</span>` +
           (p.absorbedRound === s.round && !p.reaction ? `<span class="cc-pip used" title="You spent the turn on Investigate.">Absorbed: no reaction until next round.</span>` : "") +
           (s.dreamSpace ? `<span class="cc-pip cc-dream-pip">${s.dreamSpace.region ? `Focused Dream · radius ${s.dreamSpace.region.radius} · ${Math.round(s.dreamSpace.appearChance*100)}% intrusion` : "Dream Space"} · ${s.actors[s.dreamSpace.owner]?.ultimateCharge ?? 0}% clock</span>` : "") +
-          (s.film ? `<span class="cc-pip cc-dream-pip" title="A pocket duel: the outside battle resumes when the scene ends.">🎬 ON SET · Take ${s.film.turn}</span>` : "") +
+          (s.film ? (s.film.kind === "banquet" ? `<span class="cc-pip cc-dream-pip" title="A sealed meal: the outside battle resumes when the meal is done.">🍽 The Chef's table</span>` : `<span class="cc-pip cc-dream-pip" title="A pocket duel: the outside battle resumes when the scene ends.">🎬 ON SET · Take ${s.film.turn}</span>`) : "") +
           (s.scheduled.length ? `<span class="cc-warn">⏱ ${s.scheduled.map((e) => `${esc(e.inst.name)} → ${esc(s.actors[e.trigger.actor].name)}'s turn start`).join(" · ")}</span>` : "") +
           (s.sealedFight && SNL ? (() => { const t = SNL.forecast(s.sealedFight); return `<span class="cc-pip" title="${esc(SNL.observe(s.sealedFight))}">Table · rise ${t.floods[0] || "none"} · ebb ${t.ebbs[0] || "—"}</span>`; })() : "");
     }
@@ -5209,6 +5255,7 @@
     const menuList = () => heldPrices(apGate(foldRows(U.menu === "root" ? rootRows() : inDrawer() ? drawerItems() : subItems()), controlledFighter(U.s)?.tempo ?? 0, E.heldCostMul(U.s, controlledId(U.s))), E.heldCostMul(U.s, controlledId(U.s)));   // real prices in a Contact Reading hold; rows greyed when the AP is short (1:1, indexes agree)
     function rootItems() {
       const s = U.s, p = controlledFighter(s);
+      if (p.status?.buried) return [{ id: `digOut:${p.id}`, label: "Dig Out · whole turn", why: "Spend your turn digging free." }, { id: "end", label: "Wait · end turn", why: "Wait for the earth to clear." }];
       const convene = E.conveneOptions(s, p.id);
       const siHolder = (u) => (u.traits || []).some((x) => (x?.id || x) === "survivalInstincts") && !(u.traits || []).some((x) => root.ConceptCombatInsightData?.traits?.[x?.id || x]?.neverFlees);   // Brave and Main Character Energy are never offered either escape
       // A drawn line with no legal target cannot be delivered: say so, and leave Discard (Muse, Mala hit it 2026-10-15).
@@ -5287,6 +5334,7 @@
             ? [{ id: "dismissEmbodiment", label: `Let the ${M.embodied.name} go · ${M.turnsLeft} left`, off: !!M.dismissNo, why: M.dismissNo || "", help: "End the embodiment now. Free, and only at the start of your turn. Embodying again costs the full price." }]
             : [{ id: "multitudes", label: `Contains Multitudes · ${M.cost} Inspiration`, off: !M.options.some((o) => !o.off), why: M.options.length ? (M.options.find((o) => o.off)?.off || "") : "Beat a class in a real battle first: it is recorded in your victories.",
                 help: `Be one class you have beaten as well as the Warden for ${M.turns} of your turns. Your own secondary concept is set aside while it lasts. ${M.options.length} class${M.options.length === 1 ? "" : "es"} beaten so far.` }]; })(),
+        ...Object.values(s.actors).filter(u => u.id !== p.id && u.side === p.side && !u.defeated && u.status?.buried && E.geometry.dist(s,p.x,p.y,u.x,u.y) <= 1).map(u => ({id:`digOut:${u.id}`,label:`Dig Out ${u.name} · 4 AP`,off:p.tempo<4,why:"Free the adjacent ally."})),
         ...(p.status?.drowning ? [{id:"recoverWater",label:`${E.recoverWater(s,controlledId(s))?.label} (${E.recoverWater(s,controlledId(s))?.cost} AP)`,off:!E.recoverWater(s,controlledId(s))?.allowed || p.tempo<(E.recoverWater(s,controlledId(s))?.cost||20),why:"Drowning continues until you recover or leave water. This uses your turn's action points."}] : []),
         { id: "guard", ap: U.s.rules.actionCosts.guard, label: `Guard (${U.s.rules.actionCosts.guard} AP)${root.ConceptCombatVows?.refuses(U.s, p, "guard") ? " · sworn off" : ""}${p.tenant?.rentDue && p.tenant.hostId === p.id ? " · her keep" : ""}`, off: p.guardUsedThisTurn || p.tempo < U.s.rules.actionCosts.guard,   // Vows: Open Guard stays labelled; choose() still sends guard so confirmVow can fire
           why: `Cuts incoming LF damage by ${Math.round(U.s.rules.guardReduction.min * 100)}% to ${Math.round(U.s.rules.guardReduction.max * 100)}%, more the more AP you still hold when you set it, until your next turn starts.${p.guardUsedThisTurn ? " Already set this turn." : ""}` },   // Vows: Open Guard
@@ -5397,15 +5445,18 @@
           if (p.status?.playingDead) return [{ id: "standUp", label: `Stand up · ${R.lie.standAp} AP`, off: p.tempo < R.lie.standAp, why: "Rise from the lie. Foes can target you again." }];
           const r = E.apply(s, { type: "playDead", actor: controlledId(s) }, { preview: true });
           return p.lf < p.maxLF * R.woundedBelow ? [{ id: "playDead", label: "Play dead · ends turn", off: !r.ok, why: r.ok ? "Your turn ends and unspent AP are lost. Foes look past you; you knit a little each turn." : r.error }] : []; })() : []),
-        { id: "recover", ap: U.s.rules.actionCosts.utility, label: `Recover (+${U.s.rules.recover.amount} ΦF · ${U.s.rules.actionCosts.utility} AP)`, off: p.tempo < U.s.rules.actionCosts.utility || p.lastRecoverTurn >= p.ownerTurns - U.s.rules.recover.cooldownTurns || p.pf >= p.maxPF,
-          why: `Restore ${U.s.rules.recover.amount} ΦF for ${U.s.rules.actionCosts.utility} AP. Not on two of your turns in a row.${p.pf >= p.maxPF ? " Your ΦF is already full." : ""}` },
+        ...(() => { const no = typeof E.canRecover === "function" ? E.canRecover(s, p) : (p.tempo < U.s.rules.actionCosts.utility || p.lastRecoverTurn >= p.ownerTurns - U.s.rules.recover.cooldownTurns || p.pf >= p.maxPF ? (p.pf >= p.maxPF ? "ΦF is already full." : "Recover is not available.") : null);
+          const snap = !no && E.snapBackReady?.(s, p);
+          const ap = U.s.rules.actionCosts.utility, amt = U.s.rules.recover.amount, snapOnly = !no && snap && p.pf >= p.maxPF;
+          return [{ id: "recover", ap, label: snapOnly ? `Snap Back (straighten one injury · ${ap} AP)` : `Recover (+${amt} ΦF · ${ap} AP)`, off: !!no,
+            why: snapOnly ? `Once a battle, Recover at full ΦF straightens one injury grade for ${ap} AP and restores 0 ΦF. Not on two of your turns in a row.` : `Restore ${amt} ΦF for ${ap} AP. Not on two of your turns in a row.${no === "ΦF is already full." ? " Your ΦF is already full." : no ? ` ${no}` : snap ? " Snap Back: this Recover also straightens one injury grade." : ""}` }]; })(),
         { id: "swap", ap: U.s.rules.actionCosts.swap, label: `Swap secondary ▸ (${U.s.rules.actionCosts.swap} AP)`, off: p.tempo < U.s.rules.actionCosts.swap || !!p.pendingSwap || !p.reserve.length,
           why: `Costs ${U.s.rules.actionCosts.swap} AP. Your secondary goes to reserve now; the one you pick works from your next turn start.${!p.reserve.length ? " Nothing is in reserve." : p.pendingSwap ? " A swap is already pending." : ""}` },
         ...(()=>{const nap=E.stallPreview(s,p.id);return [{id:"stall",label:nap.healed ? `Cat Nap · bank ${nap.banked} AP` : `End turn · bank ${nap.banked} AP`,off:false,why:p.traits?.includes("catNap") ? "Cat Nap spends 5 bankable AP per LF restored, up to 8 LF. Remaining AP carries into your next turn; at full LF, all bankable AP is saved." : "Ends your turn. Unspent action points carry into your next turn, up to the bank cap. Use concept techniques to build ULT." + (()=>{const odds=E.deathDoorOdds?.(s,p.id,nap.banked)||0;return odds?` The gamble: if you fall before then, ${Math.round(odds*100)}% that a summon answers at death's door.`:"";})()}];})(),
       ];
     }
     function summonUnlocks() {
-      return U.setupOpts?.proficientSummonerTest ? ["mitsuko", "zherm", "inner_child"] : U.account.unlocked;
+      return U.setupOpts?.proficientSummonerTest ? ["mitsuko", "zherm", "inner_child"] : A.unlockedSummons(U.account);   // Familiars S5: a new account brings its loadout
     }
     function pactCallable(s, p) {   // any pacted line callable right now (quizless: costs + tile + one-call only)
       if (!PC || !SM || s.pactActive) return false;
@@ -5626,6 +5677,10 @@
         const d = s.actors[E.decider(s).actor], ro = E.responseOptions(s), safe = ro.filter((r) => r.kind === "reposition" && r.safe).length;
         const throws = ro.filter((r) => r.kind === "dodgeThrow");   // Insane Reflexes: the engine offers throw tiles; the card arms them
         const price = defensiveResponsePrices(s, d, ro);
+        if (s.pending.inst.gradeCollapse) {
+          el.innerHTML = `<div class="cc-title cc-alarm">The ground is collapsing</div><p>${safe ? `Click a green tile to dodge · ${price.dodge} AP · 1 reaction.` : "No safe dodge is available."}</p><button type="button" class="cc-item" data-resp="none">Take the collapse · keep reaction</button>`;
+          el.querySelector("[data-resp]").onclick = () => act({ type: "respond", actor: d.id, response: "none" }); return;
+        }
         if (s.pending.inst.convene) {
           el.innerHTML = `<div class="cc-title">Answer the summons</div><p>${safe ? `Click a green tile to dodge beyond the court’s reach · ${price.dodge} AP${price.debt && price.dodge ? " owed next turn" : ""} · ${price.reaction}.` : "Appear to begin the hearing."}</p><button type="button" class="cc-item" data-resp="none">Appear in court · keep reaction</button>`;
           el.querySelector("[data-resp]").onclick = () => act({ type: "respond", actor: d.id, response: "none" });
@@ -5915,6 +5970,7 @@
         if (it.id === "breakOrb") { const done = act({ type: "breakOrb", actor: "player", orb: it.orb }); if (done !== false && U.s.actors.player?.form?.from === it.orb && !U.practiceBattle && !U.s.devPlayground) { U.account = A.spendOrb(U.account, it.orb); saveAccount(); } return done; }   // the orb is gone from the account too
         if (it.id?.startsWith("enterForm:") || it.id?.startsWith("vowForm:")) return act({ type: "enterForm", actor: "player", form: it.id.split(":")[1], vow: it.id.startsWith("vowForm:") });   // learned forms
         if (it.id === "releaseForm") return act({ type: "releaseForm", actor: "player" });
+        if (it.id?.startsWith("digOut:")) return act({type:"digOut",actor:controlledId(s),target:it.id.slice(7)});
         if (it.id === "recoverWater") return act({type:"recoverWater",actor:"player"});
         if (it.id === "guard") return act({ type: "guard", actor: "player" });
         if (it.id === "overwatch") return act({ type: "overwatch", actor: "player" });
@@ -6521,6 +6577,8 @@
     function renderDetail() {
       const s = U.s, el = $("ccDetail"), p = controlledFighter(s);
       if (s.outcome) { el.innerHTML = reportHtml(); bindReport(el); mountKeeper(el, "battleOver", { entryKey: U.s.receiptId || U.s.seed }); return; }   // Arantxa (S4b): the report keeps its keeper
+      if (s.film && !p && s.film.kind === "banquet") { const f = s.film, host = s.actors[f.hostId], guest = s.actors[f.guests?.[0]];   // Chef W2 (R-20261130-05)
+        el.innerHTML = `<div class="cc-title">🍽 The Chef's table</div><p>${esc(host?.name || "The host")} has set a table for ${esc(guest?.name || "a guest")}. One full round: the guest accepts the meal or rejects hospitality, the host plays out his turn, a guest that rejected takes one turn, then the room clears.</p><p class="cc-muted">The battle resumes when the meal is done.</p>`; return; }
       if (s.film && !p) { const f = s.film, mark = s.actors[f.markId], star2 = s.actors[f.costarId];
         el.innerHTML = `<div class="cc-title">🎬 On set · Take ${f.turn}</div><p>${esc(mark?.name || "The star")} vs ${esc(star2?.name || "the co-star")}${f.cameoId && s.actors[f.cameoId] ? ` + ${esc(s.actors[f.cameoId].name)}` : ""}. The star falls: CUT and a premiere. The cast falls: ruin, a dud with no premiere.</p>${f.owner === "player" ? `<p class="cc-muted">Your film. Wrap it early from the banner above (counts as a dud).</p>` : `<p class="cc-muted">Someone else's film. The battle resumes when the scene ends.</p>`}`; return; }
       if (U.mode === "response" && s.pending) {
@@ -6609,7 +6667,7 @@
         : m.effect === "recombine" ? `<div class="cc-edge-note">Recombine fires readied damaging basics that share a delivery as one action, ×0.7 each. Two readies (three on Skunkworks).</div>${[0,1,2].map(i=>`<label>Part ${i+1} <select data-inno-recombine="${i}"><option value="">—</option>${abilities.filter(copyable).map(q=>`<option value="${q}" ${U.recombineParts[i]===q?"selected":""}>${esc(C.abilities[q].name)}</option>`).join("")}</select></label>`).join("")}`
         : (p.status?.whatIf?.untilRound >= s.round && d.tier === "basic") ? `<label>Play as <select data-inno="whatIfAs"><option value="">This technique, as written</option>${abilities.filter(q=>C.abilities[q]?.tier==="basic"&&q!==id).map(q=>`<option value="${q}" ${U.whatIfAs===q?"selected":""}>${esc(C.abilities[q].name)}</option>`).join("")}</select></label>`
         : "";
-      const earthHint = m.effect === "gradeCut" ? `<p class="cc-edge-note">Cut one level from eligible open soil; gain 1 Earth. Three cut units warn Gaia; six summon her in the next wild phase. The height change is permanent for this battle.</p>` : m.effect === "gradeFill" ? `<p class="cc-edge-note">Spend 1 Earth to raise eligible open soil by one level. Current stock: ${p.earthStock || 0}/12. Grade changes affect movement and elevation immediately.</p>` : m.effect === "gradeTerrace" ? `<p class="cc-edge-note">Regrade the marked catchment while conserving its total height. Any net cut contributes to Gaia's attention. The new contour persists for this battle.</p>` : "";
+      const earthHint = m.effect === "gradeCut" ? `<p class="cc-edge-note">Cut one level from eligible open soil; gain 1 Earth. Three cut units warn Gaia; six summon her in the next wild phase. The cut can reach −1. Steep ground settles at the turn’s end.</p>` : m.effect === "gradeFill" ? `<p class="cc-edge-note">Raise open soil by one level, using 1 Earth or borrowing diagonally for +2 ΦF and +10 AP. The Dust to Soil oath can form fill from airborne dust when your stock is empty. Steep ground settles at turn end. Current stock: ${p.earthStock || 0}/12. Grade changes affect movement and elevation immediately.</p>` : m.effect === "gradeTerrace" ? `<p class="cc-edge-note">Regrade the marked catchment while conserving its total height. Any net cut contributes to Gaia's attention. Steep ground settles at turn end.</p>` : "";
       el.innerHTML = `<div class="cc-title"><span class="cc-tier t-${m.tier}">${TIER[m.tier]}</span>${esc(m.name)} <span class="cc-muted">${esc(C.concepts[m.concept].name)} · ${x.source}</span></div>
         ${earthHint}
         ${m.tier === "ultimate" && s.dreamSpace?.owner === p.id ? `<p class="cc-edge-note">${DS?.canFinishUltimate(p, s.dreamSpace, s.rules) ? "Dream finisher: full ULT is ready. The barrier and dream bonus hold through announcement and responses; this technique closes the dream after resolving. No extra aura pulse." : "Dream finisher needs a full ULT bar inside your own unburned dream."}${m.timing === "delayed" ? " This delayed move closes the dream when scheduled; its later trigger uses the ordinary field." : ""}</p>` : ""}
@@ -6686,6 +6744,7 @@
         return `<div class="cc-member ${a.defeated ? "down" : ""} ${E.decider(s) && E.decider(s).actor === a.id ? "active" : ""}">
           <div class="cc-mname"><b style="color:${SPRITE[a.sprite] || "#e5e7eb"}">${esc(a.name)}</b><span class="cc-muted">${esc(C.concepts[a.primary]?.name || (a.notArrived ? "Arriving" : "No concept"))} + ${esc(sec)} · lens ${esc(lens)}</span>
             <span class="cc-react" title="Reaction this round">${a.reaction ? "●" : "○"}</span></div>
+          ${(E.bodyStyle?.(a) || root.ConceptCombatCartoon?.bodyStyle?.(a))==="cartoon"?`<div class="cc-muted">Cartoon body</div>`:""}
           <div class="cc-bars"><span class="cc-lbl">LF</span><span class="cc-bar"><i class="lf" style="width:${100 * a.lf / a.maxLF}%"></i></span><span class="cc-num">${a.lf}/${a.maxLF}</span>
             <span class="cc-lbl">ΦF</span><span class="cc-bar"><i class="pf" style="width:${100 * a.pf / Math.max(1,a.maxPF)}%"></i></span><span class="cc-num">${a.pf}/${a.maxPF}</span>${a.summon ? "" : `<span class="cc-lbl">ULT</span><span class="cc-bar"><i class="ult" style="width:${100 * a.ultimateCharge / s.rules.ultimateChargeMax}%"></i></span><span class="cc-num">${a.ultimateCharge}/${s.rules.ultimateChargeMax}</span>`}</div>
           ${!enemy ? E.emergentIdeas(s,a.id).map(idea=>`<div class="cc-muted">Emergent idea · ${esc(idea.name)} · ${E.summonProfile(s,a.id).apCost} AP per call · ${E.summonProfile(s,a.id).maxActive} at a time · ${idea.effects.wardProtection} ward/turn</div>`).join("") : ""}
@@ -6855,11 +6914,8 @@
         if (!testBattle()) {   // one definition of a test battle (1.3.458 audit)
           const won = A.recordVictories(U.account, A.beatenIn(U.s, C.characters), { mode: U.s.mode, encounter: U.s.encounter, round: U.s.round, seed: U.s.seed });
           U.account = won.account; U.reward.lines.push(...won.lines);
-          if (root.ConceptCombatCasebook) {   // Investigate I5b (12.3, 12.5 Refresh): a real battle that ends with a breach and no verdict opens a case per enemy class; test battles never open one
-            for (const r of root.ConceptCombatCasebook.fromBattle(U.s, U.account.battles || 0, C.characters)) {
-              const f = root.ConceptCombatCasebook.file(U.account, r); U.account = f.account;
-              if (f.ok) U.reward.lines.push(`The court opens a case: ${r.name}, ${r.crimes.length} crime${r.crimes.length === 1 ? "" : "s"} · awaits a verdict.`);
-            }
+          if (root.ConceptCombatCasebook) {   // Investigate I5b + I5c (12.3, 12.5): verdicts on carried crimes close them, then a breach with no verdict opens or adds to a case per enemy class; test battles never reach here
+            const cb = root.ConceptCombatCasebook.settle(U.account, U.s, U.account.battles || 0, C.characters); U.account = cb.account; U.reward.lines.push(...cb.lines);
           }
           if (FM?.respectLines) U.reward.lines.push(...FM.respectLines(U.account, won.fresh));   // Respect (FAME.md 12.6, slice R-a): a first win over a boss
           if (A.noteDeeds) { const dd = A.noteDeeds(U.account, boardRecord, { test: testBattle() }); U.account = dd.account; U.reward.lines.push(...dd.lines); }   // interaction perks S0: deeds, real battles only
@@ -6875,6 +6931,7 @@
             U.account.legacy = st.legacy; U.reward.lines.push(...st.lines); U.reward.legacyOffers = st.offers.map((o) => ({ ...o, done: false }));
           }
           const met = A.recordEmissary(U.account, A.emissaryMet(U.s)); U.account = met.account; U.reward.lines.push(...met.lines);
+          if (!U.practiceBattle) { const tea = A.recordTea(U.account, U.s, { practice: !!U.practiceBattle }); U.account = tea.account; U.reward.lines.push(...tea.lines); }   // Tea T2: real victories bank the gateway legs; recordTea also refuses practice/test states (see tests)
           if (U.s.encounter === "escapeShip" && U.s.outcome.winner === "player" && !A.formsOf(U.account).includes("symbiote")) { U.account = A.addForms(U.account, ["symbiote"]); U.reward.lines.push("Unlocked: the Symbiote. Break it from Gear in any later battle."); }   // Visitors P2: escape the ship, keep the hunger
           { const ch = U.s.actors.player?.character, taught = A.formsTaughtIn?.(U.s, BOSS?.data?.learnedForms?.teach, BOSS?.data?.orbs) || [];   // learned forms: forever, on this character
             const fresh = taught.filter((id) => !A.learnedFormsOf(U.account, ch).includes(id));
@@ -7079,6 +7136,8 @@
       if (unseen(t[0], t[1])) return "Unseen";
       const a = E.geometry.actorAt(s, ...t), b = E.geometry.barrierAt(s, ...t), tile = E.geometry.tileAt(s, ...t);
       const parts = [`(${t[0]},${t[1]}) ${tile.name}${tile.blocksMove ? " · blocks movement" : ""}${tile.blocksSightAtHeight >= 3 && tile.cover >= 1 ? " · full line cover" : tile.blocksSightAtHeight ? ` · sight profile ${tile.blocksSightAtHeight}` : " · sight passes"}`];
+      if (U.mode === "target" && U.sel?.tg) { const legal = U.sel.tg.legal.find(row => row.at[0] === t[0] && row.at[1] === t[1]); if (legal?.borrowSource) parts.push(`Borrow soil from (${legal.borrowSource.join(",")}) · +2 ΦF · +10 AP.`); if (legal?.dustFill) parts.push("Dust to Soil: form this fill from airborne dust."); }
+      if (a?.status?.buried) { const names={m:"mulch",",":"turf",w:"mud","~":"mud","^":"thorn mat","*":"rubble"}, b=a.status.buried, n=s.rules.grading.burial.damage[b.material] || 4; parts.push(`Buried under ${names[b.material] || b.material}: ${n} LF a turn; free in ${Math.max(0,b.freeAt-a.ownerTurns)} turns.`); }
       parts.push(`Height ${E.geometry.heightAt(s, ...t)} · move cost ${tile.moveCost}${tile.cover ? ` · ${Math.round(tile.cover * 100)}% cover` : ""}${tile.hazard ? ` · ${tile.hazard} LF entry hazard` : ""}${tile.tpz ? " · TPZ protected" : ""}`);
       if (Climate && s.weatherState) {
         const placeKey = s.placeObservation?.key, deck = placeKey && s.insight?.decks?.[placeKey], know = placeKey && s.insight?.knowledge?.player?.[placeKey];
@@ -7239,7 +7298,7 @@
     // Scripted entry for smoke tests/screenshots: ?autostart&autoplay&steps=N&pick=snapShot&hover=6,1&graph=edge-id&terrain=oculusCourt&iso
     if (params.autostart) {
       if (params.terrain) U.setupScenario = { ...(U.setupScenario || {}), ccTerrain: params.terrain };   // &terrain=oculusCourt&iso picks the arena and the camera
-      showSetup(); startSafely({ loadout: params.loadout || "be", opener: params.opener || "player", encounter: params.encounter || "firstWall", setupOpts: params.setupOpts });
+      showSetup(); startSafely({ loadout: params.loadout || "be", opener: params.opener || "player", encounter: params.encounter || "firstWall", setupOpts: params.cartoonBody ? E.devPlaygroundOptions({ cartoonBody: true }) : params.setupOpts });
       if (params.steps) { stopAi(); for (let i = 0; i < +params.steps && !U.s.outcome; i++) { const a = E.aiAction(U.s); const before = U.s; const r = E.apply(U.s, a); if (!r.ok) break; U.s = r.state; U.actions.push(a); if (TP && U.tapeRec) TP.noteAction(U.tapeRec, before, a); } U.mode = "menu"; if (U.s.outcome) finish(); else if (E.decider(U.s).actor === "player" && !params.autoplay) pump(); }
       if (params.pick) { const tg = E.targeting(U.s, "player", params.pick); U.mode = "target"; U.menu = "tech"; U.sel = { ability: params.pick, m: tg.m, tg, self: !!tg.selfCast }; U.announce = tg.m.tier === "ultimate"; }
       if (params.hover) U.hover = U.cursor = params.hover.split(",").map(Number);

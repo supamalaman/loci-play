@@ -270,7 +270,57 @@
       const out = responseOptionsAll(s, d, inst), T = H.summonRules?.Tandem;
       return T?.of(d) ? out.filter((o) => !T.responseRefusal(s, d, o, dist)) : out;
     }
+    function gradeDodgeOptions(s, d, inst) {
+      if (!d || d.defeated || d.reaction <= 0 || d.soulless || d.husk || d.awakened || H.Instinct.lying(d) || (H.Injury?.gradeOf(d, "head") || 0) === 2 || d.status?.buried || d.status?.overwatch?.expiresAt > d.ownerTurns || grappled(s, d)) return [];
+      const cost = H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, inst.owner));
+      if (d.id === currentId(s) ? (s.gradeClosingTempo ?? d.tempo) < cost : !hasAgility(d, s) && (d.tempoDebt || 0) + cost > s.rules.maxTempoDebt) return [];
+      const reach = H.Injury.dodgeReach(s, d), pathsHere = paths(s, d.x, d.y, reach, "move"), raised = new Set(inst.raised.map(([x,y]) => key(x,y)));
+      const opts = [];
+      for (const [k, n] of pathsHere.dist) if (n > 0 && !raised.has(k)) opts.push({ kind: "reposition", to: k.split(",").map(Number), safe: true, apCost: cost });
+      for (const [bx, by] of inst.banks) {
+        const k = key(bx, by); if (raised.has(k) || opts.some(o => o.to[0] === bx && o.to[1] === by) || H.actorAt(s,bx,by) || H.tileAt(s,bx,by).blocksMove || H.barrierAt(s,bx,by)) continue;
+        for (const [at, n] of pathsHere.dist) { const [px, py] = at.split(",").map(Number); if (n < reach && Math.abs(px-bx)+Math.abs(py-by) === 1 && H.heightAt(s,bx,by)-H.heightAt(s,px,py) === 2) { opts.push({kind:"reposition",to:[bx,by],safe:true,apCost:cost}); break; } }
+      }
+      return opts;
+    }
+    function gradingModule() { return H.structures || (typeof module === "object" && module.exports ? require("../terrain/structures.js") : globalThis.ConceptCombatStructures); }
+    function beginGradeSettle(s, a) {
+      const changed = s.gradingChanged; s.gradingChanged = [];
+      const plan = gradingModule().settleGrades(s.arena, changed);
+      if (!plan.slumps.length) { s.gradeClosingTempo = null; endTurn(s); return; }
+      const raised = plan.slumps.map(e => e.to), banks = plan.slumps.map(e => e.from);
+      const inst = { gradeCollapse: true, owner: a.id, name: "Collapsing ground", tiles: raised, announcedTiles: raised, raised, banks, plan };
+      const eligible = [...new Set(s.order)].map(id => s.actors[id]).filter(d => d && !d.defeated && H.footprint(d).length === 1 && raised.some(([x,y]) => d.x===x && d.y===y) && !(d.status?.dugOut?.until >= d.ownerTurns));
+      if (s.preview || !eligible.length) { finishGradeSettle(s, a, inst); return; }
+      s.phase = "response"; s.pending = { inst, attacker: a.id, defenders: eligible.map(d => d.id), responded: [], lookedAway: [], announcedTiles: raised };
+      log(s, { kind: "collapseWarning", actor: a.id, tiles: raised.concat(banks), text: "The ground starts to give way." });
+      skipUnable(s);
+    }
+    function freeGradeBurial(s, unit, atTurnStart = false) {
+      if (!unit.status?.buried) return;
+      unit.status.buried = null; unit.status.dugOut = { until: unit.ownerTurns + (atTurnStart ? 0 : 1) };
+      if (!s.preview) log(s, { kind: "freed", actor: unit.id, tiles: [[unit.x, unit.y]], text: `${unit.name} climbs free of the fallen earth.` });
+    }
+    function finishGradeSettle(s, a, inst) {
+      for (const step of inst.plan.slumps) {
+        const [hx,hy]=step.from,[lx,ly]=step.to;
+        s.arena.height[hy][hx]--; s.arena.height[ly][lx]++;
+        if (step.crumble) { s.arena.map[hy] = s.arena.map[hy].slice(0,hx)+"*"+s.arena.map[hy].slice(hx+1); if (!s.preview) log(s,{kind:"crumble",actor:a.id,tiles:[step.from],text:`Hard ground at (${hx},${hy}) breaks into rubble.`}); }
+        if (!s.preview) log(s,{kind:"collapse",actor:a.id,tiles:[step.from,step.to],material:step.material,text:`Ground slumps from (${hx},${hy}) into (${lx},${ly}).`});
+        const d=H.actorAt(s,lx,ly);
+        if (!d || d.defeated || H.footprint(d).length !== 1 || d.status?.dugOut?.until >= d.ownerTurns) continue;
+        const damages=s.rules.grading.burial.damage, amount=damages[step.material] || 4, old=d.status.buried;
+        const material=old && (damages[old.material] || 4) >= amount ? old.material : step.material;
+        d.status.buried={material,since:old?.since ?? d.ownerTurns,freeAt:old?.freeAt ?? d.ownerTurns+3,by:a.id};
+        if (!s.preview) { H.hit(s,{id:"collapse",name:"Falling earth",side:"wild"},d,null,damages[material] || 4,["Burial by collapsing ground."],{label:"Burial",damageType:"nigredo"}); log(s,{kind:"buried",actor:a.id,target:d.id,tiles:[[lx,ly]],material,text:`${d.name} is buried under ${material}.`}); }
+      }
+      if (!s.preview) H.corpseSweep?.(s);
+      s.gradeClosingTempo = null;
+      if (!s.outcome) endTurn(s);
+    
+    }
     function responseOptionsAll(s, d, inst) {
+      if (inst.gradeCollapse) return gradeDodgeOptions(s, d, inst);
       if (H.Instinct.lying(d)) return [];   // a lying unit has no response window
       if(inst.audienceOnly) return d.reaction>0?[{kind:"lookAway"}]:[];
       if (d.soulless || d.husk || d.awakened) return [];   // a soulless body cannot answer: the window skips it instead of waiting on it (Mala's log, 2026-10-26). A woken structure has no reactions either.
@@ -338,8 +388,9 @@
       const d = s.actors[id];
       if (d.soulless && act.response !== "none") return "The body lies soulless and cannot answer.";
       if ((H.Injury?.gradeOf(d, "head") || 0) === 2 && act.response !== "none") return "Too dazed to answer (maimed head: no reactions).";
+      if (p.inst.gradeCollapse && !["reposition", "none"].includes(act.response)) return "Dodge clear or take the collapse.";
       if (p.inst.convene && !["reposition", "none"].includes(act.response)) return "Answer the summons by dodging or appearing in court.";
-      const freeRead = d.freeReactionVs === p.attacker;
+      const freeRead = !p.inst.gradeCollapse && d.freeReactionVs === p.attacker;
       if (p.inst.submissionFinish && !['breakHold', 'none'].includes(act.response)) return 'Break the hold or tap out.';
       if (act.response === 'breakHold' && p.inst.submissionFinish) { if (d.reaction <= 0) return 'No reaction left to break the hold.'; d.reaction -= 1; d.tempoDebt = (d.tempoDebt || 0) + s.rules.submission.finishBreakAp; p.broke = true; H.slipFree(s, d, `breaks the finishing hold (${s.rules.submission.finishBreakAp} AP owed next turn)`); p.responded.push(id); skipUnable(s); return; }
       if(act.response === "lookAway"&&p.inst.audienceOnly){d.reaction-=1;p.lookedAway.push(id);log(s,{kind:"respond",actor:id,text:`${d.name} looks away from the Actor's performance (reaction spent).`});}
@@ -352,7 +403,7 @@
         if (!opt) return `Dodge costs ${H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, p.attacker))} AP and must be reachable within ${H.Injury.dodgeReach(s, d)} tiles; its debt limit must also allow it.`;
         const dodgeAp = opt.apCost;
         const spendsNow = d.id === currentId(s);
-        if (spendsNow) { if (d.tempo < dodgeAp) return `Dodge needs ${dodgeAp} AP on this turn (have ${d.tempo}).`; d.tempo -= dodgeAp; d.tempoSpent = (d.tempoSpent || 0) + dodgeAp; }
+        if (spendsNow) { const available = p.inst.gradeCollapse ? (s.gradeClosingTempo ?? d.tempo) : d.tempo; if (available < dodgeAp) return `Dodge needs ${dodgeAp} AP on this turn (have ${available}).`; if (p.inst.gradeCollapse && s.gradeClosingTempo != null) { s.gradeClosingTempo -= dodgeAp; if (d._heldAtEnd != null) { d._heldAtEnd = Math.max(0, d._heldAtEnd - dodgeAp); d.bankedTempo = Math.max(0, (d.bankedTempo || 0) - dodgeAp); } } else d.tempo -= dodgeAp; d.tempoSpent = (d.tempoSpent || 0) + dodgeAp; }
         else if (!hasAgility(d, s)) d.tempoDebt = (d.tempoDebt || 0) + dodgeAp;   // godly agility: the debt never lands
         if (!freeRead) d.reaction -= 1; else d.freeReactionVs = null;
         d.x = opt.to[0]; d.y = opt.to[1];
@@ -417,6 +468,7 @@
     function closeInner(s) {
       const p = s.pending; s.pending = null; s.phase = "action";
       const a = s.actors[p.attacker];
+      if (p.inst.gradeCollapse) { finishGradeSettle(s, a, p.inst); return; }
       if (p.inst.convene) {
         const result = H.Courtroom.convene(s, H, a.id, p.inst.accusedId);
         if (!result.ok) log(s, { kind: "trial", actor: a.id, target: p.inst.accusedId, text: result.error });
@@ -474,6 +526,6 @@
       else maybeEndTurn(s, a);
     }
 
-    return { responseOptions, reactiveOptions, openReactionWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow };
+    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, openReactionWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow };
   })();
 });

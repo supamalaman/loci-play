@@ -250,6 +250,11 @@
         if (action.actor !== currentId(s) && action.type !== "callCut") return err(`It is ${s.actors[currentId(s)].name}'s turn.`);
         const a = s.actors[action.actor] || (action.type === "callCut" ? s.film?.saved.actors[action.actor] : null);   // a filming Director acts from the stash
         if (!a) return err(`It is ${s.actors[currentId(s)].name}'s turn.`);
+        if (a.status?.buried && !["digOut", "end"].includes(action.type)) return err("Buried: dig out or wait for the earth to clear.");
+        if (!["digOut", "ability"].includes(action.type) && action.target) {
+          const unit = Array.isArray(action.target) ? H.actorAt(s, action.target[0], action.target[1]) : s.actors[action.target];
+          if (unit?.status?.buried) return err("That unit is buried and cannot be targeted.");
+        }
         if(a.status?.verse?.freeAp&&action.type!=="discardVerse"&&action.type!=="callCut"&&!(action.type==="ability"&&action.ability===a.status.verse.id))return err("Deliver the Freestyle line now, or discard it; its action is already paid.");
         const contractError=H.Contracts?.before(s,a,action);if(contractError)return err(contractError);
         { const stateError = H.States?.refuses(s, a, action); if (stateError) return err(stateError); }

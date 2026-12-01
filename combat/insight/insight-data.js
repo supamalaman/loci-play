@@ -183,7 +183,7 @@
     // tests/performers.test.mjs). It decides how a Bard's charm and a Musician's song take (kits-data.js soothe tables).
     touchedByMagic: { name: "Touched by Magic", category: "biology", text: "Made of magic, or shaped by it early. Charms meet practiced resistance in a person like this; a creature like this is drawn to them.", difficulty: 2 },
     // Animated Body (codex-animated-body-trait-spec rev 2, AB1a; Mala 2026-11-13 R-20261113-01, made scary 2026-11-22 R-20261122-44). Rules: animated-body/animated-body.js.
-    // Lab record: reference Game-altering 1400, never grafted (what you are, like immortal; surgery.js). No carrier yet: the AB1b DEV toggle is the first.
+    // Lab record: reference Game-altering 1400, never grafted (what you are, like immortal; surgery.js). The AB1b DEV "Cartoon body" toggle is the first carrier.
     animatedBody: { name: "Animated Body", category: "biology", text: "A cartoon. Ordinary blows do a quarter, and a blow that should kill only flattens it: it sits out its next turn and is back at 1 LF (a blow before it has acted again leaves it at 1 LF without a second lost turn). Orgonite (a worn charm, a Posterity crew's drill, a tower's field) or a blow struck from inside an open dream lands in full and can finish it. Once a battle, Recover also straightens one injury grade, even at full ΦF.", open: true },
     immortal:      { name: "Immortal", text: "Doesn't die the way others do. Old things that look down on mortals will speak to them.", difficulty: 4 },
     // speech (Mala, 2026-10-12): Persuasive lifts every talk-based chance by chanceAdd: Talk and coming to terms (parley.js),

@@ -27,7 +27,7 @@
     function bastionFold(s, a, inst, why) {
       const F = ab(inst.ability).fold, R = inst.area?.radius ?? 3, near = (x, y) => dist(s, a.x, a.y, x, y) <= R;
       const barriers = (s.barriers || []).filter((b) => near(b.x, b.y));
-      const warded = Object.values(s.actors).filter((u) => !u.defeated && u.status?.ward && near(u.x, u.y));
+      const warded = Object.values(s.actors).filter((u) => !u.defeated && !u.status?.buried && u.status?.ward && near(u.x, u.y));
       let walls = 0;
       const wallTiles = [], edgeTiles = [];   // FX3 F2: where each counted boundary stands, for the cast's event (data only)
       for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) if (near(x, y) && !(x === a.x && y === a.y)
@@ -135,7 +135,7 @@
       }
       if (["imaginedShelter", "imaginedCompany"].includes(inst.effect)) {
         const company = inst.effect === "imaginedCompany", R = C.rules.imagination;
-        const recipients = Object.values(s.actors).filter(u => !u.defeated && u.lf > 0 && u.side === a.side &&
+        const recipients = Object.values(s.actors).filter(u => !u.defeated && !u.status?.buried && u.lf > 0 && u.side === a.side &&
           (u.id === a.id || (EmergentIdeas?.summonerOf(u) === a.id && inst.tiles.some(([x,y]) => u.x === x && u.y === y))));
         for (const u of recipients) {
           const protection = Math.round(inst.potency);
@@ -167,10 +167,11 @@
       if (inst.effect === "gradeCut") {
         const [x, y] = inst.tiles[0];
         if (ClassRuntime?.gradeResisted && ClassRuntime.gradeResisted(s, a, x, y, classH())) return;   // As-Built: the tile keeps its shape
+        (s.gradingChanged ||= []).push([x, y]);
         s.arena.height[y][x] -= 1; a.earthStock = Math.min(12, (a.earthStock || 0) + 1);
         ClassRuntime?.shardback?.graded(s, a, x, y);   // F5a: the grader's graded ground (thorn soil, Hard Place)
         disturbSuccession(s, [[x, y]], "Cut-and-fill"); recordEarthMoved(s, a, 1, [[x, y]]);
-        log(s, { kind: "earthwork", actor: a.id, tiles: [[x, y]], text: `${a.name} cuts one soil level at (${x},${y}); the permanent grade is now ${s.arena.height[y][x]}.`, why: ["One abstract soil unit was removed from the terrain and added to the actor's earth stock; terrain + stock remain conserved.", `Earth stock: ${a.earthStock}/12. The new elevation immediately changes movement, falls and line range.`] });
+        log(s, { kind: "earthwork", actor: a.id, tiles: [[x, y]], text: `${a.name} cuts one soil level at (${x},${y}); the grade is now ${s.arena.height[y][x]}; steep ground settles at turn end.`, why: ["One abstract soil unit was removed from the terrain and added to the actor's earth stock; terrain + stock remain conserved.", `Earth stock: ${a.earthStock}/12. The new elevation immediately changes movement, falls and line range.`] });
         return;
       }
       if(inst.effect?.startsWith("archivist")) {
@@ -184,8 +185,8 @@
           log(s,{kind:"insight",actor:a.id,target:target.id,text:card ? `${a.name} indexes ${target.name}: ${card.text}` : `${target.name}'s archive is already complete.`});
           ClassRuntime?.homology?.indexed(s,a,target);   // Homology: the team's observations of this enemy are now held in an Indexing record (a three-round window)
         };
-        const present=Object.values(s.actors).filter(u=>!u.defeated && inst.tiles.some(([x,y])=>H.coversTile(u,x,y)));   // a big unit is present on any of its tiles
-        const ally=inst.targets?.map(id=>s.actors[id]).find(u=>u && !u.defeated && u.side===a.side);
+        const present=Object.values(s.actors).filter(u=>!u.defeated && !u.status?.buried && inst.tiles.some(([x,y])=>H.coversTile(u,x,y)));   // a big unit is present on any of its tiles
+        const ally=inst.targets?.map(id=>s.actors[id]).find(u=>u && !u.defeated && !u.status?.buried && u.side===a.side);
         const crafts=(x)=>x&&(x.primary==="craftsmanship"||x.secondary==="craftsmanship"),wellMade=(u)=>CRAFT&&(crafts(a)||crafts(u))?CRAFT.wellMadeTurns:0;
         const protect=(u,amount,sleeve)=>{u.status.ward={label:"Preservation",owner:u.id,protection:Math.max(u.status.ward?.protection || 0,Math.round(amount*inst.mult)),expiresAt:u.ownerTurns+1+wellMade(u)};if(sleeve){u.status.ward.sleeve=sleeve;if(inst.reaction)u.status.ward.sleeveReaction=true;SN1A2()?.wardCast(s,a,sleeve.ward,{hasTrait:H.hasTrait});}log(s,{kind:"preservation",actor:a.id,target:u.id,text:`${u.name} gains ${u.status.ward.protection} Preservation ward ${wellMade(u)?"that is well made and holds a turn longer [opp-craft-makes-it-keep]":"until their next turn"}.`});};
         const heal=(u,amount,cashBY)=>{const old=u.lf;const sv=ClassRuntime?.Teleology?.servingHeal(s,a,u);if(sv)log(s,{kind:"teleology",actor:a.id,target:u.id,text:sv.note});u.lf=Math.min(u.maxLF,u.lf+Math.round(amount*inst.mult*(sv?.mult||1)));log(s,{kind:"heal",actor:a.id,target:u.id,text:`${a.name} restores ${u.lf-old} LF to ${u.name}.`});const base=u.lf-old,by=cashBY?(SN1A2()?.cashAfterRepair(s,a,u,{hasTrait:H.hasTrait,log:H.log,Inspiration:H.Inspiration})||0):0;sapAfterHeal(s,a,u,base+by);};
@@ -301,10 +302,17 @@
       if (inst.effect === "gradeFill") {
         const [x, y] = inst.tiles[0];
         if (ClassRuntime?.gradeResisted && ClassRuntime.gradeResisted(s, a, x, y, classH())) return;   // As-Built: the tile keeps its shape
-        s.arena.height[y][x] += 1; a.earthStock -= 1;
+        (s.gradingChanged ||= []).push([x, y]);
+        if (inst.borrowSource) {
+          const [sx, sy] = inst.borrowSource;
+          s.arena.height[sy][sx]--; (s.gradingChanged ||= []).push([sx, sy]);
+          ClassRuntime?.shardback?.graded(s, a, sx, sy);
+          disturbSuccession(s, [[sx, sy]], "Cut-and-fill"); recordEarthMoved(s, a, 1, [[sx, sy]]);
+        } else if (!inst.dustFill) a.earthStock -= 1;
+        s.arena.height[y][x] += 1;
         ClassRuntime?.shardback?.graded(s, a, x, y);   // F5a
         disturbSuccession(s, [[x, y]], "Cut-and-fill");
-        log(s, { kind: "earthwork", actor: a.id, tiles: [[x, y]], text: `${a.name} places one soil unit at (${x},${y}); the permanent grade is now ${s.arena.height[y][x]}.`, why: ["One soil unit moved from the actor's earth stock into the terrain; no material was created.", `Earth stock: ${a.earthStock}/12. The raised tile immediately changes movement, falls and line range.`] });
+        log(s, { kind: "earthwork", actor: a.id, tiles: [[x, y]], text: `${a.name} places one soil unit at (${x},${y}); the grade is now ${s.arena.height[y][x]}${inst.borrowSource ? `, borrowed from (${inst.borrowSource.join(",")})` : inst.dustFill ? ", formed from dust in the air" : ""}.`, why: [inst.dustFill ? "Dust to Soil forms one soil unit from airborne dust." : inst.borrowSource ? "One soil unit moved from the diagonal source into the terrain; no material was created." : "One soil unit moved from the actor's earth stock into the terrain; no material was created.", `Earth stock: ${a.earthStock || 0}/12. The raised tile immediately changes movement, falls and line range.`] });
         return;
       }
       if (inst.effect === "gradeTerrace") {
@@ -317,9 +325,10 @@
           const old = s.arena.height[y][x], next = base + (i < remainder ? 1 : 0);
           if (old !== next) { if (old > next) cutUnits += old - next; s.arena.height[y][x] = next; changed.push([x, y]); }
         });
+        for (const tile of changed) (s.gradingChanged ||= []).push(tile);
         for (const [x, y] of changed) disturbSuccession(s, [[x, y]], "Watershed Terrace");
         recordEarthMoved(s, a, cutUnits, changed);
-        log(s, { kind: "earthwork", actor: a.id, tiles, text: `${a.name} grades a permanent terrace across ${tiles.length} tiles; ${cutUnits} soil unit${cutUnits === 1 ? "" : "s"} redistributed.`, why: [`Total ground elevation stays ${total} before and after; the catchment now has grades ${tiles.map(([x,y]) => s.arena.height[y][x]).join(", ")}. The lowest and highest grades define the local drainage path.`, "Large cumulative cuts risk invoking Gaia; the redistributed soil is not removed from the map."] });
+        log(s, { kind: "earthwork", actor: a.id, tiles, text: `${a.name} grades a terrace across ${tiles.length} tiles; ${cutUnits} soil unit${cutUnits === 1 ? "" : "s"} redistributed.`, why: [`Total ground elevation stays ${total} before and after; the catchment now has grades ${tiles.map(([x,y]) => s.arena.height[y][x]).join(", ")}. The lowest and highest grades define the local drainage path.`, "Large cumulative cuts risk invoking Gaia; the redistributed soil is not removed from the map."] });
         return;
       }
       if (presidentEffects.has(inst.effect) && presidentRules) {
@@ -517,7 +526,7 @@
       }
       if(inst.effect==="naniteBloom"){
         const dose=a.dose||0; a.dose=0;
-        const near=(u)=>!u.defeated&&dist(s,a.x,a.y,u.x,u.y)<=2;
+        const near=(u)=>!u.defeated&&!u.status?.buried&&dist(s,a.x,a.y,u.x,u.y)<=2;
         let healed=0,hitN=0;
         for(const u of Object.values(s.actors).filter(near)){
           if(u.side===a.side){ const add=Math.min(dose,u.maxLF-u.lf); if(add>0){u.lf+=add;healed+=add;} }
@@ -572,7 +581,7 @@
         }
         if(inst.effect==="plaintext"){
           const radius=ab(inst.ability)?.area?.radius??2;
-          const foes=Object.values(s.actors).filter(u=>!u.defeated&&u.side!==a.side&&dist(s,a.x,a.y,u.x,u.y)<=radius);
+          const foes=Object.values(s.actors).filter(u=>!u.defeated&&!u.status?.buried&&u.side!==a.side&&dist(s,a.x,a.y,u.x,u.y)<=radius);
           if(!foes.length){log(s,{kind:"effect",actor:a.id,text:`${a.name} reads the field: no enemies within ${radius}. The cost is spent.`});return;}
           for(const t of foes){
             const was=!!t.status.annotated;
@@ -597,7 +606,7 @@
       if(inst.effect==="overgrowth"){
         const onTiles=new Set((inst.tiles||[]).map(([x,y])=>x+","+y));
         const meal=s.film?.kind==="banquet"?(typeof module==="object"&&module.exports?require("../banquet/banquet.js"):globalThis.ConceptCombatBanquet):null;   // the Chef's table: an accepted guest is not rooted by her host's side (spec 5d G2)
-        const foes=Object.values(s.actors).filter(u=>!u.defeated&&u.side!==a.side&&onTiles.has(u.x+","+u.y)&&!meal?.pairHolds(s,a,u));
+        const foes=Object.values(s.actors).filter(u=>!u.defeated&&!u.status?.buried&&u.side!==a.side&&onTiles.has(u.x+","+u.y)&&!meal?.pairHolds(s,a,u));
         resolveAbility(s,a,{...inst,effect:"damage"});
         let rooted=0,seeded=0;
         for(const u of foes){const t=s.actors[u.id]; if(!t||t.defeated) continue; t.status.entangled={lostMove:99,expiresAt:t.ownerTurns+1}; rooted++;}
@@ -661,6 +670,7 @@
           for(let i=1;i<=reach;i++){const x=a.x+dx*i,y=a.y+dy*i;if(!inside(s,x,y)){stopped=true;break;}
             const wall=barrierAt(s,x,y),tile=tileAt(s,x,y);if(tile.blocksMove||(wall&&!wall.passable)){if(!CD.soarOver){stopped=true;break;}continue;}   // J6r: a soar flies over blocked ground but never lands on it
             const u=actorAt(s,x,y);
+            if (u?.status?.buried) { if (CD.passOver) continue; stopped=true; break; }
             if(u&&u!==a){if(u.side!==a.side&&!u.defeated){passed.push(u.id);strikeTarget(s,a,u,inst,inst.potency*inst.mult,[...why,CD.stopAtFirst?"Propulsion stops beside the first enemy on its line.":"Full Throttle passes over and strikes everyone on its line."]);}
               if(CD.stopAtFirst)break;continue;}   // an ally or a struck enemy: Propulsion stops here, Full Throttle flies over them
             land=[x,y];}
@@ -670,6 +680,7 @@
         for(let i=1;i<=4;i++){const x=a.x+dx,y=a.y+dy;if(!inside(s,x,y)){stopped=true;break;}const wall=barrierAt(s,x,y),tile=tileAt(s,x,y);
           if(tile.blocksMove||(wall&&!wall.passable)){hit(s,a,a,null,6,["The charge collides with a blocking wall."],{label:"Collision",damageType:"nigredo"});stopped=true;break;}
           const u=actorAt(s,x,y);
+          if (u?.status?.buried) { stopped=true; break; }
           if(u&&u.side===a.side&&u!==a&&inst.ability==="landslide"){log(s,{kind:"move",actor:a.id,target:u.id,tiles:[[a.x,a.y]],text:`${a.name} halts before ${u.name}: the slope spares its own.`,why:["Landslide strikes every foe — allies are never entered, struck, or thrown."]});stopped=true;break;}   // J6; gated on Landslide at merge (Pantry): other charges, such as the Unstoppable ultimate, keep their shipped behaviourr: allies end the charge untouched
           if(u){const anchored=!!(u.status.anchor||u.status.immovable);if(anchored){hit(s,a,u,inst,6,["An anchored or immovable body stops the charge; both collide."],{label:"Collision",damageType:"nigredo"});hit(s,u,a,null,6,["The charge meets an immovable body."],{label:"Collision",damageType:"nigredo"});stopped=true;break;}
             strikeTarget(s,a,u,inst,inst.potency*inst.mult,why);const sx=dy,sy=-dx,nx=u.x+sx,ny=u.y+sy;if(inside(s,nx,ny)&&!actorAt(s,nx,ny)&&!tileAt(s,nx,ny).blocksMove&&!barrierAt(s,nx,ny)){u.x=nx;u.y=ny;log(s,{kind:"move",actor:a.id,target:u.id,tiles:[[nx,ny]],text:`${u.name} is thrown aside to (${nx},${ny}).`,why:["The charge throws victims aside; a blocked landing collides instead."]});applyEntryEffects(s,a,u,nx,ny,"is thrown to");}else hit(s,a,u,null,6,["The sideways throw meets an obstacle."],{label:"Collision",damageType:"nigredo"});
@@ -762,7 +773,7 @@
       }
       if(inst.effect==="bermRing"){
         const [cx,cy]=inst.aim;const ring=inst.tiles.slice(),ringSet=new Set(ring.map(t=>key(...t)));
-        for(const u of Object.values(s.actors).filter(u=>!u.defeated&&ringSet.has(key(u.x,u.y)))){
+        for(const u of Object.values(s.actors).filter(u=>!u.defeated&&!u.status?.buried&&ringSet.has(key(u.x,u.y)))){
           const amount=hit(s,a,u,inst,inst.potency*inst.mult,["The heaved berm strikes every unit caught on its ring."],{label:inst.name});
           const dx=Math.sign(cx-u.x),dy=Math.sign(cy-u.y),nx=u.x+dx,ny=u.y+dy;
           if(amount>0&&!u.defeated&&inside(s,nx,ny)&&!unitAt(s,nx,ny)&&(!barrierAt(s,nx,ny)||barrierAt(s,nx,ny).passable)){u.x=nx;u.y=ny;log(s,{kind:"move",actor:a.id,target:u.id,forced:true,tiles:[[nx,ny]],text:`${u.name} is shoved to the centre side of the rising ring.`});}
@@ -843,7 +854,7 @@
           coverFraction: isBerm ? 0.5 : 0, absorbsLine: !isBerm, returnFraction: isBerm ? 0 : inst.returnFraction });
         log(s, { kind: "effect", actor: a.id, tiles: [[x, y]], text: `${isBerm ? "Berm" : "Bioswale"} is placed at (${x},${y}) for ${inst.duration} owner turns.`,
           why: [isBerm ? "This passable earthwork raises the tile by one level for its duration. Line attacks crossing it lose 50% damage to an adjacent target; elevation also affects movement and line range." : "This shallow basin does not block movement or routes; it absorbs the first opposing line delivery that crosses its tile, then is spent."] });
-        if (isBerm && inst.impactPotency > 0) for (const t of Object.values(s.actors).filter(t => !t.defeated && t.side !== a.side && dist(s, t.x, t.y, x, y) <= 1))
+        if (isBerm && inst.impactPotency > 0) for (const t of Object.values(s.actors).filter(t => !t.defeated && !t.status?.buried && t.side !== a.side && dist(s, t.x, t.y, x, y) <= 1))
           hit(s, a, t, null, inst.impactPotency * inst.mult, [`Scree Face chips opponents beside the new berm; its shortened ${inst.duration}-turn duration is the tradeoff.`], { label: "Scree Face" });
         return;
       }
@@ -1050,7 +1061,7 @@
       if (inst.effect === "fruit") { H.fruitResolve?.(s, a, inst); return; }   // Sinkerfruit techniques (engine/fruit.js)
       if (ClassRuntime && inst.effect === "classEffect") { ClassRuntime.resolve(s, a, inst, {...classH(),Factions:H.Factions,Parley:H.Parley,Inspiration:H.Inspiration}); return; }   // ClassRuntime
       if (inst.effect === "hexScreen") {   // the Cyborg form's ward (docs/brain-chip.md): replaced, never added to
-        const reach = ab(inst.ability).radius || 1, held = Object.values(s.actors).filter((u) => !u.defeated && u.side === a.side && dist(s, a.x, a.y, u.x, u.y) <= reach);
+        const reach = ab(inst.ability).radius || 1, held = Object.values(s.actors).filter((u) => !u.defeated && !u.status?.buried && u.side === a.side && dist(s, a.x, a.y, u.x, u.y) <= reach);
         for (const u of held) u.status.ward = { label: "Hex Screen", owner: a.id, protection: inst.protection, expiresAt: a.ownerTurns + 1 };
         log(s, { kind: "effect", actor: a.id, tiles: held.map((u) => [u.x, u.y]), text: `${a.name} raises a Hex Screen over ${held.map((u) => u.name).join(", ")}: ${inst.protection} points each until ${a.name}'s next turn.`,
           why: ["A second cast replaces the ward. Hitting through it, or waiting for his next turn, spends it."] });
@@ -1146,7 +1157,7 @@
             const result=insightRules.observe({deck:s.insight.decks[t.id],know,cognitive:s.insight.cognitive,subjectKey:t.id,invest:10,inDreamSpace:!!s.dreamSpace,seed:s.seed+s.round,seesSpirits:insightRules.seesSpirits(a)});
             if(!result.error){bySubject[t.id]=result.know;s.insight.cognitive=result.cognitive;log(s,{kind:"observe",actor:a.id,target:t.id,text:`Survey Shot observation (free 10 AP): ${result.lines.join(" ")}`,why:["A successful measured hit grants one 10-AP observation investment without spending tempo."]});if(hasTrait(a,"messenger"))H.messengerNoted(s,a,t.id);}
           }
-          if(inst.ability==="sympatheticChord"&&dealt>0){for(const echo of Object.values(s.actors).filter(v=>!v.defeated&&v.side!==a.side&&v.id!==t.id&&dist(s,t.x,t.y,v.x,v.y)<=4&&C.conceptDamageTypes[v.primary]===inst.damageType)){hit(s,a,echo,inst,inst.potency*inst.mult*0.5,[`Sympathetic Chord echoes from ${t.name}; ${echo.name}'s primary channel matches ${C.damageTypes[inst.damageType]?.name||inst.damageType}.`],{label:"Sympathetic Chord"});}}
+          if(inst.ability==="sympatheticChord"&&dealt>0){for(const echo of Object.values(s.actors).filter(v=>!v.defeated&&!v.status?.buried&&v.side!==a.side&&v.id!==t.id&&dist(s,t.x,t.y,v.x,v.y)<=4&&C.conceptDamageTypes[v.primary]===inst.damageType)){hit(s,a,echo,inst,inst.potency*inst.mult*0.5,[`Sympathetic Chord echoes from ${t.name}; ${echo.name}'s primary channel matches ${C.damageTypes[inst.damageType]?.name||inst.damageType}.`],{label:"Sympathetic Chord"});}}
           if (inst.knockback && !t.defeated && !s.outcome) knock(s, a, t, inst.knockback, inst, "push");
           if (inst.pull && !t.defeated && !s.outcome) knock(s, a, t, inst.pull, inst, "pull");
           if (inst.seedLodge && dealt > 0) lodgeSeeds(s, a, t, inst);
@@ -1411,7 +1422,7 @@
       const [sx, sy] = star.tiles[0];
       s.terrainEffects = s.terrainEffects.filter(e => e !== star);
       let struck = 0;
-      for (const t of Object.values(s.actors).filter(u => !u.defeated && u.side !== a.side && dist(s, sx, sy, u.x, u.y) <= radius)) {
+      for (const t of Object.values(s.actors).filter(u => !u.defeated && !u.status?.buried && u.side !== a.side && dist(s, sx, sy, u.x, u.y) <= radius)) {
         let pot = potency, dim = null;
         if (t.lastTechniqueConcept === "diffusion") { const e = findOpp("diffusion", "conjunction", "dims", null, "dimStarlight"); if (e) { edgeUsed(s, e.id); pot = Math.round(pot * (e.op.factor || 0.8)); dim = e.id; } }
         strikeTarget(s, a, t, { name: label, concept: "conjunction", delivery: "field", damageType: "albedo", ability: "starDetonation" }, pot, [`The star at (${sx},${sy}) detonates.`, ...(dim ? [`A scattering front dims the burst [${dim}].`] : [])]);
@@ -1624,7 +1635,7 @@
       const offensive = abd.target === "enemy" || (inst.effect || abd.effect) === "damage";   // aimed at enemies, or deals damage: shockwave-style self bursts count as offence
       if (a.arcaneFedRound !== s.round) { a.arcaneFedRound = s.round; a.arcaneFed = {}; }   // recharge: +2 ΦF per ally per round, no more
       const onTiles = (inst.tiles || []).flatMap(([x, y]) => Object.values(s.actors).filter((u) => u.x === x && u.y === y));
-      const reached = [...new Set([...(inst.targets || []).map((id) => s.actors[id]), ...onTiles])].filter((t) => t && !t.defeated);
+      const reached = [...new Set([...(inst.targets || []).map((id) => s.actors[id]), ...onTiles])].filter((t) => t && !t.defeated && !t.status?.buried);
       for (const t of reached) {
         const foe = t.side !== a.side;
         if (offensive && !foe) continue;   // an offensive technique curses; the allies caught in it get nothing

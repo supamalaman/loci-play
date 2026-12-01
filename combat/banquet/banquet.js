@@ -20,7 +20,9 @@
 // W3 adds Accept's studies and warmth: two free studies each way through H.observeFree ("the meal teaches", 0 AP,
 // R-20261125-19) and ordered directional s.valenceBonus writes (section 3e, R-20261103-07: guest>host +3, guest>seated
 // host allies +2, host and seated host allies>guest +1; plain JSON, not stashed so warmth persists after collapse).
-// Welcome is still staged: nothing in play opens a room yet (slice W2 casts it); tests open it with open().
+// W2 casts it: Welcome (classes/chef.js) opens the room for one AI-controlled foe (R-20261121-34: the seat for a player is W5),
+// after welcomeRefusal (section 5a eligibility, sight, the cooldown of 3 rounds, Hospitality rejected, no room or film open).
+// The AI guest chooses by section 3c/3g(d) (guestLean: need, trait biases, warmth, whether it can win, whether it would stand down).
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatBanquet = factory();
@@ -28,12 +30,20 @@
   const G = () => (typeof self !== "undefined" ? self : globalThis);
   const Pocket = () => (typeof module === "object" && module.exports ? require("../director/pocket.js") : G().ConceptCombatPocket);
   const Mise = () => (typeof module === "object" && module.exports ? require("../mise/mise.js") : G().ConceptCombatMise) || null;
+  // W2: read lazily (the getter arrows keep load order free: parley.js reads this module back for the truce, tests/engine-parts.test.mjs)
+  const reqParley = () => require("../insight/parley.js"), reqWorkflow = () => require("../ai/workflow.js");
+  const Parley = () => (typeof module === "object" && module.exports ? reqParley() : G().ConceptCombatParley) || null;
+  const Workflow = () => (typeof module === "object" && module.exports ? reqWorkflow() : G().ConceptCombatWorkflow) || null;
   const RULES = {
     size: 3, rejectRounds: 2,
     heal: 0.15, phi: 6, hostFedCap: 2,   // section 3b: the meal; the host is fed at most twice a battle
     mealStudies: 2, mealStudyInvest: 20,   // section 3b (W3): two free standard studies each way
     valence: { guestToHost: 3, guestToAlly: 2, hostToGuest: 1, allyToGuest: 1 },   // section 3e (W3; R-20261103-07)
     summonReach: 3, summonsPerOwner: 2,
+    cooldown: 3, range: 3,   // W2 (section 13): one Welcome per 3 outside rounds, host-wide, counted from the cast; a guest within 3
+    // W2 (section 3c with 3g(d)): accept iff need + 0.5 support + 0.25 valence - pressure - 0.5 canWin - 0.5 unreasonable (max 2)
+    // - 0.6 surrenders > 0.4. Provisional picks, flagged for the sim (section 13).
+    lean: { support: 0.5, valence: 0.25, canWin: 0.5, unreasonable: 0.5, unreasonableMax: 2, surrenders: 0.6, threshold: 0.4 },
     hostFreshTurn: false,   // the sim lever (section 3): true would give the host a fresh 100 AP turn inside; ships false
   };
   const HOST_SEAT = [0, 1], GUEST_SEAT = [0, 0], TABLE = [1, 1];
@@ -61,6 +71,33 @@
   }
   const ledger = (s, hostId) => ((s.chef ||= {})[hostId] ||= { fed: {}, hostFed: 0 });
   const fedAlready = (s, host, guest) => !!s.chef?.[host.id]?.fed?.[guest.id];
+  const playerControlled = (u) => !!u && (u.id === "player" || u.controller === "player");
+  // Casting Welcome (W2): section 5a's eligibility, the AI-guests-only limit (R-20261121-34), sight and reach, the cooldown.
+  // H: inside, dist, hasSight (the class-runtime host). The same refusal serves the target check and the AI's candidates.
+  function welcomeRefusal(s, host, guest, H) {
+    if (s.film) return "A room or a film is already open.";
+    if (!live(host)) return "The host cannot set a table.";
+    if (rejected(s, host)) return `Hospitality rejected: the table stays shut until round ${host.status.hospitalityRejected.until + 1}.`;
+    const last = s.chef?.[host.id]?.welcomeRound;
+    if (last != null && s.round - last < RULES.cooldown) return `Welcome is once per ${RULES.cooldown} rounds: the next table can be set in round ${last + RULES.cooldown}.`;
+    if (!guest || !live(guest)) return "Choose a guest: a foe within 3 that you can see.";
+    if (guest.id === host.id || guest.side === host.side) return "A guest sits across the table, not on your side of it.";
+    if (guest.side === "bystander") return `${guest.name} is a bystander: no seat at the table.`;
+    if (guest.side === "civilian") return `${guest.name} is a civilian: never seated.`;
+    if (guest.wild || guest.side === "wild") return "A wild creature does not sit at a table.";
+    if (guest.boss) return `${guest.name} is a boss: no table is set for a boss.`;
+    if (guest.safeConduct) return `${guest.name} walks under safe conduct: a mediator is never seated.`;
+    if (guest.persuaded) return `${guest.name} has already come to terms.`;
+    if (guest.truce && guest.truce.until >= s.round) return `${guest.name} is already under a truce.`;
+    if ((guest.status?.hpBank?.n || 0) > 0) return `${guest.name} banks Antifragility: the growing refuse shelter.`;
+    if (fedAlready(s, host, guest)) return `${guest.name} has already broken bread at this table.`;
+    if (playerControlled(guest)) return `The seat for a player comes later: Welcome seats only a foe the game plays.`;
+    if (H?.dist && H.dist(s, host.x, host.y, guest.x, guest.y) > RULES.range) return `Out of reach: a guest must be within ${RULES.range}.`;
+    if (H?.hasSight && !H.hasSight(s, host.x, host.y, guest.x, guest.y)) return `${host.name} cannot see ${guest.name}.`;
+    return null;
+  }
+  // The cast (classes/chef.js): the cooldown counts from the round he set the table.
+  function markWelcome(s, host) { ledger(s, host.id).welcomeRound = s.round; }
 
   function roomArena() {
     const map = Array.from({ length: RULES.size }, (_, y) => Array.from({ length: RULES.size }, (_, x) => (x === TABLE[0] && y === TABLE[1] ? "#" : ".")).join(""));
@@ -127,7 +164,7 @@
       f.phase = "meal";
       const anyReject = f.guests.some((id) => f.choice[id] === "reject");
       H.log(s, { kind: "banquet", actor: f.hostId, text: anyReject ? "The table turns hostile: the host's side and the guest may strike each other."
-        : "The meal holds: neither side of the table can strike, catch in an area, move or root the other this round, and their wounds wait (a zero-potency effect or a throw can still reach across)." });
+        : "The meal holds: neither side of the table can strike, catch in an area, move or root the other this round, and their bleeding and infection wait (a zero-potency effect, a throw or any other effect already running can still reach across)." });
     }
     return null;
   }
@@ -193,9 +230,36 @@
     return s.film.seated.some((id) => id !== a.id && pairHolds(s, a, s.actors[id]));
   }
 
-  // The AI guest's choice. The trait-and-need rule (section 3c, with its weights) comes with Welcome in W2; until then an AI
-  // guest accepts when hurt (below half LF) and rejects when whole, so both branches are reachable in an all-AI room.
-  function aiChoice(s, a) { return a && a.lf < a.maxLF / 2 ? "accept" : "reject"; }
+  // The AI guest's choice (section 3c, final form 3g(d)): a pure function of its LF, its ΦF, its workflow trait biases, its
+  // warmth toward the host, whether it can win and whether accepting means standing down. No per-character dial.
+  // C (optional): the content tables, for the best affordable technique; without them only the Strike is weighed.
+  function guestLean(s, guest, host, C) {
+    if (!guest || !host) return { choice: "reject", score: -Infinity };
+    const L = RULES.lean, P = Parley(), traits = [...(P?.traitsOf ? P.traitsOf(guest) : (guest.traits || []))], T = Workflow()?.TRAITS || {};
+    const sum = (k) => traits.reduce((n, tr) => n + (T[tr]?.[k] || 0), 0);
+    const need = (1 - guest.lf / guest.maxLF) + (guest.maxPF ? 1 - (guest.pf || 0) / guest.maxPF : 0);
+    const valence = P?.valenceOf ? P.valenceOf(s, guest, host) : 0;
+    const meal = s.valenceBonus?.[`${guest.id}>${host.id}`] || 0;
+    const turnAp = 100;   // a fresh turn's AP
+    const strikeAp = s.rules?.actionCosts?.strike || 25;
+    let best = (s.rules?.strike?.potency || 0) * Math.floor(turnAp / strikeAp);
+    for (const id of C ? (C.abilitiesOf?.(guest) || []) : []) {
+      const d = C.abilities?.[id]; if (!d || !(d.potency > 0) || (d.cost || 0) > (guest.pf || 0)) continue;
+      if (d.tier === "ultimate" && (guest.ultimateCharge || 0) < (s.rules?.ultimateChargeMax ?? 100)) continue;
+      const ap = d.tempoCost || s.rules?.actionCosts?.ability?.[d.tier] || 25;
+      best = Math.max(best, d.potency * Math.floor(turnAp / ap));
+    }
+    const canWin = best >= host.lf / 2 ? 1 : 0;
+    const unreasonable = Math.min(L.unreasonableMax, traits.filter((tr) => P?.UNREASONABLE_TRAITS?.has(tr)).length);
+    const surrenders = P?.reasonable?.(s, guest) && valence - meal >= 0 ? 1 : 0;
+    const score = need + L.support * sum("support") + L.valence * valence - sum("pressure") - L.canWin * canWin - L.unreasonable * unreasonable - L.surrenders * surrenders;
+    return { choice: score > L.threshold ? "accept" : "reject", score, need, canWin, unreasonable, surrenders, valence };
+  }
+  // The decider's AI answer (engine/ai.js): the lean the cast recorded (it saw the content tables), else the rule without them.
+  function aiChoice(s, a) {
+    const f = s.film; if (!sealed(s) || !a) return "reject";
+    return f.lean?.[a.id] || guestLean(s, a, s.actors[f.hostId], null).choice;
+  }
 
   // Refusals inside the room (engine/actions.js apply). The choice phase is gated there; this covers the meal.
   function refuses(s, a, action, C) {
@@ -242,5 +306,5 @@
     if (r && s.round > r.until) delete a.status.hospitalityRejected;
   }
 
-  return { RULES, sealed, rejected, principal, pairHolds, pairBlocks, truceHolds, fedAlready, roomArena, canOpen, open, chooser, choose, aiChoice, refuses, resolveCheck, wrap, collapse, turnStart };
+  return { RULES, sealed, rejected, principal, pairHolds, pairBlocks, truceHolds, fedAlready, roomArena, canOpen, welcomeRefusal, markWelcome, open, chooser, choose, guestLean, aiChoice, refuses, resolveCheck, wrap, collapse, turnStart };
 });

@@ -309,7 +309,7 @@
     const tofuArea = (inst) => !!inst && (inst.delivery === "field" || (!!inst.area?.shape && inst.area.shape !== "single"));   // an area technique: a field, or any shape but single (the reading at ~1099 below)
     const movedThisRound = (s, u) => u.movedRound === s.round;
     function hit(s, src, tgt, inst, potency, why, opts = {}) {
-      const sealedHit = s.film?.kind === "banquet";   // the Chef's table is sealed: every landed hit inside is direct, with or without an inst (no guard, established guard, ward or godly agility)
+      const sealedHit = s.film?.kind === "banquet" || opts.label === "Burial";   // the Chef's table is sealed: every landed hit inside is direct, with or without an inst (no guard, established guard, ward or godly agility)
       if (tgt && inst?.answeredBy?.includes(tgt.id)) { log(s, { kind: "negate", actor: src?.id, target: tgt.id, answered: true, text: `${inst.name} meets ${tgt.name}'s answer and is gone.` }); return 0; }   // My Answer Has Changed (window.js castAnswer)
       if (!opts.bleedOut && potency > 0 && ClassRuntime?.purposeSkips?.(s, src, tgt)) { log(s, { kind: "effect", actor: src?.id, target: tgt.id, text: `${src?.name || "An ally"}'s area leaves ${tgt.name} out: they share the purpose.` }); return 0; }
       if(src&&inst&&H.Contracts&&!H.Contracts.allowed(s,src,inst))return 0;
@@ -384,6 +384,7 @@
           const remaining = actual ? `${actual.lf}/${actual.maxLF}` : `0/${tgt.maxLF}`;
           log(s, { kind: "damage", actor: src ? src.id : null, target: tgt.id, at: [tgt.x, tgt.y], amount: hurt.amount, lfLost: hurt.amount, ability: inst && inst.ability, text: `${opts.label || (inst ? inst.name : "Hit")} → ${tgt.name}: ${hurt.amount} LF (${remaining}).`, why: causes });
         }
+        if (actual && hurt && !s.preview && !opts?.bleedOut && Vows?.tryTaint) { const tp = Vows.tryTaint(s, src, tgt, inst, hurt.amount, {}); if (tp) applyPoison(s, actual, tp, src.id, "tainted"); }   // R-20261130-15: a tainted blade poisons a wild creature too (its tick: wild/monsters.js)
         if(actual)Performers?.afterHit(s,src,actual,amount,classH());
         ClassRuntime?.spendTrophyEye?.(s, src, amount);   // Trophy Eye: this branch returns before ClassRuntime.afterHit
         checkOutcome(s); return amount;
@@ -594,9 +595,9 @@
           const slip = 0.25 + H.seededChance(`${s.seed}:godly:${tgt.id}:${s.godlyN}`) * 0.75;
           mult *= (1 - slip); notes.push(`Godly agility: ${Math.round(slip * 100)}% of the blow never touches him.`); }
       }
-      let dmg = Math.max(flatHolds ? 1 : 0, roundFn(s)(potency * mult) + (potency > 0 ? formFlat : 0)), warded = 0, wardBroke = false, wardHide = false;
+      let dmg = opts.label === "Burial" ? potency : Math.max(flatHolds ? 1 : 0, roundFn(s)(potency * mult) + (potency > 0 ? formFlat : 0)), warded = 0, wardBroke = false, wardHide = false;
       EmergentIdeas?.syncSummonWards(s);
-      if (dmg > 0 && src && src.id !== tgt.id && !opts.bleedOut) H.mysteryBeforeHit?.(s, tgt, src);   // Battle Cards C2: a "before" set card (a ward) springs ahead of the ward check below
+      if (dmg > 0 && src && src.id !== tgt.id && !opts.bleedOut && opts.label !== "Burial") H.mysteryBeforeHit?.(s, tgt, src);   // Falling earth is not an attacking unit.
       if ((inst?.directHit || sealedHit) && tgt.status.ward && dmg > 0) notes.push(`Direct hit: the ward cannot catch what it cannot read (${tgt.status.ward.protection} protection untouched).`);
       if (inst?.piercing && tgt.status.ward && dmg > 0) notes.push(`Piercing: the strike passes through the ward (${tgt.status.ward.protection} protection untouched).`);
       const willThroughHide = !!(inst?.carriesWill && tgt.status.ward?.hide && dmg > 0);   // Mala 2026-11-02: Steel will goes through a borrowed hide (Hidefruit counter)
@@ -616,8 +617,8 @@
         if (warded > 0 && w.perf && tgt.side === s.actors?.[w.perf.caster]?.side) INS_JI1()?.credit(s, w.perf, warded, H);   // JI1c True Performance: a refined ward's actual prevention credits its cast (not the 6 bank cap, not closed by a cash)
       }
       const collageWard=activeTerrainEffect(s,"pastedFragment",tgt.x,tgt.y);
-      if(collageWard?.fragment?.kind==="wallProtection10"&&dmg>0){const absorbed=Math.min(collageWard.fragment.value?.protection||10,dmg);dmg-=absorbed;collageWard.fragment.value.protection=(collageWard.fragment.value.protection||10)-absorbed;notes.push(`Pasted wall fragment absorbs ${absorbed} damage (${collageWard.fragment.value.protection} protection remains).`);if(collageWard.fragment.value.protection<=0)s.terrainEffects=s.terrainEffects.filter(e=>e!==collageWard);}
-      if (dmg >= 6 && (tgt.passives?.wobble || tgt.character === "tofu_yokai") && s.wobbleUsed?.[tgt.id] !== s.round) {   // Wobble: soft curd absorbs the first hard hit each round (kaiba-shaped grant: no brief-passive path for enemies yet)
+      if(opts.label !== "Burial" && collageWard?.fragment?.kind==="wallProtection10"&&dmg>0){const absorbed=Math.min(collageWard.fragment.value?.protection||10,dmg);dmg-=absorbed;collageWard.fragment.value.protection=(collageWard.fragment.value.protection||10)-absorbed;notes.push(`Pasted wall fragment absorbs ${absorbed} damage (${collageWard.fragment.value.protection} protection remains).`);if(collageWard.fragment.value.protection<=0)s.terrainEffects=s.terrainEffects.filter(e=>e!==collageWard);}
+      if (opts.label !== "Burial" && dmg >= 6 && (tgt.passives?.wobble || tgt.character === "tofu_yokai") && s.wobbleUsed?.[tgt.id] !== s.round) {   // Wobble: soft curd absorbs the first hard hit each round (kaiba-shaped grant: no brief-passive path for enemies yet)
         (s.wobbleUsed ||= {})[tgt.id] = s.round;
         dmg = Math.max(0, dmg - 2);
         notes.push(`${tgt.name} wobbles: soft curd absorbs 2 of the blow (first hard hit this round).`);
@@ -626,27 +627,27 @@
         const press = Object.values(s.actors).find((w) => w && w.id !== tgt.id && !w.defeated && !w.notArrived && w.side === tgt.side && tofuHas(w, "tofu_warden", "press_cloth") && H.dist(s, w.x, w.y, tgt.x, tgt.y) === 1);
         if (press) { dmg = Math.max(0, dmg - TOFU.pressCloth); notes.push(`Press Cloth: ${press.name} beside ${tgt.name} takes ${TOFU.pressCloth} off the blast.`); }
       }
-      { const napa = dmg > 0 && H.Communion?.totemAura?.(s, tgt, "hitLess", H.dist);   // Napa Totem (ingredient totems T2): its leaves take 2 off every hit on an ally within 2, never below 1
-        const cover = dmg > 0 && tgt.status?.forestCover?.until >= s.round ? tgt.status.forestCover : null;   // SH3 Forest spirit: the same cut for the pulse's round, and it does not add to a Napa totem
+      { const napa = opts.label !== "Burial" && dmg > 0 && H.Communion?.totemAura?.(s, tgt, "hitLess", H.dist);   // Napa Totem (ingredient totems T2): its leaves take 2 off every hit on an ally within 2, never below 1
+        const cover = opts.label !== "Burial" && dmg > 0 && tgt.status?.forestCover?.until >= s.round ? tgt.status.forestCover : null;   // SH3 Forest spirit: the same cut for the pulse's round, and it does not add to a Napa totem
         if (napa) { if (dmg > napa.def.hitFloor) { const cut = Math.min(napa.def.hitLess, dmg - napa.def.hitFloor); dmg -= cut; notes.push(`${napa.totem.name}: −${cut} (its leaves layer over ${tgt.name}).`); } }
         else if (cover && dmg > cover.floor) { const cut = Math.min(cover.less, dmg - cover.floor); dmg -= cut; notes.push(`Forest spirit: −${cut} (its cover does not stack with a Napa totem).`); } }
-      { const spiritTotem = dmg > 0 && Object.values(s.actors).find((u) => !u.defeated && u.companion?.guest && u.companion.key === "spirit_totem" && u.side === tgt.side && H.dist(s, u.x, u.y, tgt.x, tgt.y) <= 2);   // Spirit Totem (SH2): allies within 2 take 2 less, never below 1 (Napa's rule, read off the unit; stacks with Napa)
+      { const spiritTotem = opts.label !== "Burial" && dmg > 0 && Object.values(s.actors).find((u) => !u.defeated && u.companion?.guest && u.companion.key === "spirit_totem" && u.side === tgt.side && H.dist(s, u.x, u.y, tgt.x, tgt.y) <= 2);   // Spirit Totem (SH2): allies within 2 take 2 less, never below 1 (Napa's rule, read off the unit; stacks with Napa)
         if (spiritTotem && dmg > 1) { const cut = Math.min(2, dmg - 1); dmg -= cut; notes.push(`${spiritTotem.name}: −${cut} (it stands over ${tgt.name}).`); } }
       let parachute = false;
-      if (dmg > 0 && tgt.form?.learned && bossRules?.formBeforeApply) { const pb = bossRules.formBeforeApply(tgt, dmg); if (pb.release) { dmg = pb.dmg; parachute = true; tgt.parachuteUsed = true; notes.push("Golden Parachute: the form gives out before the founder does."); } }
-      if (dmg > 0 && dmg >= tgt.lf && tgt.passives?.surviveLethalOnce && !tgt.bristleconeUsed) {
+      if (opts.label !== "Burial" && dmg > 0 && tgt.form?.learned && bossRules?.formBeforeApply) { const pb = bossRules.formBeforeApply(tgt, dmg); if (pb.release) { dmg = pb.dmg; parachute = true; tgt.parachuteUsed = true; notes.push("Golden Parachute: the form gives out before the founder does."); } }
+      if (opts.label !== "Burial" && dmg > 0 && dmg >= tgt.lf && tgt.passives?.surviveLethalOnce && !tgt.bristleconeUsed) {
         dmg = Math.max(0, tgt.lf - 1); tgt.bristleconeUsed = true;
         notes.push("Bristlecone ring strips bark to survive this lethal hit once, leaving 1 LF.");
       }
-      if (dmg > 0 && dmg >= tgt.lf && tgt.sagaWard && !tgt.sagaEndingRefused) {   // J6 Refuse the Ending: a warded saga refuses its ending, once
+      if (opts.label !== "Burial" && dmg > 0 && dmg >= tgt.lf && tgt.sagaWard && !tgt.sagaEndingRefused) {   // J6 Refuse the Ending: a warded saga refuses its ending, once
         dmg = Math.max(0, tgt.lf - 1); tgt.sagaEndingRefused = true; tgt.sagaWard = false;
         notes.push(`${tgt.name}'s saga refuses to end: death turned aside at 1 LF.`);
       }
-      { const ll = dmg > 0 && dmg >= tgt.lf && tgt.lf > 0 && H.Communion?.totemAura?.(s, tgt, "longLife", H.dist);   // Noodle Totem, Long Life (T2): after the unit's own survive-at-1 effects above, once per totem
+      { const ll = opts.label !== "Burial" && dmg > 0 && dmg >= tgt.lf && tgt.lf > 0 && H.Communion?.totemAura?.(s, tgt, "longLife", H.dist);   // Noodle Totem, Long Life (T2): after the unit's own survive-at-1 effects above, once per totem
         if (ll) { dmg = Math.max(0, tgt.lf - 1); ll.host.totem = null; notes.push(`Long Life: the ${ll.totem.name} keeps ${tgt.name} standing at 1 LF, then goes back to sleep.`); } }
       let sharedVictims = [];
       const burden = tgt.status.sharedBurden;
-      if (dmg > 0 && burden?.expiresAt > tgt.ownerTurns) {
+      if (opts.label !== "Burial" && dmg > 0 && burden?.expiresAt > tgt.ownerTurns) {
         const members = Object.values(s.actors).filter(u => !u.defeated && u.side === tgt.side && u.status.sharedBurden?.group === burden.group && u.status.sharedBurden.expiresAt > u.ownerTurns);
         if (members.length > 1) {
           const total = dmg, each = Math.floor(total / members.length), extra = total % members.length;
@@ -674,10 +675,11 @@
           notes.push(`Shared Burden distributes ${total} damage across ${members.length} linked allies.`);
         }
       }
-      { const red = summonRules?.Tandem?.damageReduction?.(tgt) || 0; if (red > 0 && dmg > 0) { dmg = Math.max(1, dmg - red); notes.push(`Carapace: -${red} damage.`); } }   // Tandem T4: hardened carapace
-      { const toon = AB()?.spare(s, src, tgt, dmg, abDeps()); if (toon && toon.dmg !== dmg) { dmg = toon.dmg; if (toon.note) notes.push(toon.note); } }   // Animated Body: a lethal ordinary blow flattens, never finishes (the last guard before LF moves)
+      { const red = opts.label === "Burial" ? 0 : (summonRules?.Tandem?.damageReduction?.(tgt) || 0); if (red > 0 && dmg > 0) { dmg = Math.max(1, dmg - red); notes.push(`Carapace: -${red} damage.`); } }   // Tandem T4: hardened carapace
+      { const toon = opts.label === "Burial" ? null : AB()?.spare(s, src, tgt, dmg, abDeps()); if (toon && toon.dmg !== dmg) { dmg = toon.dmg; if (toon.note) notes.push(toon.note); } }   // Animated Body: a lethal ordinary blow flattens, never finishes (the last guard before LF moves)
       const before = tgt.lf;
-      if (tgt.form?.golden && bossRules) {
+      if (opts.label === "Burial") tgt.lf = Math.max(0, tgt.lf - dmg);
+      else if (tgt.form?.golden && bossRules) {
         const formHit = bossRules.damageForm(tgt, dmg); Object.assign(tgt, formHit.player); dmg = formHit.absorbed;
         for (const ev of formHit.events) log(s, ev);
         shedFragment(s, tgt, formHit.absorbed);
@@ -714,7 +716,7 @@
           log(s, { kind: "bleed", actor: tgt.id, text: riteRider > 0 ? `${tgt.name} bleeds from the rite-sealed wound (${rider} LF a turn, 2 turns).` : `${tgt.name} bleeds from the knife wound (${rider} LF a turn, ${turns} turns).` });
         }
       }
-      if (src?.id && src.id !== tgt.id && before > tgt.lf) tgt.lastHit = { by: src.id, round: s.round };   // C6 retaliation: remember who hurt you
+      if (opts.label !== "Burial" && src?.id && src.id !== tgt.id && before > tgt.lf) tgt.lastHit = { by: src.id, round: s.round };   // C6 retaliation: remember who hurt you
       // C7 ego / self-respect (muse sandbox batch 6). Landing an attack lifts the attacker; a whiff costs more than a hit
       // gives. Being hit clean costs the defender; a mitigated hit (guard, adaptation, edges, climate: mult < 1) costs little.
       // Gated on potency so builders and healers do not bleed ego. Read by ai/workflow.js: bold >= 0.7, cowed <= 0.3.
@@ -780,7 +782,7 @@
         : null;
       if (civilianHarm) ((s.cls ||= {}).civilianHarm ||= []).push(civilianHarm);
       if (tgt.lf <= 0 && !tgt.defeated && !gentleSpare(s, src, tgt) && !doNoHarmSpare(s, src, tgt, before) && !H.States?.beforeDefeat(s, tgt, classH()) && !H.transmigrate?.(s, tgt) && !TandemAnswer()?.keepUp(s, tgt) && !(!opts.bleedOut && TandemAnswer()?.offer(s, tgt, src, log))) {   // the Tamer wakes in his vessel   // Bonds: The Retinue Rises   // Martial Artist: zenkai survival (Mala, 2026-10-22)
-        tgt.defeated = true; delete tgt.status.playingDead; tgt.defeatedBy = src && src.id !== tgt.id ? src.id : null; for (const e of (H.Sealing?.onSealerDown?.(s, tgt) || [])) log(s, { kind: "seal", actor: e.foe, text: e.text });   // the killer, for the corpse (ritual burial; revenge later)   // W2.3: a dead sealer's binds drop
+        tgt.defeated = true; delete tgt.status.playingDead; tgt.defeatedBy = opts.label !== "Burial" && src && src.id !== tgt.id ? src.id : null; for (const e of (H.Sealing?.onSealerDown?.(s, tgt) || [])) log(s, { kind: "seal", actor: e.foe, text: e.text });   // the killer, for the corpse (ritual burial; revenge later)   // W2.3: a dead sealer's binds drop
         if (civilianHarm) civilianHarm.killed = true;
         H.pactLeave(s, tgt);   // a pact summon falls: downed, no standing; kill the caller: the call ends
         { const Spirit = (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onDeath?.(s, tgt, src && src.id !== tgt.id ? src.id : null, H); }   // group spirit: a fallen leader shocks now (SPIRIT-ORDER SPEC)
@@ -1034,7 +1036,7 @@
       return { potency, why, stop: false };
     }
     function strikeTarget(s, src, tgt, inst, potency, baseWhy) {
-      if (tgt.defeated || !dreamCanReach(s,src,inst,tgt.x,tgt.y)) return 0;
+      if (tgt.defeated || tgt.status?.buried || !dreamCanReach(s,src,inst,tgt.x,tgt.y)) return 0;
       if (inst?.answeredBy?.includes(tgt.id)) return hit(s, src, tgt, inst, potency, baseWhy);   // answered (window.js castAnswer): straight to hit(), which cancels it; his Rebound/Membrane are not spent
       if (ClassRuntime?.beforeStrike) { const cs = ClassRuntime.beforeStrike(s, src, tgt, inst, potency, classH()); if (cs) { potency = cs.potency; inst = cs.inst; baseWhy = baseWhy.concat(cs.why); } }   // Ranger: mark, ambush, arrow cover
       if(src.status.attention?.target===tgt.id){potency*=1.5;inst={...inst,ignoreCover:true,ignoreParry:true};baseWhy=baseWhy.concat(["Undivided Attention sharpens attacks on its one target ×1.5 and bypasses cover and parries."]);}
@@ -1104,13 +1106,13 @@
     }
     const opponentsOn = (s, src, tiles, includeWild = false) => {
       const set = new Set(tiles.map((t) => key(t[0], t[1])));
-      const actors = Object.values(s.actors).filter((a) => !a.defeated && (a.side !== src.side || ClassRuntime?.magenta?.betrayLegal?.(s, src, a)) && footprint(a).some(([x,y]) => set.has(key(x,y))));   // Magenta (R-20261124-15): unique biggest-threat ally is a legal line mark
+      const actors = Object.values(s.actors).filter((a) => !a.defeated && !a.status?.buried && (a.side !== src.side || ClassRuntime?.magenta?.betrayLegal?.(s, src, a)) && footprint(a).some(([x,y]) => set.has(key(x,y))));   // Magenta (R-20261124-15): unique biggest-threat ally is a legal line mark
       if (includeWild) actors.push(...s.wild.filter((m) => m.form === "unit" && set.has(key(m.x, m.y))).map((m) => ({ ...m, wild: true, side: "wild", maxLF: m.maxLF, status: {} })));
       return actors;
     };
     const unitsOn = (s, tiles, includeWild = false) => {
       const set = new Set(tiles.map((t) => key(t[0], t[1])));
-      const actors = Object.values(s.actors).filter((a) => !a.defeated && footprint(a).some(([x,y]) => set.has(key(x,y))));
+      const actors = Object.values(s.actors).filter((a) => !a.defeated && !a.status?.buried && footprint(a).some(([x,y]) => set.has(key(x,y))));
       if (includeWild) actors.push(...s.wild.filter((m) => m.form === "unit" && set.has(key(m.x, m.y))).map((m) => ({ ...m, wild: true, side: "wild", maxLF: m.maxLF, status: {} })));
       return actors;
     };

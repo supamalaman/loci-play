@@ -39,6 +39,7 @@
   const towerAt = (s, x, y, deps) => !!(deps.orgonite || orgo())?.inField?.(s.arena?.objects, x, y);
   const traitOf = (a, id) => (a.traits || []).some((t) => ((t && t.id) || t) === id) || !!a.tempTraits?.[id];   // the spirit.js reader, for callers with no engine host
   const carries = (a, hasTrait) => !!a && (hasTrait || traitOf)(a, ID);
+  const bodyStyle = (a, hasTrait) => carries(a, hasTrait) ? "cartoon" : null;
   function orgoniteBy(src, hasTrait) {
     if (!src) return null;
     if (typeof src.passives?.dreamMonsterDamageMul === "number" && src.passives.dreamMonsterDamageMul < 1) return "An orgonite charm";   // the charm's passive (items-data.js orgoniteCharm), the only gear that carries it
@@ -90,5 +91,5 @@
     ((s.animatedBodies ||= {}).snapBackUsed ||= {})[origin(a)] = true;
     return { ...r, text: COPY.snap(a.name) };
   }
-  return { ID, RULES, COPY, carries, groundedBy, cushion, spare, bleedFloor, origin, snapBackReady, canRecover, snapBack };
+  return { ID, RULES, COPY, carries, bodyStyle, groundedBy, cushion, spare, bleedFloor, origin, snapBackReady, canRecover, snapBack };
 });

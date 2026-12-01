@@ -9,11 +9,14 @@
 //   createAccount({ name, unlockOrder: "benefit" | "random", seed })
 //   awardBattle(account, result)  → { account, xp, levelsGained, unlocked: [summon ids], lines: [...] }
 //     result = { winner: "player"|"enemy"|"none", mode, enemiesDefeated, monstersDefeated, correctAnswers, round }
-//   unlockedSummons(account)      → ids available in battle
+//   unlockedSummons(account)      → ids available in battle (S5: a new account's familiar loadout applied)
+//   loadoutOf(account) → the loadout's familiar ids, or null for a save with no cap; setLoadout(account, id, on) → { account } | { error }
 //   Levels value (W3.6): 1 perk point per level; spendPerk(account, line) spends one on the capped menu;
 //     stripLevels(account, n, why) takes levels back (unspent points first, then LIFO grants, floor 1);
 //     perkMods(account) → { maxLFAdd, maxAPAdd, maxPFAdd } for battle setup; titlesOf(account) lists earned titles.
 //   serialize(account) / deserialize(json)   (versioned; storage is the host's job: native file via the Swift bridge)
+//   recordTea(account, state) → { account, lines } (Tea T2): banks the refinement gateway legs on a real
+//     victory (tech/ult from state.teaUses, capstone from state.teaSeals); anything else banks nothing.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./record.js"));
   else root.ConceptCombatAccount = factory(root.ConceptCombatCourtRecord);
@@ -34,6 +37,9 @@
     // token model runs only for an account that carries a `familiars` block, and only this flag (or createAccount({ choose: true })) writes one.
     tokenLevels: null,   // set below from unlockLevels plus level 26, so the two schedules cannot drift apart
     familiarTokens: false,
+    // Familiar choice S5 (FAMILIARS.md section 5, R-20261103-22, R-20261129-23): an account made at a first launch from this build on carries
+    // `familiarLoadout`; only it is capped. Every older save has no such key and keeps every familiar it owns in battle.
+    familiarLoadoutCap: 3,
     neonWardenLevel: 200,   // Mala 2026-10-23: purple-neon Warden look (mirrors content.js progression; the engine draws it)
     // Levels value (W3.6): one perk point per level, spent on this capped menu. Contract slots and face-down
     // budget stay out until their systems land (no phantom lines); the tuner sets caps.
@@ -107,13 +113,14 @@
   function createAccount({ name = "Warden", unlockOrder = "benefit", seed = 0, created = null, choose = false } = {}) {
     let order = benefitOrder.map((b) => b.id);
     if (unlockOrder === "random") order = [...order.filter((id) => !benefitOrder.find((b) => b.id === id)?.starter).sort((a, b) => hash(`${seed}:${a}`) - hash(`${seed}:${b}`)), ...order.filter((id) => benefitOrder.find((b) => b.id === id)?.starter)];   // a starter has no level slot: it stays last, outside the shuffle (Raven K2)
-const account = { version: VERSION, name, created, record: CourtRecord.normalize(), xp: 0, level: 1, unlockOrder, order, unlocked: [], tandems: {}, battles: 0, wins: 0, history: [], foughtBeside: [], forms: [], perks: {}, perkPoints: 0, perkStack: [], titles: [], perkLog: [], discoveries: 0, beadSwallows: {}, stakeEscrow: null, beastSummons: [], ownedNodes: [], affinityChits: 0, namedMerges: {}, mergeLedger: [], tutorCycle: { cycle: -1, drills: 0, paid: 0 }, fame: 0, fameXp: 0, fameBy: {}, fameSeen: {}, fameIntro: false, buskCycle: { cycle: -1, busked: 0 }, marks: [], nodeStyles: {}, rewriteLog: [], schoolKeys: [], deaths: [], graduations: [], teachRights: [], declines: {}, gaps: [], rematch: {}, stillSeals: 0, sealed: null, stars: [], heirloom: null, gatelessCount: 0, doses: [], burn: 0, dopedBouts: [], headlineOwned: false, inspiration: 0, sagas: { active: null, past: [] } , tolls: [], debts: [], parts: { common: 0, uncommon: 0, rare: 0 }, orgonite: 0, vessels: { shard: 0, bead: 0, orb: 0 }, pens: [], market: null, deeds: {}, deedMemory: {}, contracts: { pacts: {}, active: null, blacklist: {}, standing: {}, log: [] } , seenSystems: {}, fruitStudyNotes: { plant: {}, structure: {} }, bonds: {} };   // W6.1: Workshop wallet + tree   // Observe teaches O3: first-look system notes, one per kind   // Perfect Recall S6c: Locusfruit study notes by type   // vessel economy: kiln/stall ledgers (market normalizes on read)
+const account = { version: VERSION, name, created, record: CourtRecord.normalize(), xp: 0, level: 1, unlockOrder, order, unlocked: [], tandems: {}, battles: 0, wins: 0, history: [], foughtBeside: [], forms: [], perks: {}, perkPoints: 0, perkStack: [], titles: [], perkLog: [], discoveries: 0, beadSwallows: {}, stakeEscrow: null, beastSummons: [], ownedNodes: [], affinityChits: 0, namedMerges: {}, mergeLedger: [], tutorCycle: { cycle: -1, drills: 0, paid: 0 }, fame: 0, fameXp: 0, fameBy: {}, fameSeen: {}, fameIntro: false, buskCycle: { cycle: -1, busked: 0 }, marks: [], nodeStyles: {}, rewriteLog: [], schoolKeys: [], deaths: [], graduations: [], teachRights: [], declines: {}, gaps: [], rematch: {}, stillSeals: 0, sealed: null, stars: [], heirloom: null, gatelessCount: 0, doses: [], burn: 0, dopedBouts: [], headlineOwned: false, inspiration: 0, sagas: { active: null, past: [] } , tolls: [], debts: [], parts: { common: 0, uncommon: 0, rare: 0 }, orgonite: 0, vessels: { shard: 0, bead: 0, orb: 0 }, pens: [], market: null, deeds: {}, deedMemory: {}, contracts: { pacts: {}, active: null, blacklist: {}, standing: {}, log: [] } , seenSystems: {}, fruitStudyNotes: { plant: {}, structure: {} }, bonds: {}, refinements: { hospitality: { tech: 0, ult: 0, capstone: false, unlocked: false } } };   // W6.1: Workshop wallet + tree   // Observe teaches O3: first-look system notes, one per kind   // Perfect Recall S6c: Locusfruit study notes by type   // vessel economy: kiln/stall ledgers (market normalizes on read)
     account.stakesLedger = []; account.stakeCooldowns = {}; account.justWon = {};   // W1.5: ante ledger + cooldowns, beside the account core
     account.sageDream = { battles: 0, pvWins: 0 };   // W5.3: the Sage's dream ladder persists across demonstrations
     account.cases = Casebook() ? Casebook().normalize() : { open: {}, closed: [], convicted: {} };   // Investigate I5a: open cases against enemy classes (account/casebook.js)
     account.dive = DiveRules() ? DiveRules().normalize() : { read: {}, taken: {}, dives: 0, band: 1, opened: [1] };   // Sunken ruins R1: the Pond dive's record (dive/dive.js)
     account.exiles = {}; account.crewRep = {};   // Exile T0a: housed exiles by id, and the per-subfaction standing (empty until T1 moves it)
     if (choose || rules.familiarTokens) account.familiars = { tokens: tokensEarnedAt(1), picks: [], lastPick: null, done: false };   // a new account chooses its first familiar (S2 draws the scene)
+    if (choose) account.familiarLoadout = { ids: null };   // S5: a new account is the only capped one (ids null = not chosen yet: the first 3 owned)
     return { ...account, unlocked: unlocksUpTo(account, 1) };
   }
 
@@ -307,6 +314,11 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     if (!f.done && gate > 1) return { error: "Your first familiar is one of the level 1 offer." };
     const familiars = { tokens: f.tokens - 1, picks: [...f.picks, id], lastPick: { id, battles: account.battles }, done: true };
     const next = { ...account, familiars };
+    const lo = account.familiarLoadout;   // S5: a chosen loadout with room takes the new familiar, so a new player can call what they bought
+    if (lo && Array.isArray(lo.ids) && loadoutCapped(id)) {   // R-20261130-01: an emptied loadout that falls back to the first familiar keeps it; the new one joins it
+      const base = lo.ids.length ? lo.ids : loadoutOf(account);
+      if (base.length < rules.familiarLoadoutCap) next.familiarLoadout = { ...lo, ids: [...base, id] };
+    }
     next.unlocked = unlocksUpTo(next, next.level || 1);
     return { account: next };
   }
@@ -318,6 +330,8 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     if (account.battles !== last.battles) return { error: "A battle has been fought since that pick." };
     const picks = f.picks.filter((id) => id !== last.id);
     const next = { ...account, familiars: { tokens: f.tokens + 1, picks, lastPick: null, done: picks.length > 0 } };
+    const lo = account.familiarLoadout;   // S5: the returned familiar leaves the loadout too
+    if (lo && Array.isArray(lo.ids)) next.familiarLoadout = { ...lo, ids: lo.ids.filter((id) => id !== last.id) };
     next.unlocked = unlocksUpTo(next, next.level || 1);
     return { account: next };
   }
@@ -389,6 +403,48 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     return { account: { ...account, emissary: memory }, lines: ["The Emissary will remember this."] };
   }
 
+  // ── Tea refinement gateway (muse-tea-refinement-spec T2, TEA-REFINEMENT.md section 3) ──
+  // Save-wide legs on account.refinements.hospitality: { tech, ult, capstone, unlocked }. Only a real
+  // victory screen writes it (ui.js calls recordTea inside !testBattle(), beside recordEmissary); tests,
+  // sims, practice and playgrounds never do. Legs 1-2 (resolved-technique/ult counters) arrive on the
+  // battle as state.teaUses, written by Chef slice 2's hooks (T0); until T0 lands that field stays absent
+  // and banks zero. The capstone reads state.teaSeals, recorded by riteComplete below (actions-rites.js).
+  const TEA_TECH_GOAL = 100, TEA_ULT_GOAL = 25;
+  function normalizeRefinements(r) {
+    const h = r && typeof r === "object" && !Array.isArray(r) ? r.hospitality : null;
+    const g = h && typeof h === "object" && !Array.isArray(h) ? h : {};
+    return { hospitality: { tech: Math.max(0, Math.floor(g.tech) || 0), ult: Math.max(0, Math.floor(g.ult) || 0),
+      capstone: g.capstone === true, unlocked: g.unlocked === true } };
+  }
+  function teaSealsIn(state) {
+    if (!state || state.outcome?.winner !== "player") return [];
+    return Array.isArray(state.teaSeals) ? state.teaSeals.filter((s) => s && typeof s.sealer === "string") : [];
+  }
+  function recordTea(account, state, opts = {}) {
+    const base = normalizeRefinements(account.refinements).hospitality;
+    const next = { ...(account || {}), refinements: { hospitality: { ...base } } };
+    if (!state || state.outcome?.winner !== "player" || opts.practice) return { account: next, lines: [] };
+    const uses = state.teaUses && typeof state.teaUses === "object" ? state.teaUses : {};
+    const tech = base.tech + Math.max(0, Math.floor(uses.tech) || 0);
+    const ult = base.ult + Math.max(0, Math.floor(uses.ult) || 0);
+    const seals = teaSealsIn(state);
+    const bySealer = {};
+    for (const s of seals) {
+      if (s.side !== "player" || !(s.steps >= 3)) continue;   // capstone: the player's own full (3-step) rites only
+      (bySealer[s.sealer] = bySealer[s.sealer] || []).push(s);
+    }
+    const capstone = base.capstone || Object.values(bySealer).some((ss) => ss.some((s, i) => i > 0 && s.teaLast === true));
+    const unlocked = base.unlocked || (tech >= TEA_TECH_GOAL && ult >= TEA_ULT_GOAL && capstone);
+    const battles = next.battles || 0, lines = [];
+    const legLine = (kind, n, unit) => `Hospitality refinement: ${kind} leg complete — ${n} ${unit} over ${battles} battles.`;
+    if (base.tech < TEA_TECH_GOAL && tech >= TEA_TECH_GOAL) lines.push(legLine("technique", tech, "uses"));
+    if (base.ult < TEA_ULT_GOAL && ult >= TEA_ULT_GOAL) lines.push(legLine("ult", ult, "uses"));
+    if (!base.capstone && capstone) lines.push(legLine("capstone", seals.filter((s) => s.side === "player" && s.steps >= 3).length, "seals"));
+    if (!base.unlocked && unlocked) lines.push("Hospitality refinement unlocked: Tea. Any holder may take the Tea lens.");
+    next.refinements = { hospitality: { tech, ult, capstone, unlocked } };
+    return { account: next, lines };
+  }
+
   // ── Victory ledger (Mala, 2026-10-12; docs/victory-ledger.md) ──
   // Which classes this account has beaten, kept for the Warden's Contains Multitudes. It starts empty: nothing is
   // backfilled from old battles. Only a real victory screen writes to it (ui.js decides what is real and passes the
@@ -446,7 +502,34 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     return [...chips, ...extra];
   };
 
-  function unlockedSummons(account) { return account.unlocked.slice(); }
+  // ── Familiar loadout (S5; FAMILIARS.md section 5 and test 9; R-20261103-22) ──
+  // The cap counts only the twelve token familiars (familiarGates). The Raven (always with the player, O3), dreams, passed
+  // tandems and captured familiars (T6) pass through uncapped. `ids` null = never chosen: the first 3 owned, in palace order.
+  // An emptied loadout brings the first owned familiar (test 9). A save without `familiarLoadout` is not capped at all.
+  const loadoutCapped = (id) => Object.prototype.hasOwnProperty.call(familiarGates, id);
+  function loadoutOf(account) {
+    const lo = account && account.familiarLoadout;
+    if (!lo || typeof lo !== "object") return null;
+    const owned = (account.unlocked || []).filter(loadoutCapped);
+    const chosen = Array.isArray(lo.ids) ? owned.filter((id) => lo.ids.includes(id)).slice(0, rules.familiarLoadoutCap) : owned.slice(0, rules.familiarLoadoutCap);
+    return chosen.length || !owned.length ? chosen : owned.slice(0, 1);
+  }
+  function unlockedSummons(account) {
+    const list = (account.unlocked || []).slice(), loadout = loadoutOf(account);
+    return loadout ? list.filter((id) => !loadoutCapped(id) || loadout.includes(id)) : list;
+  }
+  // Put a familiar in or out of the loadout. Refuses a save that is not capped, a familiar not owned or not counted, and a fourth.
+  function setLoadout(account, id, on) {
+    if (!account || !account.familiarLoadout) return { error: "This save brings every familiar it has met." };
+    if (!loadoutCapped(id) || !(account.unlocked || []).includes(id)) return { error: "Only a familiar you have met can join your loadout." };
+    const now = loadoutOf(account), has = now.includes(id), lo = account.familiarLoadout;
+    const kept = Array.isArray(lo.ids) ? lo.ids.filter((x) => (account.unlocked || []).includes(x) && loadoutCapped(x)) : now;
+    const explicit = kept.length ? kept : now;   // R-20261130-01: from an emptied loadout the fallback familiar stays in, never silently dropped
+    if (on && has) return { account };
+    if (on && explicit.length >= rules.familiarLoadoutCap) return { error: `Your loadout holds ${rules.familiarLoadoutCap}. Take one out first.` };
+    const ids = on ? [...explicit, id] : explicit.filter((x) => x !== id);
+    return { account: { ...account, familiarLoadout: { ...lo, ids } } };
+  }
   // ── Permanent form unlocks (Visitors P2, docs/visitors-p2.md) ──
   // Escaping the ship unlocks the Symbiote; every later battle carries one break. Earned, so it
   // persists from the file (orbs precedent); tolerant of older files that predate the field.
@@ -523,9 +606,9 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const legacy = { order, perks: a.perks || {}, seatPick: a.seatPick, tandems };
     const familiars = a.familiars && typeof a.familiars === "object" ? cleanFamiliars(a.familiars)
       : rules.familiarTokens ? migrateFamiliars(legacy, levelFor(a.xp)) : null;
-    const d = { ...a, order, tandems, level: levelFor(a.xp), unlocked: unlocksUpTo({ ...legacy, ...(familiars ? { familiars } : {}) }, levelFor(a.xp)), ...(familiars ? { familiars } : {}), foughtBeside: Array.isArray(a.foughtBeside) ? a.foughtBeside : [], forms: formsOf(a),
+    const d = { ...a, ...(a.familiarLoadout && typeof a.familiarLoadout === "object" ? { familiarLoadout: { ids: Array.isArray(a.familiarLoadout.ids) ? [...new Set(a.familiarLoadout.ids.filter(loadoutCapped))] : null } } : {}), order, tandems, level: levelFor(a.xp), unlocked: unlocksUpTo({ ...legacy, ...(familiars ? { familiars } : {}) }, levelFor(a.xp)), ...(familiars ? { familiars } : {}), foughtBeside: Array.isArray(a.foughtBeside) ? a.foughtBeside : [], forms: formsOf(a),
       record: CourtRecord.normalize(a.record), perks: a.perks || {}, perkPoints: a.perkPoints || 0, perkStack: Array.isArray(a.perkStack) ? a.perkStack : [], titles: Array.isArray(a.titles) ? a.titles : [], perkLog: Array.isArray(a.perkLog) ? a.perkLog : [],
-stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldowns: a.stakeCooldowns || {}, justWon: a.justWon || {}, discoveries: a.discoveries || 0, beadSwallows: a.beadSwallows && typeof a.beadSwallows === "object" ? a.beadSwallows : {}, stakeEscrow: a.stakeEscrow && Array.isArray(a.stakeEscrow.vessels) ? a.stakeEscrow : null, beastSummons: Array.isArray(a.beastSummons) ? a.beastSummons : [], ownedNodes: Array.isArray(a.ownedNodes) ? a.ownedNodes : [], affinityChits: a.affinityChits || 0, namedMerges: a.namedMerges || {}, mergeLedger: Array.isArray(a.mergeLedger) ? a.mergeLedger : [], tutorCycle: a.tutorCycle || { cycle: -1, drills: 0, paid: 0 }, ...fameKeys(a), buskCycle: a.buskCycle || { cycle: -1, busked: 0 }, marks: Array.isArray(a.marks) ? a.marks : [], nodeStyles: a.nodeStyles || {}, rewriteLog: Array.isArray(a.rewriteLog) ? a.rewriteLog : [], schoolKeys: Array.isArray(a.schoolKeys) ? a.schoolKeys : [], deaths: Array.isArray(a.deaths) ? a.deaths : [], graduations: Array.isArray(a.graduations) ? a.graduations : [], teachRights: Array.isArray(a.teachRights) ? a.teachRights : [], declines: a.declines || {}, gaps: Array.isArray(a.gaps) ? a.gaps : [], rematch: a.rematch || {}, stillSeals: a.stillSeals || 0, sealed: a.sealed || null, stars: Array.isArray(a.stars) ? a.stars : [], heirloom: a.heirloom ?? null, gatelessCount: a.gatelessCount || 0, doses: Array.isArray(a.doses) ? a.doses : [], burn: a.burn || 0, dopedBouts: Array.isArray(a.dopedBouts) ? a.dopedBouts : [], headlineOwned: !!a.headlineOwned, inspiration: a.inspiration || 0, sagas: a.sagas && Array.isArray(a.sagas.past) ? a.sagas : { active: null, past: [] }, tolls: Array.isArray(a.tolls) ? a.tolls : [], debts: Array.isArray(a.debts) ? a.debts : [], parts: { common: 0, uncommon: 0, rare: 0, ...(a.parts || {}) }, orgonite: Math.max(0, Math.floor(a.orgonite) || 0), vessels: a.vessels && typeof a.vessels === "object" ? { shard: 0, bead: 0, orb: 0, ...a.vessels } : { shard: 2, bead: 2, orb: 1 }, pens: Array.isArray(a.pens) ? a.pens : [], market: a.market && typeof a.market === "object" ? a.market : null, deeds: a.deeds && typeof a.deeds === "object" ? a.deeds : {}, deedMemory: a.deedMemory && typeof a.deedMemory === "object" ? a.deedMemory : {}, contracts: a.contracts && typeof a.contracts === "object" ? { pacts: a.contracts.pacts || {}, active: a.contracts.active || null, blacklist: a.contracts.blacklist || {}, standing: a.contracts.standing || {}, log: Array.isArray(a.contracts.log) ? a.contracts.log : [] } : { pacts: {}, active: null, blacklist: {}, standing: {}, log: [] }, seenSystems: a.seenSystems && typeof a.seenSystems === "object" && !Array.isArray(a.seenSystems) ? a.seenSystems : {}, fruitStudyNotes: (() => { const n = a.fruitStudyNotes; if (!n || typeof n !== "object" || Array.isArray(n)) return { plant: {}, structure: {} }; const side = (k) => { const s = n[k]; if (!s || typeof s !== "object" || Array.isArray(s)) return {}; return Object.fromEntries(Object.entries(s).filter(([, c]) => typeof c === "string" && c)); }; return { plant: side("plant"), structure: side("structure") }; })() };   // W6.1: old saves start the journey empty   // O3: old saves normalize to {}   // Perfect Recall S6c: old saves normalize to empty plant/structure maps
+stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldowns: a.stakeCooldowns || {}, justWon: a.justWon || {}, discoveries: a.discoveries || 0, beadSwallows: a.beadSwallows && typeof a.beadSwallows === "object" ? a.beadSwallows : {}, stakeEscrow: a.stakeEscrow && Array.isArray(a.stakeEscrow.vessels) ? a.stakeEscrow : null, beastSummons: Array.isArray(a.beastSummons) ? a.beastSummons : [], ownedNodes: Array.isArray(a.ownedNodes) ? a.ownedNodes : [], affinityChits: a.affinityChits || 0, namedMerges: a.namedMerges || {}, mergeLedger: Array.isArray(a.mergeLedger) ? a.mergeLedger : [], tutorCycle: a.tutorCycle || { cycle: -1, drills: 0, paid: 0 }, ...fameKeys(a), buskCycle: a.buskCycle || { cycle: -1, busked: 0 }, marks: Array.isArray(a.marks) ? a.marks : [], nodeStyles: a.nodeStyles || {}, rewriteLog: Array.isArray(a.rewriteLog) ? a.rewriteLog : [], schoolKeys: Array.isArray(a.schoolKeys) ? a.schoolKeys : [], deaths: Array.isArray(a.deaths) ? a.deaths : [], graduations: Array.isArray(a.graduations) ? a.graduations : [], teachRights: Array.isArray(a.teachRights) ? a.teachRights : [], declines: a.declines || {}, gaps: Array.isArray(a.gaps) ? a.gaps : [], rematch: a.rematch || {}, stillSeals: a.stillSeals || 0, sealed: a.sealed || null, stars: Array.isArray(a.stars) ? a.stars : [], heirloom: a.heirloom ?? null, gatelessCount: a.gatelessCount || 0, doses: Array.isArray(a.doses) ? a.doses : [], burn: a.burn || 0, dopedBouts: Array.isArray(a.dopedBouts) ? a.dopedBouts : [], headlineOwned: !!a.headlineOwned, inspiration: a.inspiration || 0, sagas: a.sagas && Array.isArray(a.sagas.past) ? a.sagas : { active: null, past: [] }, tolls: Array.isArray(a.tolls) ? a.tolls : [], debts: Array.isArray(a.debts) ? a.debts : [], parts: { common: 0, uncommon: 0, rare: 0, ...(a.parts || {}) }, orgonite: Math.max(0, Math.floor(a.orgonite) || 0), vessels: a.vessels && typeof a.vessels === "object" ? { shard: 0, bead: 0, orb: 0, ...a.vessels } : { shard: 2, bead: 2, orb: 1 }, pens: Array.isArray(a.pens) ? a.pens : [], market: a.market && typeof a.market === "object" ? a.market : null, deeds: a.deeds && typeof a.deeds === "object" ? a.deeds : {}, deedMemory: a.deedMemory && typeof a.deedMemory === "object" ? a.deedMemory : {}, contracts: a.contracts && typeof a.contracts === "object" ? { pacts: a.contracts.pacts || {}, active: a.contracts.active || null, blacklist: a.contracts.blacklist || {}, standing: a.contracts.standing || {}, log: Array.isArray(a.contracts.log) ? a.contracts.log : [] } : { pacts: {}, active: null, blacklist: {}, standing: {}, log: [] }, seenSystems: a.seenSystems && typeof a.seenSystems === "object" && !Array.isArray(a.seenSystems) ? a.seenSystems : {}, fruitStudyNotes: (() => { const n = a.fruitStudyNotes; if (!n || typeof n !== "object" || Array.isArray(n)) return { plant: {}, structure: {} }; const side = (k) => { const s = n[k]; if (!s || typeof s !== "object" || Array.isArray(s)) return {}; return Object.fromEntries(Object.entries(s).filter(([, c]) => typeof c === "string" && c)); }; return { plant: side("plant"), structure: side("structure") }; })(), refinements: normalizeRefinements(a.refinements) };   // W6.1: old saves start the journey empty   // O3: old saves normalize to {}   // Perfect Recall S6c: old saves normalize to empty plant/structure maps
     // vessel economy ruling 1: a save with no vessels key predates the economy and gets one 2/2/1 deposit, once.
     // Paladin re-spec (2026-10-31, PALADIN.md): a saved victory over the Paladin carries the old pair; its kit now lives on Solfeggio + Strategic Commitment,
     // so the Warden's echo of it would lose every new card. Re-slot the saved pair; nothing else in the entry changes.
@@ -551,5 +634,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { migratePaladinPair, friendsOf, friendsMadeIn, addFriends, learnedFormsOf, learnForms, formsTaughtIn, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, awardLearning, battleXp, unlockedSummons, nextUnlock, unlocksUpTo, familiarGates, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate };
+  return { migratePaladinPair, friendsOf, friendsMadeIn, addFriends, learnedFormsOf, learnForms, formsTaughtIn, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, recordTea, teaSealsIn };
 });

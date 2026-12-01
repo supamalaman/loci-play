@@ -15,7 +15,7 @@
     // NOTE: no `const { Injury } = H` here. The injury part installs after the actions part
     // (ENGINE_PARTS order in queries.js), so an install-time destructure would freeze undefined;
     // read H.Injury at call time like actions.js does.
-    const { Cooking, hermitCharge } = K;
+    const { Cooking, Orders, hermitCharge } = K;
     const family = {
       takeFromCart(s, a, act) {   // an ally beside the Maid takes an item out of her cart (Mala, 2026-10-14; classes/class-runtime.js cartOf)
         const maid = s.actors[act.from], cart = ClassRuntime?.cartOf?.(s, maid);
@@ -34,6 +34,7 @@
         if (i < 0) return "You are not carrying that item.";
         const name = accountItems?.consumables?.[item]?.name || wildRules?.data?.items?.[item]?.name || pickupRules?.sources?.[item]?.name || item;
         a.inventory = [...(a.inventory || [])]; a.inventory.splice(i, 1);
+        Orders?.()?.settle(s, a);   // Crossings K1: a dropped served dish is no longer the one they were served
         log(s, { kind: "dropItem", actor: a.id, item, text: `${a.name} drops ${name} and leaves it behind.` });
       },
       // Cook in battle (Mala, 2026-10-25; account/cooking.js): anyone makes the field recipes, cooks make every recipe. The
@@ -80,7 +81,7 @@
           if (!Object.keys(effect).some((k) => USABLE.has(k))) return `${accountItem.name} cannot be used in a fight.`;   // flower-jars S2: unwired keys refuse instead of consuming silently
           const range = effect.placeBarrier || effect.blockSightTiles || effect.observe ? 4 : 0;
           if (!inside(s, at[0], at[1]) || dist(s, a.x, a.y, at[0], at[1]) > range) return `Choose a tile within ${range} spaces.`;
-          const hurtBeside = effect.healAdjacentAllies ? Object.values(s.actors).filter((u) => u.id !== a.id && u.side === a.side && !u.defeated && !u.notArrived && u.lf < u.maxLF && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= 1) : [];
+          const hurtBeside = effect.healAdjacentAllies ? Object.values(s.actors).filter((u) => u.id !== a.id && u.side === a.side && !u.defeated && !u.notArrived && !u.status?.buried && u.lf < u.maxLF && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= 1) : [];
           const lfFull = effect.heal && a.lf >= a.maxLF, pfFull = effect.phiForce && a.pf >= a.maxPF;
           if (lfFull && !hurtBeside.length && (!effect.phiForce || pfFull)) return "Life Force is already full.";
           if (pfFull && !effect.heal) return "ΦF is already full.";
@@ -99,6 +100,7 @@
           if (effect.blockSightTiles) { const b = effect.blockSightTiles, tiles = []; for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) if (dist(s, at[0], at[1], x, y) <= b.radius) { tiles.push([x,y]); s.barriers.push({ id: "b" + (++s.seq), owner: a.id, x, y, protection: 0, duration: b.duration, expiresAt: a.ownerTurns + b.duration, concept: "smoke", blocksSight: true }); } log(s, { kind: "item", actor: a.id, tiles, text: `${accountItem.name} releases sight-blocking smoke around (${at[0]},${at[1]}).` }); }
           if (effect.autoCorrectQuestion) { s.summonQuestionBoost += effect.autoCorrectQuestion; log(s, { kind: "item", actor: a.id, text: `${accountItem.name} guarantees your next summon question.` }); }
           hermitCharge(s, a, "eat");   // Eat Good: a consumed consumable
+          Orders?.()?.onEat(s, a, item);   // Crossings K1: eating a dish an ally served is a deed (onEat skips previews)
           return;
         }
         if (!wildRules || !pickupRules) return "Items are unavailable.";

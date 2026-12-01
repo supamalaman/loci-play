@@ -13,12 +13,22 @@
     const { Bonds, MED, Vows, classH, endTurn, hasTrait, log, spendTempo } = H;
     const { handlers, hermitCharge, stallPreview } = K;
     const family = {
+      digOut(s, a, act) {
+        const buried = s.actors[act.target || a.id];
+        if (!buried?.status?.buried || buried.defeated) return "Choose someone buried under earth.";
+        if (a.status?.buried && buried.id !== a.id) return "Dig yourself out before helping another unit.";
+        if (buried.id === a.id) { a.digOutAtEnd = true; a.tempo = 0; log(s, { kind: "digOut", actor: a.id, text: `${a.name} spends the turn digging free.` }); endTurn(s); return; }
+        if (buried.side !== a.side || H.dist(s, a.x, a.y, buried.x, buried.y) > 1) return "Choose a buried ally beside you.";
+        const error = spendTempo(s, a, 4, "Dig Out"); if (error) return error;
+        H.freeGradeBurial(s, buried); log(s, { kind: "digOut", actor: a.id, target: buried.id, text: `${a.name} digs ${buried.name} free.` });
+      },
       // Mala, 2026-10-11: ending a turn banks what is left, exactly as Stall does. Throwing the points away was never
       // the better choice, so it is no longer a choice.
       // `discard: true` ends without banking; nothing in play sends it (tests and scripted scenes that need a clean budget).
       end(s, a, act) {
         if (H.Instinct.lying(a)) return H.Instinct.restTurn(s, a);   // a lying unit ends its turn without banking
         if (a.tempo > 0 && !act?.discard) return handlers.stall(s, a);
+        if (s.gradingChanged?.length) s.gradeClosingTempo = a.tempo;
         a.tempo = 0;
         log(s, { kind: "tempo", actor: a.id, text: `${a.name} ends the turn.` });
         endTurn(s);
@@ -32,6 +42,7 @@
           if (heal > 0) { a.lf += heal; log(s, { kind: "effect", actor: a.id, amount: heal, text: `${a.name} stalls with a master's ease: +${heal} LF (${a.lf}/${a.maxLF}).`, why: [`Mastery: Stall also restores ${M.stallHeal} Life Force.`] }); } }
         // True Super Speed SS4: beat 2 is not an owner turn, so beat 1's bank has not been spent yet: ending beat 2 with points left adds to it (to the bank cap) instead of replacing it.
         const prior = a.beatNo === 1 ? (a.bankedTempo || 0) : 0, total = Math.min(s.rules.maxBankedActionPoints ?? 100, prior + banked), lost = prior + banked - total;
+        if (s.gradingChanged?.length) s.gradeClosingTempo = banked;
         a.bankedTempo = total; a._heldAtEnd = total; a.lastStallRound = s.round;   // W5.3: heat reads what the gambler held
         log(s, { kind: "stall", actor: a.id, text: `${a.name} stalls, banking ${banked} action points for a later turn${prior ? `, on top of the ${prior} the first beat banked` : ""}${nap.overflow + lost ? ` (the ${nap.overflow + lost} point overflow is lost)` : ""}.`, why: [`Bank cap: ${s.rules.maxBankedActionPoints} points; unused tempo is carried only by choosing Stall.`] });
         a.tempo = 0; endTurn(s);
@@ -127,6 +138,10 @@
         const ref = refRows(s, a, extra, "recover");
         if (ref.length) return ref.map((act) => judge(s, act, extra, label, cost, help));
         return [judge(s, { type: "recover", actor: a.id }, extra, label, cost, help)];
+      } },
+      digOut: { type: "digOut", drawer: "act", options(s, a, extra = {}) {
+        const targets = Object.values(s.actors).filter(u => u.status?.buried && !u.defeated && (u.id === a.id || (u.side === a.side && H.dist(s,a.x,a.y,u.x,u.y) <= 1)));
+        return targets.map(u => judge(s, { type: "digOut", actor: a.id, target: u.id }, extra, `Dig Out · ${u.name}`, u.id === a.id ? a.tempo : 4, u.id === a.id ? "Spend the turn digging yourself out." : "Free an adjacent buried ally for 4 AP."));
       } },
     };
     H.actionCards ||= {};

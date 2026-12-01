@@ -132,9 +132,11 @@
       // The curse. sinksLikeAStone (insight-data.js) already sinks a Super ×2.5: the larger multiplier wins, never both.
       hero.passives = { ...(hero.passives || {}), cantSwim: true, drowningDamageMul: Math.max(hero.passives?.drowningDamageMul || 1, RULES.drowningMul) };
     }
-    // Perfect Recall (S6c): the Locusfruit's passive under the feat model. +1 familiarity on Observe; study notes persist on the account.
+    // Perfect Recall (S6c): the Locusfruit's passive under the feat model. One more step of familiarity on Observe; study notes persist on the account.
+    // A plant or a structure counts familiarity in whole steps (step 1). A place's familiarity is a share capped at familiarityShare, so
+    // its step is one hidden card's share and it never passes the cap (R-20261130-17, loop 1a222d7d9d7: +1 saturated it in one look).
     const perfectRecall = (a) => fruitOf(a)?.id === "locus" && !!a.fruit?.respec;
-    const recallFamiliarity = (a, familiarity) => (perfectRecall(a) ? familiarity + 1 : familiarity);
+    const recallFamiliarity = (a, familiarity, step = 1, cap = Infinity) => (perfectRecall(a) ? Math.min(cap, familiarity + step) : familiarity);
     // Notes are kept by question id (Fathom AD batch 8): a note shows only when this battle asks the same question of that
     // object (Communion/Tsukumogami questionFor: battle seed and object), so "the study note is the question asked" holds.
     const studyNoteOf = (s, kind, questionId) => (questionId && s.fruitStudyNotes?.[kind]?.[questionId]) || null;

@@ -236,19 +236,30 @@
     }
     function startTurn(s) {
       const a = s.actors[currentId(s)];
+      if (s.themedBattle === "undercut" && !s.undercutTaught && !s.preview) { s.undercutTaught = true; log(s, { kind: "lesson", actor: "player", text: "Undercut: cut a trench at (4,5) across the approach. When a foe stands in it, fill beside them: the ground falls at turn end. Dodge clear, or use Dig Out to free a buried ally." }); }
       if (isBeat(s)) return beatTurn(s, a);   // True Super Speed SS4: beat 2 is not an owner turn (no upkeep, ownerTurns holds)
+      const buriedAtStart = !!a?.status?.buried;
+      if (buriedAtStart) { a.ownerTurns += 1;
+        if (a.ownerTurns >= a.status.buried.freeAt) H.freeGradeBurial(s, a, true);
+        else if (!s.preview) { const amount = s.rules.grading.burial.damage[a.status.buried.material] || 4;
+          H.hit(s, { id: "collapse", name: "Falling earth", side: "wild" }, a, null, amount, ["Buried under earth."], { label: "Burial", damageType: "nigredo" });
+          log(s, { kind: "buriedTick", actor: a.id, target: a.id, amount, tiles: [[a.x,a.y]], text: `${a.name} is hurt by the earth above.` });
+          if (a.defeated || s.outcome) { H.corpseSweep?.(s); if (!s.outcome) endTurn(s); return; }
+        }
+      }
       if (a?.concedeStall && !s.preview) { a.concedeStall = false; log(s, { kind: "parley", actor: a.id, text: `${a.name} sits out the turn (conceded in a battle of minds).` }); a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); return; }   // Mind duel: a forced stall skips the whole turn
       if (a?.flattened && !a.defeated && !s.preview) { a.flattened = false; a.popped = true; log(s, { kind: "flattened", actor: a.id, text: `${a.name} peels itself off the ground and sits out the turn (flattened).`, why: ["Animated Body: a lethal ordinary blow flattens a cartoon instead of finishing it. Only orgonite or a dream lands in full."] }); a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); return; }   // Animated Body AB1a (R-20261122-44)
       if (a?.popped && !s.preview) a.popped = false;   // Animated Body: this turn is its own; it can be flattened again from now on
       if (a && s.rules.soul && a.maxSoul == null) { a.maxSoul = s.rules.soul.max; if (a.soul == null) a.soul = a.maxSoul; }
-      if (a?.husk) { a.tempo = 0; if (!s.preview) { log(s, { kind: "ritual", actor: a.id, text: `${a.name} is an empty husk and cannot act.` }); ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }
+      if (a?.husk && !a.status?.buried) { a.tempo = 0; if (!s.preview) { log(s, { kind: "ritual", actor: a.id, text: `${a.name} is an empty husk and cannot act.` }); ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }
       if (a && !a.defeated && !s.preview && !s.film) {
         if (H.Parley?.winOver?.(s, a, H)) { a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); checkOutcome(s); if (!s.outcome) endTurn(s); return; }   // Chef W4 (CHEF.md 3g(b)): reasonable meal-warmed AI enemy stands down
         H.Parley?.fondHint?.(s, a, H);   // Chef W4 (CHEF.md 3g(c)): hint only for player-controlled units
       }
       // Repeated-channel adaptation measures one attacker's action turn at a time.
       s.turnDamageCounts = {};
-      a.ownerTurns += 1;
+      if (!buriedAtStart) a.ownerTurns += 1;
+      if (a?.husk) { a.tempo = 0; if (!s.preview) endTurn(s); return; }
       H.summonRules?.Tandem?.turnStart(s, a, dist, log);   // Tandem T1: a tandem that starts its turn outside its leash strains for this turn
       H.mysteryTurnStart?.(s, a);   // Mystery (Muse W2.5): on-turn-start set plans fire
       if (a.companion?.card && !a.defeated) { H.Cards.familiarTurn(s, a); a.tempo = 0; if (!s.preview) endTurn(s); return; }   // Battle Cards C3: a card familiar strikes or wards by its card, then its turn ends (no AI, no AP)
@@ -628,6 +639,9 @@
     }
     function endTurn(s) {
       const a = s.actors[currentId(s)];
+      if (s.gradingChanged?.length) { H.beginGradeSettle(s, a); return; }
+      if (a?.digOutAtEnd) { a.digOutAtEnd = false; H.freeGradeBurial(s, a); }
+      if (a?.status?.dugOut && a.ownerTurns >= a.status.dugOut.until) a.status.dugOut = null;
       if (isBeat(s)) {   // True Super Speed SS4: beat 2 ends without the owner turn's end upkeep
         if (a?.beatNo === 1) { a.beatNo = 0; log(s, { kind: "turn-end", actor: a.id, text: `${a.name} ends the second beat.` }); }
         return roundTail(s);

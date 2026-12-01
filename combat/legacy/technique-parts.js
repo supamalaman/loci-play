@@ -588,6 +588,7 @@
       ]
     },
     "cutSlope": {
+      "mechanics": ["gradeFloor:-1"],
       "riders": [
         "gradeCut"
       ]
@@ -1489,6 +1490,19 @@
         "apDiscount"
       ]
     },
+    "welcome": {
+      "riders": [
+        "class:chefWelcome"
+      ],
+      "requires": {
+        "pairs": [
+          [
+            "mise_en_place",
+            "hospitality"
+          ]
+        ]
+      }
+    },
     "remind": { "riders": ["state:break", "offered-by-state"], "requires": { "signature": true } },
     "gada": { "riders": [] },
     "sanjeevani": { "riders": ["class:carryMountain", "heal-area", "revive-once"] },
@@ -2045,6 +2059,7 @@
       }
     },
     "placeFill": {
+      "mechanics": ["borrow:diagonal", "borrow:avoid-slide-back"],
       "riders": [
         "gradeFill"
       ]

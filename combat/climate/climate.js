@@ -232,6 +232,11 @@
     const hidden = deck.cards.filter((c) => !c.open);
     return CD.observe.familiarityShare * hidden.filter((c) => know.revealed.includes(c.id)).length / (hidden.length || 1);
   }
+  // One hidden card's share of place familiarity (Perfect Recall's step on a place, R-20261130-17); a deck with no hidden card gives none.
+  function cardShare(deck) {
+    const hidden = deck.cards.filter((c) => !c.open).length;
+    return hidden ? CD.observe.familiarityShare / hidden : 0;
+  }
   function observePlace({ deck, know, cognitive, invest, dreamField = null, seed = 0, shared = 0 }) {
     if (dreamField?.type === "dreamSpace" && CD.observe.ult.inDreamSpace === "blocked")
       return { know, cognitive, revealed: [], unlocked: [], charge: 0, error: true, lines: ["Inside a Dream Space the sky belongs to the dreamer. There's no place here to read."] };
@@ -280,5 +285,5 @@
   const effective = (state, field) => (field?.type === "dreamSpace" && field.weather ? { ...state, id: field.weather } : state);
 
   return { investigatePlace, rollWeather, advance, microclimate, modifier, endOfTurn, describe, windClass,
-    placeDeck, observePlace, grantsFrom, weatherFamiliarity, forecast, visibleMicro, dreamWeather, effective, sky, data: CD };
+    placeDeck, observePlace, grantsFrom, weatherFamiliarity, cardShare, forecast, visibleMicro, dreamWeather, effective, sky, data: CD };
 });

@@ -11,7 +11,9 @@
   else root.ConceptCombatEnemyDreams = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const ART = "~/Documents/Game Dev/concept-combat-art/enemy-dreams";
-  const M = (o) => ({ status: "ready", sprite: `combat/sprites/dream-${o.key}`, poses: ["idle", "walk", "cast", "block", "punch", "knockedOut"], configs: [[o.concept]], ...o });
+  // immune: stated immunities (R-20261130-14, Mala 2026-11-30: "no unit is immune to poison except dream monsters, obvs creatures like zombies
+  // and vampires, skeletons etc"). Every dream monster is immune to poison; engine/conditions.js applyPoison reads this, and nothing else.
+  const M = (o) => ({ status: "ready", sprite: `combat/sprites/dream-${o.key}`, poses: ["idle", "walk", "cast", "block", "punch", "knockedOut"], configs: [[o.concept]], immune: ["poison"], ...o });
 
   const monsters = {
     vampire: M({ key: "vampire", name: "The Vampire", concept: "diffusion", beliefTier: 3, lf: 40, move: 3, art: `${ART}/vampire.png`,

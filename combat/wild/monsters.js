@@ -223,9 +223,9 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     const meals = wildLive(w).filter((p) => p !== m && def.eats[p.kind] && d(p) <= reach)
       .sort((a, b) => def.eats[b.kind] / d(b) - def.eats[a.kind] / d(a) || (a.id < b.id ? -1 : 1));
     for (const p of meals) {
-      if (d(p) === 1) return { wild: p.id, tile: [m.x, m.y], why: `the ${preyName(p.kind)}` };
+      if (d(p) === 1) return { wild: p.id, tile: [m.x, m.y], at: [p.x, p.y], why: `the ${preyName(p.kind)}` };   // at: where the named thing is (the telegraph prints it); tile: where the hunter stops
       const r = route(w, [m.x, m.y], (x, y) => man(x, y, p.x, p.y) === 1 && !unitAt(w, x, y) && !wildAt(w, x, y), 99, !!def.waterOnly, !!def.deepWater);
-      if (r) return { wild: p.id, tile: r.path[r.path.length - 1], why: `the ${preyName(p.kind)}` };
+      if (r) return { wild: p.id, tile: r.path[r.path.length - 1], at: [p.x, p.y], why: `the ${preyName(p.kind)}` };
     }
     return null;
   }
@@ -241,9 +241,9 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       .sort((a, b) => d(a) - d(b) || (a.id < b.id ? -1 : 1));
     const r = fresh[0];
     if (!r) return null;
-    if (d(r) <= 1) return { remains: r.id, tile: [m.x, m.y], why: "the remains" };
+    if (d(r) <= 1) return { remains: r.id, tile: [m.x, m.y], at: [r.x, r.y], why: "the remains" };
     const rt = route(w, [m.x, m.y], (x, y) => man(x, y, r.x, r.y) === 1 && !unitAt(w, x, y) && !wildAt(w, x, y), 99, !!def.waterOnly, !!def.deepWater);
-    return rt ? { remains: r.id, tile: rt.path[rt.path.length - 1], why: "the remains" } : null;
+    return rt ? { remains: r.id, tile: rt.path[rt.path.length - 1], at: [r.x, r.y], why: "the remains" } : null;
   }
   // ── the pounce (Wild Food Web W3, spec 4.5) ──
   // The tiger leaps up to def.leap tiles onto open ground beside its target, over low things (height, a hedge, a bench, a planter:
@@ -299,7 +299,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       if (u) {
         if (wet(u.x, u.y)) return { unit: u.id, tile: [u.x, u.y], why: "the nearest body" };
         const shore = DIRS.map(([dx, dy]) => [u.x + dx, u.y + dy]).filter(([x, y]) => wet(x, y) && open([x, y])).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
-        if (shore) return { unit: u.id, tile: shore, why: "the nearest body" };
+        if (shore) return { unit: u.id, tile: shore, at: [u.x, u.y], why: "the nearest body" };
       }
       const drift = waterTiles(w).filter(([x, y]) => !(x === m.x && y === m.y) && open([x, y]) && man(x, y, m.x, m.y) <= def.move * 3).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
       return drift ? { tile: drift, why: "open water" } : null;
@@ -310,7 +310,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       for (const u of prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1))) {
         if (wet(u.x, u.y)) return { unit: u.id, tile: [u.x, u.y], why: "the nearest body" };
         const shore = DIRS.map(([dx, dy]) => [u.x + dx, u.y + dy]).filter(([x, y]) => wet(x, y) && open([x, y])).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
-        if (shore) return { unit: u.id, tile: shore, why: "the nearest body" };
+        if (shore) return { unit: u.id, tile: shore, at: [u.x, u.y], why: "the nearest body" };
       }
       const drift = waterTiles(w).filter(([x, y]) => !(x === m.x && y === m.y) && open([x, y]) && man(x, y, m.x, m.y) <= def.move * 3).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
       return drift ? { tile: drift, why: "the deep water" } : null;
@@ -355,8 +355,8 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return w.wild.map((m) => {
       const def = W.monsters[m.kind];
       if (m.form === "unit" && eating(w, m)) return { id: m.id, kind: m.kind, tiles: [], text: `${def.name} is eating.` };
-      if (m.form === "unit" && def.leap && inCover(w, m)) { const t = targetFor(w, m); return { id: m.id, kind: m.kind, hidden: true, tiles: t ? [t.tile] : [], text: t ? `Something moves in the grass, heading for ${t.why} at (${t.tile.join(",")}).` : "Something moves in the grass." }; }   // W3: the ambusher in cover has no name
-      if (m.form === "unit") { const t = targetFor(w, m); return { id: m.id, kind: m.kind, tiles: t ? [t.tile] : [], text: t ? `${def.name} is heading for ${t.why} at (${t.tile.join(",")}).` : `${def.name} is wandering.` }; }
+      if (m.form === "unit" && def.leap && inCover(w, m)) { const t = targetFor(w, m); return { id: m.id, kind: m.kind, hidden: true, tiles: t ? [t.tile] : [], text: t ? `Something moves in the grass, heading for ${t.why} at (${(t.at || t.tile).join(",")}).` : "Something moves in the grass." }; }   // W3: the ambusher in cover has no name
+      if (m.form === "unit") { const t = targetFor(w, m); return { id: m.id, kind: m.kind, tiles: t ? [t.tile] : [], text: t ? `${def.name} is heading for ${t.why} at (${(t.at || t.tile).join(",")}).` : `${def.name} is wandering.` }; }
       if (m.form === "front") { const path = floodPath(w, m); return { id: m.id, kind: m.kind, tiles: path, text: `${def.name} will run ${path.length} tile${path.length === 1 ? "" : "s"} downhill.` }; }
       const front = frontier(w, m); return { id: m.id, kind: m.kind, tiles: front.map((f) => f.at), text: `${def.name} can spread to ${front.length} tile${front.length === 1 ? "" : "s"}.` };
     });
@@ -774,6 +774,14 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return events;
   }
 
+  // A wild creature's poison (status.poison, written by engine/conditions.js applyPoison): LF off each of its acts, never below 1
+  // (poison weakens; it does not finish anyone by itself, as for fighters). Wild creatures spend no action points, so apLoss has no hold here.
+  function poisonTick(m, events) {
+    const p = m.status?.poison; if (!p || m.done || !(p.turnsLeft > 0)) return;
+    const before = m.lf; m.lf = Math.max(1, m.lf - p.lf); p.turnsLeft -= 1;
+    events.push({ kind: "wildPoison", id: m.id, at: [m.x, m.y], text: `${p.label}: ${m.name} loses ${before - m.lf} LF${p.turnsLeft > 0 ? ` (${p.turnsLeft} more turn${p.turnsLeft === 1 ? "" : "s"})` : "; the poison wears off"}.` });
+    if (p.turnsLeft <= 0) m.status.poison = null;
+  }
   function environmentPhase(world) {
     const w = clone(world), events = [];
     w.bait = w.bait.filter((b) => b.untilRound >= w.round);
@@ -781,6 +789,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       if (!w.wild.includes(m) || m.done) continue;   // eaten earlier this phase (the food web): it does not act
       if (m.summoned && m.born >= w.round) continue; // newly called creatures begin acting next round
       if (m.suspended) continue;                     // held in a capture ritual's chant (engine.js C18)
+      if (m.form === "unit") poisonTick(m, events);   // R-20261130-15: a poisoned wild creature loses LF at the start of its act (engine/conditions.js applyPoison)
       if (m.form === "unit") actUnit(w, m, events);
       else if (m.kind === "flashFlood") actFlood(w, m, events);
       else { const act = (((W.fields || {})[m.kind] || {}).act); if (act === "fire") actFire(w, m, events); else if (act === "creeper") actCreeper(w, m, events); else if (act === "spread") actSpread(w, m, events); }

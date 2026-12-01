@@ -261,7 +261,7 @@
         const n = Math.min(LAW.judgment.breachCap, breaches(s, u, a.id)), dmg = LAW.judgment.base + LAW.judgment.perBreach * n;
         H.hit(s, a, u, inst, dmg, [`Judgment: ${u.name} is guilty${n ? ` (${n} breach${n > 1 ? "es" : ""} on the ledger, +${LAW.judgment.perBreach * n})` : " (Outlaw)"}.`], { label: "Sentence", damageType: "citrinitas" });
         if (!s.preview) recordDisposition(s, u, a.id, "punished", "Judgment of the Gods");
-        served(s, u, a.id);
+        served(s, u, a.id, "judgment");
         if (outlawBy(s, u, a.id)) delete u.status.outlaw;
       }
       s.terrainEffects = (s.terrainEffects || []).filter((e) => !(e.kind === "statute" && e.owner === a.id));   // the court consumes the Statutes
@@ -288,8 +288,10 @@
     }
   }
 
-  const served = (s, u, ownerId) => {
+  const served = (s, u, ownerId, how) => {
     if (S(s).lawLedger?.[u.id]) delete S(s).lawLedger[u.id][ownerId];
+    const carried = ((S(s).lawEvidence?.[u.id] || {})[ownerId] || []).filter((e) => e.carried).map((e) => e.carried.crime);
+    if (carried.length && !s.preview) (S(s).caseServed ||= []).push({ accused: u.id, how, crimes: carried });   // Investigate I5c: a casebook crime carried into this battle was served; account/casebook.js settle reads how
     const gone = ((S(s).lawEvidence?.[u.id] || {})[ownerId] || []).map((e) => e.id);
     if (S(s).lawEvidence?.[u.id]) delete S(s).lawEvidence[u.id][ownerId];
     const decks = [s.insight?.decks?.[u.id], s.placeObservation?.key && s.insight?.decks?.[s.placeObservation.key]].filter(Boolean);
@@ -307,7 +309,7 @@
   function ordeal(s, a, u, inst, H) {
     const struck = breaches(s, u, a.id), O = LAW.ordeal;
     H.hit(s, a, u, inst, O.trial, [`The Ordeal of the River: ${u.name}'s guilt is unproven (${struck} breach${struck > 1 ? "es" : ""} nobody on the law's side saw), so the river judges.`], { label: "Ordeal", damageType: "citrinitas" });
-    served(s, u, a.id);
+    served(s, u, a.id, "ordeal");
     if (!s.preview && !u.defeated) recordDisposition(s, u, a.id, "acquitted", "Ordeal of the River");
     if (u.defeated) { say(s, H, a, `The river takes ${u.name}: the sentence is moot.`, ["Survive the ordeal and you are innocent; fall and the river has judged."]); return; }
     const fine = Math.min(O.falseAccuser * struck, Math.max(0, a.lf - 1)); a.lf -= fine;

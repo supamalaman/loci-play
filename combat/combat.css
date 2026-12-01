@@ -818,6 +818,10 @@
 /* Portrait-led conversations and a bounded Battle of Minds. */
 .cc-conversation-portrait { width:112px; height:132px; position:relative; display:grid; place-items:center; overflow:hidden; border:1px solid #68758b; border-radius:12px; background:radial-gradient(ellipse at 50% 80%,#43526866,transparent 75%),#10192a; }
 .cc-conversation-portrait img { display:block; width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
+.cc-conversation-portrait.is-cartoon { border-color:#1c1a21; box-shadow:inset 0 0 0 2px #14101c; }
+.cc-cartoon-body { filter:contrast(1.2) saturate(1.35); }
+.cc-cartoon-label { position:absolute; left:6px; right:6px; bottom:4px; font:700 max(var(--pn-text-floor), calc(10px * var(--pn-text-step))) ui-monospace,Menlo,monospace; color:#f3e2c8; text-align:center; text-shadow:0 1px 0 #14101c; }
+@media (prefers-reduced-motion: reduce) { .cc-cartoon-body { filter:contrast(1.15) saturate(1.2); } }
 .cc-conversation-portrait.is-face img { object-fit:cover; image-rendering:auto; }
 .cc-conversation-portrait.is-idle img { width:88%; height:90%; align-self:end; }
 .cc-conversation-portrait [hidden] { display:none; }
@@ -1345,6 +1349,17 @@ button.cc-gold:focus-visible { outline: 2px solid #fff6d8; outline-offset: 2px; 
 .cc-familiar-card strong, .cc-familiar-card button { grid-row: 6; }
 .cc-familiar-card .cc-familiar-tags { color: #dccde8; grid-row: 5; }
 .cc-familiar-card .cc-familiar-role { color: #dccde8; }
+/* Familiars S5: the battle loadout of a new account (IN LOADOUT: gold border and the words "In loadout", not colour alone). */
+.cc-familiar-card[data-state="loadout"] { border: 2px solid #f2d39b; background: #3a3040; }
+.cc-familiar-card[data-state="loadout"] strong { color: #f2d39b; }
+.cc-familiar-act { grid-row: 6; display: grid; gap: 6px; }
+.cc-familiar-act strong, .cc-familiar-act button { grid-row: auto; }
+.cc-familiar-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0 4px; padding: 0; list-style: none; }
+.cc-familiar-slots li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 8px; }
+.cc-familiar-slots li[data-slot="full"] { border: 2px solid #f2d39b; background: #3a3040; }
+.cc-familiar-slots li[data-slot="empty"] { border: 1px dashed #746987; color: #b9adc6; }
+.cc-familiar-picker .cc-familiar-loadout-note { color: #d8cadf; font-size: .9rem; }
+.cc-familiar-picker [data-familiar-loadout] { margin-top: 12px; }
 @media (max-width: 680px) {
   .cc-familiar-picker [data-familiar-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

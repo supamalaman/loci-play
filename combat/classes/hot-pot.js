@@ -88,6 +88,7 @@
     if (w.kind === "serveMapoTofu") {
       const u = H.actor(s, inst.targets?.[0]); if (!u) return true;
       u.inventory = [...(u.inventory || []), RULES.serve.dish]; book(s, a).servedTurn = a.ownerTurns;
+      ((s.servedBy ||= {})[u.id] ||= []).push({ from: a.id, item: RULES.serve.dish });   // Crossings K1: the dish remembers who served it (spirit/orders.js onEat reads it)
       say(`${a.name} serves ${u.name} a bowl of Mapo tofu.`, [`It goes in ${u.name}'s pack: eat it for 14 LF and 6 ΦF (a dish, 30 AP).`]);
       return true;
     }
