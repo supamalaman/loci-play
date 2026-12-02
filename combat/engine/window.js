@@ -50,6 +50,8 @@
     };
     const learnedFails = (s, d, inst, ability) => s.log.some((e) => e.kind === "answered" && e.target === d.id && e.attackAbility === inst.ability && e.attacker === inst.owner && e.ability === ability && !e.worked);
     const canPayAp = (s, d, ap) => d.id === currentId(s) ? d.tempo >= ap : hasAgility(d, s) || (d.tempoDebt || 0) + ap <= s.rules.maxTempoDebt;
+    const lfRefuse = (d, m) => m.lfPrice && d.lf <= m.lfPrice ? `${m.name} costs ${m.lfPrice} LF: you need more than that left (have ${d.lf}).` : null;
+    const lfPay = (s, d, m) => { if (!m.lfPrice) return; d.lf -= m.lfPrice; log(s, { kind: "act", actor: d.id, text: `${d.name} pays ${m.lfPrice} LF for ${m.name} (${d.lf}/${d.maxLF}).`, why: ["A technique's LF price is paid once it is legal (a reaction or a borrowed echo too), and it can never leave the caster below 1 LF."] }); };
     const answerAp = (s, m, d, attack) => ClassRuntime?.auditor.reactionAp(s,d,attack||{},Math.ceil(m.tempoCost * (RD(s)?.answerApShare ?? 1))) ?? Math.ceil(m.tempoCost * (RD(s)?.answerApShare ?? 1));   // the reaction is fast: a reactive answer pays only its share of the tempo cost
     // An answer ultimate (My Answer Has Changed, docs/beam-clash.md §2): a hard reaction to any attack he sees coming, from an
     // attacker within its reach and in sight, once the bar is full (ΦF or 1 Inspiration pays: docs/inspired-ultimates.md).
@@ -61,7 +63,9 @@
     function castAnswer(s, d, opt, attack) {
       const m = H.manifest(s, d, opt.ability), now = d.id === currentId(s), atk = s.actors[attack.owner];
       const tax = starReactionTax(s, d, attack?.owner), apCost = answerAp(s, m, d, attack) * tax, inspired = H.inspiredPay(s, d, m);
+      const noLf = lfRefuse(d, m); if (noLf) return noLf;
       if (inspired) H.Inspiration.spend(s, d, s.rules.inspiration?.ultimatePoint ?? 1, "perform"); else d.pf -= m.cost;
+      lfPay(s, d, m);
       if (now) { d.tempo -= apCost; d.tempoSpent = (d.tempoSpent || 0) + apCost; } else if (!hasAgility(d, s)) d.tempoDebt = (d.tempoDebt || 0) + apCost;
       d.reaction -= 1;
       d.ultimateCharge = Math.max(0, (d.ultimateCharge || 0) - s.rules.ultimateChargeMax); H.Inspiration?.ultimateFired(s, d); if (d.status.ward?.flow) d.status.ward = null; d.flowOn = false;
@@ -86,7 +90,7 @@
         const m = x.m, def = H.ab(x.id);
         if (coverOnly && x.id !== "fixedGaze" && x.id !== "purpleLitany" && x.id !== "guestPortion" && x.id !== "objection" && x.id !== "foldAway") continue;
         if (def?.answer) { if (answerReady(s, d, x, atk, def, inst)) out.push({ kind: "technique", ability: x.id, target: [atk.x, atk.y], apCost: answerAp(s, m, d, inst), pf: H.inspiredPay(s, d, m) ? 0 : m.cost, name: m.name, answer: true, ...(H.inspiredPay(s, d, m) ? { inspired: true } : {}) }); continue; }
-        if (!def?.reactive || d.pf < m.cost || !canPayAp(s, d, answerAp(s, m, d, inst))) continue;
+        if (!def?.reactive || d.pf < m.cost || !canPayAp(s, d, answerAp(s, m, d, inst)) || (m.lfPrice && d.lf <= m.lfPrice)) continue;
         if ((m.oncePerTurn && (d.onceTurns || {})[x.id] === d.ownerTurns) || (m.oncePerBattle && (d.onceBattle || {})[x.id])) continue;   // a spent once-a-turn or once-a-battle art (a worn soul's lent Rebound, R-20261124-06) is not offered
         // JI1: an instrument answer is offered only with its source rights. Untuned but Inspired
         // gets its own row carrying the substitute flag; nothing else changes shape.
@@ -186,7 +190,9 @@
       const m = H.manifest(s, d, opt.ability);
       const now = d.id === currentId(s);
       const tax = starReactionTax(s, d, attack?.owner), apCost = answerAp(s, m) * tax;
+      const noLf = lfRefuse(d, m); if (noLf) return noLf;
       d.pf -= m.cost;
+      lfPay(s, d, m);
       if (now) { d.tempo -= apCost; d.tempoSpent = (d.tempoSpent || 0) + apCost; } else if (!hasAgility(d, s)) d.tempoDebt = (d.tempoDebt || 0) + apCost;
       const crescendoAnswer = H.Inspiration.crescendoAnswer(s, d);
       if (crescendoAnswer) H.Inspiration.crescendoAnswerUsed(d); else d.reaction -= 1;
@@ -205,9 +211,11 @@
       if (opt.instrumentInspiration) m.instrumentInspiration = true;   // JI1: the reactive Inspiration bend rides the manifest, like the own-turn pre-branch in actions-technique.js
       const t = H.target(s, d, m, ...(opt.coverFor ? [d.x, d.y] : opt.target), opt.instrumentInspiration ? { instrumentInspiration: true } : {});   // W1c cover: the option names the ally's tile, but the self-targeted manifest re-validates at the holder (the offer itself already seated the ally)
       if (!t.ok) return t.error;
+      const noLf = lfRefuse(d, m); if (noLf) return noLf;
       const now = d.id === currentId(s);
       const tax = starReactionTax(s, d, attack?.owner), apCost = answerAp(s, m, d, attack) * tax;
       d.pf -= m.cost;
+      lfPay(s, d, m);
       if (now) { d.tempo -= apCost; d.tempoSpent = (d.tempoSpent || 0) + apCost; } else if (!hasAgility(d, s)) d.tempoDebt = (d.tempoDebt || 0) + apCost;
       const crescendoAnswer = H.Inspiration.crescendoAnswer(s, d);   // a Crescendo's answer bend: this answer spends no reaction and is not rushed
       if (crescendoAnswer) H.Inspiration.crescendoAnswerUsed(d); else d.reaction -= 1;
@@ -526,6 +534,6 @@
       else maybeEndTurn(s, a);
     }
 
-    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, openReactionWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow };
+    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, openReactionWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow, lfRefuse, lfPay };   // lfRefuse/lfPay: the class hook's borrowPerform (engine.js) pays an echo's LF price through these too (Ajin L1b)
   })();
 });

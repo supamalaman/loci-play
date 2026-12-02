@@ -92,14 +92,19 @@
   // off/why. Damage and field techniques are never gated here: the engine lets them overclock into tempo debt
   // (queries.js `affordable`). Free rows (ap 0 or none), End turn and rows that are already off keep what they have.
   // An opener (opensIfShort) that is off only for want of AP is dimmed instead, and stays openable so the costs inside can be read.
-  function apGate(items, tempo, mul = 1) {
+  function apGate(items, tempo, mul = 1, lf = Infinity) {
     const m = mul || 1;
     return items.map((it) => {
       if (!it || it.fold || it.id === "stall" || it.id === "end") return it;
       const tech = it.x?.m && !["damage", "field"].includes(it.x.m.effect);
       const base = Number.isFinite(it.ap) ? it.ap : tech ? it.x.m.tempoCost : null;
       if (it.opensIfShort && it.off) return { ...it, off: false, dim: true };
-      if (it.off || !(base > 0) || it.x?.freeFirst) return it;   // a free first use stays open at any AP
+      const lfNeed = it.x?.m?.lfPrice || 0;
+      if (lfNeed && lf <= lfNeed && !it.off) {
+        const why = `Needs more than ${lfNeed} LF`;
+        return { ...it, off: true, why, help: `${why} ${it.help || ""}`.trim() };
+      }
+      if (it.off || !(base > 0) || it.x?.freeFirst) return it;
       const price = Math.round(base * (it.x?.m?.cureWholeTurn ? 1 : m));
       if (price <= tempo) return it;
       const why = `Needs ${price} AP; you have ${tempo}.${m !== 1 ? ` Held: costs ×${m}.` : ""}`;
@@ -151,7 +156,7 @@
     { id: "drawer:move", label: "Move ▸", title: "Move", has: (id) => ["move", "jump", "climb", "disengage", "breakGrapple"].includes(id) || id === "scramble" || id.startsWith("press:") },
     // Rituals (Mala, 2026-10-20): dreams, Palace summons, capture ritual, communes, rites, Contains Multitudes and
     // Become the Integrated Self all ride one tab; the old Dream drawer folded into it.
-    { id: "drawer:rituals", label: "Rituals ▸", title: "Rituals", has: (id) => ["dreamSpace", "aura", "wakeDream", "familiars", "summons", "orderSummonUltimate", "stretchLeash", "multitudes", "dismissEmbodiment", "becomeGolden", "commune", "communeIngredient", "communeStructure", "nameDream", "ritual", "ritualHold", "bead", "riteWords", "riteSigils", "riteBlood", "riteDeep", "riteBurial", "riteTea", "riteComplete", "riteAbandon", "riteNote", "tameBeast", "markVessel", "callPack", "palingenesis", "palingenesisBurn", "astralProject", "astralReturn", "dive", "surface", "readSite", "takeFind", "flameOpen", "flameSustain", "flameNote"].includes(id) || id === "mockTrial" || id === "declarePresence" || id.startsWith("declareWard:") || id.startsWith("focusDream:") || id.startsWith("treeant") || id.startsWith("maxChannel") || id.startsWith("riteTog:") || id.startsWith("plantOrgonite") || id.startsWith("rewriteProgram:") || id.startsWith("readSite:") || id.startsWith("takeFind:") },   // Sunken Ruins BD3: Read rows ride one id per answer choice
+    { id: "drawer:rituals", label: "Rituals ▸", title: "Rituals", has: (id) => ["dreamSpace", "aura", "wakeDream", "familiars", "summons", "orderSummonUltimate", "stretchLeash", "multitudes", "dismissEmbodiment", "becomeGolden", "commune", "communeIngredient", "communeStructure", "nameDream", "ritual", "ritualHold", "bead", "riteWords", "riteSigils", "riteBlood", "riteDeep", "riteBurial", "riteTea", "riteComplete", "riteAbandon", "riteNote", "tameBeast", "markVessel", "callPack", "palingenesis", "palingenesisBurn", "astralProject", "astralReturn", "dive", "surface", "readSite", "takeFind", "flameOpen", "flameSustain", "flameNote", "lavaOpen", "lavaNote"].includes(id) || id === "mockTrial" || id === "declarePresence" || id.startsWith("declareWard:") || id.startsWith("focusDream:") || id.startsWith("treeant") || id.startsWith("maxChannel") || id.startsWith("riteTog:") || id.startsWith("plantOrgonite") || id.startsWith("rewriteProgram:") || id.startsWith("readSite:") || id.startsWith("takeFind:") },   // Sunken Ruins BD3: Read rows ride one id per answer choice
     { id: "drawer:talk", label: "Talk ▸", title: "Talk", has: (id) => id === "insight" || id === "trial" || id === "convene" || id === "stakes" || id.startsWith("accept:") || id.startsWith("decline:") || id.startsWith("terms:") || id.startsWith("convert") || id.startsWith("display:") || id.startsWith("borrow:") || id.startsWith("order:") || id === "repayDebt" || id === "settleVisit" || id === "declareBankruptcy" },
     // Observe is its own tab now; studying a plant stays here, but the commune selection moved to Rituals.
     { id: "drawer:observe", label: "Observe ▸", title: "Observe", has: (id) => ["observe", "investigate", "observeSelf"].includes(id) || id?.startsWith("journal:") || id?.startsWith("finding:") },
@@ -223,7 +228,7 @@
     "dream-vampire": "dream-vampire", "dream-mummy": "dream-mummy", "dream-skeleton": "dream-skeleton",
     "dream-frankenstein": "dream-frankenstein", "dream-zombie": "dream-zombie", "dream-werewolf": "dream-werewolf", "dream-ghost": "dream-ghost", "gold-form": "gold-form",
     dragon: "dragon-boss", oni: "oni-boss", kaiju: "kaiju-boss", "gaia-wounded": "gaia-wounded", "gaia-accord": "gaia-accord", gaia: "gaia-accord", emissary: "emissary-boss", tallyman: "tallyman", sealednext: "sealednext", sasquatch: "sasquatch",   // Gaia as the boss rush fields her (modes/boss-rush.js); accord = restored ally form (land.js setGaiaForm)
-    esker: "esker", "modern-artist": "modern-artist", "field-botanist": "field-botanist", cyph: "cyph", hypebeast: "hypebeast", "tech-billionaire": "tech-billionaire", "oil-billionaire": "oil-billionaire", doctor: "doctor", odysseus: "odysseus", maid: "maid", anime_duelist: "anime-duelist", "anime-duelist": "anime-duelist", general: "general", bastet: "bastet", the_king: "the_king", mitsuko: "mitsuko", "mitsuko-true-form":"mitsuko-true-form", inner_child: "inner_child", perimeter_guardian: "perimeter_guardian",
+    esker: "esker", "modern-artist": "modern-artist", "field-botanist": "field-botanist", cyph: "cyph", hypebeast: "hypebeast", "tech-billionaire": "tech-billionaire", "oil-billionaire": "oil-billionaire", doctor: "doctor", odysseus: "odysseus", maid: "maid", anime_duelist: "anime-duelist", snail_knight: "snail-knight", "snail-knight": "snail-knight", "anime-duelist": "anime-duelist", general: "general", bastet: "bastet", the_king: "the_king", mitsuko: "mitsuko", "mitsuko-true-form":"mitsuko-true-form", inner_child: "inner_child", perimeter_guardian: "perimeter_guardian",
     napoleon: "napoleon", kobe: "kobe", aristotle: "aristotle", genghis_khan: "genghis_khan", zherm: "zherm", little_king: "little_king", "monkey-king": "monkey-king", director: "director", barbarian: "barbarian", clockwork: "clockwork", rogue: "rogue", medusa: "medusa", cleric: "cleric", steam_walker: "steam_walker", ornithopter: "ornithopter", engineer: "engineer",
     mycologist: "mycologist", hacker: "hacker", sailor: "sailor", astronaut: "astronaut", "ritual-chanter": "ritual-chanter", mangaka: "mangaka", "aviator-hero": "aviator-hero", "jiang-qing": "jiang-qing", "android-maker": "android-maker", origamist: "origamist", starfarer: "starfarer", pioneer: "pioneer",
     celestial_priestess: "celestial_priestess", cyanotype_artist: "cyanotype_artist", new_oni: "new_oni", artemesia: "artemesia", fbi_agent: "fbi_agent", telekinetic_hero: "telekinetic_hero", deepsea_warrior: "deepsea_warrior", black_armor: "black_armor", oni_yokozuna: "oni_yokozuna", black_swan_warrior: "black_swan_warrior", forest_spirit: "forest_spirit", neon_dj: "neon_dj", cloaked_drifter: "cloaked_drifter", neon_idol: "neon_idol", jpop_idol: "jpop_idol", mao_zedong: "mao_zedong", ember_judge: "ember_judge", devouring_mother: "devouring_mother", tactical_operative: "tactical_operative", celest_crystal: "celest-crystal", "celest-crystal": "celest-crystal", cuban_rooster: "cuban-rooster", "cuban-rooster": "cuban-rooster",
@@ -605,7 +610,8 @@
   // faceFile falls back from the asked expression to neutral, then to null: the caller shows the battle sprite instead,
   // never someone else's face.
   const FACE_ART = { "auditor-goblin":["neutral","happy","angry","sad","surprised"], "magenta-trickster":["neutral","happy","angry","sad","surprised"], "arantxa-leisure":["neutral","happy","angry","sad","surprised"], "paladin-crusader":["neutral","happy","angry","sad","surprised"], raven:["neutral","happy","angry","sad","surprised"], "ember-moth":["neutral","happy","angry","sad","surprised"], "hedge-sprite":["neutral","happy","angry","sad","surprised"], "gatepost-sentry":["neutral","happy","angry","sad","surprised"], "stone-warden":["neutral","happy","angry","sad","surprised"], "pair-of-lanterns":["neutral","happy","angry","sad","surprised"], "long-memory":["neutral","happy","angry","sad","surprised"], chef:["neutral","happy","angry","sad","surprised"], control:["neutral","happy","angry","sad","surprised"], hanuman:["neutral","happy","angry","sad","surprised"], "hanuman-chibi":["neutral","happy","angry","sad","surprised"], "hanuman-giant":["neutral","happy","angry","sad","surprised"], jambavan:["neutral","happy","angry","sad","surprised"], rama:["neutral","happy","angry","sad","surprised"], lakshmana:["neutral","happy","angry","sad","surprised"], sita:["neutral","happy","angry","sad","surprised"], ravana:["neutral","happy","angry","sad","surprised"], kumbhakarna:["neutral","happy","angry","sad","surprised"], "dream-frankenstein":["neutral","happy","angry","sad","surprised"], "shadow-archer":["neutral","happy","angry","sad","surprised"], mandodari:["neutral","happy","angry","sad","surprised"], surpanakha:["neutral","happy","angry","sad","surprised"], jatayu:["neutral","happy","angry","sad","surprised"], pioneer:["neutral","happy","angry","sad","surprised"], starfarer:["neutral","happy","angry","sad","surprised"], freemason: ["neutral", "speaking", "thinking", "amused", "angry", "tired", "determined"], salmacis: ["neutral", "happy", "determined", "sad", "surprised"], haliphron:["neutral","happy","angry","sad","surprised"], "mech-jellyfish":["neutral","happy","angry","sad","surprised"], hypnotist:["neutral","happy","angry","sad","surprised"], "treasure-hunter":["neutral","happy","angry","sad","surprised"], "golden-relic-hunter":["neutral","happy","angry","sad","surprised"], "sammu-nikitti":["neutral","happy","angry","sad","surprised"] };   // hypnotist: registered at merge (Capstan IN, 1.3.546; hotbuilds W1a shipped the five faces without the FACE_ART row).   // haliphron + mech-jellyfish: R-20261106-04 art land (Bollard IN, 1.3.540); faces registered, nothing speaks as them until wired
-  FACE_ART["anime-duelist"] = ["neutral","happy","angry","sad","surprised"];   // AD1a consumes cursor-anime-duelist-cut (rework 1 FACE_ART row)
+  FACE_ART["anime-duelist"] = ["neutral","happy","angry","sad","surprised"];
+  FACE_ART["snail-knight"] = ["neutral","happy","angry","sad","surprised"]; SPRITE_FACES_RIGHT.snail_knight = true; SPRITE_FACES_RIGHT["snail-knight"] = true;   // muse-snail-knight-spec K1 lands claude-snail-knight-cut (R-20261201-27): faces landed as face-<x>.png, the sheet faces right   // AD1a consumes cursor-anime-duelist-cut (rework 1 FACE_ART row)
   for (const key of ["tofu-yokai", "tofu-archer", "tofu-warden"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Tofu trio (claude-bestiary-art-spec B2): the same five portraits a bark shows from heads/
   FACE_ART["brood-mite"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the mite's five portraits were cut as portrait-<x>.png, a name nothing reads; face-<x>.png are the same files (claude-bestiary-art-spec B1-a)
   FACE_ART["feathered-shaman"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Shaman's Feathered look: the cut's portrait-<x>.png land as face-<x>.png (Mala, 2026-11-11)
@@ -3050,6 +3056,7 @@
       if (root.ConceptCombatFruit?.RULES.respec) U.setupOpts.fruitWorld = { held: root.ConceptCombatFruit.battleOpts(U.account)?.id || null }; else delete U.setupOpts.fruitWorld;   // respec S4c: the anime orbit knows the feat model is on and which fruit you hold
       { const enc = !practice && root.ConceptCombatFruit ? root.ConceptCombatFruit.encounterFor(U.account, { seed }) : { hunter: null, rival: null }; U.setupOpts.hunter = enc.hunter; if (enc.rival && o && o.randomEncounter && !testBattle()) U.setupOpts.rival = enc.rival; else delete U.setupOpts.rival; }   // a rival eater only in a real random battle (not story, practice, test or autoplay)   // OP1 §6: a posted head draws a hunter, ~1 real battle in 8 (practice draws none)
       U.setupOpts.orderCarry = root.ConceptCombatOrders && !practice ? root.ConceptCombatOrders.carryOpts(U.account) : null;   // talk orders: trust rides whole, respect rides halved
+      U.setupOpts.crewRep = practice || testBattle() ? null : { ...(U.account.crewRep || {}) };   // Reputation R1b (muse-reputation-ledger-spec, R-20261130-39): the save's crew standing rides into a real battle (engine/ledgers.js carryOrder seeds s.crewRep)
       if (!o?.setupOpts?.vessels && !U.setupOpts.vessels) { U.setupOpts.vessels = practice ? { shard: 3, bead: 2, orb: 1, free: 0 } : SL ? SL.takePack(U.account.vessels || (U.account.vessels = { shard: 0, bead: 0, orb: 0 })) : null; U.packedVessels = !practice && !!SL; if (U.packedVessels) saveAccount(); } else U.packedVessels = false;   // vessel economy: pack the pouch from the stash (practice/playground pouches come from thin air and never return)
       U.teach = { last: null, seen: [], asked: 0, right: 0, wisdom: 0 }; U.teachCard = null;   // Teach mode starts fresh each battle
       if (PC && U.account.contracts?.active) { PC.endCall(U.account.contracts, { how: "abandoned" }); saveAccount(); }   // a call left open by an abandoned battle ends here, with no standing, before the book is snapshotted: the new battle's calls must not trip on it
@@ -3089,6 +3096,10 @@
         if (typeof CombatDoping !== "undefined") { const d = CombatDoping.dose(U.account, D.substance, { masked: !!D.masked, depth: D.depth || 0, saga: U.account.sagas?.active?.id || "saga-0" }); U.account = d.account; if (P.inspiration != null && U.account.inspiration != null) P.inspiration = Math.min(P.inspiration, U.account.inspiration); for (const t of d.lines) U.s.log.push({ round: U.s.round, kind: "announce", actor: "player", text: t }); saveAccount(); }   // act() copies the battle's Inspiration back to the account, so the debt is taken in the battle too   // the price is unavoidable: charged when the dose rides in (merge fix: the shelved build gave the effect without the price)
       }
       if (SM?.Trial && !practice && !testBattle()) { const ta = SM.Trial.started(U.account, U.s); if (ta) { U.account = ta; saveAccount(); } }   // Tandem T2c: the price just taken is no longer owed; a Trial just begun is pending
+      if (root.ConceptCombatRoomOfTrials && !practice && !testBattle()) {
+        const rs = root.ConceptCombatRoomOfTrials.started(U.account, U.s);
+        if (rs) { U.account = rs; saveAccount(); }
+      }
       if (U.account.burn > 0 && U.s.actors.player && !U.setupOpts?.dose) {   // Red Ink's burn lands on the next bout (LF does not carry between battles, so "burn after" is paid here)
         const P = U.s.actors.player, paid = Math.min(U.account.burn, Math.max(0, P.lf - 1)); P.lf -= paid;
         U.s.log.push({ round: U.s.round, kind: "announce", actor: "player", text: `${P.name} still burns from the Red Ink: −${paid} LF.` });
@@ -3098,6 +3109,12 @@
         const opens = U.s.order[U.s.turnIndex] === "player", P = U.s.actors.player;   // the opening turn has already started: it pays now
         P.status.woozy = { left: opens ? W.turns - 1 : W.turns, apLoss: W.apLoss, damageMul: W.damageMul }; if (opens) P.tempo = Math.max(0, P.tempo - W.apLoss); U.s.log.push({ round: U.s.round, kind: "status", actor: "player", text: `${U.s.actors.player.name} is still woozy from surgery: ${W.apLoss} fewer AP for ${W.turns} turns, ${Math.round((1 - W.damageMul) * 100)}% less ability damage.` });
         U.account = { ...U.account, woozy: false }; saveAccount(); }
+      U.disheartenedPopup = null;
+      if (root.ConceptCombatRoomOfTrials && U.s.actors.player) {
+        const ra = root.ConceptCombatRoomOfTrials.apply(U.account, U.s, { practice });
+        U.account = ra.account;
+        if (ra.applied) { saveAccount(); U.disheartenedPopup = ra.popup; }
+      }
       U.llmSettings = { ...U.llmSettings, baseURL: ov.querySelector("#ccSocketEndpoint")?.value.trim() || U.llmSettings.baseURL,
         model: ov.querySelector("#ccSocketModel")?.value.trim() || U.llmSettings.model,
         provider: ov.querySelector("#ccSocketProvider")?.value || U.llmSettings.provider };
@@ -3112,6 +3129,14 @@
         ? o.narration
         : ((ov.querySelector("#ccNarration") || {}).value || params.narration || "");
       render();
+      // Disheartened (R-20261128-04): dropLoading and openNarration both clear narrationHold, so the popup
+      // waits until after those, then holds pump until OK.
+      const beginFight = () => {
+        if (U.disheartenedPopup) {
+          const text = U.disheartenedPopup; U.disheartenedPopup = null;
+          showDisheartenedPopup(text, () => pump());
+        } else pump();
+      };
       // The Redux loading screen (loading.js; PLAN-redux-loading-screen.md): every Redux fight shows the art and "<Title> Loading..." over the field until the first art has
       // arrived (a floor and a ceiling, so it neither flashes nor holds the fight). Nothing may act meanwhile: narrationHold stops the key handler and the ordered-summon
       // watchdog (both read it), and pump() only runs after. A second start, or a teardown, while loading drops the stale continuation.
@@ -3129,12 +3154,12 @@
             if (U.mode !== "menu") { dropLoading(); return; }   // navigated away while it loaded (setup, town, any door): there is no fight to open
             U.loadingUI?.remove(); U.loadingUI = null;
             U.narrationHold = false; if (U.destroyed) return;   // the hold releases even when the fight is gone (triage: the fallback can freeze a fight)
-            openNarration("open", () => pump());
+            openNarration("open", beginFight);
           });
           started = true;
         } catch (err) { console.error("loading screen", err); }
-        if (!started) { dropLoading(); openNarration("open", () => pump()); }
-      } else openNarration("open", () => pump());
+        if (!started) { dropLoading(); openNarration("open", beginFight); }
+      } else openNarration("open", beginFight);
     }
     // Forum S2: what the surface screen reads and calls. Open the map is one way: the flag clears and the map draws as it is.
     function surfaceDeps() {
@@ -4932,9 +4957,10 @@
       });
       if (SL) for (const u of Object.values(s.actors).filter((u) => u.side === p.side && u.id !== p.id && !u.defeated))   // Duy's rule: name the precious ward a death-priced seal protects
         out.push({ id: `declareWard:${u.id}`, label: `Declare ${u.name} precious · ${SL.RULES.declareAp} AP`, off: p.tempo < SL.RULES.declareAp, why: s.wards?.[p.id]?.ward === u.id ? `${u.name} is already named.` : "Duy's rule: a death-priced seal opens only to protect something precious. One live declaration; re-declaring replaces." });
-      const danceCards = E.actionOptions ? E.actionOptions(s, p.id, "rituals").filter((c) => c.act?.type === "flameOpen" || c.act?.type === "flameSustain") : [];   // Fire Dance D1: preview-checked Rituals drawer rows from action cards (T11 GUARD: empty for non-holders)
+      const danceCards = E.actionOptions ? E.actionOptions(s, p.id, "rituals").filter((c) => c.act?.type === "flameOpen" || c.act?.type === "flameSustain" || c.act?.type === "lavaOpen") : [];   // Fire Dance D1/D2: preview-checked Rituals drawer rows from action cards (T11 GUARD: empty for non-holders)
       for (const c of danceCards) out.push({ id: c.act.type, target: c.act.target, label: c.label, off: c.off, why: c.off ? c.why : c.help });
       if (p.dance?.form === "flame" && p.dance.role === "dancer") out.push({ id: "flameNote", label: `Flame Dance · ${p.dance.turnsLeft} left`, off: true, why: "Holding Flame Dance with your keeper. Take no damage or soak to earn +1 Inspiration." });
+      else if (p.dance?.form === "lava") out.push({ id: "lavaNote", label: `Lava Dance · heat ${p.dance.heat} · ${p.dance.turnsLeft} left`, off: true, why: "Holding the Lava ring. Links stay beside the centre; the centre taking a hit ends it." });
       else if (!danceCards.length && !p.dance && (p.character === "burlesque_dancer" || (p.traits || []).some((t) => (t?.id || t) === "fireDance"))) {
         out.push({ id: "flameNote", label: "Flame Dance · 15 AP", off: true, why: "Flame Dance needs a living ally within 4 tiles." });
       }
@@ -5252,7 +5278,7 @@
     // rootItems() is still every root row, flat; rootRows() is what the root menu shows once drawers are folded.
     const rootRows = () => foldDrawers(lyingGate(rootItems(), controlledFighter(U.s)));   // Survival Instincts: a lying unit's rows are off but Stand up and End turn
     const drawerItems = () => { const d = MENU_DRAWERS.find((x) => x.id === U.menu); if (!d) return []; const rows = lyingGate(rootItems(), controlledFighter(U.s)).filter((it) => drawerOf(it) === d); const grouped = d.id === "drawer:rituals" ? groupRitual(rows) : rows; return d.id === "drawer:gear" ? groupGear(grouped) : grouped; };
-    const menuList = () => heldPrices(apGate(foldRows(U.menu === "root" ? rootRows() : inDrawer() ? drawerItems() : subItems()), controlledFighter(U.s)?.tempo ?? 0, E.heldCostMul(U.s, controlledId(U.s))), E.heldCostMul(U.s, controlledId(U.s)));   // real prices in a Contact Reading hold; rows greyed when the AP is short (1:1, indexes agree)
+    const menuList = () => heldPrices(apGate(foldRows(U.menu === "root" ? rootRows() : inDrawer() ? drawerItems() : subItems()), controlledFighter(U.s)?.tempo ?? 0, E.heldCostMul(U.s, controlledId(U.s)), controlledFighter(U.s)?.lf), E.heldCostMul(U.s, controlledId(U.s)));
     function rootItems() {
       const s = U.s, p = controlledFighter(s);
       if (p.status?.buried) return [{ id: `digOut:${p.id}`, label: "Dig Out · whole turn", why: "Spend your turn digging free." }, { id: "end", label: "Wait · end turn", why: "Wait for the earth to clear." }];
@@ -5613,7 +5639,8 @@
           const ev = Object.values(s.cls?.lawEvidence?.[u.id] || {}).flat();
           const counts = TR ? TR.countsFromEvidence(ev, (s.cls?.testimony || []).filter((w) => w.target === u.id || w.subject === u.id)) : [];
           const why = revealed < 2 ? `Observe first (${revealed}/2 findings)` : !counts.length ? "No counts name them" : p.tempo < 25 ? "Needs 25 AP" : "";
-          return { id: `accuse:${u.id}`, label: `Accuse ${u.name} (${counts.length} counts)`, off: !!why, why: why || "1 rite step + presented evidence. Violence pauses; the court argues." };
+          const tally = root.ConceptCombatCourtroomUI?.accuseTally?.(counts);
+          return { id: `accuse:${u.id}`, label: `Accuse ${u.name} (${counts.length} counts${tally ? `: ${tally}` : ""})`, off: !!why, why: why || "1 rite step + presented evidence. Violence pauses; the court argues." };
         });
       }
       if (U.menu === "lens") {
@@ -5762,7 +5789,7 @@
     const cleanLabel = (t) => String(t || "").replace(/\s*▸.*$/, "").trim();
     function commandIndex() {
       const s = U.s; if (!s || s.outcome) return [];
-      const saved = U.menu, gate = (rows) => apGate(rows, controlledFighter(s)?.tempo ?? 0, E.heldCostMul(s, controlledId(s))), flat = gate(rootItems()), out = [];
+      const saved = U.menu, gate = (rows) => apGate(rows, controlledFighter(s)?.tempo ?? 0, E.heldCostMul(s, controlledId(s)), controlledFighter(s)?.lf), flat = gate(rootItems()), out = [];
       const entry = (ctx, it, path, parentOff) => ({ key: `${ctx}|${it.id}`, ctx, id: it.id, label: it.label, path, help: menuHelp(it) || "", off: !!it.off || !!parentOff,
         why: it.why || "", cost: it.x ? `${it.x.m.tempoCost} AP · ${it.x.m.cost} ΦF${lfLabel(it.x.m)}` : "" });
       for (const it of flat) if (!it.drawer && !SUBMENUS.includes(it.id)) out.push(entry("root", it, drawerOf(it)?.title || ""));
@@ -6015,6 +6042,7 @@
         if (it.id === "ritual") return act({ type: "ritual", actor: "player", at: it.at });
         if (it.id === "flameOpen") return act({ type: "flameOpen", actor: controlledId(U.s), target: it.target });   // Fire Dance D1
         if (it.id === "flameSustain") return act({ type: "flameSustain", actor: controlledId(U.s) });   // Fire Dance D1
+        if (it.id === "lavaOpen") return act({ type: "lavaOpen", actor: controlledId(U.s), target: it.target });   // Fire Dance D2
         if (it.id === "astralReturn") return act({ type: "astralReturn", actor: "player" });
         if (it.id === "astralProject") return act({ type: "astralProject", actor: "player" });
         if (it.id === "dive") return act({ type: "dive", actor: "player" });
@@ -6895,12 +6923,18 @@
         if (U.packedVessels && SL && U.s.vessels) { SL.returnPouch(U.account.vessels || (U.account.vessels = { shard: 0, bead: 0, orb: 0 }), U.s.vessels); U.packedVessels = false; }   // vessel economy: unspent pouch vessels go home (packed battles only; thin-air pouches dissolve)
         if (root.ConceptCombatFruit && !testBattle() && !U.practiceBattle) { const hp = U.s.actors[U.s.modeSetup?.hero || "player"], ff = root.ConceptCombatFruit.settleFeats(U.account, { feats: U.s.fruitFeats || [], shapes: U.s.fruitShapes || [], won: U.s.outcome.winner === "player", shaped: !!(hp?.status?.hideShape && hp.status.hideShape.expiresAt > hp.ownerTurns), drained: !!U.s.fruitDrained, struck: !!U.s.fruitStruck }); U.account = ff.account; U.reward.lines.push(...ff.lines); }   // Sinkerfruit respec S1a: feats count in real battles only (off unless FR.RULES.respec)
         if (root.ConceptCombatFruit && !testBattle()) { const fs = root.ConceptCombatFruit.settleFruit(U.account, { hunterDown: !!(U.s.actors.hunter && U.s.actors.hunter.defeated), hunterName: U.s.actors.hunter?.name || "a hunter", lost: U.s.outcome.winner !== "player", submitted: !!U.s.actors.player?.submitted, bossesDown: !U.practiceBattle && U.s.outcome.winner === "player" ? Object.values(U.s.actors).filter((u) => u.boss && u.defeated && u.side !== "player").length : 0, studyNotes: U.s.fruitStudyNotes || null }); U.account = fs.account; U.reward.lines.push(...fs.lines); }   // OP1 §6-8: installments share today's tally (stall first), then the purse, the claim, the raise; Perfect Recall S6c: battle study notes land on the account
+        if (!testBattle() && !U.practiceBattle && U.s.crewRep && typeof U.s.crewRep === "object") U.account = { ...U.account, crewRep: { ...(U.account.crewRep || {}), ...U.s.crewRep } };   // Reputation R1b (R-20261130-39): the battle's standing goes back to the save, before the exile settle below so an exorcism's halving is kept
         if (root.ConceptCombatTenancy && U.s.tenancy && !U.s.actors[U.s.tenancy.host]?.tenant?.borrowed && !testBattle() && !U.practiceBattle) { const hp = U.s.actors[U.s.tenancy.host], t = hp?.tenant, ts = root.ConceptCombatTenancy.settle(U.account, { won: U.s.outcome.winner === "player", heldBack: !!t?.heldBack, uses: t?.uses, usesMax: t?.usesMax, exorcised: !!U.s.tenancy?.exorcised }); U.account = ts.account; U.reward.lines.push(...ts.lines); }   // Exile tenancy (T0a): +4 a battle housed, +3 restraint
         if (MK && !testBattle()) { const mt = MK.tickMarket(U.account, { won: U.s.outcome.winner === "player" }); U.account = mt.account; U.reward.lines.push(...mt.lines); }   // vessel economy: the market-day turns on real battles (parts inflow, floods reset, campaign ticks, orders refresh)
         if (root.ConceptCombatFruit && U.s.actors.rival?.fruit && !testBattle() && !U.practiceBattle) { const rs = root.ConceptCombatFruit.settleRival(U.account, { fruit: U.s.actors.rival.fruit.id, defeated: root.ConceptCombatFruit.rivalBeaten(U.s.actors.rival, U.s.actors), won: U.s.outcome.winner === "player", seed: U.s.seed }); U.account = rs.account; U.reward.lines.push(...rs.lines); }   // Sinkerfruit respec S4b: beat the rival, maybe win its fruit (account/fruit.js)
         if (root.ConceptCombatFruit) { const fd = root.ConceptCombatFruit.afterBattle(U.account, { won: U.s.outcome.winner === "player", test: testBattle(), seed: U.s.seed, abroad: U.s.actors.rival?.fruit?.id || null }); if (fd.dropped) { U.account = fd.account; U.reward.lines.push(fd.line); } }   // Sinkerfruit: a won battle can surface a pooled fruit (account/fruit.js)
         if (root.ConceptCombatOrders && !testBattle() && !U.practiceBattle) { const so = root.ConceptCombatOrders.settleOrders(U.account, U.s); U.account = so.account; U.reward.lines.push(...so.lines); }   // talk orders: trust + respect write home (practice saves nothing)
         if (SM?.Trial && !testBattle() && !U.practiceBattle) { const ts = SM.Trial.settle(U.account, U.s); U.account = ts.account; U.reward.lines.push(...ts.lines); }   // Tandem T2c: a Trial's pass or fail, the retry count, a spent free call
+        if (root.ConceptCombatRoomOfTrials && !testBattle() && !U.practiceBattle) {
+          const es = root.ConceptCombatRoomOfTrials.settle(U.account, U.s);
+          U.account = es.account;
+          U.reward.lines.push(...es.lines);
+        }
         if (sageLines.length) U.reward.lines.push(...sageLines);
         if (U.account.burn) U.reward.lines.push(`Red Ink's blowback: ${U.account.burn} LF burns at the start of your next battle, win or lose.`);   // W9.4: paid at the next battle's start (see the battle-start hook)
         if (typeof CombatSagas !== "undefined") {   // W9.6: sagas read the account and write the spine (close is declared in the Field Kit: sagaCard)
@@ -7213,6 +7247,22 @@
       const tip = $("ccTip"); tip.hidden = false; tip.innerHTML = `<b class="${tone === "good" ? "cc-good" : "cc-bad"}">${esc(msg)}</b>`; tip.style.left = "16px"; tip.style.top = "12px";
       clearTimeout(flashTip.t); flashTip.t = setTimeout(() => { tip.hidden = true; }, 2200);
     }
+    function showDisheartenedPopup(text, resume) {
+      const arena = $("ccCanvas") && $("ccCanvas").parentElement;
+      if (!arena || !text) { if (resume) resume(); return; }
+      const prev = arena.querySelector(".cc-disheartened");
+      if (prev) prev.remove();
+      const box = arena.ownerDocument.createElement("div");
+      box.className = "cc-card cc-disheartened";
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-label", "Disheartened");
+      box.innerHTML = `<p>${esc(text)}</p><button type="button" class="cc-primary" data-disheartened-ok>OK</button>`;
+      arena.appendChild(box);
+      U.narrationHold = true;
+      const ok = box.querySelector("[data-disheartened-ok]");
+      const close = () => { box.remove(); U.narrationHold = false; if (resume) resume(); };
+      if (ok) { ok.onclick = close; ok.focus(); }
+    }
     function onKey(e) {
       if (!host.isConnected || host.closest("[hidden]") || liveCourt?.open) return;
       if (e.target.closest(".cc-agent-controls")) return;
@@ -7311,6 +7361,7 @@
       // menus in Concept combat kicks you out to this page"). True when it stepped back; false at the main menu itself.
       quickBattle() { startSafely({ randomEncounter: true, everything: true, opener: "player" }); },   // the home page's Quick battle: the setup screen's Random Encounter
       surfaceBattle(o = {}) { return surfaceBattle(o); },   // Redux's Forum button (tools/web-build/play.js)
+      logText: () => logText(),   // the Observatory arena viewer's Copy log and Save log: the same text as the Copy Log button (AV1c)
       openFieldKit() { showAccount(); },   // the home page's Field Kit
       fightSecretWarrior() { if (!SN) return false; startSafely({ encounter: "secretWarriorNext", opener: "player" }); return true; },   // the home page's Fight Secret Warrior (Mala, 2026-10-28)
       backOut() {

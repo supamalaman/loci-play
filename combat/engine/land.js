@@ -46,7 +46,8 @@
       const T = R.temper || {}, c = composition(s);
       const warnAt = Math.max(T.minWarn || 8, Math.min(R.emergeAt, Math.round(R.warnAt + c.rock * (T.rockPatience || 0) - c.living * (T.greenMercy || 0))));
       const voice = (R.voice || {})[s.arena?.archetype] || R.voice?.default || {};
-      return { warnAt, emergeAt: warnAt * 2, forgive: Math.round(c.living * (T.forgiveRate || 0)), voice };
+      const stirAt = Math.round(warnAt * (R.stirShare ?? 0.5));   // CB1: the land stirs at half Gaia's line
+      return { warnAt, emergeAt: warnAt * 2, stirAt, forgive: Math.round(c.living * (T.forgiveRate || 0)), voice };
     }
 
     // The share of the place's hidden cards this fighter has revealed (Observe place), over controlAt. The place
@@ -132,14 +133,30 @@
             why: ["Living ground forgives a little every round; warn her again and she remembers faster."] });
         }
       }
-      if (s.rules.land === false || st.wounds < tp.warnAt) return;
-      if (Object.values(s.actors).some((u) => u.boss === "gaia" && !u.defeated)) return;
-      const p = Math.min(1, (st.wounds - tp.warnAt) / Math.max(1, tp.emergeAt - tp.warnAt));
-      if (p < 1 && H.seededChance(`${s.seed}:gaia-emerges:${s.round}`) >= p) return;
-      const sinner = worstOffender(s); if (!sinner) return;
-      const allySide = sinner.side === "player" ? "enemy" : "player";
-      const spot = nearestOpen(s, sinner); if (!spot) return;
-      arrive(s, sinner, allySide, spot);
+      if (s.rules.land === false) return;
+      const gaiaOut = Object.values(s.actors).some((u) => u.boss === "gaia" && !u.defeated);
+      if (st.wounds >= tp.warnAt && !gaiaOut) {
+        const p = Math.min(1, (st.wounds - tp.warnAt) / Math.max(1, tp.emergeAt - tp.warnAt));
+        if (p >= 1 || H.seededChance(`${s.seed}:gaia-emerges:${s.round}`) < p) {
+          const sinner = worstOffender(s);
+          const spot = sinner && nearestOpen(s, sinner);
+          if (spot) arrive(s, sinner, sinner.side === "player" ? "enemy" : "player", spot);
+          // T-CB4: her block runs first and arrive() sets st.gaia, so the stir guards below
+          // (!st.gaia, no live gaia unit) already suppress the stir in her emerge round.
+        }
+      }
+      // CB1 (cryptobiosphere): the stir. Dark behind the cryptobiosphere switch (off until CB2).
+      // Below her line this is the only thing that runs; above it, only when her roll fails or finds
+      // no one. CB1 only stirs: a successful call sets st.called for CB2 to summon on; nothing arrives.
+      if (s.rules?.land?.cryptobiosphere === true && !st.gaia && !st.called && !gaiaOut && st.wounds >= tp.stirAt) {
+        if (!st.stirred) {
+          st.stirred = true;
+          H.log(s, { kind: "landStir", text: "The ground stirs under the fighting.",
+            why: [`The land has taken ${st.wounds} wounds this battle; at ${tp.warnAt} Gaia may notice.`] });
+        }
+        const q = Math.min(1, (st.wounds - tp.stirAt) / Math.max(1, tp.warnAt - tp.stirAt));
+        if (q >= 1 || H.seededChance(`${s.seed}:cryptobiosphere-stirs:${s.round}`) < q) st.called = true;
+      }
     }
     function nearestOpen(s, u) {
       const open = (x, y) => H.inside(s, x, y) && !H.tileAt(s, x, y).blocksMove && !H.actorAt(s, x, y) && !H.barrierAt(s, x, y) && !(s.arena.objects || []).some((o) => o.x === x && o.y === y);

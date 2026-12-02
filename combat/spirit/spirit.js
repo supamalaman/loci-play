@@ -78,8 +78,16 @@
   // Hidden-calm (recorded reading): hidden while NOT outnumbered by the known count — lurkers amid a
   // crowd scout; only a calm hidden side tends. Pairs split by kit (a tankier kit screens and no
   // one leads; matched kits keep leader + striker) and never admin.
+  // Crossings T1 (claude-crossings-spec section 7; R-20261130-35): a woken structure (Tsukumogami, u.awakened) never
+  // leads and is never counted in the kit read below; its role is always screen, holding the line by its waker.
   function assignRoles(s, side, H) {
-    const us = live(s, side), t = R(s);
+    const all = live(s, side), woken = all.filter((u) => u.awakened);
+    const roles = crewRoles(s, side, woken.length ? all.filter((u) => !u.awakened) : all, H);
+    for (const u of woken) roles[u.id] = "screen";
+    return roles;
+  }
+  function crewRoles(s, side, us, H) {
+    const t = R(s);
     if (!us.length) return {};
     if (us.length === 1) return { [us[0].id]: "striker" };
     const st = stanceOf(s, side, H);

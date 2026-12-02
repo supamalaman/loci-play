@@ -36,6 +36,7 @@
     immovable: { name: "Immovable", help: "Set: forced movement cancelled, Nigredo · impact −20%. Slows you after." }, anchor: { name: "Anchored", help: "Anchored: the next forced displacement is cancelled. Damage is not reduced." }, constrained: { name: "Held" }, prone: { name: "Prone", help: "On the floor: you cannot move until your next turn start." }, foldedAway: { name: "Folded Away", help: "In the Clown's pocket: off the board until they pop you adjacent, or until the Clown is Stunned." },
     tauntProtection: { name: "Braced against a taunt", help: "Braced against the taunt's source: their damage reduced." }, afraid: { name: "Afraid" }, standDown: { name: "Standing down" },
     truce: { name: "Truce" }, hospitalityRejected: { name: "Hospitality rejected", help: "A guest refused the meal. For two rounds his stations sharpen nothing, his free preparation is off and he cannot set a table." },
+    guestRight: { name: "Guest Right", help: "Resists 4 damage once a round (not from the host) and heals 2 at each turn end, for 2 outside rounds." },
     trapped: { name: "Trapped", help: "No way off the set but through: the only exits are CUT, ruin, or the twelfth take." },
     malnote: { name: "Blessing of Malnote", help: "+1 move, ×0.85 damage taken." },
     ambush: { name: "Ambush set", help: "Anyone ending a move closer before your next turn is hit." },
@@ -70,6 +71,7 @@
     marked: { name: "Marked", help: "Marked by a gaze: the gazer's sight-line techniques are armed on you." },
     verse: { name: "Held verse", help: "A drawn line, already paid for: deliver it or discard it." },
     woozy: { name: "Woozy", text: "~", color: "#c9b3e8", help: "Surgery anaesthetic: fewer action points at each turn start and ability damage reduced, until it wears off." },
+    disheartened: { name: "Disheartened", text: "↓", color: "#9aa0ae", help: "After a failed trial: ΦF recovery is hindered by 10% for this battle." },
     whatIf: { name: "What If", help: "The kit is a draft: every basic may be played as another known basic." }
   };
   const finite = (n) => typeof n === "number" && Number.isFinite(n);
@@ -108,6 +110,7 @@
       if (key === "rememberedThreats" && finite(value.multiplier)) row.detail = `×${value.multiplier}`;
       if (key === "ambush" && finite(value.potency)) row.detail = `${value.potency} Albedo on approach`;
       if (key === "woozy") { row.detail = [finite(value.apLoss) ? `−${value.apLoss} AP` : "", finite(value.damageMul) ? `ability damage ×${value.damageMul}` : "", finite(value.left) ? plural(value.left, "turn") + " left" : ""].filter(Boolean).join(", "); if (finite(value.left)) row.count = value.left; }
+      if (key === "disheartened" && finite(value.regenMul)) row.detail = `ΦF recovery ×${value.regenMul}`;
       if (key === "bleed" && finite(value.drain)) row.detail = `−${value.drain} LF / turn`;
       if (key === "cushion") row.detail = [finite(value.mul) ? `×${value.mul}` : "", finite(value.uses) ? `${value.uses} left` : ""].filter(Boolean).join(", ");
       if (key === "cyphPocket" && value.id) row.detail = ability(value.id);

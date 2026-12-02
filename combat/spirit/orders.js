@@ -295,6 +295,13 @@
     const n = Object.values(counts).reduce((sum, c) => sum + c, 0);
     return `${capWord(countWord(n))} fight as one: ${list}.`;
   }
+  // "Doric pillar (awakened)" -> "A woken Doric pillar"; "Cruise Ship Wreck (awakened)" -> "A woken cruise ship wreck".
+  const PROPER = /^(Doric|Ionic|Corinthian|Tuscan|Roman)$/;
+  function wokenPhrase(name) {
+    const words = String(name || "structure").replace(/ \(awakened\)$/, "").split(" "), title = words.every((w) => /^[A-Z]/.test(w));
+    const noun = words.map((w, i) => PROPER.test(w) || (i > 0 && !title) ? w : w[0].toLowerCase() + w.slice(1)).join(" ");
+    return `A woken ${noun}`;
+  }
   function unled(s, side, us) {
     if (side === "bystander" || us.length < 2) return false;
     // u.gaia is already unconducted. A joined Gaia sets boss, which conducted() does not read.
@@ -338,6 +345,8 @@
     if (step >= 2 && cache) {
       const structure = structureLine(cache.roles, us);
       if (structure) out.push(structure);
+      const woken = us.find((u) => u.awakened && !concealed(u));   // Crossings T1: the team read counts it (spec Text table: "A woken {structure} stands with them.")
+      if (woken) out.push(`${wokenPhrase(woken.name)} stands with them.`);
       const leader = visible(s, Object.keys(cache.roles || {}).find((id) => cache.roles[id] === "leader"));
       if (leader) out.push(`${leader.name} leads them.`);
       const cover = visible(s, cache.signals?.protect);

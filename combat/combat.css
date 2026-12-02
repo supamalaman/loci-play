@@ -34,6 +34,8 @@
 .cc-zoom #ccFollowPaused { background: #3a2f12cc; border-color: #d9b45a; color: #f1dca0; }
 .cc-view button[aria-pressed="true"] { border-color: #e9c46a; }
 .cc-tip { position: absolute; pointer-events: none; background: #0d0c10ee; border: 1px solid #5a5466; border-radius: 6px; padding: 6px 9px; font: max(var(--pn-text-floor), calc(12px * var(--pn-text-step)))/1.45 ui-monospace, Menlo, monospace; max-width: 340px; z-index: 3; }
+.cc-disheartened { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); z-index: 6; max-width: 28rem; padding: 14px 16px; pointer-events: auto; }
+.cc-disheartened p { margin: 0 0 12px; }
 
 /* FF-style windows: blue gradient panels, white border */
 .cc-windows { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(250px, 330px); gap: 10px; height: 260px; min-height: 260px; max-height: 260px; }
@@ -784,7 +786,10 @@
 .cc-overlay.cc-town-host { display:block; padding:0; overflow:hidden; background:#1c2a22; }
 .cc-town { position:absolute; inset:0; }
 .cc-town-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; image-rendering:pixelated; }
-.cc-town-nav { position:absolute; left:14px; top:14px; display:flex; flex-direction:column; gap:6px; width:min(220px, 40%); padding:12px; background:#15131bdd; border:1px solid #3a3550; border-radius:8px; }
+.cc-town-nav { position:absolute; left:14px; top:14px; display:flex; flex-direction:column; gap:6px; width:min(220px, 40%); padding:12px; background:#15131bdd; border:1px solid #3a3550; border-radius:8px; max-height:min(calc(100% - 28px), calc(100dvh - 42px)); box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.cc-town-nav > * { flex-shrink:0; }   /* the doors keep their height; the nav scrolls instead (Mala, 2026-12-01: "the Town sidebar should be scrollable") */
+/* 100dvh - 42px: in a window shorter than .cc's minimum height (about 540 px, a short browser window in Redux) the overlay runs past the
+   screen, so the nav is also capped by the window: it sits 28 px down (overlay 14 + nav 14) and keeps a 14 px margin (Kevel AD's size probe, 2026-12-01). */
 .cc-town-nav h2 { margin:0 0 4px; font-size:max(var(--pn-text-floor), calc(16px * var(--pn-text-step))); }
 .cc-town-nav button { text-align:left; }
 .cc-town-nav p { margin:6px 0 0; font-size:max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); }

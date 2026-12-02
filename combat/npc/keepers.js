@@ -85,6 +85,7 @@
     enemyBubbles: w("served", "ui.js:3883", ["showDialogueFrom"], null, "already served: speakers.js heads"),
     bondLedger: w("jatayu", "bonds/ledger-ui.js:mount", [], "S1"),   // Bonds B1 (claude-bonds-spec, R-20261122-11): the Bonds window opens inside Jatayu's strip from its Bonds button, no show* function
     dive: w(null, "ui.js:showDive", ["showDive"], null, "a dive is silent: the lamp and the breath bar are the only voices (sunken ruins R1, claude-sunken-ruins-spec 4.1)"),
+    disheartened: w(null, "ui.js:showDisheartenedPopup", ["showDisheartenedPopup"], null, "system notice at battle start (Disheartened, R-20261128-04): the Trial penalty in plain words before the fight, no keeper (1.3.583 merge)"),
     palace: w(null, "ui.js:showPalace", ["showPalace"], null, "residents speak for themselves in the topic panel; the hall keeps no keeper (mind palace MP1)"),
     museum: w("museumKeeper", "ui.js:showMuseum", ["showMuseum"], "S6"),   // Museum M2: the town door's panel; keeper unnamed (M9)
     familiarPicker: w("contextual", "ui.js:showFamiliarPicker", ["showFamiliarPicker"], "S6"),   // Familiar S3 (codex-familiar-s3-build rev 1): the familiar collection, opened from the field and from the battle's Familiars command; like the summon card, S6 names who speaks

@@ -156,9 +156,12 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   function isFuel(w, x, y) {
     if (!inside(w.arena, x, y) || (w.wet[K(x, y)] ?? -1) >= w.round) return 0;
     if ((w.dams || []).includes(K(x, y)) || (w.gardens || []).includes(K(x, y))) return 0;
+    if (mossAt(w, "sphagnum", x, y)) return 0;   // L2: sphagnum is waterlogged ground: fire cannot cross it
     const def = W.monsters.brushfire, o = objAt(w, x, y);
     if (o && !o.protected && def.objectFuel[o.material]) return def.objectFuel[o.material];
-    return def.fuel[w.arena.map[y][x]] || 0;
+    const base = def.fuel[w.arena.map[y][x]] || 0;
+    if (mossAt(w, "cushion", x, y)) return Math.max(base, 1);   // L2: a dry cushion tile is fuel
+    return base;
   }
 
   // ── items ────────────────────────────────────────────────────────────────
@@ -166,7 +169,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     const w = clone(world), events = [{ kind: "item", item, at, text: `${W.items[item].name} used at (${(at || []).join(",")}).` }];
     if (item === "flare") {
       if (!isFuel(w, ...at)) events.push({ kind: "note", text: "Nothing there will burn." });
-      else if (active(w, "brushfire")) active(w, "brushfire").tiles[K(...at)] = 0, events.push({ kind: "note", text: "The fire takes a new front." });
+      else if (active(w, "brushfire")) { const f = active(w, "brushfire"); addTile(f, at[0], at[1]); events.push({ kind: "note", text: "The fire takes a new front." }); }
       else if (canAppear(w, "brushfire")) events.push(spawn(w, "brushfire", at, "a flare lands in dry fuel"));
     } else if (item === "bait") {
       w.bait.push({ x: at[0], y: at[1], untilRound: w.round + 2 });
@@ -181,13 +184,13 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       for (const [dx, dy] of [[0, 0], ...DIRS]) {
         const x = at[0] + dx, y = at[1] + dy; if (!inside(w.arena, x, y)) continue;
         w.wet[K(x, y)] = w.round + 3;
-        const f = active(w, "brushfire"); if (f && K(x, y) in f.tiles) { delete f.tiles[K(x, y)]; events.push({ kind: "fireOut", at: [x, y], text: `Fire doused at (${x},${y}).` }); }
+        const f = active(w, "brushfire"); if (f && K(x, y) in f.tiles) { removeTile(f, x, y); events.push({ kind: "fireOut", at: [x, y], text: `Fire doused at (${x},${y}).` }); }
       }
     } else if (item === "dewJar" || item === "bluebellJar") {
       const x = at[0], y = at[1];
       if (inside(w.arena, x, y)) {
         w.wet[K(x, y)] = w.round + 3;
-        const f = active(w, "brushfire"); if (f && K(x, y) in f.tiles) { delete f.tiles[K(x, y)]; events.push({ kind: "fireOut", at: [x, y], text: `Fire doused at (${x},${y}).` }); }
+        const f = active(w, "brushfire"); if (f && K(x, y) in f.tiles) { removeTile(f, x, y); events.push({ kind: "fireOut", at: [x, y], text: `Fire doused at (${x},${y}).` }); }
       }
     } else if (item === "sweetBait" || item === "sunflowerJar" || item === "marigoldJar") {
       w.bait.push({ x: at[0], y: at[1], untilRound: w.round + 3 });
@@ -551,10 +554,18 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       if (surge) surge.push([x, y]);
       const u = !surge && unitAt(w, x, y);
       if (u) damageUnit(w, u, def.damage, def.channel, prev, events, def.shove, "The flood surges:", m.kind, m.id);
-      const f = active(w, "brushfire"); if (f && K(x, y) in f.tiles) { delete f.tiles[K(x, y)]; events.push({ kind: "fireOut", at: [x, y], text: `The flood puts out fire at (${x},${y}).` }); }
+      const f = active(w, "brushfire"); if (f && K(x, y) in f.tiles) { removeTile(f, x, y); events.push({ kind: "fireOut", at: [x, y], text: `The flood puts out fire at (${x},${y}).` }); }
       if (!surge) w.wet[K(x, y)] = w.round + 3;
       if ((w.dams || []).includes(K(x,y))) { m.strength -= 1; events.push({kind:"wildTerrain",id:m.id,at:[x,y],text:`Check Dam at (${x},${y}) reduces flood strength by 1.`}); }
       if ((w.gardens || []).includes(K(x,y))) { m.done="absorbed by a Rain Garden"; events.push({kind:"wildTerrain",id:m.id,at:[x,y],text:`Rain Garden at (${x},${y}) absorbs the flood front.`}); }
+      // L2: a soaking mat drinks the front (strength, not a full stop: a garden ends it, a mat only weakens it).
+      for (const f of w.wild || []) {
+        const soak = (((W.fields || {})[f.kind] || {}).clear || {}).soakFlood;
+        if (f.form === "field" && soak && f.tiles && K(x, y) in f.tiles) {
+          m.strength -= soak;
+          events.push({ kind: "wildTerrain", id: m.id, at: [x, y], text: `${W.fields[f.kind].label} at (${x},${y}) soaks the flood front.` });
+        }
+      }
       if ((w.drains || []).includes(K(x,y))) { m.done="routed away by graded drainage"; events.push({kind:"wildTerrain",id:m.id,at:[x,y],text:`Graded drainage at (${x},${y}) routes the flood front away.`}); }
       if (def.absorbOn.includes(w.arena.map[y][x])) m.strength -= 1;
       m.x = x; m.y = y; prev = [x, y];
@@ -565,6 +576,32 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     if (m.strength <= 0) m.done = "soaked into permeable ground";
   }
 
+  // L2 (bryophyte, H2): tile hit points and dormancy live in parallel maps so m.tiles keeps its age
+  // shape. addTile/removeTile are the only writers of m.tiles; the parallel life-maps (tileHp, dormant,
+  // moist, transitions) are written only by the helpers, dormancyTick (sleep/wake) and clearTiles (HP
+  // banking on a hit), and every removal path cleans all maps through removeTile, so no path orphans an
+  // entry (T-H2 pins this by grep).
+  function fieldFullHp(kind) { const hp = (((W.fields || {})[kind] || {}).clear || {}).hp; return hp == null ? null : hp; }
+  function addTile(m, x, y) {
+    const k = K(x, y);
+    m.tiles[k] = 0;
+    const full = fieldFullHp(m.kind);
+    if (full != null) (m.tileHp ||= {})[k] = full;
+  }
+  function removeTile(m, x, y) {
+    const k = K(x, y);
+    delete m.tiles[k];
+    if (m.tileHp) delete m.tileHp[k];
+    if (m.dormant) delete m.dormant[k];
+    if (m.moist) delete m.moist[k];
+    if (m.transitions) delete m.transitions[k];
+  }
+  function ageTile(m, k) { m.tiles[k] += 1; }
+  // A tile of the named moss kind at (x, y), in any field.
+  function mossAt(w, kind, x, y) {
+    const k = K(x, y);
+    return (w.wild || []).some((f) => f.kind === kind && f.form === "field" && f.tiles && k in f.tiles);
+  }
   // Field spread candidates: adjacent tiles with their chance.
   function frontier(w, m) {
     const def = W.monsters[m.kind], out = new Map();
@@ -574,12 +611,13 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     const shade = sp.shadeSkip || (bonus && bonus.shade != null) ? VR.shadeTiles(w.arena) : new Set();
     const onto = sp.onto || [",", "m"];
     for (const k of Object.keys(m.tiles)) {
+      if (m.dormant && k in m.dormant) continue;   // L2: dormant tiles do not spread
       const [x, y] = P(k);
       for (const [dx, dy] of DIRS) {
         const nx = x + dx, ny = y + dy, nk = K(nx, ny);
         if (!inside(w.arena, nx, ny) || nk in m.tiles || out.has(nk)) continue;
         if (bonus) {
-          const f = bonusChance(w, sp, bonus, shade, nx, ny);
+          const f = bonusChance(w, m, sp, bonus, shade, nx, ny);
           if (f > 0) out.set(nk, { at: [nx, ny], chance: Math.min(1, f) });
         } else if (sp.mode === "fuel") {
           const c = isFuel(w, nx, ny) * (def.biomeMul[w.arena.archetype] ?? 1);
@@ -596,14 +634,18 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   }
   // L1 (bryophyte): a "bonus" spread row. A tile takes base + each bonus it earns (shade, wet or beside water,
   // a hard tile); `onto` limits the tile chars; `only` names the bonuses a tile must earn at least one of.
-  function bonusChance(w, sp, bonus, shade, x, y) {
+  function bonusChance(w, m, sp, bonus, shade, x, y) {
     const ch = w.arena.map[y][x], t = D.terrain[ch] || {}, k = K(x, y);
     const water = (cx, cy) => inside(w.arena, cx, cy) && ["w", "~"].includes(w.arena.map[cy][cx]);
     if (t.blocksMove || objAt(w, x, y)?.blocksMove || (sp.onto ? !sp.onto.includes(ch) : water(x, y))) return 0;   // water itself only when `onto` names it
+    // L2: `nearKind` is a tile of another field of the same kind beside the candidate, so one mat can
+    // bridge toward a neighboring mat while a lone mat never takes dry open ground.
+    const nearKind = !!(m && m.kind && (w.wild || []).some((f) => f !== m && f.kind === m.kind && f.form === "field" && f.tiles && DIRS.some(([dx, dy]) => K(x + dx, y + dy) in f.tiles)));
     const has = {
       shade: shade.has(k),
       wet: (w.wet[k] ?? -1) >= w.round || water(x, y) || DIRS.some(([dx, dy]) => water(x + dx, y + dy)),
       hard: (t.tags || []).includes("hard"),
+      nearKind,
     };
     if (sp.only && !sp.only.some((b) => has[b])) return 0;
     return Object.keys(has).reduce((c, b) => c + (has[b] ? bonus[b] || 0 : 0), sp.base || 0);
@@ -611,24 +653,32 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   function actSpread(w, m, events) {
     const row = W.fields[m.kind], sp = row.spread;
     const opts = frontier(w, m).filter((f) => roll(w, m.id, "grow:" + K(...f.at)) < f.chance).slice(0, sp.perRound ?? 1);
-    for (const f of opts) { m.tiles[K(...f.at)] = 0; events.push({ kind: "fieldGrow", field: m.kind, at: f.at, text: `${row.label} grows onto (${f.at.join(",")}).` }); }
+    for (const f of opts) { addTile(m, f.at[0], f.at[1]); events.push({ kind: "fieldGrow", field: m.kind, at: f.at, text: `${row.label} grows onto (${f.at.join(",")}).` }); }
   }
   function actFire(w, m, events) {
     const def = W.monsters.brushfire;
     // burn what's already burning
     for (const k of Object.keys(m.tiles)) {
       const [x, y] = P(k);
-      if ((w.gardens || []).includes(k)) { delete m.tiles[k]; events.push({kind:"fireOut",at:[x,y],text:`Rain Garden extinguishes fire at (${x},${y}).`}); continue; }
+      if ((w.gardens || []).includes(k)) { removeTile(m, x, y); events.push({kind:"fireOut",at:[x,y],text:`Rain Garden extinguishes fire at (${x},${y}).`}); continue; }
+      // L2: fire burns moss where it stands. Data-driven: any numbered-HP field whose clear row is not
+      // fire-proof (the creeper's null-HP row and sphagnum are excluded by the hp/fire tests, not by kind).
+      for (const c of w.wild || []) {
+        const crow = (((W.fields || {})[c.kind] || {}).clear || {});
+        if (c.form !== "field" || typeof crow.hp !== "number" || crow.fire === false || !c.tiles || !(k in c.tiles)) continue;
+        removeTile(c, x, y);
+        events.push({ kind: "mossBurned", at: [x, y], text: `Fire burns ${W.fields[c.kind].label.toLowerCase()} at (${x},${y}).` });
+      }
       const u = unitAt(w, x, y); if (u) damageUnit(w, u, def.damage, def.channel, [x, y], events, 0, "Fire:", m.kind, m.id);
       const o = objAt(w, x, y);
       if (o && !o.protected && o.maxHp) { const r = VR.damageObject(w.arena, o.id, def.objectDamage, { from: [x - 1, y], channel: "citrinitas" }); w.arena = r.arena; events.push(...r.events); }
-      m.tiles[k] += 1;
+      ageTile(m, k);
     }
     // spread
-    for (const f of frontier(w, m)) if (roll(w, m.id, "spread:" + K(...f.at)) < f.chance) { m.tiles[K(...f.at)] = 0; events.push({ kind: "fireSpread", at: f.at, text: `Fire spreads to (${f.at.join(",")}).` }); }
+    for (const f of frontier(w, m)) if (roll(w, m.id, "spread:" + K(...f.at)) < f.chance) { addTile(m, f.at[0], f.at[1]); events.push({ kind: "fireSpread", at: f.at, text: `Fire spreads to (${f.at.join(",")}).` }); }
     // burn out
     for (const [k, n] of Object.entries(m.tiles)) if (n >= def.burnRounds) {
-      delete m.tiles[k]; const [x, y] = P(k);
+      const [x, y] = P(k); removeTile(m, x, y);
       if (def.fuel[w.arena.map[y][x]]) w.arena.map = w.arena.map.map((row, yy) => (yy === y ? row.slice(0, x) + def.burntTo + row.slice(x + 1) : row));
       events.push({ kind: "fireOut", at: [x, y], text: `(${x},${y}) burns out.` });
     }
@@ -643,17 +693,46 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       const o = objAt(w, x, y); if (o && o.material === "plant" && !o.protected) { const r = VR.damageObject(w.arena, o.id, def.smother, {}); w.arena = r.arena; events.push(...r.events); }
     }
     const opts = frontier(w, m).filter((f) => roll(w, m.id, "grow:" + K(...f.at)) < f.chance).slice(0, W.fields.creeper.spread.perRound);
-    for (const f of opts) { m.tiles[K(...f.at)] = 0; events.push({ kind: "creeperGrow", at: f.at, text: `Creeper grows onto (${f.at.join(",")}).` }); }
+    for (const f of opts) { addTile(m, f.at[0], f.at[1]); events.push({ kind: "creeperGrow", at: f.at, text: `Creeper grows onto (${f.at.join(",")}).` }); }
   }
 
-  // Area damage clears a field kind: the engine calls this for area effects of potency ≥ clearedBy.
-  function clearTiles(world, tiles, potency, kind = "creeper") {
+  // L2 (bryophyte): tile hit points. clear.hp null (creeper) clears at once on any damaging footprint;
+  // a number tracks per-tile HP: normal attacks remove `amount` (1), area effects ceil(potency / 4), the
+  // tile is removed at 0. Dormant tiles ignore everything but fire or area potency 8+. A blow that does
+  // not clear a live tile scatters one neighbouring tile 1 in 4 (seeded). Kinds with no clear.hp row
+  // (brushfire) are never attack-clearable.
+  function clearTiles(world, tiles, hit = {}, kind = "creeper") {
     const w = clone(world), events = [], c = active(w, kind);
     const row = ((W.fields || {})[kind] || {}).clear || {};
-    const clearedBy = row.clearedBy ?? (W.monsters[kind] || {}).clearedBy;
     const label = (((W.fields || {})[kind] || {}).label) || kind;
     const eventKind = row.eventKind || "creeperCleared";
-    if (c && potency >= clearedBy) for (const [x, y] of tiles) if (K(x, y) in c.tiles) { delete c.tiles[K(x, y)]; events.push({ kind: eventKind, at: [x, y], text: `${label} cleared at (${x},${y}).` }); }
+    const hp = row.hp;
+    const amount = hit.amount ?? 0, potency = hit.potency ?? 0, fire = !!hit.fire;
+    const cleared = (x, y) => { removeTile(c, x, y); events.push({ kind: eventKind, at: [x, y], text: `${label} cleared at (${x},${y}).` }); };
+    if (c && hp !== undefined) for (const [x, y] of tiles) {
+      const k = K(x, y);
+      if (!(k in c.tiles)) continue;
+      if (hp === null) { cleared(x, y); continue; }   // the creeper keeps its old rule: instant
+      if (fire) {
+        if (row.fire === false) continue;   // sphagnum: fire does not cross it
+        cleared(x, y); continue;
+      }
+      if (c.dormant && k in c.dormant) {
+        if (potency >= 8) cleared(x, y);
+        continue;   // dormant ignores ordinary blows and small areas alike
+      }
+      const left = ((c.tileHp || {})[k] ?? hp) - amount;
+      if (left <= 0) { cleared(x, y); continue; }
+      (c.tileHp ||= {})[k] = left;
+      if (roll(w, c.id, "scatter:" + k) < 0.25) {
+        const opts = DIRS.map(([dx, dy]) => [x + dx, y + dy]).filter(([nx, ny]) => inside(w.arena, nx, ny) && !(K(nx, ny) in c.tiles) && walkable(w, nx, ny) && !unitAt(w, nx, ny));
+        if (opts.length) {
+          const at = opts[Math.floor(roll(w, c.id, "scatter-at:" + k) * opts.length)];
+          addTile(c, at[0], at[1]);
+          events.push({ kind: "fieldScatter", at, text: `${label} fragments scatter onto (${at.join(",")}).` });
+        }
+      }
+    }
     if (c && !Object.keys(c.tiles).length) c.done = "cleared";
     return { world: w, events: events.concat(fleeing(w)) };
   }
@@ -782,6 +861,50 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     events.push({ kind: "wildPoison", id: m.id, at: [m.x, m.y], text: `${p.label}: ${m.name} loses ${before - m.lf} LF${p.turnsLeft > 0 ? ` (${p.turnsLeft} more turn${p.turnsLeft === 1 ? "" : "s"})` : "; the poison wears off"}.` });
     if (p.turnsLeft <= 0) m.status.poison = null;
   }
+  // L2 (bryophyte, H7): dormancy hysteresis. A cushion tile with no water within 2 for 3 rounds
+  // goes dormant; a dormant tile revives at half HP after 2 consecutive wet rounds. At most 4
+  // transitions per tile per battle; the 5th sticks in place with one log line. Sphagnum never sleeps.
+  function wetNear(w, x, y) {
+    if ((w.wet[K(x, y)] ?? -1) >= w.round) return true;   // a wet entry (Water Can, dew)
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      if (Math.abs(dx) + Math.abs(dy) > 2 || (!dx && !dy)) continue;
+      const nx = x + dx, ny = y + dy;
+      if (!inside(w.arena, nx, ny)) continue;
+      if (["w", "~"].includes(w.arena.map[ny][nx])) return true;   // a water tile within 2
+      if (mossAt(w, "sphagnum", nx, ny)) return true;   // a bog never lets its neighbor dry
+      if ((w.gardens || []).includes(K(nx, ny))) return true;   // a Rain Garden within 2
+    }
+    return false;
+  }
+  function dormancyTick(w, m, events) {
+    const row = ((W.fields || {})[m.kind] || {}).clear || {};
+    if (!row.dormant) return;   // only cushion sleeps; sphagnum and test rows never do
+    const words = (((W.fields || {})[m.kind] || {}).log) || {};   // the fields-row log lines, not literals
+    for (const k of Object.keys(m.tiles)) {
+      if ((m.transitions?.[k] ?? 0) >= 5) continue;   // stuck: silent from here on
+      const [x, y] = P(k);
+      const wet = wetNear(w, x, y);
+      const cur = m.moist?.[k] ?? 0;
+      const n = wet ? (cur > 0 ? cur + 1 : 1) : (cur < 0 ? cur - 1 : -1);
+      (m.moist ||= {})[k] = n;
+      const asleep = !!m.dormant && k in m.dormant;
+      const tr = (m.transitions?.[k] ?? 0);
+      if (!asleep && n <= -3) {
+        (m.transitions ||= {})[k] = tr >= 4 ? 5 : tr + 1;
+        if (tr >= 4) events.push({ kind: "mossSettled", at: [x, y], text: "The mat settles into wakefulness." });
+        else { (m.dormant ||= {})[k] = w.round; m.moist[k] = 0; events.push({ kind: "fieldDormant", at: [x, y], text: words.dormant || "The moss dries out and sleeps." }); }
+      } else if (asleep && n >= 2) {
+        (m.transitions ||= {})[k] = tr >= 4 ? 5 : tr + 1;
+        if (tr >= 4) events.push({ kind: "mossSettled", at: [x, y], text: "The mat settles into dormancy." });
+        else {
+          delete m.dormant[k];
+          (m.tileHp ||= {})[k] = Math.max(1, Math.floor((row.hp ?? 3) / 2));
+          m.moist[k] = 0;
+          events.push({ kind: "fieldRevive", at: [x, y], text: words.revive || "The moss wakes." });
+        }
+      }
+    }
+  }
   function environmentPhase(world) {
     const w = clone(world), events = [];
     w.bait = w.bait.filter((b) => b.untilRound >= w.round);
@@ -792,7 +915,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       if (m.form === "unit") poisonTick(m, events);   // R-20261130-15: a poisoned wild creature loses LF at the start of its act (engine/conditions.js applyPoison)
       if (m.form === "unit") actUnit(w, m, events);
       else if (m.kind === "flashFlood") actFlood(w, m, events);
-      else { const act = (((W.fields || {})[m.kind] || {}).act); if (act === "fire") actFire(w, m, events); else if (act === "creeper") actCreeper(w, m, events); else if (act === "spread") actSpread(w, m, events); }
+      else { const act = (((W.fields || {})[m.kind] || {}).act); if (act === "fire") actFire(w, m, events); else if (act === "creeper") actCreeper(w, m, events); else if (act === "spread") { dormancyTick(w, m, events); actSpread(w, m, events); } }
     }
     events.push(...fleeing(w));
     if (w.allowAppearances !== false) events.push(...appearances(w));

@@ -321,6 +321,7 @@
   <script>
     const q = new URLSearchParams(location.search), params = {};
     for (const [k, v] of q) params[k] = v === "" ? true : v;
+    if (params.autostart && typeof params.setupOpts === "string") { try { const o = JSON.parse(params.setupOpts); if (o && typeof o === "object" && !Array.isArray(o)) params.setupOpts = o; } catch {} }   // Arena viewer AV1a: a JSON setupOpts seats chosen fighters
     window.duelUI = ConceptCombatUI.mount(document.getElementById("duelHost"), { params, onExit: () => location.reload() });   // handle for the dev console
   </script>
 </body>

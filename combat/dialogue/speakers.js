@@ -456,6 +456,17 @@
       parried: ["Again. Slower this time."],
       climb: ["One step. Then another. Good."] } },
     // The Treasure Hunter (TH1): an easy, greedy grin; every sentence is a map, a price, or a dare.
+    // The Snail Knight (muse-snail-knight-spec K1): a Cartoon, the Formal Rabbit's first bodyguard; slow, solemn, unbothered; original lines only.
+    snail_knight: { name: "Snail Knight", ownOnly: true, voice: "Slow, solemn and utterly unbothered; a sworn guard who measures everything in steps and never in hurry.", rules: {}, events: {
+      encounter: ["Halt. No one passes while I stand.", "I am in no hurry. You will be."],
+      attack: ["One step. Then another."],
+      hit: ["The shell remembers you."],
+      hurt: ["A dent. Nothing more."],
+      low_lf: ["Flattened is not finished."],
+      ally_down: ["Stand behind me."],
+      defeat: ["My post... is left unguarded."],
+      victory: ["The road is held."],
+    } },
     // The Anime Duelist (AD1a, codex-anime-duelist-spec): theatrical, card-proud; original lines only.
     anime_duelist: { name: "Anime Duelist", ownOnly: true, voice: "Theatrical and sure; narrates his own duel to an audience only he can see; every line is a reveal or a dare.", rules: {}, events: {
       encounter: ["You know my hand. Now read my next move.", "A duel needs a witness. You will do."],

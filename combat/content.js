@@ -53,6 +53,9 @@
     instantRegeneration: { lf: 20 },             // the trait's LF at each turn start; any live poison holds it (claude-instant-regeneration-spec IR1)
     taint: { id: "tainted", label: "Tainted", lf: 2, apLoss: 0, minTurns: 2, maxTurns: 2 },   // IR2 Tainted Blade's poison (applyPoison's def shape, as the nettle's)
     moveBudget: 3,                               // terrain movement points per move action
+    // The Cartoons (R-20261118-04, R-20261123-39; a subfaction of Cosmic once they arrive): members Mangaka's call reads (claude-formal-rabbit-spec FR2 adds the Rabbit).
+    // rareFoe: a member who walks into a one-foe random battle on an independent seed hash (the Tallyman's pattern, so no stream moves); never on the setup roster.
+    cartoons: { members: ["snail_knight"], rareFoe: { snail_knight: { oneIn: 400 } } },   // the Snail Knight (muse-snail-knight-spec K1, R-20261201-44/-45): 8 of 2667 single-foe battles in seeds 1-8000, under half an ordinary foe's 18
     waterAi: { depth: 3, drift: 6, surge: 4, fordProgress: 2, fordClaim: 7, displacement: 0.75 },
     fordMoveCost: 2,                              // movement points to enter a submerged crossing stone
     waterMoveApSurcharge: 20,                    // AP per step entering, leaving, or crossing water; swimmers can cross deep water
@@ -156,6 +159,11 @@
       fulcrumThrow: { ap: 40, range: 3, damage: 10, impact: 8, objectDamage: 12, heldMul: 1.5, liftable: ["boulder", "log", "crate", "barrel"] } },
     // The Insect Kaiju calls Brood Mites (Mala, 2026-11-01): 2 alive at a time, 4 in all; a mite killed after its mother falls may leave a bead (5%).
     brood: { boss: "kaiju", kind: "broodMite", maxAlive: 2, maxTotal: 4, ap: 40, perRound: 1, aiScore: 20, beadChance: 0.05, maxHeld: 4 },
+    // Featherfall Rift, boss Frogan's ultimate (claude-instant-regeneration-spec IR4; R-20261122-78, -80, R-20261201-47): on a full bar he opens a
+    // portal (portalHp, struck closed like any object) that brings one creature from `pool` each round end (one a round: p.lastRound), at most `maxAlive` alive and `maxTotal`
+    // in all; each one's first turn runs on `ap` action points. When Frogan falls his portals close and their creatures leave. `pool` is the dream monsters for
+    // now (R-20261122-80): add keys here, no engine work. Engine: engine/true-forms.js.
+    featherRift: { boss: "frogan", pool: ["vampire", "mummy", "skeleton", "frankenstein", "zombie", "werewolf", "ghost"], maxAlive: 2, maxTotal: 4, ap: 40, portalHp: 30, aiScore: 22, portalAiValue: 10 },
     enemySummons: { apCost: 50, phiCost: 6, minRange: 2, maxRange: 4, turns: 3, traits: ["arcaneMastery"] },   // traits: also an NPC summoner, at the plain price (Mala, 2026-10-27: "The wizard ... should be able to do the normal NPC summons, the non-palace ones: the vampire, Frankenstein")
     imagination: { rehearsalHints: 1, shelterWard: 8, possibilityWard: 10, summonTurnAdd: 1 },
     // Longtermism (Mala, 2026-10-21). Provisional. A resolved tagged technique rolls once. Children of the Future
@@ -301,6 +309,12 @@
     // actually restored (capped at `cap` and the LF still missing) and downgrades the worst injured zone one grade, on at most
     // `recipients` distinct living recipients a battle, each once.
     juvenescentSap: { trait: "juvenescentSap", fraction: 0.5, cap: 8, recipients: 3 },
+    // Maricha's passives (SA4d, claude-twice-stated-applied-spec; R-20261201-21..23): golden_hide (engine/conditions.js hideUp,
+    // read by engine/targeting.js target) refuses him as the target of a foe's single-target technique while he wears a borrowed
+    // shape (one of `states`, or a worn Take the Shape hide) and the caster has another legal target in range, until one such
+    // technique is cast that round; old_wound (engine/conditions.js fearCheck) multiplies his fear-check chance by `mul` while an
+    // undefeated `of` stands within `radius`.
+    maricha: { goldenHide: { states: ["marichaDeer"] }, oldWound: { mul: 1.25, radius: 4, of: "rama" } },
     injury: { overflowShare: 0.25, aimAp: 10, aimMiss: 0.15, armsWoundedMult: 0.8, legsWoundedMove: 1, legsMaimedDodgeTiles: 1, legsMaimedDodgeMult: 2, headWoundedObserveAp: 10, bleedWounded: 1, bleedMaimed: 2, routMaimWeight: 1 },   // body-part injuries, head/arms/legs slice (Mala, 2026-10-27): overflow wounds at 25% maxLF; called Strike aims +10 AP/−15%; rout +5% per maimed zone while routMaimWeight is on
     // Grapple (Mala, 2026-10-11; numbers are Claude's): a Strike-menu hold on an adjacent opponent. A roll, no damage. On
     // success the target cannot move, jump, climb or dodge for the rest of this round and all of the next, and loses apCut AP.
@@ -353,7 +367,11 @@
     // `scout` is listed for when that trait exists. Curious (Mala): it counts, but only just above doing nothing, so a
     // curious unit looks someone over when it has no better use for the turn and never instead of a real action. (At
     // 10 it made 4 units in 10 study every turn.) A Stall is worth 0 to the AI; anything useful scores 3 or more.
-    observation: { ai: { traits: { discernment: 14, scout: 12, messenger: 12, truthSeeker: 10, curious: 1 }, place: { botanist: 12, base: 9 } } },
+    // Investigate I2 (INVESTIGATE.md section 14 slice I2; Snotter AP, R-20261201-11): the AI's deep look. Only these five traits Investigate,
+    // never while a foe can reach them (Instinct.threatened), only on a target with `minHidden` or more unrevealed insight cards, and inside
+    // the same three-look cap as Observe. It is worth the trait's Observe number plus insight-data's investigate.depthBonus. genius is 1, like
+    // curious (R-20261201-11): it studies only when it has nothing better to do, and that also lets it Observe.
+    observation: { ai: { traits: { discernment: 14, scout: 12, messenger: 12, truthSeeker: 10, curious: 1, genius: 1 }, investigate: { traits: ["curious", "scout", "discernment", "truthSeeker", "genius"], minHidden: 2 }, place: { botanist: 12, base: 9 } } },
     // Standoff (docs/termination-audit.md, seed 5507): two sides six tiles apart recast their own buffs for 33 rounds.
     // After `rounds` rounds with no attack between opposing units, an AI unit whose best option harms nobody closes the
     // distance instead. Units at or below `spareBelowLf` of their life are spared; modes where waiting is the job
@@ -509,7 +527,7 @@
     // throw, dash, swap, teleport, dodge, terrain) loses the hold at once, beside each other or not. Seams: engine/conditions.js settleHolds, breakHoldsApart.
     spirit: { stage: 3, outAt: 1.5, winAt: 1.5, lfLine: 0.6, focusBonus: 2, protectBonus: 2, spiritCap: 4, dangerNear: 6, dangerFoe: 0.25, spacingAlly: 2, spacingFoe: 1, tempoHold: 2 },   // group spirit (SPIRIT-ORDER SPEC): stage 0 = off, 1 = Focus+Protect, 2 = +Spacing+Tempo, 3 = +roles (Halves measured per stage on the sim pipeline)
     orders: { ap: 10, rounds: 3, threshold: 2, weight: 3, max: 6, complyBar: 3, nearMiss: 1.5, roleBonus: 4, vow: { swear: 1, kept: 1, broken: -2 }, fed: { respect: 1, trust: 1 } },   // vow: Crossings V1 (R-20261121-26), respect each ally gives a witnessed vow; fed: Crossings K1 (R-20261130-28), respect and trust for a served dish eaten
-    warp: { debtPerSquare: 5 },   // Warp Metric WM1: exotic debt is 5 AP per tile, squared, taken at the next turn start (staged slipBubble potencyDefinition).
+    warp: { debtPerSquare: 5, carryPerSquare: 10 },   // Warp Metric WM1: exotic debt is 5 AP per tile, squared, taken at the next turn start (staged slipBubble potencyDefinition); WM2 Carry the Bubble pays 10 (carryPerSquare, staged carryTheBubble).
     grapple: { ap: 35, range: 1, base: 0.6, guardPenalty: 0.25, stunnedBonus: 0.2, apCut: 30, rounds: 1,
       // break (Mala, 2026-10-11): on its own turn a held unit can break the hold. It always works and costs more than
       // the `apCut` the hold already took, so staying held is the cheaper choice and breaking is the freer one.
@@ -2411,6 +2429,7 @@
     deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", teal_eel: "wake", remora_adventurer: "wake",
     hanuman: "ayodhya", jambavan: "ayodhya", rama: "ayodhya", lakshmana: "ayodhya", sita: "ayodhya", jatayu: "ayodhya", ravana: "lanka", maricha: "lanka", kumbhakarna: "lanka", indrajit: "lanka", mandodari: "lanka", surpanakha: "lanka",
     hot_pot_berserker: "interdimensional",
+    snail_knight: "cosmic",   // a Cartoon: on Cosmic's wall until the Cartoons arrive (R-20261123-39, R-20261201-44)
     chef: "street", treasure_hunter: "street", anime_duelist: "stage",   // the Treasure Hunter (TH1; crew street: "hands, a hustle, or a night shift", he scavenges the map)
     hooded_cyber_rogue: "posterity",
     memorialist: "posterity",
@@ -2679,6 +2698,9 @@
         configs: [{ id: `${cls}-1`, label: `${concepts[p].name} + ${concepts[sec].name}`, primary: p, secondary: sec, reserve: [], lens: {} }],
         primary: p, secondary: sec, reserve: [], lens: { [p]: "balanced", [sec]: "balanced" } };
     }
+    // The Snail Knight (muse-snail-knight-spec K1, R-20261201-44/-45/-46: Inertia + Interposition): a Cartoon, never on the setup roster or any picker (randomEventOnly); he reaches
+    // battle only by the rare random-foe roll (engine/factions.js cartoonFoe, called from engine.js randomEncounterOptions; rules.cartoons.rareFoe) or as a staged unit.
+    if (characters.snail_knight) Object.assign(characters.snail_knight, { randomEventOnly: true, cartoon: true, traits: ["heavyArmor", "animatedBody"] });
     // The Treasure Hunter's wheelhouse blend (TH1b; spec section 0: "Wheelhouse (10% NPC): Alternate Pathway"): the player reaches Discovery + Alternate Pathway with the reserve swap or the
     // second config, an NPC with the seeded secondary swap (engine/wheelhouse.js). That blend holds Relic Path; Sun Ward and Second Claim ride both pairs.
     if (characters.treasure_hunter) Object.assign(characters.treasure_hunter, { wheelhouse: "pathway", wheelhouseEnabled: true, reserve: ["pathway"], conceptPool: ["discovery", "extraction", "pathway"],

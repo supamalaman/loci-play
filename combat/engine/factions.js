@@ -161,6 +161,15 @@
       if (got.event?.kind === "pickup" && s.relicDrops) delete s.relicDrops[got.event.id];   // taken by anyone: the id may be handed to a later pickup, which must not read as his drop
       if (dropper && !dropper.defeated && dropper.side !== unit.side && H.hasTrait?.(dropper, "findersKeepers") && !dropper.findersKept) { dropper.findersKept = true; H.Inspiration?.gain?.(s, dropper, 1, `${dropper.name}: finders keepers, and the loss was a lure. +1 Inspiration.`); }
     }
-    return { Factions, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup };
+    // Snail Knight K1 (R-20261201-44/-45): a Cartoon walks into a one-foe random battle on his own seed hash (rules.cartoons.rareFoe), so the
+    // stream that picks the roster never moves and the Tallyman's roll is untouched; never over a boss. Moved out of engine.js (engine cap).
+    function cartoonFoe(seed, foe) {
+      if (!foe || foe.boss) return;
+      for (const [id, r] of Object.entries(H.C.rules?.cartoons?.rareFoe || {})) {
+        const h = [...id].reduce((n, ch) => Math.imul(n ^ ch.charCodeAt(0), 16777619) >>> 0, 2166136261);
+        if (H.C.characters[id] && ((seed ^ h) >>> 0) % r.oneIn === 0) { foe.character = id; return; }
+      }
+    }
+    return { Factions, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup, cartoonFoe };
   })();
 });

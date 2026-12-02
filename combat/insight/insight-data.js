@@ -888,6 +888,12 @@
       { kind: "weakness", channel: "nigredo", text: "The gold is thick but brittle: any blow that lands cracks it, and the treasure falls.", difficulty: 1 },
       { kind: "realization", text: "He is gold only until he is hit. Chip him once with something cheap, then take what falls or fight the man underneath.", difficulty: 2, deep: true } ] },
     // The Anime Duelist (codex-anime-duelist-spec AD1a): 20/20 Vision is his scrutiny passive, Believer makes him aware of Battle Cards, Card Battler deepens his deck.
+    // The Snail Knight (muse-snail-knight-spec K1, R-20261201-43/-44): a Cartoon under plate. Heavy Armor (Mala's ask) and Animated Body (Mala: "as an anthropomorph").
+    snail_knight: { traits: ["heavyArmor", "animatedBody"], obs: [
+      { kind: "tell", text: "His shell plates ring when anything hits them, and he barely notices.", difficulty: 1 },
+      { kind: "tell", text: "He moves like he has all day, two steps where anyone else takes three.", difficulty: 1 },
+      { kind: "tell", text: "A blow that should have dropped him only squashes him flat, and he pops back up.", difficulty: 1 },
+      { kind: "realization", text: "Ordinary blows will not end a cartoon: bring orgonite or a blow from inside a dream, and keep away from his slow advance.", difficulty: 2, deep: true } ] },
     anime_duelist: { traits: ["twentyTwentyVision", "believer", "cardBattler"], obs: [
       { kind: "tell", text: "He fans his cards before every move, as if someone in the stands should see them.", difficulty: 1 },
       { kind: "tell", text: "His deck is thicker than anyone else's here.", difficulty: 1 },

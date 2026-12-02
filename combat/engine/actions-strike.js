@@ -57,11 +57,12 @@
         }
         // (pocket model, 2026-10-24: souls are fighters on the plane now — a strike at a soul is a
         // strike like any other. The old same-map ghost relay is gone; cipher expose still wounds the soul bar.)
-        if (!t && H.fieldAt(s, tx, ty)) {   // Mala, 2026-10-11: any normal attack clears creeper
+        const fk = !t && H.clearKindAt(s, tx, ty);
+        if (fk) {   // Mala, 2026-10-11: any normal attack clears a field tile (creeper or moss, L2)
           if (reachDist(tx, ty) > strikeRange(s, a)) return strikeRange(s, a) > 1 ? `Strike reaches ${strikeRange(s, a)} tiles.` : "Strike reaches only adjacent tiles.";
           const cut = act.effort ?? s.rules.actionCosts.strikeMin, cutError = spendTempo(s, a, cut, "Strike", true); if (cutError) return cutError;
-          log(s, { kind: "act", actor: a.id, tiles: [[tx, ty]], text: `${a.name} strikes at the creeper.` });
-          H.clearField(s, a, [[tx, ty]]); return;
+          log(s, { kind: "act", actor: a.id, tiles: [[tx, ty]], text: `${a.name} strikes at the ${H.fieldLabel(fk).toLowerCase()}.` });
+          H.clearFootprint(s, a, [[tx, ty]], { amount: 1 }); return;
         }
         if (!t) {   // Mala, 2026-10-13: a data center can be struck by anyone who is not on its builder's side (docs/data-center.md)
           const dc = ClassRuntime?.strikeable?.(s, a, tx, ty);   // any object: a data center, a tower anchor, a bench, a tree

@@ -132,7 +132,7 @@
     }
     function concentrationCheck(s, tgt, lost) {
       if (!tgt || !(lost > 0)) return;
-      if (tgt.dance?.form === "flame") H.FireDance?.onDamage(s, tgt);   // Fire Dance D1: deterministic break on any damage (even in preview)
+      if (tgt.dance) H.FireDance?.onDamage(s, tgt);   // Fire Dance D1/D2: Flame any-hit break; Lava centre-hit break (even in preview)
       if (s.preview) return;
       const profile = concentrationProfile(s, tgt, lost);
       const { K, kMul, holdChance: p } = profile;
@@ -471,6 +471,7 @@
         potency = Math.max(0, potency - 10); notes.push(`${tgt.name} is Hardy: field damage −10.`); }
       if (potency > 0 && src && src.side !== tgt.side && H.hasTrait(tgt, "carapace") && tgt.carapaceRound !== s.round) {   // Chitinous Archbishop (F3): the first foe hit on her each round loses 3 potency
         tgt.carapaceRound = s.round; potency = Math.max(0, potency - 3); notes.push(`${tgt.name}'s Carapace turns the first hit this round (−3).`); }
+      { const gr = potency > 0 ? ClassRuntime?.chef?.resistHit?.(s, src, tgt, inst) : null; if (gr) { potency = Math.max(0, potency - gr.amount); notes.push(gr.note); } }   // Chef W6: Guest Right resists 4 once a round, not from the caster
       if (potency > 0 && src && src.side !== tgt.side && H.hasTrait(tgt, "stoneHide") && inst && (inst.ability === "strike" || inst.effect === "strike" || inst.delivery === "contact") && tgt.stoneHideTurn !== (tgt.ownerTurns ?? 0)) {   // Shardback (F5a): the first foe Strike or contact hit on her each turn of hers loses 2
         tgt.stoneHideTurn = tgt.ownerTurns ?? 0; potency = Math.max(0, potency - 2); notes.push(`${tgt.name}'s Stone Hide turns the first contact hit this turn (−2).`); }
       { const vm = potency > 0 ? (ClassRuntime?.law?.vestmentMul?.(s, src, inst) ?? 1) : 1;   // F3: Binding Vestment halves her named delivery cast from inside it
@@ -883,6 +884,7 @@
         } else endRitual(s, target, "moved");
       }
       if (target.dance?.form === "flame" && target.dance.role === "keeper") H.FireDance?.breakDance(s, target, "The keeper moved.");   // Fire Dance D1 (§Design 3): the keeper stays put
+      if (target.dance?.form === "lava") H.FireDance?.onMoved(s, target);   // Fire Dance D2: a link leaving adjacency breaks the ring
       eatMushroom(s, target, x, y);                                            // true forms: Zherm's Sporefall
       if (target.form?.golden) return;
       if (ClassRuntime && ClassRuntime.onEntry(s, target, x, y, cause, H.waterAt(s, x, y), classH())) return;   // ClassRuntime: flyers pass over hazards; knocked into water = grounded
@@ -1144,15 +1146,30 @@
     // technique whose footprint covers one (Mala, 2026-10-11). Kind defaults to creeper, the only clearable field today.
     // Returns how many tiles were cleared.
     const fieldAt = (s, x, y, kind = "creeper") => (s.wild || []).some((m) => m.kind === kind && m.tiles && `${x},${y}` in m.tiles);
-    function clearField(s, a, tiles, kind = "creeper") {
+    function clearField(s, a, tiles, kind = "creeper", info = {}) {
       const on = (tiles || []).filter(([x, y]) => fieldAt(s, x, y, kind)); if (!on.length || !wildRules?.clearTiles) return 0;
-      const row = ((wildRules.data.fields || {})[kind] || {}).clear || {};
-      const clearedBy = row.clearedBy ?? wildRules.data.monsters[kind].clearedBy;
-      const r = wildRules.clearTiles(wildSnapshot(s), on, clearedBy, kind); saveWildWorld(s, r.world);
+      const r = wildRules.clearTiles(wildSnapshot(s), on, info, kind); saveWildWorld(s, r.world);
       for (const ev of r.events) log(s, { kind: ev.kind, actor: a?.id || null, tiles: ev.at ? [ev.at] : [], text: ev.text });
       return on.length;
     }
-    return { shooterCover, fieldAt, clearField, roundFn, findOpp, hit, soulFrac, soulMaxFor, woundSoul, concentrationProfile, concentrationCheck, applyFall, applyEntryEffects, lineStop, negateAtBarrier, targetInteractions, strikeTarget, schedule, pactLeave,
+    // L2 (bryophyte): damage footprints clear every attack-clearable kind in them (the creeper by its
+    // hp:null row, moss by HP), not just the named kind. Kinds with no clear.hp row (brushfire) never qualify.
+    function clearFootprint(s, a, tiles, info = {}) {
+      if (!wildRules?.clearTiles) return 0;   // engines wired without the wild module clear nothing
+      const rows = (wildRules.data.fields || {});
+      let n = 0;
+      for (const kind of Object.keys(rows)) if ((rows[kind].clear || {}).hp !== undefined) n += clearField(s, a, tiles, kind, info);
+      return n;
+    }
+    // L2 (bryophyte): the attack-clearable kind with a tile at (x, y), if any (creeper or moss).
+    function clearKindAt(s, x, y) {
+      const rows = (wildRules?.data?.fields || {});
+      return Object.keys(rows).find((k) => ((rows[k].clear || {}).hp !== undefined) && fieldAt(s, x, y, k)) || null;
+    }
+    function fieldLabel(kind) {
+      return (((wildRules?.data?.fields || {})[kind] || {}).label) || kind;
+    }
+    return { shooterCover, fieldAt, clearField, clearFootprint, clearKindAt, fieldLabel, roundFn, findOpp, hit, soulFrac, soulMaxFor, woundSoul, concentrationProfile, concentrationCheck, applyFall, applyEntryEffects, lineStop, negateAtBarrier, targetInteractions, strikeTarget, schedule, pactLeave,
       resolveScheduled, resolveDelayed, opponentsOn, unitsOn, terrainDamagingArea, areaRecipients, settleDeferredCharge, borrowedCharges };
   })();
 });

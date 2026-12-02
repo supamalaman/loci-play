@@ -753,9 +753,9 @@
       quiet: true,
       objective: { kind: "survive", deadline: 5, onDeadline: "win", exact: true, hero: true },
       text: {
-        open: "The Divine Emissary stands unbound at the far end of the hall: no user, no leash, no strain, and it cannot be tamed. It learns the channels you strike it with and hardens against the repeated ones, and it does not pause, study, or wait: it closes. Stay on your feet for 5 rounds. Fall first and the Trial keeps nothing from you; refusing costs nothing.",
+        open: "The Divine Emissary stands unbound at the far end of the hall: no user, no leash, no strain, and it cannot be tamed. It learns the channels you strike it with and hardens against the repeated ones, and it does not pause, study, or wait: it closes. Stay on your feet for 5 rounds. Fall first, or leave after it begins, and you leave Disheartened: your ΦF recovery is hindered by 10% in your next battle. Refusing costs nothing.",
         mid: { when: { round: 3 }, text: "Round three. It has your measure in every channel you repeated: vary the blow or stop feeding it the same one, and keep clear of its reach." },
-        result: { player: "Five rounds, and you are still standing. The chamber bows but keeps its occupant: nothing is tamed, and nothing is learned. The adaptation died with the Trial.", enemy: "You fell before the count ran out. The chamber keeps its occupant, and your adaptation with it: nothing you showed it leaves this hall.", none: "The count ends with nothing settled." } } },
+        result: { player: "Five rounds, and you are still standing. The chamber bows but keeps its occupant: nothing is tamed, and nothing is learned. The adaptation died with the Trial.", enemy: "You fell before the count ran out. The chamber keeps its occupant, and your adaptation with it: nothing you showed it leaves this hall. You leave Disheartened.", none: "The count ends with nothing settled." } } },
     theManticoreHeals: { id: "theManticoreHeals", name: "The Manticore Heals", minTier: 2, weight: 1,   // teaching Instantaneous Regeneration IR3 (claude-instant-regeneration-spec; R-20261122-77, -78, -81, -82): Boss Frogan regenerates 20 LF every turn unless poisoned; nettles on the field and the Tainted Blade vow both stop it. Appended last (C11); tier 2 so tier-1 lists stay pinned
       arenas: ["gardenCourt"],
       foes: { fixed: ["boss-frogan"], boss: { "boss-frogan": "frogan" }, at: [[7, 3]] },
@@ -763,7 +763,7 @@
       quiet: true,
       objective: { kind: "classic" },
       text: {
-        open: "Frogan is here as an Omega threat, and his flesh knits back every turn, faster than ordinary blows wound him. Any poison stops the regeneration completely: swear Tainted Blade under Vows, then draw blood with a technique, or turn the giant nettle caterpillar on the garden's leaves against him.",
+        open: "Frogan is here as an Omega threat, and his flesh knits back every turn, faster than ordinary blows wound him. Any poison stops the regeneration completely: swear Tainted Blade under Vows, then draw blood with a technique, or turn the giant nettle caterpillar on the garden's leaves against him. When his ultimate bar fills he opens a Featherfall Rift that lets a few creatures through, one a round, until it is spent: strike the portal closed, or bring him down and everything that came through leaves with it.",
         mid: { when: { round: 3 }, text: "Keep poison on him before his turn starts. While poisoned he heals nothing; once it wears off, swear Tainted Blade again and draw blood with a technique, or lure him into the nettles." },
         result: { player: "Frogan is down. Poison broke the loop.", enemy: "Frogan outlasted you. Next time keep poison on him so his regeneration never runs.",
           none: "The rounds run out with Frogan still knitting himself back together." } } },

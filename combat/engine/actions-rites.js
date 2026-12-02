@@ -1,5 +1,5 @@
 "use strict";
-// Actions, the rites family: miseRenew, aura, ritual, forYou, riteStep, riteComplete, riteToggle, riteAbandon, visitorRitual, vow, flameOpen, flameSustain.
+// Actions, the rites family: miseRenew, aura, ritual, forYou, riteStep, riteComplete, riteToggle, riteAbandon, visitorRitual, vow, flameOpen, flameSustain, lavaOpen.
 // Split out of actions.js on 2026-11-11 (tools/split-actions.mjs, action seams A2; the map is tools/action-families.json,
 // the lookup docs/action-families.md). Not a module in its own right and not in engine.js's ENGINE_PARTS: actions.js
 // installs it with the host object H and K, the names actions.js has in its own scope (K.handlers is the action table).
@@ -267,49 +267,150 @@
         a.dance.sustainedRound = s.round;
         log(s, { kind: "ritual", actor: a.id, target: dancer.id, text: `${a.name} sustains the Flame Dance (${a.dance.turnsLeft} dancer turns left).` });
       },
+      lavaOpen(s, a, act) {   // Fire Dance D2 (FIRE_DANCE.md §Design 4): dancer opens a Lava ring around a living ally centre with two adjacent links
+        const FD = H.FireDance;
+        if (!FD.isHolder(a)) return "Only a Fire Dancer can open the Lava Dance.";
+        if (a.rite || H.Rites.capture(a) || a.dance) return "The dance needs its keeper: one channel at a time.";
+        const centre = s.actors[act.target];
+        if (!centre || centre.defeated || centre.notArrived || centre.side !== a.side) return "Lava Dance needs a living ally as its centre.";
+        if (!H.dreamSame(s, a.x, a.y, centre.x, centre.y)) return "The sealed Dream Space blocks that interaction.";
+        if (H.waterAt(s, centre.x, centre.y)) return "Lava Dance cannot begin over water.";
+        const range = s.rules.ritual?.range ?? RITUAL.range ?? 4;
+        if (centre.id !== a.id && dist(s, a.x, a.y, centre.x, centre.y) > range) return `Lava Dance reaches ${range} tiles.`;
+        if (centre.id !== a.id && (centre.rite || H.Rites.capture(centre) || centre.dance)) return "The dance needs its keeper: one channel at a time.";
+        const links = Object.values(s.actors).filter((u) => u.id !== centre.id && u.id !== a.id && !u.defeated && !u.notArrived && u.side === a.side && dist(s, centre.x, centre.y, u.x, u.y) === 1 && H.dreamSame(s, centre.x, centre.y, u.x, u.y));   // Fire Dance D2: the dancer is never a link; payout is links only
+        if (links.length < 2) return "Lava Dance needs two living allies adjacent to the centre.";
+        for (const u of links) {
+          if (u.id === a.id) continue;
+          if (u.rite || H.Rites.capture(u) || u.dance) return "The dance needs its keeper: one channel at a time.";
+        }
+        const spend = spendTempo(s, a, riteDiscount(s, a, FD.OPEN_AP), "Lava Dance"); if (spend) return spend;
+        const linkIds = links.map((u) => u.id);
+        const base = { form: "lava", dancerId: a.id, centreId: centre.id, links: linkIds, heat: 0, turnsLeft: FD.TURNS };
+        a.dance = { ...base, role: "dancer" };
+        if (centre.id !== a.id) centre.dance = { ...base, role: "centre" };
+        for (const u of links) if (u.id !== a.id) u.dance = { ...base, role: "link" };
+        log(s, { kind: "ritual", actor: a.id, target: centre.id, tiles: [[a.x, a.y], [centre.x, centre.y], ...links.map((u) => [u.x, u.y])],
+          text: `${a.name} begins the Lava Dance around ${centre.name}.`,
+          why: [`People learned to dance from watching fire. Hold the ring for ${FD.TURNS} dancer turns. Enemies beside a link take heat.`] });
+      },
     };
     const isHolder = (u) => !!u && (u.character === "burlesque_dancer" || hasTrait(u, "fireDance"));
     const isSoaked = (u) => !!(u?.status?.soaked && u.status.soaked.expiresAt > u.ownerTurns);
+    function danceMembers(d) {
+      if (!d) return [];
+      if (d.form === "flame") return [d.keeperId, d.dancerId].filter(Boolean);
+      return [...new Set([d.dancerId, d.centreId, ...(d.links || [])].filter(Boolean))];
+    }
+    function syncLava(s, d) {
+      if (!d || d.form !== "lava") return;
+      for (const id of danceMembers(d)) {
+        const u = s.actors[id];
+        if (u?.dance?.form === "lava") { u.dance.heat = d.heat; u.dance.turnsLeft = d.turnsLeft; }
+      }
+    }
     function breakDance(s, u, reason) {
       if (!u?.dance) return false;
-      const d = u.dance, keeper = s.actors[d.keeperId], dancer = s.actors[d.dancerId];
-      if (keeper) keeper.dance = null;
-      if (dancer) dancer.dance = null;
+      const d = u.dance;
+      for (const id of danceMembers(d)) { if (s.actors[id]) s.actors[id].dance = null; }
       log(s, { kind: "ritual", actor: u.id, text: `${u.name}: the dance breaks.`, why: [reason] });
       return true;
     }
     function checkBreaks(s) {
+      const seen = new Set();
       for (const u of Object.values(s.actors || {})) {
-        if (u?.dance?.form !== "flame" || u.dance.role !== "keeper") continue;
-        const dancer = s.actors[u.dance.dancerId];
-        if (!dancer || u.defeated || dancer.defeated) { breakDance(s, u, "A partner fell."); continue; }
-        if (u.side !== dancer.side) { breakDance(s, u, "Sides changed."); continue; }
-        if (isSoaked(u) || isSoaked(dancer)) breakDance(s, isSoaked(u) ? u : dancer, "Soaked breaks the Flame Dance.");
-      }
-    }
-    function onDamage(s, tgt) {
-      if (tgt?.dance?.form === "flame") breakDance(s, tgt, "Damage breaks the Flame Dance.");
-    }
-    function turnEnd(s, a) {
-      checkBreaks(s);
-      if (a?.dance?.form !== "flame") return;
-      if (a.dance.role === "keeper") {
-        if (a.dance.sustainedRound !== s.round) breakDance(s, a, "The keeper skipped the sustain chant.");
-      } else if (a.dance.role === "dancer") {
-        const keeper = s.actors[a.dance.keeperId];
-        if (!keeper || keeper.defeated || keeper.side !== a.side) { breakDance(s, a, "The keeper is gone."); return; }
-        const left = (a.dance.turnsLeft || 1) - 1;
-        a.dance.turnsLeft = left;
-        if (keeper.dance) keeper.dance.turnsLeft = left;
-        if (left <= 0) {
-          a.dance = null;
-          if (keeper.dance) keeper.dance = null;
-          H.Inspiration?.gain(s, a, 1, "completed the Flame Dance");
-          log(s, { kind: "ritual", actor: a.id, target: keeper.id, text: `${a.name} finishes the Flame Dance cleanly.` });
+        if (u?.dance?.form === "flame" && u.dance.role === "keeper") {
+          const dancer = s.actors[u.dance.dancerId];
+          if (!dancer || u.defeated || dancer.defeated) { breakDance(s, u, "A partner fell."); continue; }
+          if (u.side !== dancer.side) { breakDance(s, u, "Sides changed."); continue; }
+          if (isSoaked(u) || isSoaked(dancer)) breakDance(s, isSoaked(u) ? u : dancer, "Soaked breaks the Flame Dance.");
+        } else if (u?.dance?.form === "lava" && u.dance.role === "dancer" && !seen.has(u.id)) {
+          seen.add(u.id);
+          const d = u.dance, centre = s.actors[d.centreId];
+          if (u.defeated || !centre || centre.defeated) { breakDance(s, u, "The centre fell."); continue; }
+          if (centre.side !== u.side) { breakDance(s, u, "Sides changed."); continue; }
+          let left = false;
+          for (const id of d.links || []) {
+            const link = s.actors[id];
+            if (!link || link.defeated || link.side !== u.side) { breakDance(s, u, "A link fell."); left = true; break; }
+            if (dist(s, centre.x, centre.y, link.x, link.y) !== 1 || !H.dreamSame(s, centre.x, centre.y, link.x, link.y)) { breakDance(s, u, "A link left the ring."); left = true; break; }
+          }
+          if (left) continue;
         }
       }
     }
-    H.FireDance = { OPEN_AP: 15, SUSTAIN_AP: 10, TURNS: 3, isHolder, isSoaked, breakDance, checkBreaks, onDamage, turnEnd };
+    function onDamage(s, tgt) {
+      if (!tgt?.dance) return;
+      if (tgt.dance.form === "flame") breakDance(s, tgt, "Damage breaks the Flame Dance.");
+      else if (tgt.dance.form === "lava" && tgt.id === tgt.dance.centreId) breakDance(s, tgt, "Damage to the centre breaks the Lava Dance.");
+    }
+    function onMoved(s, tgt) {
+      if (tgt?.dance?.form === "lava") checkBreaks(s);
+    }
+    function turnStart(s, a) {
+      checkBreaks(s);
+      if (!a || a.defeated || s.preview || s.film) return;
+      const seen = new Set();
+      for (const u of Object.values(s.actors || {})) {
+        if (u?.dance?.form !== "lava" || u.dance.role !== "dancer" || seen.has(u.id)) continue;
+        seen.add(u.id);
+        if (a.side === u.side || a.defeated) continue;
+        const d = u.dance;
+        const links = (d.links || []).map((id) => s.actors[id]).filter((x) => x && !x.defeated);
+        if (!links.some((l) => dist(s, l.x, l.y, a.x, a.y) <= 1 && H.dreamSame(s, l.x, l.y, a.x, a.y))) continue;
+        const amt = (H.FireDance.HEAT_BASE) + (d.heat || 0);
+        hit(s, u, a, { name: "Lava heat", ability: null, delivery: "field", damageType: "rubedo", effect: "damage", potency: amt }, amt, ["Lava heat from the ring."], { label: "Lava heat", damageType: "rubedo" });
+      }
+    }
+    function roundEnd(s) {
+      if (s.preview || s.film) return;
+      const seen = new Set();
+      for (const u of Object.values(s.actors || {})) {
+        if (u?.dance?.form !== "lava" || u.dance.role !== "dancer" || seen.has(u.id)) continue;
+        seen.add(u.id);
+        const d = u.dance, cap = H.FireDance.HEAT_CAP;
+        d.heat = Math.min(cap, (d.heat || 0) + 1);
+        syncLava(s, d);
+        const centre = s.actors[d.centreId];
+        log(s, { kind: "ritual", actor: u.id, target: d.centreId, tiles: centre ? [[centre.x, centre.y]] : [[u.x, u.y]], text: `The Lava ring holds (heat ${d.heat}).` });
+      }
+    }
+    function turnEnd(s, a) {
+      checkBreaks(s);
+      if (!a?.dance) return;
+      if (a.dance.form === "flame") {
+        if (a.dance.role === "keeper") {
+          if (a.dance.sustainedRound !== s.round) breakDance(s, a, "The keeper skipped the sustain chant.");
+        } else if (a.dance.role === "dancer") {
+          const keeper = s.actors[a.dance.keeperId];
+          if (!keeper || keeper.defeated || keeper.side !== a.side) { breakDance(s, a, "The keeper is gone."); return; }
+          const left = (a.dance.turnsLeft || 1) - 1;
+          a.dance.turnsLeft = left;
+          if (keeper.dance) keeper.dance.turnsLeft = left;
+          if (left <= 0) {
+            a.dance = null;
+            if (keeper.dance) keeper.dance = null;
+            H.Inspiration?.gain(s, a, 1, "completed the Flame Dance");
+            log(s, { kind: "ritual", actor: a.id, target: keeper.id, text: `${a.name} finishes the Flame Dance cleanly.` });
+          }
+        }
+        return;
+      }
+      if (a.dance.form === "lava" && a.dance.role === "dancer") {
+        const d = a.dance, centre = s.actors[d.centreId];
+        if (!centre || centre.defeated) { breakDance(s, a, "The centre is gone."); return; }
+        const left = (d.turnsLeft || 1) - 1;
+        d.turnsLeft = left;
+        syncLava(s, d);
+        if (left <= 0) {
+          const links = (d.links || []).map((id) => s.actors[id]).filter((x) => x && !x.defeated);
+          for (const id of danceMembers(d)) { if (s.actors[id]) s.actors[id].dance = null; }
+          for (const link of links) H.Inspiration?.gain(s, link, 1, "completed the Lava Dance");
+          log(s, { kind: "ritual", actor: a.id, target: centre.id, text: `${a.name} finishes the Lava Dance cleanly.` });
+        }
+      }
+    }
+    H.FireDance = { OPEN_AP: 15, SUSTAIN_AP: 10, TURNS: 3, HEAT_BASE: 2, HEAT_CAP: 3, isHolder, isSoaked, breakDance, checkBreaks, onDamage, onMoved, turnStart, turnEnd, roundEnd };
     for (const type of Object.keys(family)) if (Object.prototype.hasOwnProperty.call(K.handlers, type)) throw new Error(`action type ${type} is installed twice (actions-rites.js)`);
     Object.assign(K.handlers, family);
     // Qualifier cards QC3 (claude-qualifier-cards-spec, slice QC3): engine-only action cards for
@@ -349,6 +450,13 @@
         if (a.dance?.form !== "flame" || a.dance.role !== "keeper") return [];
         const cost = riteDiscount(s, a, s.rules.rite?.wordsAp ?? FD.SUSTAIN_AP);
         return [judge(s, { type: "flameSustain", actor: a.id }, extra, `Sustain Flame Dance · ${cost} AP`, cost, `Spend ${cost} AP chanting to hold the Flame Dance.`)];
+      } },
+      lavaOpen: { type: "lavaOpen", drawer: "rituals", options(s, a, extra = {}) {   // Fire Dance D2 (R-20261110-46)
+        const FD = H.FireDance;
+        if (!FD?.isHolder(a) || a.dance) return [];
+        const cost = riteDiscount(s, a, FD.OPEN_AP), range = s.rules.ritual?.range ?? RITUAL.range ?? 4;
+        return Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && u.side === a.side && (u.id === a.id || dist(s, a.x, a.y, u.x, u.y) <= range))
+          .map((u) => judge(s, { type: "lavaOpen", actor: a.id, target: u.id }, extra, `Lava Dance: ${u.name} · ${cost} AP`, cost, "People learned to dance from watching fire. Open a Lava ring around a living ally; two links must stand beside the centre."));
       } },
     };
     H.actionCards ||= {};

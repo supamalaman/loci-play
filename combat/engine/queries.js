@@ -275,6 +275,7 @@
     }
     function beliefSummonCandidate(s, a) {
       if (a.boss === "kaiju") return H.broodCandidate(s, a);   // the Insect Kaiju calls its brood, nothing else (true-forms.js)
+      if (a.boss === "frogan") return H.featherRiftCandidate(s, a);   // boss Frogan: Featherfall Rift on a full bar (true-forms.js; IR4)
       if (EnemySummons?.qualifies(a)) return EnemySummons.candidate(s, a, { ...H, seededChance });
       const strength = a.beliefStrength || 1;
       if (a.side !== "enemy" || !a.passives.rareMonsterSummon || a.beliefSummonUsed

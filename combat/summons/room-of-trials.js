@@ -7,14 +7,18 @@
 })(typeof self !== "undefined" ? self : this, function (Trial, Wing) {
   const title = "Room of Trials";
 
-  // RT1b: the untamable chamber (spec section 8; R-20261127-19, R-20261127-21). Not a Trial id: no record, no grant,
-  // no fail debt. Begin starts the fixed scenario battle; the Room's own battle options mirror Trial.options.
+  // RT1b: the untamable chamber (spec section 8; R-20261127-19, R-20261127-21). Not a Trial id: no record, no grant.
+  // Disheartened (R-20261128-04): falling or leaving after Begin sets account.disheartened for the next non-practice battle.
   const EMISSARY_SCENARIO = "theDivineEmissary";
+  const REGEN_MUL = 0.9;
+  const POPUP = "After failing the trial you feel down on yourself. Your ΦF recovery is hindered by 10% this battle.";
+  const FAIL_LINE = "After failing the trial you feel down on yourself. Your ΦF recovery will be hindered by 10% in your next battle.";
+  const isChamber = (s) => !!(s && s.divineAdapt);
   function emissaryHtml() {
     return `<section class="cc-hall-offer" data-trial-chamber="emissary">
       <div class="cc-pick-stage"><img src="combat/sprites/emissary-boss/idle.png" alt="" width="48" style="image-rendering:pixelated"></div>
       <div><h3>The Divine Emissary</h3>
-      <p>An untamable Trial: survive 5 rounds against the Emissary and the chamber is passed, but nothing is tamed and nothing is learned. It hardens against every channel you repeat, and it does not pause, study, or wait. Refusing costs nothing; leaving after it begins ends the battle with no debt and no reward.</p>
+      <p>An untamable Trial: survive 5 rounds against the Emissary and the chamber is passed, but nothing is tamed and nothing is learned. It hardens against every channel you repeat, and it does not pause, study, or wait. Refusing costs nothing. Falling, or leaving after it begins, leaves you Disheartened: your ΦF recovery is hindered by 10% for your next battle.</p>
       <div class="cc-row"><button type="button" class="cc-primary" data-room-emissary-begin>Begin: survive 5 rounds</button></div></div>
     </section>`;
   }
@@ -67,5 +71,39 @@
     header.appendChild(button);
   }
 
-  return { html, attach, emissaryBattleOptions, EMISSARY_SCENARIO };
+  function started(account, s) {
+    if (!account) return null;
+    let next = account, changed = false;
+    if (account.emissaryPending) {
+      next = { ...next, emissaryPending: false, disheartened: true };
+      changed = true;
+    }
+    if (isChamber(s)) {
+      next = { ...next, emissaryPending: true };
+      changed = true;
+    }
+    return changed ? next : null;
+  }
+
+  function settle(account, s) {
+    const next = account || {};
+    if (!isChamber(s)) return { account: next, lines: [] };
+    const P = s.actors && s.actors.player;
+    const won = !!(s.outcome && s.outcome.winner === "player" && P && !P.defeated && (P.lf || 0) > 0);
+    if (won) return { account: { ...next, emissaryPending: false }, lines: [] };
+    return { account: { ...next, emissaryPending: false, disheartened: true }, lines: [FAIL_LINE] };
+  }
+
+  function apply(account, s, { practice } = {}) {
+    if (practice || !account || !account.disheartened || !s || !s.actors || !s.actors.player) {
+      return { account, applied: false, popup: null };
+    }
+    const P = s.actors.player;
+    P.status = P.status || {};
+    P.status.disheartened = { regenMul: REGEN_MUL };
+    (s.log || (s.log = [])).push({ round: s.round, kind: "status", actor: "player", text: POPUP });
+    return { account: { ...account, disheartened: false }, applied: true, popup: POPUP };
+  }
+
+  return { html, attach, emissaryBattleOptions, EMISSARY_SCENARIO, started, settle, apply, POPUP, REGEN_MUL };
 });

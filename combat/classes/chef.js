@@ -1,34 +1,95 @@
 "use strict";
-// The Chef's Welcome, cast (Chef spec, ready-to-review/claude-chef-hotbuild-spec/specs/CHEF.md sections 3, 3c, 3d, 5a, 12;
-// slice W2). The room itself is banquet/banquet.js (W1, W3); this file is the technique's class-runtime sub-module:
-//   target  - the guest must pass Banquet.welcomeRefusal (section 5a eligibility, sight and reach, the 3-round cooldown,
-//             Hospitality rejected, no room or film open, and R-20261121-34: only a foe the game plays; a player's seat is W5)
-//   resolve - the costs are already paid (4 ΦF, 25 AP); stamp the cooldown, record the guest's lean (section 3c, with the
-//             content tables), open the room; the host plays out the rest of this turn at the table on the AP he has left
-//   aiValue - the AI host (section 3d, section 12 "Welcomes"): he predicts the guest's choice with the same rule. A predicted
-//             Accept is worth it when the meal feeds him (LF below 70% or ΦF below 50%, his own meals not spent) or when the
-//             guest is reasonable and the meal would win it over; a predicted Reject only when the fight pays despite the debuff
-//             (50 AP left after the cast and his Strikes reach 25% of the guest's LF). He never welcomes with his last ΦF.
-// Sub-module convention (classes/class-runtime.js): each function returns null/false unless the ability is Welcome.
+// The Chef's Welcome and Guest Right (Chef spec, ready-to-review/claude-chef-hotbuild-spec/specs/CHEF.md sections 3, 5c, 12;
+// slices W2 and W6). The room itself is banquet/banquet.js (W1, W3); this file is the technique's class-runtime sub-module:
+//   target  - Welcome: Banquet.welcomeRefusal. Guest Right: an ally within 3, or a foe currently seated as this Chef's guest,
+//             never himself, and that unit has not had Guest Right this battle (W7 raises the cap by one).
+//   resolve - Welcome: stamp the cooldown, record the lean, open the room. Guest Right: stamp the ledger, put resist-4 /
+//             heal-2 on the target for 2 outside rounds (the clock is s.round, which stands still inside the room).
+//   aiValue - Welcome: section 12. Guest Right: a hurt ally (below 70% LF); never himself, never a gift to a foe;
+//             a totem wake that covers as much as Guest Right on that ally wins (lift return, ingredient-totems-t2).
+//   resistHit / turnEnd / turnStart - the first incoming blow each round loses 4 (not from the caster); heal 2 at the
+//             receiver's turn end; an expired Guest Right clears.
+// Sub-module convention (classes/class-runtime.js): each function returns null/false unless the ability is Welcome or Guest Right.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatChef = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const G = () => (typeof self !== "undefined" ? self : globalThis);
-  const reqBanquet = () => require("../banquet/banquet.js"), reqMise = () => require("../mise/mise.js"), reqParley = () => require("../insight/parley.js");   // lazy: load order free
+  const reqBanquet = () => require("../banquet/banquet.js"), reqMise = () => require("../mise/mise.js"), reqParley = () => require("../insight/parley.js"), reqCommunion = () => require("../terrain/communion.js");   // lazy: load order free
   const Banquet = () => (typeof module === "object" && module.exports ? reqBanquet() : G().ConceptCombatBanquet) || null;
   const Mise = () => (typeof module === "object" && module.exports ? reqMise() : G().ConceptCombatMise) || null;
   const Parley = () => (typeof module === "object" && module.exports ? reqParley() : G().ConceptCombatParley) || null;
-  const IDS = new Set(["welcome"]);
-  // Section 12's provisional picks, flagged for the sim (section 13).
+  const Communion = () => (typeof module === "object" && module.exports ? reqCommunion() : G().ConceptCombatCommunion) || null;
+  const IDS = new Set(["welcome", "guestRight"]);
+  // Section 12's provisional picks, flagged for the sim (section 13). Guest Right numbers are section 5c / 13.
   const RULES = {
     ai: { hurtBelow: 0.7, lowPhiBelow: 0.5, spareAfter: 3, rejectApLeft: 50, rejectDamageShare: 0.25,
       feedValue: 9, winOverValue: 16 },   // on the AI's damage scale: a meal that feeds him ~ a strong Strike; winning the guest over ~ a kill
+    guestRight: { resist: 4, heal: 2, rounds: 2, perUnit: 1, range: 3, cost: 6, ap: 35, spareAfter: 3, hurtBelow: 0.7, hurtValue: 8 },
   };
+  const live = (u) => !!u && !u.defeated && !u.escaped && !u.notArrived;
+  const book = (s, hostId) => {
+    const b = ((s.chef ||= {})[hostId] ||= { fed: {}, hostFed: 0, guestRight: {} });
+    b.guestRight ||= {};
+    b.fed ||= {};
+    return b;
+  };
+  const usedRight = (s, host, unit) => book(s, host.id).guestRight[unit.id] || 0;
+  const rightCap = (s, host, unit) => book(s, host.id).guestRightCap?.[unit.id] ?? RULES.guestRight.perUnit;
+
+  function guestRightRefusal(s, a, t, H) {
+    const R = RULES.guestRight;
+    if (!live(a)) return "The host cannot grant Guest Right.";
+    if (!t || !live(t)) return "Choose an ally within 3, or a guest at your table.";
+    if (t.id === a.id) return "Guest Right is never for himself.";
+    if (usedRight(s, a, t) >= rightCap(s, a, t)) return `${t.name} has already had Guest Right this battle.`;
+    const B = Banquet(), guest = B?.isGuest?.(s, a, t);
+    if (guest) return null;
+    if (t.side !== a.side) return "Guest Right is for an ally, or a foe seated at your table.";
+    if (H?.dist && H.dist(s, a.x, a.y, t.x, t.y) > R.range) return `Out of reach: an ally must be within ${R.range}.`;
+    return null;
+  }
+
+  function grantGuestRight(s, a, t, H) {
+    const R = RULES.guestRight;
+    book(s, a.id).guestRight[t.id] = usedRight(s, a, t) + 1;
+    t.status ||= {};
+    t.status.guestRight = { label: "Guest Right", by: a.id, until: s.round + R.rounds - 1, spentRound: null };
+    H?.log?.(s, { kind: "effect", actor: a.id, target: t.id, text: `${a.name} grants ${t.name} Guest Right: resists ${R.resist} once a round (not from ${a.name}) and heals ${R.heal} at each turn end, for ${R.rounds} outside rounds.`, why: ["Guest Right: once per unit per battle; the round clock stands still while the table is open."] });
+  }
+
+  function resistHit(s, src, tgt, inst) {
+    const g = tgt?.status?.guestRight, R = RULES.guestRight;
+    if (!g || s.round > g.until) return null;
+    if (src && src.id === g.by) return null;
+    if (g.spentRound === s.round) return null;
+    if (!s.preview) g.spentRound = s.round;
+    return { amount: R.resist, note: `${tgt.name} holds Guest Right: the first blow this round is −${R.resist}.` };
+  }
+
+  function turnEnd(s, a, log) {
+    const g = a?.status?.guestRight, R = RULES.guestRight;
+    if (!g || a.defeated || s.round > g.until) return;
+    const got = Math.min(R.heal, Math.max(0, a.maxLF - a.lf));
+    if (got > 0) { a.lf += got; log?.(s, { kind: "effect", actor: a.id, text: `${a.name} is tended under Guest Right: +${got} LF.`, why: [`Guest Right: heals ${R.heal} at each of its turn ends.`] }); }
+  }
+
+  function turnStart(s) {
+    for (const u of Object.values(s.actors || {})) {
+      const g = u?.status?.guestRight;
+      if (g && s.round > g.until) delete u.status.guestRight;
+    }
+  }
   const tables = (H) => (H?.C ? { abilities: H.C.abilities, abilitiesOf: (u) => H.abilitiesOf?.(u) || [] } : null);
 
   function target(s, a, m, tx, ty, H) {
     const id = m.id || m.ability; if (!IDS.has(id)) return null;
+    if (id === "guestRight") {
+      if (tx == null || !H.inside(s, tx, ty)) return { ok: false, error: "Choose an ally within 3, or a guest at your table." };
+      const t = H.actorAt(s, tx, ty);
+      const why = guestRightRefusal(s, a, t, H);
+      return why ? { ok: false, error: why } : { ok: true, tiles: [[tx, ty]], targets: [t.id] };
+    }
     const B = Banquet(); if (!B) return { ok: false, error: "The table cannot be set." };
     if (tx == null || !H.inside(s, tx, ty)) return { ok: false, error: "Choose a guest: a foe within 3 that you can see." };
     const guest = H.actorAt(s, tx, ty);
@@ -38,6 +99,14 @@
 
   function resolve(s, a, inst, H) {
     if (!IDS.has(inst.ability)) return false;
+    if (inst.ability === "guestRight") {
+      const [tx, ty] = inst.tiles?.[0] || [];
+      const t = tx == null ? null : H.actorAt(s, tx, ty);
+      const why = guestRightRefusal(s, a, t, H);
+      if (why) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `Guest Right fizzles: ${why}` }); return true; }
+      grantGuestRight(s, a, t, H);
+      return true;
+    }
     const B = Banquet(), [tx, ty] = inst.tiles?.[0] || [];
     const guest = tx == null ? null : H.actorAt(s, tx, ty);
     const why = B ? B.welcomeRefusal(s, a, guest, H) : "The table cannot be set.";
@@ -52,6 +121,29 @@
 
   function aiValue(s, a, cand, H) {
     if (!IDS.has(cand.ability)) return null;
+    if (cand.ability === "guestRight") {
+      if (!cand.target) return 0;
+      const t = H.actorAt(s, cand.target[0], cand.target[1]);
+      if (guestRightRefusal(s, a, t, H)) return 0;
+      const R = RULES.guestRight, cost = H.C?.abilities?.guestRight?.cost ?? R.cost;
+      if ((a.pf || 0) - cost < R.spareAfter) return 0;
+      if (t.side !== a.side) return 0;
+      if (t.lf > t.maxLF * R.hurtBelow) return 0;
+      const v = R.hurtValue;   // one hurt ally on the damage scale; the 12 LF kit is the effect, not a second add (chargeBuild was beating a 4-ally totem wake)
+      const CM = Communion();
+      // Yield only when a wake is actually legal (canWakeIngredients; also turn, range, AP, ΦF via canCommuneIngredient).
+      if (CM?.wakeValue && CM.totemOf && CM.canCommuneIngredient && CM.canWakeIngredients?.(a)) {
+        const dist = H.dist || ((st, x1, y1, x2, y2) => Math.abs(x1 - x2) + Math.abs(y1 - y2));
+        const h = { dist, isCook: (u) => u.character === "chef" || u.classId === "chef", reach: () => s.rules?.moveBudget ?? 4 };
+        const items = (a.inventory || []).map((item) => ({ item, distance: 0 }));
+        for (const pk of s.arena?.pickups || []) items.push({ item: pk.item, distance: dist(s, a.x, a.y, pk.x, pk.y) });
+        for (const { item, distance } of items) {
+          const legal = CM.canCommuneIngredient({ unit: a, item, ap: a.tempo || 0, pf: a.pf || 0, usedThisTurn: a.totemWokeTurn === a.ownerTurns, dist: distance });
+          if (legal.ok && CM.wakeValue(s, a, item, h) >= v) return 0;   // a usable group wake covers more than Guest Right on one ally
+        }
+      }
+      return v;
+    }
     const B = Banquet(); if (!B || !cand.target) return 0;
     const guest = H.actorAt(s, cand.target[0], cand.target[1]);
     if (B.welcomeRefusal(s, a, guest, H)) return 0;
@@ -71,5 +163,5 @@
     return raw >= guest.lf * R.rejectDamageShare ? raw : 0;   // he never seats a foe he cannot beat
   }
 
-  return { RULES, IDS, target, resolve, aiValue };
+  return { RULES, IDS, target, resolve, aiValue, guestRightRefusal, grantGuestRight, resistHit, turnEnd, turnStart };
 });

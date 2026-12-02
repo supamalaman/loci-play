@@ -77,6 +77,8 @@
     if(f.kind==="lot") return !!s.stakes&&s.stakes.leaderId===f.subject&&s.stakes.state==="agreed";   // I4b: the concealed lot stays known while the wager stands
     if(f.kind==="location") {const u=s.actors[f.subject];return !!u&&!u.defeated&&u.x===f.at[0]&&u.y===f.at[1];}
     if(f.kind==="evidence") return (s.cls?.lawEvidence?.[f.accused]?.[f.owner]||[]).some(e=>e.id===f.entry&&e.grade==="found");   // P1 (R-20261121-18): the witness's statement, once taken, stands while the breach is on the ledger, even if the plant or structure is later destroyed; serving the sentence ends it
+    // Investigate U3: a count verdict stays shareable for the rest of the battle.
+    if(f.kind==="verdict") return true;
     if(f.kind==="deep") return !f.subject||!!s.actors?.[f.subject]||!!(s.arena?.objects||[]).some(o=>o.id===f.subject);
     if(f.kind==="demonstrated") return !!(f.subject&&f.trait&&s.actors?.[f.subject]);
     if(f.kind==="card") return !!s.insight?.decks?.[f.subject]?.cards.some(c=>c.id===f.card);
@@ -267,6 +269,9 @@
           const nKeys=dk&&kk?dk.cards.filter(c=>c.kind==="key"&&!kk.revealed.includes(c.id)).length:0;
           if(nKeys>0&&worth===0)out.push({action:{type:"observe",actor:a.id,target:t.id,invest:20},value:Math.min(6,2+nKeys)}); }
         if(worth>0)out.push({action:{type:"observe",actor:a.id,target:t.id,invest:20},value:worth});   // no inclining trait, no study
+        { const IA=s.rules.observation?.ai?.investigate,V=h.insightRules.data?.rules?.investigate;   // Investigate I2 (R-20261201-11): the deep look, for the five studying traits only
+          const deep=IA&&V&&h.insightRules.investigate?Math.max(0,...IA.traits.filter((id)=>has(a,id)&&!(id==="scout"&&(a.scoutObserves||0)>=3)).map((id)=>s.rules.observation.ai.traits[id]||0)):0;
+          if(deep>0&&a.tempo>=V.minAP&&hidden(s,a,t.id,h)>=(IA.minHidden??2)&&!h.threatened?.(s,a))out.push({action:{type:"investigate",actor:a.id,target:t.id},value:deep+(V.depthBonus||0)}); }   // never under threat: it spends the turn
       }
       if(nature(a)&&h.Climate&&s.weatherState&&!inDanger(s,a)){
         const deck=h.Climate.placeDeck(h.moduleArena(s.arena),s.weatherState,{seed:s.seed}),know=knowledge(s,a)[deck.subject.key]||h.insightRules.spawnKnowledge(deck);

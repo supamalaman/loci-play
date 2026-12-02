@@ -1,0 +1,296 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "Snail Knight Action Sprite Sheet.png (source/snail-knight-sheet.png)",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    177,
+    276
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    173,
+    272
+   ],
+   "foot_point_px": [
+    88.5,
+    272
+   ],
+   "sha256": "290b315ecd8b93addaee7f30a312242680ba5288b31dd10a7382c980d6de2139"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    277,
+    283
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    273,
+    279
+   ],
+   "foot_point_px": [
+    138.5,
+    279
+   ],
+   "sha256": "8c76919f2d52d4f5dd62f928b4e03c320aefba7035b6c87217a07f9f316b4c2d"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    285,
+    233
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    281,
+    229
+   ],
+   "foot_point_px": [
+    142.5,
+    229
+   ],
+   "sha256": "0b8bee58d2467ed3b7d6232edcbf6646c79e010d717529328800f084144d8617"
+  },
+  "cast.png": {
+   "pixel_size": [
+    285,
+    233
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    281,
+    229
+   ],
+   "foot_point_px": [
+    142.5,
+    229
+   ],
+   "sha256": "0b8bee58d2467ed3b7d6232edcbf6646c79e010d717529328800f084144d8617"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    263,
+    256
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    259,
+    252
+   ],
+   "foot_point_px": [
+    131.5,
+    252
+   ],
+   "sha256": "479df7532f395797009e499759471324d2361ce6cb6cb6c15b7977b835c97421",
+   "mirrored": true
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    284,
+    264
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    280,
+    260
+   ],
+   "foot_point_px": [
+    142.0,
+    260
+   ],
+   "sha256": "cd43abee5e06b3308fe92e7cf2d1d059d2c235b963b7a24eed495ebc004fde24"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    287,
+    266
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    283,
+    262
+   ],
+   "foot_point_px": [
+    143.5,
+    262
+   ],
+   "sha256": "965dc49d6bdda0ccd7b5284387712ff9f3cbc1a68872ad5c6ad31fe4fc24235b"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    286,
+    267
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    282,
+    263
+   ],
+   "foot_point_px": [
+    143.0,
+    263
+   ],
+   "sha256": "9fcf0d4e926793c55742b29270e44c0b8f87d3a4db2c04ed81b6d180d7b31a12"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    281,
+    267
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    277,
+    263
+   ],
+   "foot_point_px": [
+    140.5,
+    263
+   ],
+   "sha256": "6cde60c1d309718b04060d759bb8d30dea8c9e115c6e84b19d512e3ad830152e"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    286,
+    267
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    282,
+    263
+   ],
+   "foot_point_px": [
+    143.0,
+    263
+   ],
+   "sha256": "76b7272e53c1fbe3d63213f78d2e019e67658ab4dcffd8a38497185dbb15e7d9"
+  },
+  "idle.png": {
+   "pixel_size": [
+    226,
+    268
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    222,
+    264
+   ],
+   "foot_point_px": [
+    113.0,
+    264
+   ],
+   "sha256": "ce44e26e701b9aac4367a7aa10f7b6b8c036c8a791fc18feef6d84039e3bc2d7"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    240,
+    214
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    236,
+    210
+   ],
+   "foot_point_px": [
+    120.0,
+    210
+   ],
+   "sha256": "6e6c0b35df145caa12ed93e5187f2e1037fb2cd7fe36e734269a50966e925f24",
+   "mirrored": true
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    287,
+    149
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    283,
+    145
+   ],
+   "foot_point_px": [
+    143.5,
+    145
+   ],
+   "sha256": "b386de8ae09cece561bd37e510e8813b6f5347bc0c6440c416b7ea10ffb2a40d"
+  },
+  "punch.png": {
+   "pixel_size": [
+    278,
+    217
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    274,
+    213
+   ],
+   "foot_point_px": [
+    139.0,
+    213
+   ],
+   "sha256": "57f0f46c8d7adba7e3c3bc0cd2856cee5d60704dfe1d6fb4164af1a5e450ae79"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    243,
+    299
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    239,
+    295
+   ],
+   "foot_point_px": [
+    121.5,
+    295
+   ],
+   "sha256": "00276cba1644f8aeeed55c909757f8cfd1fed585fa9ee5621f600bf994b6c88e"
+  },
+  "walk.png": {
+   "pixel_size": [
+    232,
+    257
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    228,
+    253
+   ],
+   "foot_point_px": [
+    116.0,
+    253
+   ],
+   "sha256": "0afe9fb70212b48c482fab063d070459a770781c8cc445c9f373ba46516a9dbf"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  218,
+  260
+ ],
+ "foot_point": [
+  113,
+  264
+ ],
+ "note": "The Snail Knight (muse-snail-knight-spec, person class, SNAIL-KNIGHT.md line 55); world_height 1.0 is the person class value (the spec names no height). Portraits are head-and-shoulders crops, size class portrait."
+}

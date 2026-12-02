@@ -27,14 +27,16 @@
           const plant = here.find((o) => o.kind === "plant" && o.hp > 0);
           // Invasive creeper (Mala, 2026-10-25: "burn plant is saying no plant is next to me even though creepers are coming up"):
           // fire clears the vine from that tile and banks the burn step, but an invasive leaves no ashes worth calling back.
-          if (!plant && H.fieldAt(s, x, y)) {
+          const fk = !plant && H.clearKindAt(s, x, y);
+          if (fk) {
             const spend = spendTempo(s, a, R.burnAp, "Burn"); if (spend) return spend;
-            H.clearField(s, a, [[x, y]]);
-            log(s, { kind: "ritual", actor: a.id, tiles: [[x, y]], burn: true, text: `${a.name} burns the creeper back from (${x},${y}).`, why: ["Fire clears an invasive vine. It leaves no ashes to call back: there is no form worth returning."] });
+            H.clearFootprint(s, a, [[x, y]], { fire: true, amount: 1 });
+            const burnName = H.fieldLabel(fk).toLowerCase();
+            log(s, { kind: "ritual", actor: a.id, tiles: [[x, y]], burn: true, text: `${a.name} burns the ${burnName} back from (${x},${y}).`, why: [fk === "creeper" ? "Fire clears an invasive vine. It leaves no ashes to call back: there is no form worth returning." : `Fire clears ${burnName}. It leaves no ashes to call back: there is no form worth returning.`] });
             bankRiteSideStep(s, a, "burn");
             return;
           }
-          if (!plant) return "Burn a living plant (or creeper).";
+          if (!plant) return "Burn a living plant, creeper, or moss.";
           if (plant.protected) return "That plant is protected.";
           if (Object.values(s.actors).some((u) => u.communed?.object?.id === plant.id)) return "A communed plant is not residue. It is still in the fight.";
           const spend = spendTempo(s, a, R.burnAp, "Burn"); if (spend) return spend;

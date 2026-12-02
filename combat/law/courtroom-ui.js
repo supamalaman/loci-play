@@ -40,10 +40,24 @@
     return `<div class="cc-pt-favor" aria-label="Favor ${f >= 0 ? "+" : ""}${f}"><div class="cc-pt-zones"><span class="z-sword">${magistrate ? "Sword" : "Guilty"}</span><span class="z-conf">Confiscate</span><span class="z-acq">Acquit</span></div><div class="cc-pt-track"><i style="left:${pct}%"></i></div><small>Favor ${f >= 0 ? "+" : ""}${f} · −2 or lower: ${magistrate ? "the Sword" : "guilty"} · −1 to +1: confiscate · +2 or higher: acquit</small></div>`;
   }
 
+  function docketHover(c) {
+    return TR.GLOSSARY[c.status] || TR.GLOSSARY[c.grade] || "";
+  }
+  function docketItem(c, active, over) {
+    const cur = c === active && !over ? ' aria-current="true"' : "";
+    return `<li class="cc-pt-count" data-count-status="${esc(c.status)}" title="${esc(docketHover(c))}"${cur}><strong>${esc(c.label)}</strong><small> — ${esc(c.grade)} (${esc(c.status)})</small></li>`;
+  }
+  function accuseTally(counts) {
+    const order = ["sworn", "found", "witnessed", "unproven", "struck"];
+    return order.map((g) => {
+      const n = (counts || []).filter((c) => c.grade === g).length;
+      return n ? `${n} ${g}` : "";
+    }).filter(Boolean).join(", ");
+  }
   function render(vm) {
     const { t, actions, practice, note, queued, verdict, judgment } = vm;
     const active = t.counts.find((count) => count.status === "open");
-    const counts = t.counts.map((c) => `<li class="cc-pt-count" data-count-status="${esc(c.status)}"${c === active && !t.over ? ' aria-current="true"' : ""}><strong>${esc(c.label)}</strong><small>${esc(c.grade)} · severity ${c.severity} · ${esc(c.status)}</small></li>`).join("");
+    const counts = t.counts.map((c) => docketItem(c, active, t.over)).join("");
     const lines = t.log.map((e) => {
       const speaker = e.speaker;
       const label = (speaker?.witnessId && t.units[speaker.witnessId]?.name) ||
@@ -145,5 +159,5 @@
     return { update, close, get open() { return dialog.open; } };
   }
 
-  return { render, liveView, openLive };
+  return { render, liveView, openLive, accuseTally };
 });

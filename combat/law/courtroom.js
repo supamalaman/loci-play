@@ -178,12 +178,31 @@
     const damaging = ids.find((id) => { try { return H.ab?.(id)?.effect === "damage"; } catch { return false; } });
     return named || damaging || ids[0] || null;
   }
+  function clearFactHolders(s, id) {
+    const db = s.findings ||= { facts: {}, holders: {} };
+    for (const hid of Object.keys(db.holders || {})) delete db.holders[hid][id];
+    for (const viewer of Object.values(s.insight?.knowledge || {})) {
+      if (Array.isArray(viewer?._order)) viewer._order = viewer._order.filter((x) => x !== id);
+      for (const bucket of Object.values(viewer?._entries || {})) delete bucket[id];
+    }
+  }
+  function recordVerdictFact(s, H, fact) {
+    if (s.rules?.knowledgeSharing === false) return;
+    if (!H.Observation?.recordFact) return;
+    const db = s.findings ||= { facts: {}, holders: {} };
+    db.facts[fact.id] = { ...fact };
+    clearFactHolders(s, fact.id);
+    const invoker = s.actors[s.trial.invokerId];
+    H.Observation?.recordFact?.(s, invoker, fact, "verdict");
+  }
   function logVerdicts(s, H) {   // the verdict phase: the room hears every count's fate; sentences wait for the choice (M2b 1.3)
     const tr = s.trial;
     for (const e of tr.t.log) H.log(s, { kind: "trial", text: e.text, why: e.why });
     for (const v of tr.t.verdicts?.counts || []) {
-      if (v.verdict === "innocent") H.log(s, { kind: "trial", actor: tr.accusedId, text: `${v.count}: INNOCENT (${v.how}).` });
-      else H.log(s, { kind: "trial", actor: tr.accusedId, text: `${v.count}: GUILTY (${v.how}).` });
+      const word = v.verdict === "innocent" ? "INNOCENT" : "GUILTY";
+      const label = (tr.t.counts || []).find((c) => c.id === v.count)?.label || v.count;
+      H.log(s, { kind: "trial", actor: tr.accusedId, text: `${v.count}: ${word} (${v.how}).` });
+      recordVerdictFact(s, H, { id: `verdict:${tr.accusedId}:${v.count}`, kind: "verdict", subject: tr.accusedId, text: `${label}: ${word} (${v.how}).` });
     }
   }
   function applyVerdicts(s, H) {   // legacy direct entry (existing callers): verdicts, sentences and ledger at once, no choice

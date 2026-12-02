@@ -188,6 +188,7 @@
         }
       },
       monsterSummon(s, a, act) {
+        if (a.boss === "frogan") return H.openFeatherRift(s, a, act);   // boss Frogan's Featherfall Rift (true-forms.js; IR4)
         if (a.boss === "kaiju") return H.callBrood(s, a, act);   // the Insect Kaiju's brood: the only boss that summons (true-forms.js; content.js rules.brood)
         if (EnemySummons?.qualifies(a)) return EnemySummons.call(s, a, act, H);
         if (a.side !== "enemy" || !a.passives.rareMonsterSummon) return "Only an enemy with the Believer trait can call a wild creature.";

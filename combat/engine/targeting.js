@@ -50,6 +50,18 @@
       const buff=m.delivery==="line"&&a.status.rangeBuff?.expiresAt>a.ownerTurns?a.status.rangeBuff.amount:0;
       return base + downhill + exposed + buff;
     }
+    // SA4d Golden Hide (conditions.js hideUp): a shaped Maricha whose hide is up is refused as the target of a foe's
+    // single-target technique while the same technique could legally go at another unit (asked of target() itself, with
+    // the hide check off: range, route, sight, Parley, Undivided Attention, hidden units all count). Null: no refusal.
+    function hideRefusal(s, a, m, occ, action) {
+      if (action?.hideProbe || !occ || occ.side === a.side || !H.singleFoeTechnique?.(m) || !H.hideUp?.(s, occ)) return null;
+      const was = a._entrFlip; a._entrFlip = true;   // the whole target() (Concealed, buried, big units too), without turning an entranced caster's sides a second time
+      try {
+        const other = Object.values(s.actors).some((u) => u.id !== occ.id && u.id !== a.id && !u.defeated && !u.notArrived && !u.escaped && u.lf > 0
+          && target(s, a, m, u.x, u.y, { ...action, hideProbe: true }).ok);
+        return other ? "The golden hide slips your aim; choose another target." : null;
+      } finally { if (was === undefined) delete a._entrFlip; else a._entrFlip = was; }
+    }
     // Returns { ok, error, tiles, route, targets } for using ability m from actor a at (tx,ty).
     function target(s, a, m, tx, ty, action = {}) {
       const entr = a && !a._entrFlip && a.status?.entranced && (a.status.entranced.until == null || a.status.entranced.until >= a.ownerTurns);
@@ -330,6 +342,7 @@
           const open = paths(s, a.x, a.y, 99, "route", [tx, ty]).pathTo(tx, ty);
           return fail(open ? `No route within ${m.routeBudget} (shortest open route is ${open.length - 1}).` : "No route: every path is enclosed.");
         }
+        { const no = hideRefusal(s, a, m, occ, action); if (no) return fail(no); }   // SA4d Golden Hide
         return { ok: true, tiles: areaTiles(s, a, m, tx, ty), route, targets: [occ.id] };
       }
       // line / contact
@@ -346,6 +359,7 @@
         if (raised) return fail(`The ${raised.name || raised.type} stands on the landing ground.`);
         if (tileAt(s, tx, ty).blocksMove) return fail("The Citadel needs passable ground to land on.");
       }
+      { const no = hideRefusal(s, a, m, occ, action); if (no) return fail(no); }   // SA4d Golden Hide
       return { ok: true, tiles: areaTiles(s, a, m, tx, ty), targets: occ ? [occ.id] : [] };
     }
 

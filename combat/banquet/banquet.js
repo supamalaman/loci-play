@@ -59,6 +59,7 @@
   const STASHED = { mise: null, trueFormFields: [], traps: [], fish: [], treeBraces: [] };
 
   const sealed = (s) => s?.film?.kind === "banquet";
+  const isGuest = (s, host, u) => !!(sealed(s) && host && u && s.film.hostId === host.id && (s.film.guests || []).includes(u.id));
   const live = (u) => !!u && !u.defeated && !u.escaped && !u.notArrived;
   const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
   const rejected = (s, a) => !!a?.status?.hospitalityRejected && s.round <= a.status.hospitalityRejected.until;
@@ -306,5 +307,5 @@
     if (r && s.round > r.until) delete a.status.hospitalityRejected;
   }
 
-  return { RULES, sealed, rejected, principal, pairHolds, pairBlocks, truceHolds, fedAlready, roomArena, canOpen, welcomeRefusal, markWelcome, open, chooser, choose, guestLean, aiChoice, refuses, resolveCheck, wrap, collapse, turnStart };
+  return { RULES, sealed, rejected, isGuest, principal, pairHolds, pairBlocks, truceHolds, fedAlready, roomArena, canOpen, welcomeRefusal, markWelcome, open, chooser, choose, guestLean, aiChoice, refuses, resolveCheck, wrap, collapse, turnStart };
 });

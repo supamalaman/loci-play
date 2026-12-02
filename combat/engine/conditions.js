@@ -1030,7 +1030,7 @@
       const near = allies.filter(u => dist(s, u.x, u.y, tgt.x, tgt.y) <= FEAR.steadyRadius).length;
       let p = ((FEAR.egoBelow - (tgt.ego ?? 0.5)) / FEAR.egoBelow) * FEAR.base * (1 - Math.min(FEAR.steadyMax, FEAR.steadyPerAlly * near));
       if (hasTrait(tgt, "fearful") || hasTrait(tgt, "skittish")) p *= FEAR.timidMul;
-      if (!allies.length) p *= FEAR.lastStandingMul;
+      if (!allies.length) p *= FEAR.lastStandingMul; p *= oldWound(s, tgt);   // old_wound (Maricha, SA4d; oldWound below the Sample Tray): Rama's arrow within reach
       // Stand while healthy (Mala, 2026-10-17; battle seed 2122468325): rout chance scales with own LF
       // fraction. No rank checks: a 60% fighter stands because he is winning, a 10% one breaks; full life
       // never breaks on fear. Visage gaze and hero-down rout keep their own formulas.
@@ -1450,6 +1450,33 @@
       delete a.status.sampleTray;
       log(s, { kind: "status", actor: a.id, target: y.id, text: `${a.name} has a go at ${y.name}'s tray: the smell lets go.` });
     }
+    // old_wound (Maricha, SA4d; numbers in content.js rules.maricha.oldWound): his fear checks are `mul` times likelier while an
+    // undefeated unit of character `of` (Rama, either side) stands within `radius`. The usual 0.95 cap still applies after it.
+    function oldWound(s, tgt) {
+      const W = s.rules?.maricha?.oldWound;
+      if (!W || tgt.character !== "maricha") return 1;
+      const near = Object.values(s.actors).some((u) => u.character === W.of && !u.defeated && !u.escaped && !u.notArrived && dist(s, u.x, u.y, tgt.x, tgt.y) <= W.radius);
+      return near ? W.mul : 1;
+    }
+    // golden_hide (Maricha, SA4d, R-20261201-21/-22; numbers in content.js rules.maricha.goldenHide): while he wears a borrowed
+    // shape (a `states` id, or a worn Take the Shape hide) the hide is up until one foe's single-target technique that could
+    // legally have gone at him (targeting.js target with the hide check off) is cast that round. While it is up, targeting.js
+    // hideRefusal refuses him to a caster with another legal target (the AI reads the same refusal through targeting).
+    // hideSpend runs at commit and never in a preview.
+    function hideUp(s, u) {
+      const GH = s.rules?.maricha?.goldenHide;
+      if (!GH || !u || u.character !== "maricha" || u.defeated || u.goldenHideRound === s.round) return false;
+      return (GH.states || []).some((id) => u.states?.[id]) || (!!u.status?.hideShape && u.status.hideShape.expiresAt > u.ownerTurns);
+    }
+    const singleFoeTechnique = (m) => m.target === "enemy" && m.delivery !== "field" && (!m.area || m.area.shape === "single");
+    function hideSpend(s, a, m) {
+      if (s.preview || !singleFoeTechnique(m)) return;
+      for (const u of Object.values(s.actors)) {
+        if (u.side === a.side || !hideUp(s, u) || !H.target(s, a, m, u.x, u.y, { hideProbe: true }).ok) continue;   // only a technique that could legally have gone at him
+        u.goldenHideRound = s.round;
+        log(s, { kind: "status", actor: u.id, target: a.id, text: `${a.name} has looked past the golden hide: ${u.name} can be aimed at again this round.`, why: ["Golden Hide: the first single-target technique each round that could reach him must choose another target."] });
+      }
+    }
     // Keeps a.speedState ("blur" | "friction") in step with the rule and logs each change once. The status card reads it.
     function speedSync(s, a) {
       if (!a || a.defeated || !speedster(s, a)) { if (a?.speedState) delete a.speedState; return; }
@@ -1603,7 +1630,7 @@
       }
       return out;
     }
-    return { friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, entangle,
+    return { friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

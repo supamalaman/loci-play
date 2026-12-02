@@ -87,7 +87,7 @@
     const add = 0.35 * hurt * duty - (fallen ? 0.2 : 0);
     // A18: the note's crowd × must match the chance (pass the speaker so COMPANY_BY_RANK applies).
     return { add, unforgiving: false, fallen,
-      note: [stillFighting(s, t) ? `${stillFighting(s, t)} of their allies still fighting: ×${companyMul(s, t, speaker)}` : "", hurt > 0.3 ? `hurt (${Math.round(hp(t) * 100)}% LF)${duty < 1 ? ", but duty outweighs fear" : ": they'd rather not die"}` : "", fallen ? "an ally has fallen: −20%" : ""].filter(Boolean).join("; ") };
+      note: [stillFighting(s, t) ? `${stillFighting(s, t)} of their allies still fighting: ×${companyMul(s, t, speaker)}` : "", stanceTalk(s, t)?.note || "", hurt > 0.3 ? `hurt (${Math.round(hp(t) * 100)}% LF)${duty < 1 ? ", but duty outweighs fear" : ": they'd rather not die"}` : "", fallen ? "an ally has fallen: −20%" : ""].filter(Boolean).join("; ") };
   }
   // Mala: "talking down only works if you can speak their language, so trying to talk down a boar wouldnt work, unless
   // you had a speak with animals trait, and most monsters are mindless beasts as well except maybe the vampire but the
@@ -218,11 +218,17 @@
   }
   const withListening = (s, speaker, subject, p) => Math.min(0.9, p + listeningAdd(s, speaker, subject));
 
+  // Crossings P1 (claude-crossings-spec section 2; R-20261110-05, R-20261130-38): the listener's side stance, as Spirit read it
+  // this round (s.spirit[side], the cache Spirit.cached reads), scales talk and terms after the company multiplier. Provisional
+  // numbers (Decision 2). Even, hidden or an unread side: ×1 and no note.
+  const STANCE_TALK = { outnumbered: { mul: 1.25, note: "their side is losing: ×1.25" }, winning: { mul: 0.6, note: "their side is winning: ×0.6" } };
+  const stanceTalk = (s, t) => { const c = s.spirit?.[t?.side]; return (c && c.round === s.round && STANCE_TALK[c.stance]) || null; };
+  const stanceMul = (s, t) => stanceTalk(s, t)?.mul ?? 1;
   // Chance that Talk makes the subject stand down (replaces the flat 50% / guarded 25%).
   function talkChance(s, observer, subject, guarded = has(subject, "guarded")) {
     if (language(observer, subject)) return 0;
     const w = willingness(s, subject, observer); if (w.unforgiving) return 0;
-    return withListening(s, observer, subject, clamp((guarded ? 0.25 : 0.5) + persuasion(observer) + lean(subject, 0.25, 0.2) + w.add + valenceAdd(s, observer, subject)) * companyMul(s, subject, observer));
+    return withListening(s, observer, subject, clamp((guarded ? 0.25 : 0.5) + persuasion(observer) + lean(subject, 0.25, 0.2) + w.add + valenceAdd(s, observer, subject)) * companyMul(s, subject, observer) * stanceMul(s, subject));
   }
   // Why Talk can't even be tried right now (language, a closed conversation, a grudge), or null.
   function cannotTalk(s, a, t) {
@@ -241,7 +247,7 @@
   function termsChance(s, a, t) {
     if (language(a, t)) return 0;
     const w = willingness(s, t, a); if (w.unforgiving) return 0;
-    return withListening(s, a, t, clamp(0.35 + persuasion(a) + lean(t, 0.3, 0.25) + w.add + valenceAdd(s, a, t)) * companyMul(s, t, a));
+    return withListening(s, a, t, clamp(0.35 + persuasion(a) + lean(t, 0.3, 0.25) + w.add + valenceAdd(s, a, t)) * companyMul(s, t, a) * stanceMul(s, t));
   }
   function canTerms(s, a, t) {
     if (!t || t.defeated || t.side === a.side) return "There's no one to come to terms with.";

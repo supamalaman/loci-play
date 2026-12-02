@@ -79,6 +79,7 @@
     sworn: "Proven by your own announced word. Cannot be denied — you said it in public.",
     witnessed: "Proven because someone credible saw it. Arguable, but it holds.",
     found: "Proven by found evidence. Argues like witnessed: stronger than unproven, not as strong as a sworn act.",
+    struck: "Struck off the record. The court does not sentence it.",
     unproven: "Claimed but not proven. The defense strikes these; Hammurabic courts river-try them.",
     exhibit: "A witness brought into the room. Who they are matters as much as what they say.",
     alibi: "A defense witness: someone who says the accused was elsewhere, or the act never was.",

@@ -286,6 +286,69 @@
       const mite = s.actors[raw.id]; mite.sprite = "brood-mite"; mite.side = a.side; mite.broodOf = a.id;
       return undefined;
     }
+    // Featherfall Rift, boss Frogan's ultimate (content.js rules.featherRift; claude-instant-regeneration-spec IR4, R-20261122-78, -80,
+    // R-20261201-47). A full bar opens a portal object beside him; each round end it brings one creature from the pool (registerDreamActor,
+    // like the brood) under the caps. Struck to 0 HP it closes (vegetation destroys it); a later full bar may open another while the total
+    // lasts. When Frogan falls, featherRiftFall closes his portals and sends his creatures away (escaped, not killed: no bead, no rising).
+    const riftRules = (s) => s.rules.featherRift || null;
+    const riftPortals = (s, boss) => (s.arena.objects || []).filter((o) => o.type === "featherRift" && o.owner === boss.id && (o.hp ?? 0) > 0);
+    const riftCreatures = (s, boss) => Object.values(s.actors).filter((u) => u.dream?.source === "featherRift" && u.dream.summoner === boss.id);
+    function featherRiftReady(s, a) {
+      const R = riftRules(s);
+      if (!R || a.boss !== R.boss || a.defeated || a.lf <= 0 || !dreamSpaceRules?.makeEnemyDreamActor) return { ok: false, reason: "Only Frogan opens the Featherfall Rift." };
+      if ((a.ultimateCharge ?? 0) < (s.rules.ultimateChargeMax || 100)) return { ok: false, reason: "Featherfall Rift needs a full ultimate bar." };
+      if (riftPortals(s, a).length) return { ok: false, reason: "His rift is already open." };
+      if ((a.riftBrought || 0) >= R.maxTotal) return { ok: false, reason: `The rift is spent: ${R.maxTotal} creatures have come through this battle.` };
+      return { ok: true };
+    }
+    function featherRiftCandidate(s, a) {
+      if (!featherRiftReady(s, a).ok) return null;
+      const at = broodTile(s, a);
+      return at ? { type: "monsterSummon", actor: a.id, tiles: [at] } : null;
+    }
+    // Returns an error string (nothing spent) or undefined.
+    function openFeatherRift(s, a, act) {
+      const ready = featherRiftReady(s, a); if (!ready.ok) return ready.reason;
+      const at = Array.isArray(act.tiles) && act.tiles.length === 1 && Array.isArray(act.tiles[0]) ? act.tiles[0] : null;
+      if (!at || !broodOpen(s, a, at)) return "Choose an open tile beside Frogan.";
+      const R = riftRules(s), n = (a.riftOpened = (a.riftOpened || 0) + 1);
+      a.ultimateCharge = 0;
+      s.arena.objects.push({ id: `rift-${a.id}-${n}`, type: "featherRift", name: "Featherfall Rift", x: at[0], y: at[1], hp: R.portalHp, maxHp: R.portalHp,
+        owner: a.id, side: a.side, material: "spirit", blocksMove: true, moveCost: 1, sightHeight: 0, cover: 0, protected: false, trait: null, status: {} });
+      log(s, { kind: "dreamRift", actor: a.id, tiles: [at], ultimate: true, text: `${a.name}: “Every door bills someone.” Featherfall Rift: golden feathers tear a portal open beside him.`,
+        why: [`Each round end it brings one creature through (${R.maxAlive} alive at most, ${R.maxTotal} in all). Strike it to 0 of ${R.portalHp} HP to close it. If Frogan falls, the rift closes and they leave.`] });
+      return undefined;
+    }
+    // Round end: each open portal brings one creature, if the caps allow; a portal whose owner is down closes.
+    function resolveFeatherRift(s) {
+      const R = riftRules(s); if (!R || s.outcome || !dreamSpaceRules?.makeEnemyDreamActor) return;
+      for (const p of (s.arena.objects || []).filter((o) => o.type === "featherRift")) {
+        const boss = s.actors[p.owner];
+        if (!boss || boss.defeated) { featherRiftFall(s, boss || { id: p.owner, name: "Frogan" }); continue; }
+        if ((p.hp ?? 0) <= 0 || p.lastRound === s.round) continue;
+        const alive = riftCreatures(s, boss).filter((u) => !u.defeated).length, total = boss.riftBrought || 0;
+        if (alive >= R.maxAlive || total >= R.maxTotal) continue;
+        const at = broodTile(s, { x: p.x, y: p.y }); if (!at) continue;
+        const kind = R.pool[Math.floor(H.seededChance(`${s.seed}:feather-rift:${boss.id}:${total}`) * R.pool.length)] || R.pool[0];
+        p.lastRound = s.round; const n = (boss.riftBrought = total + 1);
+        const raw = dreamSpaceRules.makeEnemyDreamActor(kind, { at, round: s.round, summoner: boss.id, id: `rift-${boss.id}-c${n}` });
+        raw.side = boss.side; raw.dream.source = "featherRift";
+        registerDreamActor(s, raw, at, "dreamAppear", `${raw.name} steps out of the Featherfall Rift (${n} of ${R.maxTotal}).`);
+        const c = s.actors[raw.id]; c.sprite = `dream-${kind}`; c.side = boss.side; c.featherOf = boss.id; c.tempo = R.ap; (s.openingTempo ||= {})[c.id] = R.ap;   // its first turn runs on `ap`, the portal's pace (R-20261201-47)
+        if (n >= R.maxTotal) { s.arena.objects = s.arena.objects.filter((o) => o.id !== p.id); log(s, { kind: "dreamRift", actor: boss.id, tiles: [[p.x, p.y]], text: "The Featherfall Rift is spent and folds shut." }); }
+      }
+    }
+    // Frogan falls (checkOutcome, which nearly every defeat path ends in, so before the sides are judged; also resolveFeatherRift at round end): his portals close and his creatures leave.
+    function featherRiftFall(s, boss) {
+      if (!boss || !riftRules(s)) return;
+      const portals = (s.arena.objects || []).filter((o) => o.type === "featherRift" && o.owner === boss.id);
+      const left = riftCreatures(s, boss).filter((u) => !u.defeated);
+      if (!portals.length && !left.length) return;
+      s.arena.objects = s.arena.objects.filter((o) => !portals.includes(o));
+      for (const u of left) { u.defeated = true; u.escaped = true; u.noXp = true; u.leaveReason = "the rift closes"; u.tempo = 0; spiritGone(s, u); }
+      log(s, { kind: "dreamRift", actor: boss.id, tiles: [...portals.map((o) => [o.x, o.y]), ...left.map((u) => [u.x, u.y])],
+        text: left.length ? `With ${boss.name} down, the Featherfall Rift closes and what came through goes back with it (${left.map((u) => u.name).join(", ")}).` : `With ${boss.name} down, the Featherfall Rift closes.` });
+    }
     // Once the mother has fallen, a mite that dies may leave a bead (content.js rules.brood.beadChance), once per mite, to the
     // unit that struck the blow if it is on the player's side; the ritual (actions.js) is the sure way to a bead.
     // Brood Mite beads one unit holds (Mala, 2026-11-01: 4 is fine).
@@ -575,6 +638,7 @@
       // Here because nearly every defeat path ends in checkOutcome; totemTurnEnd still clears it on any path that does not.
       for (const u of Object.values(s.actors)) if (u.totem && u.defeated) { log(s, { kind: "totem", actor: u.id, text: `The ${u.totem.name} goes back to sleep: its host fell.` }); u.totem = null; }
       rootFallenPlants(s);
+      if (s.rules.featherRift) for (const u of Object.values(s.actors)) if (u.boss === s.rules.featherRift.boss && u.defeated) featherRiftFall(s, u);   // IR4: Frogan down by any path (bleed-out, binding, shared blow): his rift closes before the sides are judged
       collapseFallenStructures(s);
       H.summonRules?.Trial?.keep(s, log);   // Tandem T2c: a Trial's unbound tandem is never out of the fight, whatever path took it down
       H.summonRules?.Tandem?.checkMoltTriggers(s, { log });   // Tandem T5a: a fall by any path (a bleed, heat) is witnessed; a user cornered by a price
@@ -679,7 +743,7 @@
     }
 
     return { tendPlants, leashAction, trueFormFieldAt, syncTrueFormFields, applyTrueFormReveal, runTrueFormTechnique, applyTrueFormEffects, eatMushroom, fullCourtPressOptions,
-      riseOnDeath, broodReady, broodCandidate, callBrood, broodBeadDrop, broodHeld, closeDreamSummons, closeDreamTreeants, finishDreamUltimate, checkDreamCollapse, resolveDreamRound, registerDreamActor, resolveRandomDreamRift, resolveDreamAppearances, advance, communeAlly, awakenAlly, standFootprint, settleTsukumogami, applyGaiaBoons,
+      riseOnDeath, broodReady, broodCandidate, callBrood, featherRiftCandidate, openFeatherRift, resolveFeatherRift, broodBeadDrop, broodHeld, closeDreamSummons, closeDreamTreeants, finishDreamUltimate, checkDreamCollapse, resolveDreamRound, registerDreamActor, resolveRandomDreamRift, resolveDreamAppearances, advance, communeAlly, awakenAlly, standFootprint, settleTsukumogami, applyGaiaBoons,
       rootFallenPlants, checkOutcome, holdsOpen, sideKey };
   })();
 });

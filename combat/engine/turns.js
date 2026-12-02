@@ -35,6 +35,7 @@
     const resolveDelayed = (...args) => H.resolveDelayed(...args);
     const resolveDreamRound = (...args) => H.resolveDreamRound(...args);
     const resolveRandomDreamRift = (...args) => H.resolveRandomDreamRift(...args);
+    const resolveFeatherRift = (...args) => H.resolveFeatherRift(...args);
     const resolveDreamAppearances = (...args) => H.resolveDreamAppearances(...args);
     const resolveScheduled = (...args) => H.resolveScheduled(...args);
     const runTrueFormTechnique = (...args) => H.runTrueFormTechnique(...args);
@@ -406,7 +407,7 @@
       }
       ritualTick(s, a);
       riteTick(s, a);   // Rites (Muse-2): the bank hold ticks beside the capture chant
-      H.FireDance?.checkBreaks(s);   // Fire Dance D1: soaked/defeat/side-change breaks hold at once
+      H.FireDance?.turnStart(s, a);   // Fire Dance D1/D2: soak/defeat breaks; Lava heat scorches foes beside a link
       poisonTick(s, a);   // after the turn's action points are set, so the loss is felt this turn
       coilTick(s, a);   // S3 Crushing Coil: a foe held in water by the Tidewrestler pair takes 4 at their turn start
       if (H.Injury?.bleedTick(s, a)) { endTurn(s); return; }   // wound-bleed is honest LF damage: a corpse yields the turn
@@ -510,7 +511,9 @@
       const before = a.pf, dreamMods = dreamSpaceRules?.modsFor(a, s.dreamSpace, s.arena.objects) || {}, growth = patchAt(s, a.x, a.y);
       const rawRegen = s.rules.pfRegen - (a.mirrorScar || 0) + (a.passives?.pfRegenAdd || 0) + (dreamMods.pfRegenAdd || 0) + (growth?.side === a.side && growth.stage >= 2 ? 1 : 0);
       const soulRegen = H.soulFrac?.(a) ?? 1;
-      const regen0 = soulRegen >= 1 ? rawRegen : Math.max(0, Math.round(rawRegen * soulRegen)), regen = H.fruitRegen ? H.fruitRegen(s, a, regen0) : regen0;   // Sinkerfruit: no regen while damped
+      const regen0 = soulRegen >= 1 ? rawRegen : Math.max(0, Math.round(rawRegen * soulRegen));
+      let regen = H.fruitRegen ? H.fruitRegen(s, a, regen0) : regen0;   // Sinkerfruit: no regen while damped
+      if (a.status?.disheartened) regen = regen * (a.status.disheartened.regenMul ?? 0.9);   // Room of Trials Disheartened (R-20261128-04): carry the fraction; a rounded 10% of 3 is a no-op
       a.pf = Math.min(a.maxPF, a.pf + regen);
       if (a.pf > before) log(s, { kind: "resource", actor: a.id, text: `${a.name} regenerates ${a.pf - before} ΦF (${a.pf}/${a.maxPF}).` });
       if ((a.passives?.freeObservePerTurn || 0) > 0) a.codexObserve = a.passives.freeObservePerTurn;   // Wizard's codex: the free look refills each turn
@@ -650,6 +653,7 @@
       ClassRuntime?.ma?.turnEnd(s, a, log);   // Ma (five concepts M1): a still turn in Still Stance banks 1
       ClassRuntime?.shardback?.turnEnd(s, a, log);   // Shardback F5a: Hard Place, +1 ΦF for a turn ended on ground she made
       ClassRuntime?.eldritch?.turnEnd(s, a, log);   // Eldritch F6: Amber Spine, +1 ΦF per foe ending its turn on her spine
+      ClassRuntime?.chef?.turnEnd(s, a, log);   // Chef W6: Guest Right heals 2 at the receiver's turn end
       if (s.law?.dispatch?.pending && H.Dispatch) { s.law.dispatch.autoArrived = true; H.Dispatch.arrive(s, H); }   // no UI played the call (sims, headless): the officers still come
       if (a) { a._unspent = a._heldAtEnd ?? a.tempo; a._heldAtEnd = null; }   // W5.3: heat reads banked-first (stall zeroes tempo before this runs)
       armEstablishedGuard(s, a);
@@ -665,7 +669,7 @@
       if (a) H.Prophecy?.turnEnd(s, a);   // Prophecy S1: a prophecy on this unit whose turn this was, with no reading true, goes unfulfilled
       if (a) H.fruitTurnEnd?.(s, a);   // Sinkerfruit (Locusfruit): a Ripe eater leaves a memory mark on the tile it ends a turn on
       H.Multitudes.turnEnd(s, a); H.Exposure.turnEnd(s, a);   // Exposure: a turn ended beside his own wall   // Contains Multitudes: an embodiment ends with his last turn of it
-      H.FireDance?.turnEnd(s, a);   // Fire Dance D1: keeper sustain check / dancer turn countdown + Inspiration payout
+      H.FireDance?.turnEnd(s, a);   // Fire Dance D1/D2: keeper sustain / dancer countdown + Inspiration payout
       H.States?.paradoxTurnEnd?.(s, a);   // Paradox FR1a: Contradiction resolves at the end of the holder's own turn
       // Visage (biology): whoever ends their turn within 2 of the face meets its gaze. The gaze itself
       // exempts the fearless, marks dread, and may rout; the Emissary's enraged button stays an action.
@@ -727,6 +731,7 @@
         s.roundEnvironmentProcessed = true;
         if (ClassRuntime?.roundEnd) ClassRuntime.roundEnd(s, classH());   // round-end releases (Unchained)
         H.States?.roundEnd(s);   // States: round clocks
+        H.FireDance?.roundEnd(s);   // Fire Dance D2: Lava heat +1 per full round, cap 3
         if (s.vignette && s.vignette.lastObjectiveRound < s.round) {
           s.vignette.lastObjectiveRound = s.round;
           const objective = s.vignette.objective, boss = s.actors[`boss-${s.vignette.branch}`];
@@ -738,6 +743,7 @@
         runWildEnvironment(s);
         resolveDreamRound(s);
         resolveRandomDreamRift(s);
+        resolveFeatherRift(s);   // boss Frogan's Featherfall Rift: one creature a round (true-forms.js; IR4)
         resolveDreamAppearances(s);
       }
       checkDreamCollapse(s);

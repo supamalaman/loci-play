@@ -227,7 +227,7 @@
         return;
       }
       if (inst.effect === "guzhengCrossingStrings") {
-        H.clearField(s, a, inst.tiles);
+        H.clearFootprint(s, a, inst.tiles, { amount: Math.ceil(inst.potency * (inst.mult ?? 1) / 4), potency: inst.potency * (inst.mult ?? 1) });
         const recipients = areaRecipients(s, a, inst, inst.tiles, true);   // opponents only: no friendly splash
         const targets = recipients.targets.filter((t) => t.side !== a.side && !t.defeated);
         if (!targets.length) log(s, { kind: "miss", actor: a.id, text: `${inst.name} finds no hostile in the ring.` });
@@ -241,7 +241,7 @@
         return;
       }
       if (inst.effect === "guzhengThousandBridges") {   // JI1c: radius 2, 8 Nigredo to current hostiles, then shove each one actually hurt 1 tile away
-        H.clearField(s, a, inst.tiles);
+        H.clearFootprint(s, a, inst.tiles, { amount: Math.ceil(inst.potency * (inst.mult ?? 1) / 4), potency: inst.potency * (inst.mult ?? 1) });
         const recipients = areaRecipients(s, a, inst, inst.tiles, true);
         const targets = recipients.targets.filter((t) => t.side !== a.side && !t.defeated);
         if (!targets.length) log(s, { kind: "miss", actor: a.id, text: `${inst.name} finds no hostile on the bridges.` });
@@ -496,7 +496,8 @@
         return;
       }
       if (inst.effect === "damage") {
-        H.clearField(s, a, inst.tiles);   // any normal attack clears creeper under its footprint
+        const area = inst.area && inst.area.shape !== "single", p = (inst.potency ?? 0) * (inst.mult ?? 1);
+        H.clearFootprint(s, a, inst.tiles, area ? { amount: Math.ceil(p / 4), potency: p } : { amount: 1 });   // any normal attack clears creeper under its footprint; moss takes 1, areas ceil(p / 4)
         if(inst.concept==="resonance"){
           const shaken=(s.terrainEffects||[]).filter(e=>e.kind==="pastedFragment"&&e.tiles?.some(t=>(inst.tiles||[]).some(q=>q[0]===t[0]&&q[1]===t[1]))&&s.actors[e.owner]?.side!==a.side);
           if(shaken.length){s.terrainEffects=s.terrainEffects.filter(e=>!shaken.includes(e));const edge=findOpp("resonance","collage","disrupts",null,"shakeLoose");if(edge)edgeUsed(s,edge.id);log(s,{kind:"effect",actor:a.id,tiles:shaken.flatMap(e=>e.tiles),text:`Resonance shakes loose ${shaken.length} pasted fragment${shaken.length===1?"":"s"}.`,why:[`The vibration removes temporary collage pieces from its committed field${edge?` [${edge.id}]`:""}.`]});}
@@ -1471,6 +1472,18 @@
       if (!t.status?.submission) { log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name} is held but the struggle was never pressed: nothing to resolve.` }); return; }
       H.dragStruggle(s, a, t, timing);
     }
+    function forcedOverwatch(s, t, fx, fy) {   // Overwatch (Muse-2): forced movement into a watched ring fires the snapshot (no LOS check — a shove is violent and visible)
+      if (t.defeated) return;
+      for (const watcher of Object.values(s.actors)) {
+        const ow = watcher.status.overwatch;
+        if (!ow || ow.expiresAt <= watcher.ownerTurns || watcher.defeated || watcher.side === t.side || watcher.id === t.id) continue;
+        if (dist(s, fx, fy, watcher.x, watcher.y) <= ow.range || dist(s, t.x, t.y, watcher.x, watcher.y) > ow.range) continue;
+        const conc = t.status.concealed; if (conc && (conc.until == null || conc.until >= t.ownerTurns)) continue;
+        watcher.status.overwatch = null; watcher.tempoDebt = (watcher.tempoDebt || 0) + ow.owed;
+        log(s, { kind: "trigger", actor: watcher.id, target: t.id, text: `${watcher.name}'s Overwatch fires on ${t.name} (${ow.owed} AP owed next turn).`, why: ["Forced into the watched ring."] });
+        strikeTarget(s, watcher, t, { name: "Overwatch snapshot", ability: "overwatch", concept: null, delivery: "line", damageType: "albedo", range: ow.range }, ow.potency, ["Overwatch: the watcher held their reaction for this shot."]);
+      }
+    }
     function knock(s, a, t, n, inst, direction = "push") {
       const current = direction === "current";
       if (!current) n = H.fruitPushBonus?.(s, a, t, n, direction) ?? n;   // Sinkerfruit (respec S2b1): Mainspring
@@ -1498,18 +1511,7 @@
         if (current || !t.status.guard?.damageType || a.defeated || t.defeated) return;
         hit(s, t, a, null, Math.max(1, Math.ceil(amount / 2)), ["Braced against the impact: half the collision rebounds to the source of the shove."], { label: "Rebound", damageType: t.status.guard.damageType });
       };
-      const checkOw = (fx, fy) => {   // Overwatch (Muse-2): forced movement into a watched ring fires the snapshot (no LOS check — a shove is violent and visible)
-        if (t.defeated) return;
-        for (const watcher of Object.values(s.actors)) {
-          const ow = watcher.status.overwatch;
-          if (!ow || ow.expiresAt <= watcher.ownerTurns || watcher.defeated || watcher.side === t.side || watcher.id === t.id) continue;
-          if (dist(s, fx, fy, watcher.x, watcher.y) <= ow.range || dist(s, t.x, t.y, watcher.x, watcher.y) > ow.range) continue;
-          const conc = t.status.concealed; if (conc && (conc.until == null || conc.until >= t.ownerTurns)) continue;
-          watcher.status.overwatch = null; watcher.tempoDebt = (watcher.tempoDebt || 0) + ow.owed;
-          log(s, { kind: "trigger", actor: watcher.id, target: t.id, text: `${watcher.name}'s Overwatch fires on ${t.name} (${ow.owed} AP owed next turn).`, why: ["Forced into the watched ring."] });
-          strikeTarget(s, watcher, t, { name: "Overwatch snapshot", ability: "overwatch", concept: null, delivery: "line", damageType: "albedo", range: ow.range }, ow.potency, ["Overwatch: the watcher held their reaction for this shot."]);
-        }
-      };
+      const checkOw = (fx, fy) => forcedOverwatch(s, t, fx, fy);   // Overwatch (Muse-2): the shared body is forcedOverwatch, which Carry the Bubble (WM2) also calls
       if (t.status.guard?.damageType === forceType) {
         log(s, { kind: "resist", actor: t.id, target: t.id, text: `${t.name}'s Adaptive Brace resists the ${direction} (${C.damageTypes[forceType]?.name || forceType}); damage still resolves.`, why: [`The active brace is tuned to ${C.damageTypes[forceType]?.name || forceType} and this displacement is tagged ${forceType}.`] });
         rebound(s.rules.slamDamage);
@@ -1663,7 +1665,47 @@
         }
       }
     }
+    // Carry the Bubble (Warp Metric WM2): one unit placed on its matching tile by the caster's pocket. It is forced movement, not a shove:
+    // an enemy meets every gate knock() puts in front of a displacement (Inertia's resistance to being pushed is the one bypass, WM2),
+    // and a carried unit reacts like a moved one (a Charged Hunter loses it, Established Guard resets), but nothing slams, collides or rebounds.
+    // The caller has checked the tile is open; returns true when the unit arrived. A hold carried whole is the caller's to keep. opts.after collects the Overwatch reads so the caller runs them once everyone has landed.
+    function carry(s, a, t, tx, ty, opts = {}) {
+      const stay = (text, why) => { log(s, { kind: "resist", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text, why: [why] }); return false; };
+      if (bossRules?.formImmovable?.(t)) return stay(`${t.name}'s exoskeleton doesn't budge.`, "A learned form that cannot be displaced cannot be carried.");   // a body the rules make undisplaceable refuses friend or foe, like a shove (R-20261201-48)
+      if (t.boss && bossRules?.displacementBlocked(t)) return stay(`${t.name} holds its ground against the pocket.`, "The boss rules make this massive body immune to displacement.");
+      if (t.form?.golden) return stay(`${t.name} hovers beyond the pocket.`, "The Integrated Self ignores forced movement.");
+      if (t.side !== a.side) {
+        const hostile = H.Parley?.blocks(s, a, t);
+        if (hostile) return stay(`${t.name} stays behind: ${hostile}`, "Carrying an enemy is a hostile move, refused like any other.");
+        if (s.film?.kind === "banquet" && (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet)?.pairHolds(s, a, t)) return stay(`The meal holds: ${t.name} is not carried.`, "A shared meal is a truce.");
+        if (ClassRuntime && !t.wild && ClassRuntime.resistKnock(s, a, t, classH(), opts.distance || 0, { ability: "carryTheBubble", carry: true })) { H.Support.grant(s, t, "resistShove", "holding against being carried"); return false; }   // carry: true is the Inertia bypass, Steam Walker's heavy frame does not hold against free fall
+        if (t.status.guard?.damageType === "citrinitas") return stay(`${t.name}'s Adaptive Brace resists being carried (Citrinitas).`, "The active brace is tuned to the channel that moves the pocket.");
+        if (t.status.immovable && t.status.immovable.expiresAt > t.ownerTurns) { H.Support.grant(s, t, "resistShove", "holding an immovable stance"); return stay(`${t.name} holds position against the pocket.`, "Immovable cancels forced displacement while its mass is set."); }
+        if (t.stillwater && !t.stillwaterUsed) { t.stillwaterUsed = true; return stay(`${t.name} breathes through the Stillwater Draught: the pocket finds no purchase (once per battle).`, "Borrowed calm spends itself on the first disruption."); }
+        if (t.passives?.knockbackResist && !t.lanyardUsed) { t.lanyardUsed = true; return stay(`${t.name}'s climbing lanyard catches the pocket; no displacement this battle.`, "The tool prevents the first forced movement."); }
+        if (t.status.anchor) {
+          t.status.anchor = null;
+          H.Support.grant(s, t, "resistShove", "anchoring against the pocket");
+          return stay(`${t.name}'s Anchor cancels the forced displacement.`, "Inertia resists this one change in position; the Anchor is spent.");
+        }
+        if (t.status.rooted?.expiresAt > t.ownerTurns) {
+          t.status.rooted = null;
+          if (!t.defeated && !H.eatShock(s, t, "stagger")) t.status.stagger = { label: "Stagger", owner: t.id, expiresAt: t.ownerTurns + H.staggerTurns(t) };
+          return stay(`${t.name}'s roots hold against the pocket, but the force topples them: staggered.`, "Root + forced movement: displacement cancelled, balance lost.");
+        }
+      }
+      const from = [t.x, t.y];
+      t.x = tx; t.y = ty;
+      if (t.wild) { const live = s.wild.find((m) => m.id === t.id); if (live) { live.x = tx; live.y = ty; } }
+      ClassRuntime?.hunterForcedMove?.(s, a, t, classH());   // Big Game Hunter: an enemy's move knocks Charged loose (H3a); an ally's never does
+      if (t.status?.establishedGuard) { t.status.establishedGuard = null; log(s, { kind: "effect", actor: t.id, text: `${t.name} is moved: Established Guard resets.` }); }
+      log(s, { kind: "move", actor: t.id, forced: true, direction: "carry", path: [from, [tx, ty]], text: `${t.name} is carried to (${tx},${ty}).` });
+      if (!t.defeated) applyEntryEffects(s, a, t, tx, ty, "is carried to");
+      const overwatch = () => forcedOverwatch(s, t, from[0], from[1]);   // Overwatch fires on a unit carried into a watched ring, like any forced move (R-20261201-48)
+      if (opts.after) opts.after.push(overwatch); else overwatch();   // a carrying pocket settles every landing first, so a watcher carried with her stands at her new tile when the ring is read
+      return true;
+    }
     const resolveAbilityOuter = (s, a, inst) => { const r = resolveAbility(s, a, inst); if (!inst?.refused) arcaneRider(s, a, inst); return r; };   // a refused cast (contract, sealed dream) carries no rider
-    return { lodgeSeeds, sproutSeeds, resolveAbility: resolveAbilityOuter, resolveDreamAbility, moduleArena, engineArena, applyTerrainEvents, applyTerrainDamage, strikeObject, knock};
+    return { lodgeSeeds, sproutSeeds, resolveAbility: resolveAbilityOuter, resolveDreamAbility, moduleArena, engineArena, applyTerrainEvents, applyTerrainDamage, strikeObject, knock, carry};
   })();
 });

@@ -14,7 +14,7 @@
     const OG = () => (typeof module === "object" && module.exports ? (() => { try { return require("../orgonite/orgonite.js"); } catch { return null; } })() : globalThis.ConceptCombatOrgonite) || null;
     const INS = () => (typeof module === "object" && module.exports ? (() => { try { return require("../workshop/instruments.js"); } catch { return null; } })() : globalThis.ConceptCombatWorkshopInstruments) || null;
     const ART_OF = (id) => INS()?.ART_INSTRUMENT?.[id] || null;
-    const { Auras, Affinity, Bonds, ClassRuntime, Climate, INTERDICT, Imitation, MED, MindDuel, Parley, REVEAL, RITUAL, Traps, Vows, VK, WX, Workflow, ab, accountItems,
+    const { Auras, Affinity, Bonds, ClassRuntime, Climate, INTERDICT, Imitation, MED, MindDuel, Parley, REVEAL, RITUAL, Traps, Vows, VK, WX, Workflow, ab, accountItems, actionOptions,
       actorAt, apply, auraH, availableAbilities, beliefSummonCandidate, chanted, classH, decider, dist, edgeDistance, fullCourtPressOptions, hasTrait,
       insightRules, isMonster, knownEnemyTraps, log, manifest, moduleArena, monsterCtx, moveOptions, onEdge, paths, presidentCanRecognize, presidentRules,
       presidentUnits, preview, responseOptions, seededChance, summonQuestions, summonReadiness, dreamReadiness, summonQuestionHints, summonRules, target, targeting, tileAt, weatherTileValue } = H;
@@ -877,7 +877,20 @@
     // was scored, which tripled sim time. The decision loop builds them once per previewed state and scores from that.
     // Only the loop sets the memo, and it is cleared when the decision is made, so outside callers always get a fresh read.
     let obsMemo = null;
-    const observationOptions = (s, a, keep = false) => { const opts = H.Observation.options(s, a, H.observationH()); if (keep) obsMemo = { s, id: a.id, opts }; return opts; };
+    // Action seams A3c: the AI reads the cards. The study rows come from E.actionOptions (the Observe
+    // drawer registry) with the H score attached; an H row with no card twin (a generated move) keeps its H
+    // object. No candidate is added or removed and no score changes: the same set, the same values.
+    // The AI reads only each card's act: legality is the H row's and apply's. So the cards are asked with a preview that
+    // does nothing (rev 1): rev 0's real preview per card inside the decision loop moved picks in 7 staged AI walks
+    // (claude-seams-a3c-build LIFT.md) with the battle state unchanged. Probable cause, not confirmed by a run: an Observe
+    // preview can reach forecastIntent (actions-observe.js), whose nested aiAction resets obsMemo and aiLastWorkflow here.
+    const NO_PREVIEW = { preview: () => ({ ok: true }) };
+    const observationOptions = (s, a, keep = false) => {
+      const byPlain = new Map(actionOptions(s, a.id, "observe", NO_PREVIEW).map((r) => [plainAction(r.act), r.act]));
+      const opts = H.Observation.options(s, a, H.observationH()).map((o) => ({ action: byPlain.get(plainAction(o.action)) ?? o.action, value: o.value }));
+      if (keep) obsMemo = { s, id: a.id, opts };
+      return opts;
+    };
     const plainAction = (act) => { const { shows, ...rest } = act || {}; return JSON.stringify(rest); };
     // withObservation: the decision loop asks for study options from where the unit stands, not again for every tile it
     // could first walk to (each one is another cloned preview; that alone made sims three times slower).
@@ -1041,6 +1054,9 @@
         if (!a.summon && !a.communed && !a.status?.soothed && dist(s, a.x, a.y, o.x, o.y) <= H.strikeRange(s, a) && a.tempo >= s.rules.actionCosts.strikeMin)
           for (const effort of new Set([Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo), Math.min(s.rules.actionCosts.strikeMax, a.tempo)]))
             out.push({ type: "strike", actor: id, target: [o.x, o.y], effort });
+      for (const o of (s.arena.objects || []).filter((p) => p.type === "featherRift" && p.side !== a.side && (p.hp ?? 0) > 0))   // IR4: an enemy Featherfall Rift in Strike reach is something to close
+        if (!a.summon && !a.status?.soothed && dist(s, a.x, a.y, o.x, o.y) <= H.strikeRange(s, a) && a.tempo >= s.rules.actionCosts.strikeMin)
+          out.push({ type: "strike", actor: id, target: [o.x, o.y], effort: Math.min(s.rules.actionCosts.strikeMax, a.tempo) });
       if (s.arena.waterAgenda && !a.status?.soothed && a.tempo >= s.rules.actionCosts.strikeMin) {
         for (const o of s.arena.objects || []) if (isWaterContainer(o) && dist(s, a.x, a.y, o.x, o.y) <= H.strikeRange(s, a)) {
           const effort = Math.min(s.rules.actionCosts.strikeMax, a.tempo);
@@ -2015,7 +2031,7 @@
       if(cand.type==="contractSpeak"||cand.type==="contractPrepare")return apply(s,cand,{preview:true}).ok?Math.min(16,4+(ab(cand.ability).potency||ab(cand.ability).protection||0)*.3):-1;
       if (ClassRuntime?.aiVeto?.(s, a, cand)) return 0;   // Esker never aims at its own ward while the line holds (classes/esker.js)
       if (cand.type === "ability" && a.status?.overpressure && !ClassRuntime?.wire?.[cand.ability]?.relief) return 0;   // overpressure: vent (a relief wire) or nothing — Strike and moves still score, mirroring the beforeAbility guard
-      if (["observe","observePlace","observePlant","observeStructure","commune","communeStructure"].includes(cand.type)||cand.observationGoal) {
+      if (["observe","investigate","observePlace","observePlant","observeStructure","commune","communeStructure"].includes(cand.type)||cand.observationGoal) {   // Investigate I2: the deep look scores from its study option
         const firstFor = (t) => (t === "commune" && communeFirstFor(s, a, cand.object)) || (t === "communeStructure" && awakenFirstFor(s, a, cand.object));
         const ot = cand.type === "observe" && cand.target ? s.actors[cand.target] : null;   // Mystery half-1: Observe rips the observed unit's ONE oldest set plan, so a foe holding any face-down card is worth studying once. Counts only, never contents; allies' cards are not; only a unit already inclined to Observe (value > 0: trait or necessity) adds it
         const ripOf = (v) => (v > 0 && ot && ot.side !== a.side && (H.mysteryUnitCount?.(s, ot.id) || 0) > 0 ? (s.rules.mystery?.ai?.ripPerCard ?? 0) : 0);
@@ -2031,6 +2047,10 @@
         const wait = held ? pm * pm : patient ? pm : (MR.setWaitMul ?? 0.7);   // S3: a held plan fires at the latest one round before it fades (salvage), two round starts out, so it waits two patience ticks; that keeps it below the patient set whenever both are open
         return Math.min(m.potency, victim.lf) * wait - m.cost * 0.3 + (patient && m.tier === "ultimate" && H.hasTrait?.(a, "brave") ? (MR.braveUltSet ?? 2) : 0);   // no kill bonus, even when the blow would be lethal: the bonus is for kills the caller already believes in, and a delayed strike is not covered (kill-beats-all below, Mala 2026-10-19). A kill on the table now (a cast, or the oath that opens one) must outrank a counter that waits on the foe's choice.
       }
+      { const o = cand.type === "strike" && cand.target && (s.arena.objects || []).find((p) => p.type === "featherRift" && p.side !== a.side && p.x === cand.target[0] && p.y === cand.target[1]);
+        if (o) { const after = apply(s, cand, { preview: true }); if (!after.ok) return -1;   // IR4: a Featherfall Rift: its HP lost, and every creature it would still bring if it closes
+          const R = s.rules.featherRift || {}, left = (after.state.arena.objects || []).find((p) => p.id === o.id)?.hp ?? 0, owed = Math.max(0, (R.maxTotal || 0) - (s.actors[o.owner]?.riftBrought || 0));
+          return (o.hp - left) * 0.8 + (left <= 0 ? owed * (R.portalAiValue ?? 10) : 0); } }
       { const o = cand.type === "strike" && cand.target && anchorsOf(s, a).find((p) => p.x === cand.target[0] && p.y === cand.target[1]);
         if (o) { const after = apply(s, cand, { preview: true }); if (!after.ok) return -1;   // a tower's anchor: its HP lost, and the tower if it falls
           const left = (after.state.arena.objects || []).find((p) => p.id === o.id)?.hp ?? 0; return (o.hp - left) * 0.8 + (left <= 0 ? s.rules.droneTowers.potency * 2 : 0); } }
@@ -2111,6 +2131,7 @@
         const best = ults.reduce((m, c) => Math.max(m, score(s, id, c)), -Infinity);
         return best >= R.ultBelow ? 0 : R.value;
       }
+      if (cand.type === "monsterSummon" && a.boss === "frogan") return s.rules.featherRift?.aiScore ?? 22;   // Featherfall Rift (IR4): his ultimate, worth more than a blow while the rift has creatures to give
       if (cand.type === "monsterSummon" && a.boss === "kaiju") return s.rules.brood?.aiScore ?? 20;   // the Kaiju's call: above a single blow, so a fallen mite is replaced while the brood lasts
       if (cand.type === "monsterSummon") return 8 + 2 * (a.beliefStrength || 1);   // a permanent ally beats preparations; stronger belief calls stronger monsters
       if (cand.type === "summon") {   // a palace summon buys whole extra turns: price above any single attack, below a cleanup (Mala, 2026-10-19)

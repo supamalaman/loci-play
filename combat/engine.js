@@ -52,7 +52,7 @@
 
   function engine(content, terrainData = null, mapgen = null, vegetation = null, structures = null, wildRules = null, pickupRules = null, modeRules = null, summonRules = null, summonQuestions = null, dreamSpaceRules = null, accountItems = null, insightRules = null, mirrorRules = null, bossRules = null, presidentRules = President) {
     const C = content;
-    const observationH = () => ({ insightRules, Communion, Tsukumogami, Climate, paths, moveOptions:(...args)=>H.moveOptions(...args), hasSight, dreamSame, dist, actorAt, tileAt, moduleArena:(...args)=>H.moduleArena(...args), communeDiscount:(...args)=>H.communeDiscount(...args), log });
+    const observationH = () => ({ insightRules, threatened:(s,a)=>!!H.Instinct?.threatened?.(s,a), Communion, Tsukumogami, Climate, paths, moveOptions:(...args)=>H.moveOptions(...args), hasSight, dreamSame, dist, actorAt, tileAt, moduleArena:(...args)=>H.moduleArena(...args), communeDiscount:(...args)=>H.communeDiscount(...args), log });
     const touristH = () => ({ paths, tileAt, actorAt, barrierAt, hasSight, dreamSame, log, plantInfo: o => ({name:vegetation?.label?.(o)||o.type,thumbnail:vegetation?.data?.species?.[o.type]?.sheet ? `combat/sprites/plants/${o.type}-3.png` : `combat/sprites/objects/${o.form||"groundcover"}.png`}), moveOptions: (...args) => H.moveOptions(...args) });
     const kaibaH = () => ({ tileAt, actorAt, barrierAt, log, seededChance: H.seededChance });
     const Performers = ClassRuntime?.performers;
@@ -105,7 +105,7 @@
     }
     // ClassRuntime helpers: the engine primitives the class runtime is allowed to use.
     const relayH = () => ({ ...classH(), strikeRange: (s, a) => H.strikeRange(s, a), manifest: (s, a, id) => manifest(s, a, id), target: (...p) => H.target(...p) });
-    const classH = () => ({ lensOf, States: H.States, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, dist, actorAt, inside, tileAt, barrierAt, heightAt, addStun, applyEntryEffects, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
+    const classH = () => ({ lensOf, States: H.States, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, carry: H.carry, dist, actorAt, inside, tileAt, barrierAt, heightAt, addStun, applyEntryEffects, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
       ability:id=>ab(id), conceptChannel:id=>C.conceptDamageTypes[id], accountItems,
       releaseSong:(s,a,radius)=>{for(const u of Performers.units(s))if(dist(s,a.x,a.y,u.x,u.y)<=radius&&dreamSame(s,a.x,a.y,u.x,u.y)&&s.actors[u.status?.held?.by]?.side!==u.side)delete u.status?.held;
         s.terrainEffects=(s.terrainEffects||[]).filter(e=>!(e.kind==="pastedFragment"&&e.side!==a.side&&e.tiles.some(([x,y])=>dist(s,a.x,a.y,x,y)<=radius&&dreamSame(s,a.x,a.y,x,y))));},
@@ -124,7 +124,7 @@
           if(["enemy","ally","unit"].includes(m.target))return [...Object.values(s.actors),...(s.wild||[]).filter(u=>u.form==="unit")].some(u=>!u.defeated&&target(s,a,m,u.x,u.y).ok);
           for(let y=0;y<s.arena.h;y++)for(let x=0;x<s.arena.w;x++)if(target(s,a,m,x,y).ok)return true;return false;});cached.set(k,ids);return ids.slice();
       },
-      borrowPerform:(s,a,id,x,y,mul,channel)=>{if(ab(id)?.contract&&a.contractPermit?.id!==id)return false;const m=manifest(s,a,id);if(Vows?.refuses(s,a,"ability",ab(id))||Performers.beforeAbility(s,a,m))return false;const t=target(s,a,m,x,y);if(!t.ok)return false;resolveAbility(s,a,{...m,...t,damageType:channel||m.damageType,owner:a.id,origin:[a.x,a.y],sourceHeight:heightAt(s,a.x,a.y),aim:[x,y],performanceEcho:true,mult:(m.mult||1)*mul});return true;},
+      borrowPerform:(s,a,id,x,y,mul,channel)=>{if(ab(id)?.contract&&a.contractPermit?.id!==id)return false;const m=manifest(s,a,id);if(Vows?.refuses(s,a,"ability",ab(id))||Performers.beforeAbility(s,a,m)||H.lfRefuse(a,m))return false;const t=target(s,a,m,x,y);if(!t.ok)return false;H.lfPay(s,a,m);resolveAbility(s,a,{...m,...t,damageType:channel||m.damageType,owner:a.id,origin:[a.x,a.y],sourceHeight:heightAt(s,a.x,a.y),aim:[x,y],performanceEcho:true,mult:(m.mult||1)*mul});return true;},
       cyphBars:(s,a,x,y)=>Object.entries(C.abilities).filter(([id,d])=>d.tier==="basic"&&!d.merge&&!d.pairs&&(!d.timing||d.timing==="immediate")&&!d.announce&&d.effect==="damage"&&d.target==="enemy"&&d.area?.shape==="single"&&!d.concepts.some(c=>[a.primary,a.secondary].includes(c))).map(([id,d])=>({id,name:d.name,potency:d.potency,m:manifest(s,a,id)})).filter(b=>target(s,a,b.m,x,y).ok),
       cyphPerform:(s,a,id,x,y,mul)=>{const m=manifest(s,a,id),t=target(s,a,m,x,y);if(t.ok)resolveAbility(s,a,{...m,...t,aim:[x,y],mult:(m.mult||1)*mul});}
     });
@@ -156,11 +156,12 @@
         const pick = roll(designed.length + 3);
         terrainChoice = pick < 3 ? "random" : designed[pick - 3];   // generated maps weighted ×3
       }
-      const count = everything ? 1 + roll(4) : 1 + ((Math.imul(((seed ^ 0x2c1b3c6d) >>> 0) || 1, 1664525) + 1013904223) >>> 8) % 3;   // own hash: the shuffle's stream length grows with the roster, and at some lengths every seed rolled the same count (Ravana, 2026-10-24)
+      const count = everything ? 1 + roll(4) : 1 + ((Math.imul(((seed ^ 0x2c1b3c6d) >>> 0) || 1, 1664525) + 1013904223) >>> 8) % 3;   // own hash: some roster sizes rolled one count for every seed (2026-10-24)
       const maxLF = count === 1 ? 100 : count === 2 ? 55 : count === 3 ? 38 : 30;
       const spots = count === 1 ? [[7, 2]] : count === 2 ? [[7, 1], [7, 3]] : count === 3 ? [[7, 0], [7, 2], [7, 4]] : [[7, 0], [7, 2], [7, 4], [6, 1]];
       const participants = [{ id: "player", character: "warden", side: "player", at: [1, 2] }];
       for (let i = 0; i < count; i++) participants.push(count === 1 && i === 0 && ((seed ^ 0x7a11e9) >>> 0) % 6 === 0 && bossRules?.data?.bosses?.tallyman ? { id: "random-foe-1", character: "boss-tallyman", boss: "tallyman", side: "enemy", at: spots[0], size: { ...bossRules.data.bosses.tallyman.size }, maxLF: bossRules.data.bosses.tallyman.lf, startingLF: bossRules.data.bosses.tallyman.lf } : { id: `random-foe-${i + 1}`, character: roster[i], side: "enemy", at: spots[i], maxLF });   // the Tallyman walks the roads (Mala, 2026-10-19): rare 1v1, independent hash, no stream moves
+      if (count === 1) H.cartoonFoe(seed, participants[1]);   // snail K1 (factions.js)
       let arenaData = null;
       if (mapgen && terrainData) {
         if (terrainChoice === "random" || terrainChoice === "generated" || !terrainChoice) arenaData = mapgen.generate({ seed: (seed + 0x9e3779b9) >>> 0 });
@@ -474,7 +475,7 @@
         };
         H.wheelhouseSettle?.(s, a, ch);
         if (s.actors[a.id].notArrived) s.actors[a.id].defeated = true;
-        if (a.holdTurns > 0) s.actors[a.id].status.lockMove = { label: "Holding the post", owner: a.id, expiresAt: a.holdTurns };   // the lesson scenarios SC22 and SC23 (modes/scenarios.js foes.holdTurns): the unit keeps its tile for its first holdTurns turns, then moves freely
+        if (a.holdTurns > 0) s.actors[a.id].status.lockMove = { label: "Holding the post", owner: a.id, expiresAt: a.holdTurns };   // SC22/SC23 (scenarios.js foes.holdTurns): holds its tile for holdTurns turns
         s.observedAbilities[a.id] = [];
         s.disclosures[a.id] = {};
         if (insightRules) { const deck = insightRules.buildDeck({ key: a.character, kind: "character" }, { seed: s.seed }); s.insight.decks[a.id] = deck; s.insight.knowledge[a.id] = insightRules.spawnKnowledge(deck); }

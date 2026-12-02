@@ -228,7 +228,8 @@
 
     // Frogan, Omega boss (claude-instant-regeneration-spec IR3; R-20261122-77, -78, -81, R-20261123-01):
     // 1x1 manticore hopper with 320 LF and Instantaneous Regeneration (granted on boss spawn only in engine.js).
-    // Roster/playable Frogan in content.js stays without the trait. IR4 upgrades his ultimate to Featherfall Rift.
+    // Roster/playable Frogan in content.js stays without the trait. His ultimate is Featherfall Rift (IR4): not an ability row here but the
+    // boss summon path (engine/true-forms.js openFeatherRift, numbers in content.js rules.featherRift), like the Kaiju's brood.
     frogan: {
       name: "Frogan", kind: "frogan", omega: true, size: { w: 1, h: 1 }, lf: 320, concepts: ["boundary", "threshold"],
       look: "Frogan, the manticore hopper: green-scaled, swift across thresholds, flesh knitting back as fast as it tears.",
@@ -498,6 +499,7 @@
   const land = {
     wounds: { groundTile: 0.5, plantHit: 1, plantDestroyed: 3, treeFelled: 5, communedKilled: 8, earthUnit: 5, heartHit: 8 },
     controlAt: 0.75, warnAt: 15, emergeAt: 30, enrageWarnAfter: 8, enrageAfter: 15, arrivalLF: 150,
+    stirShare: 0.5,   // CB1 (cryptobiosphere): stirAt = round(warnAt x stirShare); the land stirs at half Gaia's line
     // Site temper (Mala, 2026-10-19): patience is compositional. Rock waits (warnAt rises with the hard
     // fraction); living ground forgives (warnAt falls and old wounds knit over with the plant-or-soil fraction).
     temper: { rockPatience: 10, greenMercy: 5, forgiveRate: 2, minWarn: 8 },

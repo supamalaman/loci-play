@@ -116,6 +116,23 @@
       appear: [{ when: "disturbance", atLeast: 3, chance: 0.25 }],
       ends: ["no creeper tiles left"],
     },
+    // L2 (bryophyte, claude-bryophyte-spec): the two starter kinds as data. No `appear` row on either:
+    // nothing seeds them on its own in v1, so saved replays stay true (G08). Species are unnamed until
+    // Mala picks .edu-sourced ones (H8); no `sci` line ships before that.
+    cushion: {
+      name: "Cushion moss", form: "field", concept: "succession", channel: "citrinitas",
+      basis: "Cushion mosses grow as tight domed clumps that hold the ground; a living mat that softens every landing on it.",
+      teaches: "Ground cover is protection: what is rooted and low takes the force out of a fall.",
+      counters: [],
+      ends: ["no cushion tiles left"],
+    },
+    sphagnum: {
+      name: "Sphagnum mat", form: "field", concept: "succession", channel: "nigredo",
+      basis: "Sphagnum holds many times its weight in water; a bog mat that drags at every foe crossing it and swallows runoff.",
+      teaches: "Wet ground is slow ground: water held in the mat answers both fire and flood.",
+      counters: [],
+      ends: ["no sphagnum tiles left"],
+    },
     gaia: {
       name: "Gaia, the Wounded Ground", form: "unit", concept: "gradingDrainage", channel: "nigredo", sprite: "gaia-wounded",
       basis: "A large volume of permanent cut-and-fill disturbs the landscape; Gaia enters to defend the ground.",
@@ -269,8 +286,28 @@
     creeper: {
       label: "Creeper", act: "creeper",
       spread: { mode: "chars", onto: [",", "m"], shadeSkip: true, edgeChance: 1, openChance: 0.6, perRound: monsters.creeper.growPerRound },
-      clear: { clearedBy: monsters.creeper.clearedBy, eventKind: "creeperCleared" },
+      clear: { hp: null, clearedBy: monsters.creeper.clearedBy, eventKind: "creeperCleared", fire: true },
       effects: { entangle: monsters.creeper.entangle },
+    },
+    // L2 (bryophyte): cushion (hp 3, sleeps) and sphagnum (hp 5, never sleeps, never burns, soaks flood).
+    // Spread numbers are the spec's provisional ones; `bonus: {}` on sphagnum means the base chance holds
+    // wherever the `only` gate passes. `nearKind` (bonusChance) is adjacency to another field of the same
+    // kind, so one mat can bridge toward a neighboring mat but a lone mat never takes dry open ground.
+    cushion: {
+      label: "Cushion moss", act: "spread",
+      spread: { mode: "bonus", perRound: 1, every: 1, base: 0.2, bonus: { shade: 0.2, wet: 0.2, hard: 0.15 }, only: ["shade", "wet", "hard"] },
+      clear: { hp: 3, fire: true, dormant: true, eventKind: "cushionCleared" },
+      effects: {},
+      text: "Cushion moss: soft footing. Allies standing on it take less from impact and falls (x0.85).",
+      log: { dormant: "The moss dries out and sleeps.", revive: "The moss wakes." },
+    },
+    sphagnum: {
+      label: "Sphagnum mat", act: "spread",
+      spread: { mode: "bonus", perRound: 1, every: 1, base: 0.15, bonus: {}, only: ["wet", "nearKind"] },
+      clear: { hp: 5, fire: false, soakFlood: 1, eventKind: "sphagnumCleared" },
+      effects: {},
+      text: "Sphagnum: waterlogged ground. Foes standing in it lose a move. Fire does not cross it.",
+      log: { foeEntry: "<name> sinks into the bog." },
     },
     brushfire: {
       label: "Brushfire", act: "fire",

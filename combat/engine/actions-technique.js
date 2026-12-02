@@ -94,7 +94,6 @@
         { const no = H.Tally?.creditRefuses?.(s, a, act); if (no) return no; }   // Credit (five concepts K1): one loan per lender; the ultimate needs a debt in reach
         if (a.promise?.surrender === act.ability) return `Your Public Promise has surrendered ${ab(act.ability).name} until it resolves.`;
         if (ClassRuntime && !s.preview) { const ce = ClassRuntime.beforeAbility(s, a, { ...m, id: act.ability }, classH()); if (ce) return ce; }
-        if (!s.preview && m.tier === "ultimate") H.Inspiration.witness(s, a, "seesUltimate", a.id);   // Inspiration: seeing an ultimate   // ClassRuntime: vows, laws, silence, dependence
         if (presidentEffects.has(m.effect)) {
           if (!presidentRules) return "President rules are unavailable.";
           if (m.effect === "presidentDirection" && !presidentRules.officeValid(presidentUnits(s).find(u=>u.id===a.id))) return "Executive Direction needs a valid office.";
@@ -138,6 +137,7 @@
         const inspirationPrice = ab(act.ability)?.inspirationPrice || 0;   // a Crescendo's price (hotbuilds W1c): Inspiration, read off the def (no manifest carry)
         if (!internal?.prepaid && inspirationPrice > 0 && (a.inspiration || 0) < inspirationPrice) return `Needs ${inspirationPrice} Inspiration (have ${a.inspiration || 0}).`;
         if (!internal?.prepaid && m.lfPrice && a.lf <= m.lfPrice) return `${m.name} costs ${m.lfPrice} LF: you need more than that left (have ${a.lf}).`;   // an ability's LF price (Ajin L1; the pattern of the rite cut at ~1334): the caster must stay above 0 LF
+        if (!s.preview && m.tier === "ultimate") H.Inspiration.witness(s, a, "seesUltimate", a.id);
         if(presidentRules){for(const h of Object.values(s.actors)){if(!h.law||h.law.until<s.round)continue;const hu=presidentUnits(s).find(u=>u.id===h.id),au=presidentUnits(s).find(u=>u.id===a.id),r=presidentRules.breaksLaw(hu,au,{delivery:m.delivery},{...presidentContext(s),round:s.round});if(r.broke){syncPresidentUnit(s,r.actor);log(s,{kind:"law",actor:a.id,target:h.id,text:`${a.name} breaks ${h.name}'s Due Process rule (${m.delivery}) and becomes an outlaw.`,why:["The rule applies to its maker and units in jurisdiction."]});}}}
         // committed: pay once, snapshot (spec §7)
         const starTax = ClassRuntime?.actor ? ClassRuntime.actor.taxFor(s, a, t.targets || []) : 1;   // GDP: the star's tax lands once per technique, overclock unmultiplied
@@ -164,6 +164,7 @@
         if (!s.preview) ClassRuntime?.auditor?.committed(s,a,{...m,id:act.ability},{...classH(),Factions:H.Factions,Parley:H.Parley});
         if (!s.preview) ClassRuntime?.magenta?.commit?.(s, a, {...m,id:act.ability, targets: t.targets}, classH());
         H.traySpend(s, a, m, t);   // SA4b2 Sample Tray: a committed attack that hits the Yokai lets go (never in a preview)
+        H.hideSpend(s, a, m);   // SA4d Golden Hide: a committed single-target technique that could reach a shaped Maricha spends his hide (never in a preview)
         if (!s.preview) ClassRuntime?.dancer?.commit?.(s, a, { ...m, id: act.ability }, classH());   // Burlesque Dancer SA4c: a Spotlight or Tease is spent at the cast; a Spotlight spent is her Inspiration
         s.stats.abilityUses[act.ability] = (s.stats.abilityUses[act.ability] || 0) + 1; H.Exposure.used(s, a, act.ability, m);
         if (crescendoFree) H.Inspiration.crescendoFreeUsed(a, act.ability);   // the free cast is spent at commit

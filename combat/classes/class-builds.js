@@ -155,7 +155,14 @@
       scrutiny: { trait: "twentyTwentyVision", trigger: "Observe a visible subject", effect: { observePoints: 1 }, bound: "shared trait effect once", counter: "Conceal the subject." },
       believer: { trait: "believer", trigger: "a battle with Battle Cards in it", effect: { cardAware: true }, bound: "the normal believer rules; no private deck is read", counter: "Play no cards where he can see them." },
       card_battler: { trait: "cardBattler", trigger: "deck limits at battle start; an instant or set card resolves", effect: { capAdd: 4, countAdd: 2, efficacy: 0.2, efficacyMax: 3 }, bound: "30-point ceiling; one payload per card, at most +3; no card is created", counter: "Study his deck and outlast it." },
-    }, "anime-duelist", "brief"),   // brief until AD1b adds the merge and flips it live, as the Hypnotist (W1a) and Eldritch did
+    }, "anime-duelist", "brief"),
+    // The Snail Knight (muse-snail-knight-spec K1; R-20261201-43/-44/-45/-46): a Cartoon, the Formal Rabbit's first bodyguard. Four shared live techniques;
+    // Heavy Armor and Animated Body are his traits (insight-data.js snail_knight); his slowness is the one class passive. Merge, slime (K2-K3) and the bodyguard slice come later.
+    snail_knight: B(["anchor", "immovable", "stepBetween", "holdTheLine"], { primaryBasic: "anchor", primaryRefined: "immovable", secondaryBasic: "stepBetween", secondaryRefined: "holdTheLine" }, {
+      plated: { trait: "heavyArmor", trigger: "each round", effect: { heavyArmor: true }, bound: "the shared Heavy Armor ward: 10 at the start, one less each round, never below 0", counter: "Outlast the plate; it thins every round." },
+      cartoon: { trait: "animatedBody", trigger: "a blow lands", effect: { animatedBody: true }, bound: "the shared Animated Body rules", counter: "Orgonite, a blow from inside an open dream, or an infection tick." },
+      snails_pace: { trigger: "always", effect: { moveBudgetAdd: -1 }, bound: "movement budget only; never below the game's movement floor", counter: "Keep your distance: he walks 2 a move where others walk 3." },
+    }, "snail-knight", "brief"),   // brief: no merge yet, never on the setup roster (R-20261201-44)   // brief until AD1b adds the merge and flips it live, as the Hypnotist (W1a) and Eldritch did
     // Tech Billionaire (Muse's plug-in docs/tech-billionaire-build.md; built 2026-10-12, docs/tech-billionaire.md).
     // The spec mapped his four slots onto Linked Step, Remote Door, Required Input and Choke Point with new behaviour for
     // him alone; they are his own pair-gated techniques instead, so the Teleporter's and the Villain's stay as they were.
@@ -428,8 +435,8 @@
       head_chef: { trigger: "the Cook action", effect: { fullRecipes: true }, bound: "ingredients and AP as anyone", counter: "Take his ingredients." },
       antifragile_bank: { trigger: "a Strike", effect: { strikeAddPerBank: 2 }, bound: "3 banked (+6)", counter: "One repeated kind of hit banks nothing." },
     }, "hot-pot-berserker"),
-    // Chef (Mise en Place + Hospitality, 2026-10-30; docs/chef.md): set the station first. Slice 1: the Mise side is live; Welcome,
-    // Guest Right and Chef's Table are staged (no castable Hospitality yet), so his castable kit is Rack and Label, Parallel Prep and Everything in Its Place.
+    // Chef (Mise en Place + Hospitality, 2026-10-30; docs/chef.md): set the station first. Slice 1: the Mise side is live.
+    // Welcome is castable since W2; Guest Right since W6; Chef's Table stays staged.
     // Big Game Hunter (spec claude-big-game-hunter-merge-spec, H1, 2026-11-07): Discovery's and Indexing's own techniques; Apex staged until H3b.
     // H3a: Read the Charge, her pair-gated reactive answer (content.js), is the kit's sixth entry.
     big_game_hunter: Object.assign(B(["survey", "verify", "indexEntry", "crossReference", "apex", "readTheCharge"], { primaryBasic: "survey", primaryRefined: "verify", secondaryBasic: "indexEntry", secondaryRefined: "crossReference" }, {
@@ -440,7 +447,7 @@
       early_service: { trigger: "a station he lays in round 1 or 2", effect: { graceRounds: 1 }, bound: "once per station, fixed when laid; a renewal clears it; Everything in Its Place never gets it", counter: "Walk onto or prune the station; hit him before it pays." },
       stocked_line: { trigger: "a Strike while his stations stand fresh", effect: { strikeAddPerFreshStation: 2 }, bound: "max +6 (three stations); only stations at full strength count; Strike only", counter: "Walk onto, prune or outwait the stations: they are public." },
       line_cook: { trigger: "the Cook action", effect: { fullRecipes: true }, bound: "35 AP full / 20 AP field; ingredients and AP as anyone's", counter: "Take his ingredients." },
-    }, "chef"), { staged: ["guestRight", "chefsTable"] }),   // W2: Welcome is castable (class-runtime wire, classes/chef.js); Guest Right and Chef's Table stay staged: tests that cast a kit skip build.staged
+    }, "chef"), { staged: ["chefsTable"] }),   // W6: Guest Right is castable (classes/chef.js); Chef's Table stays staged: tests that cast a kit skip build.staged
     // Seedkeeper (Longtermism + Succession, 2026-10-24): bury now, the future digs up.
     seedkeeper: B(["buryCache", "timedBloom", "pioneerPatch", "nurseLog", "theFutureArrives"], { secondaryBasic: "pioneerPatch", secondaryRefined: "nurseLog" }, {
       cache_minded: { trigger: "burying", effect: { cacheCap: 4 }, bound: "4 caches; blooms stay 2", counter: "Dig nothing." },
