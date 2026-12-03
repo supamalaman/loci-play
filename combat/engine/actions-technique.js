@@ -21,6 +21,16 @@
     // damage.js (orgonite/animated-body): Node requires the module, the page reads the preloaded global.
     const sammuMod = () => (typeof module === "object" && module.exports ? (() => { try { return require("../mythic-plants/sammu.js"); } catch { return null; } })() : globalThis.ConceptCombatSammu) || null;
     const tendFreeHere = (s, a, m) => sammuMod()?.tendFree(s, a, m?.ability, hasTrait) || false;
+    // Widening vows WV1 (claude-widening-vows-spec Part B): a cast read broadly is legal only when the plain cast is idle for the reason its
+    // `widen` record declares, so it is never a dearer copy of a cast that already works. Each record names its `idle` test here:
+    //   pruneEmpty   Prune's own tile reading (actions.js pruneFind) finds nothing to remove at the aimed tile
+    //   gate         the class runtime refuses the plain cast for want of the state the record names (`from` is the wire's `needs`)
+    const WIDEN_IDLE = {
+      pruneEmpty: (s, a, m, act) => { const [x, y] = act.target || []; if (x == null || !inside(s, x, y)) return "Choose a tile."; const f = H.pruneFind(s, a, x, y, act.part || "foliage"); return f.valid ? `${m.name} works here as it is (there is ${f.removed} to prune): read it broadly only when it cannot.` : null; },
+      gate: (s, a, m, act) => { const w = ClassRuntime?.wire?.[act.ability]; if (!w?.needs || w.needs !== m.widened.from) return `${m.name} has no ${m.widened.from} to stand in for.`; return ClassRuntime.needsMet(s, a, w, classH()) === true ? `${m.name} works as it is (your ${m.widened.from} holds): read it broadly only when it cannot.` : null; },
+    };
+    const BOONS_TEXT = () => Vows?.BOONS?.broadReading?.text || "A broad reading: the declared substitute stands in.";
+    const widenRefusal = (s, a, m, act) => m.widenRefused || (WIDEN_IDLE[m.widened.idle] ? WIDEN_IDLE[m.widened.idle](s, a, m, act) : `${m.name}'s broad reading names no idle test.`);   // the manifest refused a technique with no record (vows.js applyWiden)
     const family = {
       ability(s, a, act, internal) {   // MY-02: prepaid authority rides the internal 4th arg (verified card-consumption only); a smuggled public field buys nothing
         if (typeof act.ability === "string" && act.ability.startsWith("boss_sealednext_")) {
@@ -51,6 +61,7 @@
         if (ab(act.ability)?.readings && !(a.controller === "player" || a.id === "player")) return "Only the player's own units seal a prophecy.";   // Prophecy S2 (spec T8): the AI never seals
         if (ab(act.ability)?.readings && H.Prophecy?.openFor(s, a.id)) return "You already hold an open prophecy: one at a time.";   // Prophecy S2: Augury's seals, refused before any cost
         const m = manifest(s, a, act.ability, act);
+        if (act.widen) { const no = widenRefusal(s, a, m, act); if (no) return no; }   // widening vows WV1: Broad Reading, only when the plain cast is idle
         { const no = holdFireRefusal(s, a, m.target === "enemy"); if (no) return no; }
         // Resonant Heirlooms JI1: Tune the Strings validates its source/turn rules here (the target gate
         // runs them again, but the tempo gate below must see the free first Tune before it charges).
@@ -134,6 +145,8 @@
           return "A delayed technique needs a living character whose next turn can trigger it; wild creatures have no character turn.";
         const inspired = H.inspiredPay?.(s, a, m);   // a full bar and 1 Inspiration pay an ultimate's whole ΦF
         if (!internal?.prepaid && !freeFirst && a.pf < m.cost && !inspired) return `Needs ${m.cost} ΦF (have ${a.pf}).`;
+        const widenApart = m.widened && (internal?.prepaid || freeFirst || inspired);   // widening vows WV1: the broad reading's +pfAdd is always ΦF, paid apart when the base cost is prepaid (a face-down card, R-20261201-68), free or paid by Inspiration
+        if (widenApart && a.pf < m.widened.pfAdd) return `Reading ${m.name} broadly needs ${m.widened.pfAdd} ΦF more (have ${a.pf}).`;
         const inspirationPrice = ab(act.ability)?.inspirationPrice || 0;   // a Crescendo's price (hotbuilds W1c): Inspiration, read off the def (no manifest carry)
         if (!internal?.prepaid && inspirationPrice > 0 && (a.inspiration || 0) < inspirationPrice) return `Needs ${inspirationPrice} Inspiration (have ${a.inspiration || 0}).`;
         if (!internal?.prepaid && m.lfPrice && a.lf <= m.lfPrice) return `${m.name} costs ${m.lfPrice} LF: you need more than that left (have ${a.lf}).`;   // an ability's LF price (Ajin L1; the pattern of the rite cut at ~1334): the caster must stay above 0 LF
@@ -152,6 +165,7 @@
         if (quickened === "lastWord") { a.quickenedSpent ||= {}; a.quickenedSpent[act.ability] = true; }
         if (inspired && !internal?.prepaid) { const n = s.rules.inspiration?.ultimatePoint ?? 1; H.Inspiration.spend(s, a, n, "perform"); log(s, { kind: "inspiration", actor: a.id, spent: n, text: `${a.name} spends ${n} Inspiration: it pays ${m.name}'s ${m.cost} ΦF.`, why: [`Inspired ultimate: with a full bar, one Inspiration pays the whole ΦF cost.${mastered ? " Mastery: the bar is not spent." : " The bar and the AP are still spent."}`] }); }   // MCR-04: prepaid ΦF is never paid again with Inspiration
         else if (!internal?.prepaid && !freeFirst) a.pf -= m.cost;   // prepaid at set time
+        if (widenApart) a.pf -= m.widened.pfAdd;   // widening vows WV1: the base cost went another way; the broad reading's extra is ΦF (R-20261129-06, R-20261201-68)
         ClassRuntime?.ma?.paid(a, m);   // Ma: a discount once used is gone
         if (inspirationPrice > 0 && !internal?.prepaid) { H.Inspiration.spend(s, a, inspirationPrice); log(s, { kind: "inspiration", actor: a.id, spent: inspirationPrice, text: `${a.name} spends ${inspirationPrice} Inspiration on ${m.name}.`, why: ["A Crescendo's price is paid on cast, beside AP and ΦF (never a perform)."] }); }
         if (m.lfPrice && !internal?.prepaid) { a.lf -= m.lfPrice; log(s, { kind: "act", actor: a.id, text: `${a.name} pays ${m.lfPrice} LF for ${m.name} (${a.lf}/${a.maxLF}).`, why: ["A technique's LF price is paid on cast, after the cast is legal and before anything resolves; it can never leave the caster below 1 LF."] }); }
@@ -167,6 +181,7 @@
         H.hideSpend(s, a, m);   // SA4d Golden Hide: a committed single-target technique that could reach a shaped Maricha spends his hide (never in a preview)
         if (!s.preview) ClassRuntime?.dancer?.commit?.(s, a, { ...m, id: act.ability }, classH());   // Burlesque Dancer SA4c: a Spotlight or Tease is spent at the cast; a Spotlight spent is her Inspiration
         s.stats.abilityUses[act.ability] = (s.stats.abilityUses[act.ability] || 0) + 1; H.Exposure.used(s, a, act.ability, m);
+        if (m.widened) log(s, { kind: "widen", actor: a.id, ability: act.ability, from: m.widened.from, to: m.widened.to, pfAdd: m.widened.pfAdd, text: Vows.widenLine(a, m), why: [m.widened.text || BOONS_TEXT()] });   // widening vows WV1: one line names the broad reading
         if (crescendoFree) H.Inspiration.crescendoFreeUsed(a, act.ability);   // the free cast is spent at commit
         if (m.crescendo) H.Inspiration.crescendoArm(s, a, m);   // the Crescendo spends its Inspiration and bends the rule once the cast is committed
         if (m.oncePerTurn) (a.onceTurns ||= {})[act.ability] = a.ownerTurns;   // once-per-turn stamp at commit (previews run on a clone, so this never leaks)

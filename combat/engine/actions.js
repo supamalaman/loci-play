@@ -510,9 +510,10 @@
     };
     const handlers = {};   // the action table: filled by the family parts installed below (ACTION_FAMILIES)
 
-    function resolvePrune(s,a,inst){
-      const [x,y]=inst.tiles[0],part=inst.part||"foliage",ch=s.arena.map[y][x];
-      ClassRuntime?.mise?.prune(s,a,x,y,classH());   // Mise en Place: a marker on the pruned tile comes off
+    // What a Prune at (x,y) would remove, read without changing anything (widening vows WV1: the broad reading is legal only when this
+    // finds nothing, spec Part B "idle"). resolvePrune reads the same answer, so the two can never disagree.
+    function pruneFind(s,a,x,y,part="foliage"){
+      const ch=s.arena.map[y][x];
       const obj=s.arena.objects?.find(o=>o.x===x&&o.y===y)||null;
       const plant=obj?.kind==="plant", tree=plant&&obj.form==="tree";
       const treeHazard=tree&&["thorns","limbDrop"].includes(obj.trait);
@@ -521,7 +522,7 @@
       let valid=false, removed="", prunedThorn=null;
       if (patchAt(s, x, y)) { valid = true; removed = "Pioneer Patch"; }
       const thornHere=(s.terrainEffects||[]).find(e=>e.kind==="thorn"&&e.tiles?.some(([tx,ty])=>tx===x&&ty===y)&&s.actors[e.owner]?.ownerTurns<e.expiresAt);
-      if(!valid&&thornHere&&(part==="hazard"||part==="foliage")){valid=true;prunedThorn=thornHere;removed=(thornHere.label||"Thorn growth").toLowerCase();const e=findOpp("pruning","thorn","clears",null,"clearThorns");if(e){edgeUsed(s,e.id);removed=`${removed} [${e.id}]`;}}
+      if(!valid&&thornHere&&(part==="hazard"||part==="foliage")){valid=true;prunedThorn=thornHere;removed=(thornHere.label||"Thorn growth").toLowerCase();}
       if(!valid&&part==="foliage"){
         if(plant&&!tree&&!obj.protected&&a.character!=="arborist"){valid=true;removed=vegetation?.label?.(moduleArena(s.arena).objects.find(o=>o.id===obj.id))||obj.type;}
         else if(ch==="h"&&!obj&&a.character!=="arborist"){valid=true;removed="hedge foliage";}
@@ -531,6 +532,22 @@
         else if((treeHazard||attachedHazard)&&plant){valid=true;removed=obj.trait||"attached plant hazard";}
         else if(attachedHazard){valid=true;removed="attached hazard";}
       } else if(!valid&&part==="limb"&&tree&&obj.trait==="limbDrop") {valid=true;removed="unstable limb";}
+      return {valid,removed,prunedThorn,obj,plant,tree,treeHazard,attachedHazard,groundHazard,ch};
+    }
+    // Prune read broadly (widening vows WV1, R-20261129-06): with no plant part to take, the cut takes an enemy's edge instead, Disarm's strip
+    // reused (ClassRuntime.stripEdge): one lens profile back to its default or one gear passive held, for ROGUE.disarmTurns of the mark's
+    // turns, one stripped edge at a time. Never Life Force. The target check (targeting.js) has already refused anything but an enemy.
+    function resolvePruneBroad(s,a,inst,x,y){
+      const t=actorAt(s,x,y);
+      const r=t&&ClassRuntime?.stripEdge?.(s,a,t,classH());
+      log(s,{kind:"prune",actor:a.id,target:t?.id||null,tiles:[[x,y]],widened:true,text:r?.ok?`${a.name} prunes ${t.name}'s edge: ${r.what} is gone for ${r.turns} of ${t.name}'s turns.`:`${a.name}'s broad cut finds nothing to take: ${r?.why||"no one stands there"}; the action and ΦF are spent.`,why:["Read broadly, Pruning removes one part of a person's edge (a lens or a piece of gear), never Life Force."]});
+    }
+    function resolvePrune(s,a,inst){
+      const [x,y]=inst.tiles[0],part=inst.part||"foliage";
+      if(inst.widened){resolvePruneBroad(s,a,inst,x,y);return;}   // widening vows WV1: Prune read broadly, a person for a plant
+      ClassRuntime?.mise?.prune(s,a,x,y,classH());   // Mise en Place: a marker on the pruned tile comes off
+      let {valid,removed,prunedThorn,obj,tree,treeHazard,attachedHazard,groundHazard,ch}=pruneFind(s,a,x,y,part);
+      if(prunedThorn){const e=findOpp("pruning","thorn","clears",null,"clearThorns");if(e){edgeUsed(s,e.id);removed=`${removed} [${e.id}]`;}}
       if(!valid){log(s,{kind:"miss",actor:a.id,tiles:[[x,y]],text:`${a.name} finds no eligible ${part} to prune at (${x},${y}); the action and ΦF are spent.`,why:["Pruning names one part. Paving, pillars, character Life Force, and healthy Arborist targets are not removable parts."]});return;}
       const posture=Postures?.resolve({character:a.character,concept:"pruning",ability:inst.ability,event:"pruneResolved",eligible:[{valid,part,tile:[x,y],tree:tree&&(treeHazard||attachedHazard)}]});
       if(prunedThorn){s.terrainEffects=s.terrainEffects.filter(e=>e!==prunedThorn);}
@@ -573,6 +590,6 @@
       stallPreview, strikeRange, strongGrip, talkCost, talkedTooFast, talksToAttack, targeting, waterAt };
     for (const fam of ACTION_FAMILIES) (typeof module === "object" && module.exports ? require("./actions-" + fam + ".js") : globalThis.ConceptCombatEngineParts["actions" + fam[0].toUpperCase() + fam.slice(1)])(H, K);
 
-    return { scoutNoted, messengerNoted, talksToAttack, talkCost, reportCheck, strongGrip, climbCost, jumpCost, squeeze, aiFailure, aiSnapshot, aiLearnResult, apply, stallPreview, handlers, resolvePrune, imitateComplete, moveRefusal, footOpen, sized, maxRoomFor, stepCost, moveCost, movementTempoCost, usableRamp, waterAt };
+    return { scoutNoted, messengerNoted, talksToAttack, talkCost, reportCheck, strongGrip, climbCost, jumpCost, squeeze, aiFailure, aiSnapshot, aiLearnResult, apply, stallPreview, handlers, resolvePrune, pruneFind, imitateComplete, moveRefusal, footOpen, sized, maxRoomFor, stepCost, moveCost, movementTempoCost, usableRamp, waterAt };
   })();
 });

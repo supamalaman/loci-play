@@ -243,6 +243,8 @@
     // Cavalry is the first owner turn only. Heavy Armor is a ward replaced each round. Wired in turns.js.
     cavalry:       { name: "Cavalry", text: "Closes on the first turn: +4 movement that turn (7 instead of the normal 3). Each step still costs 10 action points. After that turn, movement is 3 again.", open: true },
     heavyArmor:    { name: "Heavy Armor", text: "Plate that thins as the fight goes on: a ward of 10 on round 1, then 9, 8, 7, down by 1 each round until 0. A hit spends the ward. The next round replaces it at the next number, even if the plate broke.", open: true },
+    // Spines (Cactus Guard SA4c3, 2026-12-02): the communed cactus's. Biology, so nobody imitates them. Wired in damage.js.
+    spines:        { name: "Spines", text: "Melee contact with it answers 2 back, once per attacker per round.", open: true },
     plantKin:      { name: "Plant-Kin", text: "Green in the blood.", difficulty: 2, planned: "+2 LF at turn end on soil, mulch or growth; fire x1.25; Simples x1.25." },
     ironStomach:   { name: "Iron Stomach", text: "Hard to dose.", difficulty: 2, planned: "Herbal overdoses and poison x0.5; tolerance sets in one dose later." },
     frail:         { name: "Frail", text: "A body that gives out early: 10 less maximum LF.", difficulty: 2, combat: { extra: { maxLFAdd: -10 } }, planned: "Single hits of 15 or more also stagger." },
@@ -394,7 +396,7 @@
       /* feats batch, 2026-10-27 */ "packMule", "fourArms",
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
-      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh"],
+      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines"],
     psychology: ["theFare", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
@@ -723,7 +725,7 @@
       { kind: "tell", text: "Reads the charge aloud before acting; her target is never a surprise.", difficulty: 1 },
       { kind: "weakness", channel: "citrinitas", text: "His statutes are written light: dispel the zones or outrange them.", difficulty: 2 },
       { kind: "realization", text: "The ledger only fills inside his zones; the law ends at the border.", difficulty: 2 } ] },
-    detective: { traits: ["curious", "guarded", "rivalrous"], chanceTraits: [["persuasive", 0.5]], obs: [
+    detective: { traits: ["curious", "discernment", "guarded", "rivalrous"], chanceTraits: [["persuasive", 0.5]], obs: [
       { kind: "tell", text: "Looks at you twice from two different angles before acting.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Knowledge isn't armor: a plain hit lands like on anyone.", difficulty: 1 },
       { kind: "realization", text: "Show it the same tell twice and it learns nothing new.", difficulty: 2 } ] },

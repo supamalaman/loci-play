@@ -88,6 +88,11 @@
     sundew: { primary: "threshold", secondary: "diffusion", aura: "seed", name: "Sundew Snare" },
     pitcherPlant: { primary: "swale", secondary: "deception", aura: "water", name: "Pitcher Lurker" },
     cobraLily: { primary: "deception", secondary: "threshold", aura: "vine", name: "Cobra Lily" },
+    // Cactus Guard (SA4c3, R-20261201-59/-62): the stoic warden as a communed plant. Desert
+    // foliage (growth stages on quarry maps); spines + rooted_guard ride on the communed ally
+    // as identity traits (Sammu-style, no signature technique).
+    cactusGuard: { hp: 24, difficulty: 3, primary: "thorn", secondary: "barrier", aura: "thorn", name: "Cactus Guard",
+      identity: { sprite: "commune-cactusGuard", traits: ["spines", "rooted_guard"] } },
   };
   // Study notes (Observe teaches, Mala 2026-10-31): each question carries a `clue`, shown when Observe makes the plant ready.
   // At most two sentences and 140 characters; it teaches the answer and names a wrong choice only as a stated contrast.

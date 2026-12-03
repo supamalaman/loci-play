@@ -71,7 +71,10 @@
       if (outer) (s.pendingStack ||= []).push(outer);
       const unstack = () => { if (outer && s.pendingStack?.at(-1) === outer) s.pendingStack.pop(); };
       const act = { type: "ability", actor: a.id, ability: card.ability, target: targetOverride ?? card.target ?? undefined, announce: true, revelation: 1 };
-      const err = H.handlers.ability(s, a, act, { prepaid: true, phiPaid: card.phiPaid });
+      let err = H.handlers.ability(s, a, act, { prepaid: true, phiPaid: card.phiPaid });
+      // Widening vows WV1 (R-20261201-68): a card refused for want of the gate its technique's widen record names (a fulcrum) fires read
+      // broadly instead: the set keeps its prepaid cost and bar, the setter pays only the +pfAdd now, the shot lands at the record's power.
+      if (err && ab(card.ability)?.widen?.idle === "gate" && H.ClassRuntime?.wire?.[card.ability]?.needs === ab(card.ability).widen.from && H.ClassRuntime.needsMet(s, a, H.ClassRuntime.wire[card.ability], H.classH()) !== true) { const again = H.handlers.ability(s, a, { ...act, widen: true }, { prepaid: true, phiPaid: card.phiPaid }); if (!again) err = null; }
       if (err) { unstack(); mine.splice(Math.min(i, mine.length), 0, card); return err; }   // hold: reveal did not complete
       if (s.pending === outer) unstack();   // no inner window opened: the live pending was never displaced
       log(s, { kind: "mystery", actor: a.id, ability: card.ability, text: `${a.name} reveals ${ab(card.ability)?.name || card.ability} face-up! (${why})`, why: ["Revealing announces at T1: the show begins."] });

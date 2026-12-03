@@ -88,7 +88,7 @@
     let category = "pressure";
     if (type === "move" || type === "scramble") category = "position";
     else if (type === "playDead") category = "survive";
-    else if (["observe","observePlace","observePlant","observeStructure","insight"].includes(type)) category = "understand";
+    else if (["observe","investigate","observePlace","observePlant","observeStructure","insight"].includes(type)) category = "understand";
     else if (type === "commune" || type === "communeStructure" || type === "monsterSummon" || type === "summon" || effect === "summon") category = "summon";
     else if (effect === "guard" || effect === "barrier" || effect === "berm" || effect === "architectDesign" || effect === "anchor" || effect === "membrane" || effect === "aura" || effect === "swale" || effect === "bermRing" || effect === "rainGarden" || effect === "immovable" || effect === "nurseLog" || effect === "successionPatch" || effect === "contourBerm") category = "protect";
     else if (effect === "heal" || effect === "classEffect" || ["aura", "parley", "recover"].includes(type)) category = "support";

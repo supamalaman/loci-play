@@ -1255,6 +1255,19 @@
   // An ally standing beside her (or beside the map's receptacle) can take an item out: engine/actions.js takeFromCart.
   const cartOf = (s, maid) => (maid?.character === "maid" ? mapReceptacle(s) || maid.maidCart || null : null);
 
+  // Disarm's strip, one copy (Rogue Disarm; widening vows WV1 reuses it for Prune read broadly, spec Part F): one lens profile back to its
+  // default, or with no lens worth stripping one gear passive held, for ROGUE.disarmTurns of the mark's turns (turnStart gives it back).
+  // One stripped edge at a time. Returns { ok, what, turns } or { ok: false, why: "already" | "nothing" }.
+  function stripEdge(s, a, tgt, H) {
+    if (st(tgt).disarmed && active(st(tgt).disarmed, tgt)) return { ok: false, why: "already" };
+    const lens = rogueStripLens(tgt, H), gear = lens ? null : rogueStripGear(tgt);
+    if (!lens && !gear) return { ok: false, why: "nothing" };
+    if (lens) { (tgt.lens ||= {})[lens.concept] = lens.dflt; st(tgt).disarmed = { kind: "lens", concept: lens.concept, profile: lens.profile, until: tgt.ownerTurns + ROGUE.disarmTurns }; }
+    else { delete tgt.passives[gear.key]; st(tgt).disarmed = { kind: "gear", key: gear.key, value: gear.value, until: tgt.ownerTurns + ROGUE.disarmTurns }; }
+    return { ok: true, what: lens ? `the ${lens.profile} lens on ${lens.concept}` : `gear (${gear.key})`, turns: ROGUE.disarmTurns };
+  }
+  // Widening vows WV1: a cast read broadly whose record names this gate as `from` skips it (spec Part B: the shortcut hook).
+  const widenSkips = (m, w) => !!(m?.widened && w?.needs && m.widened.from === w.needs);
   function needsMet(s, a, w, H) {
     switch (w.needs) {
       case "shieldFace": return active(st(a).shieldFace, a) || "Covered Advance needs an active Shield Face.";
@@ -1487,7 +1500,7 @@
     if (st(a).overpressure && !w?.relief) return `${a.name}'s boiler is overpressure: vent it (Blow-off) before anything else, or it overheats.`;
     if (w?.kind === "culturalMoment" && a.hype?.momentUsed) return "A Cultural Moment happens once per battle.";
     if (w?.kind === "paperRoute" && st(a).paperBurn) return "Paper Route is sealed for the battle (burned).";
-    if (w?.needs) { const r = needsMet(s, a, w, H); if (r !== true) return r; }
+    if (w?.needs && !widenSkips(m, w)) { const r = needsMet(s, a, w, H); if (r !== true) return r; }
     const law = st(a).contract;
     if (active(law, a) && !active(st(a).exempt, a)) {
       const breach = (law.terms === "noUltimate" && m.tier === "ultimate") || (law.terms === "noLine" && m.delivery === "line");
@@ -1754,7 +1767,7 @@
     if (["tmMark", "tmEffigy", "tmLong", "tmPack"].includes(w.kind) && !s.rules.tamer) return { ok: false, error: "The tamer's craft is switched off (rules.tamer)." };   // a sim baseline
     const fail = (error) => ({ ok: false, error });
     if (st(a).overpressure && !w.relief) return fail(`${a.name}'s boiler is overpressure: vent it (Blow-off) before anything else, or it overheats.`);
-    const r = needsMet(s, a, w, H); if (r !== true) return fail(r);
+    { const r = widenSkips(m, w) ? true : needsMet(s, a, w, H); if (r !== true) return fail(r); }
     if (w.kind === "callKin" && st(a).kinCalled) return fail("Her call has gone out once this battle.");   // Sita: before the self-target return below
     if (w.kind === "callKin" && !H.Hires?.kinFor(s, a)) return fail("There is no one left to call: her house is already here.");
     { const e = Esker.target(s, a, w, tx, ty, H); if (e) return e; }   // Esker (classes/esker.js)
@@ -2786,11 +2799,7 @@
         say(`${a.name} cuts ${tgt.name}'s purse: something is missing and ${tgt.name} doesn't know what (a clean cut leaves no trace for 1 round).`, [`${cache.length}/${ROGUE.cacheCap} cut goods waiting for Pocket.`]); break; }
       case "rogueDisarm": {
         if (!tgt || tgt.defeated || H.dist(s, a.x, a.y, tgt.x, tgt.y) > 1) { say(`${a.name}'s disarm finds no mark in reach.`); break; }
-        if (st(tgt).disarmed && active(st(tgt).disarmed, tgt)) { say(`${tgt.name} is already disarmed: one stripped edge at a time.`); break; }
-        const lens = rogueStripLens(tgt, H), gear = lens ? null : rogueStripGear(tgt);
-        if (!lens && !gear) { say(`${tgt.name} holds no lens or gear worth stripping.`); break; }
-        if (lens) { (tgt.lens ||= {})[lens.concept] = lens.dflt; st(tgt).disarmed = { kind: "lens", concept: lens.concept, profile: lens.profile, until: tgt.ownerTurns + ROGUE.disarmTurns }; }
-        else { delete tgt.passives[gear.key]; st(tgt).disarmed = { kind: "gear", key: gear.key, value: gear.value, until: tgt.ownerTurns + ROGUE.disarmTurns }; }
+        { const r = stripEdge(s, a, tgt, H); if (!r.ok) { say(r.why === "already" ? `${tgt.name} is already disarmed: one stripped edge at a time.` : `${tgt.name} holds no lens or gear worth stripping.`); break; } }
         rogueCutBlind(s, tgt);
         say(`${a.name} disarms ${tgt.name}: an edge is gone for ${ROGUE.disarmTurns} turns, weighed too late to name (a clean cut).`, ["The stripped lens or gear returns after 2 of the mark's turns."]); break; }
       case "roguePocket": {
@@ -3417,9 +3426,10 @@
     if (!src || !inst) return;
     C.lastHit[src.id] = { target: tgt?.id, round: s.round };
     const w = wire[inst.ability];
-    if (w?.throwTiles && tgt && !tgt.defeated) H.knock(s, src, tgt, w.throwTiles, inst, "push");
+    const improvised = (n) => inst.widened?.to === "improvised" ? Math.max(1, Math.floor(n * inst.widened.potencyMul)) : n;   // widening vows WV1: an improvised fulcrum throws x potencyMul, rounded down, at least 1
+    if (w?.throwTiles && tgt && !tgt.defeated) H.knock(s, src, tgt, improvised(w.throwTiles), inst, "push");
     if (w?.leverAnchor && tgt && !tgt.defeated) { const kept = { anchor: tgt.status?.anchor, immovable: tgt.status?.immovable }; if (kept.anchor || kept.immovable) H.log(s, { kind: "effect", actor: src.id, target: tgt.id, text: `Off-Balance works on the support geometry: ${tgt.name}'s anchoring doesn't stop it.` });
-      st(tgt).anchor = null; st(tgt).immovable = null; H.knock(s, src, tgt, w.leverAnchor, inst, "push"); }
+      st(tgt).anchor = null; st(tgt).immovable = null; H.knock(s, src, tgt, improvised(w.leverAnchor), inst, "push"); }
     if (inst.ability === "shieldBash" && !src.defeated) { const wd = wardOf(s, src);   // step between AND strike: the ward covered (never downgrades stronger cover)
       if (wd && !active(st(wd).intercept, wd)) { st(wd).intercept = { by: src.id, uses: 1, mul: 1, until: wd.ownerTurns + 1, skipBlast: true };
         H.log(s, { kind: "effect", actor: src.id, target: wd.id, text: `${src.name}'s shield covers ${wd.name} against the next hit.` }); } }
@@ -4156,5 +4166,5 @@
     turnEnd(s, a, log) { Chef()?.turnEnd?.(s, a, log); },
     resistHit(s, src, tgt, inst) { return Chef()?.resistHit?.(s, src, tgt, inst) || null; },
   };
-  return { holyOf, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf };
+  return { holyOf, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips };
 });

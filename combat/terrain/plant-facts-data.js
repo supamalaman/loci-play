@@ -1217,6 +1217,38 @@
       "confidence": "likely"
      }
     ],
+    "cactusGuard": [
+     {
+      "id": "cactusGuard-01",
+      "text": "My pads bristle with spines up to three inches long. They keep hungry animals off me, and they will put holes in anything that grabs without asking.",
+      "source": "NC State Extension Opuntia https://plants.ces.ncsu.edu/plants/opuntia/",
+      "confidence": "likely"
+     },
+     {
+      "id": "cactusGuard-02",
+      "text": "Watch my glochids: tiny barbed hairs that lift off at a touch and stick in your skin. Tweezers, not fingers.",
+      "source": "UF/IFAS Gardening Solutions Prickly Pear https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/prickly-pear/",
+      "confidence": "likely"
+     },
+     {
+      "id": "cactusGuard-03",
+      "text": "My pads are stems, not leaves: flat, fleshy and joined together, holding water against the dry months.",
+      "source": "UA Campus Arboretum Opuntia https://apps.cals.arizona.edu/arboretum/taxon.aspx?id=891",
+      "confidence": "likely"
+     },
+     {
+      "id": "cactusGuard-04",
+      "text": "My spines were leaves once, narrowed against water loss, and my skin wears wax to seal the moisture in.",
+      "source": "UA Extension nopal https://extension.arizona.edu/sites/extension.arizona.edu/files/attachment/nopal_final_English.pdf",
+      "confidence": "likely"
+     },
+     {
+      "id": "cactusGuard-05",
+      "text": "Desert people once sewed with spines like mine: prickly-pear spines served as needles.",
+      "source": "KU American Indian Health https://aihd.ku.edu/foods/prickly_pear_cactus.html",
+      "confidence": "likely"
+     }
+    ],
     "indianHawthorn": [
      {
       "id": "indianHawthorn-01",

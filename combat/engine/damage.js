@@ -760,6 +760,18 @@
         tgt.status.nigariSlow = { label: "Nigari-set", owner: src.id, amount: TOFU.nigariSlow, expiresAt: tgt.ownerTurns + 2 };
         log(s, { kind: "effect", actor: src.id, target: tgt.id, text: `Nigari Sets: the shot sets like curd; ${tgt.name} is Slowed ${TOFU.nigariSlow}.` });
       }
+      // Spines (SA4c3, R-20261201-59/-62): melee contact with the Guard answers 2 back, once per
+      // attacker per round (stamped in live resolution; every preview prices it for the AI, and previews
+      // run on a clone — actions.js apply() — so the retaliation never leaks into the real battle).
+      // A blow that fells the Guard answers nothing; the riposte runs the full hit() path (wards,
+      // defeat, logs) with spinesRiposte set so two facing Guards cannot ping-pong forever.
+      // Only a unit on the field answers (a wild force's stand-in has no body), and an inst-less hit only from beside the Guard (lodged seeds sprouting far from their owner are not contact; fix at merge, stage 1.3.584).
+      if (opts.label !== "Burial" && !opts.spinesRiposte && applied > 0 && src && s.actors[src.id] && !src.defeated && tgt.lf > 0 && !tgt.defeated && src.side !== tgt.side && src.id !== tgt.id && H.hasTrait(tgt, "spines") && (inst ? (inst.delivery === "contact" || inst.ability === "strike" || inst.effect === "strike") : H.dist(s, src.x, src.y, tgt.x, tgt.y) <= 1)) {
+        if (s.preview || (tgt.spinesHit ||= {})[src.id] !== s.round) {
+          if (!s.preview) tgt.spinesHit[src.id] = s.round;
+          hit(s, tgt, src, { ability: "spines", name: "Spines", concept: "thorn", delivery: "contact", damageType: "nigredo" }, 2, [`${tgt.name}'s spines answer ${src.name} for 2.`], { spinesRiposte: true });
+        }
+      }
       ClassRuntime?.Martial?.onDamage(s, src, tgt, Math.max(0, before - tgt.lf), classH());   // Martial Artist: fight counters, charge/feast spill
       if (src && dmg > 0 && !s.preview) { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onHit(s, src, tgt, dmg, H); }   // admiration: a big shot writes the ledger
       if (inst?.holy && src && tgt !== src && dmg > 0 && !s.preview && s.rules.holy) {   // docs/holy.md: holy power struck in plain sight, so skeptics may start to believe and the strikers' side may be inspired

@@ -317,6 +317,11 @@
   // SK: a staged ability with the pack's defaults (AP by tier, immediate timing, ideas/action/others domains).
   const SK = (name, tier, concepts, cost, o) => ({ name, tier, concepts, cost, actionCost: { basic: 25, refined: 35, ultimate: 50 }[tier], timing: "immediate", domains: ["ideas", "action", "others"], ...o });
 
+  // Widening vows WV1 (claude-widening-vows-spec Part F, the fulcrum exemplar): with no fulcrum, the lever finisher may be cast read broadly,
+  // its user's own planted body the fulcrum, for +2 ΦF at 0.6 of its power and throw (throws round down, at least 1). The setup inequality
+  // (tests/widen-wv1.test.mjs T-WV1c) holds for every member: setting up with Find the Base always pays better when there is time.
+  const WIDEN_FULCRUM = { from: "fulcrum", to: "improvised", pfAdd: 2, potencyMul: 0.6, idle: "gate",
+    text: "With no fulcrum, brace on your own planted body: the lever lands at 60% power and throws 60% as far (at least 1 tile)." };
   const staged = {
     namedInterval: SK("Named Interval", "basic", ["periodicity"], 4, { delivery: "self", range: 0, area: { shape: "single" }, potency: 0, channel: null,
       targetRule: "Your own next published round.", prerequisites: ["a published round still ahead"],
@@ -388,7 +393,7 @@
       reveal: "Find the Base: they've braced on that support. Take it away and their leverage has nothing to work from.",
       price: "It costs your setup turn's action.", counter: "Remove the fulcrum: prune the hedge, soak the soil, break the wall.",
       teaches: "A lever needs a fixed point before force means anything.", domains: ["ideas", "action", "self"] },
-    offBalance: { name: "Off-Balance", tier: "refined", concepts: ["leverage"], cost: 5, actionCost: 35, delivery: "contact", area: { shape: "single" }, potency: 10, channel: "nigredo",
+    offBalance: { widen: WIDEN_FULCRUM, name: "Off-Balance", tier: "refined", concepts: ["leverage"], cost: 5, actionCost: 35, delivery: "contact", area: { shape: "single" }, potency: 10, channel: "nigredo",
       targetRule: "One adjacent enemy.", prerequisites: ["a fulcrum (Find the Base)", "contact (adjacent)"],
       potencyDefinition: "10 impact, and a 1-tile shove that works on Anchored or Immovable targets (a plain shove can't).", timing: "immediate", expiry: "Instant.",
       dependencies: ["fulcrum", "contact"],
@@ -415,7 +420,7 @@
       reveal: "Joint Control: a second freedom is restricted. The hold still breaks with contact.",
       price: "Needs a Clinch already, so it's two turns of setup.", counter: "Same as Clinch: break the contact and both go.",
       teaches: "Each constraint removes a degree of freedom; the system still has the rest.", domains: ["ideas", "action", "others"] },
-    controlledDescent: { name: "Controlled Descent", tier: "ultimate", merge: true, concepts: ["leverage", "constraint"], cost: 16, actionCost: 50, delivery: "contact", area: { shape: "single" }, potency: 24, channel: "nigredo",
+    controlledDescent: { widen: WIDEN_FULCRUM, name: "Controlled Descent", tier: "ultimate", merge: true, concepts: ["leverage", "constraint"], cost: 16, actionCost: 50, delivery: "contact", area: { shape: "single" }, potency: 24, channel: "nigredo",
       targetRule: "An adjacent enemy you Clinch.", prerequisites: ["Leverage AND Constraint equipped", "a fulcrum", "an active Clinch on the target"],
       potencyDefinition: "24 impact, ×1.25 if the target is constrained in two freedoms; target lands prone (loses their next move).", timing: "announced", expiry: "Instant; prone lasts until the target's next turn ends.",
       dependencies: ["fulcrum", "Clinch", "contact"],
@@ -1144,7 +1149,7 @@
     redundantSystems: SK("Redundant Systems", "ultimate", ["fault_tolerance"], 14, { delivery: "self", area: { shape: "single" }, targetRule: "Yourself.", prerequisites: [], timing: "announced", announce: "Switching to backup.",
       potencyDefinition: "Clear stun, silence and choke; +8 LF; uses one spare.", expiry: "Instant.", dependencies: ["spares"], mechanism: "Fail over everything at once.", newEffect: "failover.",
       reveal: "Redundant Systems has finite spares.", price: "A spare: one use per spare carried.", counter: "Common-mode failure.", teaches: "Redundancy." }),
-    greatLever: SK("Great Lever", "ultimate", ["leverage"], 16, { delivery: "contact", area: { shape: "single" }, potency: 24, channel: "nigredo", targetRule: "An adjacent enemy.", prerequisites: ["a fulcrum"], timing: "announced", announce: "Give me a place to stand.",
+    greatLever: SK("Great Lever", "ultimate", ["leverage"], 16, { widen: WIDEN_FULCRUM, delivery: "contact", area: { shape: "single" }, potency: 24, channel: "nigredo", targetRule: "An adjacent enemy.", prerequisites: ["a fulcrum"], timing: "announced", announce: "Give me a place to stand.",
       potencyDefinition: "24 impact and a 3-tile throw through your fulcrum.", expiry: "Instant.", dependencies: ["fulcrum", "contact"], mechanism: "The biggest lever you can find.", newEffect: "contact damage 24, throw 3.",
       reveal: "Great Lever needs a fulcrum.", price: "Your ultimate.", counter: "Remove the fulcrum.", teaches: "Position multiplies force." }),
     lastStand: SK("Last Stand", "ultimate", ["interposition"], 15, { delivery: "self", area: { shape: "radius", radius: 3 }, targetRule: "Allies within 3.", prerequisites: [], timing: "announced", announce: "Through me first.",
@@ -1195,7 +1200,7 @@
       mechanism: "Merge: commit to a straight charge using accumulated capacity.", newEffect: "charge line ≤5; potency 20 + 6×growth; ends on turn or bad footing.",
       reveal: "Growing Momentum can't turn, and wet or broken ground stops it.", price: "Committed line.", counter: "Threshold traps on the route; soak the ground.", teaches: "Momentum is mass times commitment." }),
     // Boarman (Leverage + Elasticity): primary basic uses the shared Find the Base; secondary uses Yielding Guard / Snap Back
-    turnTheWeight: SK("Turn the Weight", "refined", ["leverage"], 5, { delivery: "contact", area: { shape: "single" }, potency: 8, channel: "nigredo", targetRule: "An adjacent enemy that hit you this round.", prerequisites: ["a fulcrum (Find the Base)", "contact"], timing: "reaction",
+    turnTheWeight: SK("Turn the Weight", "refined", ["leverage"], 5, { widen: WIDEN_FULCRUM, delivery: "contact", area: { shape: "single" }, potency: 8, channel: "nigredo", targetRule: "An adjacent enemy that hit you this round.", prerequisites: ["a fulcrum (Find the Base)", "contact"], timing: "reaction",
       potencyDefinition: "8 impact and redirect: the attacker is thrown 2 tiles in a direction you choose (into walls for slam damage).", expiry: "Instant.", dependencies: ["fulcrum", "contact", "reaction"],
       mechanism: "Redirect contact force through leverage.", newEffect: "reaction throw 2 (direction chosen), slamAgainst on collision.",
       reveal: "Turn the Weight needs a fulcrum and contact; remove either.", price: "Your reaction.", counter: "Ranged attacks; soak the fulcrum.", teaches: "Incoming force can supply the throw." }),
@@ -1264,7 +1269,7 @@
       potencyDefinition: "Release all stored energy as impact damage (max 30).", channel: "nigredo", expiry: "Instant.", dependencies: ["stored energy"],
       mechanism: "Return stored deformation energy.", newEffect: "damage = stored (cap 30); stored = 0.",
       reveal: "Snap Back can only return what was stored.", price: "Needs a stored hit first.", counter: "Don't feed it impact.", teaches: "Stored energy can't exceed capacity." }),
-    springLeverThrow: SK("Spring-Lever Throw", "ultimate", ["leverage", "elasticity"], 16, { merge: true, delivery: "contact", area: { shape: "single" }, potency: 18, channel: "nigredo", targetRule: "An adjacent enemy.", prerequisites: ["Leverage AND Elasticity equipped", "a fulcrum", "contact", "footing intact"], timing: "announced",
+    springLeverThrow: SK("Spring-Lever Throw", "ultimate", ["leverage", "elasticity"], 16, { widen: WIDEN_FULCRUM, merge: true, delivery: "contact", area: { shape: "single" }, potency: 18, channel: "nigredo", targetRule: "An adjacent enemy.", prerequisites: ["Leverage AND Elasticity equipped", "a fulcrum", "contact", "footing intact"], timing: "announced",
       announce: "Give me your weight.", potencyDefinition: "18 impact + all stored energy, and throw the target 3 tiles through your fulcrum's leverage.", expiry: "Instant.", dependencies: ["fulcrum", "stored energy", "footing"],
       mechanism: "Merge: store an eligible impact and release it through established leverage.", newEffect: "damage 18 + stored; throw 3.",
       reveal: "Spring-Lever Throw needs fulcrum, contact and footing: remove one in the window.", price: "Your ultimate.", counter: "Swale the footing; break contact.", teaches: "Storage plus geometry." }),

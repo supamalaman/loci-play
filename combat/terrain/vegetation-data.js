@@ -14,7 +14,8 @@
 //   portfolio   ~/plant-photography-portfolio (also lists ti, bird of paradise and monstera)
 //
 // origin (2026-10-10): "endemic" | "indigenous" (both Native Hawaiian) | "canoe" (Polynesian-introduced) | "tropical"
-// (introduced ornamental) | "temperate" | "mythic" (a plant of myth, no real binomial; never planted by a biome: Šammu nikitti, 2026-11-22). Used by plant communion and the hiker rule's plant count; it changes no combat number.
+// (introduced ornamental) | "temperate" | "desert" (desert planting: the Cactus Guard, SA4c3, 2026-12-01) |
+// "mythic" (a plant of myth, no real binomial; never planted by a biome: Šammu nikitti, 2026-11-22). Used by plant communion and the hiker rule's plant count; it changes no combat number.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatVegetation = factory();
@@ -127,6 +128,9 @@
       trait: null, note: "Lilikoi. Vigorous woody vine grown as a shrub mass; intricate flowers, butterfly host." },
     puya: { common: "Puya", sci: "Puya alpestris", form: "shrub", sources: ["sprites"], sheet: "puya", origin: "temperate", verify: true, stages: 3,
       trait: null, note: "Sapphire tower. Spiky bromeliad rosette with a tall hummingbird-pollinated spike; spines noted, no object behavior yet." },
+    // Cactus Guard (SA4c3, R-20261201-59/-62): desert foliage from the Guardian sheet (growth-1..3).
+    cactusGuard: { common: "Cactus guard", sci: "Cactaceae (cartoon cultivar)", form: "hedge", origin: "desert", sources: ["sprites"], sheet: "cactusguard", stages: 3, verify: true,
+      trait: null },
     // Šammu nikitti (SN1a, R-20261122-38/-39): a MYTHIC plant, not a real species (Gilgamesh Tablet XI, Kovacs translation hosted by
     // sjsu.edu). Never in a biome palette or ordinary planting: it stands only where a scenario or (later, SN1c) the rare site puts it.
     // Its communed body (96 LF, class sammu_nikitti, three traits) is the species-profile override in communion-data.js.
@@ -199,8 +203,8 @@
       scatter: { maoHauHele: 1, aalii: 1, pohinahina: 1, nativeFern: 3, monstera: 2, ti: 2, ukiuki: 1, passionflower: 1, bench: 2, log: 2, boulder: 1 }, scatterPairs: [3, 5] },
     quarry: { name: "Dry disturbed ground",
       tree:  { kiawe: 3, eucalyptus: 2, wiliwili: 2, bristlecone: 1 },
-      hedge: { aalii: 3, ohelo: 2 },
-      scatter: { aalii: 2, ohelo: 2, kiawe: 1, puya: 1, boulder: 3, fence: 1, cistern: 1 }, scatterPairs: [3, 4] },
+      hedge: { aalii: 3, ohelo: 2, cactusGuard: 2 },
+      scatter: { aalii: 2, ohelo: 2, cactusGuard: 2, kiawe: 1, puya: 1, boulder: 3, fence: 1, cistern: 1 }, scatterPairs: [3, 4] },
     // Palettes made only of species with their own sprites (Mala, 2026-10-14: plants on maps should be the sprite art,
     // not the painted stand-ins). An authored map picks one with "biome" in its recipe; seeded maps are unchanged.
     nativeGarden: { name: "Native Hawaiian garden",

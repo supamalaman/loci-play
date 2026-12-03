@@ -54,6 +54,13 @@
       return n ? `${n} ${g}` : "";
     }).filter(Boolean).join(", ");
   }
+  // Investigate U2: mock-trial help lists the pile, then actor-matched testimony.
+  function accusePileHelp(entries, testimony, accusedId) {
+    const pile = (entries || []).map((e) => `${e.grade} — ${e.delivery || "an unshaped act"}`);
+    const body = pile.length ? pile : ["No law evidence filed."];
+    const told = (testimony || []).filter((w) => w.actor === accusedId).map((w) => `testimony — ${w.ability || "act"}`);
+    return [...body, ...told].join("\n");
+  }
   function render(vm) {
     const { t, actions, practice, note, queued, verdict, judgment } = vm;
     const active = t.counts.find((count) => count.status === "open");
@@ -159,5 +166,5 @@
     return { update, close, get open() { return dialog.open; } };
   }
 
-  return { render, liveView, openLive, accuseTally };
+  return { render, liveView, openLive, accuseTally, accusePileHelp };
 });

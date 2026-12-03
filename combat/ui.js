@@ -283,7 +283,7 @@
     "commune-banyan": 3, "commune-bristlecone": 3, "commune-kukui": 3,
     "commune-bamboo": 2.2, "commune-birdOfParadise": 2.2,
     treant: 2.2,   // the shared treant fallback (a communed plant with no art of its own, e.g. Kiawe, and a risen treeant): bigger, between the shrub 1.8 and the tree 3 forms (Mala, 2026-11-03: "make it bigger")
-    "commune-hibiscus": 1.8, "commune-plumbago": 1.8, "commune-mockOrange": 1.8, "commune-indianHawthorn": 1.8, "commune-naupaka": 1.8, "commune-ti": 1.8, "commune-ohelo": 1.8, "commune-ukiuki": 1.8, "commune-pitcherPlant": 1.8,
+    "commune-hibiscus": 1.8, "commune-plumbago": 1.8, "commune-mockOrange": 1.8, "commune-indianHawthorn": 1.8, "commune-naupaka": 1.8, "commune-ti": 1.8, "commune-ohelo": 1.8, "commune-ukiuki": 1.8, "commune-pitcherPlant": 1.8, "commune-cactusGuard": 1.8,
     "commune-monstera": 1.4, "commune-cobraLily": 1.4, "commune-venusFlytrap": 1.4,
     "commune-akulikuli": 1.1, "commune-sundew": 1.1, "commune-nativeFern": 1.1,
     "aziza-tenant": 1,
@@ -5640,7 +5640,9 @@
           const counts = TR ? TR.countsFromEvidence(ev, (s.cls?.testimony || []).filter((w) => w.target === u.id || w.subject === u.id)) : [];
           const why = revealed < 2 ? `Observe first (${revealed}/2 findings)` : !counts.length ? "No counts name them" : p.tempo < 25 ? "Needs 25 AP" : "";
           const tally = root.ConceptCombatCourtroomUI?.accuseTally?.(counts);
-          return { id: `accuse:${u.id}`, label: `Accuse ${u.name} (${counts.length} counts${tally ? `: ${tally}` : ""})`, off: !!why, why: why || "1 rite step + presented evidence. Violence pauses; the court argues." };
+          const gate = why || "1 rite step + presented evidence. Violence pauses; the court argues.";
+          const pile = root.ConceptCombatCourtroomUI?.accusePileHelp?.(ev, s.cls?.testimony || [], u.id) || "";
+          return { id: `accuse:${u.id}`, label: `Accuse ${u.name} (${counts.length} counts${tally ? `: ${tally}` : ""})`, off: !!why, why: gate, help: [gate, pile].filter(Boolean).join("\n") };
         });
       }
       if (U.menu === "lens") {

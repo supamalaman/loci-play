@@ -679,6 +679,21 @@
         visageGaze(s, b, [[a.x, a.y]]);
       }
       H.trayTurnEnd(s, a);   // SA4b2 Sample Tray: a turn ended next to an enemy Tofu Yokai binds the next attack
+      // Rooted Guard (SA4c3, R-20261201-59/-62): a cactus guard ending its turn tops an adjacent
+      // ally's own ward toward 2 Protection (+1, cap 2), leaving a bigger ward alone. The expiry
+      // rides the guard's clock (the caster sweep clears guard-owned statuses at the guard's turn
+      // start); other flags on the ward are kept, and a second guard never takes over the first's.
+      if (!a.defeated && hasTrait(a, "rooted_guard")) for (const b of Object.values(s.actors)) {
+        if (!b || b.defeated || b.id === a.id || b.side !== a.side) continue;
+        if (dist(s, a.x, a.y, b.x, b.y) > 1) continue;
+        const existing = b.status?.ward;
+        if (existing && (existing.protection ?? 0) > 2) continue;
+        if (existing && existing.owner !== a.id) continue;
+        const topped = Math.min(2, (existing?.protection ?? 0) + 1);
+        if (existing && existing.protection === topped) continue;
+        b.status.ward = { ...(existing || {}), label: "Rooted ward", owner: a.id, protection: topped, expiresAt: a.ownerTurns + 1 };
+        log(s, { kind: "effect", actor: a.id, target: b.id, text: `${a.name} roots beside ${b.name}: a ward of ${topped} Protection.` });
+      }
       beastTick(s, a);   // C18: a released beast counts down its three turns
       log(s, { kind: "turn-end", actor: a.id, text: `${a.name} ends the turn.` });   // 6. turn-end events/upkeep: none authored in v0.1
       if(a.promise&&presidentRules&&!a.defeated){const outcome=presidentRules.checkPromise(presidentUnits(s).find(u=>u.id===a.id),presidentUnits(s),{...presidentContext(s),round:s.round});if(outcome!=="pending"){const ratified=!!a.office;const r=presidentRules.resolvePromise(presidentUnits(s).find(u=>u.id===a.id),outcome,{ratified});syncPresidentUnit(s,r.actor);for(const ev of r.events){if(ev.kind==="breach"){if(ev.damage)hit(s,a,a,null,ev.damage,["The breached promise's escrow penalty is settled."],{label:"Credibility Debt",damageType:"albedo"});log(s,{kind:"promise",actor:a.id,text:`${a.name}'s promise is breached; ${ev.lostStake} ΦF stake is lost.`});}else if(ev.kind==="payout"){for(const t of Object.values(s.actors).filter(u=>u.side===a.side&&!u.defeated&&dist(s,a.x,a.y,u.x,u.y)<=3))t.lf=Math.min(t.maxLF,t.lf+ev.heal);log(s,{kind:"promise",actor:a.id,text:`${a.name}'s promise is fulfilled; nearby allies recover up to ${ev.heal} LF.`});}else log(s,{kind:"promise",actor:a.id,text:ev.kind==="mandate"?`${a.name} earns Mandate for one later authority technique.`:`${a.name} repairs Credibility Debt through a fulfilled promise.`});}if(a.accord&&outcome==="fulfilled"){for(const b of presidentRules.accordBenefit(a))if(s.actors[b.id]&&!s.actors[b.id].defeated)s.actors[b.id].lf=Math.min(s.actors[b.id].maxLF,s.actors[b.id].lf+b.heal);a.accord=null;log(s,{kind:"accord",actor:a.id,text:"The Accord is fulfilled; each bound participant recovers 12 LF."});}}}

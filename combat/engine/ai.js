@@ -288,6 +288,7 @@
       protect: (a, x) => `${a.name} covers ${x.name}.`,
       lookahead: (a, x) => `${a.name} sets up ${x.name}.`,
       walkCost: (a) => `${a.name} strikes from where they stand.`,
+      shellCrack: (a, x) => Coach().TEXT.shellCrack(a, x), shellIgnored: (a, x) => Coach().TEXT.shellIgnored(a, x), lockPivot: (a, x) => Coach().TEXT.lockPivot(a, x), weaknessSeen: (a, x) => Coach().TEXT.weaknessSeen(a, x),   // FT4
     };
     const seen = (s, id) => { const u = id ? s.actors[id] : null; return u && !u.defeated && !(u.status?.concealed && (u.status.concealed.until == null || u.status.concealed.until >= u.ownerTurns)) ? u : null; };
     function reasonTerms(s, a, best, rival, la, walkRival) {
@@ -308,6 +309,10 @@
         if (decides("ov") && (role === "focus" || role === "strike") && me.order.focus) out.push({ term: "focus", v: w.ov - l.ov, id: me.order.focus });
         if (decides("ov") && role === "screen") out.push({ term: "protect", v: w.ov - l.ov, id: st.spirit?.[a.side]?.signals?.protect });
       }
+      { const C = Coach(); if (C && !la && "runner" in best) {   // FT4: a coached drill that drove the pick, named by its public cue
+          const ctx = coachCtx(lessonsOf(s, a)), r = (best.to && C.lockRead(s, a, { type: "move", to: best.to }, ctx)) || C.reasonOf(st, me, cand, ctx);
+          const drove = (best.coach || 0) > 0 && (!best.runner || best.sc - best.coach < best.runner.sc - (best.runner.coach || 0));   // without its term the pick would lose to the runner-up
+          if (r && (drove || (r.term !== "shellCrack" && r.term !== "lockPivot"))) out.push({ term: r.term, v: Math.abs(r.v) || 1, id: r.who, coach: true }); } }
       if (!la && !best.to && best.hits && walkRival && walkRival.v > best.sc) out.push({ term: "walkCost", v: walkRival.walk });
       return out.sort((x, y) => y.v - x.v);
     }
@@ -317,7 +322,7 @@
       if (!top) return null;
       if (a.side !== "player") {
         const read = s.spiritRead?.[a.side] || 0;
-        const open = top.term === "walkCost" || (top.term === "focus" && read >= 1) || (top.term === "protect" && read >= 2);
+        const open = top.coach || top.term === "walkCost" || (top.term === "focus" && read >= 1) || (top.term === "protect" && read >= 2);   // FT4: a coached line names only a public cue, so it opens at once (R-20261202-20 item 4)
         if (!open) return null;
       }
       const who = top.who || (top.id ? seen(s, top.id) : null);
@@ -331,6 +336,7 @@
     const killFoe = (s, a, t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t)));
     const removesFoe = (st, after, a) => Object.values(st.actors).some((t) => killFoe(st, a, t) && after.actors[t.id] && !H.Instinct.standing(after.actors[t.id]));
     function aiDecide(s) {
+      Coach()?.reset?.(s);   // FT4: what the coach read of this state object last time is stale
       const dc = decider(s); if (!dc) return traceAiReturn("aiDecide:L204", (null));
       if (dc.kind === "mind" && MindDuel && s.mindDuel) {   // Mind duel: max-min over replies, concede to buy intel; sim-driven sides roll their poison too
         if (s.mindDuel.concede) return traceAiReturn("aiDecide:L206", ({ type: "mindConcede", actor: dc.actor, choice: MindDuel.pickConcede(s) }));
@@ -627,7 +633,7 @@
       let plainBest = null;   // AI Sight I2: the plain argmax, before any override (a reason line explains only a scored pick)
       let hitHere = 0;
       const amMove = ledgerOn(s, a, "walkCost") ? apWorth(s, a) * (s.rules.aiLedger.walkCost.weight ?? 0.5) : 0;   // walk cost: LF a step's action points are worth to this unit
-      let best = null, bestStay = null, bestReal = null, bestRemoval = null, walkRival = null, laPick = null; const byTarget = new Map();   // byTarget, walkRival, laPick: AI Sight I2 (the best act on each target; the best step-then-act candidate before its walk cost, which only attacks pay; the lookahead pick when it changed the pick). bestReal: the best act that is not an escape (a real strike outranks both escapes); bestRemoval: the best act that takes a foe out (a call yields to it)
+      let best = null, runner = null, bestStay = null, bestReal = null, bestRemoval = null, walkRival = null, laPick = null; const byTarget = new Map();   // byTarget, walkRival, laPick: AI Sight I2 (the best act on each target; the best step-then-act candidate before its walk cost, which only attacks pay; the lookahead pick when it changed the pick). bestReal: the best act that is not an escape (a real strike outranks both escapes); bestRemoval: the best act that takes a foe out (a call yields to it)
       const liveFoes = Object.values(s.actors).filter(t => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side);   // a lying foe is not counted as a threat
       const liveAllies = Object.values(s.actors).filter(t => !t.defeated && !H.Tourist?.is(t) && t.id !== a.id && t.side === a.side);
       const painEff = a.pain ? a.pain.v * Math.pow(0.5, Math.max(0, s.round - a.pain.round)) : 0;
@@ -760,6 +766,9 @@
               trampleGain += u.side === a.side ? -5 : 5;
           }
         }
+        // Investigate takes the knowledge motive only for a discerning unit (R-20261201-64), and not while Gold Fever's pull is live (R-20261201-65: the move scorer's goldFever condition).
+        const studyTraits = new Set((a.traits || []).map((t) => (typeof t === "string" ? t : t?.id)));
+        const studies = studyTraits.has("discernment") && !(studyTraits.has("goldFever") && !a.states?.relicGold && (s.arena?.pickups || []).length);
         for (const cand of candidates(st, a.id, true, !to)) {
           if (to && cand.type === "setIntent") continue;   // Mystery S1: a set works from anywhere, so it must not justify a step — paired scoring would pace (ai-pacing seed 7). Stays score it; observation pairs out the same way (!to above).
           if (aiTrace) traceAiEvent("candidate", { to, action: cand });
@@ -778,15 +787,16 @@
           // A unit's temperament tilts it between things worth doing; it never makes a worthless action worth doing. (It
           // used to: a proud President cast Public Promise three times a turn on an action that scored below zero.)
           const landCost = H.landCost(st, st.actors[a.id], cand) * (H.bossRules?.data?.land?.aiWoundCost || 0);   // plant-based people spare the land they don't know yet (engine/land.js)
-          const mv = motivesOf(st, a), care = (cand.type === "guard" || cand.type === "recover") ? (mv.selfHealth ?? 1) : ["observe", "observePlace", "observePlant", "insight"].includes(cand.type) ? (mv.knowledge ?? 1) : 1;
+          const mv = motivesOf(st, a), care = (cand.type === "guard" || cand.type === "recover") ? (mv.selfHealth ?? 1) : ["observe", "observePlace", "observePlant", "insight"].includes(cand.type) || (cand.type === "investigate" && studies) ? (mv.knowledge ?? 1) : 1;
           const hits = cand.type === "strike" || cand.type === "grapple" || ["damage", "prototype", "recombine"].includes(def?.effect);   // Innovation's copies and fusions are attacks too (as window.js judges them)
           const walk = to && amMove && hits && hitHere > 0 ? Math.max(0, a.tempo - (st.actors[a.id]?.tempo ?? a.tempo)) * amMove : 0;   // walk cost (rules.aiLedger.walkCost): walking to a better attack, when one is open from here, pays for the walk. Closing in from out of range, and walking to talk, film, raise an aura or set up, are priced as before
-          const sc = -traceAiTerm("walkCost", walk) + traceAiTerm("careAdjustment", tactical * care - tactical) + traceAiTerm("chargeBuild", buildValue * (mv.ultCharge ?? 1)) + traceAiTerm("reliableTactical", tactical * reliability) - traceAiTerm("landCost", landCost) - traceAiTerm("moveHarm", moveHarm * (mv.selfHealth ?? 1)) + traceAiTerm("petMatch", petMatchBonus(st, st.actors[a.id], cand)) + traceAiTerm("workflow", workflow && tactical > 0 ? Workflow.bias(workflow, a, cand, def, context) : 0) - traceAiTerm("moveTiePenalty", to ? 0.01 : 0) + traceAiTerm("position", to ? moveValue(to) : -(H.crackedStand?.(st, [a.x, a.y]) || 0)) + traceAiTerm("trampleGain", trampleGain) + weatherBonus(st, cand, def);
+          const coach = coachTerm(s, st, a.id, cand, to, lessons);
+          const sc = -traceAiTerm("walkCost", walk) + traceAiTerm("careAdjustment", tactical * care - tactical) + traceAiTerm("chargeBuild", buildValue * (mv.ultCharge ?? 1)) + traceAiTerm("reliableTactical", tactical * reliability) - traceAiTerm("landCost", landCost) - traceAiTerm("moveHarm", moveHarm * (mv.selfHealth ?? 1)) + traceAiTerm("petMatch", petMatchBonus(st, st.actors[a.id], cand)) + traceAiTerm("workflow", workflow && tactical > 0 ? Workflow.bias(workflow, a, cand, def, context) : 0) - traceAiTerm("moveTiePenalty", to ? 0.01 : 0) + traceAiTerm("position", to ? moveValue(to) : -(H.crackedStand?.(st, [a.x, a.y]) || 0)) + traceAiTerm("trampleGain", trampleGain) + weatherBonus(st, cand, def) + traceAiTerm("coach", coach);   // FT4: shell-crack bait and the lock pivot (ai/coach.js)
           if (aiTrace) traceAiEvent("scored", { to, action: cand, value: sc, tactical, reliability, care, chargeGain, buildValue, moveHarm });
           if (!to && hits && sc > hitHere) hitHere = sc;   // the stays come first: the best attack open without a step
-          { const rec = { sc, to, cand, harm, st, hits }, tk = targetKey(cand);   // AI Sight I2: the record keeps what the reason line reads
+          { const rec = { sc, to, cand, harm, st, hits, coach }, tk = targetKey(cand);   // AI Sight I2: the record keeps what the reason line reads
             if (!byTarget.has(tk) || sc > byTarget.get(tk).sc) byTarget.set(tk, rec);
-            if (!best || sc > best.sc) best = rec;
+            if (!best || sc > best.sc) { runner = best; best = rec; } else if (!runner || sc > runner.sc) runner = rec;   // FT4: the runner-up, so a coached line can tell whether its term decided the pick
             if (to && walk > 0 && (!walkRival || sc + walk > walkRival.v)) walkRival = { v: sc + walk, walk }; }
           if (cand.type !== "scramble" && cand.type !== "playDead" && (!bestReal || sc > bestReal.sc)) bestReal = { sc, to, cand, harm };
           if (sc > 0 && !CALLS.has(cand.type) && (!hold || !to || hold(to)) && (!bestRemoval || sc > bestRemoval.sc) && removesFoe(st, predicted.state, a)) bestRemoval = { sc, to, cand, harm };   // a held unit's removal stays inside its hold
@@ -795,7 +805,7 @@
           if (hold && (!to || hold(to)) && (!held || sc > held.sc)) held = { sc, to, cand, harm };
         }
       }
-      plainBest = best;
+      plainBest = best; if (best) best.runner = runner;   // FT4: the plain argmax keeps its runner-up for the reason line
       if (best && (best.cand.type === "scramble" || best.cand.type === "playDead") && bestReal && bestReal.sc >= 8) best = bestReal;   // Survival Instincts: nothing strong on offer, or it escapes
       if (hold && held && held.sc > 0) { if (aiTrace) traceAiEvent("override", { reason: "held-commitment", action: held.cand, to: held.to, value: held.sc }); best = held; }   // Exposure: a Dutiful unit keeps to his wall while there is something worth doing there
       if (best && CALLS.has(best.cand.type) && bestRemoval) { if (aiTrace) traceAiEvent("override", { reason: "call-yields-to-removal", previous: best.cand, action: bestRemoval.cand, to: bestRemoval.to, value: bestRemoval.sc }); best = bestRemoval; }   // K2 rework (R-20261115-40): kill-beats-all holds over a familiar or dream call
@@ -2438,6 +2448,9 @@
       }
       return out;
     };
+    const Coach = () => (typeof module === "object" && module.exports ? require("../ai/coach.js") : globalThis.ConceptCombatAiCoach) || null;   // FT4: the coached drills (ai/coach.js)
+    const coachCtx = (lessons) => ({ ab, apply, manifest, hasTrait, availableAbilities, targeting, actorAt, dist, fixedFoes: H.fixedFoes, knowledge: (st, u, id) => H.Observation.knowledge(st, u)[id], lessons: () => lessons });
+    const coachTerm = (s, st, id, cand, to, lessons) => { const C = Coach(), u = st.actors[id]; if (!C || !u) return 0; const ctx = coachCtx(lessons); return C.value(st, u, cand, ctx) + (to ? (C.lockRead(s, s.actors[id], { type: "move", to }, ctx)?.v || 0) : 0); };   // the shot is read from where the unit would stand (st); the closing bonus from where it stands now (s)
     const lessonsOf = (s, a) => {
       const out = [];
       for (let i = Math.max(0, s.log.length - LESSON.scan); i < s.log.length; i++) {
@@ -2447,6 +2460,7 @@
         else if (e.kind === "miss" && e.cause === "dodged" && e.actor === a.id) out.push({ cause: "dodged", ability: e.ability });
         else if (e.kind === "answered" && e.attacker === a.id && e.worked) out.push({ cause: "answered", target: e.target, delivery: e.delivery, concept: e.concept, whole: !!e.stopped });
         else if (e.kind === "damage" && e.actor === a.id && e.target && (e.why || []).some((w) => /attune|Adaptive Brace/i.test(w))) out.push({ cause: "resisted", target: e.target, damageType: e.damageType });
+        { const L = Coach()?.lessonOf(e, a); if (L) out.push(L); }   // FT4: a burn on a shell (Carapace, Dome Harmonic) or on a gaze; its own row, so one hit can teach two lessons
       }
       return out;
     };

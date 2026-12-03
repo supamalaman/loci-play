@@ -45,6 +45,9 @@
     // holds the whole battle. Forced to break it, he loses the boon, the usual AP and every point of ultimate charge.
     steadyAim:    { for: ["word"], name: "Steady Aim", price: 1, text: "Your techniques reach 1 farther for the whole battle.", effect: { rangeAdd: 1 } },
     dharmasBow:   { for: ["word"], name: "Dharma's Bow", price: 2, text: "Your techniques hit +3 potency for the whole battle.", effect: { potencyAdd: 3 } },
+    // Widening vows WV1 (claude-widening-vows-spec, R-20261129-06/07): one generic cast option, not a stance, so it never takes the one-vow slot.
+    // It reads the technique's own `widen` record (applyWiden below); the price is paid in ΦF on that cast (priceKind "pf"), never by a restriction.
+    broadReading: { for: ["cast"], name: "Broad Reading", priceKind: "pf", price: 0, text: "Cast a technique whose target or setup is missing, read broadly: its declared substitute stands in, for more ΦF and less power.", effect: { widen: true } },
     ramasName:    { for: ["word"], name: "Rama's Name", price: 3, text: "Your techniques reach 1 farther and hit +3 potency for the whole battle.", effect: { rangeAdd: 1, potencyAdd: 3 } },
   };
   const RESTRICTIONS = {
@@ -299,5 +302,23 @@
     a.vows = a.vows.filter((v) => !v.broken && sourceLasts(s, a, v));
   }
 
-  return { BOONS, RESTRICTIONS, MAX_RESTRICTIONS, BREACH_AP, options, worth, validate, swear, refuses, turnStart, live, techBoon, tryTaint, gate, confirmLine, restrictionsOf, riteEvent, finishTeaVows, applyPlainCup, plainCupReady, restraintMul, restrainPotency, tryDazing, dazingQualifies, restrainedLive };
+  // Widening vows WV1: a cast read broadly (act.widen). The record is the technique's own `widen` field:
+  //   { from, to, pfAdd = 2, potencyMul = 0.6, effect?, idle, text }   (spec Part A; defaults are R-20261129-17's starting dials)
+  // applyWiden(m, def) marks the manifest: cost + pfAdd, potency x potencyMul, m.widened = the record (with its defaults filled), and the
+  // substitute effect when the record names one. A technique with no record is refused (m.widenRefused): there is nothing to read broadly.
+  // Whether the plain cast is idle (the only time the option is legal) is the engine's call (actions-technique.js widenIdle).
+  const WIDEN_PF = 2, WIDEN_MUL = 0.6;
+  const widenOf = (def) => (def?.widen ? { pfAdd: WIDEN_PF, potencyMul: WIDEN_MUL, ...def.widen } : null);
+  function applyWiden(m, def) {
+    const w = widenOf(def);
+    if (!w) { m.widenRefused = `${m.name} has no broad reading.`; return m; }
+    m.widened = w;
+    m.cost += w.pfAdd;
+    if (m.potency > 0) m.potency *= w.potencyMul;
+    if (w.effect) m.effect = w.effect;
+    m.notes?.push(`${BOONS.broadReading.name}: ${w.to} for ${w.from}, +${w.pfAdd} ΦF${m.potency > 0 ? `, ${Math.round(w.potencyMul * 100)}% power` : ""}.`);
+    return m;
+  }
+  const widenLine = (a, m) => `${a.name} reads ${m.name} broadly: ${m.widened.to} for ${m.widened.from}, +${m.widened.pfAdd} ΦF.`;
+  return { BOONS, RESTRICTIONS, widenOf, applyWiden, widenLine, MAX_RESTRICTIONS, BREACH_AP, options, worth, validate, swear, refuses, turnStart, live, techBoon, tryTaint, gate, confirmLine, restrictionsOf, riteEvent, finishTeaVows, applyPlainCup, plainCupReady, restraintMul, restrainPotency, tryDazing, dazingQualifies, restrainedLive };
 });

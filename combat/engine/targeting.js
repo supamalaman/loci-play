@@ -272,6 +272,11 @@
         if (!hasSight(s, a.x, a.y, tx, ty)) return fail("No clear view to that tile.");
         const blocked = line(a.x, a.y, tx, ty).slice(1).some(([x,y]) => { const b=barrierAt(s,x,y); return b && !b.passable; });
         if (blocked) return fail("A Barrier blocks Pruning; it cannot be bypassed.");
+        if (m.widened) {   // widening vows WV1: read broadly, Prune cuts a person's edge, and only an enemy's (spec Part F)
+          if (!occ || occ.wild || occ.side === a.side) return fail("Read broadly, Prune cuts an enemy's edge: choose an enemy in reach.");
+          if (Parley) { const no = Parley.blocks(s, a, occ); if (no) return fail(no); }   // a hostile cut, refused before payment like Strike
+          return { ok: true, tiles: [[tx,ty]], targets: [occ.id] };
+        }
         return { ok: true, tiles: [[tx,ty]], targets: [] };
       }
       if (m.effect === "successionPatch" || m.effect === "nurseLog") {
