@@ -93,6 +93,10 @@
     // as identity traits (Sammu-style, no signature technique).
     cactusGuard: { hp: 24, difficulty: 3, primary: "thorn", secondary: "barrier", aura: "thorn", name: "Cactus Guard",
       identity: { sprite: "commune-cactusGuard", traits: ["spines", "rooted_guard"] } },
+    // Cactus War (SA4c4, R-20261201-60): the relentless, communed like the Guard. Same shape: desert foliage,
+    // still_standing + battle_scars ride on the communed ally as identity traits (no signature technique).
+    cactusWar: { hp: 24, difficulty: 3, primary: "fault_tolerance", secondary: "adaptation", aura: "thorn", name: "Cactus War",
+      identity: { sprite: "commune-cactusWar", traits: ["still_standing", "battle_scars"] } },
   };
   // Study notes (Observe teaches, Mala 2026-10-31): each question carries a `clue`, shown when Observe makes the plant ready.
   // At most two sentences and 140 characters; it teaches the answer and names a wrong choice only as a stated contrast.

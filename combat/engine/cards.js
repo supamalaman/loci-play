@@ -814,6 +814,15 @@
 
     // ── battle start (section 3.6) ──
     function init(s, opts) {
+      const byId = Object.fromEntries((opts?.participants || []).map((p) => [p.id, p]));
+      for (const u of Object.values(s.actors || {})) {
+        const p = byId[u.id], cls = p?.classId || u.classId || u.character;
+        const aim = p?.rivalAim
+          || H.ClassRuntime?.builds?.[cls]?.rivalAim
+          || H.C?.classes?.[cls]?.rivalAim
+          || H.C?.characters?.[u.character]?.rivalAim;
+        if (aim) u.rivalAim = H.clone(aim);
+      }
       if (!live()) return;
       const L = lib(), loadouts = opts?.loadouts || {}, by = {}; let dropped = null;
       const freshBook = (legal, maxCards) => ({ deck: legal.map((cid) => ({ id: cid, used: false, usedRound: null, proto: L.byId(cid)?.status === "prototype" })), maxCards, turnStamp: -1, played: 0, shown: false, shownAt: -1, shownTo: [] });

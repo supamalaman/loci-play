@@ -163,6 +163,27 @@
      "sha": "6c485ca0022c",
      "baked": true
     },
+    "the-mosaic": {
+     "src": "art/retro/21-the-mosaic.png",
+     "w": 300,
+     "h": 452,
+     "sha": "dbb042bd895d",
+     "baked": true
+    },
+    "the-homunculus": {
+     "src": "art/retro/23-the-homunculus.png",
+     "w": 300,
+     "h": 450,
+     "sha": "e48148683e96",
+     "baked": true
+    },
+    "the-instar": {
+     "src": "art/retro/22-the-instar.png",
+     "w": 300,
+     "h": 451,
+     "sha": "79ccf009ba11",
+     "baked": true
+    },
     "windbreak-row": {
      "src": "art/starters/23-windbreak-row.png",
      "w": 307,

@@ -902,8 +902,13 @@
     // Rises, the Martial Artist's Zenkai) go first, then any held state's lethal trigger (Lakshmana). Each is once a battle.
     const Spirit = () => (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null;
     const Survive = () => (typeof module === "object" && module.exports ? require("../survive.js") : self.ConceptCombatSurvive);
+    // Still Standing (Cactus War, SA4c4): the first fall below 1 LF each battle leaves it at 1 (one base rule, once a battle).
+    const stillStanding = { id: "still_standing", holds: (s, u) => H.hasTrait(u, "still_standing"),
+      then: (s, u) => log(s, { kind: "effect", actor: u.id, tiles: [[u.x, u.y]], text: `${u.name} is Still Standing: it stays at 1 LF.` }) };
+    // Battle Scars (Cactus War, SA4c4): a condition is a held, shown state of the State Kit's table (hidden bookkeeping states do not count).
+    const conditionCount = (u) => Object.keys(u?.states || {}).filter((id) => { const d = defOf(id); return d && !d.hidden; }).length;
     function beforeDefeat(s, u, CH) {
-      if (Survive().first(s, u, [H.Bonds?.survivor, H.ClassRuntime?.Martial?.survivor], CH)) return true;
+      if (Survive().first(s, u, [H.Bonds?.survivor, H.ClassRuntime?.Martial?.survivor, stillStanding], CH)) return true;
       let saved = false;
       each(u, (st, def) => { if (saved) return;
         (def.triggers || []).forEach((t, i) => { if (saved || t.on !== "lethal") return;
@@ -969,6 +974,6 @@
       return out;
     }
 
-    return { States: { traceTarget, traceResolve, markTrace, refreshMarkTraces, cureTarget, cureResolve, cureBill, relicClaim, huntSurvey, huntTarget, huntResolve, paradoxResolve, paradoxTurnEnd, relicPathAt, sunWardOpen, sunWardPrimed, grant, remove, refuses, refusesAbility, refusesKind, blocksAll, damageMods, afterHit, turnStart, roundEnd, afterAction, battleStart, aiValue, beforeDefeat, healed, breakFor, observed, visibleTo, defOf, holdBack, anySide, anySideOf: ANY_SIDE, unmasks, traitIgnored, RESTRAINT } };
+    return { States: { conditionCount, traceTarget, traceResolve, markTrace, refreshMarkTraces, cureTarget, cureResolve, cureBill, relicClaim, huntSurvey, huntTarget, huntResolve, paradoxResolve, paradoxTurnEnd, relicPathAt, sunWardOpen, sunWardPrimed, grant, remove, refuses, refusesAbility, refusesKind, blocksAll, damageMods, afterHit, turnStart, roundEnd, afterAction, battleStart, aiValue, beforeDefeat, healed, breakFor, observed, visibleTo, defOf, holdBack, anySide, anySideOf: ANY_SIDE, unmasks, traitIgnored, RESTRAINT } };
   })();
 });

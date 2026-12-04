@@ -22,6 +22,11 @@
       h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
       return (h >>> 0) / 4294967296;
     }
+    // Warp Metric WM4: a boss row's catalogued techniques (Greedigut's three warp techniques) join his kit as they are; kept here so engine.js keeps its room (civilians-part T-ER1-2).
+    for (const [bossId, def] of Object.entries(H.bossRules?.data?.bosses || {})) for (const id of def.techniques || []) {
+      const ids = H.bossAbilityIds?.[bossId], base = C.characters[`boss-${bossId}`]?.bossAbilityIds;
+      if (C.abilities[id] && ids && !ids.includes(id)) { ids.push(id); if (base && base !== ids && !base.includes(id)) base.push(id); }
+    }
     const Greedigut = {
       POOL: 60,
       is: (u) => !!u && u.boss === BOSS,
@@ -75,7 +80,7 @@
         g.defeated = true; g.escaped = true; g.noXp = true; g.tempo = 0; g.leaveReason = why || "countdown";
         if (s.greedigut) { s.greedigut.gone = true; s.greedigut.ask = null; s.greedigut.notice = null; }
         log(s, { kind: "greedigut", actor: g.id, text: R().leave || `${g.name}'s countdown ends. He leaves.`, why: [why === "surrender" ? "The notice was accepted." : "The hidden countdown ended."] });
-        if (s.rules?.scenario?.id === "greedigutLesson" && !s.outcome && why !== "exorcism") {   // his win is never the player's: an exorcism falls through to the host's own defeat
+        if (["greedigutLesson", "flatInterior"].includes(s.rules?.scenario?.id) && !s.outcome && why !== "exorcism") {   // WM4: Flat Interior ends with his countdown too   // his win is never the player's: an exorcism falls through to the host's own defeat
           s.outcome = { winner: "player", round: s.round, reason: "Greedigut left." }; s.phase = "over";
           log(s, { kind: "outcome", text: "He leaves. The teaching fight ends." });
         }
@@ -152,6 +157,7 @@
           const act = { type: "ability", actor: a.id, ability: id, target: [host.x, host.y] };
           if (H.apply(s, act, { preview: true }).ok) return act;
         }
+        const warp = H.warpChoice?.(s, a); if (warp) return warp;   // Warp Metric WM4 (R-20261203-34): with the Notice out, his warp rows (ai.js warpChoice)
         return { type: a.tempo > 0 ? "stall" : "end", actor: a.id };
       },
     };

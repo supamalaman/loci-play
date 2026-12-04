@@ -905,7 +905,7 @@
     // One refusal for every relocation verb the unit takes on its own feet (Move, Jump, Climb and their option lists):
     // a root, a position lock (Long View, Drawing, Digging) or a full entangled hold (budget pinned at 0) denies all three.
     const relocationHold = (s, a) => {
-      const r = a.status.rooted, lk = a.status.lockMove;
+      const r = a.status.rooted, lk = a.status.lockMove; if (a.status.warpRun) return `${a.name} is committed to the Alcubierre Run and cannot move until it lands.`;   // WM3: the line cannot be changed (on this line, so the line numbers other tests cite below do not move)
       if (r?.expiresAt > a.ownerTurns) return r.scribed ? `${a.name} is rooted by ${r.label} and cannot move yet.` : `${a.name} is bound by the King's Law and cannot move yet.`;
       if (lk?.expiresAt > a.ownerTurns) return `${lk.label || "Long View"} locks your position until your next turn.`;
       if (tangleCut(a) > 0 && H.moveBudgetFor(s, a) <= 0) return `${a.name} is entangled and cannot move until it clears.`;

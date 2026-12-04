@@ -186,6 +186,9 @@
     // Lab record: reference Game-altering 1400, never grafted (what you are, like immortal; surgery.js). The AB1b DEV "Cartoon body" toggle is the first carrier.
     animatedBody: { name: "Animated Body", category: "biology", text: "A cartoon. Ordinary blows do a quarter, and a blow that should kill only flattens it: it sits out its next turn and is back at 1 LF (a blow before it has acted again leaves it at 1 LF without a second lost turn). Orgonite (a worn charm, a Posterity crew's drill, a tower's field) or a blow struck from inside an open dream lands in full and can finish it. Once a battle, Recover also straightens one injury grade, even at full ΦF.", open: true },
     immortal:      { name: "Immortal", text: "Doesn't die the way others do. Old things that look down on mortals will speak to them.", difficulty: 4 },
+    // Divine DV1 (claude-divine-trait-spec, R-20261203-61, -65): what you are, like Immortal; never grafted or removed (surgery.js). Its rules live in
+    // law/law.js (mortal law does not bind it) and engine/damage.js (the player's side defeating one costs 5 Divinity standing, once a battle).
+    divine:        { name: "Divine", text: "Of the gods: mortal law does not bind it, and the gods watch what is done to it.", difficulty: 4 },
     // speech (Mala, 2026-10-12): Persuasive lifts every talk-based chance by chanceAdd: Talk and coming to terms (parley.js),
     // Befriend and Frighten (insight.js resolveAction), Make the Case (class-runtime.js ROBOT). Keep the three numbers equal
     // (tests/persuasive.test.mjs). Taunt and Bribe have no roll to lift.
@@ -245,6 +248,9 @@
     heavyArmor:    { name: "Heavy Armor", text: "Plate that thins as the fight goes on: a ward of 10 on round 1, then 9, 8, 7, down by 1 each round until 0. A hit spends the ward. The next round replaces it at the next number, even if the plate broke.", open: true },
     // Spines (Cactus Guard SA4c3, 2026-12-02): the communed cactus's. Biology, so nobody imitates them. Wired in damage.js.
     spines:        { name: "Spines", text: "Melee contact with it answers 2 back, once per attacker per round.", open: true },
+    // Cactus War (SA4c4, 2026-12-03): the communed cactus's. Wired in states.js (still_standing) and damage.js (battle_scars).
+    still_standing: { name: "Still Standing", text: "The first time each battle it would fall below 1 LF, it stays at 1 instead.", open: true },
+    battle_scars:  { name: "Battle Scars", text: "Each condition it carries adds 1 potency to its hits (at most 3).", open: true },
     plantKin:      { name: "Plant-Kin", text: "Green in the blood.", difficulty: 2, planned: "+2 LF at turn end on soil, mulch or growth; fire x1.25; Simples x1.25." },
     ironStomach:   { name: "Iron Stomach", text: "Hard to dose.", difficulty: 2, planned: "Herbal overdoses and poison x0.5; tolerance sets in one dose later." },
     frail:         { name: "Frail", text: "A body that gives out early: 10 less maximum LF.", difficulty: 2, combat: { extra: { maxLFAdd: -10 } }, planned: "Single hits of 15 or more also stagger." },
@@ -389,14 +395,14 @@
     // Swimmer is psychology, not biology (Mala, 2026-11-24, R-20261124-05: "it can be learned"): it can be imitated (a Sailor holds it),
     // and the Pond dive counts a carried copy (dive/dive.js swims).
     biology: ["packStrong", "gills", "breathHolder", "theDeep", "superStrength", "superSpeed", "superDurability", "superHealing", "instantRegeneration", "weakToNigredo", "weakToAlbedo", "weakToCitrinitas", "weakToRubedo", "sinksLikeAStone",
-      "dreamFragile", "supernaturalWeakness", "immortal", "animatedBody", "catNap", "touchedByMagic",
+      "dreamFragile", "supernaturalWeakness", "immortal", "divine", "animatedBody", "catNap", "touchedByMagic",
       "survivalInstincts", "keenSenses", "twentyTwentyVision", "thinVeil", "nightSighted", "hardy", "fleetFooted", "cavalry", "heavyArmor", "plantKin", "ironStomach", "frail", "resonantVoice", "dreamTouched", "reach", "strongGrip",
       "telepathy", "telekinetic", "denseMuscle", "vegetativePropagation", "highTolerance", "robot", "ceaselessAdaptation", "insaneReflexes", "cybernetic", "distributedIntelligence", "stickyFingers", "visage", "godlyAgility", "theLook", "perfectConcentration", "adhd", "fireblooded", "territorial", "quenchable", "spiritSight", "ruleOfTheThreshold", "purified", "exoskeleton", "broodmind", "molting", "faceless", "unbearable", "hollow", "rootbound", "greenblood", "woundedLand", "takeoff", "overheat", "platform", "goldenParachute", "burnRate"   /* form traits (learned forms, 2026-10-17; formOnly) */, "aerodynamic", "lightFrame", "ascended",
       /* anime theorycraft batch, 2026-10-26 */ "ironJaw", "poisonAffinity", "crushingHands", "typedSoul", "gyoEyes", "heavyBones", "copyEye", "oneBlindSpot", "treeWalker", "vesselBody", "soulLayers", "looseFit", "vatGrown", "shockEater", "pluggedEye", "oldBlood", "deepWells", "redSliver", "automailLimb", "softSoles", "filterLungs", "openVessel", "atlasBones",
       /* feats batch, 2026-10-27 */ "packMule", "fourArms",
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
-      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines"],
+      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars"],
     psychology: ["theFare", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
@@ -911,7 +917,7 @@
       { kind: "weakness", channel: "nigredo", text: "Nigredo cannot rot the substrate itself: only her own Prototype or Recombine spends it. Deny her the cast and the field carries nothing.", difficulty: 2 },
       { kind: "realization", text: "Kill the field before she innovates on it: strip the gradient, then burst her.", difficulty: 2, deep: true },
       { kind: "state", id: "dose", text: "Her vials hold the Dose she has banked from caught shots; the Bloom spends it all.", difficulty: 1 } ] },
-    sita: { traits: ["devoutBeliever", "loyal"], obs: [
+    sita: { traits: ["devoutBeliever", "loyal", "divine"], obs: [
       { kind: "tell", text: "She looks toward the edge of the field, as if someone is about to arrive.", difficulty: 1 },
       { kind: "tell", text: "Her eyes go far away before the world around her turns to dream.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "She is light and can be carried off, as Ravana carried her: a pull or a lift takes her out of any line drawn for her.", difficulty: 2 },
@@ -921,7 +927,7 @@
       { kind: "tell", text: "He draws a line on the ground before he fights, and watches it.", difficulty: 1 },
       { kind: "weakness", channel: "rubedo", text: "Indrajit's Shakti, a living force driven through the body, felled him: a resonant blow puts him down.", difficulty: 2 },
       { kind: "realization", text: "His line holds only while the one inside stays put. Make them move, or draw him away, and it breaks.", difficulty: 2 } ] },
-    rama: { traits: ["honorable", "dutiful"], obs: [
+    rama: { traits: ["honorable", "dutiful", "divine"], obs: [
       { kind: "tell", text: "He says what he will do before he does it, and then does exactly that.", difficulty: 1 },
       { kind: "tell", text: "He fixes his eyes on one foe and the bow follows them.", difficulty: 1 },
       { kind: "weakness", channel: "citrinitas", text: "A lure that travels draws him off: Maricha's golden deer led him away from Sita. Something moving away from him gets chased.", difficulty: 2 },
@@ -931,7 +937,7 @@
       { kind: "tell", text: "He stays back, where he can see everyone on his side.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "Indrajit's arrows laid him low on the battlefield: a piercing shot reaches the old bear before his speech does.", difficulty: 2 },
       { kind: "realization", text: "He is the council, not the army. Reach him early and his whole side fights without his knowledge or his charge.", difficulty: 2 } ] },
-    hanuman: { traits: ["loyal", "courageous", "rivalrous"], obs: [
+    hanuman: { traits: ["loyal", "courageous", "rivalrous", "divine"], obs: [
       { kind: "tell", text: "He glances at his allies before he moves, as if he is waiting to be told something.", difficulty: 1 },
       { kind: "tell", text: "He grows or shrinks before the blow, never after.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "He yields to a bound weapon he respects: in Lanka he let Indrajit's Brahmastra hold him. A piercing, binding shot catches him.", difficulty: 2 },
@@ -942,7 +948,7 @@
     tech_billionaire: { traits: ["ambitious", "genius", "greedy", "rivalrous"], obs: [{ kind: "tell", text: "Offers before it attacks: watch who it is being generous to.", difficulty: 1 }, { kind: "weakness", channel: "nigredo", text: "Nothing on the platform protects the one holding it: hit him and it all comes down.", difficulty: 2 }, { kind: "realization", text: "Its gifts have a switch. Six tiles clear of it for a round and you are off the platform.", difficulty: 2 }] },
     hypebeast: { traits: ["proud", "restless"], obs: [{ kind: "tell", text: "Checks who is watching before doing anything at all.", difficulty: 1 }, { kind: "tell", text: "Stands as if the fight were already won; nothing he has done yet backs it up.", difficulty: 2 }] },
     odysseus: { traits: ["guarded", "stubborn", "curious"], obs: [{ kind: "tell", text: "Retraces a walked route only after checking that it remains open.", difficulty: 1 }] },
-    bastet: { traits: ["proud", "curious", "immortal", "catNap", "touchedByMagic"], obs: [
+    bastet: { traits: ["proud", "curious", "immortal", "divine", "catNap", "touchedByMagic"], obs: [
       { kind: "tell", text: "Goes completely still, eyes on one target, before she moves.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "Her leap needs her attention held on you and a free tile beside you.", difficulty: 2 } ] },   // Mala, 2026-10-08: Bastet is immortal (the vampire will speak to her). Ported 2026-10-09.
     rapper:{traits:["talkative","curious","resonantVoice","ambitious"],chanceTraits:[["imaginative", 0.3], ["speedTalker",0.3]],obs:[{kind:"tell",text:"Writes three lines, then holds only one; the borrowed idea retains its original limits.",difficulty:1},{kind:"teaching",text:"A practiced repertoire changes the distribution of what you can express.",difficulty:2}]},

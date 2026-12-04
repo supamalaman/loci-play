@@ -767,6 +767,18 @@
         mid: { when: { round: 3 }, text: "Keep poison on him before his turn starts. While poisoned he heals nothing; once it wears off, swear Tainted Blade again and draw blood with a technique, or lure him into the nettles." },
         result: { player: "Frogan is down. Poison broke the loop.", enemy: "Frogan outlasted you. Next time keep poison on him so his regeneration never runs.",
           none: "The rounds run out with Frogan still knitting himself back together." } } },
+    flatInterior: { id: "flatInterior", name: "Flat Interior", minTier: 2, weight: 1,   // teaching Warp Metric (WM4, teleportation-master-spec section 16; R-20261203-34): Greedigut holds it; he names an Alcubierre Run, a wall on the line stops him short. Appended last (C11); tier 2 so tier-1 lists stay pinned
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["soldier"], at: [[7, 3]] },   // one foe for the classic objective, as The Removal Notice; the lesson ends when his countdown does
+      lendTenant: "aziza", lendPrimary: "barrier",   // a borrowed tenant brings him; Barrier lent as the primary for this battle only, so Shield Wall can stand on his line
+      force: { opening: { type: "greedigut" } },
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "The clerk in the pale coat is back, and space bends for him. With a full bar he may name an Alcubierre Run: a straight line he cannot change, landing at the start of his next turn, with a Bow Shock on the three tiles beyond. Barrier is yours for this battle: raise a Shield Wall on his line and he stops short at the last open tile.",
+        mid: { when: { round: 2 }, text: "Watch for the named line. Space moves; he does not. A wall on it stops him short, and the shock falls where he stops." },
+        result: { player: "The fight ends with you standing. Space moved; you did not.", enemy: "You fell. Next time put a wall on the line he names, and stand off it.",
+          none: "The rounds run out with the notice still open." } } },
   };
 
   return { SCENARIOS, LAW };

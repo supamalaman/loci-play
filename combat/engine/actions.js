@@ -192,6 +192,7 @@
       if (a.summon?.holdPosition) return `${a.name} is holding position for its committed ultimate.`;
       if (a.status.rooted?.expiresAt > a.ownerTurns) return a.status.rooted.scribed?`${a.name} is rooted by ${a.status.rooted.label} and cannot move yet.`:`${a.name} is bound by the King's Law and cannot move yet.`;
       if (grappled(s, a)) return `${a.name} is held and cannot move.`;
+      if (a.status.warpRun) return `${a.name} is committed to the Alcubierre Run and cannot move until it lands.`;   // Warp Metric WM3: the line cannot be changed
       { const lock = a.status.lockMove; if (lock?.expiresAt > a.ownerTurns) return `${lock.label || "Long View"} locks your position until your next turn.`; }
       if (ClassRuntime) { const ce = ClassRuntime.beforeMove(s, a, classH()); if (ce) return ce; }   // ClassRuntime: Binding Term
       if (Vows) { const no = Vows.gate(s, a, "move", null, act, { log }); if (no) return no; }   // Vows: Rooted; breakVow elects the breach

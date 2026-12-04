@@ -2609,6 +2609,48 @@
       return best && best.d > dist(s, a.x, a.y, foe.x, foe.y) ? { type: "move", actor: a.id, to: best.to } : { type: "end", actor: a.id };
     }
 
-    return { withAiTrace, traceAiEvent, aiLastWorkflow, shownTrait, aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, concentrationValue, approach, retreat, lessonsOf, lessonMul, cannotDodge, traitDriveBonus, driveChecks, instrumentReady, instrumentNeed };
+    // Warp Metric WM4 (teleportation-master-spec section 16, T-WM4a/b; R-20261203-34): the three warp rows, keyed by technique id in
+    // rules.aiLedger.warpRows, for a holder whose own turn logic asks (Greedigut, after his Notice). Each row returns one legal cast,
+    // previewed through apply, with a reason line (action.reason, appended to the act line by actions.js as AI Sight I2 does), or nothing. Order: the Run (the payoff), Carry (his Notice onto the host), Slip (close in).
+    function warpChoice(s, a) {
+      const R = s.rules.aiLedger?.warpRows; if (!R?.on || !a || a.defeated) return null;
+      if (R.oncePerTurn && a.warpTurn === a.ownerTurns) return null;   // one warp a turn: two in a row owe his whole next turn (the Notice included) to the debt
+      const kit = new Set(H.abilitiesOf ? H.abilitiesOf(a) : (a.learned || []));
+      const near = (p, q) => Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])) <= 1;
+      const live = Object.values(s.actors).filter((u) => H.Instinct.standing(u) && !u.notArrived && u.id !== a.id && u.side !== "bystander" && !H.Tourist?.is(u));
+      const foes = live.filter((u) => u.side !== a.side), own = live.filter((u) => u.side === a.side);
+      if (!foes.length) return null;
+      const cast = (ability, to, why) => { const act = { type: "ability", actor: a.id, ability, target: to, reason: { text: why } }; return apply(s, act, { preview: true }).ok ? act : null; };
+      const lines = (lo, hi) => { const out = []; for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = lo; d <= hi; d++) out.push({ to: [a.x + sx * d, a.y + sy * d], sx, sy, d }); return out; };
+      const host = H.Greedigut?.hostOf?.(s);
+      if (R.alcubierreRun && kit.has("alcubierreRun") && (a.ultimateCharge || 0) >= 100) {
+        const W = s.rules.warp || {}, n = W.shockTiles ?? 3, lo = Math.max(R.alcubierreRun.minLine ?? 4, W.runMin ?? 4);
+        const best = lines(lo, W.runMax ?? 8).map((l) => {
+          const shock = Array.from({ length: n }, (_, i) => [l.to[0] + l.sx * (i + 1), l.to[1] + l.sy * (i + 1)]);
+          const inShock = (u) => shock.some(([x, y]) => u.x === x && u.y === y);
+          return { ...l, beside: foes.filter((u) => near([u.x, u.y], l.to)).length, theirs: foes.filter(inShock).length, ours: own.filter(inShock).length };
+        }).filter((l) => l.beside > 0 && l.ours <= l.theirs).sort((p, q) => (q.theirs - q.ours) - (p.theirs - p.ours) || q.beside - p.beside || p.d - q.d);
+        for (const l of best) { const act = cast("alcubierreRun", l.to, `Alcubierre Run: a ${l.d}-tile line ends beside a foe; the shock holds ${l.theirs} of theirs and ${l.ours} of his own.`); if (act) return act; }
+      }
+      const notice = s.greedigut?.notice;
+      if (R.carryTheBubble && kit.has("carryTheBubble") && host && notice?.hostId === host.id) {
+        // the Notice lands on the host only when the host stands on the mark and no ally of the host does (greedigut.js landNotice)
+        const lands = (st) => { const h = st.actors[host.id], on = (u) => notice.tiles.some(([x, y]) => u.x === x && u.y === y);
+          return !!h && H.Instinct.standing(h) && on(h) && !Object.values(st.actors).some((u) => u.id !== h.id && u.side === h.side && H.Instinct.standing(u) && on(u)); };
+        if (!lands(s)) for (const l of lines(1, 3)) {
+          const act = { type: "ability", actor: a.id, ability: "carryTheBubble", target: l.to, reason: { text: `Carry the Bubble: after a ${l.d}-tile carry his Notice lands on ${host.name}.` } };
+          const r = apply(s, act, { preview: true }); if (r.ok && lands(r.state)) return act;
+        }
+      }
+      if (R.slipBubble && kit.has("slipBubble") && !foes.some((u) => near([u.x, u.y], [a.x, a.y]))) {
+        const walks = moveOptions(s, a.id).some((o) => foes.some((u) => near([u.x, u.y], o.to)) && apply(s, { type: "move", actor: a.id, to: o.to }, { preview: true }).ok);
+        if (!walks) {
+          const best = lines(1, 4).filter((l) => foes.some((u) => near([u.x, u.y], l.to))).sort((p, q) => p.d - q.d || (host ? Math.max(Math.abs(p.to[0] - host.x), Math.abs(p.to[1] - host.y)) - Math.max(Math.abs(q.to[0] - host.x), Math.abs(q.to[1] - host.y)) : 0));
+          for (const l of best) { const act = cast("slipBubble", l.to, `Slip Bubble: no walk reaches a foe this action; ${l.d} tile${l.d === 1 ? "" : "s"} through the warp does (${Math.max(0, Math.min((s.rules.warp?.debtPerSquare ?? 5) * l.d * l.d, (s.rules.maxTempoDebt ?? 100) - (a.tempoDebt || 0)))} AP owed next turn).`); if (act) return act; }
+        }
+      }
+      return null;
+    }
+    return { withAiTrace, traceAiEvent, aiLastWorkflow, warpChoice, shownTrait, aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, concentrationValue, approach, retreat, lessonsOf, lessonMul, cannotDodge, traitDriveBonus, driveChecks, instrumentReady, instrumentNeed };
   })();
 });

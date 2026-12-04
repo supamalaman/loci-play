@@ -258,10 +258,13 @@
   function fightJudgment(s, H) {   // M2b (1.3): no sentence applies; the charges stay open and the law remembers
     const tr = s.trial, accused = s.actors[tr.accusedId], invoker = s.actors[tr.invokerId];
     writeLedger(s, H, { applied: new Map(), swordDispelled: false }, "fought");
+    let marked = false;
     if (accused && !accused.defeated && invoker && !invoker.defeated && LAW?.setOutlaw) {
-      LAW.setOutlaw(s, H, invoker, accused, 999, accused.id === "player");
+      marked = LAW.setOutlaw(s, H, invoker, accused, 999, accused.id === "player") !== false;   // Divine DV1: a mortal court cannot mark a god
     }
-    H.log(s, { kind: "trial", actor: tr.accusedId, text: `${accused?.name || "The accused"} fights free of judgment: no sentence applies. The charges stay, they are wanted, and the law remembers.` });
+    H.log(s, { kind: "trial", actor: tr.accusedId, text: marked || !accused || !invoker || accused.defeated || invoker.defeated
+      ? `${accused?.name || "The accused"} fights free of judgment: no sentence applies. The charges stay, they are wanted, and the law remembers.`
+      : `${accused.name} fights free of judgment: no sentence applies. The charges stay and the law remembers. Divine: no mortal warrant holds it.` });
     H.log(s, { kind: "trial", text: "Court adjourns: the battle resumes." });
   }
   function applySentences(s, H) {

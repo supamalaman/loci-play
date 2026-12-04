@@ -406,6 +406,12 @@
     // answer with a shooter in range; traitActs lets beliefs and focus act (robot harm multipliers, believers preach,
     // ritual start odds by focus trait, ADHD's taste for variety (variety)). Each takes `sides` for a one-sided sim arm.
     aiLedger: { wallLine: false, curiosity: false, lookahead: false, answerModel: { on: true, prior: 0.15, announcedPrior: 0.5, costWeight: 1 }, walkCost: { on: true, weight: 0.5 }, reserve: { on: false, value: 3, range: 6 }, onePlan: { on: true },
+      // Warp Metric WM4 (teleportation-master-spec section 16; R-20261203-34): rows keyed by technique id, read by ai.js warpChoice for a holder whose
+      // own turn logic asks (Greedigut, engine/greedigut.js, after his Notice). Run: a full bar and a line of minLine+ tiles ending beside a foe, never when
+      // the shock tiles hold more of its own side than the other. Carry: while his Notice is pending and would miss or be taken, a carry that makes it land
+      // on the host (the host carried back onto the mark, or the host's ally carried off it). Slip: a foe it cannot walk beside this action, reached
+      // beside by the shortest slip. oncePerTurn: one warp cast a turn (a slip then a carry owed 100 AP, his whole next turn and its Notice). PROVISIONAL.
+      warpRows: { on: true, oncePerTurn: true, alcubierreRun: { minLine: 4 }, carryTheBubble: {}, slipBubble: { besideOnly: true } },
       // Trait drive (hotbuilds W0d; generalises the respec-fruit Fruitbound term, 2026-11-01): a carrier of a listed
       // trait scores each listed technique this much more when the moment fits (one rawScore term, ai.js traitDriveBonus).
       // `when` is a named context check ("name" or ["name", arg]) or a list of them, all ANDed; omitted means always.
@@ -528,7 +534,7 @@
     // throw, dash, swap, teleport, dodge, terrain) loses the hold at once, beside each other or not. Seams: engine/conditions.js settleHolds, breakHoldsApart.
     spirit: { stage: 3, outAt: 1.5, winAt: 1.5, lfLine: 0.6, focusBonus: 2, protectBonus: 2, spiritCap: 4, dangerNear: 6, dangerFoe: 0.25, spacingAlly: 2, spacingFoe: 1, tempoHold: 2 },   // group spirit (SPIRIT-ORDER SPEC): stage 0 = off, 1 = Focus+Protect, 2 = +Spacing+Tempo, 3 = +roles (Halves measured per stage on the sim pipeline)
     orders: { ap: 10, rounds: 3, threshold: 2, weight: 3, max: 6, complyBar: 3, nearMiss: 1.5, roleBonus: 4, vow: { swear: 1, kept: 1, broken: -2 }, fed: { respect: 1, trust: 1 } },   // vow: Crossings V1 (R-20261121-26), respect each ally gives a witnessed vow; fed: Crossings K1 (R-20261130-28), respect and trust for a served dish eaten
-    warp: { debtPerSquare: 5, carryPerSquare: 10 },   // Warp Metric WM1: exotic debt is 5 AP per tile, squared, taken at the next turn start (staged slipBubble potencyDefinition); WM2 Carry the Bubble pays 10 (carryPerSquare, staged carryTheBubble).
+    warp: { debtPerSquare: 5, carryPerSquare: 10, runMin: 4, runMax: 8, runDebtPerSquare: 1.5, runDebtCap: 100, shockBase: 4, shockPerTile: 3, shockTiles: 3, thinMul: 0.5, diffusionFields: ["hype"] },   // Warp Metric WM1: exotic debt is 5 AP per tile, squared, taken at the next turn start (staged slipBubble potencyDefinition); WM2 Carry the Bubble pays 10 (carryPerSquare, staged carryTheBubble). WM3 Alcubierre Run: a line of runMin to runMax tiles, exotic debt runDebtPerSquare x tiles squared to runDebtCap, a Bow Shock of shockBase + shockPerTile x tiles travelled over shockTiles tiles, x thinMul inside a standing Diffusion field (the kinds in diffusionFields).
     grapple: { ap: 35, range: 1, base: 0.6, guardPenalty: 0.25, stunnedBonus: 0.2, apCut: 30, rounds: 1,
       // break (Mala, 2026-10-11): on its own turn a held unit can break the hold. It always works and costs more than
       // the `apCut` the hold already took, so staying held is the cheaper choice and breaking is the freer one.
@@ -2672,12 +2678,15 @@
     }
     for (const [id, w] of Object.entries(W)) {
       const def = Kits.staged[id]; if (!def || abilities[id]) continue;
-      if (id === "slipBubble" || id === "carryTheBubble" || id === "alcubierreRun") continue;   // Warp Metric WM1: warp techniques stay staged, cast from a test loadout only, until WM4 names a holder (T-WM0b pins staged-not-catalogued)
+      // Warp Metric WM4 (R-20261203-34): the three warp techniques are catalogued for their holder, Greedigut's boss kit. No live concept card lists
+      // them (warp_metric is staged, so `home` below is empty): no player learns them until a player holder lands (the Pixel Warrior, R-20261203-36).
       const { kind, needs, buff, ...content } = w;
       abilities[id] = { ...def, ...content, area: content.area || def.area || { shape: "single" }, potency: content.potency ?? def.potency ?? 0, range: content.range ?? def.range ?? 0,
         pairs: ClassRuntime.pairsFor(id), classKind: kind || null, classNeeds: needs || null, classBuff: buff || null, effectCategory: def.effectCategory || "conditional" };
       const home = concepts[def.concepts[0]]; if (home && !home.abilities.includes(id)) home.abilities.push(id);
     }
+    if (abilities.chefsTable && Kits.staged && Kits.staged.chefsTable && Kits.staged.chefsTable.pairs) abilities.chefsTable.pairs = Kits.staged.chefsTable.pairs;   // W7 (section 18 item 8: both loadout orders): the W loop above keeps only the class's own pair; the staged def authors both orders
+    if (abilities.chefsTable && concepts.hospitality && !concepts.hospitality.abilities.includes("chefsTable")) concepts.hospitality.abilities.push("chefsTable");   // W7: the reversed loadout holds hospitality primary
     // Homology (Mala, 2026-11-04): the four staged entries become castable through graph/homology-rules.js `playable()`, the one definition of their cost, timing and effect (the W loop above only
     // gave them the generic shape; tempo and the LF price live on `playable()`). The two named technique vows are nested in their staged entries and are built there too.
     if (ClassRuntime.homology && concepts.homology) for (const id of ["comparativeAnatomy", "conservedJoint", "ancestralReconstruction"]) {

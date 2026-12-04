@@ -1249,6 +1249,38 @@
       "confidence": "likely"
      }
     ],
+    "cactusWar": [
+     {
+      "id": "cactusWar-01",
+      "text": "Knock a pad off me and I am not finished: a single pad roots and grows into a whole new plant.",
+      "source": "NC State Extension Opuntia https://plants.ces.ncsu.edu/plants/opuntia/",
+      "confidence": "likely"
+     },
+     {
+      "id": "cactusWar-02",
+      "text": "Cut a pad from me and the wound needs a week or two to callus over. Stand it upright in sandy soil and it starts again.",
+      "source": "UF/IFAS Gardening Solutions Prickly Pear https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/prickly-pear/",
+      "confidence": "likely"
+     },
+     {
+      "id": "cactusWar-03",
+      "text": "I like poor, sandy ground. Feed me rich, wet soil and I grow fast and soft, and then pests and rot get in.",
+      "source": "UF/IFAS Gardening Solutions Prickly Pear https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/prickly-pear/",
+      "confidence": "likely"
+     },
+     {
+      "id": "cactusWar-04",
+      "text": "I take heat and drought and grow from hardiness zone 3b to 11b: through frozen winters and desert summers alike.",
+      "source": "NC State Extension Opuntia https://plants.ces.ncsu.edu/plants/opuntia/",
+      "confidence": "likely"
+     },
+     {
+      "id": "cactusWar-05",
+      "text": "Of all the cactus genera I am the most widespread: 145 species across the Americas, and I have escaped gardens to settle around the world.",
+      "source": "NC State Extension Opuntia https://plants.ces.ncsu.edu/plants/opuntia/",
+      "confidence": "likely"
+     }
+    ],
     "indianHawthorn": [
      {
       "id": "indianHawthorn-01",

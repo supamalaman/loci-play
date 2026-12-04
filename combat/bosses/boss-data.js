@@ -319,7 +319,10 @@
     // Exile G1 (claude-anime-exile-spec §4): mechanical guardian of a sub-full tenant. Wild, not on the Boss Rush.
     // Invulnerable: blows become tempoDebt (engine/greedigut.js). Notice is announced and lands next round. Numbers PROVISIONAL.
     greedigut: {
-      name: "Greedigut", kind: "greedigut", omega: false, rush: false, size: { w: 1, h: 1 }, lf: 200, concepts: ["threshold", "selectivity"],
+      name: "Greedigut", kind: "greedigut", omega: false, rush: false, size: { w: 1, h: 1 }, lf: 200, concepts: ["threshold", "selectivity", "warp_metric"],
+      // Warp Metric WM4 (R-20261122-02, R-20261203-34): Warp in his wheelhouse, the NPC form of one. warp_metric is his third concept and its three
+      // techniques join his base kit as they are (engine.js reads `techniques` into bossAbilityIds); ai.js warpChoice plays them after his Notice.
+      techniques: ["slipBubble", "carryTheBubble", "alcubierreRun"],
       look: "A white-cell clerk in a pale coat; amused, never offended.",
       teaches: "A vessel that holds needs no eviction; a bond at Full is home.",
       abilities: {

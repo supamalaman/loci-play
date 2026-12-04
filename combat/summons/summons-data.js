@@ -414,7 +414,7 @@
     // the ordeal Trial (T2c) unlocks it, and the teaching scenario "Made of What It Strikes" lends it for one battle (lendSummons).
     // Rules in summons/tandem.js; hexagon, rule and numbers as Mala approved them (R-20261115-03).
     mosaic: { name: "The Mosaic",
-      tandem: { user: "any", leash: 2,
+      tandem: { user: "any", card: "tarotMosaic", leash: 2,
         rule: "Made of what it strikes: each different foe it wounds lends it a tile, +1 potency on its later hits, up to 3 tiles (4 once it has climbed to clean).",
         price: "To stretch its leash to 4 tiles through its next turn, its user pays 4 LF, and must have more than 4 to pay it.",
         hexagon: { power: "A", speed: "C", leash: "E", stamina: "C", precision: "B", growth: "B" },
@@ -474,7 +474,7 @@
     // Form II (Pupa): close 2-tile leash, carapace (-4 damage taken, never below 1) and the close echo; molts when its user drops below 25% LF (cornered).
     // Form III (Imago): 4-tile leash, flies (class-runtime.js isFlyer reads `winged`), +3 potency on wounded targets; final form (Growth E).
     instar: { name: "The Instar",
-      tandem: { user: "any", leash: 3,
+      tandem: { user: "any", card: "tarotInstar", leash: 3,
         rule: "Larva: it keeps within 3 tiles of its user; outside them an order fails and it strains.",
         price: "To stretch its leash to 5 tiles through its next turn, its user pays 3 LF, and must have more than 3 to pay it.",
         hexagon: { power: "D", speed: "D", leash: "C", stamina: "B", precision: "C", growth: "A" },

@@ -105,6 +105,7 @@
     parallelPrep: X("miseStation", {target:"tile",range:3}),
     welcome: X("chefWelcome", { target: "enemy", range: 3 }),   // Chef W2: Welcome is cast (classes/chef.js; the room is banquet/banquet.js)
     guestRight: X("chefGuestRight", { target: "ally", range: 3 }),   // Chef W6: Guest Right (classes/chef.js); a foe guest is legal through Chef.target
+    chefsTable: X("chefTable", { target: "self", range: 0 }),   // Chef W7: the Table seats everyone in 3 (classes/chef.js; the room is banquet/banquet.js)
     everythingInItsPlace: X("miseStation", {target:"tile",range:3}),
     // Homology (Mala, 2026-11-04: given to the Field Botanist; web/combat/graph/homology-rules.js). The same entries homology-rules.js `playable()` writes, now static so content.js promotes the abilities.
     comparativeAnatomy: X("homologyCompare", {target:"enemy",range:5}),
@@ -339,6 +340,7 @@
     readSign: X("readSign", { target: "enemy", range: 99 }),
     track: X("trackMove", { target: "tile", range: 4 }), headThemOff: X("interceptDash", { target: "enemy", range: 8 }), confirmTrail: X("callOut", { target: "enemy", range: 6 }),
     slipBubble: X("warpRelocate", { target: "tile", range: 3 }),   // Warp Metric WM1: staged slipBubble, cast from a test loadout until WM4 names a holder
+    alcubierreRun: X("warpRun", { target: "tile", range: 8 }),   // Warp Metric WM3: staged alcubierreRun, cast from a test loadout until WM4 names a holder
     carryTheBubble: X("warpCarry", { target: "tile", range: 3 }),   // Warp Metric WM2: staged carryTheBubble, cast from a test loadout until WM4 names a holder
     huntersMark: X("huntersMark", { target: "enemy", range: 5 }),
     // Tech Billionaire (Adjacency + Dependency). Any of the first three may name an ally or an opponent.
@@ -1021,7 +1023,8 @@
   // What he would learn next: the latest technique he has watched that is not an ultimate, not anyone's exclusive, and not already his.
   function learnable(a, H) {
     const own = new Set([a.primary, a.secondary, a.embodied?.primary, a.embodied?.secondary].filter(Boolean)), has = new Set([...(H.abilitiesOf?.(a) || []), ...(a.learned || [])]);
-    return (id) => { const d = H.ability?.(id); return !!d && d.tier !== "ultimate" && !d.pairs && !d.merge && !STUDY.never.includes(id) && !has.has(id) && !(d.concepts || []).some((c) => own.has(c)); };
+    // Warp Metric WM4 (R-20261203-34): a technique of a staged concept (Greedigut's warp kit) is AI only, so a Student who watches it learns something else
+    return (id) => { const d = H.ability?.(id); return !!d && d.tier !== "ultimate" && !d.pairs && !d.merge && !STUDY.never.includes(id) && !has.has(id) && !(d.concepts || []).some((c) => own.has(c)) && (d.concepts || []).every((c) => !H.C || H.C.concepts?.[c]); };
   }
   const lesson = (s, a, H) => (s.observedAbilities?.[a.id] || []).slice().reverse().find(learnable(a, H)) || null;
   // What the hard way teaches: the technique that did it, else a random learnable one from anyone on the field.
@@ -1848,7 +1851,7 @@
     if (w.target === "self") return tx === a.x && ty === a.y ? { ok: true, tiles: [[a.x, a.y]], targets: [a.id], self: true } : fail("Target yourself.");
     if (tx == null || !H.inside(s, tx, ty)) return fail("Choose a tile.");
     const d = H.dist(s, a.x, a.y, tx, ty);
-    if (d > w.range) return fail(`Out of range (${w.range}).`);
+    { const reach = w.range + warpReachAdd(a, w, tx, ty); if (d > reach) return fail(`Out of range (${reach}).`); }   // Warp Metric WM4: the held-heading composition's fourth tile
     const occ = H.actorAt(s, tx, ty);
     if (w.kind === "commonGround") {
       if (!coopNear(s, a, H, 5).length) return fail("Common Ground needs an ally within 5.");
@@ -2087,15 +2090,30 @@
     if (!w.ignoreTerrain && !free(s, tx, ty, H)) return fail("That tile isn't open.");
     if (w.ignoreTerrain && (H.actorAt(s, tx, ty) || !H.inside(s, tx, ty))) return fail("That tile isn't open.");
     if (active(st(a).arrivalGate, a) && w.kind === "teleport" && live(s).some((u) => u.side !== a.side && H.dist(s, tx, ty, u.x, u.y) <= 1)) return fail("Arrival Gate refuses an endpoint beside an enemy.");
+    if (w.kind === "warpRun") {   // Warp Metric WM3 (Alcubierre Run): a straight 4-8 tile line, named now, landed at her next turn start
+      const R = s.rules.warp || {}, hold = a.status?.grappled, holder = hold && s.actors?.[hold.owner];
+      if (a.status?.warpRun) return fail(`${a.name}'s Run is already committed and cannot be changed.`);
+      if (a.size && (a.size.w > 1 || a.size.h > 1)) return fail(`A body ${a.name}'s size does not fit the pocket.`);   // as Carry the Bubble: the pocket takes a one-tile body
+      if (hold && hold.untilRound >= s.round && (!holder || (!holder.defeated && H.dist(s, holder.x, holder.y, a.x, a.y) <= (s.rules.grapple?.range || 1)))) return fail(`${a.name} is held and cannot cast Alcubierre Run.`);
+      const dx = tx - a.x, dy = ty - a.y;
+      if ((dx === 0) === (dy === 0)) return fail("Alcubierre Run travels a straight row or column.");
+      const d = Math.abs(dx + dy), lo = R.runMin ?? 4, hi = R.runMax ?? 8;
+      if (d < lo || d > Math.min(hi, w.range || hi)) return fail(`Alcubierre Run names a line of ${lo} to ${hi} tiles.`);
+      const sx = Math.sign(dx), sy = Math.sign(dy);
+      for (let i = 1; i < d; i++) { const px = a.x + sx * i, py = a.y + sy * i; if (!H.inside(s, px, py) || H.tileAt(s, px, py).blocksMove || H.barrierAt(s, px, py)) return fail("The line must be clear of hard terrain and walls."); }
+      if (!free(s, tx, ty, H)) return fail("Alcubierre Run needs an open destination on the line.");
+      if (!H.dreamSame(s, a.x, a.y, tx, ty)) return fail("The line crosses a sealed boundary.");
+      return { ok: true, tiles: [[tx, ty]], targets: [] };
+    }
     if (w.kind === "warpRelocate" || w.kind === "warpCarry") {   // Warp Metric WM1 (Slip Bubble) and WM2 (Carry the Bubble): a straight 1-3 tile pocket no one crosses
       const spell = w.kind === "warpCarry" ? "Carry the Bubble" : "Slip Bubble";
+      if (a.status?.warpRun) return fail(`${a.name}'s Run is committed: ${spell} cannot change it.`);
       const hold = a.status?.grappled, holder = hold && s.actors?.[hold.owner];   // same read as conditions.grappled
       if (hold && hold.untilRound >= s.round && (!holder || (!holder.defeated && H.dist(s, holder.x, holder.y, a.x, a.y) <= (s.rules.grapple?.range || 1)))) return fail(`${a.name} is held and cannot cast ${spell}.`);
       const dx = tx - a.x, dy = ty - a.y;
       if ((dx === 0) === (dy === 0)) return fail(`${spell} travels a straight row or column.`);
-      const d = Math.abs(dx + dy);
-      if (d < 1 || d > (w.range || 3)) return fail(`${spell} reaches 1 to 3 tiles away.`);
-      const sx = Math.sign(dx), sy = Math.sign(dy);
+      const d = Math.abs(dx + dy), sx = Math.sign(dx), sy = Math.sign(dy), reach = warpReach(a, w, sx, sy);
+      if (d < 1 || d > reach) return fail(`${spell} reaches 1 to ${reach} tiles away.`);
       for (let i = 1; i < d; i++) { const px = a.x + sx * i, py = a.y + sy * i; if (H.tileAt(s, px, py).blocksMove || H.barrierAt(s, px, py)) return fail("The line must be clear of hard terrain and walls."); }
       if (!free(s, tx, ty, H)) return fail(`${spell} needs an open destination on the line.`);
       return { ok: true, tiles: [[tx, ty]], targets: [] };
@@ -2357,11 +2375,20 @@
       }
       case "warpRelocate": {   // Warp Metric WM1 (Slip Bubble): arrive without crossing; the debt lands next turn
         const d = Math.max(Math.abs(tx - a.x), Math.abs(ty - a.y));
-        a.x = tx; a.y = ty;
-        const debt = ((s.rules.warp && s.rules.warp.debtPerSquare) || 5) * d * d;
-        a.tempoDebt = (a.tempoDebt || 0) + debt;
-        say(`${a.name} slips through the warp to (${tx},${ty}) without crossing the ground between (${debt} AP owed next turn).`, [`Exotic debt: 5 AP per tile, squared, taken at the next turn start (banked AP included). The destination's hazards and traps still apply.`]);
+        const sx0 = Math.sign(tx - a.x), sy0 = Math.sign(ty - a.y);
+        a.x = tx; a.y = ty; a.warpHeading = [sx0, sy0]; a.warpTurn = a.ownerTurns;   // WM4: the last heading, for the held-heading composition (T-WM4d); the turn of the cast, for the AI's one warp a turn
+        const debt = warpDebt(s, a, ((s.rules.warp && s.rules.warp.debtPerSquare) || 5) * d * d);
+        say(`${a.name} slips through the warp to (${tx},${ty}) without crossing the ground between (${debt} AP owed next turn).`, [`Exotic debt: 5 AP per tile, squared, taken at the next turn start (banked AP included), never more than ${s.rules.maxTempoDebt} owed in all. The destination's hazards and traps still apply.`]);
         H.applyEntryEffects?.(s, a, a, tx, ty, "slips to");
+        break;
+      }
+      case "warpRun": {   // Warp Metric WM3 (Alcubierre Run): the line is named now and cannot be changed; she lands at her next turn start (warpRunLand)
+        const R = s.rules.warp || {}, dx = tx - a.x, dy = ty - a.y, d = Math.abs(dx + dy), sx = Math.sign(dx), sy = Math.sign(dy);
+        const path = Array.from({ length: d }, (_, i) => [a.x + sx * (i + 1), a.y + sy * (i + 1)]), beyond = Array.from({ length: R.shockTiles ?? 3 }, (_, i) => [tx + sx * (i + 1), ty + sy * (i + 1)]);
+        a.status.warpRun = { owner: a.id, origin: [a.x, a.y], to: [tx, ty], sx, sy, d, round: s.round }; a.warpTurn = a.ownerTurns;   // WM4: the turn of the cast
+        say(`${a.name}: "Space moves. I do not." A Run is named along ${d} tiles to (${tx},${ty}); it lands at the start of ${a.name}'s next turn and cannot be changed.`, [`The three tiles beyond the landing take a Bow Shock of 4 + 3 per tile travelled, friend or foe. A wall on the line stops ${a.name} at the last open tile; shove or defeat ${a.name} before it lands and it collapses with no shock, the ΦF spent.`]);
+        H.log(s, { kind: "schedule", actor: a.id, tiles: [...path, ...beyond.filter(([x, y]) => H.inside(s, x, y))], text: `${a.name}'s line: (${a.x},${a.y}) to (${tx},${ty}), shock beyond.` });
+        warpMarkLine(s, a, path, [tx, ty], beyond, H);
         break;
       }
       case "warpCarry": {   // Warp Metric WM2 (Carry the Bubble): Slip Bubble's pocket takes everyone beside her to their matching tiles
@@ -2369,7 +2396,7 @@
         const riders = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && !u.status?.buried && H.dreamSame(s, a.x, a.y, u.x, u.y) && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= 1)   // beside her: every tile around her, diagonals included, whatever the range metric (R-20261201-48)
           .sort((p, q) => ((q.x - a.x) * Math.sign(dx) + (q.y - a.y) * Math.sign(dy)) - ((p.x - a.x) * Math.sign(dx) + (p.y - a.y) * Math.sign(dy)) || p.id.localeCompare(q.id));   // the leading side lands first, so a tile one rider leaves is open to the next
         const together = new Set([a.id]);
-        a.x = tx; a.y = ty;
+        a.x = tx; a.y = ty; a.warpHeading = [Math.sign(dx), Math.sign(dy)]; a.warpTurn = a.ownerTurns;   // WM4: the last heading (T-WM4d); the turn of the cast
         const carried = [], overwatch = [];
         for (const u of riders) {
           if (u.defeated) continue;   // an earlier landing's trap or snapshot may have felled it
@@ -2387,9 +2414,8 @@
           const h = s.actors[g.owner], vIn = together.has(v.id), hIn = h && together.has(h.id);
           if (vIn && hIn) g.at = [[v.x, v.y], [h.x, h.y]];   // a hold with only one of the two moved is left for settleHolds, which breaks it at the end of the action
         }
-        const debt = ((s.rules.warp && s.rules.warp.carryPerSquare) || 10) * d * d;
-        a.tempoDebt = (a.tempoDebt || 0) + debt;
-        say(`${a.name} carries the bubble to (${tx},${ty})${carried.length ? `, and ${carried.map((u) => u.name).join(", ")} ${carried.length > 1 ? "come" : "comes"} too` : ""} (${debt} AP owed next turn).`, [`Exotic debt: 10 AP per tile, squared, taken at the next turn start (banked AP included). Everyone beside her is carried to the matching tile if it is open, friend or foe; a carried enemy is moved by force. The destination's hazards and traps still apply.`]);
+        const debt = warpDebt(s, a, ((s.rules.warp && s.rules.warp.carryPerSquare) || 10) * d * d);
+        say(`${a.name} carries the bubble to (${tx},${ty})${carried.length ? `, and ${carried.map((u) => u.name).join(", ")} ${carried.length > 1 ? "come" : "comes"} too` : ""} (${debt} AP owed next turn).`, [`Exotic debt: 10 AP per tile, squared, taken at the next turn start (banked AP included). Everyone beside ${a.name} is carried to the matching tile if it is open, friend or foe; a carried enemy is moved by force. The destination's hazards and traps still apply.`]);
         H.applyEntryEffects?.(s, a, a, tx, ty, "slips to");
         break;
       }
@@ -3465,7 +3491,83 @@
       H.log(s, { kind: "resist", actor: t.id, text: `${t.name} sinks her weight: no displacement, once a battle.` }); return true; }
     return false;
   }
+  // ── Warp Metric WM3: the Alcubierre Run ──
+  // A Sightline holder on another side who sees any tile of the declared line has the landing tile and the three shock tiles marked for the delay (graph edge sightline reveals warp_metric).
+  // Warp Metric WM4: exotic debt stops at rules.maxTempoDebt (100), the same cap the overclock, Greedigut and tally debts
+  // keep (R-20261203-34); the rest is dropped, so the debt never removes more than one turn (T-WM4e). Returns what landed.
+  function warpDebt(s, a, want) {
+    const cap = s.rules.maxTempoDebt ?? 100, land = Math.max(0, Math.min(want, cap - (a.tempoDebt || 0)));
+    a.tempoDebt = (a.tempoDebt || 0) + land;
+    return land;
+  }
+  // Warp Metric WM4, the held-heading composition (graph comp-warp_metric-aeronautics, warpHeldHeading): primary Warp Metric,
+  // secondary Aeronautics, Slip Bubble reaches 4 when her last warp relocation went the same way. Dark: no class holds the pair
+  // (R-20261203-34), so only a test loadout reaches it (T-WM4d).
+  function warpReach(a, w, sx, sy) {
+    const base = w.range || 3, h = a.warpHeading;
+    return w.kind === "warpRelocate" && a.primary === "warp_metric" && a.secondary === "aeronautics" && h && h[0] === sx && h[1] === sy ? base + 1 : base;
+  }
+  // The class target's own range check (target(), "Out of range") asks for the same extra tile, so it and the warp gate agree (T-WM4d).
+  function warpReachAdd(a, w, x, y) {
+    if (!w || w.kind !== "warpRelocate" || (x === a.x) === (y === a.y)) return 0;
+    return warpReach(a, w, Math.sign(x - a.x), Math.sign(y - a.y)) - (w.range || 3);
+  }
+  function warpMarkLine(s, a, path, to, beyond, H) {
+    const holders = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && u.side !== a.side && (u.primary === "sightline" || u.secondary === "sightline") && [[a.x, a.y], ...path].some(([x, y]) => H.hasSight(s, u.x, u.y, x, y)));
+    for (const side of new Set(holders.map((u) => u.side))) {
+      const tiles = [to, ...beyond.filter(([x, y]) => H.inside(s, x, y))], seer = holders.find((u) => u.side === side);
+      (s.warpMarks ||= []).push({ owner: a.id, side, holder: seer.id, tiles, expiresAt: a.ownerTurns + 1 });
+      H.log(s, { kind: "effect", actor: seer.id, tiles, text: `${seer.name}'s side reads ${a.name}'s line: the landing tile and the three shock tiles are marked.`, why: ["Sightline reveals a declared line: commitment is information for the other side."] });
+    }
+  }
+  // Is this tile inside a standing Diffusion field? Today the Hypebeast's hype field (rules.warp.diffusionFields lists the kinds).
+  function inDiffusionField(s, x, y, H) {
+    if (!((s.rules.warp?.diffusionFields) || []).includes("hype")) return false;
+    return Object.values(s.actors).some((u) => !u.defeated && !u.notArrived && isHype(u) && H.dist(s, x, y, u.x, u.y) <= hypeOf(s, u).radius);
+  }
+  // Her next turn starts (before the turn's AP is set, so the debt is paid in this same turn start): she lands, stops short at a wall, or the Run collapses.
+  function warpRunLand(s, a, H) {
+    if (s.warpMarks?.length) {   // a runner put out of the fight before her turn leaves neither a line nor a mark behind
+      for (const u of Object.values(s.actors)) if (u.defeated && u.status?.warpRun) u.status.warpRun = null;
+      s.warpMarks = s.warpMarks.filter((m) => s.actors[m.owner]?.status?.warpRun);
+    }
+    const run = a.status?.warpRun; if (!run) return;
+    a.status.warpRun = null; s.warpMarks = (s.warpMarks || []).filter((m) => m.owner !== a.id);
+    const R = s.rules.warp || {}, say = (text, why = [], tiles) => H.log(s, { kind: "effect", actor: a.id, ...(tiles ? { tiles } : {}), text, why });
+    const hold = a.status?.grappled;
+    if (a.defeated || a.status?.buried || a.x !== run.origin[0] || a.y !== run.origin[1] || (hold && hold.untilRound >= s.round)) {
+      say(`${a.name}'s run collapses.`, ["She was moved, held or put out of the fight before it landed: no relocation, no shock, no debt. The ΦF and the bar stay spent."]); return;
+    }
+    let stop = 0;
+    for (let i = 1; i <= run.d; i++) {
+      const x = a.x + run.sx * i, y = a.y + run.sy * i;
+      if (!H.inside(s, x, y) || H.tileAt(s, x, y).blocksMove || (H.barrierAt(s, x, y) && !H.barrierAt(s, x, y).passable) || !H.dreamSame(s, a.x, a.y, x, y)) break;   // the wall stops her
+      if (free(s, x, y, H)) stop = i;   // an occupied tile is passed, never landed on
+    }
+    const lx = a.x + run.sx * stop, ly = a.y + run.sy * stop, short = stop < run.d;
+    if (stop > 0) { a.x = lx; a.y = ly; a.warpHeading = [run.sx, run.sy]; }   // WM4: the last heading (T-WM4d)
+    const debt = warpDebt(s, a, Math.min(R.runDebtCap ?? 100, Math.round((R.runDebtPerSquare ?? 1.5) * stop * stop)));
+    say(short ? `${a.name} stops short at (${lx},${ly}): a wall stands on the line.` : `${a.name} arrives at (${lx},${ly}).`, [`Alcubierre Run: ${stop} tile${stop === 1 ? "" : "s"} travelled; ${debt} AP of exotic debt comes out of this turn.`]);
+    if (stop > 0) H.applyEntryEffects?.(s, a, a, lx, ly, "arrives at");
+    if (a.defeated || s.outcome) return;   // a hazard on the landing tile can end her: a fallen runner releases nothing
+    const base = (R.shockBase ?? 4) + (R.shockPerTile ?? 3) * stop, hits = [];
+    for (let i = 1; i <= (R.shockTiles ?? 3); i++) {
+      const x = lx + run.sx * i, y = ly + run.sy * i;
+      if (!H.inside(s, x, y)) break;   // the shock is a pressure wave: the three tiles beyond her stop, a wall tile among them (the spec's T-WM3e: it covers the three tiles from where she stops)
+      hits.push([x, y]);
+    }
+    say(`${a.name}'s Bow Shock releases along ${hits.length} tile${hits.length === 1 ? "" : "s"}: ${base} citrinitas, friend or foe.`, ["The matter piled at the front is let go all at once."], hits);
+    const struck = new Set();
+    for (const [x, y] of hits) {
+      const u = H.actorAt(s, x, y); if (!u || u.id === a.id || u.defeated || u.notArrived || u.status?.buried || !H.dreamSame(s, lx, ly, x, y) || struck.has(u.id)) continue;   // a big body is hit once, not once a tile
+      struck.add(u.id);
+      const thin = inDiffusionField(s, x, y, H), dmg = thin ? Math.round(base * (R.thinMul ?? 0.5)) : base;
+      H.hit(s, a, u, { ability: "alcubierreRun", name: "Bow Shock", delivery: "line", area: { shape: "line" }, damageType: "citrinitas", tier: "ultimate" }, dmg, [`Bow Shock: ${base} for ${stop} tiles travelled${thin ? `, halved to ${dmg} inside a Diffusion field` : ""}.`], { label: "Bow Shock" });
+      if (s.outcome) return;
+    }
+  }
   function turnStart(s, a, H) {
+    warpRunLand(s, a, H);   // Warp Metric WM3: a committed Run lands first, so its exotic debt is paid in this same turn start
     turnStartGuests(s, a, H);   // Shaman guests: Raven pulse; leave if host is gone
     Auditor.turnStart(s,a);
     Magenta.turnStart(s,a,H);

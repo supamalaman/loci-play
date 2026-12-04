@@ -279,6 +279,7 @@
 .cc-kit-slot { display:grid; justify-items:center; gap:2px; }
 .cc-kit-slot small { color:#aeb3d6; font-size:max(var(--pn-text-floor), calc(10px * var(--pn-text-step))); }
 .cc-kit-cook { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; }
+.cc-kit-care { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; } .cc-kit-care p { flex-basis:100%; margin:0; }
 .cc-kit-book ul { margin:6px 0; padding-left:18px; }
 .cc-kit-book li { margin:2px 0; color:#c8c4e8; }
 .cc-kit-book li.is-ready b { color:#e9c46a; }

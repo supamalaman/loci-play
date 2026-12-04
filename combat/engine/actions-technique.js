@@ -10,7 +10,7 @@
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).actionsTechnique = install;
 })(typeof self !== "undefined" ? self : this, function install(H, K) {
   return (function () {
-    const { CRAFT, CRAFT_OWN, ClassRuntime, Courtroom, DIRS, Director, MaidSystems, Performers, Postures, Vows, ab, abilitiesOf, actorAt, applyEntryEffects, barrierAt, borrowedCharges,
+    const { C, CRAFT, CRAFT_OWN, ClassRuntime, Courtroom, DIRS, Director, MaidSystems, Performers, Postures, Vows, ab, abilitiesOf, actorAt, applyEntryEffects, barrierAt, borrowedCharges,
       chargeUltimate, classH, conceptName, declaredRange, dist, dreamSpaceRules, hasDeception, hasSight, hasTrait, heightAt, inside, insightRules, log, manifest, moveRefusal,
       ownerOfConcept, presidentContext, presidentEffects, presidentRules, presidentUnits, rangeEnvelope, spendTempo, syncPresidentUnit, target, tileAt } = H;
     const DEFERRED_FIELD = new Set(["guzhengCrossingStrings", "guzhengThousandBridges"]);   // JI1h: field damage arts whose resolve calls settleDeferredCharge (resolve.js), so an empty field builds no charge
@@ -258,6 +258,8 @@
             why: ["Full ULT is paid once. The dream bonus and sealed movement remain through announcement and responses. No extra aura pulse is granted."] });
         }
         a.lastTechniqueConcept = inst.concept;
+        const aimId = d?.aim || m.aim;
+        if (typeof aimId === "string" && !s.preview) H.RivalAims?.noteChannel?.(s, a, aimId);
         ClassRuntime?.homology?.cast(s, a, act, classH());   // Homology: the first reuse of a technique in a live Lineage Ledger is announced
         // Genius wilds (the Sasquatch) watch techniques too: it learns what it sees, and a tamed one keeps what it learned.
         const witnesses = [...Object.values(s.actors), ...(s.wild || []).filter((u) => u.form === "unit" && u.lf > 0 && ((u.traits || []).includes("genius") || (u.traits || []).includes("copyEye")))];
@@ -298,7 +300,7 @@
         ClassRuntime?.purposeWatch?.(s, a, act);
         if (hush) log(s, { kind: "act", actor: a.id, text: `${a.name} speaks quietly.` });
         else log(s, { kind: "act", actor: a.id, ability: act.ability, tiles: deception ? announcedTiles : t.tiles, route: deception ? null : (t.route || null),
-          text: `${a.name} uses ${m.name} (${d.tier}, ${conceptName(m.concept)}, ${m.delivery}${m.area.shape !== "single" ? ", " + m.area.shape : ""}) for ${m.cost} ΦF.`, why });
+          text: `${a.name} uses ${m.name} (${d.tier}, ${C.concepts[m.concept] ? conceptName(m.concept) : String(m.concept).replace(/_/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase())}, ${m.delivery}${m.area.shape !== "single" ? ", " + m.area.shape : ""}) for ${m.cost} ΦF.`, why });
         // AGI Takeoff witness rule: the third deception technique an AGI sees (anyone's but its
         // own) closes the window — deception immune immediately, Feint learned.
         if (typeof m?.concept === "string" && m.concept.toLowerCase() === "deception") {

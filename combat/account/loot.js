@@ -318,6 +318,38 @@
     }
     return { ok: lines.length > 0, account: a, lines, reached, cues };
   }
+  // Pack and care Q3 (codex-pack-and-care-qol-spec): the visible Cherish rule, shared by the per-piece button and Cherish All.
+  // Stricter than cherish() itself, which accepts a piece already in full repair: the button never offered that, nor does Cherish All.
+  function canCherish(account, id) {
+    const a = withBags(account);
+    if (!I.equipment[id] || !a.gear.owned.includes(id) || enshrined(a, id)) return false;
+    const max = maxDurability(id, a), now = a.gear.durability[id] ?? max;
+    return now > 0 && now < max && !a.gear.cherished.includes(id);
+  }
+  // Cherish All: the native single Cherish on every eligible piece, equipped or stored, once between battles; one account to save.
+  function cherishAll(account) {
+    let a = withBags(account); const lines = [], reached = [], cues = [];
+    for (const id of a.gear.owned.filter((x) => canCherish(a, x))) {
+      const r = cherish(a, id); if (!r.ok) continue;
+      a = r.account; lines.push(r.line); reached.push(...r.reached); cues.push(...(r.cues || []));
+    }
+    if (!lines.length) return { ok: false, account: a, reason: "Nothing to cherish: no damaged piece is waiting for love since the last battle.", lines, reached, cues };
+    return { ok: true, account: a, lines: [`Cherished ${lines.length} piece${lines.length === 1 ? "" : "s"}.`, ...lines], reached, cues, count: lines.length };
+  }
+  // Tend All's price, read through the same planner it applies with: what the button shows is what a press would spend now.
+  function tendAllQuote(account) {
+    const a = withBags(account), r = tendAll(a);
+    const kits = Object.keys(a.stash).filter((k) => I.consumables[k]?.effect?.repair).reduce((n, k) => n + (a.stash[k] || 0) - (r.account.stash[k] || 0), 0);
+    return { actions: r.lines.length, kits, seeds: a.seeds - r.account.seeds, cherishes: r.account.gear.cherished.length - a.gear.cherished.length };
+  }
+  // Tend All against the price the player saw: a quote gone stale to a higher price is refused (nothing spent); otherwise one tendAll.
+  function tendAllAt(account, shown) {
+    const a = withBags(account), now = tendAllQuote(a);
+    if (shown && (now.seeds > shown.seeds || now.kits > shown.kits)) return { ok: false, stale: true, account: a, quote: now, reason: `The price changed since you looked: Tend All now spends ${now.kits} kit${now.kits === 1 ? "" : "s"} and ${now.seeds} Seeds. Check it and press again.` };
+    const r = tendAll(a);
+    if (!r.ok) return { ...r, reason: "Nothing needs tending." };
+    return { ...r, lines: [`Tended ${now.actions} time${now.actions === 1 ? "" : "s"}: ${now.kits} kit${now.kits === 1 ? "" : "s"}, ${now.seeds} Seeds, ${now.cherishes} cherish${now.cherishes === 1 ? "" : "es"}.`, ...r.lines], quote: now };
+  }
   function finishBattle(account, result, { seed = 0, biome = null, stakes = null } = {}) {
     const pass = passives(account);
     const xpResult = A.awardBattle(account, result, { xpMul: pass.xpMul ?? 1 });
@@ -678,5 +710,5 @@
     return { ok: true, account: { ...spent.account, gear }, id };
   }
 
-  return { finishBattle, grantCampaignItem, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, empowerLines, data: I };
+  return { finishBattle, grantCampaignItem, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, canCherish, cherishAll, tendAllQuote, tendAllAt, empowerLines, data: I };
 });

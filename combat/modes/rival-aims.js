@@ -1,0 +1,368 @@
+"use strict";
+// Rival Aims (spec specs/RIVAL-AIMS.md, slice RA1): visible clocks carrying consequences that race the player's objective.
+// Last Verdict and Heart Court keep their own endings and refuse rival aims.
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.ConceptCombatRivalAims = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  const MAX_AIMS = 3;
+  const MAX_REINFORCE_WAVE = 3;
+  const KINDS = ["hold", "channel", "deliver", "count", "untouched"];
+  const CONSEQUENCES = ["defeat", "reinforce", "forbid", "mercy", "peace", "withdraw", "empower"];
+
+  const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+  const dist = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
+  const inHeartCourt = (s) => !!(s && s.heartCourt);
+  const isStunned = (a) => !!(a && ((a.status?.stun?.points || 0) > 0 || a.states?.incapacitated));
+
+  function underTruce(s, holder) {
+    if (!s || !holder) return false;
+    if (holder.truce && holder.truce.until >= s.round && holder.truce.side === "player") return true;
+    for (const u of Object.values(s.actors || {})) {
+      if (u.side !== "player" || u.defeated || u.escaped || u.notArrived) continue;
+      if ((holder.truceWith === u.id && holder.truceUntil >= s.round) || (u.truceWith === holder.id && u.truceUntil >= s.round)) return true;
+    }
+    return false;
+  }
+
+  function validateRow(row) {
+    if (!row || typeof row !== "object") return { ok: false, error: "Invalid rival aim row." };
+    if (typeof row.id !== "string" || !row.id.trim()) return { ok: false, error: "Rival aim requires an id." };
+    if (typeof row.label !== "string" || !row.label.trim()) return { ok: false, error: "Rival aim requires a label." };
+    if (!KINDS.includes(row.kind)) return { ok: false, error: `Unknown rival aim kind: ${row.kind}.` };
+    if (!Number.isInteger(row.need) || row.need < 1) return { ok: false, error: "Rival aim requires positive integer need." };
+    if (typeof row.counter !== "string" || !row.counter.trim()) return { ok: false, error: "Rival aim requires a counter." };
+    if (!row.consequence || !CONSEQUENCES.includes(row.consequence.kind)) {
+      return { ok: false, error: `Unknown rival aim consequence: ${row.consequence?.kind}.` };
+    }
+    if (row.consequence.kind === "defeat" && row.need < 3) {
+      return { ok: false, error: "Defeat rival aim requires need >= 3." };
+    }
+    if (row.consequence.kind === "empower" && (typeof row.consequence.state !== "string" || !row.consequence.state.trim())) {
+      return { ok: false, error: "Empower rival aim requires a state id." };
+    }
+    return { ok: true };
+  }
+
+  function bfsCanReach(s, sx, sy, tx, ty, budget) {
+    if (sx === tx && sy === ty) return budget >= 0;
+    const map = s.arena?.map;
+    if (!Array.isArray(map) || !map.length) return dist(sx, sy, tx, ty) <= budget;
+    const h = map.length, w = map[0].length;
+    const blocked = (x, y) => x < 0 || y < 0 || x >= w || y >= h || map[y][x] === "#" ||
+      (s.barriers || []).some((b) => !b.passable && b.x === x && b.y === y);
+    const seen = new Set([`${sx},${sy}`]);
+    const q = [[sx, sy, 0]];
+    for (let i = 0; i < q.length; i++) {
+      const [x, y, d] = q[i];
+      if (d >= budget) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+        if (nx === tx && ny === ty) return true;
+        if (seen.has(k) || blocked(nx, ny)) continue;
+        seen.add(k); q.push([nx, ny, d + 1]);
+      }
+    }
+    return false;
+  }
+
+  function canPlayerReach(s, targetTile, maxRounds, H) {
+    if (!s || !Array.isArray(targetTile) || targetTile.length < 2) return false;
+    const [tx, ty] = targetTile;
+    const rounds = Math.max(0, maxRounds);
+    const players = Object.values(s.actors || {}).filter((u) => u && u.side === "player" && !u.defeated && !u.notArrived && !u.escaped);
+    if (!players.length) return false;
+    for (const p of players) {
+      if (p.x === tx && p.y === ty) return true;
+      const rawBudget = H?.moveBudgetFor ? H.moveBudgetFor(s, p) : (s.rules?.moveBudget ?? 4);
+      const perRound = Math.max(1, H?.Injury?.moveBudget ? H.Injury.moveBudget(s, p, rawBudget) : rawBudget);
+      const totalBudget = rounds * perRound;
+      if (H?.paths) {
+        if (H.paths(s, p.x, p.y, totalBudget, "route", [tx, ty])?.pathTo(tx, ty)) return true;
+      } else if (bfsCanReach(s, p.x, p.y, tx, ty, totalBudget)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function logLine(s, H, entry) {
+    if (H?.log) H.log(s, entry);
+    else (s.log ||= []).push({ round: s.round || 0, ...entry });
+  }
+
+  function register(s, actor, row, H) {
+    if (!s || !actor || !row) return { ok: false, error: "Rival aim registration requires state, actor and row." };
+    if (s.vignette || inHeartCourt(s)) {
+      const msg = "Rival aims are inactive in Last Verdict and Heart Court.";
+      logLine(s, H, { kind: "rivalAim", actor: actor.id, text: msg });
+      return { ok: false, error: msg };
+    }
+    s.rivalAims ||= [];
+    if (s.rivalAims.length >= MAX_AIMS) return { ok: false, error: "Battle holds at most 3 rival aims." };
+    if (s.rivalAims.some((a) => a.holder === actor.id && a.id === row.id)) {
+      return { ok: false, error: `Rival aim ${row.id} is already registered for ${actor.id}.` };
+    }
+    const v = validateRow(row);
+    if (!v.ok) return v;
+    if (row.consequence.kind === "defeat") {
+      const holderReachable = canPlayerReach(s, [actor.x, actor.y], row.need - 1, H);
+      const tileReachable = Array.isArray(row.tile) && canPlayerReach(s, row.tile, row.need - 1, H);
+      if (!holderReachable && !tileReachable) {
+        return { ok: false, error: `Unreachable defeat aim ${row.id}: no player unit can reach within ${row.need - 1} rounds.` };
+      }
+    }
+    let lastDist = null;
+    if (row.kind === "deliver" && row.token && Array.isArray(row.tile)) {
+      const tok = s.actors?.[row.token];
+      if (tok) lastDist = dist(tok.x, tok.y, row.tile[0], row.tile[1]);
+    }
+    const entry = {
+      id: row.id,
+      holder: actor.id,
+      side: actor.side,
+      label: row.label,
+      kind: row.kind,
+      need: row.need,
+      progress: 0,
+      fired: false,
+      closed: false,
+      tile: Array.isArray(row.tile) ? row.tile.slice(0, 2) : null,
+      token: row.token ?? null,
+      consequence: clone(row.consequence),
+      counter: row.counter,
+      reveal: row.reveal || row.counter,
+      lastDist,
+      missingLogged: false,
+    };
+    s.rivalAims.push(entry);
+    return { ok: true, aim: entry };
+  }
+
+  function battleStart(s, H) {
+    if (!s) return;
+    s.rivalAims ||= [];
+    s.rivalAimRound = { hit: {}, channeled: {} };
+    for (const a of Object.values(s.actors || {})) {
+      if (!a || a.defeated || a.notArrived || !a.rivalAim) continue;
+      const r = register(s, a, a.rivalAim, H);
+      if (!r.ok && !(s.vignette || inHeartCourt(s))) {
+        logLine(s, H, { kind: "rivalAim", actor: a.id, error: r.error, text: `${a.name}'s aim refused: ${r.error}` });
+      }
+    }
+  }
+
+  function onArrival(s, actor, H) {
+    if (!s || !actor || actor.defeated || actor.notArrived || !actor.rivalAim) return null;
+    const r = register(s, actor, actor.rivalAim, H);
+    if (!r.ok && !(s.vignette || inHeartCourt(s))) {
+      logLine(s, H, { kind: "rivalAim", actor: actor.id, error: r.error, text: `${actor.name}'s aim refused on arrival: ${r.error}` });
+    }
+    return r;
+  }
+
+  function noteChannel(s, actor, aimId) {
+    if (!s || !actor || typeof aimId !== "string") return;
+    s.rivalAimRound ||= { hit: {}, channeled: {} };
+    (s.rivalAimRound.channeled ||= {})[`${actor.id}:${aimId}`] = s.round;
+  }
+
+  function noteHit(s, src, tgt) {
+    if (!s || !tgt || (src && src.side === tgt.side)) return;
+    s.rivalAimRound ||= { hit: {}, channeled: {} };
+    (s.rivalAimRound.hit ||= {})[tgt.id] = s.round;
+  }
+
+  function addReinforceWave(s, aim, H) {
+    const rawWave = Array.isArray(aim.consequence.wave) ? aim.consequence.wave : [];
+    const slice = rawWave.slice(0, MAX_REINFORCE_WAVE);
+    const baseMaxLF = s.rules?.maxLF || 100;
+    const baseMaxPF = s.rules?.maxPF || 20;
+    const added = [];
+    for (let i = 0; i < slice.length; i++) {
+      const w = slice[i] || {};
+      const id = w.id && !s.actors[w.id] ? w.id : `aim-${aim.id}-wave-${++s.seq}`;
+      const at = Array.isArray(w.at) ? w.at : [0, 0];
+      const actor = {
+        id,
+        character: w.character || "student",
+        name: w.name || `Reinforcement ${i + 1}`,
+        side: w.side || aim.side,
+        ai: w.ai || ((w.side || aim.side) === "player" ? "ally" : "aggressive"),
+        traits: (w.traits || []).slice(),
+        maxLF: w.maxLF || baseMaxLF,
+        maxPF: w.maxPF || baseMaxPF,
+        lf: w.lf ?? w.maxLF ?? baseMaxLF,
+        pf: w.pf ?? w.maxPF ?? baseMaxPF,
+        ultimateCharge: 0,
+        x: at[0],
+        y: at[1],
+        level: w.level || 1,
+        proficiency: w.proficiency || 1,
+        abilities: (w.abilities || []).slice(),
+        status: {},
+        tempo: 0,
+        tempoCapacity: 0,
+        reaction: s.rules?.reactionsPerRound ?? 1,
+        defeated: true,
+        notArrived: true,
+        arrivesRound: (s.round || 0) + 1,
+        arrivesFor: w.arrivesFor || null,
+        rivalAim: w.rivalAim ? clone(w.rivalAim) : null,
+      };
+      s.actors[id] = actor;
+      if (!s.order.includes(id)) s.order.push(id);
+      (s.disclosures ||= {})[id] = {};
+      (s.observedAbilities ||= {})[id] = [];
+      added.push(id);
+    }
+    return added;
+  }
+
+  function applyWithdraw(s, aim, holder) {
+    const tokenKey = aim.token ?? aim.consequence.token ?? null;
+    const withdrawn = (s.withdrawn ||= []);
+    const tok = typeof tokenKey === "string" ? s.actors?.[tokenKey] : null;
+    if (tok) {
+      tok.escaped = true;
+      tok.withdrawn = true;
+      tok.leaveReason = aim.label;
+      tok.tempo = 0;
+      const idx = s.order.indexOf(tok.id);
+      if (idx >= 0) { s.order.splice(idx, 1); if (idx <= s.turnIndex && s.turnIndex > 0) s.turnIndex--; }
+      delete s.actors[tok.id];
+      withdrawn.push({ aim: aim.id, holder: holder?.id || aim.holder, kind: "unit", token: tok.id, round: s.round, escaped: true, defeated: false });
+    } else if (typeof tokenKey === "string" || typeof aim.consequence.item === "string") {
+      const item = aim.consequence.item || tokenKey;
+      for (const u of Object.values(s.actors || {})) {
+        const idx = Array.isArray(u.inventory) ? u.inventory.indexOf(item) : -1;
+        if (idx >= 0) { u.inventory.splice(idx, 1); break; }
+      }
+      withdrawn.push({ aim: aim.id, holder: holder?.id || aim.holder, kind: "item", item, round: s.round });
+    }
+    if (holder && s.actors?.[holder.id] && holder.id !== tokenKey) {
+      holder.escaped = true;
+      holder.withdrawn = true;
+      holder.leaveReason = aim.label;
+      holder.tempo = 0;
+      const idx = s.order.indexOf(holder.id);
+      if (idx >= 0) { s.order.splice(idx, 1); if (idx <= s.turnIndex && s.turnIndex > 0) s.turnIndex--; }
+      delete s.actors[holder.id];
+    }
+  }
+
+  function fireConsequence(s, aim, holder, H) {
+    if (!s || !aim || aim.fired) return;
+    aim.fired = true;
+    const c = aim.consequence || {};
+    const name = holder?.name || aim.holder;
+    let detail = "";
+    if (c.kind === "defeat") {
+      if (!s.outcome) {
+        s.outcome = { winner: aim.side, round: s.round, reason: aim.label, text: `${name} achieves ${aim.label}: defeat.` };
+        s.phase = "over";
+      }
+      detail = `victory for ${aim.side}; counter was ${aim.counter}`;
+    } else if (c.kind === "peace") {
+      if (!s.outcome) {
+        s.outcome = { winner: "none", round: s.round, reason: aim.label, text: `${name} achieves ${aim.label}: peace.` };
+        s.phase = "over";
+      }
+      detail = `truce concludes the battle; counter was ${aim.counter}`;
+    } else if (c.kind === "reinforce") {
+      const added = addReinforceWave(s, aim, H);
+      detail = `${added.length} reinforcements arrive next round; fight through or stop ${aim.counter}`;
+    } else if (c.kind === "empower") {
+      if (c.state && holder && !holder.defeated) {
+        H?.States?.grant?.(s, holder, c.state, { ...(c.opt || {}), source: holder.id });
+      }
+      detail = `${name} gains ${c.state || "power"}; wait out the state or bring them down`;
+    } else if (c.kind === "withdraw") {
+      applyWithdraw(s, aim, holder);
+      detail = `the prize leaves the field (${aim.token ?? c.item ?? "token"}); fight on without it`;
+    } else {
+      detail = `${c.kind} registered; counter: ${aim.counter}`;
+    }
+    logLine(s, H, { kind: "rivalAim", actor: aim.holder, aimId: aim.id, consequence: c.kind, text: `${name} achieves ${aim.label}: ${detail}.` });
+  }
+
+  function bump(s, holderId, aimId, n = 1, H) {
+    if (!s || s.outcome || s.vignette || inHeartCourt(s)) return null;
+    const aim = (s.rivalAims || []).find((a) => !a.fired && !a.closed && a.holder === holderId && a.id === aimId);
+    if (!aim) return null;
+    const holder = s.actors?.[holderId];
+    if (!holder || holder.defeated) { aim.closed = true; return null; }
+    if (isStunned(holder) || underTruce(s, holder)) return aim;
+    const add = Math.max(0, Number(n) || 0);
+    if (!add) return aim;
+    aim.progress = Math.min(aim.need, aim.progress + add);
+    logLine(s, H, { kind: "rivalAim", actor: holder.id, aimId: aim.id, text: `${holder.name}'s aim: ${aim.label} ${aim.progress}/${aim.need}.` });
+    if (aim.progress >= aim.need) fireConsequence(s, aim, holder, H);
+    return aim;
+  }
+
+  function roundEnd(s, H) {
+    if (!s || s.outcome || s.vignette || inHeartCourt(s)) return;
+    for (const aim of (s.rivalAims || [])) {
+      if (aim.fired || aim.closed) continue;
+      const holder = s.actors?.[aim.holder];
+      if (!holder || holder.defeated) { aim.closed = true; continue; }
+      aim.side = holder.side;
+      if (isStunned(holder) || underTruce(s, holder)) {
+        logLine(s, H, { kind: "rivalAim", actor: holder.id, aimId: aim.id, text: `${aim.label} held back this round.` });
+        continue;
+      }
+      if (aim.kind === "count") continue;
+      let advance = false;
+      if (aim.kind === "hold") {
+        if (!Array.isArray(aim.tile)) {
+          if (!aim.missingLogged) { aim.missingLogged = true; logLine(s, H, { kind: "rivalAim", actor: holder.id, aimId: aim.id, text: `${aim.label} waits for its tile.` }); }
+          continue;
+        }
+        const nearTile = dist(holder.x, holder.y, aim.tile[0], aim.tile[1]) <= 1;
+        const foeAdj = Object.values(s.actors || {}).some((u) => u && !u.defeated && !u.escaped && !u.notArrived && u.side !== holder.side && u.side !== "civilian" && u.side !== "bystander" && dist(u.x, u.y, holder.x, holder.y) <= 1);
+        advance = nearTile && !foeAdj;
+      } else if (aim.kind === "channel") {
+        const channeled = s.rivalAimRound?.channeled?.[`${holder.id}:${aim.id}`] === s.round;
+        const hitTaken = s.rivalAimRound?.hit?.[holder.id] === s.round;
+        advance = channeled && !hitTaken;
+      } else if (aim.kind === "deliver") {
+        const tok = typeof aim.token === "string" ? s.actors?.[aim.token] : null;
+        if (!Array.isArray(aim.tile) || !tok || tok.defeated) {
+          if (!aim.missingLogged) { aim.missingLogged = true; logLine(s, H, { kind: "rivalAim", actor: holder.id, aimId: aim.id, text: `${aim.label} waits for its token and exit.` }); }
+          continue;
+        }
+        const curDist = dist(tok.x, tok.y, aim.tile[0], aim.tile[1]);
+        advance = aim.lastDist != null && curDist < aim.lastDist;
+        aim.lastDist = curDist;
+      } else if (aim.kind === "untouched") {
+        advance = s.rivalAimRound?.hit?.[holder.id] !== s.round;
+      }
+      if (advance) {
+        aim.progress = Math.min(aim.need, aim.progress + 1);
+        logLine(s, H, { kind: "rivalAim", actor: holder.id, aimId: aim.id, text: `${holder.name}'s aim: ${aim.label} ${aim.progress}/${aim.need}.` });
+        if (aim.progress >= aim.need) fireConsequence(s, aim, holder, H);
+      } else {
+        logLine(s, H, { kind: "rivalAim", actor: holder.id, aimId: aim.id, text: `${aim.label} held back this round.` });
+      }
+      if (s.outcome) break;
+    }
+  }
+
+  return {
+    MAX_AIMS,
+    MAX_REINFORCE_WAVE,
+    KINDS,
+    CONSEQUENCES,
+    validateRow,
+    canPlayerReach,
+    register,
+    battleStart,
+    onArrival,
+    noteChannel,
+    noteHit,
+    bump,
+    roundEnd,
+    fireConsequence,
+  };
+});

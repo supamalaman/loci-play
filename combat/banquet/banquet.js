@@ -75,12 +75,13 @@
   const playerControlled = (u) => !!u && (u.id === "player" || u.controller === "player");
   // Casting Welcome (W2): section 5a's eligibility, the AI-guests-only limit (R-20261121-34), sight and reach, the cooldown.
   // H: inside, dist, hasSight (the class-runtime host). The same refusal serves the target check and the AI's candidates.
-  function welcomeRefusal(s, host, guest, H) {
+  // forTable skips the Hospitality-rejected and cooldown gates: the Table ignores both (section 6).
+  function welcomeRefusal(s, host, guest, H, forTable) {
     if (s.film) return "A room or a film is already open.";
     if (!live(host)) return "The host cannot set a table.";
-    if (rejected(s, host)) return `Hospitality rejected: the table stays shut until round ${host.status.hospitalityRejected.until + 1}.`;
+    if (!forTable && rejected(s, host)) return `Hospitality rejected: no Welcome until round ${host.status.hospitalityRejected.until + 1}.`;
     const last = s.chef?.[host.id]?.welcomeRound;
-    if (last != null && s.round - last < RULES.cooldown) return `Welcome is once per ${RULES.cooldown} rounds: the next table can be set in round ${last + RULES.cooldown}.`;
+    if (!forTable && last != null && s.round - last < RULES.cooldown) return `Welcome is once per ${RULES.cooldown} rounds: the next table can be set in round ${last + RULES.cooldown}.`;
     if (!guest || !live(guest)) return "Choose a guest: a foe within 3 that you can see.";
     if (guest.id === host.id || guest.side === host.side) return "A guest sits across the table, not on your side of it.";
     if (guest.side === "bystander") return `${guest.name} is a bystander: no seat at the table.`;
@@ -106,6 +107,20 @@
       height: Array.from({ length: RULES.size }, () => Array(RULES.size).fill(0)), objects: [], structures: [], banquet: true };
     return arena;
   }
+  // Chef's Table room (W7, section 6): 5x5 with a 3x1 table, or 7x7 with a 3x3 table when more than eight sit.
+  function roomArenaTable(big) {
+    const n = big ? 7 : 5;
+    const isTable = big ? ((x, y) => x >= 2 && x <= 4 && y >= 2 && y <= 4) : ((x, y) => y === 2 && x >= 1 && x <= 3);
+    const map = Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => (isTable(x, y) ? "#" : ".")).join(""));
+    const arena = { name: "The Chef's Table", w: n, h: n, map,
+      height: Array.from({ length: n }, () => Array(n).fill(0)), objects: [], structures: [], banquet: true };
+    return arena;
+  }
+  const TABLE_HOST = { small: [1, 1], big: [2, 1] };
+  const nearFirst = (s, host, H) => (p, q) => {
+    const d = H?.dist ? H.dist(s, host.x, host.y, p.x, p.y) - H.dist(s, host.x, host.y, q.x, q.y) : 0;
+    return d || (p.id < q.id ? -1 : 1);
+  };
 
   function canOpen(s, host, guest) {
     if (s.film) return "A room or a film is already open.";
@@ -146,6 +161,71 @@
     H.log(s, { kind: "banquet", actor: host.id, target: guest.id, text: "Nobody inside can guard, ward, dodge or react, and nobody leaves before the meal is done." });
     H.log(s, { kind: "banquet", actor: guest.id, text: `${guest.name} must choose: accept the meal or reject hospitality.` });
     return { ok: true };
+  }
+
+  // Chef's Table guest and allylists (W7, section 6): eligible foes and allies within 3, nearest first.
+  // Eligibility is Welcome's, minus the Hospitality-rejected and cooldown gates (the Table ignores both).
+  function tableGuests(s, host, H) {
+    return Object.values(s.actors)
+      .filter((u) => u.id !== host.id && live(u) && u.side !== host.side)
+      .filter((u) => !welcomeRefusal(s, host, u, H, true))
+      .sort(nearFirst(s, host, H));
+  }
+  function tableAllies(s, host, H) {
+    return Object.values(s.actors)
+      .filter((u) => u.id !== host.id && live(u) && u.side === host.side)
+      .filter((u) => !H?.dist || H.dist(s, host.x, host.y, u.x, u.y) <= RULES.range)
+      .sort(nearFirst(s, host, H));
+  }
+  // The Table's own gate (section 14 inherent requirements): at least one eligible foe or ally in radius.
+  // Never Hospitality-rejected, never the Welcome cooldown.
+  function tableRefusal(s, host, H) {
+    if (s.film) return "A room or a film is already open.";
+    if (!live(host)) return "The host cannot set a table.";
+    if (tableGuests(s, host, H).length + tableAllies(s, host, H).length === 0)
+      return "No one is in reach: the Table needs an ally or an eligible foe within 3.";
+    return null;
+  }
+  // Open the Chef's Table (W7, section 14 payload order): refresh unlocked stations, stash, seat, choose, meal, Guest Right (chef.js).
+  function openTable(s, host, H) {
+    const why = tableRefusal(s, host, H);
+    if (why) return { ok: false, reason: why };
+    markWelcome(s, host);   // the Table ignores the Welcome cooldown and starts it (section 14)
+    for (const t of s.mise?.stations || []) if (!t.lock || !t.lock.length) { t.since = s.round; t.grace = 0; }
+    const no = (s.banquetSeq || 0) + 1; s.banquetSeq = no;
+    const allies = tableAllies(s, host, H), guests = tableGuests(s, host, H);
+    const cands = [...allies, ...guests].sort(nearFirst(s, host, H));
+    const core = [host, ...cands.slice(0, 9)];
+    const big = core.length > 8;
+    const seatedUnits = core.slice();
+    for (const o of core) for (const u of summonsOf(s, o)) if (!seatedUnits.includes(u)) seatedUnits.push(u);
+    const seatPos = {}; for (const u of seatedUnits) seatPos[u.id] = [u.x, u.y];
+    const M = Mise(), stocked = { [host.id]: M?.strikeBonus ? M.strikeBonus(s, host) : 0 };
+    const saved = Pocket().stash(s, seatedUnits.map((u) => u.id), roomArenaTable(big), STASHED);
+    const at = TABLE_HOST[big ? "big" : "small"];
+    host.x = at[0]; host.y = at[1];
+    const free = [];
+    const arena = roomArenaTable(big);
+    for (let y = 0; y < arena.h; y++) for (let x = 0; x < arena.w; x++) if (arena.map[y][x] !== "#") free.push([x, y]);
+    free.sort((p, q) => Math.max(Math.abs(p[0] - host.x), Math.abs(p[1] - host.y)) - Math.max(Math.abs(q[0] - host.x), Math.abs(q[1] - host.y)));
+    free.shift();
+    for (const u of seatedUnits) {
+      if (u.id === host.id) continue;
+      const spot = free.shift() || [host.x, host.y + 1]; u.x = spot[0]; u.y = spot[1];
+    }
+    const inOutside = (list) => list.filter((id) => id !== host.id).sort((a, b) => s.order.indexOf(a) - s.order.indexOf(b));
+    const allyIds = new Set(allies.map((u) => u.id));
+    const guestIds = guests.map((u) => u.id);
+    const seatedIds = new Set(seatedUnits.map((u) => u.id));
+    s.order = [host.id, ...inOutside([...allyIds].filter((id) => seatedIds.has(id))), ...inOutside(guestIds.filter((id) => seatedIds.has(id))),
+      ...inOutside([...seatedIds].filter((id) => id !== host.id && !allyIds.has(id) && !guestIds.includes(id)))];
+    s.turnIndex = 0;
+    s.film = { kind: "banquet", table: true, no, owner: host.id, hostId: host.id, guests: guestIds.filter((id) => seatedIds.has(id)), seated: [...seatedIds], seatPos,
+      phase: "choice", choice: Object.fromEntries([...seatedIds].filter((id) => guestIds.includes(id)).map((id) => [id, null])), stocked, round: s.round, saved };
+    H.log(s, { kind: "banquet", actor: host.id, text: `${host.name} sets the Chef's Table: the nearest ten within 3 sit. The battle holds its breath.` });
+    H.log(s, { kind: "banquet", actor: host.id, text: "Nobody inside can guard, ward, dodge or react, and nobody leaves before the meal is done." });
+    for (const id of s.film.guests) H.log(s, { kind: "banquet", actor: id, text: `${s.actors[id].name} must choose: accept the meal or reject hospitality.` });
+    return { ok: true, seated: [...seatedIds], guests: s.film.guests };
   }
 
   // The decider during the choice phase: the first guest whose choice is still open.
@@ -295,7 +375,7 @@
     if (host && !host.defeated && rejecters.length) {
       host.status ||= {};
       host.status.hospitalityRejected = { until: s.round + RULES.rejectRounds, by: rejecters[0] };   // a new rejection refreshes it; it never stacks
-      H.log(s, { kind: "banquet", actor: host.id, target: rejecters[0], text: `Hospitality rejected: for ${RULES.rejectRounds} rounds ${host.name}'s stations sharpen nothing, his free preparation is off and he cannot set a table.` });
+      H.log(s, { kind: "banquet", actor: host.id, target: rejecters[0], text: `Hospitality rejected: for ${RULES.rejectRounds} rounds ${host.name}'s stations sharpen nothing, his free preparation is off and he cannot call a Welcome.` });
     }
     const end = kind === "hostDown" ? "The host has fallen: the table is cleared." : kind === "guestsDown" ? "No guest is left at the table: it is cleared." : "The meal is over.";
     H.log(s, { kind: "banquet", actor: f.hostId, text: `${end} The battle resumes.` });
@@ -307,5 +387,5 @@
     if (r && s.round > r.until) delete a.status.hospitalityRejected;
   }
 
-  return { RULES, sealed, rejected, isGuest, principal, pairHolds, pairBlocks, truceHolds, fedAlready, roomArena, canOpen, welcomeRefusal, markWelcome, open, chooser, choose, guestLean, aiChoice, refuses, resolveCheck, wrap, collapse, turnStart };
+  return { RULES, sealed, rejected, isGuest, principal, pairHolds, pairBlocks, truceHolds, fedAlready, roomArena, roomArenaTable, canOpen, welcomeRefusal, tableGuests, tableAllies, tableRefusal, markWelcome, open, openTable, chooser, choose, guestLean, aiChoice, refuses, resolveCheck, wrap, collapse, turnStart };
 });

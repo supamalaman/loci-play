@@ -1516,6 +1516,23 @@
         ]
       }
     },
+    "chefsTable": {
+      "riders": [
+        "class:chefTable"
+      ],
+      "requires": {
+        "pairs": [
+          [
+            "mise_en_place",
+            "hospitality"
+          ],
+          [
+            "hospitality",
+            "mise_en_place"
+          ]
+        ]
+      }
+    },
     "remind": { "riders": ["state:break", "offered-by-state"], "requires": { "signature": true } },
     "gada": { "riders": [] },
     "sanjeevani": { "riders": ["class:carryMountain", "heal-area", "revive-once"] },
@@ -3315,7 +3332,11 @@
     boundarySweep: {riders:["knockback"],source:"boss:frogan"},
     manticoreSting: {riders:[],source:"boss:frogan"},
     gildedPlume: {riders:[],source:"boss:frogan:enraged"},
-    thresholdRend: {riders:[],source:"boss:frogan:enraged"}
+    thresholdRend: {riders:[],source:"boss:frogan:enraged"},
+    // Warp Metric WM4 (R-20261203-34): the three warp techniques, catalogued for Greedigut's boss kit (class-runtime warpRelocate, warpCarry, warpRun).
+    slipBubble: {riders:["class:warpRelocate"]},
+    carryTheBubble: {riders:["class:warpCarry"]},
+    alcubierreRun: {riders:["class:warpRun","announced"]}
   });
   TECHNIQUE_IDS = Object.keys(PARTS).sort();
   const clone = x => x == null ? null : JSON.parse(JSON.stringify(x));

@@ -36,6 +36,8 @@
   };
   const MATTERS = { boss: "a boss fight", trial: "a Trial" };
 
+  const CardsData = () => (typeof module === "object" && module.exports ? require("../cards/cards-data.js") : (typeof self !== "undefined" ? self.ConceptCombatCardsData : null)) || null;
+  const cardName = (id) => { const c = CardsData()?.cards.find((x) => x.id === id); return c ? c.name : id; };   // Tandem T5c: the card's own name, not the tandem's form name
   const writeLog = (s, ev, log) => { if (typeof log === "function") log(s, ev); else if (Array.isArray(s?.log)) s.log.push(ev); };
   const blockOf = (t) => (t && t.summon && t.summon.tandem && t.summon.tandem.answer) || null;
   const standing = (u) => !!u && !u.defeated && !u.escaped && !u.notArrived;
@@ -113,6 +115,8 @@
     if (t && standing(t)) { t.defeated = true; t.escaped = true; t.noXp = true; t.tempo = 0; t.leaveReason = "answered"; if (D.gone) D.gone(s, t); }
     (s.tandemCodes ||= []).push({ type: "answered", id: o.key, need, round: s.round, ...(s.answerTeach === o.key && u.id === "player" && (u.lentSummons || []).includes(o.key) ? { lent: true } : {}) });
     writeLog(s, { kind: "tandemAnswer", actor: o.tandem, target: u.id, gone: true, text: `${t ? t.name : "The tandem"} is gone. It will not come again.` }, D.log);
+    const card = t && t.summon && t.summon.tandem && t.summon.tandem.card, lentAnswer = s.tandemCodes[s.tandemCodes.length - 1].lent;
+    if (card && !lentAnswer) writeLog(s, { kind: "tandemAnswer", actor: o.tandem, target: u.id, card, text: `You reach down. A card lies where it stood: ${cardName(card)}.` }, D.log);   // Tandem T5c
     return null;
   }
   function aiChoice(s, u) {

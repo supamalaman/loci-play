@@ -75,8 +75,14 @@
     const R = LAW.truth.witnessRange;
     return live(s).some((u) => u.id !== a.id && u.side !== a.side && seen(u) && dist(s, u.x, u.y, a.x, a.y) <= R && (!H.hasSight || H.hasSight(s, u.x, u.y, a.x, a.y))) ? "witnessed" : "unproven";
   }
-  // A Statute binds everyone opposed to its writer, and its writer too; never the writer's allies.
-  const boundBy = (s, a, e) => a.id === e.owner || a.side !== e.side;
+  // Divine DV1 (claude-divine-trait-spec): mortal law does not bind a god. A lawgiver without Divine cannot tax, mark or bar a Divine
+  // unit; a Divine lawgiver's law binds everyone. The story exception: Kaikeyi's law binds Rama, as in the Ramayana (pre-mortem P1).
+  const MORTAL_LAW_BINDS = { kaikeyi: ["rama"] };
+  const DIVINE_REFUSAL = "Divine: no mortal warrant holds it.";
+  const isDivine = (u) => !!u && (u.traits || []).some((t) => (t?.id || t) === "divine");
+  const binds = (lawgiver, u) => !isDivine(u) || isDivine(lawgiver) || !!(lawgiver && MORTAL_LAW_BINDS[lawgiver.character]?.includes(u.character));
+  // A Statute binds everyone opposed to its writer, and its writer too; never the writer's allies (and never a god, under a mortal's law).
+  const boundBy = (s, a, e) => a.id === e.owner || (a.side !== e.side && binds(s.actors[e.owner], a));
 
   // The taxes a technique pays here: [{ owner, ap, pf, why, statute }]. Pure (menus and previews call it).
   function taxes(s, a, abilityId, m) {
@@ -172,12 +178,13 @@
       if (d > LAW.warrant.range) return fail(`A Warrant reaches ${LAW.warrant.range} tiles.`);
       if (!H.hasSight(s, a.x, a.y, tx, ty)) return fail("You must see who you name.");
       if (outlawBy(s, t, a.id)) return fail(`${t.name} is already wanted by you; marks don't refresh.`);
+      if (!binds(a, t)) return fail(DIVINE_REFUSAL);   // Divine DV1: the legal-action query refuses it, so the AI and the menu never spend on it
       return { ok: true, tiles: [[tx, ty]], targets: [t.id] };
     }
     if (id === "judgmentOfGods") {
       if (d > LAW.judgment.range) return fail(`The court sits within ${LAW.judgment.range} tiles.`);
       const tiles = radiusTiles(s, tx, ty, LAW.judgment.radius, H);
-      const g = live(s).filter((u) => u.side !== a.side && tiles.some(([x, y]) => x === u.x && y === u.y) && guilty(s, u, a.id));
+      const g = live(s).filter((u) => u.side !== a.side && tiles.some(([x, y]) => x === u.x && y === u.y) && guilty(s, u, a.id) && binds(a, u));   // Divine DV1: a god is guilty only under a god's law
       if (!g.length) return fail("Judgment needs at least one guilty unit (an Outlaw or a Statute-breacher of yours) in the court.");
       return { ok: true, tiles, targets: g.map((u) => u.id) };
     }
@@ -202,7 +209,8 @@
     }
     return "line";
   }
-  function setOutlaw(s, H, by, t, turns, warrant) {
+  function setOutlaw(s, H, by, t, turns, warrant) {   // returns false when the mark is refused (Divine DV1)
+    if (!binds(by, t)) { say(s, H, by, DIVINE_REFUSAL); return false; }
     if (warrant) for (const u of Object.values(s.actors)) if (u.status?.outlaw?.by === by.id && u.status.outlaw.warrant) delete u.status.outlaw;   // one warrant at a time
     st(t).outlaw = { by: by.id, until: t.ownerTurns + turns, warrant: !!warrant };
     if (warrant && t.id === "player" && !s.preview) {
@@ -211,6 +219,7 @@
       t.status.outlaw.courtKey = courtKey;
       warrants.push({ target: t.id, by: by.id, round: s.round, courtKey });
     }
+    return true;
   }
 
   function resolve(s, a, inst, H) {
@@ -248,7 +257,7 @@
     }
     if (id === "warrant") {
       const t = H.actor(s, inst.targets?.[0]); if (!t) return true;
-      setOutlaw(s, H, a, t, LAW.warrant.turns, true);
+      if (!setOutlaw(s, H, a, t, LAW.warrant.turns, true)) return true;
       say(s, H, a, `${a.name} issues a warrant: ${t.name} is an Outlaw for ${LAW.warrant.turns} turns (+${LAW.warrant.apAdd} AP on every technique; the Statute follows them everywhere).`, ["Outlast the mark; it doesn't refresh."]);
       return true;
     }
@@ -325,7 +334,7 @@
       say(s, H, s.actors[v.owner], `${a.name} walks into the Binding Vestment under her law: pinned until their next turn ends.`);
     }
     for (const g of gates(s)) {
-      if (g.side === a.side) continue;
+      if (g.side === a.side || !binds(s.actors[g.owner], a)) continue;   // Divine DV1: a mortal's gate does not bar a god
       const tag = `${a.id}:${a.ownerTurns}`; if (g.crossed?.[tag]) continue;
       if (!traversed.slice(1).some(([x, y]) => inZone(g, x, y))) continue;
       (g.crossed ||= {})[tag] = true;
@@ -507,7 +516,7 @@
       return n ? 3 + 2 * n : 0;
     }
     if (id === "warrant") {
-      const u = t && H.actorAt(s, t[0], t[1]); if (!u || outlawBy(s, u, a.id)) return 0;
+      const u = t && H.actorAt(s, t[0], t[1]); if (!u || outlawBy(s, u, a.id) || !binds(a, u)) return 0;
       if (foes.some((f) => f.status?.outlaw?.by === a.id && f.status.outlaw.warrant && outlawBy(s, f, a.id))) return 0;
       return 4 + (statutes(s).some((e) => e.owner === a.id) ? 2 : 0) + (u.lf <= u.maxLF * 0.5 ? 1 : 0);
     }
@@ -528,5 +537,5 @@
     return null;
   }
 
-  return { named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw };
+  return { isDivine, binds, MORTAL_LAW_BINDS, named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw };
 });

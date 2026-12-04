@@ -141,7 +141,7 @@
       return { actor: currentId(s), kind: "turn" };
     }
     function moveOptions(s, id) {
-      if (s.actors[id]?.status?.buried) return [];
+      if (s.actors[id]?.status?.buried || s.actors[id]?.status?.warpRun) return [];   // buried; or committed to an Alcubierre Run (WM3)
       if (ClassRuntime && ClassRuntime.beforeMove(s, s.actors[id], classH())) return [];   // ClassRuntime: a vowed unit has no moves
       if (Vows && Vows.refuses(s, s.actors[id], "move") && s.actors[id]?.side !== "player") return [];   // Vows: AI Rooted stays dark; player tiles light so confirmVow can fire
       if (H.States?.refusesKind(s, s.actors[id], "move")) return [];   // States: a gate holds movement
@@ -394,6 +394,7 @@
         }
       }
     }
-    return { froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, bodyStyle, animatedBodyRules, toonFloor, summonPhiAdd, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
+    const RivalAims = typeof module === "object" && module.exports ? require("../modes/rival-aims.js") : globalThis.ConceptCombatRivalAims;
+    return { RivalAims, froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, bodyStyle, animatedBodyRules, toonFloor, summonPhiAdd, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
   })();
 });

@@ -26,6 +26,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory(require("./summons-data.js"));
   else root.ConceptCombatTandemTrial = factory(root.ConceptCombatSummonData);
 })(typeof self !== "undefined" ? self : this, function (SD) {
+  const Cardbook = () => (typeof module === "object" && module.exports ? require("../account/cardbook.js") : (typeof self !== "undefined" ? self.ConceptCombatCardbook : null)) || null;
   const trialOf = (id) => (SD.summons[id] && SD.summons[id].tandem && SD.summons[id].tandem.trial) || null;
   const ids = () => Object.keys(SD.summons).filter((id) => trialOf(id));
   const NONE = { status: "none", owed: 0, since: 0, free: false, pending: false };
@@ -193,6 +194,8 @@
     for (const c of ((s && s.tandemCodes) || []).filter((x) => x.type === "answered" && !x.lent && trialOf(x.id))) {   // Tandem T5b: an Answer is saved at once; leaving the battle cannot bring the tandem back
       if (recordOf(next, c.id).status === "answered") continue;
       next = { ...withRecord(next, c.id, { status: "answered" }), unlocked: ((next && next.unlocked) || []).filter((id) => id !== c.id) }; changed = true;
+      const card = SD.summons[c.id].tandem.card, Book = Cardbook();   // Tandem T5c: the same update leaves the tandem's tarot card (once per tandem ever, by the skip above; never lent)
+      if (card && Book) next = Book.grant(next, card, 1);
     }
     for (const c of ((s && s.tandemCodes) || []).filter((x) => x.type === "firstCall")) {
       const r = recordOf(next, c.id);

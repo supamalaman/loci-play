@@ -283,7 +283,7 @@
     "commune-banyan": 3, "commune-bristlecone": 3, "commune-kukui": 3,
     "commune-bamboo": 2.2, "commune-birdOfParadise": 2.2,
     treant: 2.2,   // the shared treant fallback (a communed plant with no art of its own, e.g. Kiawe, and a risen treeant): bigger, between the shrub 1.8 and the tree 3 forms (Mala, 2026-11-03: "make it bigger")
-    "commune-hibiscus": 1.8, "commune-plumbago": 1.8, "commune-mockOrange": 1.8, "commune-indianHawthorn": 1.8, "commune-naupaka": 1.8, "commune-ti": 1.8, "commune-ohelo": 1.8, "commune-ukiuki": 1.8, "commune-pitcherPlant": 1.8, "commune-cactusGuard": 1.8,
+    "commune-hibiscus": 1.8, "commune-plumbago": 1.8, "commune-mockOrange": 1.8, "commune-indianHawthorn": 1.8, "commune-naupaka": 1.8, "commune-ti": 1.8, "commune-ohelo": 1.8, "commune-ukiuki": 1.8, "commune-pitcherPlant": 1.8, "commune-cactusGuard": 1.8, "commune-cactusWar": 1.8,
     "commune-monstera": 1.4, "commune-cobraLily": 1.4, "commune-venusFlytrap": 1.4,
     "commune-akulikuli": 1.1, "commune-sundew": 1.1, "commune-nativeFern": 1.1,
     "aziza-tenant": 1,
@@ -1250,6 +1250,14 @@
       const tip = `${it.name}. ${it.text}${prep ? ` · ${prep === "raw" ? "raw" : prep === "dish" ? "a dish" : "ready to eat"}, ${Cook.rules.eatAp[prep]} AP to eat` : ""}${tags.length ? ` · ${tags.join(", ")}` : ""}${kind === "item" ? ` · Sells for ${Math.round(Loot.data.rarities[it.rarity].price * Loot.data.rules.salvageShare)} Seeds` : ""}`;
       return `<div class="cc-kit-tile${prep ? ` is-${prep}` : ""}" draggable="true" data-kit-kind="${kind}" data-kit-id="${esc(id)}" data-kit-from="${esc(from)}" title="${esc(tip)}" tabindex="0">${itemIcon(id, it.name)}${extra}</div>`;
     }
+    // Pack and care Q3: Cherish All and Tend All side by side in the kit board, priced by the same planner a press applies.
+    function careBar() {
+      if (!Loot.cherishAll || !Loot.tendAllQuote) return "";
+      const n = U.account.gear.owned.filter((id) => Loot.canCherish(U.account, id)).length, q = Loot.tendAllQuote(U.account);
+      const kits = Object.entries(U.account.stash).filter(([k]) => Loot.data.consumables[k]?.effect?.repair).reduce((t, [, c]) => t + (c || 0), 0);
+      return `<h3>Item care</h3><div class="cc-kit-care"><button type="button" id="ccCherishAll" ${n ? "" : "disabled"}>Cherish All · ${n}</button><button type="button" id="ccTendAll" data-quote-seeds="${q.seeds}" data-quote-kits="${q.kits}" ${q.actions ? "" : "disabled"}>Tend All · ${q.actions}</button>
+        <p class="cc-muted">${q.actions ? `Tend All: ${q.kits} kit${q.kits === 1 ? "" : "s"}, ${q.seeds} Seeds, ${q.cherishes} cherish${q.cherishes === 1 ? "" : "es"} (kits first, then the smith, then a cherish).` : "Nothing needs tending."} You hold ${kits} kit${kits === 1 ? "" : "s"} and ${U.account.seeds} Seeds.</p></div>`;
+    }
     function kitBoard() {
       U.potSelection = U.potSelection.filter((id, i, all) => all.slice(0, i + 1).filter((x) => x === id).length + U.packSelection.filter((x) => x === id).length <= (U.account.stash[id] || 0));
       const slots = Loot.battleSlots(U.account), stash = Object.entries(U.account.stash).filter(([id, n]) => n > 0 && Loot.data.consumables[id]);
@@ -1264,7 +1272,7 @@
       return `<section class="cc-kit"><div class="cc-kit-col"><h3>Stash · ${stashTotal}/${Loot.stashLimit(U.account)}</h3><div class="cc-kit-grid" data-kit-zone="stash">${stash.map(([id]) => { const n = kitFree(id); return kitTile("item", id, "stash", `<b class="cc-kit-n">${n}</b>`).replace('class="cc-kit-tile', `class="cc-kit-tile${n ? "" : " is-spent"}`); }).join("") || `<p class="cc-muted">Empty. Battles and the field shop fill it.</p>`}</div>
         <h3>Stored gear</h3><div class="cc-kit-grid" data-kit-zone="gearbag">${bag}</div></div>
         <div class="cc-kit-col"><h3>Battle pack · ${U.packSelection.length}/${slots}</h3><div class="cc-kit-slots" data-kit-zone="pack">${pack}</div>
-        <h3>Worn gear</h3><div class="cc-kit-slots cc-kit-gear" data-kit-zone="gear">${gear}</div>
+        <h3>Worn gear</h3><div class="cc-kit-slots cc-kit-gear" data-kit-zone="gear">${gear}</div>${careBar()}
         <h3>Camp kitchen</h3><div class="cc-kit-slots" data-kit-zone="pot">${pot}</div>
         <div class="cc-kit-cook">${can.length ? can.map((rid) => `<button type="button" data-kit-cook="${rid}">Cook ${esc(Cook.recipes[rid].name)}</button>`).join("") : mash?.ok ? `<button type="button" data-kit-cook="mush">Mash into mush</button>` : `<span class="cc-muted">${U.potSelection.length ? esc(mash?.reason || "No recipe uses these together.") : "Drag ingredients into the pot."}</span>`}${U.potSelection.length ? `<button type="button" data-kit-empty-pot>Empty pot</button>` : ""}</div>
         <details class="cc-kit-book"><summary>Recipes</summary><ul>${book}</ul><p class="cc-muted">Anything cooks here between battles. In battle anyone can make a field recipe; cooks (Hedge Witch, Shaman, Hot Pot Berserker, herbal and traditional medicine) make them all. Eating costs AP by preparation: raw ${Cook?.rules.eatAp.raw}, ready ${Cook?.rules.eatAp.ready}, a dish ${Cook?.rules.eatAp.dish}.</p></details></div>
@@ -1343,7 +1351,7 @@
       const repairBtns = bits.hideMarket || now >= max ? "" : repairs.map(([kit, n]) => `<button type="button" data-repair="${id}" data-kit="${kit}">Repair · ${esc(Loot.data.consumables[kit].name)} (${n})</button>`).join("");
       // Item care (Jinki care JC1/JC2): one Tend picks the cheapest way; Cherish is the love path (+1, once between battles).
       const care = Loot.careOf ? Loot.careOf(U.account, id) : null, cherished = (U.account.gear.cherished || []).includes(id);
-      const careBtns = bits.hideMarket || !Loot.tend ? "" : `${now < max ? `<button type="button" data-tend="${id}">Tend</button>` : ""}${now > 0 && now < max && !cherished ? `<button type="button" data-cherish="${id}">Cherish</button>` : ""}`;
+      const careBtns = bits.hideMarket || !Loot.tend ? "" : `${now < max ? `<button type="button" data-tend="${id}">Tend</button>` : ""}${(Loot.canCherish ? Loot.canCherish(U.account, id) : now > 0 && now < max && !cherished) ? `<button type="button" data-cherish="${id}">Cherish</button>` : ""}`;
       const soul = Loot.soulStrip ? Loot.soulStrip(U.account).chips.find((c) => c.id === id) : null;   // Active Jinki J2: the card names its soul's state and offers the choice
       const soulBtn = bits.hideMarket || !soul ? "" : (soul.state === "Speaking" ? `<button type="button" disabled>Speaking</button>` : `<button type="button" data-speak="${id}">Let this soul speak</button>`);
       const soulWord = soul ? ` · soul ${soul.state.toLowerCase()}` : "";
@@ -2488,7 +2496,7 @@
         ${sagaCard()}
         ${BOSS && A.orbsOf(U.account).length ? `<section class="cc-gaia-regard"><h3>Orbs · ${A.orbsOf(U.account).length}</h3><p>${[...new Set(A.orbsOf(U.account))].map(id => `${id === "brainChip" ? `<img src="combat/sprites/items/brainChip.png" alt="" style="height:28px;vertical-align:middle;image-rendering:pixelated"> ` : ""}${esc(BOSS.data.orbs[id]?.name || id)}${A.orbsOf(U.account).filter(x => x === id).length > 1 ? ` ×${A.orbsOf(U.account).filter(x => x === id).length}` : ""}`).join(" · ")}</p><p class="cc-muted">Carried into every real battle. Break one from Gear: ${BOSS.data.formBalance.activationAp} AP, a form for ${BOSS.data.formBalance.duration} of your turns and a full ultimate bar. The Brain Chip answers the Warden.</p></section>` : ""}
         ${BR ? `<section class="cc-gaia-regard"><h3>Boss rush${BR.bestBadge(U.account) ? ` · ${esc(BR.bestBadge(U.account))}` : ""}</h3>${BR.recordOf(U.account).runs.length ? BR.recordOf(U.account).runs.slice().reverse().map(r => `<details><summary>${r.cleared ? `<b>${esc(r.badge)}</b>` : `Lost at ${r.fell.length + 1} of ${r.n}: ${esc(r.names[r.ids.indexOf(r.stoppedBy)] || r.stoppedBy || "?")}`}${r.ally ? ` · with ${esc(r.ally.name)}` : " · alone"} · ${esc(new Date(r.at).toLocaleDateString())}</summary><p>${r.names.map((n, i) => `${i < r.fell.length ? "✓" : r.ids[i] === r.stoppedBy ? "✗" : "·"} ${esc(n)}`).join(" · ")}</p></details>`).join("") : `<p class="cc-muted">No runs yet. Pick Boss Rush in Scenarios: every Omega threat in a row. Each boss you beat there leaves its orb here.</p>`}</section>` : ""}
-        <section class="cc-gaia-regard"><h3>Tourist postcards · ${(U.account.postcards||[]).length}</h3>${(U.account.postcards||[]).map(p=>`<details><summary>${esc(p.location)} · ${esc(p.quality)} · ${p.photoCount} photos</summary><p>${esc(p.message)}</p><p>${p.photos.map(q=>esc(q.name)).join(" · ")}</p></details>`).join("")}</section>${kitBoard()}${CardsUI ? CardsUI.group(deckCtx()) : ""}<div class="cc-account-grid"><section data-counter="gear"><h3>Gear: sell, repair and tend</h3><p class="cc-muted"><button type="button" id="ccTendAll">Tend all</button> Kits first, then the smith (Seeds), then a cherish. Every tend is remembered on the item.</p>${soulsStrip()}${gearBoard()}</section>
+        <section class="cc-gaia-regard"><h3>Tourist postcards · ${(U.account.postcards||[]).length}</h3>${(U.account.postcards||[]).map(p=>`<details><summary>${esc(p.location)} · ${esc(p.quality)} · ${p.photoCount} photos</summary><p>${esc(p.message)}</p><p>${p.photos.map(q=>esc(q.name)).join(" · ")}</p></details>`).join("")}</section>${kitBoard()}${CardsUI ? CardsUI.group(deckCtx()) : ""}<div class="cc-account-grid"><section data-counter="gear"><h3>Gear: sell, repair and tend</h3><p class="cc-muted">Tend or cherish one piece here; Tend All and Cherish All are under Item care. Every tend is remembered on the item.</p>${soulsStrip()}${gearBoard()}</section>
         <section data-counter="shop"><h3>Field shop</h3>${stock.map(o=>`<article class="cc-account-row"><div class="cc-item-with-icon">${itemIcon(o.id,o.name)}<div><b>${esc(o.kind === "vessel" && SL ? SL.VESSEL_NAME[o.id] : o.name)}</b> <small>${esc(o.rarity)} · ${o.price} Seeds${o.drift && Math.abs(o.drift - 1) > 0.005 ? ` (${Math.round(o.drift * 100)}%)` : ""}</small><p>${esc(o.kind === "vessel" ? "An empty vessel. Packs into battle for sealing." : o.kind === "part" ? "Kiln stock: fires into vessels." : Loot.data[o.kind === "equipment" ? "equipment" : "consumables"][o.id].text)}</p></div></div><button type="button" data-buy="${o.kind}:${o.id}" ${U.account.seeds < o.price ? "disabled" : ""}>Buy</button></article>`).join("")}</section></div>
         <p class="cc-muted">Equipped gear loses 1 durability after each battle. Repair kits restore half; field workshops restore it fully. Worn gear is inactive.</p></div>`;
       if ($("ccSoundToggle")) $("ccSoundToggle").onclick = () => { Tracks.setEnabled(!Tracks.enabled()); showAccount(); };
@@ -2525,7 +2533,9 @@
         const st = Loot.soulStrip(U.account), pick = st.chips.find((c) => c.state === "Speaking") || st.chips[0];   // Choose starts from whoever speaks now
         if (pick) spoke(Loot.setSpeaking(U.account, pick.id));
       });
-      ov.querySelector("#ccTendAll")?.addEventListener("click", () => cared(Loot.tendAll(U.account)));
+      ov.querySelector("#ccTendAll")?.addEventListener("click", (e) => { const b = e.currentTarget, r = Loot.tendAllAt(U.account, { seeds: +b.dataset.quoteSeeds, kits: +b.dataset.quoteKits });
+        if (r.stale) { showAccount(); return flashTip(r.reason); } cared(r); });   // Q3: a stale quote never spends more than the button showed
+      ov.querySelector("#ccCherishAll")?.addEventListener("click", () => cared(Loot.cherishAll(U.account)));
       ov.querySelectorAll("[data-service]").forEach(b => b.onclick = () => cared(Loot.repairService(U.account, b.dataset.service)));   // JK-03: the smith's mend celebrates like a tend
       ov.querySelectorAll("[data-mixbuy]").forEach(b => b.onclick = () => { const [id, mix] = b.dataset.mixbuy.split(":"); const r = Loot.buyMix(U.account, id, mix); if (r.ok) { U.account = r.account; saveAccount(); U.keeperCounter = null; showAccount(); } else flashTip(r.reason); });   // the Tallyman's frame owns a mix buy: a stale counter must not take its Seeds (`big`, R-20261103-04)
       ov.querySelectorAll("[data-mixplay]").forEach(b => b.onclick = () => { const [, mix] = b.dataset.mixplay.split(":"); Tracks.cue("claim-chime", { mix }); });

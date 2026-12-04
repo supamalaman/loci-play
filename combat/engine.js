@@ -881,8 +881,8 @@
       return C.composition.find((e) => e.source === a.primary && e.target === a.secondary && e.status === "known") || null;
     }
     function lensOf(a, concept) {
-      const L = C.concepts[concept].lens; const id = a.lens[concept] || L.default;
-      return { id, ...L.profiles[id] };
+      const L = C.concepts[concept]?.lens; const id = a.lens[concept] || L?.default;
+      return { id, ...L?.profiles[id] };
     }
     // Ability → lens-adjusted, composition-adjusted manifestation (snapshotted at commit, spec §5/§7).
     function manifest(s, a, abilityId, options = {}) {
@@ -918,7 +918,7 @@
         m.range += a.passives.lineRangeAdd;
         m.notes.push(`Line reach +${a.passives.lineRangeAdd}.`);
       }
-      if (lens.id !== C.concepts[concept].lens.default) m.notes.push(`${lens.name} lens: ${lens.trade}`); if (a.passives?.potencyAdd && m.potency > 0) { m.potency += a.passives.potencyAdd; m.notes.push(`Soul-fuel +${a.passives.potencyAdd}.`); }   // anime batch: Red Sliver (flat, after lenses)
+      if (lens.id !== C.concepts[concept]?.lens.default) m.notes.push(`${lens.name} lens: ${lens.trade}`); if (a.passives?.potencyAdd && m.potency > 0) { m.potency += a.passives.potencyAdd; m.notes.push(`Soul-fuel +${a.passives.potencyAdd}.`); }   // anime batch: Red Sliver (flat, after lenses)
       if (a.boss && a.conditions?.enraged && m.potency > 0) {
         const mul=bossRules?.data?.conditions?.enraged?.mods?.potencyMul || 1;
         if(mul!==1){m.potency*=mul;m.notes.push(`${a.name} is Enraged: technique potency ×${mul}.`);}

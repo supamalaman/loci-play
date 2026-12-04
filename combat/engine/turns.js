@@ -138,6 +138,7 @@
     }
     function beginRound(s) {
       s.round += 1;
+      if (s.round === 1) H.RivalAims?.battleStart?.(s, H);
       H.mysteryTick?.(s);   // Mystery (Muse W2.5): set plans age; stale ones fade unrevealed
       if (s.round === 1) H.animeOrbit?.(s);   // the anime orbit (engine/anime-orbit.js): each Anime Protagonist brings one anime kit
       if (s.round === 1 && s.actors.player && !s.spawnBase) s.spawnBase = H.clone(s.actors.player);   // what spawned bodies are built from (queries.js freshBody): the player before any battle state
@@ -172,6 +173,7 @@
         }
         a.notArrived = false; a.defeated = false;
         log(s, { kind: "arrival", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} enters the battlefield at the start of round ${s.round}.` });
+        H.RivalAims?.onArrival?.(s, a, H);
       }
       H.houseRound(s);   // the house: dividend to its side's units beside it; rubble stays down (engine/houses.js)
       H.landRound(s);   // the land's wounds: Gaia may emerge (engine/land.js)
@@ -755,6 +757,7 @@
           if (progress) s.vignette.objectiveProgress++;
           log(s, { kind: "objective", actor: boss?.id, text: progress ? `${objective.label}: ${s.vignette.objectiveProgress}/${objective.turns} rounds.` : `${objective.label} is interrupted; its pressure does not advance.` });
         }
+        H.RivalAims?.roundEnd?.(s, H);
         runWildEnvironment(s);
         resolveDreamRound(s);
         resolveRandomDreamRift(s);

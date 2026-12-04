@@ -28,7 +28,7 @@
     4: { name: "Game-altering", price: 1400 }, // rewrites fights: dozens of wins
   };
   // Biology traits she can graft. Left out: weaknesses (nobody buys those), what you are rather than what you have (robot,
-  // immortal, touchedByMagic, dreamTouched, visage, distributedIntelligence), and form-only traits.
+  // immortal, divine, touchedByMagic, dreamTouched, visage, distributedIntelligence), and form-only traits.
   // animatedBody is left out the same way (a whole cartoon body, not a part; reference Game-altering 1400, R-20261122-44).
   // instantRegeneration is not sold (Mala, 2026-11-22: "cant be bought"; reference Game-altering 1400, claude-instant-regeneration-spec).
   const catalog = {
@@ -51,7 +51,7 @@
     // gills is not sold. Reference Strong 520 (insight-data.js). Born on the Teal Eel and the Remora Adventurer. Grafting it onto other bodies waits on Mala.
   };
   const WEAKNESSES = new Set(["weakToNigredo", "weakToAlbedo", "weakToCitrinitas", "weakToRubedo", "sinksLikeAStone", "dreamFragile", "supernaturalWeakness", "frail", "oneBlindSpot"]);
-  const UNREMOVABLE = new Set(["robot", "immortal", "distributedIntelligence", "visage"]);   // what you are, not a part she can take out
+  const UNREMOVABLE = new Set(["robot", "immortal", "divine", "distributedIntelligence", "visage"]);   // what you are, not a part she can take out
   const rules = { slots: 3, offers: 3, weaknessRemoval: 450, removalMul: 2, minRemoval: 180, woozy: { turns: 2, apLoss: 25, damageMul: 0.9 } };
 
   const isBiology = (id) => ID.traitCategories.biology.includes(id);

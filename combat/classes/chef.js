@@ -20,7 +20,7 @@
   const Mise = () => (typeof module === "object" && module.exports ? reqMise() : G().ConceptCombatMise) || null;
   const Parley = () => (typeof module === "object" && module.exports ? reqParley() : G().ConceptCombatParley) || null;
   const Communion = () => (typeof module === "object" && module.exports ? reqCommunion() : G().ConceptCombatCommunion) || null;
-  const IDS = new Set(["welcome", "guestRight"]);
+  const IDS = new Set(["welcome", "guestRight", "chefsTable"]);
   // Section 12's provisional picks, flagged for the sim (section 13). Guest Right numbers are section 5c / 13.
   const RULES = {
     ai: { hurtBelow: 0.7, lowPhiBelow: 0.5, spareAfter: 3, rejectApLeft: 50, rejectDamageShare: 0.25,
@@ -84,6 +84,12 @@
 
   function target(s, a, m, tx, ty, H) {
     const id = m.id || m.ability; if (!IDS.has(id)) return null;
+    if (id === "chefsTable") {
+      const Bm = Banquet(); if (!Bm) return { ok: false, error: "The table cannot be set." };
+      if (tx == null || !H.inside(s, tx, ty) || tx !== a.x || ty !== a.y) return { ok: false, error: "The table is set where the Chef stands." };
+      const why = Bm.tableRefusal(s, a, H);
+      return why ? { ok: false, error: why } : { ok: true, tiles: [[tx, ty]], targets: [a.id] };
+    }
     if (id === "guestRight") {
       if (tx == null || !H.inside(s, tx, ty)) return { ok: false, error: "Choose an ally within 3, or a guest at your table." };
       const t = H.actorAt(s, tx, ty);
@@ -97,8 +103,31 @@
     return why ? { ok: false, error: why } : { ok: true, tiles: [[tx, ty]], targets: [guest.id] };
   }
 
+  // Chef's Table seating service (W7): every seated unit may have Guest Right once more,
+  // and every seated ally keeps Guest Right now.
+  function seatTable(s, a, seatedIds, H) {
+    const R = RULES.guestRight, bk = book(s, a.id);
+    bk.guestRightCap ||= {};
+    for (const id of seatedIds) bk.guestRightCap[id] = (bk.guestRightCap[id] ?? R.perUnit) + 1;
+    for (const id of seatedIds) {
+      const u = s.actors[id];
+      if (u && id !== a.id && u.side === a.side && live(u)) grantGuestRight(s, a, u, H);
+    }
+  }
+
   function resolve(s, a, inst, H) {
     if (!IDS.has(inst.ability)) return false;
+    if (inst.ability === "chefsTable") {
+      const Bm = Banquet(); if (!Bm) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: "Chef's Table fizzles: the table cannot be set." }); return true; }
+      const why = Bm.tableRefusal(s, a, H);
+      if (why) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `Chef's Table fizzles: ${why}` }); return true; }
+      const t = Bm.openTable(s, a, H);
+      if (!t.ok) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `Chef's Table fizzles: ${t.reason}` }); return true; }
+      seatTable(s, a, t.seated, H);
+      s.film.lean = {};
+      for (const gid of t.guests) s.film.lean[gid] = Bm.guestLean(s.actors[gid], a, tables(H)).choice;
+      return true;
+    }
     if (inst.ability === "guestRight") {
       const [tx, ty] = inst.tiles?.[0] || [];
       const t = tx == null ? null : H.actorAt(s, tx, ty);
@@ -117,6 +146,60 @@
     if (!r.ok) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `Welcome fizzles: ${r.reason}` }); return true; }
     s.film.lean = { [guest.id]: lean };
     return true;
+  }
+
+  // Chef's Table value (W7, section 6 + R-20261202-18 contact rows): the room for everyone.
+  // Gate: a crowd worth seating (2+ eligible foes; or 1 foe + a hurt ally; or 2+ hurt allies),
+  // a full ultimate bar, 16 ΦF spare and 50 AP to spend.
+  // Value: per eligible foe, the predicted meal (feed + winning over) or the predicted reject
+  // brawl (the same strike estimate as Welcome's reject branch); per hurt ally the Guest Right
+  // value they keep from the table. A legal totem wake covering the whole table yields it
+  // (the same legality walk as Guest Right). Builder's picks (R2): the brawl estimate, the
+  // weakest-ally bar (no one-shot on a fresh weakest ally), the crowd gate.
+  function tableValue(s, a, H) {
+    const B = Banquet(); if (!B) return 0;
+    const R = RULES.guestRight, T = RULES.ai;
+    const dist = H.dist || ((st, x1, y1, x2, y2) => Math.abs(x1 - x2) + Math.abs(y1 - y2));
+    const in3 = (u) => !H.dist || H.dist(s, a.x, a.y, u.x, u.y) <= 3;
+    const foes = Object.values(s.actors).filter((u) => u.id !== a.id && live(u) && u.side !== a.side)
+      .filter((u) => in3(u) && !B.welcomeRefusal(s, a, u, H, true));
+    const hurt = Object.values(s.actors).filter((u) => u.id !== a.id && live(u) && u.side === a.side)
+      .filter((u) => in3(u) && u.lf < u.maxLF * R.hurtBelow);
+    if (!((foes.length >= 2) || (foes.length >= 1 && hurt.length >= 1) || hurt.length >= 2)) return 0;
+    if ((a.ultimateCharge ?? 0) < (s.rules.ultimateChargeMax || 100)) return 0;
+    if ((a.pf || 0) - 16 < T.spareAfter) return 0;
+    if ((a.tempo || 0) < 50) return 0;
+    const C = tables(H);
+    const strikeAp = s.rules?.actionCosts?.strike || 25;
+    const potency = (s.rules?.strike?.potency || 0) + (Mise()?.strikeBonus ? Mise().strikeBonus(s, a) : 0);
+    const raw = Math.floor(((a.tempo || 0) - 50) / strikeAp) * potency;
+    const alliesIn = Object.values(s.actors).filter((u) => u.id !== a.id && live(u) && u.side === a.side && in3(u));
+    const weakest = alliesIn.length ? Math.min(...alliesIn.map((u) => u.maxLF)) : null;
+    let v = hurt.length * R.hurtValue;
+    for (const foe of foes) {
+      const lean = B.guestLean(foe, a, C);
+      if (lean.choice === "accept") {
+        const winsOver = !!Parley()?.reasonable?.(s, foe) && lean.surrenders === 1;
+        v += T.feedValue + (winsOver ? T.winOverValue : 0);
+      } else {
+        if (raw < foe.lf * T.rejectDamageShare) return 0;   // the reject rule must pay for every rejecter
+        const foeTurn = Math.max(foe.tempo || 0, s.rules.actionPointsPerTurn || 100);
+        const foeRaw = Math.floor(foeTurn / strikeAp) * (s.rules?.strike?.potency || 0);
+        if (weakest != null && foeRaw >= weakest) return 0;   // never face his weakest allies (a fresh turn's strikes must not one-shot the weakest seated ally)
+        v += raw;
+      }
+    }
+    const CM = Communion();
+    if (CM?.wakeValue && CM.totemOf && CM.canCommuneIngredient && CM.canWakeIngredients?.(a)) {
+      const h = { dist, isCook: (u) => u.character === "chef" || u.classId === "chef", reach: () => s.rules.moveBudget ?? 4 };
+      const items = (a.inventory || []).map((item) => ({ item, distance: 0 }));
+      for (const pk of s.arena?.pickups || []) items.push({ item: pk.item, distance: dist(s, a.x, a.y, pk.x, pk.y) });
+      for (const { item, distance } of items) {
+        const legal = CM.canCommuneIngredient({ unit: a, item, ap: a.tempo || 0, pf: a.pf || 0, usedThisTurn: a.totemWokeTurn === a.ownerTurns, dist: distance });
+        if (legal.ok && CM.wakeValue(s, a, item, h) >= v) return 0;   // a usable wake covers the whole table
+      }
+    }
+    return v;
   }
 
   function aiValue(s, a, cand, H) {
@@ -144,6 +227,7 @@
       }
       return v;
     }
+    if (cand.ability === "chefsTable") return tableValue(s, a, H);
     const B = Banquet(); if (!B || !cand.target) return 0;
     const guest = H.actorAt(s, cand.target[0], cand.target[1]);
     if (B.welcomeRefusal(s, a, guest, H)) return 0;
@@ -163,5 +247,5 @@
     return raw >= guest.lf * R.rejectDamageShare ? raw : 0;   // he never seats a foe he cannot beat
   }
 
-  return { RULES, IDS, target, resolve, aiValue, guestRightRefusal, grantGuestRight, resistHit, turnEnd, turnStart };
+  return { RULES, IDS, target, resolve, aiValue, guestRightRefusal, grantGuestRight, resistHit, turnEnd, turnStart, seatTable, tableValue };
 });
