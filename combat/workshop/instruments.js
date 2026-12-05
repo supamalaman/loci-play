@@ -59,8 +59,9 @@
   const focusForId = (a, itemId) => (a?.passives?.instrumentFocus || []).find((f) => f.id === itemId) || null;
   // Lazy expiry, read against ownerTurns: a Tune charge lives its own turn and the next one
   // (gone at the start of the second subsequent own turn); Guqin memory lives to the end of the
-  // caster's next own turn. Defeat is the only mid-battle source loss (gear cannot break, move,
-  // or change hands mid-battle; it settles after): the defeated hold nothing.
+  // caster's next own turn. Two mid-battle source losses (gear cannot break, move, or change hands
+  // mid-battle; it settles after): defeat (the defeated hold nothing), and a broken song (Heirlooms II
+  // HW1, R-20261202-59): a blow that fails the "song" concentration roll clears the charge and memory.
   function clearSource(s, key) {
     const r = rec(s, key);
     r.tuned = false; r.memory = 0; r.memoryWard = null;
@@ -70,6 +71,18 @@
     const r = rec(s, key);
     if (r.tuned && a.ownerTurns > (r.tuneTurn ?? 0) + 1) { r.tuned = false; }
     if ((r.memory || 0) > 0 && a.ownerTurns > (r.memoryDue ?? 0)) { r.memory = 0; r.memoryWard = null; }
+  }
+  // HW1 The music stops (claude-resonant-heirlooms-2-spec section 2): a performer holds a song while the speaking
+  // instrument's origin has a live prepared charge (Tune) or banked Guqin memory. Pure: reads the lazy expiry
+  // without sweeping (the same clocks as sweep). Returns the origin key that would break, else null. A basic
+  // performance and an Inspiration-paid refined one prepare nothing, so they hold nothing.
+  function holding(s, a) {
+    if (!a || a.defeated) return null;
+    const by = s?.instruments?.byOrigin || {}, id = originIdOf(s, a), f = focusOf(a);   // memory is banked only by a speaking Guqin (focusForId), so the speaking focus's key covers it (HW4 generalizes the key)
+    const owner = s?.actors?.[id] || a, turns = owner.ownerTurns ?? a.ownerTurns ?? 0;
+    const live = (r) => !!r && ((r.tuned && turns <= (r.tuneTurn ?? 0) + 1) || ((r.memory || 0) > 0 && turns <= (r.memoryDue ?? 0)));
+    if (f && live(by[originKey(f.id, id)])) return originKey(f.id, id);
+    return null;
   }
   // The shared gate: hale, actually speaking focus; tier for the art; hands and sound; Tune rules.
   // Queued AP-stun alone is NOT a ban (native timing removes the AP and the action pays what remains);
@@ -186,5 +199,5 @@
     const r = rec(s, key);
     r.memory = 0;
   }
-  return { INSTRUMENTS, BASIC_ART, REFINED_ART, ART_INSTRUMENT, TRUE_PERFORMANCE, isInstrument, focusFor, artIdsFor, originKey, originIdOf, focusOf, focusForId, check, tuneFree, takeTune, consumeRefined, credit, tagWard, bank, cash, closeWard, spendCash, clearSource, sweep };
+  return { INSTRUMENTS, BASIC_ART, REFINED_ART, ART_INSTRUMENT, TRUE_PERFORMANCE, isInstrument, focusFor, artIdsFor, originKey, originIdOf, focusOf, focusForId, holding, clearSource, check, tuneFree, takeTune, consumeRefined, credit, tagWard, bank, cash, closeWard, spendCash, clearSource, sweep };
 });

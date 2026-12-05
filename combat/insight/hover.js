@@ -53,7 +53,7 @@
     if (t.pf != null) vitals.push(`ΦF ${t.pf}`);
     if (t.ultimateCharge != null && t.id !== viewer) vitals.push(`ultimate ${Math.round(t.ultimateCharge)}%`);
     const conds = [];
-    const statusRows = Status.rows(t, { showParry: t.side === me?.side || !!s.disclosures?.[t.id]?.rebound, showAmbush: t.side === me?.side, actors: s.actors, content });
+    const statusRows = Status.rows(t, { showParry: t.side === me?.side || !!s.disclosures?.[t.id]?.rebound, showAmbush: t.side === me?.side, actors: s.actors, content, state: s });
     conds.push(...statusRows.map(r => `${r.name}${r.detail ? ` · ${r.detail}` : ""}${!r.icon && r.help ? ` (${r.help})` : ""}`));
     const otherConds = [];
     for (const k of Object.keys(t.conditions || {})) otherConds.push(k === "enraged" ? "ENRAGED (tougher, new moves)" : k);

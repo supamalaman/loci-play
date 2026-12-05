@@ -152,6 +152,15 @@
       if (typeof opts.afterCreate === "function") opts.afterCreate(s, { placeCivilian: (spec) => H.Civilian.present(s, spec) });
       if (opts.scenarioBattle === "theOpenDoor") { const G = typeof module === "object" && module.exports ? require("../guests/guests.js") : globalThis.ConceptCombatGuests; G?.openDoor?.(s, H); }   // SH4 teaching: The Open Door starts with her table full (kept out of engine.js for the size cap)
     if (opts.scenarioBattle === "theDivineEmissary") s.divineAdapt = { counts: {} };   // Room of Trials RT1b (R-20261127-19): the chamber Trial starts with a clean adaptation store; the battle state carries it, so leaving or failing ends it with nothing learned
+    if (opts.scenarioBattle === "theRingOfLaw") {
+      const mag = Object.values(s.actors).find((u) => u && u.side === "enemy" && !u.defeated && u.primary === "laws_of_gods_of_men");
+      if (mag && H.Auras) {
+        mag.ultimateCharge = Math.max(mag.ultimateCharge || 0, 60);
+        H.Auras.activate(s, mag, H.auraH());
+        if (mag.status?.commandment) mag.status.commandment.named = "line";
+        if (mag.aura) mag.aura.named = "line";
+      }
+    }
     }
     // SC17 salvage (slice 4): a pickup by a player-side unit counts toward Salvage Run's n. Moved here from engine.js at merge (engine cap).
     function scenarioPickup(s, unit, got) {

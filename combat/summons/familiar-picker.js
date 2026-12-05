@@ -26,7 +26,7 @@
     const legacyLevels = new Map(account.order.map((id, index) => [id, Account.rules.unlockLevels[index]]));
     const loadout = Account.loadoutOf ? Account.loadoutOf(account) : null;   // S5: null = this save brings every familiar it has met
     const fallback = isFallback(account, loadout);
-    const ids = new Set(["raven", ...scheduled.keys(), ...owned]);
+    const ids = new Set(["raven", ...scheduled.keys(), ...(account.familiars ? Object.keys(Account.familiarGates) : []), ...owned]);   // FW1: token-only familiars (gated by id, outside benefitOrder) are offered to token accounts
     if (account.exiles?.aziza?.status === "housed") ids.add("aziza");
     return [...ids].flatMap((id) => {
       const def = data.summons[id];
@@ -41,7 +41,7 @@
       const gate = account.familiars ? Account.familiarGates[id] : legacyLevels.get(id);
       if (!met && gate == null) return [];
       const rating = def.rating ?? (entry?.starter ? 1 : 1 + Number(!!def.trueForm) + Number(!!def.maxForm));
-      const details = { id, def, rating, role: data.attitudes[def.attitude]?.label, why: entry?.why || def.identity };
+      const details = { id, def, rating, role: data.attitudes[def.attitude]?.label, why: entry?.why || Account.familiarWhy(id) || def.identity };
       if (met && loadout && Account.familiarGates[id] != null) {   // S5: a capped account's met token familiars are in or out of the loadout
         const inLoadout = loadout.includes(id);
         if (inLoadout && fallback) return [{ ...details, state: "loadout", label: "In loadout while it is empty" }];   // comes along by default: nothing to take out

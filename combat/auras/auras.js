@@ -26,6 +26,8 @@
   if (typeof module === "object" && module.exports) module.exports = factory(require("../graph/graph-data.js"));
   else root.ConceptCombatAuras = factory(root.ConceptCombatGraphData);
 })(typeof self !== "undefined" ? self : this, function (GD) {
+  const Law = () => (typeof module === "object" && module.exports ? require("../law/law.js") : (typeof self !== "undefined" ? self.ConceptCombatLaw : null)) || null;
+  const Content = () => (typeof module === "object" && module.exports ? require("../content.js") : (typeof self !== "undefined" ? self.ConceptCombatContent : null)) || null;
   const rules = { minCharge: 10, flareCost: 10, drainPerTurn: 10, apCost: 20, radius: 2, stages: 4 };
 
   // Family defaults: what extending a concept of that kind around the body does.
@@ -58,6 +60,8 @@
       text: "The worn line everyone actually walks. Allies inside get +2 movement." },
     settlement: { effect: "ward", mul: 0.85, name: "Hearth Ring",
       text: "The camp holds together. Allies inside (you included) take ×0.85 damage." },
+    laws_of_gods_of_men: { effect: "commandment", name: "Commandment",
+      text: "Names one delivery foes hold: techniques of that delivery inside the ring cost +15 AP and go on the ledger." },
   };
   // Auras remain concept-defined. A class can add a small, typed rider when
   // its role has a natural interaction with that concept's field.
@@ -112,6 +116,47 @@
   // The power the ring has NOW: a Consecrated ring is x1.5 only while its owner's oath holds (it is read at use time, so a broken oath dims it at once).
   const powerOf = (o) => (o.aura.powerWhile === "oath" && !oathHolds(o) ? 1 : (o.aura.power || 1));
   const alive = (u) => u && !u.defeated;
+  const commandmentApAdd = () => Law()?.LAW?.statute?.apAdd ?? 15;
+  const commandmentLabel = (named) => `Commandment: ${named} techniques inside my ring cost +${commandmentApAdd()} AP and go on the ledger.`;
+  function setCommandmentStatus(s, a, H, preserve = false) {
+    const named = (preserve && (a.aura.named || (!a.status?.commandment?.borne && a.status?.commandment?.named))) || pickCommandmentDelivery(s, a, H);
+    a.aura.named = named;
+    (a.status ||= {}).commandment = { named };
+    return named;
+  }
+  function unitAbilityIds(u, H) {
+    if (H?.abilitiesOf) return H.abilitiesOf(u) || [];
+    if (Array.isArray(u?.abilities) && u.abilities.length) return u.abilities;
+    const c = H?.C || Content();
+    if (!c?.concepts) return [];
+    const out = [];
+    if (u?.primary) out.push(...(c.concepts[u.primary]?.abilities || []));
+    if (u?.secondary) for (const id of c.concepts[u.secondary]?.abilities || []) if (c.abilities?.[id]?.tier !== "ultimate" && !out.includes(id)) out.push(id);
+    return out;
+  }
+  function pickCommandmentDelivery(s, a, H, r = null) {
+    const c = H?.C || Content(), L = Law();
+    const radius = r ?? (rules.radius + (a.aura?.radiusAdd ?? knobsFor(s, a).radiusAdd));
+    const foes = Object.values(s.actors || {}).filter((u) => alive(u) && !u.notArrived && u.side !== a.side);
+    const here = foes.filter((u) => (a.aura ? inside(s, a, u, H) : H.dist(s, a.x, a.y, u.x, u.y) <= radius));
+    if (L?.pickDelivery) return L.pickDelivery(s, a, here, { abilitiesOf: (u) => unitAbilityIds(u, H), C: c });
+    for (const pool of [here, foes]) {
+      const n = {};
+      for (const u of pool) for (const id of unitAbilityIds(u, H)) { const ab = c?.abilities?.[id], d = ab?.delivery; if (d && d !== "self" && ab.tier !== "ultimate") n[d] = (n[d] || 0) + 1; }
+      const best = Object.entries(n).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1))[0];
+      if (best) return best[0];
+    }
+    return "line";
+  }
+  function commandmentTaxedFoes(s, owner, H, r, named) {
+    const c = H?.C || Content(), L = Law();
+    const inRing = (u) => (owner.aura ? inside(s, owner, u, H) : H.dist(s, owner.x, owner.y, u.x, u.y) <= r);
+    return Object.values(s.actors || {}).filter((u) => {
+      if (!alive(u) || u.notArrived || u.side === owner.side || !inRing(u)) return false;
+      if (L?.binds && !L.binds(owner, u)) return false;
+      return unitAbilityIds(u, H).some((id) => { const ab = c?.abilities?.[id]; return ab && ab.tier !== "ultimate" && ab.delivery === named; });
+    }).length;
+  }
   const inside = (s, owner, unit, H) => alive(owner) && alive(unit) && (owner.aura?.imbued
     ? (!owner.aura.region || Math.abs(unit.x-owner.aura.region.x)+Math.abs(unit.y-owner.aura.region.y)<=owner.aura.region.radius)
     : H.dist(s, owner.x, owner.y, unit.x, unit.y) <= rules.radius + (owner.aura?.radiusAdd || 0));
@@ -138,14 +183,17 @@
     if (k.power !== 1) a.aura.power = k.power;
     if (k.powerWhile) a.aura.powerWhile = k.powerWhile;
     if (k.rechargeMul) a.aura.rechargeMul = k.rechargeMul;
+    if (p.effect === "commandment") setCommandmentStatus(s, a, H);
+    const effectText = p.effect === "commandment" ? commandmentLabel(a.aura.named) : p.text;
     H.log(s, { kind: "aura", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} extends ${cap(a.primary)} around their body: ${p.name}.`,
-      why: [p.text, ...(classModifier ? [`${classModifier.name}: ${classModifier.text}`] : []), `Costs ${rules.flareCost} ultimate charge now and ${k.drain} at the start of each of your turns; ${k.rechargeMul ? `technique charge keeps coming at ×${k.rechargeMul}` : "charge gain is frozen"} while it's up (${a.ultimateCharge} left), except for the stated class modifier.`, `Radius ${rules.radius + k.radiusAdd}; it moves with you.${k.powerWhile === "oath" ? ` Its effect is ×${k.power} while your oath holds.` : ""}`] });
+      why: [effectText, ...(classModifier ? [`${classModifier.name}: ${classModifier.text}`] : []), `Costs ${rules.flareCost} ultimate charge now and ${k.drain} at the start of each of your turns; ${k.rechargeMul ? `technique charge keeps coming at ×${k.rechargeMul}` : "charge gain is frozen"} while it's up (${a.ultimateCharge} left), except for the stated class modifier.`, `Radius ${rules.radius + k.radiusAdd}; it moves with you.${k.powerWhile === "oath" ? ` Its effect is ×${k.power} while your oath holds.` : ""}`] });
     clashCheck(s, H);
   }
   function dismiss(s, a, H, why = "dismissed") {
     if (!a.aura) return;
     const p = profileFor(a.aura.concept);
     a.aura = null;
+    if (a.status?.commandment && !a.status.commandment.borne) delete a.status.commandment;
     H.log(s, { kind: "aura", actor: a.id, text: `${a.name}'s ${p.name} falls (${why}).` });
   }
   const chargeFrozen = (a) => !!a?.aura && !a.aura.rechargeMul;   // a ring with a recharge rate (Consecrated) lets technique charge through, scaled by chargeMul
@@ -170,8 +218,10 @@
     else a.aura = { concept: a.primary, art: p.art, effect: p.effect, stage: 4, opened: s.round, store: 0, imbued: true,
       power: s.dreamSpace.concentration || 1, region: s.dreamSpace.region ? { ...s.dreamSpace.region } : null,
       ...(classModifier ? { classModifier: classModifier.id } : {}) };
+    if (p.effect === "commandment") setCommandmentStatus(s, a, H, true);
+    const effectText = p.effect === "commandment" ? commandmentLabel(a.aura.named) : p.text;
     H.log(s, { kind: "aura", actor: a.id, text: `${a.name}'s ${p.name} folds into the Dream Space, filling the whole dream.`,
-      why: [p.text + " Now it reaches every unit in the dream."] });
+      why: [effectText + " Now it reaches every unit in the dream."] });
     perTurn(s, a, H);
   }
   function imbue(s, a, H) {
@@ -179,10 +229,13 @@
     const keep = a.aura?.imbued ? a.aura : null;   // a folded aura keeps its store; the burn only lights it
     a.aura = { concept: a.primary, art: p.art, effect: p.effect, stage: 4, opened: s.round, store: keep?.store || 0, imbued: true, burning: true,
       power: s.dreamSpace.concentration || 1, region: s.dreamSpace.region ? { ...s.dreamSpace.region } : null,
+      ...(keep?.named ? { named: keep.named } : {}),
       ...(keep?.classModifier ? { classModifier: keep.classModifier } : {}) };
+    if (p.effect === "commandment") setCommandmentStatus(s, a, H, true);
+    const effectText = p.effect === "commandment" ? commandmentLabel(a.aura.named) : p.text;
     s.dreamSpace.imbued = true; s.dreamSpace.drain = Math.max(s.dreamSpace.drain || 0, (a.ultimateCharge || 0) + 100);   // the whole bar: it ends next turn
     H.log(s, { kind: "aura", actor: a.id, text: `${a.name} imbues the dream's edge with ${cap(a.primary)}: ${p.name} fills the whole Dream Space.`,
-      why: [p.text + " Now it reaches every unit in the dream.", "The drain takes the rest of the bar: the dream ends at the start of your next turn. It fires at once, and once more as it collapses."] });
+      why: [effectText + " Now it reaches every unit in the dream.", "The drain takes the rest of the bar: the dream ends at the start of your next turn. It fires at once, and once more as it collapses."] });
     // APEX batch16b (Mala ruling): an imbued aura instantly cancels every other aura in the dream, any side.
     // SHIELD batch16c: the cancelled aura dies shielding its owner from the imbued pulses.
     s.clashLog = s.clashLog || [];
@@ -327,7 +380,7 @@
   function aiValue(s, a, H) {
     if (a.aura || canActivate(s, a)) return null;
     const max = s.rules.ultimateChargeMax || 100;
-    if (a.ultimateCharge >= max) return null;   // a full bar buys the ultimate or the dream instead
+    if (a.ultimateCharge >= max) return null; if (profileFor(a.primary)?.effect === "commandment" && a.ultimateCharge >= max * 0.5) return null;   // a full bar buys the ultimate or the dream instead; 1.3.586 merge fix (Thimbleful IN): a Commandment waits once the bar is half full, because the ring spends charge and freezes its gain, which costs the law-giver her ultimate (the Archbishop stalled at 48 and never sang the Chitin Liturgy)
     const k = knobsFor(s, a);   // U1: price the ring with the numbers it will really have
     const p = profileFor(a.primary), near = (u) => H.dist(s, a.x, a.y, u.x, u.y) <= rules.radius + k.radiusAdd + 2;   // in the ring now or after a step
     const foes = Object.values(s.actors).filter((u) => alive(u) && u.side !== a.side && near(u)).length;
@@ -335,9 +388,17 @@
     if (!foes) return null;
     const turns = Math.floor((a.ultimateCharge - rules.flareCost) / k.drain);
     if (turns < 1) return null;
-    const perEffect = (prof, owner, nFoes, nFriends) => ({ ward: 3 * nFriends, edge: 3 * nFriends, muffle: 3 * nFoes, expose: 3 * nFoes, prospect: 4, pulse: prof.damage * nFoes,
-      release: 4 * nFriends, mend: (prof.heal || 5) * nFriends * (owner.lf < owner.maxLF * 0.8 ? 1 : 0.4), haste: 2 * nFriends, rally: nFriends > 1 ? 5 : 0 }[prof.effect] || 0);
-    const per = perEffect(p, a, foes, friends) * (k.powerWhile === "oath" && !oathHolds(a) ? 1 : k.power);
+    const perEffect = (prof, owner, nFoes, nFriends, ownerRadius) => {
+      if (prof.effect === "commandment") {
+        const named = owner.aura?.named || pickCommandmentDelivery(s, owner, H, ownerRadius);
+        const taxed = commandmentTaxedFoes(s, owner, H, ownerRadius, named);
+        return taxed > 0 ? 7 * taxed : 0;
+      }
+      return ({ ward: 3 * nFriends, edge: 3 * nFriends, muffle: 3 * nFoes, expose: 3 * nFoes, prospect: 4, pulse: prof.damage * nFoes,
+        release: 4 * nFriends, mend: (prof.heal || 5) * nFriends * (owner.lf < owner.maxLF * 0.8 ? 1 : 0.4), haste: 2 * nFriends, rally: nFriends > 1 ? 5 : 0 }[prof.effect] || 0);
+    };
+    const myR = rules.radius + k.radiusAdd;
+    const per = perEffect(p, a, foes, friends, myR) * (k.powerWhile === "oath" && !oathHolds(a) ? 1 : k.power);
     let value = per * Math.min(3, turns) - 6 - (a.ultimateCharge >= max * 0.7 ? 8 : 0);
     // CLASH batch16: price defensive deployment. Kill an enemy aura (mine >= theirs) = good;
     // walking into a larger enemy aura = suicide, don't activate.
@@ -345,7 +406,6 @@
     // delivers ZERO turns of its own aura, so booking sustained value + a flat bonus re-buys the
     // trade every turn (the aura war). Score it as pure denial: what the enemy aura is worth to
     // them, symmetrically, fading with every recent clash so the first trade pays and re-buys die.
-    const myR = rules.radius + k.radiusAdd;
     let denial = 0, mutual = false, deniedProf = null;
     const clashOwners = [];
     if (!s.classicAura) for (const u of Object.values(s.actors)) {
@@ -357,7 +417,7 @@
       const uFoes = Object.values(s.actors).filter((w) => alive(w) && w.side !== u.side && uNear(w)).length;
       const uFriends = Object.values(s.actors).filter((w) => alive(w) && w.side === u.side && uNear(w)).length;
       const uTurns = Math.floor((u.ultimateCharge ?? 0) / rules.drainPerTurn);
-      const denies = perEffect(up, u, uFoes, uFriends) * Math.min(3, uTurns);
+      const denies = perEffect(up, u, uFoes, uFriends, rU) * Math.min(3, uTurns);
       if (rU === myR) { mutual = true; clashOwners.push(u); if (denies > denial) { denial = denies; deniedProf = up; } }   // equal radii end both: pure denial, below
       else value += denies;   // mine is larger and survives: the kill is a bonus on top of my own aura
     }

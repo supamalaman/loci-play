@@ -157,7 +157,7 @@
       card_battler: { trait: "cardBattler", trigger: "deck limits at battle start; an instant or set card resolves", effect: { capAdd: 4, countAdd: 2, efficacy: 0.2, efficacyMax: 3 }, bound: "30-point ceiling; one payload per card, at most +3; no card is created", counter: "Study his deck and outlast it." },
     }, "anime-duelist", "brief"),
     // The Snail Knight (muse-snail-knight-spec K1; R-20261201-43/-44/-45/-46): a Cartoon, the Formal Rabbit's first bodyguard. Four shared live techniques;
-    // Heavy Armor and Animated Body are his traits (insight-data.js snail_knight); his slowness is the one class passive. Merge, slime (K2-K3) and the bodyguard slice come later.
+    // Heavy Armor, Animated Body, and Slime Body (K2) are his traits (insight-data.js snail_knight); his slowness is the one class passive. Merge, slime coating/cleanse (K3-K4) and the bodyguard slice come later.
     snail_knight: B(["anchor", "immovable", "stepBetween", "holdTheLine"], { primaryBasic: "anchor", primaryRefined: "immovable", secondaryBasic: "stepBetween", secondaryRefined: "holdTheLine" }, {
       plated: { trait: "heavyArmor", trigger: "each round", effect: { heavyArmor: true }, bound: "the shared Heavy Armor ward: 10 at the start, one less each round, never below 0", counter: "Outlast the plate; it thins every round." },
       cartoon: { trait: "animatedBody", trigger: "a blow lands", effect: { animatedBody: true }, bound: "the shared Animated Body rules", counter: "Orgonite, a blow from inside an open dream, or an infection tick." },

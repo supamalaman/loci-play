@@ -161,6 +161,7 @@
       for (const a of Object.values(s.actors)) if ((H.Injury?.gradeOf(a, "head") || 0) === 2 && a.reaction > 0) { a.reaction = 0; log(s, { kind: "injury", actor: a.id, text: `${a.name} is too dazed to answer anything this round (maimed head: no reactions).` }); }
       for (const a of Object.values(s.actors)) if (a.status?.grappled && a.status.grappled.untilRound < s.round) { a.status.grappled = null; log(s, { kind: "expire", actor: a.id, text: `${a.name} breaks free of the hold.` }); }
       for (const a of Object.values(s.actors)) if (a.status?.whatIf && a.status.whatIf.untilRound < s.round) { a.status.whatIf = null; log(s, { kind: "expire", actor: a.id, text: `The draft settles: ${a.name}'s kit is fixed again.` }); }
+      if (s.terrainEffects?.length) s.terrainEffects = s.terrainEffects.filter((e) => e.expiresRound == null || s.round < e.expiresRound);
       log(s, { kind: "phase", text: `Round ${s.round}. Reactions reset (${s.rules.reactionsPerRound} each).` });
       for (const a of Object.values(s.actors)) if (isMonster(a) && a.defeated) { const r = EM.startOfRound(a); if (!r.m.defeated) { Object.assign(a, r.m); for (const ev of r.events) log(s, { ...ev, kind: "monsterRule", tiles: [[a.x, a.y]] }); } }
       for (const a of Object.values(s.actors)) if (a.notArrived && a.arrivesRound <= s.round) {
@@ -366,7 +367,7 @@
       }
       if (a.status.membrane?.label === "Arcane Membrane" && a.status.membrane.expiresAt <= a.ownerTurns) a.status.membrane = null;   // the rider's membrane is one turn; live membranes keep their own rules
       const expiredTerrain=(s.terrainEffects||[]).filter(e=>e.owner===a.id&&e.expiresAt<=a.ownerTurns);
-      s.terrainEffects=(s.terrainEffects||[]).filter(e=>s.actors[e.owner]?.ownerTurns<e.expiresAt);
+      s.terrainEffects=(s.terrainEffects||[]).filter(e=>e.expiresRound!=null||s.actors[e.owner]?.ownerTurns<e.expiresAt);
       for (const e of expiredTerrain) {
         if (e.kind === "projection" && e.property === "height") for (const [x,y] of e.tiles || []) {
           const unit = actorAt(s,x,y); if (unit && e.value > heightAt(s,x,y)) applyFall(s,a,unit,e.value,heightAt(s,x,y),false,"the projection reverts");

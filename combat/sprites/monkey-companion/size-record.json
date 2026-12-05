@@ -1,0 +1,285 @@
+{
+ "size_class": "small",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "Pixel-Art Monkey Companion Sprite Sheet.png",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    280,
+    252
+   ],
+   "alpha_bounds": [
+    4,
+    60,
+    236,
+    230
+   ],
+   "foot_point_px": [
+    120.0,
+    230
+   ],
+   "sha256": "3e2432deb8f9325765a624e5be809868de040c61982b06b4f71dc53937603443"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    280,
+    241
+   ],
+   "alpha_bounds": [
+    29,
+    20,
+    223,
+    237
+   ],
+   "foot_point_px": [
+    126.0,
+    237
+   ],
+   "sha256": "d055240cb732a16380c383aabc2cb9a45b886f8b995e9c11ad19ae8a95bbaecf"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    288,
+    240
+   ],
+   "alpha_bounds": [
+    20,
+    43,
+    284,
+    236
+   ],
+   "foot_point_px": [
+    152.0,
+    236
+   ],
+   "sha256": "44ca7cfa5bb9042de5d896596855aeeba05ff08a1d2f46f9fbdf25f0219b1ebd"
+  },
+  "cast.png": {
+   "pixel_size": [
+    288,
+    240
+   ],
+   "alpha_bounds": [
+    20,
+    43,
+    284,
+    236
+   ],
+   "foot_point_px": [
+    152.0,
+    236
+   ],
+   "sha256": "44ca7cfa5bb9042de5d896596855aeeba05ff08a1d2f46f9fbdf25f0219b1ebd"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    280,
+    246
+   ],
+   "alpha_bounds": [
+    4,
+    43,
+    237,
+    242
+   ],
+   "foot_point_px": [
+    120.5,
+    242
+   ],
+   "sha256": "3cdece6af220aaea87cbf8f2941f2b1f95360e4a9b1d086fa129106f3316e6b6"
+  },
+  "face-angry.png": {
+   "pixel_size": [
+    280,
+    247
+   ],
+   "alpha_bounds": [
+    14,
+    19,
+    239,
+    235
+   ],
+   "foot_point_px": [
+    126.5,
+    235
+   ],
+   "sha256": "240f931b4eb59b42ffc11a120f7465680351ec01297776d8be567b9c52a7528e"
+  },
+  "face-happy.png": {
+   "pixel_size": [
+    270,
+    247
+   ],
+   "alpha_bounds": [
+    22,
+    18,
+    229,
+    243
+   ],
+   "foot_point_px": [
+    125.5,
+    243
+   ],
+   "sha256": "e51594a3145033e50659c6480fdb2de9097fcbb4bed8f432c3d5d32845fe1e74"
+  },
+  "face-neutral.png": {
+   "pixel_size": [
+    266,
+    247
+   ],
+   "alpha_bounds": [
+    30,
+    19,
+    262,
+    243
+   ],
+   "foot_point_px": [
+    146.0,
+    243
+   ],
+   "sha256": "f1caacc0d7a46f3eedc3bf1c3a16c930c75f7434e50abf73223d711eacbc4629"
+  },
+  "face-sad.png": {
+   "pixel_size": [
+    277,
+    247
+   ],
+   "alpha_bounds": [
+    4,
+    27,
+    236,
+    243
+   ],
+   "foot_point_px": [
+    120.0,
+    243
+   ],
+   "sha256": "c5ace95cf12b8feaaf6bc6549cf13c372eb2bebdefa6af165e681e3a15526641"
+  },
+  "face-surprised.png": {
+   "pixel_size": [
+    280,
+    247
+   ],
+   "alpha_bounds": [
+    4,
+    14,
+    254,
+    243
+   ],
+   "foot_point_px": [
+    129.0,
+    243
+   ],
+   "sha256": "240e58b99a248ff8d13e8654daaa7006e6da18354c20d1d7265aa15a4185f586"
+  },
+  "idle.png": {
+   "pixel_size": [
+    288,
+    247
+   ],
+   "alpha_bounds": [
+    35,
+    56,
+    224,
+    243
+   ],
+   "foot_point_px": [
+    129.5,
+    243
+   ],
+   "sha256": "246973ca0a6264dea9d44c10c273e888cb68f7548f442308342afeb9fa3e262c"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    288,
+    247
+   ],
+   "alpha_bounds": [
+    4,
+    30,
+    238,
+    243
+   ],
+   "foot_point_px": [
+    121.0,
+    243
+   ],
+   "sha256": "99db9d137eff066db82e184efa08aa26ec1859c49f51cedfc820efa84846d308"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    267,
+    137
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    263,
+    133
+   ],
+   "foot_point_px": [
+    133.5,
+    133
+   ],
+   "sha256": "0db7b737e66edb5b3c516610d96a5eb183578363476984b584d1d8a2618d30a7"
+  },
+  "punch.png": {
+   "pixel_size": [
+    288,
+    247
+   ],
+   "alpha_bounds": [
+    8,
+    77,
+    282,
+    243
+   ],
+   "foot_point_px": [
+    145.0,
+    243
+   ],
+   "sha256": "618cc26948b5fe72a74e3d8007651d981819491d12eebd59f440ca83b027fbfe"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    288,
+    241
+   ],
+   "alpha_bounds": [
+    4,
+    16,
+    277,
+    237
+   ],
+   "foot_point_px": [
+    140.5,
+    237
+   ],
+   "sha256": "6ea59a5799040acd1174abb569034a376badd5a428a3f7107ef5dd98a453e3ee"
+  },
+  "walk.png": {
+   "pixel_size": [
+    273,
+    245
+   ],
+   "alpha_bounds": [
+    4,
+    83,
+    227,
+    241
+   ],
+   "foot_point_px": [
+    115.5,
+    241
+   ],
+   "sha256": "817e96c66c01a7cdf29c005ad24424b22ad70ca4346de8d8fdbdc79cd3a98047"
+  }
+ },
+ "world_height": 0.5,
+ "world_height_source": "class small (band 0.3-0.75), the familiar-art-wave spec's 'small 0.5'; a decision for Mala (rework 2026-11-16)"
+}

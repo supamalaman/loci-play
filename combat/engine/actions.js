@@ -183,12 +183,14 @@
       const effective = points + plantPoints * ((PM?.apMul || 1) - 1);
       // Woodcraft (rules.ranger): a Ranger's step onto soil or a plant costs 1 action point less, never under 1 a step.
       const wood = s.rules.ranger && ClassRuntime?.isRanger(a) ? route.slice(1).filter(([x, y]) => plantUnderfoot(s, x, y) || (tileAt(s, x, y).tags || []).includes("soil")).length * s.rules.ranger.woodcraftAp : 0;
-      return H.adjustMoveCost(s, a, route, Math.max(wood ? route.length - 1 : 1, Math.round(effective * s.rules.actionCosts.movePerPoint * (a.passives?.moveCostMul || 1) * (ClassRuntime ? ClassRuntime.moveMods(a).costMul : 1) * (blur ? s.rules.trueSpeed.stepApMul : 1)) - wood) + waterSteps * (s.rules.waterMoveApSurcharge ?? 20) + (ClassRuntime?.turnCost ? ClassRuntime.turnCost(s, a, route) : 0));   // movement money (machine P1): discounts/surcharges; ClassRuntime: Flight halves movement AP; Aerodynamic pays to turn
+      const slimeSteps = (flying || a?.boss === "gaia" || a?.gaia) ? 0 : route.slice(1).reduce((sum, [nx, ny]) => sum + (H.slimeAt?.(s, nx, ny, a.id) ? 1 : 0), 0);
+      return H.adjustMoveCost(s, a, route, Math.max(wood ? route.length - 1 : 1, Math.round(effective * s.rules.actionCosts.movePerPoint * (a.passives?.moveCostMul || 1) * (ClassRuntime ? ClassRuntime.moveMods(a).costMul : 1) * (blur ? s.rules.trueSpeed.stepApMul : 1)) - wood) + waterSteps * (s.rules.waterMoveApSurcharge ?? 20) + slimeSteps * (s.rules?.slimeMoveApSurcharge ?? 2) + (ClassRuntime?.turnCost ? ClassRuntime.turnCost(s, a, route) : 0));   // movement money (machine P1): discounts/surcharges; ClassRuntime: Flight halves movement AP; Aerodynamic pays to turn; slime: +2 AP/step non-owners
     }
     function usableRamp(s, x, y, nx, ny) { return tileAt(s, x, y).ramp || tileAt(s, nx, ny).ramp; }
     function moveRefusal(s, a, act) {
       if (a.awakened && a.moved) return `${a.name} has already moved this turn.`;
       if (a.soulless) return "The body lies soulless while its soul is out.";
+      if (H.digLocked(s, a)) return H.DIG_LOCK_TEXT;   // Q2 Dig in Backpack: no more voluntary movement this owner turn
       if (a.summon?.holdPosition) return `${a.name} is holding position for its committed ultimate.`;
       if (a.status.rooted?.expiresAt > a.ownerTurns) return a.status.rooted.scribed?`${a.name} is rooted by ${a.status.rooted.label} and cannot move yet.`:`${a.name} is bound by the King's Law and cannot move yet.`;
       if (grappled(s, a)) return `${a.name} is held and cannot move.`;
@@ -273,6 +275,7 @@
         else r = (handlers[action.type] || (() => "Unknown action."))(s, a, action);
         if (r && s.keepRefusal && !opt.preview) { delete s.keepRefusal; return { ok: false, error: r, state: s, kept: true }; }   // contempt of court: refused, but the favor shift and log stand
         if (r) return s.vowConfirm ? { ok: false, error: r, state, confirmVow: s.vowConfirm } : err(r);
+        { const was = state.actors[action.actor], now = s.actors[action.actor]; if (was && now && !["end", "stall"].includes(action.type) && H.digLocked(state, was) && (now.x !== was.x || now.y !== was.y)) return err(H.DIG_LOCK_TEXT); }   // Q2: a dig-locked unit's own act may not relocate it (abilities, special moves); ending the turn may (a current or the round's events move it by force); preview runs the same check
         if (s.actors[action.actor]) { const pa = s.actors[action.actor]; delete pa.aiPlan; if (action.plan) pa.aiPlan = { act: action.plan, round: s.round, turnOf: pa.ownerTurns, side: pa.side }; }   // AI Sight I1: a plan is single-use: any successful act consumes the unit's stored plan first, then a walk that carries its paired act stores the new one (replay never runs aiDecide, so only apply-time lifecycle keeps live and replay identical)
         if (!s.preview && a.status?.kneeling && ["move", "strike", "ability"].includes(action.type)) { delete a.status.kneeling; log(s, { kind: "dispatch", actor: a.id, text: `${a.name} rises: the kneeling is over.` }); }
         H.States?.afterAction(s, a, action);   // States: an ability's grants, and the abilities that break a state
@@ -294,6 +297,7 @@
         if (s.phase === "action" && !s.outcome && !s.preview && a.tempo <= 0 && !["end", "stall", "playCard", "showHand"].includes(action.type) && currentId(s) === a.id) endTurn(s);   // a card or a shown hand never ends the turn
       }
       H.finishRitualsOnWin?.(s);   // a win completes a capture still being chanted (conditions.js)
+      for (const u of Object.values(s.actors)) if (u.dug) for (const id of Object.keys(u.dug)) { const n = Math.min(u.dug[id], (u.inventory || []).filter((x) => x === id).length); if (n > 0) u.dug[id] = n; else delete u.dug[id]; if (u.dug && !Object.keys(u.dug).length) delete u.dug; }   // Q2: a dug copy leaves the pack last, so use, drop and cook take a floor copy first (R-20261203-06)
       H.Tourist?.settle(s,H.touristH());
       if (H.Tourist?.topologyChanged(state,s) && !H.Tourist.exitsUsable(s,H.touristH()) && H.Tourist.exitsUsable(state,H.touristH())) return err("Keep the Tourist’s assigned exit and a route to it open.");
       for(const unit of Object.values(s.actors))if(unit.permanentAlly)unit.side="player";

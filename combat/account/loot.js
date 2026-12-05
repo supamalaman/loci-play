@@ -10,6 +10,8 @@
 //   passives(account)                                → merged passive modifiers for the engine
 //   packForBattle(account, ids)                      → { ok, account, carried, reason }   (choose consumables to bring)
 //   useCarried(account, id)                          → account with one fewer (one-time use)
+//   backpackOf(account, pot) / digCarried(account, id) / digAndSave(account, id, save) / mirrorPack(account, before, after, act)
+//                                                    → Q2 Dig in Backpack: the battle's reserve, the stash → carried move, its save, the mirror
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./items-data.js"), require("./account.js"),
     require("./ante.js"), require("../workshop/traversal.js"), require("./mint.js"), require("./market.js"), require("../workshop/jinki.js"),
@@ -344,8 +346,8 @@
   }
   // Tend All against the price the player saw: a quote gone stale to a higher price is refused (nothing spent); otherwise one tendAll.
   function tendAllAt(account, shown) {
-    const a = withBags(account), now = tendAllQuote(a);
-    if (shown && (now.seeds > shown.seeds || now.kits > shown.kits)) return { ok: false, stale: true, account: a, quote: now, reason: `The price changed since you looked: Tend All now spends ${now.kits} kit${now.kits === 1 ? "" : "s"} and ${now.seeds} Seeds. Check it and press again.` };
+    const a = withBags(account), now = tendAllQuote(a), seen = (v) => (Number.isFinite(v) ? v : 0);   // Wharf AD's Q3 note: a missing or NaN quote reads as 0, so it can authorize nothing it did not show
+    if (now.seeds > seen(shown?.seeds) || now.kits > seen(shown?.kits)) return { ok: false, stale: true, account: a, quote: now, reason: `The price changed since you looked: Tend All now spends ${now.kits} kit${now.kits === 1 ? "" : "s"} and ${now.seeds} Seeds. Check it and press again.` };
     const r = tendAll(a);
     if (!r.ok) return { ...r, reason: "Nothing needs tending." };
     return { ...r, lines: [`Tended ${now.actions} time${now.actions === 1 ? "" : "s"}: ${now.kits} kit${now.kits === 1 ? "" : "s"}, ${now.seeds} Seeds, ${now.cherishes} cherish${now.cherishes === 1 ? "" : "es"}.`, ...r.lines], quote: now };
@@ -646,13 +648,47 @@
   function battleSlots(account) { return I.rules.battleSlots + (passives(account).battleSlotsAdd || 0) + traitBonus(account, "battleSlotsAdd"); }
   function stashLimit(account) { return I.rules.stashLimit + traitBonus(account, "stashLimitAdd"); }   // the mule widens the stash everywhere it is read: logic, messages, kit header
   function packForBattle(account, ids) {
-    let a = withBags(account);
-    if (ids.length > battleSlots(a)) return { ok: false, account: a, reason: `You can carry ${battleSlots(a)} items into battle.` };
+    const was = withBags(account);
+    // R-20261203-08: copies still carried can only come from a battle that never finished (nothing resumes one), so they go
+    // back to the stash first, once, instead of being overwritten; they were the stash's own copies, so they return even past the
+    // stash limit (nothing is lost). A refused pack returns the account untouched.
+    let a = was; if (a.carried.length) { const stash = { ...a.stash }; for (const id of was.carried) stash[id] = (stash[id] || 0) + 1; a = { ...a, stash, carried: [] }; }
+    if (ids.length > battleSlots(a)) return { ok: false, account: was, reason: `You can carry ${battleSlots(a)} items into battle.` };
     const stash = { ...a.stash };
     for (const id of ids) {
-      if (I.consumables[id]?.outsideBattle) return { ok: false, account: a, reason: `${I.consumables[id].name} is used between battles, not carried into one.` };
-      if (!(stash[id] > 0)) return { ok: false, account: a, reason: `No ${I.consumables[id]?.name || id} in your stash.` }; stash[id] -= 1; if (!stash[id]) delete stash[id]; }
+      if (I.consumables[id]?.outsideBattle) return { ok: false, account: was, reason: `${I.consumables[id].name} is used between battles, not carried into one.` };
+      if (!(stash[id] > 0)) return { ok: false, account: was, reason: `No ${I.consumables[id]?.name || id} in your stash.` }; stash[id] -= 1; if (!stash[id]) delete stash[id]; }
     return { ok: true, account: { ...a, stash, carried: ids.slice() }, carried: ids.slice() };
+  }
+  // Dig in Backpack (Q2, PACK_AND_CARE.md; R-20261203-06). The backpack is the stash left after packing, less the copies the
+  // kitchen pot holds, combat consumables only; it rides into the battle as opts.backpack (engine s.backpack).
+  function backpackOf(account, pot = []) {
+    const a = withBags(account), out = {};
+    for (const [id, n] of Object.entries(a.stash || {})) { const left = n - pot.filter((x) => x === id).length; if (left > 0 && I.consumables[id] && !I.consumables[id].outsideBattle) out[id] = left; }
+    return out;
+  }
+  // A dig moves one copy stash → carried, the same move as packing it; finishBattle (or the next pack) returns it if unused.
+  function digCarried(account, id) {
+    const a = withBags(account);
+    if (!(a.stash[id] > 0)) return { ok: false, account: a, reason: `No ${I.consumables[id]?.name || id} in your stash.` };
+    const stash = { ...a.stash, [id]: a.stash[id] - 1 }; if (!stash[id]) delete stash[id];
+    return { ok: true, account: { ...a, stash, carried: [...a.carried, id] } };
+  }
+  // The dig's one transaction: settle the account, then save it once; a save that fails undoes the dig (nothing is published).
+  function digAndSave(account, id, save) {
+    const r = digCarried(account, id); if (!r.ok) return r;
+    if (!save(r.account)) return { ok: false, account: withBags(account), reason: "The game could not be saved, so the dig is undone." };
+    return r;
+  }
+  // After a battle action: a dug copy that left the pack (used, dropped, cooked, taken) leaves carried too, so it is not returned.
+  // dugBefore/dugAfter are the player's engine `dug` counts. A useItem of a packed copy keeps today's mirror, but never eats into
+  // a dug copy's return (floor copies go first in the engine, R-20261203-06).
+  function mirrorPack(account, dugBefore = {}, dugAfter = {}, act = null) {
+    let a = withBags(account); const lost = {};
+    for (const [id, n] of Object.entries(dugBefore || {})) { const k = n - ((dugAfter || {})[id] || 0); if (k > 0) lost[id] = k; }
+    for (const [id, k] of Object.entries(lost)) for (let i = 0; i < k; i++) a = useCarried(a, id);
+    if (act?.type === "useItem" && !lost[act.item] && a.carried.filter((x) => x === act.item).length > ((dugAfter || {})[act.item] || 0)) a = useCarried(a, act.item);
+    return a;
   }
   // Use a repair item from the stash on one piece of gear (between battles).
   function repairService(account, gearId) {   // W7.2: the shop mends for half price (floor 5) — kits stay for the field
@@ -710,5 +746,5 @@
     return { ok: true, account: { ...spent.account, gear }, id };
   }
 
-  return { finishBattle, grantCampaignItem, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, canCherish, cherishAll, tendAllQuote, tendAllAt, empowerLines, data: I };
+  return { finishBattle, grantCampaignItem, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, backpackOf, digCarried, digAndSave, mirrorPack, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, canCherish, cherishAll, tendAllQuote, tendAllAt, empowerLines, data: I };
 });

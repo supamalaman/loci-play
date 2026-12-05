@@ -657,7 +657,8 @@
       }
       const stoodDown = (a) => !!a.standDownUntil && a.standDownUntil >= s.round;
       if (modeRules && s.modeSetup) {
-        const result = modeRules.outcome(s.modeSetup, { round: s.round, units: Object.values(s.actors), wild: s.wild, arena: s.arena, rules: s.rules, mirror: s.mirror });   // arena, rules, mirror: the scenario objective (modes/objectives.js); salvage reads mirror.salvagePicked
+        for (const u of modeRules.steppedOut?.(s.modeSetup, Object.values(s.actors), s.arena?.landW) || []) log(s, { kind: "ringOut", tiles: [[u.x, u.y]], text: modeRules.markRingOut(u, null, u.id !== H.currentId?.(s)) });   // Sumo S1: off the clay after an action is out (forced unless it is the acting unit)
+        const result = modeRules.outcome(s.modeSetup, { round: s.round, units: Object.values(s.actors), wild: s.wild, arena: s.arena, rules: s.rules, mirror: s.mirror, binds: s.rivalBinds });   // arena, rules, mirror: the scenario objective (modes/objectives.js); salvage reads mirror.salvagePicked
         if (result && !s.outcome) { s.outcome = { ...result, round: s.round }; s.phase = "over"; log(s, { kind: "outcome", text: result.reason }); }
         recordBattleMirrorOutcome(s);
         return;

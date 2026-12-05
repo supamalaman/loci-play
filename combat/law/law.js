@@ -44,6 +44,35 @@
   const statutes = (s) => (s.terrainEffects || []).filter((e) => e.kind === "statute" && zoneLive(s, e));
   const gates = (s) => (s.terrainEffects || []).filter((e) => e.kind === "exileGate" && zoneLive(s, e));
   const vestments = (s) => (s.terrainEffects || []).filter((e) => e.kind === "vestment" && zoneLive(s, e));
+  const commandmentLive = (s, u) => {
+    const c = u?.status?.commandment;
+    if (!c || !u || u.defeated || u.notArrived) return false;
+    if (c.borne) return c.until >= u.ownerTurns;
+    return !!u.aura && u.aura.effect === "commandment";
+  };
+  const commandments = (s) => live(s).filter((u) => commandmentLive(s, u));
+  const inCommandment = (s, bearer, u) => {
+    if (bearer.status?.commandment?.borne) return dist(s, bearer.x, bearer.y, u.x, u.y) <= LAW.statute.radius;
+    if (bearer.aura?.imbued) {
+      const rg = bearer.aura.region;
+      return !rg || Math.abs(u.x - rg.x) + Math.abs(u.y - rg.y) <= rg.radius;
+    }
+    return dist(s, bearer.x, bearer.y, u.x, u.y) <= LAW.statute.radius + (bearer.aura?.radiusAdd || 0);
+  };
+  // BL2: the feller takes the law. Called from the damage.js kill site beside Sealing.onSealerDown.
+  function onBearerFelled(s, H, tgt, src) {
+    const c = tgt?.status?.commandment;
+    if (!c || c.borne) return;   // a borne law is never passed on; it simply ends
+    const feller = src && src.id !== tgt.id && s.actors[src.id];
+    if (!feller || feller.defeated) return;
+    const mine = feller.status?.commandment;
+    if (mine && !mine.borne) {   // R-20261204-53: a borne law never overwrites a Commandment the feller chose; theirs stands
+      H.log(s, { kind: "law", actor: feller.id, target: tgt.id, text: `${feller.name} keeps their own Commandment: ${tgt.name}'s ${c.named} law ends with them.` });
+      return;
+    }
+    st(feller).commandment = { named: c.named, borne: true, until: feller.ownerTurns + LAW.statute.turns };
+    H.log(s, { kind: "law", actor: feller.id, target: tgt.id, text: `${feller.name} takes ${tgt.name}'s Commandment: ${c.named} is still the law around them for ${LAW.statute.turns} turns.` });
+  }
   const inZone = (e, x, y) => (e.tiles || []).some(([zx, zy]) => zx === x && zy === y);
   const outlawBy = (s, u, ownerId) => { const o = u?.status?.outlaw; return !!o && o.until >= u.ownerTurns && (!ownerId || o.by === ownerId); };
   const breaches = (s, u, ownerId) => S(s).lawLedger?.[u.id]?.[ownerId] || 0;
@@ -96,6 +125,15 @@
       if (here && a.side !== e.side && isMagistrate(writer) && S(s).jurisdiction?.[`${a.id}:${e.owner}`] !== s.round)
         out.push({ owner: e.owner, pf: LAW.jurisdiction.pfAdd, jurisdiction: true, why: `Jurisdiction: the first technique each round inside ${writer.name}'s Statute costs +${LAW.jurisdiction.pfAdd} ΦF.` });
     }
+    for (const bearer of commandments(s)) {
+      const c = bearer.status.commandment;
+      const e = { id: `commandment:${bearer.id}`, owner: bearer.id, side: bearer.side, named: c.named, commandment: true };
+      if (!boundBy(s, a, e)) continue;
+      if (m.delivery === c.named && inCommandment(s, bearer, a)) {
+        out.push({ owner: bearer.id, ap: LAW.statute.apAdd, statute: e.id, commandment: true, inZone: false,
+          why: `Commandment: ${c.named} techniques inside ${bearer.name}'s ring add +${LAW.statute.apAdd} AP.` });
+      }
+    }
     for (const u of live(s)) if (u.side !== a.side && outlawBy(s, a, u.id) && a.status.outlaw.warrant)
       out.push({ owner: u.id, ap: LAW.warrant.apAdd, why: `Outlaw: ${u.name}'s warrant adds +${LAW.warrant.apAdd} AP to every technique.` });
     return out;
@@ -128,8 +166,9 @@
           if (t.inZone) fileObjectEvidence(s, a, t.owner, entry, t.statute);   // P1: files on living plants and structures inside the statute zone; an Outlaw's or Vessel's breach outside it is zoneless and files nowhere (D3, R-20261109-18)
         }
       }
-      if (g === "proven") { say(s, H, o || a, `${a.name} breaches ${o ? o.name + "'s" : "the"} Statute (${L[t.owner]} on the ledger).`, ["Judgment of the Gods sentences each breach."]); continue; }
-      say(s, H, o || a, `${a.name} breaches ${o ? o.name + "'s" : "the"} Statute (${g}, ${L[t.owner]} on the ledger).`,
+      const lawWord = t.commandment ? "Commandment" : "Statute";
+      if (g === "proven") { say(s, H, o || a, `${a.name} breaches ${o ? o.name + "'s" : "the"} ${lawWord} (${L[t.owner]} on the ledger).`, ["Judgment of the Gods sentences each breach."]); continue; }
+      say(s, H, o || a, `${a.name} breaches ${o ? o.name + "'s" : "the"} ${lawWord} (${g}, ${L[t.owner]} on the ledger).`,
         [g === "sworn" ? "Announced under the law: a sworn act cannot be denied." : g === "witnessed" ? "Seen by the law's side: a witnessed breach stands."
           : "Nobody on the law's side saw it: an unproven breach goes to the river, not the sentence.", "Judgment of the Gods sentences each breach."]);
     }
@@ -199,15 +238,30 @@
 
   // The Statute names what the people in the zone actually use: the delivery most common among the enemies standing
   // in it (their everyday techniques, not ultimates), else among all enemies, else line. Public on the log.
-  function nameDelivery(s, a, tiles, H) {
-    const foes = live(s).filter((u) => u.side !== a.side), here = foes.filter((u) => tiles.some(([x, y]) => x === u.x && y === u.y));
+  function abilitiesFor(u, H) {
+    if (H?.abilitiesOf) return H.abilitiesOf(u);
+    if (Array.isArray(u.abilities) && u.abilities.length) return u.abilities;
+    const concepts = H?.C?.concepts;
+    if (!concepts) return [];
+    const out = [];
+    if (u.primary) out.push(...(concepts[u.primary]?.abilities || []));
+    if (u.secondary) for (const id of concepts[u.secondary]?.abilities || []) if (H.C?.abilities?.[id]?.tier !== "ultimate" && !out.includes(id)) out.push(id);
+    return out;
+  }
+  function pickDelivery(s, a, hereUnits, H) {
+    const foes = live(s).filter((u) => u.side !== a.side);
+    const here = Array.isArray(hereUnits) ? hereUnits : foes;
     for (const pool of [here, foes]) {
       const n = {};
-      for (const u of pool) for (const id of H.abilitiesOf?.(u) || u.abilities || []) { const ab = H.C?.abilities?.[id], d = ab?.delivery; if (d && d !== "self" && ab.tier !== "ultimate") n[d] = (n[d] || 0) + 1; }
+      for (const u of pool) for (const id of abilitiesFor(u, H) || []) { const ab = H?.C?.abilities?.[id], d = ab?.delivery; if (d && d !== "self" && ab.tier !== "ultimate") n[d] = (n[d] || 0) + 1; }
       const best = Object.entries(n).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1))[0];
       if (best) return best[0];
     }
     return "line";
+  }
+  function nameDelivery(s, a, tiles, H) {
+    const foes = live(s).filter((u) => u.side !== a.side), here = foes.filter((u) => tiles.some(([x, y]) => x === u.x && y === u.y));
+    return pickDelivery(s, a, here, H);
   }
   function setOutlaw(s, H, by, t, turns, warrant) {   // returns false when the mark is refused (Divine DV1)
     if (!binds(by, t)) { say(s, H, by, DIVINE_REFUSAL); return false; }
@@ -372,6 +426,8 @@
     if (s.terrainEffects?.length) s.terrainEffects = s.terrainEffects.filter((e) => !(e.kind === "statute" || e.kind === "exileGate" || e.kind === "vestment") || zoneLive(s, e));
     if (a.status?.vestPinned && a.status.vestPinned.until < a.ownerTurns) delete a.status.vestPinned;
     if (a.status?.liturgyVessel && !vesselBy(s, a, null)) delete a.status.liturgyVessel;   // lapsed, writer fallen, or a side changed
+    if (a.status?.commandment && !a.status.commandment.borne && (!a.aura || a.aura.effect !== "commandment")) delete a.status.commandment;
+    if (a.status?.commandment?.borne && a.status.commandment.until < a.ownerTurns) delete a.status.commandment;
   }
   // Binding Vestment: a technique of the named delivery cast from inside a foe's vestment lands at half (damage.js reads it).
   function vestmentMul(s, src, inst) {
@@ -537,5 +593,5 @@
     return null;
   }
 
-  return { isDivine, binds, MORTAL_LAW_BINDS, named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw };
+  return { isDivine, binds, MORTAL_LAW_BINDS, named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, commandments, pickDelivery, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw, onBearerFelled };
 });

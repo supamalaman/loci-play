@@ -38,6 +38,10 @@
     // Random-scenario objectives (SCENARIOS.md section 3.2; modes/objectives.js): the mode a scenario with a survive or hold objective runs in. Never offered
     // on a setup screen and never rolled as a mode of its own (`hidden`): modes/scenarios.js sets it, and the objective rides in rules.scenario.
     scenario:     { name: "Scenario", hidden: true, text: "A random scenario's own objective, with a clock.", teaches: "Reading the objective: the clock ends the fight whether or not you understood it." },
+    // Sumo match S1 (cursor-sumo-match-spec, R-20261109-20, R-20261115-53): a bout on a marked dohyo; win by ring-out (off the clay) or submission.
+    // Never offered on a setup screen (`hidden`): the sumoBout scenario row sets it and lays the clay keys in rules.sumo.dohyo.
+    sumo:         { name: "Sumo match", hidden: true, text: "Ring-out or submit: force the other fighter off the clay, or make them tap out. Stepping off the clay yourself is a loss.",
+                    teaches: "Position as the win condition: the edge of the ring matters more than the damage." },
     melee:        { name: "Melee", text: "Every sub-faction crew fights every other crew. Last crew standing wins; your crew falling is a loss whatever rivals remain.",
                     teaches: "Multi-sided conflict: rivals damage each other while you pick the moment." },
   };
@@ -142,6 +146,7 @@
         .sort((a, b) => b.lf - a.lf || a.r - b.r);
       s.targets = ranked.slice(0, count).map((e) => e.id);
     }
+    if (mode === "sumo") s.dohyo = (rules?.sumo?.dohyo || arena?.dohyo || []).slice();   // the clay, as "x,y" keys (Sumo S1)
     if (mode === "escape") {
       const found = farExit(arena, seed, enemies);
       if (!found) throw new Error("escape: no reachable exit tile on the far edge");
@@ -178,6 +183,28 @@
         return out.length && winner !== "wild" ? subdueEnd(winner, out, `${name} faction is the last standing; the rest are subdued.`) : { winner, reason: `${name} faction is the last standing.` };
       }
       return { winner: "none", reason: "Every faction has fallen." };
+    }
+    if (setup.mode === "sumo") {   // Sumo match S1: last side with a fighter still on the clay wins (D4: ring-out and submit wins are non-lethal)
+      const stood = (u) => u.side === "player" && !!u.standDownUntil && u.standDownUntil >= snap.round;   // Parley: a player side that has all stood down loses on forced terms, as in a classic battle
+      const out = (u) => !!u.ringOut || !!u.submitted || !!u.persuaded || stood(u);   // Parley: a fighter come to terms is out of the bout
+      const helper = (u) => !!(u.summon || u.companion || u.beast || u.communed || u.eventActor);   // helpers ring out too, but only the fighters hold a corner in the bout
+      const inBout = (u) => !neutral(u) && !helper(u) && unsubdued(u) && !out(u) && !u.notArrived;
+      const sides = ["player", "enemy"];   // the two corners; event arrivals on other sides never hold a bout open
+      const left = sides.filter((side) => snap.units.some((u) => u.side === side && inBout(u)));
+      if (left.length > 1) return null;
+      if (!left.length) {   // both corners out at one check (S1b, R-20261204-31): ring-out, submit or terms stay non-lethal; any fighter downed by LF makes it "Both corners fall."
+        const fell = snap.units.some((u) => sides.includes(u.side) && !u.notArrived && !helper(u) && !neutral(u) && !out(u) && !subdued(u) && !u.knockedOut && !u.escaped);
+        return fell ? { winner: "none", reason: "Both corners fall." } : { winner: "none", nonLethal: true, reason: "Both out of the ring." };
+      }
+      const winner = left[0], losers = snap.units.filter((u) => sides.includes(u.side) && u.side !== winner && !u.notArrived && !helper(u));
+      const champ = snap.units.find((u) => u.side === winner && inBout(u));
+      const downed = losers.filter((u) => !out(u) && !subdued(u) && !u.knockedOut);   // LF to 0: a plain win, no non-lethal flag
+      if (downed.length) return { winner, reason: `${champ?.name || "The last fighter on the clay"} takes the bout: ${downed.map((u) => u.name || u.id).join(" and ")} ${downed.length > 1 ? "are" : "is"} down.` };
+      const ringed = losers.some((u) => u.ringOut), tapped = losers.some((u) => u.submitted);
+      if (!ringed && !tapped && losers.some((u) => u.persuaded)) return { winner, nonLethal: true, reason: "Enemy Persuaded." };
+      if (!ringed && !tapped && losers.some(stood)) return { winner, nonLethal: true, forcedTerms: true, reason: "Forced terms: retreat." };
+      if (!ringed && !tapped) return subdueEnd(winner, losers, `${champ?.name || "The last fighter on the clay"} takes the bout: the other corner is subdued.`);
+      return { winner, nonLethal: true, reason: ringed ? `Ring-out. ${champ?.name || "The last fighter on the clay"} takes the bout.` : "Submitted." };
     }
     if (setup.mode === "melee") {   // sub-faction melee (Mala, 2026-10-17): N crews, last standing wins
       const crews = {};
@@ -232,6 +259,25 @@
     return null;
   }
 
+  // Sumo S1: is this tile clay? Outside a sumo bout every tile is.
+  function onClay(setup, x, y) {
+    if (setup?.mode !== "sumo") return true;
+    return (setup.dohyo || []).includes(K(x, y));
+  }
+  // Sumo S1: a fighter leaves the bout alive (spec: defeated, ringOut, spared; Fame reads spared). Returns the log line.
+  function markRingOut(u, byId, forced) {
+    Object.assign(u, { ringOut: true, spared: true, defeated: true, tempo: 0, ...(byId ? { defeatedBy: byId } : {}) });
+    return forced ? `${u.name || u.id} is forced from the dohyō.` : `${u.name || u.id} steps out of the clay.`;
+  }
+
+  // Sumo S1: the fighters standing off the clay on land after an action ("steps out"). A unit not yet arrived, in a dream, or in an
+  // astral or deep pocket (east of landW, engine/astral.js openPocket) is not on the land and is never judged.
+  function steppedOut(setup, units, landW) {
+    if (setup?.mode !== "sumo") return [];
+    return (units || []).filter((u) => u && !u.defeated && !u.notArrived && !u.dream && Number.isInteger(u.x) && Number.isInteger(u.y)
+      && (landW == null || u.x < landW) && (u.side === "player" || u.side === "enemy") && !onClay(setup, u.x, u.y));
+  }
+
   // Monsters keep appearing in every mode, except that Total victory stops new appearances once
   // the last enemy falls, so the board can actually be cleared.
   function appearancesAllowed(setup, snap) {
@@ -255,12 +301,12 @@
     if (setup.mode === "scenario") return OBJ ? OBJ.text(setup, snap, snap.rules) : "Scenario";
     if (setup.mode === "survive") return `Survive: ${Math.max(0, setup.rounds - snap.round + 1)} round${setup.rounds - snap.round + 1 === 1 ? "" : "s"} left`;
     if (setup.mode === "escape") return `Escape: reach (${setup.exits[0].join(",")})`;
-    if (setup.mode === "assassinate") return `Assassinate: ${setup.targets.join(" and ")}`;
+    if (setup.mode === "assassinate") return `Assassinate: ${setup.targets.join(" and ")}`;   if (setup.mode === "sumo") return "Sumo match: the last fighter on the clay wins";   // 1.3.586 merge fix (Thimbleful IN): a bout fell through to the Total victory line
     const e = snap.units.filter((u) => u.side === "enemy" && !u.defeated).length, m = (snap.wild || []).length;
     return `Total victory: ${e} enem${e === 1 ? "y" : "ies"}, ${m} monster${m === 1 ? "" : "s"} left`;
   }
 
   // Modes in play: what a setup screen offers and a random scenario may roll.
   const playable = () => Object.keys(modes).filter((id) => !modes[id].archived && !modes[id].hidden);
-  return { modes, playable, setupMode, outcome, appearancesAllowed, objectiveText, chokepoints, guardTiles, reachable };
+  return { modes, playable, setupMode, outcome, onClay, steppedOut, markRingOut, appearancesAllowed, objectiveText, chokepoints, guardTiles, reachable };
 });

@@ -779,6 +779,45 @@
         mid: { when: { round: 2 }, text: "Watch for the named line. Space moves; he does not. A wall on it stops him short, and the shock falls where he stops." },
         result: { player: "The fight ends with you standing. Space moved; you did not.", enemy: "You fell. Next time put a wall on the line he names, and stand off it.",
           none: "The rounds run out with the notice still open." } } },
+    theMusicStops: { id: "theMusicStops", name: "The Music Stops", minTier: 1, weight: 1,   // teaching Heirlooms II HW1 (claude-resonant-heirlooms-2-spec section 2, R-20261202-59): a lent beloved Guqin; Tune, then the striker's hits roll your song
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["soldier"], at: [[5, 2]] },
+      lendInstrument: { id: "guqin", tier: "refined", soul: "noble", care: 20 },
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "A beloved Guqin is lent to you for this fight. Tune the Strings holds one charge for your refined piece, and while you hold it you are playing: every hit that wounds you can stop the music and lose the charge.",
+        mid: { when: { round: 2 }, text: "Tune when the soldier cannot reach you, and spend the charge before he closes. A hit between the Tune and the piece is the risk; a basic performance holds nothing to break." },
+        result: { player: "The last note lands. The soldier is down.", enemy: "He hit you between the Tune and the piece.",
+          none: "The rounds run out with the strings still humming." } } },
+
+    // Sumo match S1 (cursor-sumo-match-spec; R-20261109-20, R-20261115-53): one bout on a dohyō laid over Tileset Court's centre dais. Win by
+    // ring-out (shove the foe off the clay) or submission; stepping off the clay yourself loses. The Yokozuna is the featured foe (Decision 2).
+    sumoBout: { id: "sumoBout", name: "Sumo Match", minTier: 1, weight: 1,
+      arenas: ["tilesetCourt"],
+      dohyo: { name: "Dohyō Court", centre: [6, 4], radius: 2.5, apron: 3.7, marks: [[5, 4], [7, 4]] },   // 21 clay tiles, a turf apron round them
+      foes: { fixed: ["oni_yokozuna"] },
+      lendConcept: "elasticity",   // Elasticity lent as the secondary for this bout only (Shockwave, Leaping Strike shove), so every class has a ring-out in hand
+      quiet: true,
+      mode: "sumo",
+      objective: { kind: "classic" },
+      text: {
+        open: "Salt on the clay, a ring of straw, one opponent. Push them out of the ring or make them tap out. If you step off the clay, you lose.",
+        mid: { when: { round: 3 }, text: "The edge is closer than it looks. Shove when they stand near it; never back onto the apron." },
+        result: { player: "The bout is yours: the other corner is done, and you are still standing on the clay.", enemy: "The bout goes to the other corner.",
+          none: "Nobody takes the bout: the rounds run out, or both corners leave the ring together." } } },
+
+    theRingOfLaw: { id: "theRingOfLaw", name: "The Ring of Law", minTier: 2, weight: 1,   // teaching Bearer Law BL1 (claude-bearer-law-spec; R-20261204-01): Magistrate walks with a Commandment on line against a mostly-line kit (Sightline + Barrier lent). Appended last (C11); tier 2 so tier-1 lists stay pinned
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["magistrate"], at: [[2, 3]] },
+      lendPrimary: "sightline", lendConcept: "barrier",
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "The Magistrate stands before you with a Commandment raised on line techniques. Sightline and Barrier are yours for this battle: every line technique cast inside her ring costs extra effort and writes a breach on the ledger. Step out of the ring, switch to another delivery, or pay the price.",
+        mid: { when: { round: 2 }, text: "Her ring moves with her body. Watch the tiles around her: step clear before you shoot a line, or answer with a signal or a wall." },
+        result: { player: "The Magistrate falls, and the ring with her.", enemy: "The Magistrate held the court and wore you down. Next time step out of her ring or switch delivery.",
+          none: "The rounds run out with the Commandment still standing." } } },
   };
 
   return { SCENARIOS, LAW };

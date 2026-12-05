@@ -739,6 +739,7 @@
     function refuses(s, a, action) {
       if (!a || !action) return null;
       const adef = action.type === "ability" ? abOf(action.ability) : null;
+      { const aimNo = H.RivalAims?.refuses?.(s, a, action, typeof action.ability === "string" ? abOf(action.ability) : null); if (aimNo) return aimNo; }   // Rival Aims RA2: a fired forbid closes rites, summons or ultimates to the opposing side (modes/rival-aims.js)
       const S = adef?.states;   // the ability's own rules: one use a turn per key, and no switching to what you already are
       if (S?.once && a.stateOnce?.[S.once] === a.ownerTurns) return `${a.name} can only do that once a turn.`;
       if (S?.unlessHeld) for (const g of S.grant || []) if (g.to === "self" && a.states?.[g.id]) return `${a.name} is already ${defOf(g.id)?.name || g.id}.`;

@@ -1402,6 +1402,21 @@
       s.terrainEffects.push({ id: `thorn-${seq}`, seq, kind: "thorn", label: spec.label || "Thorn growth", owner: a.id, side: a.side, tiles: [[x, y]], dmg: spec.dmg, slow: !!spec.slow, expiresAt: a.ownerTurns + spec.duration });
       return true;
     }
+    // Snail Knight K2 (muse-snail-knight-spec, R-20261201-51, R-20261204-36): ground movement leaves a slime tile (3 rounds,
+    // +2 AP/step for non-owners; re-depositing on the same tile refreshes expiry; no hard cap, bounded by move 2).
+    const slimeLive = (s, e) => e.kind === "slime" && (e.expiresRound != null ? (s.round || 1) < e.expiresRound : (s.actors[e.owner]?.ownerTurns ?? Infinity) < e.expiresAt);
+    function slimeAt(s, x, y, moverId = null) {
+      return (s.terrainEffects || []).some((e) => slimeLive(s, e) && e.owner !== moverId && e.tiles?.some(([tx, ty]) => tx === x && ty === y));
+    }
+    function seedSlime(s, a, x, y) {
+      if (!a || !inside(s, x, y) || tileAt(s, x, y).blocksMove) return false;
+      const expiresRound = (s.round || 1) + 3;
+      const same = (s.terrainEffects || []).find((e) => slimeLive(s, e) && e.owner === a.id && e.tiles?.some(([tx, ty]) => tx === x && ty === y));
+      if (same) { same.expiresRound = Math.max(same.expiresRound, expiresRound); return true; }
+      const seq = ++s.seq;
+      (s.terrainEffects ||= []).push({ id: `slime-${seq}`, seq, kind: "slime", label: "Slime. It clings.", owner: a.id, side: a.side, tiles: [[x, y]], slow: true, expiresRound });
+      return true;
+    }
     // Conjunction: chart a star (three live per keeper, oldest fades), or detonate one.
     function chartStar(s, a, x, y, duration) {
       if (!inside(s, x, y)) return false;
@@ -1484,7 +1499,15 @@
         strikeTarget(s, watcher, t, { name: "Overwatch snapshot", ability: "overwatch", concept: null, delivery: "line", damageType: "albedo", range: ow.range }, ow.potency, ["Overwatch: the watcher held their reaction for this shot."]);
       }
     }
+    // Sumo S1: a forced move that leaves the target on land off the clay is a ring-out (the knock itself below never changes for it).
     function knock(s, a, t, n, inst, direction = "push") {
+      const from = [t.x, t.y], result = knockMove(s, a, t, n, inst, direction);
+      const MR = H.modeRules;
+      if (s.modeSetup?.mode === "sumo" && MR?.onClay && !t.defeated && !s.film && (t.side === "player" || t.side === "enemy") && (t.x !== from[0] || t.y !== from[1]) && (s.arena?.landW == null || t.x < s.arena.landW) && !MR.onClay(s.modeSetup, t.x, t.y))
+        log(s, { kind: "ringOut", actor: a?.id, target: t.id, tiles: [[t.x, t.y]], text: MR.markRingOut(t, direction === "current" ? null : a?.id, true) });
+      return result;
+    }
+    function knockMove(s, a, t, n, inst, direction = "push") {
       const current = direction === "current";
       if (!current) n = H.fruitPushBonus?.(s, a, t, n, direction) ?? n;   // Sinkerfruit (respec S2b1): Mainspring
       if (H.hasTrait?.(t, "packStrong") && (t.states?.relicGold || t.relicBrokeRound === s.round)) { n = Math.max(0, n - 1); if (n === 0) return; }   // Treasure Hunter (TH1), Pack Strong: carrying treasure (or the blow that just cracked the gold, this round) shortens a knock by 1; the gold breaks inside the hit, before this runs
@@ -1628,7 +1651,8 @@
         applyFall(s, a, t, fromHeight, heightAt(s, nx, ny), false, direction === "pull" ? "pulled" : "shoved");
         applyEntryEffects(s, a, t, nx, ny, "is forced into");
         checkOw(nx - sx * n, ny - sy * n);
-      } else log(s, { kind: "note", actor: t.id, text: `${t.name} is pinned: nowhere to be ${direction === "pull" ? "pulled" : "shoved"}.` });
+      } else if (!inside(s, nx, ny) && s.modeSetup?.mode === "sumo" && !s.film && (t.side === "player" || t.side === "enemy") && H.modeRules?.markRingOut) log(s, { kind: "ringOut", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: H.modeRules.markRingOut(t, a.id, true) });   // Sumo S1: shoved off the map is out of the ring
+      else log(s, { kind: "note", actor: t.id, text: `${t.name} is pinned: nowhere to be ${direction === "pull" ? "pulled" : "shoved"}.` });
     }
 
     function arcaneRider(s, a, inst) {
@@ -1706,6 +1730,6 @@
       return true;
     }
     const resolveAbilityOuter = (s, a, inst) => { const r = resolveAbility(s, a, inst); if (!inst?.refused) arcaneRider(s, a, inst); return r; };   // a refused cast (contract, sealed dream) carries no rider
-    return { lodgeSeeds, sproutSeeds, resolveAbility: resolveAbilityOuter, resolveDreamAbility, moduleArena, engineArena, applyTerrainEvents, applyTerrainDamage, strikeObject, knock, carry};
+    return { lodgeSeeds, sproutSeeds, resolveAbility: resolveAbilityOuter, resolveDreamAbility, moduleArena, engineArena, applyTerrainEvents, applyTerrainDamage, strikeObject, knock, carry, seedSlime, slimeAt };
   })();
 });

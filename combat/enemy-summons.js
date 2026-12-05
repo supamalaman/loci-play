@@ -10,14 +10,23 @@
   // A Proficient Summoner (Imagination + Full Believer), or a carrier of a summoner trait (rules.enemySummons.traits: the
   // wizard's Arcane Mastery), calls the non-palace NPC summons: the dream monsters of its pool (the Vampire, Frankenstein's
   // Monster, ...). Only the Proficient Summoner gets the half-price calls and the second slot (its emergent idea).
-  const traitSummoner = a => (C.rules.enemySummons?.traits || []).some(t => (a?.traits || []).some(x => (typeof x === "string" ? x : x?.id) === t));
+  const hasTraitId = (a, id) => (a?.traits || []).some(x => (typeof x === "string" ? x : x?.id) === id);
+  const traitSummoner = a => (C.rules.enemySummons?.traits || []).some(t => hasTraitId(a, t));
+  const inDream = (s, a, H) => !!s?.dreamSpace && (H?.dreamSpaceRules?.contains
+    ? H.dreamSpaceRules.contains(s.dreamSpace, a?.x, a?.y)
+    : (!s.dreamSpace.region || Math.abs(a.x - s.dreamSpace.region.x) + Math.abs(a.y - s.dreamSpace.region.y) <= s.dreamSpace.region.radius));
+  function maxActiveFor(s, a, baseMax, H) {
+    const cap = rulesFor(s).maxActive ?? 2;
+    const dreamBonus = inDream(s, a, H) && (a?.widenedPalace || hasTraitId(a, "masterSummoner")) ? 1 : 0;
+    return Math.min(cap, baseMax + dreamBonus);
+  }
   function qualifies(a) {
     return a?.side === "enemy" && !a.summon && !a.summonBinding && !a.monster && a.lf > 0 && !a.defeated &&
       (!!EI?.active(a).some(i => i.id === "proficientSummoner") || traitSummoner(a));
   }
-  function profile(s, a) {
-    const r = rulesFor(s);
-    return { ...EI.summonProfile(a, { apCost: r.apCost, phiCost: r.phiCost }),
+  function profile(s, a, H) {
+    const r = rulesFor(s), p = EI.summonProfile(a, { apCost: r.apCost, phiCost: r.phiCost });
+    return { ...p, maxActive: maxActiveFor(s, a, p.maxActive, H),
       turns: r.turns, active: Object.values(s.actors).filter(u => EI.summonerOf(u) === a.id && EI.summonPresent(u)).map(u => u.id) };
   }
   function group(a, H) {
@@ -42,7 +51,7 @@
   function readiness(s, a, H) {
     if (!qualifies(a)) return { ok: false, reason: "Enemy group calls need equipped Imagination and Full Believer on one living caller." };
     if (!H.dreamSpaceRules?.makeEnemyDreamActor) return { ok: false, reason: "Enemy dream summoning is unavailable." };
-    const p = profile(s, a), used = new Set(a.enemySummonUsed || []);
+    const p = profile(s, a, H), used = new Set(a.enemySummonUsed || []);
     if (p.active.length >= p.maxActive) return { ok: false, reason: `All ${p.maxActive} summon slots are occupied.` };
     if (a.tempo < p.apCost) return { ok: false, reason: `Calling a creature needs ${p.apCost} action points.` };
     if (a.pf < p.phiCost) return { ok: false, reason: `Calling a creature needs ${p.phiCost} ΦF.` };

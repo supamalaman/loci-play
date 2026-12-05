@@ -251,6 +251,28 @@
     return { ...arena, map, objects, structures, fordTiles, waterAgenda: { basin, maxDepth: 3, rainDepth: 1 } };
   }
 
+  // Sumo match S1 (cursor-sumo-match-spec): the dohyō is laid at battle start, as prepareFord lays the ford. A disc of clay (paving, raised one
+  // level, so the ring reads in the ground) inside an apron of turf one level down; both are cleared of objects so a shove off the clay lands
+  // on the apron and rings out instead of slamming. Returns the arena with `dohyo` (the clay as "x,y" keys) and the fighters' two marks.
+  function prepareDohyo(arena, D) {
+    const [cx, cy] = D.centre, r2 = D.radius * D.radius, a2 = D.apron * D.apron, h = arena.map.length, w = (arena.map[0] || "").length;
+    const map = arena.map.slice(), height = (arena.height || []).map((row) => (Array.isArray(row) ? row.slice() : String(row).split("").map(Number)));
+    const dohyo = [], ring = new Set();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+      if (d > a2) continue;
+      const clay = d <= r2;
+      map[y] = map[y].slice(0, x) + (clay ? "." : ",") + map[y].slice(x + 1);
+      if (height[y]) height[y][x] = clay ? 1 : 0;
+      if (clay) dohyo.push(K(x, y));
+      ring.add(K(x, y));
+    }
+    const off = (o) => !ring.has(K(o.x, o.y));
+    // houseChance 0: no Battle House lands on the ring (engine/houses.js reads arena.houseChance first).
+    return { ...arena, name: D.name || arena.name, map, height, dohyo, houseChance: 0, objects: (arena.objects || []).filter(off), pickups: (arena.pickups || []).filter(off),
+      structures: (arena.structures || []).filter((o) => !(o.tiles || [{ x: o.x, y: o.y }]).some((t) => ring.has(K(t.x, t.y)))) };
+  }
+
   // Authored events (SCENARIOS.md 3.4; slice 2). `force` swaps the rolled event at a checkpoint for an authored one (random-events.js create
   // with force/checkpoints) and drops the arrivals the rolled event had brought; `wild` lays a field wild form on the map at the start.
   // The authored event's arrivals are placed by the engine's own eventParticipantsFor (ctx.eventParticipantsFor), so they stand where a rolled one would.
@@ -395,6 +417,11 @@
     }
     const ford = S.ford?.[out.arenaData?.id];
     if (ford) out = { ...out, arenaData: prepareFord(out.arenaData, ford) };
+    if (S.dohyo && out.arenaData?.map) {   // Sumo S1: the clay, its keys in rules.sumo (modes.js setupMode), the player and the first foe on their marks
+      const arena = prepareDohyo(out.arenaData, S.dohyo), marks = { player: S.dohyo.marks[0], foe: S.dohyo.marks[1] };
+      out = { ...out, arenaData: arena, rules: { ...(out.rules || {}), sumo: { dohyo: arena.dohyo.slice() } }, tourist: false, kaiba: false,   // one bout, two fighters: no Tourist or Kaiba wanders onto the clay (engine.js create)
+        participants: out.participants.map((p) => (p.id === "player" ? { ...p, at: marks.player.slice() } : /^random-foe-1$/.test(p.id) ? { ...p, at: marks.foe.slice() } : p)) };
+    }
     if (S.phase) out.startPhase = S.phase;
     if (S.weather) out.randomEventSchedule = (out.randomEventSchedule || []).filter((e) => e.type !== "weather");   // a rolled weather event would re-roll the forced sky at round 1
     if (S.weather && ctx.Climate) out.weatherState = { ...ctx.Climate.rollWeather(out.arenaData, { seed: out.seed ?? seed, archetype: out.arenaData?.archetype }), id: S.weather };
@@ -439,6 +466,15 @@
       for (const [k, v] of Object.entries(S.lendGear.passive)) pass[k] = (pass[k] || 0) + v;
       out = { ...out, loadouts: { ...(out.loadouts || {}), player: { ...P, passives: pass } } };
     }   // Tandem T2b: summons lent to the player for this battle (engine/factions.js)
+    if (S.lendInstrument?.id) {   // Heirlooms II HW1 teaching: a speaking instrument lent for this battle only (the record Loot.passives builds: instrumentFocus + instrumentArtIds); nothing is owned
+      const insMod = () => require("../workshop/instruments.js");   // a lazy getter: called at battle build, so page order is free (engine-parts mind-duel rule)
+      let Ins = null; if (typeof require === "function") { try { Ins = insMod(); } catch { /* browser */ } } else Ins = (typeof self !== "undefined" ? self : globalThis).ConceptCombatWorkshopInstruments;
+      const L = S.lendInstrument, focus = [{ id: L.id, tier: L.tier || "basic", soul: L.soul || "noble", care: L.care ?? 10 }];
+      if (Ins?.isInstrument?.(L.id)) {
+        const P = out.loadouts?.player || {}, pass = { ...(P.passives || {}), instrumentFocus: focus, instrumentArtIds: Ins.artIdsFor(focus) };
+        out = { ...out, loadouts: { ...(out.loadouts || {}), player: { ...P, passives: pass } } };
+      }
+    }
     if (Array.isArray(S.civilians) && S.civilians.length) {
       const taken = new Set((out.participants || []).filter((p) => p.at).map((p) => K(...p.at)));
       const mids = S.civilians.some((c) => c.middle) ? middleSpots(out.arenaData, ctx, S.civilians.filter((c) => c.middle).length, taken) : [];

@@ -73,17 +73,25 @@
     verse: { name: "Held verse", help: "A drawn line, already paid for: deliver it or discard it." },
     woozy: { name: "Woozy", text: "~", color: "#c9b3e8", help: "Surgery anaesthetic: fewer action points at each turn start and ability damage reduced, until it wears off." },
     disheartened: { name: "Disheartened", text: "↓", color: "#9aa0ae", help: "After a failed trial: ΦF recovery is hindered by 10% for this battle." },
-    whatIf: { name: "What If", help: "The kit is a draft: every basic may be played as another known basic." }
+    whatIf: { name: "What If", help: "The kit is a draft: every basic may be played as another known basic." },
+    commandment: { name: "Commandment", help: "Techniques of this delivery inside the ring cost +15 AP and go on the ledger." },
+    outlaw: { name: "Outlaw", help: "Marked by the law: the marker's Statutes follow this unit everywhere; under a Warrant, every technique it casts costs +15 AP; Judgment counts it guilty." }
   };
   const finite = (n) => typeof n === "number" && Number.isFinite(n);
   const plural = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
-  function rows(a, { showParry = false, showAmbush = false, actors = null, content = null } = {}) {
+  // Heirlooms II HW1 (R-20261203-47): a held song shows as "Playing". Read through workshop/instruments.js holding(),
+  // which never sweeps or writes; callers that have the battle state pass it as `state`.
+  const instruments = () => (typeof module === "object" && module.exports ? (() => { try { return require("./workshop/instruments.js"); } catch { return null; } })() : (typeof self !== "undefined" ? self : globalThis).ConceptCombatWorkshopInstruments) || null;
+  function rows(a, { showParry = false, showAmbush = false, actors = null, content = null, state = null } = {}) {
     const out = [];
     const who = (id) => actors?.[id]?.name || null;
     const ability = (id) => content?.abilities?.[id]?.name || id;
     for (const [key, def] of Object.entries(DEFINITIONS)) {
       const value = a?.status?.[key]; if (!value || (key === "parry" && !showParry) || (key === "ambush" && !showAmbush)) continue;
       if ((key === "silenced" || key === "bleed") && finite(value.until) && value.until < a.ownerTurns) continue;   // spent: the effect gate and the tick both read `until`, so the card must too
+      if (key === "commandment" && !value.borne && (!a.aura || a.aura.effect !== "commandment")) continue;
+      if (key === "commandment" && value.borne && finite(value.until) && value.until < a.ownerTurns) continue;
+      if (key === "outlaw" && finite(value.until) && value.until < (a.ownerTurns || 0)) continue;
       const row = { key, ...def, detail: "", help: def.help || "", count: null };
       if (key === "poison") {
         if (finite(value.turnsLeft)) { row.count = value.turnsLeft; row.detail = plural(value.turnsLeft, "turn") + " left"; }
@@ -126,6 +134,26 @@
       if (key === "intercept" && value.by) row.detail = `${who(value.by) || value.by}${finite(value.uses) ? `, ${value.uses} left` : ""}`;
       if (key === "onePossession" && finite(value.multiplier)) row.detail = `×${value.multiplier} on its mark`;
       if (key === "imaginedRehearsal" && finite(value.hints)) row.detail = `+${value.hints} hints`;
+      if (key === "commandment") {
+        if (value.named) row.name = `Commandment · ${value.named}`;
+        row.help = value.borne
+          ? "Techniques of this delivery within 2 tiles of the bearer cost +15 AP and go on the ledger."
+          : "Techniques of this delivery inside the ring cost +15 AP and go on the ledger.";
+        if (value.borne && finite(value.until)) {
+          const left = Math.max(0, value.until - (a.ownerTurns || 0));
+          row.count = left;
+          row.detail = left > 0 ? plural(left, "turn") + " left" : "this turn";
+        }
+      }
+      if (key === "outlaw") {
+        const byName = who(value.by) || value.by;
+        if (byName) row.name = `Outlaw · by ${byName}`;
+        if (finite(value.until)) {
+          const left = Math.max(0, value.until - (a.ownerTurns || 0));
+          row.count = left;
+          row.detail = left > 0 ? plural(left, "turn") + " left" : "this turn";
+        }
+      }
       if (key === "soothed" && finite(value.throughTurn)) row.help += ` Ends after this unit's turn ${value.throughTurn}.`;
       if (key === "inebriated" && finite(value.expiresAt)) row.help += ` Clears at this unit's turn ${value.expiresAt + 1} start.`;
       // Timed barriers use their caster's owner-turn clock; never substitute the target's clock.
@@ -135,6 +163,12 @@
         if (clock) row.help += ` Expires at ${clock}'s turn ${value.expiresAt} start.`;
       }
       out.push(row);
+    }
+    const song = state && instruments()?.holding?.(state, a);
+    if (song) {
+      const item = String(song).split(">")[0], nm = item.charAt(0).toUpperCase() + item.slice(1);   // the five strings are named by their id (technique-parts.js INSTRUMENT_NAME)
+      out.push({ key: "playing", name: "Playing", text: null, color: null, icon: null, count: null, detail: nm,
+        help: "Holding a prepared song: every hit that costs LF rolls concentration, and a failed roll stops the music, losing the Tune charge and any held memory." });
     }
     // Exile tenancy (T0a): her row on the host's card. The line reads the same constants as account/tenancy.js trackerLine.
     if (a?.tenant && a.tenant.hostId === a.id) {

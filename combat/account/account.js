@@ -94,7 +94,15 @@
   const dreamKey = (id) => typeof id === "string" && id.startsWith("enemyDream:") ? id.slice(11) : null;
   const gateOf = (id) => familiarGates[id] ?? dreamGates[dreamKey(id)];
   const isFamiliar = (id) => typeof id === "string" && (Object.prototype.hasOwnProperty.call(familiarGates, id) || Object.prototype.hasOwnProperty.call(dreamGates, dreamKey(id)));
-  const familiarGates = { mitsuko: 1, perimeter_guardian: 2, napoleon: 3, the_king: 5, genghis_khan: 7, zherm: 9, kobe: 11, aristotle: 13, little_king: 16, inner_child: 20, goethe: 22, roman_emperor: 24 };
+  const familiarGates = { mitsuko: 1, perimeter_guardian: 2, napoleon: 3, the_king: 5, genghis_khan: 7, zherm: 9, kobe: 11, aristotle: 13, little_king: 16, inner_child: 20, goethe: 22, roman_emperor: 24,
+    cat_owl: 7, magical_slug: 9, monkey_companion: 11 };   // FW1 (cursor-familiar-art-wave-spec, R-20261123-28): token-only, never in benefitOrder or unlockLevels
+  // Gate why lines for token-only familiars (FW1): the picker's one-liner for an id benefitOrder does not carry (the pin there iterates benefitOrder only).
+  const FAMILIAR_WHY = {
+    cat_owl: "Reveals what hides nearby and leaves the closest foe open.",
+    magical_slug: "Slows the closest foe when called; its ultimate heals.",
+    monkey_companion: "Staggers the closest foe when called; quick and cheeky.",
+  };
+  const familiarWhy = (id) => FAMILIAR_WHY[id] || null;
 
   function hash(str) {
     let h = 2166136261;
@@ -503,7 +511,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   };
 
   // ── Familiar loadout (S5; FAMILIARS.md section 5 and test 9; R-20261103-22) ──
-  // The cap counts only the twelve token familiars (familiarGates). The Raven (always with the player, O3), dreams, passed
+  // The cap counts only the token familiars (familiarGates, fifteen since FW1). The Raven (always with the player, O3), dreams, passed
   // tandems and captured familiars (T6) pass through uncapped. `ids` null = never chosen: the first 3 owned, in palace order.
   // An emptied loadout brings the first owned familiar (test 9). A save without `familiarLoadout` is not capped at all.
   const loadoutCapped = (id) => Object.prototype.hasOwnProperty.call(familiarGates, id);
@@ -634,5 +642,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { migratePaladinPair, friendsOf, friendsMadeIn, addFriends, learnedFormsOf, learnForms, formsTaughtIn, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, recordTea, teaSealsIn };
+  return { migratePaladinPair, friendsOf, friendsMadeIn, addFriends, learnedFormsOf, learnForms, formsTaughtIn, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, recordTea, teaSealsIn };
 });

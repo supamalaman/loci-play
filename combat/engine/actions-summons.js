@@ -98,6 +98,7 @@
         const prog = summonRules.Tandem?.activeProgram?.(summon);
         const stay = summon.summon.untimed ? "for the rest of the battle or until defeated" : `for ${summon.summon.turnsLeft} turns`;
         log(s, { kind: "summon", actor: summon.id, text: `${summon.name} arrives at (${at[0]},${at[1]}) ${stay}${prog ? ` · Program: ${prog.name}` : ""}${score.correct ? ". Correct: " + score.explain : ". " + score.explain}` });
+        summonRules.applyCallEffect?.(s, summon, H);   // FW1: the familiar call effect lands once, after it arrives
       },
       callPact(s, a, act) {
         if (a.form?.golden) return "The Integrated Self has no need to summon.";
@@ -134,6 +135,7 @@
         s.pactActive = { line: act.line, owner: a.id, summonId: summon.id };
         (s.pactCodes ||= []).push({ type: "pactCalled", line: act.line });
         log(s, { kind: "summon", actor: summon.id, text: `${summon.name} answers the pact at (${at[0]},${at[1]}) for ${summon.summon.turnsLeft} turns${rate ? ` (standing rate −${Math.round(rate * 100)}%)` : ""}. No question: the pact is the answer, at full bond.` });
+        summonRules.applyCallEffect?.(s, summon, H);   // FW1: a pact call is a call too: the same effect, once
       },
       dismissPact(s, a, act) {
         const call = s.pactActive;

@@ -507,6 +507,33 @@
     const result = canSummon({ ...battle, used: usedBy(battle.used, actor.id) }, id, { unlocked: familiarSet(actor, accountList) });
     return result.ok && coherence != null ? { ...result, coherence, duration: SD.azizaStage(coherence).duration } : result;
   }
-  return { Tandem, Trial, callsPalace, familiarSet, usedKey, usedBy, canCall, NOT_A_CALLER, ownerState, freshen, revealTrueForm, revealMaxForm, maxRoom, activeForm, activeUltimate, trueFormTechnique, imaginaryFriendHost, deathDoor, deathDoorChance, deathDoorNeed, available, canSummon, placeSummon, placementTiles, makeSummonActor, afterOwnTurn, pickTarget,
+  // Familiar call effects (FW1, cursor-familiar-art-wave-spec; R-20261204-33): a row's callEffect lands once, when the familiar is
+  // called, on the nearest foe within its range of the landing tile. Existing statuses only: reveal = concealment ends within range and the
+  // nearest foe is Exposed (damage.js x1.25) until its next turn; slow = status.moveAdd (the slug's slime tiles wait for Snail Knight K2,
+  // FW2); disrupt = Stagger. ownerTurns ticks at the start of the foe's turn, so +2 is live through that turn (the engine's
+  // own stagger length, 1 for Iron Jaw or Vat Grown, conditions.js staggerTurns). H is the actions host: dist, log, eatShock, hasTrait.
+  function applyCallEffect(s, summon, H) {
+    const fx = SD.summons[summon?.summon?.key]?.callEffect;
+    if (!fx) return null;
+    const near = (u) => H.dist(s, summon.x, summon.y, u.x, u.y);
+    const foes = Object.values(s.actors).filter((u) => u && !u.defeated && !u.notArrived && u.side !== summon.side && u.side !== "bystander" && u.side !== "civilian" && !u.civilian && near(u) <= fx.range);
+    const hidden = (u) => { const c = u.status?.concealed; return !!c && (c.until == null || c.until >= (u.ownerTurns || 0)); };
+    const seen = fx.kind === "reveal" ? foes.filter(hidden) : [];
+    for (const u of seen) delete u.status.concealed;
+    const t = foes.filter((u) => !hidden(u)).sort((p, q) => near(p) - near(q) || (p.id < q.id ? -1 : 1))[0] || null;
+    let text = null;
+    if (t && fx.kind === "reveal") { t.status.exposed = { owner: summon.id, expiresAt: (t.ownerTurns || 0) + 1, why: `${summon.name} watches it: incoming damage ×1.25 from anyone but the ${summon.name}.` }; text = `${summon.name} leaves ${t.name} Exposed${seen.length ? ` and reveals ${seen.map((u) => u.name).join(", ")}` : ""}.`; }
+    else if (t && fx.kind === "slow") {   // a live step change that already reaches the foe's next turn keeps its own label and length and takes the -1; else the slow is written fresh
+      const cur = t.status.moveAdd, until = (t.ownerTurns || 0) + 2;
+      if (cur?.expiresAt >= until) cur.amount = (cur.amount || 0) + (fx.amount ?? -1);
+      else t.status.moveAdd = { label: "Sticky", owner: t.id, amount: fx.amount ?? -1, expiresAt: until };
+      text = `${summon.name}'s trail clings to ${t.name}: 1 less move next turn.`; }
+    else if (t && fx.kind === "disrupt" && !H.eatShock?.(s, t, "stagger")) { t.status.stagger = { label: "Stagger", owner: t.id, expiresAt: (t.ownerTurns || 0) + (H.hasTrait?.(t, "ironJaw") || H.hasTrait?.(t, "vatGrown") ? 1 : 2) }; text = `${summon.name} bowls into ${t.name}: Staggered.`; }
+    else if (seen.length) text = `${summon.name} reveals ${seen.map((u) => u.name).join(", ")}.`;
+    if (text) H.log(s, { kind: "effect", actor: summon.id, target: t?.id || null, text, why: [fx.text] });
+    return t ? t.id : null;
+  }
+
+  return { Tandem, Trial, applyCallEffect, callsPalace, familiarSet, usedKey, usedBy, canCall, NOT_A_CALLER, ownerState, freshen, revealTrueForm, revealMaxForm, maxRoom, activeForm, activeUltimate, trueFormTechnique, imaginaryFriendHost, deathDoor, deathDoorChance, deathDoorNeed, available, canSummon, placeSummon, placementTiles, makeSummonActor, afterOwnTurn, pickTarget,
     canOrderUltimate, orderUltimate, resolveUltimate, orderLost, data: SD };
 });

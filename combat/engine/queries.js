@@ -35,6 +35,9 @@
       const extraPhi = actor?.passives?.summonPhiAdd || 0;
       return extraPhi ? { ...cost, phiCost: (cost.phiCost || 0) + extraPhi } : cost;
     }
+    function summonDreamMax(field, actor, maxActive) {
+      return field && (actor?.widenedPalace || (actor && H.hasTrait(actor, "masterSummoner"))) ? Math.min(2, maxActive + 1) : maxActive;
+    }
     // The Actor's costumes alternate: a live actor-m means the next spawn is actor-f and vice versa;
     // the first of the battle is a seeded coin flip (mirror rule in director.js deliverCameo).
     function actorLook(s, a, ch, seed) {
@@ -147,6 +150,7 @@
       if (H.States?.refusesKind(s, s.actors[id], "move")) return [];   // States: a gate holds movement
       const a = s.actors[id];
       if (grappled(s, a) || a.status?.wrapped?.forTurn === a.ownerTurns) return [];   // Grapple: held; Binding Wraps: wrapped
+      if (H.digLocked(s, a)) return [];   // Q2 Dig in Backpack: the rest of this owner turn's movement is given up
       const budget = H.Injury.moveBudget(s, a, moveBudgetFor(s, a)), P = H.movePaths(s, a, budget); const out = [];   // Injury: wounded legs −1 (min 0), maimed legs 0
       for (const [k, n] of P.dist) if (n > 0) { const [x, y] = k.split(",").map(Number), path = P.pathTo(x,y), tempoCost = movementTempoCost(s,a,path); if (tempoCost <= a.tempo && !H.wetEnd(s, a, x, y)) out.push({ to: [x, y], path, cost: n, tempoCost }); }
       if (isMonster(a)) { const ctx = monsterCtx(s); return out.filter(o => EM.canEndAt(a, o.to, ctx).ok); }   // shade to shade, inside its haunt, never beside fire
@@ -395,6 +399,6 @@
       }
     }
     const RivalAims = typeof module === "object" && module.exports ? require("../modes/rival-aims.js") : globalThis.ConceptCombatRivalAims;
-    return { RivalAims, froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, bodyStyle, animatedBodyRules, toonFloor, summonPhiAdd, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
+    return { RivalAims, froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, bodyStyle, animatedBodyRules, toonFloor, summonPhiAdd, summonDreamMax, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
   })();
 });

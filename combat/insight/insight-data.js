@@ -182,6 +182,9 @@
     // Biology (Mala, 2026-10-10): innate, never imitable. Who carries it: classes-data.js `magic` (kept in step by
     // tests/performers.test.mjs). It decides how a Bard's charm and a Musician's song take (kits-data.js soothe tables).
     touchedByMagic: { name: "Touched by Magic", category: "biology", text: "Made of magic, or shaped by it early. Charms meet practiced resistance in a person like this; a creature like this is drawn to them.", difficulty: 2 },
+    // Master Summoner (claude-familiar-choice-spec Part C MS1; R-20261109-10, R-20261109-26, R-20261128-08, R-20261203-53):
+    // rare innate biology trait (not imitable); counts as Widened Palace in a Dream Space, cap 2 from any source.
+    masterSummoner: { name: "Master Summoner", category: "biology", rare: true, text: "While in a Dream Space, may have one more summon out (two at most, from any source).", open: true },
     // Animated Body (codex-animated-body-trait-spec rev 2, AB1a; Mala 2026-11-13 R-20261113-01, made scary 2026-11-22 R-20261122-44). Rules: animated-body/animated-body.js.
     // Lab record: reference Game-altering 1400, never grafted (what you are, like immortal; surgery.js). The AB1b DEV "Cartoon body" toggle is the first carrier.
     animatedBody: { name: "Animated Body", category: "biology", text: "A cartoon. Ordinary blows do a quarter, and a blow that should kill only flattens it: it sits out its next turn and is back at 1 LF (a blow before it has acted again leaves it at 1 LF without a second lost turn). Orgonite (a worn charm, a Posterity crew's drill, a tower's field) or a blow struck from inside an open dream lands in full and can finish it. Once a battle, Recover also straightens one injury grade, even at full ΦF.", open: true },
@@ -246,6 +249,8 @@
     // Cavalry is the first owner turn only. Heavy Armor is a ward replaced each round. Wired in turns.js.
     cavalry:       { name: "Cavalry", text: "Closes on the first turn: +4 movement that turn (7 instead of the normal 3). Each step still costs 10 action points. After that turn, movement is 3 again.", open: true },
     heavyArmor:    { name: "Heavy Armor", text: "Plate that thins as the fight goes on: a ward of 10 on round 1, then 9, 8, 7, down by 1 each round until 0. A hit spends the ward. The next round replaces it at the next number, even if the plate broke.", open: true },
+    // Slime Body (muse-snail-knight-spec K2, R-20261201-51): biology, so nobody imitates it. Wired in resolve.js, actions-movement.js, actions.js, turns.js.
+    slimeBody:     { name: "Slime Body", category: "biology", text: "Leaves a trail of slime on every tile walked on foot (3 rounds; +2 AP per step for non-owners on foot except Gaia).", open: true },
     // Spines (Cactus Guard SA4c3, 2026-12-02): the communed cactus's. Biology, so nobody imitates them. Wired in damage.js.
     spines:        { name: "Spines", text: "Melee contact with it answers 2 back, once per attacker per round.", open: true },
     // Cactus War (SA4c4, 2026-12-03): the communed cactus's. Wired in states.js (still_standing) and damage.js (battle_scars).
@@ -402,7 +407,7 @@
       /* feats batch, 2026-10-27 */ "packMule", "fourArms",
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
-      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars"],
+      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody"],
     psychology: ["theFare", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
@@ -809,7 +814,7 @@
     tofu_warden: { traits: ["loyal", "stubborn", "protective"], chanceTraits: [["brave", 0.5]], obs: [
       { kind: "tell", text: "Stands where the press-cloth folds; the gate never moves first.", difficulty: 1 },
       { kind: "weakness", channel: "citrinitas", text: "Propagation seeps around a set gate.", difficulty: 2 } ] },
-    ritual_chanter: { traits: ["contemplative", "dutiful", "perfectConcentration"], obs: [{ kind: "tell", text: "Goes quiet before holding a tone; the verse lands where she stands.", difficulty: 1 }] },
+    ritual_chanter: { traits: ["contemplative", "dutiful", "perfectConcentration"], chanceTraits: [["masterSummoner", 0.15]], obs: [{ kind: "tell", text: "Goes quiet before holding a tone; the verse lands where she stands.", difficulty: 1 }] },
     mangaka: { traits: ["impatient", "imaginative"], obs: [{ kind: "tell", text: "Frames the field with her hands before acting; the panel she draws is the attack.", difficulty: 1 }] },
     android_maker: { traits: ["empathic", "collaborative"], obs: [{ kind: "tell", text: "Looks to her companion before committing; the drone moves first, she covers it.", difficulty: 1 }] },
     celestial_priestess: { traits: ["contemplative", "dutiful"], obs: [{ kind: "tell", text: "Raises her staff to the sky before tuning; the note lands where the light falls.", difficulty: 1 }] },
@@ -832,7 +837,7 @@
     devouring_mother: { traits: ["lonely", "stubborn"], obs: [{ kind: "tell", text: "Opens all four arms before she takes; what she holds, she will not let go.", difficulty: 1 }] },
     tactical_operative: { traits: ["dutiful", "scout"], obs: [{ kind: "tell", text: "Signals the dog before moving; the K9 goes first, she covers its line.", difficulty: 1 }] },
     frogan: { traits: ["curious", "restless"], obs: [{ kind: "tell", text: "Tests doorways that aren't there before moving; the fight relocates where he points.", difficulty: 1 }] },
-    shaman: { traits: ["contemplative", "empathic", "thinVeil"], chanceTraits: [["culinaryTraining", 0.35], ["kitchenAnimism", 0.10]], obs: [{ kind: "tell", text: "Introduces someone you can't see before acting; the guest arrives where she gestures.", difficulty: 1 }] },
+    shaman: { traits: ["contemplative", "empathic", "thinVeil"], chanceTraits: [["culinaryTraining", 0.35], ["kitchenAnimism", 0.10], ["masterSummoner", 0.10]], obs: [{ kind: "tell", text: "Introduces someone you can't see before acting; the guest arrives where she gestures.", difficulty: 1 }] },
     magenta_trickster: { traits: ["competitive", "playfulness", "looseWrist"], obs: [
       { kind: "tell", text: "Names the strongest body on the field before he moves; a card keeps walking between his fingers.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Walk toward him: the thread goes slack and the snap is just a slap.", difficulty: 1 },
@@ -896,8 +901,8 @@
       { kind: "weakness", channel: "nigredo", text: "The gold is thick but brittle: any blow that lands cracks it, and the treasure falls.", difficulty: 1 },
       { kind: "realization", text: "He is gold only until he is hit. Chip him once with something cheap, then take what falls or fight the man underneath.", difficulty: 2, deep: true } ] },
     // The Anime Duelist (codex-anime-duelist-spec AD1a): 20/20 Vision is his scrutiny passive, Believer makes him aware of Battle Cards, Card Battler deepens his deck.
-    // The Snail Knight (muse-snail-knight-spec K1, R-20261201-43/-44): a Cartoon under plate. Heavy Armor (Mala's ask) and Animated Body (Mala: "as an anthropomorph").
-    snail_knight: { traits: ["heavyArmor", "animatedBody"], obs: [
+    // The Snail Knight (muse-snail-knight-spec K1-K2, R-20261201-43/-44/-51): a Cartoon under plate. Heavy Armor (Mala's ask), Animated Body (Mala: "as an anthropomorph"), and Slime Body (K2 trail).
+    snail_knight: { traits: ["heavyArmor", "animatedBody", "slimeBody"], obs: [
       { kind: "tell", text: "His shell plates ring when anything hits them, and he barely notices.", difficulty: 1 },
       { kind: "tell", text: "He moves like he has all day, two steps where anyone else takes three.", difficulty: 1 },
       { kind: "tell", text: "A blow that should have dropped him only squashes him flat, and he pops back up.", difficulty: 1 },

@@ -1401,7 +1401,7 @@
       { existingAbilities: { primaryBasic: "feint", primaryRefined: "feignedRetreat", secondaryBasic: "newConfiguration", secondaryRefined: "takeTheShape" }, origin: "Ramayana (Valmiki, Aranya Kanda); Surpanakha flee chain (cursor-surpanakha-flee-chain-spec)", art: "mutant-boar" }),
     // Tofu Yokai (Muse Berry BD hot-build, 2026-10-29): the pack anchor. Feints, vanishes, and wobbles through; every gift is a trick and every trick starts as a gift. Fights from concept kits; wobble in engine/damage.js, sample_tray in engine/conditions.js (SA4b2); merge staged.
     tofu_yokai: C("tofu_yokai", "Tofu Yokai", ["Deception", "Stealth"], ["Deception", "Stealth", "Inertia"],
-      [["wobble", "The first hit each round that would deal 6+ to the Yokai deals 2 less (min 0); soft curd absorbs.", { appliedBy: "web/combat/engine/damage.js ~623" }],
+      [["wobble", "The first hit each round that would deal 6+ to the Yokai deals 2 less (min 0); soft curd absorbs.", { appliedBy: "web/combat/engine/damage.js ~630" }],
        ["sample_tray", "Enemies ending their turn next to the Yokai smell the tofu: until they walk, jump or climb, their next attack must include it while they stay next to it (through the end of their next turn). Once per enemy per round.", { appliedBy: "web/combat/engine/conditions.js ~1426" }]],
       { primaryBasic: "Feint Gift: Feint (Deception kit), offered as a gift — the threat is the follow-up, not the touch.", primaryRefined: "False Tray: False Horizon (Deception kit) on the Yokai's tile: the tray is set where the enemy must step.", secondaryBasic: "Gone Like Steam: Vanish (Stealth kit): the boy is gone; only the smell of tofu remains.", secondaryRefined: "Curd-Smoke: Smoke Veil (Stealth kit): the pack shuffles behind the veil." },
       "Hundred-Night Vanishing: the Yokai and every ally within 2 Vanish; enemies that strike the empty tiles are Feinted. It needs both concepts: Deception's misdirection, Stealth's exit. Staged.",
@@ -1410,8 +1410,8 @@
       { existingAbilities: { primaryBasic: "feint", primaryRefined: "falseHorizon", secondaryBasic: "vanish", secondaryRefined: "smokeVeil" }, origin: "Muse Berry BD hot-build 2026-10-29 (Deception + Stealth; unused pair)", art: "tofu-yokai" }),
     // Tofu Archer (Muse Berry BD hot-build, 2026-10-29): the eldest sister. Holds the shrine sill at range; the shot is set. Fights from concept kits; both passives wired in engine/damage.js (SA4b1); merge staged.
     tofu_archer: C("tofu_archer", "Tofu Archer", ["Sightline", "Threshold"], ["Sightline", "Threshold", "Deception"],
-      [["sill_watch", "Ranged techniques gain +2 potency against enemies that walked, jumped or climbed this round.", { appliedBy: "web/combat/engine/damage.js ~319" }],
-       ["nigari_sets", "The first ranged hit each battle Slows its target 1 (the shot sets like curd).", { appliedBy: "web/combat/engine/damage.js ~755" }]],
+      [["sill_watch", "Ranged techniques gain +2 potency against enemies that walked, jumped or climbed this round.", { appliedBy: "web/combat/engine/damage.js ~326" }],
+       ["nigari_sets", "The first ranged hit each battle Slows its target 1 (the shot sets like curd).", { appliedBy: "web/combat/engine/damage.js ~762" }]],
       { primaryBasic: "Threaded Shot: Clear Shot (Sightline kit), threaded between the shelves.", primaryRefined: "Survey the Sill: Survey Shot (Sightline kit); what it Reveals, the pack exploits.", secondaryBasic: "Trip the Sill: Trip Threshold (Threshold kit) on the enemy's path.", secondaryRefined: "Break the Sill: Tipping Point (Threshold kit): the held threshold breaks all at once." },
       "The Sill Holds: until your next turn, no enemy may cross the Archer's sightline; crossers take 8 and stop. It needs both concepts: Sightline's thread, Threshold's gate. Staged.",
       { strength: "The longer the sightline, the thinner the enemy: movers pay double.", weakness: "Needs the thread: smoke, dazzle and point-blank rushers tangle it." },
@@ -1420,7 +1420,7 @@
     // Tofu Warden (Muse Berry BD hot-build, 2026-10-29): the younger sister. The immovable gate. PROVISIONAL: her sheet hasn't dropped; theme follows the cutter. Fights from concept kits; press_cloth wired in engine/damage.js (SA4b1), gate_stands in engine/conditions.js (SA4b2); merge staged.
     tofu_warden: C("tofu_warden", "Tofu Warden", ["Boundary", "Inertia"], ["Boundary", "Inertia", "Threshold"],
       [["gate_stands", "An enemy that walks into a tile next to the Warden stops there; it cannot walk past her (jumps, climbs, pushes and flight pass).", { appliedBy: "web/combat/engine/conditions.js ~1406" }],
-       ["press_cloth", "Adjacent allies take 1 less from area damage (min 0).", { appliedBy: "web/combat/engine/damage.js ~625" }]],
+       ["press_cloth", "Adjacent allies take 1 less from area damage (min 0).", { appliedBy: "web/combat/engine/damage.js ~632" }]],
       { primaryBasic: "Extend the Gate: Fence Line (Boundary kit): the gate extends.", primaryRefined: "None Pass: Closed Domain (Boundary kit): none pass.", secondaryBasic: "Set the Feet: Anchor (Inertia kit): the gate sets its feet.", secondaryRefined: "Full Stop: Immovable (Inertia kit): the gate does not move, full stop." },
       "Press-Cloth Bastion: a 2-tile bastion around the Warden: allies inside cannot be Pushed and the Warden cannot be moved until your next turn. It needs both concepts: Boundary's wall, Inertia's mass. Staged.",
       { strength: "The ground it stands on is settled law: nothing passes, nothing moves it.", weakness: "The law ends at its reach: outrange it or go around." },

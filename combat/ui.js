@@ -164,7 +164,7 @@
     { id: "drawer:hand", label: "Hand-To-Hand ▸", title: "Hand-To-Hand", has: (id) => ["guard", "strike"].includes(id) },
     { id: "drawer:rest", label: "Rest ▸", title: "Rest", has: (id) => ["meditate", "recover", "recoverWater", "takeKnee", "playDead", "standUp"].includes(id) },
     { id: "drawer:cards", label: "Cards ▸", title: "Cards", has: (id) => id === "cards" || String(id).startsWith("card:") },   // Battle Cards (C1): shown only while the deck is non-empty (the rows exist only then)
-    { id: "drawer:gear", label: "Gear ▸", title: "Gear", has: (id) => id === "releaseForm" || id?.startsWith("enterForm:") || id?.startsWith("vowForm:") || ["items", "cook", "drop", "swap", "resolveTrauma", "breakOrb", "takeFromCart"].includes(id) || id.startsWith("worn:") },
+    { id: "drawer:gear", label: "Gear ▸", title: "Gear", has: (id) => id === "releaseForm" || id?.startsWith("enterForm:") || id?.startsWith("vowForm:") || ["items", "cook", "drop", "dig", "swap", "resolveTrauma", "breakOrb", "takeFromCart"].includes(id) || id.startsWith("worn:") },
   ];
   const drawerOf = (it) => MENU_DRAWERS.find((d) => d.has(String(it?.id || ""))) || null;
   function foldDrawers(flat) {
@@ -261,6 +261,7 @@
   for (const key of CARD_FAMILIARS) SPRITE_DIR[key] = key;
   SPRITE_DIR.control = "control";   // benchmark instrument (docs/control.md); its sheet faces right (eye-checked 2026-11-07, reversing the 2026-10-20 call), so it is in SPRITE_FACES_RIGHT below
   SPRITE_DIR["aziza-tenant"] = "aziza-tenant";
+  for (const key of ["cat-owl", "magical-slug", "monkey-companion"]) SPRITE_DIR[key] = key;   // FW1 familiars (cursor-familiar-art-wave-spec): the summon rows carry these hyphen folders as `sprite`
   const SUMMON_SPRITES = ["the_king", "mitsuko", "inner_child", "perimeter_guardian", "napoleon", "kobe", "aristotle", "genghis_khan", "zherm", "little_king", "raven"];
   SUMMON_SPRITES.push("mosaic");   // Mosaic (T2a summon / Ordeal): faces right
   SPRITE.archivist="#ddad58";SPRITE["archivist-kaiba"]="#ddad58";
@@ -287,7 +288,7 @@
     "commune-monstera": 1.4, "commune-cobraLily": 1.4, "commune-venusFlytrap": 1.4,
     "commune-akulikuli": 1.1, "commune-sundew": 1.1, "commune-nativeFern": 1.1,
     "aziza-tenant": 1,
-    raven: 0.25 };   // Raven K2: tiny, world height 0.25 of a person (Mala, 2026-10-31); pinned equal to sprites/raven/size.json
+    raven: 0.25, "cat-owl": 0.5, "magical-slug": 0.5, "monkey-companion": 0.5 };   // FW1: the three cuts are small, world height 0.5 (size.json / size-record.json)   // Raven K2: tiny, world height 0.25 of a person (Mala, 2026-10-31); pinned equal to sprites/raven/size.json
   for (const look of C?.characters?.arantxa?.variants || []) { SPRITE_DIR[look] ||= look; SPRITE[look] ||= SPRITE.arantxa; }   // Arantxa's gowns (seeded per battle in the engine)
   const SPRITE_POSES = Object.fromEntries([...new Set(Object.values(SPRITE_DIR))].map((folder) => [folder, PLAYER_POSES]));
   for (const folder of ["dragon-boss", "oni-boss", "kaiju-boss", "sealednext"]) SPRITE_POSES[folder] = ["idle", "walk", "cast", "block", "punch", "enraged", "knocked-out"];
@@ -302,6 +303,7 @@
   for (const key of ["treasure-hunter", "treasure_hunter", "golden-relic-hunter"]) SPRITE_FACES_RIGHT[key] = true;   // Treasure Hunter TH1: both sheets face right (eye-checked at the 1.3.568 merge, Gangway IN; tools/check-sprite-facing.mjs VERIFIED)
   for (const key of CARD_FAMILIARS) { SPRITE_FACES_RIGHT[key] = true; SPRITE[key] ||= "#e9a23b"; }   // the sheets draw them facing right (unreviewed: the Cutter's NOTE)
   for (const sprite of [...SUMMON_SPRITES,...TRUE_FORM_SPRITES,...MAX_SPRITES,"mitsuko-true-form"]) SPRITE_FACES_RIGHT[sprite] = true;
+  for (const sprite of ["cat-owl", "magical-slug", "monkey-companion"]) SPRITE_FACES_RIGHT[sprite] = true;   // FW1: the cut NOTEs: directional poses face right, dodge and knockback left
   SPRITE_FACES_RIGHT["dream-frankenstein"] = true;   // the 1.3.561 re-cut (cursor-frankenstein-recut) faces right; eye-checked at the ship (Bowline IN)
   SPRITE_FACES_RIGHT["modern-artist"]=true; SPRITE_FACES_RIGHT["field-botanist"]=true; SPRITE_FACES_RIGHT["chef"]=true;   // chef directionals face right (Berry CU facing call, 2026-10-30)
   SPRITE_FACES_RIGHT.fighting_coach=true; SPRITE_FACES_RIGHT.hypebeast=true; SPRITE_FACES_RIGHT.anime_duelist=true; SPRITE_FACES_RIGHT["anime-duelist"]=true;   // AD1a: sheet strides right (cursor-anime-duelist-cut NOTE, Facing)
@@ -613,6 +615,7 @@
   FACE_ART["anime-duelist"] = ["neutral","happy","angry","sad","surprised"];
   FACE_ART["snail-knight"] = ["neutral","happy","angry","sad","surprised"]; SPRITE_FACES_RIGHT.snail_knight = true; SPRITE_FACES_RIGHT["snail-knight"] = true;   // muse-snail-knight-spec K1 lands claude-snail-knight-cut (R-20261201-27): faces landed as face-<x>.png, the sheet faces right   // AD1a consumes cursor-anime-duelist-cut (rework 1 FACE_ART row)
   for (const key of ["tofu-yokai", "tofu-archer", "tofu-warden"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Tofu trio (claude-bestiary-art-spec B2): the same five portraits a bark shows from heads/
+  for (const key of ["cat-owl", "magical-slug", "monkey-companion"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // FW1: cat-owl and slug cut as portrait-<x>.png (read through the portrait prefix below); the monkey heads/<x>.png moved to face-<x>.png at FW1, as brood-mite (a heads/ folder makes a cutscene speaker, tests/dialogue.test.mjs)
   FACE_ART["brood-mite"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the mite's five portraits were cut as portrait-<x>.png, a name nothing reads; face-<x>.png are the same files (claude-bestiary-art-spec B1-a)
   FACE_ART["feathered-shaman"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Shaman's Feathered look: the cut's portrait-<x>.png land as face-<x>.png (Mala, 2026-11-11)
   FACE_ART["aziza-tenant"] = ["neutral", "happy", "angry", "sad", "surprised"];
@@ -634,7 +637,7 @@
     const has = FACE_ART[sprite]; if (!has) return null;
     const pick = has.includes(expression) ? expression : has.includes("neutral") ? "neutral" : null;
     if (!pick) return null;
-    const prefix = sprite === "mosaic" || sprite === "aziza-tenant" ? "portrait" : "face";
+    const prefix = sprite === "mosaic" || sprite === "aziza-tenant" || sprite === "cat-owl" || sprite === "magical-slug" ? "portrait" : "face";
     return `combat/sprites/${sprite}/${prefix}-${pick}.png`;
   };
   // One portrait contract for arguments and conversations: never borrow another unit's face.
@@ -3054,6 +3057,7 @@
       U.llmConnection = null; U.llmFailed = false; U.llmPaused = false; U.llmError = ""; U.llmReady = !U.llmEnabled; U.llmSeq = 0; U.agentSessionUsed = false; U.llmActorId = null;
       U.setupOpts.mainCharacter=mainClass();
       U.setupOpts.spritePackages={...U.spritePackages};
+      U.setupOpts.backpack = practice || testBattle() ? {} : Loot.backpackOf(U.account, U.potSelection);   // Q2 Dig in Backpack: the post-pack stash, less the pot's copies; practice and test battles dig from nothing
       U.setupOpts.startingInventory = [...packed.carried, ...(U.setupOpts.scenarioGift || [])];   // SC20 Hired Hands: the scenario's gift rides in beside the packed pouch (modes/scenarios.js apply)
       U.setupOpts.equippedGear = Object.values(U.account.gear?.equipped || {}).filter(Boolean);   // relics the player wears are not doubled by the story carry (engine relicPassives)
       U.setupOpts.tandems = practice || testBattle() ? null : SM?.Trial?.battleOpts(U.account) || null;   // Tandem T2c: a failed Trial's price and a free first call ride into a real battle (summons/tandem-trial.js)
@@ -3408,6 +3412,7 @@
         if (r.confirmVow && !a.breakVow && !isAi(a.actor)) { showVowConfirm(r.confirmVow, a, r.error); return false; }
         if (r.kept) { U.s = r.state; draw(); } recordDiagnostic("Engine action rejected",r.error,a.actor,a); flashTip(r.error); return false;
       }   // kept: refused, but the state changed (contempt of court)
+      if (a.type === "digBackpack") { const d = Loot.digAndSave(U.account, a.item, (acc) => !!U.testSnapshot || (!U.saveBroken && store.set(ACCOUNT_KEY, A.serialize(acc)))); if (!d.ok) { flashTip(d.reason); return false; } U.account = d.account; }   // Q2: the stash pays and saves before the battle moves on; a failed save undoes the dig (R-20261203-06)
       U.s = r.state; U.mode = modeAfterEngineAction(U.s); U.actions.push(a); if (TP && U.tapeRec) TP.noteAction(U.tapeRec, fxBefore, a);   // Fight Tapes: the committed action and its round
       if (a.type === "riteComplete" && U.s.actors[a.actor]?.riteAugment?.ultMul > 1 && Ceremony) { const r = Ceremony.rite("tea", {}); if (Tracks) for (const c of r.cues) Tracks.cue(c.slot, c.opts || {}); flashTip(r.beats.join(" ")); }   // Tea T1: the seal beats twice and thumps (respec's eat pattern)
       try { root.ConceptCombatCardPlayFx?.play(document, document.querySelector(".cc-arena"), root.ConceptCombatCardPlayFx.cuesFor(E, U.s, U.s.log.slice(logFrom), controlledId(U.s), CardsUI), { motion: U.fullAnimation && !params.fast }); } catch (error) { console.warn("Card play animation failed", error); }   // Battle Cards C7c (R-20261123-46): a played card shows its art over the arena, to the viewers the awareness rule allows; a throw here must never stop act() after the state moved
@@ -3473,7 +3478,7 @@
       // Beads are yours the moment you bind them and gone the moment you release one, whatever happens to the battle.
       { const held = (U.s.actors.player?.beads || []).map((b) => ({ kind: b.kind, name: b.name, maxLF: b.maxLF, ...(b.mind ? { mind: b.mind } : {}) }));; const BSb = root.ConceptCombatBeadSwallow, kept = BSb ? BSb.withoutEscrow([...BSb.benched(U.setupOpts?.beads, W?.data?.monsters), ...held], U.stakeHeld) : held; if (JSON.stringify(kept) !== JSON.stringify(U.account.beads || [])) U.account.beads = kept; }   // beads the battle could not carry stay on the account (audit 1.3.449)   // a tamed mind keeps what it was
       saveAccount();
-      if (a.type === "useItem") { U.account = Loot.useCarried(U.account, a.item); saveAccount(); }
+      { const pb = fxBefore.actors?.player; if (pb?.dug || a.type === "useItem") { const was = U.account.carried?.length; U.account = Loot.mirrorPack(U.account, pb?.dug, U.s.actors?.player?.dug, a); if (U.account.carried?.length !== was) saveAccount(); } }   // Q2: dug copies that left the pack leave carried; a packed copy's use keeps today's mirror
       }
       showDialogueFrom(logFrom);
       const actionName = FX?.actionLabel?.(a, fxManifest || C.abilities[a.ability], r.events, PK?.sources?.[a.item]?.name || SM?.data?.summons?.[a.summon]?.name);
@@ -3482,7 +3487,7 @@
         ? (POSES ? POSES.route({ type: a.type, response: a.response, ability: a.ability, def: C.abilities[a.ability] }) : null) : null;
       if (pose) U.poseUntil[a.actor] = { pose, until: performance.now() + 800 };
       store.set(LAST_KEY, { setup: U.setupOpts, actions: U.actions });
-      const animated=new Set(["ability","strike","move","jump","climb","guard","respond"]);
+      const animated=new Set(["ability","strike","move","jump","climb","guard","respond","digOut"]);   // G4: the freed spray plays on Dig Out
       if(FX&&U.fxPlayer&&fxPending){
         const now=performance.now(),responseCue=FX.cueFromAbility({name:a.response==="guard"?"Guard":"Reposition",type:"respond",delivery:"contact"},{actor:a.actor,origin:fxOrigin,aim:a.to||fxOrigin,tiles:[],positions:fxPositions,response:a.response});
         U.fxPlayer.push(FX.script(responseCue,[],fxTiming),now);
@@ -4296,6 +4301,7 @@
       dressingDrawn = 0; groundDrawn = 0; astralFloorsDrawn = 0; shelfTexture = null; if (cam) drawDressing(cam); else if (astralShown() && boardRegion() === "pocket") drawAstralDressing();
       U.seen = null;
       U.fxFrame = U.fxPlayer?.sample(performance.now()) || null;
+      { const sh = U.fxFrame?.ops?.find((op) => op.op === "shake"); const tf = sh && (sh.dx || sh.dy) && U.fullAnimation && !params.fast ? `translate(${sh.dx}px, ${sh.dy}px)` : ""; if (cv.style.transform !== tf) cv.style.transform = tf; }   // G4 rev 1: the collapse board shake (fx.js shake beat); off with Full animation off (its default under prefers-reduced-motion, access-ac2) and in fast mode
       const o = overlays();
       // Ground is drawn from the real tile layer, not one generic board fill. Keep every
       // pattern deterministic so visual changes never depend on frame timing or RNG.
@@ -4727,7 +4733,7 @@
     }
     function drawActor(a, active) {
       const { tw, th } = geo, fw = a.size?.w || 1, fh = a.size?.h || 1; const [cx, cy] = centre(a.x + (fw - 1) / 2, a.y + (fh - 1) / 2);
-      if (a.status?.buried && !a.defeated) { g.save(); g.fillStyle = "#71583d"; g.beginPath(); g.ellipse(cx, cy + th * .12, tw * .36, th * .22, 0, Math.PI, 2 * Math.PI); g.fill(); g.fillStyle = "#fff1c8"; g.font = `bold ${Math.round(tw*.16)}px sans-serif`; g.textAlign = "center"; g.fillText("Buried", cx, cy + th*.15); g.restore(); return; }
+      if (a.status?.buried && !a.defeated) { g.save(); const mound = (FX && FX.MATERIAL_TINT && FX.MATERIAL_TINT[a.status.buried.material]) || "#71583d"; g.fillStyle = mound; g.beginPath(); g.ellipse(cx, cy + th * .12, tw * .36, th * .22, 0, Math.PI, 2 * Math.PI); g.fill(); g.fillStyle = "#d8cfae"; g.beginPath(); g.arc(cx - tw * .08, cy - th * .02, tw * .07, Math.PI, 2 * Math.PI); g.fill(); g.fillStyle = "#fff1c8"; g.font = `bold ${Math.round(tw*.16)}px sans-serif`; g.textAlign = "center"; g.fillText("Buried", cx, cy + th*.15); g.restore(); return; }
       // Tsukumogami: a settled or collapsed body flashes once, then only the map art remains.
       if (a.awakened && a.defeated) {
         const since = performance.now() - ((a.settledBack ? U.settledFlash?.[a.id] : U.collapsedFlash?.[a.id]) || 0);
@@ -5305,7 +5311,7 @@
         ...Object.values(s.actors).filter(u=>u.side===p.side && u.fullCourtPress && !u.defeated).map(u=>({id:`press:${u.id}`,label:`Press ▸ ${u.name}`,off:!E.fullCourtPressOptions(s,u.id).length,help:"Relocate this ally once to any open map tile for 0 AP, including across the dream boundary. Movement vows and position locks still apply."})),
         ...(p.status?.grappled && p.status.grappled.untilRound >= U.s.round ? [{ id: "breakGrapple", label: `Break the hold · ${U.s.rules.grapple.break.ap} AP`, off: p.tempo < E.breakCost(U.s, controlledId(U.s)),
           why: `You are held: no moving or dodging until the hold lapses at the end of round ${p.status.grappled.untilRound}. Breaking it always works and frees you now; a hold also breaks when either of you is moved by anything but your own Move, Jump or Climb (a shove, pull, throw, dash, swap, teleport or dodge).${E.heldCostMul(U.s, controlledId(U.s)) !== 1 ? ` Contact Reading: everything costs you ×${E.heldCostMul(U.s, controlledId(U.s))} action points while you are held, this included.` : ""}` }] : []),
-        { id: "move", label: `Move (≤${moveBudget(controlledId(U.s))})${root.ConceptCombatVows?.refuses(U.s, p, "move") ? " · Rooted" : ""}`, why: `Up to ${moveBudget(controlledId(U.s))} move points this turn. Terrain and slope change the cost, and water costs extra action points.`, off: p.tempo < U.s.rules.actionCosts.movePerPoint },   // Vows: Rooted stays labelled; choose() still sends move so confirmVow can fire
+        { id: "move", label: `Move (≤${moveBudget(controlledId(U.s))})${root.ConceptCombatVows?.refuses(U.s, p, "move") ? " · Rooted" : ""}`, why: p.digLock === p.ownerTurns ? "You dug in your backpack: no more moving this turn." : `Up to ${moveBudget(controlledId(U.s))} move points this turn. Terrain and slope change the cost, and water costs extra action points.`, off: p.tempo < U.s.rules.actionCosts.movePerPoint || p.digLock === p.ownerTurns },   // Vows: Rooted stays labelled; choose() still sends move so confirmVow can fire
         ...(E.jumpOptions(U.s, controlledId(U.s)).length ? [{ id: "jump", ap: E.jumpCost(U.s, controlledId(U.s)), label: `Jump down (${E.jumpCost(U.s, controlledId(U.s))} AP)`, why: "Drop to a lower tile. Fall damage is halved.", off: false }] : []),   // Vows: Rooted jump still chooses so confirmVow can fire
         ...(E.climbOptions(U.s, controlledId(U.s)).length ? [{ id: "climb", ap: E.climbCost(U.s, controlledId(U.s)), label: `Climb ledge (${E.climbCost(U.s, controlledId(U.s))} AP)`, off: false,
           why: `Scale a ledge two or more levels up, which a plain step cannot reach. Costs ${E.climbCost(U.s, controlledId(U.s))} AP.` }] : []),   // Vows: Rooted climb still chooses so confirmVow can fire
@@ -5324,6 +5330,7 @@
           ...(p.attendant ? [{ id: "attendantLine", label: `${p.attendant.name} · with her`, off: true, why: p.attendant.text }] : []),
           { id: "attend", label: p.attendant ? `${p.attendant.name} · call another ▸` : "Call a spirit ▸ · 20 AP · 2 ΦF", off: p.attendantCalledTurn === p.ownerTurns || p.tempo < 20 || p.pf < 2, why: p.attendantCalledTurn === p.ownerTurns ? "One spirit a turn." : (p.tempo < 20 || p.pf < 2) ? "Calling a spirit needs 20 action points and 2 ΦF." : "A spirit attends her for the rest of this turn and 3 more of her turns. The call spends 20 AP and 2 ΦF, and it is not a technique." }] : []),
         ...(p.inventory?.length ? [{ id: "drop", label: `Drop item ▸ (${p.inventory.length})`, why: "Set a carried item down and leave it behind to free a pack slot. Costs no AP." }] : []),
+        ...(digRows(s, p).length ? [(() => { const rows = digRows(s, p), open = rows.find((r) => !r.off); return { id: "dig", label: `Dig in Backpack ▸ · ${U.s.rules.actionCosts.utility} AP + remaining movement`, off: !open, why: open ? `Take one item from your backpack (the stash you did not pack) into a free pack slot. Costs ${digAp()} AP and the rest of this turn's movement; one dig a turn.` : rows[0].why }; })()] : []),   // Q2 Dig in Backpack (PACK_AND_CARE.md): a full pack, a spent dig or short AP greys it with the engine's own reason
         // What he has on (Mala, 2026-10-13: equipped items appeared nowhere in the command menu). Equipment is passive, so
         // these rows are read, not pressed: one for each equipped piece, saying what it does or that it is worn out.
         ...(Loot ? Object.entries(Loot.withBags(U.account).gear.equipped).filter(([, id]) => Loot.data.equipment[id]).map(([slot, id]) => { const it = Loot.data.equipment[id], spent = (Loot.withBags(U.account).gear.durability[id] ?? 1) <= 0;
@@ -5519,6 +5526,9 @@
     function itemAp(id) { const u = U.s.rules.actionCosts.utility, e = Loot.data.consumables[id]?.effect; return !Cook || !e || e.wild || e.hire ? u : Cook.useCost(id, u, U.s.actors.player); }   // the eater's Culinary Training prices the label too
     function itemHeldMul() { return E.heldCostMul(U.s, controlledId(U.s)) || 1; }
     function itemCost(id) { return Math.round(itemAp(id) * itemHeldMul()); }
+    function digAp() { return Math.round(U.s.rules.actionCosts.utility * itemHeldMul()); }   // Q2: the utility price as spendTempo charges it (a hold doubles it)
+    // Q2 Dig in Backpack: one row per item left in the backpack (s.backpack, set at launch), each greyed with the engine's own refusal
+    function digRows(s, p) { if (p?.id !== "player") return []; return Object.entries(s.backpack?.player || {}).filter(([, n]) => n > 0).map(([id, n]) => { const name = Loot.data.consumables[id]?.name || id, pv = E.preview(s, { type: "digBackpack", actor: p.id, item: id }); return { id: `dig:${id}`, dig: id, label: `Dig out ${name} · ${n} left`, off: !pv.ok, why: pv.ok ? `Move one ${name} into a free pack slot: ${digAp()} AP, and no more moving this turn.` : pv.error }; }); }
     function itemHelpFor(id, tempo) {
       const m = itemHeldMul(), H = Loot.data.itemHelp(id, { ap: itemCost(id), tempo, wild: W?.data.items[id], ultMax: U.s.rules.ultimateChargeMax });
       return m === 1 ? H : { ...H, detail: `${H.detail} Held: costs ×${m}.`, text: `${H.text} Held: costs ×${m}.` };
@@ -5548,6 +5558,7 @@
       if (U.menu === "attend") return Object.keys(GST?.SPIRITS || {}).map((kind) => ({ id: `attend:${kind}`, kind, label: GST.SPIRITS[kind].name, why: GST.SPIRITS[kind].text }));
       if (U.menu === "cook") return Cook.available(p.inventory || [], { inBattle: true, cook: Cook.isCook(p) }).map((rid) => { const r = Cook.recipes[rid], ap = p.passives?.cookApOverride ?? Cook.rules.cookAp[r.field ? "field" : "full"];
         return { id: `cook:${rid}`, recipe: rid, label: `${r.name} → ${Loot.data.consumables[r.out]?.name || r.out} · ${ap} AP`, why: r.teach, off: p.tempo < ap }; });
+      if (U.menu === "dig") return digRows(s, p);
       if (U.menu === "drop") return (p.inventory || []).map((id, i) => ({ id: `drop:${id}:${i}`, drop: id, label: `Drop ${Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id}`, why: `Set ${Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id} down and leave it behind. Costs no AP.` }));
       if (U.menu === "summons") return groupSummonCalls([...SM.available({ unlocked: SM.familiarSet(p, summonUnlocks()) }).filter(x => x.unlocked && SM.callsPalace(p)).map(x => {   // K1 O2: the caller's own set
         const cost = E.summonProfile(s, p.id, x.id), can = E.summonReadiness(s, p.id, x.id, summonUnlocks());
@@ -5755,7 +5766,7 @@
       }
       const items = menuList();
       U.menuIndex = Math.min(U.menuIndex, Math.max(0, items.length - 1));
-      el.innerHTML = `<div class="cc-title">${U.menu === "root" ? "Command" : `<button type="button" class="cc-back" data-cmd="back">◂</button> ${{ tech: "Techniques", strike: "Strike · choose tempo", observe: "Observe", investigate: "Investigate", insight: "Insight", trial: "Trial", convene: "Convene the Court", mockTrial: "Mock trial", lens: "Lens", swap: "Swap secondary", items: "Use item", drop: "Drop item", cook: "Cook", attend: "Call a spirit", summons: SM?.callsPalace(controlledFighter(s)) ? "Call a familiar" : "Call an ally", ...Object.fromEntries(MENU_DRAWERS.map((d) => [d.id, d.title])) }[U.menu]}`}${U.menu === "root" && typeof apHead === "function" ? apHead(controlledFighter(s), E.heldCostMul(s, controlledId(s))) : ""}</div>` +
+      el.innerHTML = `<div class="cc-title">${U.menu === "root" ? "Command" : `<button type="button" class="cc-back" data-cmd="back">◂</button> ${{ tech: "Techniques", strike: "Strike · choose tempo", observe: "Observe", investigate: "Investigate", insight: "Insight", trial: "Trial", convene: "Convene the Court", mockTrial: "Mock trial", lens: "Lens", swap: "Swap secondary", items: "Use item", drop: "Drop item", dig: "Dig in Backpack", cook: "Cook", attend: "Call a spirit", summons: SM?.callsPalace(controlledFighter(s)) ? "Call a familiar" : "Call an ally", ...Object.fromEntries(MENU_DRAWERS.map((d) => [d.id, d.title])) }[U.menu]}`}${U.menu === "root" && typeof apHead === "function" ? apHead(controlledFighter(s), E.heldCostMul(s, controlledId(s))) : ""}</div>` +
         (U.menu === "root" && U.mode === "menu" && CS ? `<div class="cc-search"><input id="ccSearch" type="search" placeholder="Search commands  /" autocomplete="off" spellcheck="false" aria-label="Search commands" value="${esc(U.search || "")}"></div>${quickBarMarkup()}<div id="ccSearchResults" ${U.search ? "" : "hidden"}>${U.search ? searchResultsMarkup() : ""}</div>` : "") +
         `<div id="ccMenuRows" ${U.menu === "root" && U.search ? "hidden" : ""}>` +
         items.map((it, i) => it.fold ? foldMarkup(it, i) : `${it.group && it.group !== items[i - 1]?.group ? `<div class="cc-group">${esc(it.group)}</div>` : ""}<div class="cc-command-row${it.inFold ? " cc-in-fold" : ""}" data-help-i="${i}"><button type="button" title="${esc(menuHelp(it))}" class="cc-item ${i === U.menuIndex ? "on" : ""} ${it.cur ? "cur" : ""}${it.dim ? " cc-dim" : ""}" data-i="${i}" ${it.off ? "disabled" : ""}${it.dim ? " aria-disabled=\"true\"" : ""}>
@@ -5797,7 +5808,7 @@
     // Every command is a row in some menu state: root (drawers fold root rows), or one of the submenus below. A command's
     // key is "<state>|<row id>"; running it re-enters that state and chooses the row, so search and pins never duplicate
     // what a row does.
-    const SUBMENUS = ["tech", "strike", "observe", "investigate", "lens", "swap", "items", "cook", "drop", "summons"];
+    const SUBMENUS = ["tech", "strike", "observe", "investigate", "lens", "swap", "items", "cook", "drop", "dig", "summons"];
     const cleanLabel = (t) => String(t || "").replace(/\s*▸.*$/, "").trim();
     function commandIndex() {
       const s = U.s; if (!s || s.outcome) return [];
@@ -5883,7 +5894,7 @@
     const groupRitual = (rows) => rows.map((it, i) => ({ it, i, g: ritualGroup(it) })).sort((a, b) => a.g[0] - b.g[0] || a.i - b.i).map(({ it, g }) => ({ ...it, group: g[1] }));
     function gearGroup(it) {   // Gear drawer: what you carry, what you wear, the forms you can take (Mala, 2026-10-30)
       const id = String(it?.id || "");
-      if (["items", "cook", "drop", "takeFromCart"].includes(id)) return [0, "Pack"];
+      if (["items", "cook", "drop", "dig", "takeFromCart"].includes(id)) return [0, "Pack"];
       if (id.startsWith("worn:")) return [1, "Worn"];
       if (id === "breakOrb" || id === "releaseForm" || id.startsWith("enterForm:") || id.startsWith("vowForm:")) return [2, "Forms"];
       if (id === "swap") return [3, "Loadout"];
@@ -5987,7 +5998,7 @@
           U.mode = "target"; U.menu = "root"; U.sel = { card: it.card, tg: { range: row.targets, legal: row.targets.map((at) => ({ at })) } }; U.cursor = row.targets.find((p) => p[0] === s.actors[controlledId(s)].x && p[1] === s.actors[controlledId(s)].y) || row.targets[0]; return render();   // a zone or an equip starts on its owner's own tile (the nearest sensible centre), a foe card on the first ringed foe
         }
         if (it.id === "scramble" || it.id === "playDead" || it.id === "standUp") return act({ type: it.id, actor: "player" });
-        if (["tech", "strike", "observe", "investigate", "lens", "swap", "items", "cook", "drop", "summons", "attend"].includes(it.id)) { U.menuFrom = U.afterActMenu || U.menu; U.menu = it.id; U.menuIndex = 0; return render(); }   // afterActMenu still holds the drawer: the reset above already flattened U.menu
+        if (["tech", "strike", "observe", "investigate", "lens", "swap", "items", "cook", "drop", "dig", "summons", "attend"].includes(it.id)) { U.menuFrom = U.afterActMenu || U.menu; U.menu = it.id; U.menuIndex = 0; return render(); }   // afterActMenu still holds the drawer: the reset above already flattened U.menu
         if (it.id === "insight") { U.menuFrom = U.afterActMenu || U.menu; U.menu = "insight"; U.menuIndex = 0; return render(); }
         if (it.id.startsWith("order:")) { const [, to, role, focus] = it.id.split(":"); U.afterActMenu = inDrawer() ? U.menu : null; if (inDrawer()) U.menu = "root"; act({ type: "order", actor: "player", target: to, role, focus: focus || null }); return render(); }
         if (it.id === "convene") { U.menuFrom = U.afterActMenu || U.menu; U.menu = "convene"; U.menuIndex = 0; return render(); }
@@ -6122,6 +6133,7 @@
         U.mode = "target"; U.menu = "root"; U.sel = { item: it.item, tg: { range: legal.map(l => l.at), legal } }; U.cursor = [p.x, p.y]; return render();
       }
       if (U.menu === "drop") return act({ type: "dropItem", actor: "player", item: it.drop });
+      if (U.menu === "dig") { const ok = act({ type: "digBackpack", actor: "player", item: it.dig }); if (ok) U.menu = "root"; return; }
       if (U.menu === "cook") { const ok = act({ type: "cook", actor: "player", recipe: it.recipe }); if (ok) U.menu = "root"; return; }
       if (U.menu === "attend") { const ok = act({ type: "attend", actor: "player", kind: it.kind }); if (ok) U.menu = "root"; return; }
       if (U.menu === "summons" && it.beastKey) return act({ type: "callBeast", actor: "player", key: it.beastKey, at: it.at });   // a learned beast: no summon question
@@ -6650,7 +6662,7 @@
         if(U.setupOpts?.trueFormSpriteTest && U.menu==="root") { el.innerHTML=`<div class="cc-title">Aristotle · true-form test</div><p>Open Dream Space to reveal Aristotle’s new form. End your turn to watch First Principles reveal an enemy trait and reduce its AP. His new appearance and Golden Mean resistance last until he disappears.</p><p>Attack close-ups enlarge the new sprites. This practice leaves saved progression unchanged.</p>`;return; }
         if(U.setupOpts?.attackCloseupTest && U.menu==="root") { el.innerHTML=`<div class="cc-title">Attack close-up · test</div><p>Strike the adjacent Student to see the melee pop-up. End your turn to watch ranged attacks from the Surveyor. Use Animation: Full / Fast above the battle log to compare; Escape skips a pop-up.</p><p class="cc-muted">Practice battle · saved progression unchanged.</p>`;return; }
         if(U.s.focusedDreamTest && U.menu==="root" && !U.s.dreamSpace) { el.innerHTML=`<div class="cc-title">Focused Dream · test 1</div><p>Full ULT is ready. Open Dream Space, then Compress Dream to radius 2. The Student stays inside; Sieve and Gardener remain outside. Try moving across the glowing edge, then cast Bastion Collapse at full ULT, or imbue your Barrier aura. Bastion still costs 50 AP: bank AP before opening, or use Overclock if you are short. Diffusion can still attack inward from outside; move near the lower edge to meet the Gardener's wave.</p><p class="cc-muted">The normal ULT clock still closes the dream. Play again resets this practice battle.</p>`;return; }
-        if (["root", "insight", "items", "cook", "drop", "summons", "strike", "mockTrial", "trial", "convene"].includes(U.menu) || inDrawer()) {
+        if (["root", "insight", "items", "cook", "drop", "dig", "summons", "strike", "mockTrial", "trial", "convene"].includes(U.menu) || inDrawer()) {
           const selected = (menuList())[U.menuIndex], text = selected && (U.menu === "insight" ? selected.help : menuHelp(selected));
           // an item row splits its text: what it does, then cost / target / refusals
           if (text) { el.innerHTML = `<div class="cc-title">${esc(selected.heading || selected.label || selected.group)}</div><p>${esc(selected.helpEffect || text)}</p>${selected.helpDetail ? `<p class="cc-muted">${esc(selected.helpDetail)}</p>` : ""}`; return; }
@@ -6788,7 +6800,7 @@
           <div class="cc-bars"><span class="cc-lbl">LF</span><span class="cc-bar"><i class="lf" style="width:${100 * a.lf / a.maxLF}%"></i></span><span class="cc-num">${a.lf}/${a.maxLF}</span>
             <span class="cc-lbl">ΦF</span><span class="cc-bar"><i class="pf" style="width:${100 * a.pf / Math.max(1,a.maxPF)}%"></i></span><span class="cc-num">${a.pf}/${a.maxPF}</span>${a.summon ? "" : `<span class="cc-lbl">ULT</span><span class="cc-bar"><i class="ult" style="width:${100 * a.ultimateCharge / s.rules.ultimateChargeMax}%"></i></span><span class="cc-num">${a.ultimateCharge}/${s.rules.ultimateChargeMax}</span>`}</div>
           ${!enemy ? E.emergentIdeas(s,a.id).map(idea=>`<div class="cc-muted">Emergent idea · ${esc(idea.name)} · ${E.summonProfile(s,a.id).apCost} AP per call · ${E.summonProfile(s,a.id).maxActive} at a time · ${idea.effects.wardProtection} ward/turn</div>`).join("") : ""}
-          ${root.ConceptCombatStatus.html(root.ConceptCombatStatus.rows(a, { showParry: !enemy || !!s.disclosures?.[a.id]?.rebound, showAmbush: !enemy, actors: s.actors, content: C }), esc, a.id)}
+          ${root.ConceptCombatStatus.html(root.ConceptCombatStatus.rows(a, { showParry: !enemy || !!s.disclosures?.[a.id]?.rebound, showAmbush: !enemy, actors: s.actors, content: C, state: s }), esc, a.id)}
           ${a.status.ward?.emergentIdea ? `<div class="cc-muted">${esc(a.status.ward.label)} · ${a.status.ward.protection} remaining</div>` : ""}
           ${a.notArrived ? `<div class="cc-muted">Arrives round ${a.arrivesRound}</div>` : ""}
           ${(() => { const line = CardsUI && E.cards ? CardsUI.unitLine(E.cards.viewFor(s, controlledId(s), a.id)) : ""; return line ? `<div class="cc-muted cc-cards-line">${esc(line)}</div>` : ""; })()}

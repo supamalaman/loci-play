@@ -8,7 +8,8 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.ConceptCombatFX = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
-  const DURATIONS = { pose: 200, bodyCast: 640, travel: 420, impact: 220, float: 640, wait: 280, slide: 200, announce: 240 };
+  const SHAKE = { base: 1, perSlump: 0.25, maxSlumps: 12 };   // G4 rev 1: board shake in px, 1 px for one slump up to 4 px at 12 or more
+  const DURATIONS = { pose: 200, bodyCast: 640, travel: 420, impact: 220, float: 640, wait: 280, slide: 200, announce: 240, tremor: 300, slump: 450, stagger: 120 };
   const SHAPES = ["line", "routed", "field", "placed", "self", "delayed", "contact", "release"];
   const MATERIALS = {
     nigredo: { id: "nigredo", gesture: "stamp", width: 7, core: "#c45a3a" },
@@ -16,6 +17,8 @@
     citrinitas: { id: "citrinitas", gesture: "stain", width: 5, core: "#e2b34a" },
     rubedo: { id: "rubedo", gesture: "pulse", width: 4, core: "#e07090" },
   };
+  // G4: collapse soil tints, keyed by map char (the step material). ui.js reads this for the burial mound.
+  const MATERIAL_TINT = { ",": "#4f4230", m: "#6b4f2e", T: "#6b4f2e", w: "#5f7a6a", "~": "#5f7a6a", "^": "#6a7050", "*": "#8b7863" };
   // Channel placeholders for a technique with no concept look. Trail is presentation.
   const DEFAULTS = {
     nigredo: Object.assign({ name: "Impact", trail: "heavy" }, MATERIALS.nigredo),
@@ -368,13 +371,13 @@
     return null;
   }
 
-  function addEvent(beats, cue, event, path) {
+  function addEvent(beats, cue, event, path, burialTint, stagger) {
     if (!event || !event.kind) return;
     if (event.kind === "damage") {
       const at = pointOf(cue, event, path);
       const damageType = event.damageType || (cue && cue.damageType) || "nigredo";
       const seen = look({ concept: cue && cue.concept, color: cue && cue.color, damageType });
-      const color = tint(seen.color, damageType);
+      const color = (event.actor === "collapse" && burialTint && burialTint[event.target]) || tint(seen.color, damageType);
       const impact = { kind: "impact", dur: "impact", blocks: true, at, damageType, color, width: seen.width, glyph: seen.glyph, actor: event.actor || null, target: event.target || null };
       if (seen.glyph === "thread" && cue && cue.origin) impact.from = cue.origin.slice();
       if (event.target && (event.amount || 0) > 0) impact.flinch = "knockback";   // nothing got through (a ward took it all): no flinch   // a landed hit knocks back (poses.js falls back to block)
@@ -426,6 +429,43 @@
       beats.push({ kind: "slide", dur: "slide", blocks: true, points: normalizeTiles(event.path), actor: event.actor || null, color: "#e8eef7" });
       return;
     }
+    // G4: the collapse family. Beats follow the log order: tremor on the warning, the dodge hop,
+    // per slump a slide plus dust, crumble chunks, the burial pour, shudder ticks and the dig-out spray.
+    if (event.kind === "collapseWarning" && event.tiles && event.tiles.length) {
+      beats.push({ kind: "tremor", dur: "tremor", blocks: true, tiles: event.tiles.map((t) => t.slice()), color: "#6e675e", actor: event.actor || null });
+      return;
+    }
+    if (event.kind === "respond" && event.response === "reposition" && event.safe) {
+      const at = pointOf(cue, event, path), apex = [at[0], at[1] - 0.35];
+      beats.push({ kind: "slide", dur: "slide", blocks: true, points: [at.slice(), apex, at.slice()], color: "#e8eef7", actor: event.actor || null, dodge: true });
+      beats.push({ kind: "impact", dur: "impact", blocks: false, at: at.slice(), color: "#8c785b", width: 2, actor: event.actor || null, target: null });
+      return;
+    }
+    if (event.kind === "collapse" && event.tiles && event.tiles.length > 1) {
+      const tint = MATERIAL_TINT[event.material] || "#6b5b45", bank = event.tiles[0], hole = event.tiles[event.tiles.length - 1];
+      beats.push({ kind: "slump", dur: "slump", blocks: false, points: [bank.slice(), hole.slice()], color: tint, material: event.material || null, actor: event.actor || null });
+      beats.push({ kind: "impact", dur: "impact", blocks: false, at: hole.slice(), color: tint, width: 3, actor: event.actor || null, target: null });
+      beats.push({ kind: "wait", dur: "stagger", blocks: true, ms: stagger, stagger });
+      return;
+    }
+    if (event.kind === "crumble" && event.tiles && event.tiles.length) {
+      beats.push({ kind: "crumble", dur: "impact", blocks: false, at: event.tiles[0].slice(), color: "#8b7863", width: 3, actor: event.actor || null });
+      return;
+    }
+    if (event.kind === "buried" && event.tiles && event.tiles.length) {
+      const tint = MATERIAL_TINT[event.material] || "#6b5b45";
+      beats.push({ kind: "impact", dur: "impact", blocks: true, at: event.tiles[0].slice(), color: tint, width: 4, material: event.material || null, actor: event.actor || null, target: event.target || null });
+      return;
+    }
+    if (event.kind === "buriedTick" && event.tiles && event.tiles.length) {
+      const tint = (burialTint && burialTint[event.target]) || "#6b5b45";
+      beats.push({ kind: "impact", dur: "impact", blocks: true, at: event.tiles[0].slice(), color: tint, width: 1.5, actor: event.actor || null, target: event.target || null });
+      return;
+    }
+    if (event.kind === "freed" && event.tiles && event.tiles.length) {
+      beats.push({ kind: "impact", dur: "impact", blocks: true, at: event.tiles[0].slice(), color: "#7a5c3e", width: 3, actor: event.actor || null, target: event.target || null });
+      return;
+    }
     const heal = healAmount(event);
     if (heal != null) pushFloat(beats, "+" + heal, HEAL, pointOf(cue, event, path), event);
   }
@@ -436,7 +476,7 @@
     const cap = o.cap == null ? 720 : o.cap;
     const over = o.ms || {};
     for (const b of beats) {
-      const base = over[b.dur] != null ? over[b.dur] : DURATIONS[b.dur];
+      const base = b.ms != null ? b.ms : (over[b.dur] != null ? over[b.dur] : DURATIONS[b.dur]);   // G4: a stagger beat carries its own ms
       b.ms = scale === 0 ? 0 : base * scale;
     }
     if (scale !== 0 && cap >= 0) {
@@ -582,6 +622,11 @@
     }
     if (beat.kind === "float") return [{ op: "float", at: beat.at, text: beat.text, color: beat.color, p, actor: beat.actor, target: beat.target, hold: beat.ms <= 0 }];
     if (beat.kind === "slide") return [{ op: "slide", points: polylineUntil(beat.points, p), color: beat.color, p, actor: beat.actor }];
+    if (beat.kind === "tremor") return [{ op: "hatch", tiles: beat.tiles || [], color: beat.color, p }];
+    if (beat.kind === "slump") return [{ op: "slide", points: polylineUntil(beat.points, p), color: beat.color, p, actor: beat.actor },
+      { op: "sag", at: beat.points[0].slice(), dir: -1, color: beat.color, p }, { op: "sag", at: beat.points[beat.points.length - 1].slice(), dir: 1, color: beat.color, p }];   // G4 rev 1: the bank's drawn top eases down a level, the hole's eases up
+    if (beat.kind === "shake") { const k = (1 - p) * beat.amp, w = p * beat.ms / 40; return [{ op: "shake", dx: Math.round(Math.sin(w * 2.3) * k * 10) / 10, dy: Math.round(Math.cos(w * 3.1) * k * 0.6 * 10) / 10, p }]; }   // G4 rev 1: the board shake (ui.js offsets the canvas)
+    if (beat.kind === "crumble") return [{ op: "stamp", at: beat.at, from: null, material: null, color: beat.color, width: beat.width, p, glyph: null }];
     if (beat.kind === "coil") return [{ op: "coil", at: beat.at, color: beat.color, p }];
     if (beat.kind === "pass") {
       const line = { op: "polyline", points: (beat.points || []).map((pt) => pt.slice()), color: beat.color, width: beat.width, p: 1, head: true, shape: "line", trail: "needle", heavy: true };
@@ -631,10 +676,20 @@
       else if (op.op === "pip") strokePip(ctx, op, toPx, size);
       else if (op.op === "layer") paintLayer(ctx, op, toPx, size);
       else if (op.op === "dim") paintDim(ctx, op, toPx, size);
+      else if (op.op === "sag") fillSag(ctx, op, toPx, size);
       ctx.restore();
     }
   }
 
+  // G4 rev 1 (spec 1j step 3): a slumping bank's top face sinks one level while the hole's rises one level. The board itself is
+  // drawn from the settled heights, so the beat paints the moving face over it: a band in the soil tint that travels a quarter
+  // tile (one drawn level) down on the bank and up out of the hole, fading out as the slump ends.
+  function fillSag(ctx, op, toPx, size) {
+    const [cx, cy] = toPx(op.at), p = Math.max(0, Math.min(1, op.p || 0)), lift = size * 0.25;
+    const y = op.dir < 0 ? cy - lift * (1 - p) : cy + lift * (1 - p);
+    ctx.globalAlpha = 0.55 * (1 - p * 0.6); ctx.fillStyle = op.color || "#6b5b45";
+    ctx.fillRect(cx - size * 0.42, y - size * 0.18, size * 0.84, size * 0.36);
+  }
   function offsetPath(pts, dist) {
     if (!pts || pts.length < 2) return (pts || []).map((p) => p.slice());
     return pts.map((p, i) => {
@@ -1523,9 +1578,17 @@
         });
       }
       const list = ult === "recoilCascade" && !announceOnly ? orderRecoilEvents(evs, built, path) : evs;
+      const burialTint = {};   // G4: buried events carry the material; burial damage floats in its tint
+      let collapses = 0;
+      for (const e of list) {
+        if (e && e.kind === "buried" && e.target) burialTint[e.target] = MATERIAL_TINT[e.material] || null;
+        if (e && e.kind === "collapse" && e.tiles && e.tiles.length > 1) collapses++;
+      }
+      // G4: slumps start 120 ms apart; a long cascade compresses the stagger so the last slump ends by 3 s
+      const stagger = collapses > 1 ? Math.min(120, Math.floor((3000 - 450 - 200) / (collapses - 1))) : 120;
       for (const e of list) {
         if (announceOnly && e.kind === "announce") continue;
-        addEvent(beats, built, e, path);
+        addEvent(beats, built, e, path, burialTint, stagger);
       }
     }
     if (ult === "undividedAttention" && built && !announceOnly && !commit && attentionLands(built, path, evs)) {
@@ -1581,16 +1644,23 @@
     }
     // A named ultimate plays to its row's cap when the caller passes none, or when the caller opts in with rowCaps and its cap
     // is shorter: the battle screen passes 880 for every cue (ui.js fxTiming), which kept every row from applying live.
-    // Fast mode stays instant through its scale of 0 (layout makes every beat 0 ms); any other explicit cap still wins. R-20261115-29 (Mala, 2026-11-15), FX3 F2 rev 1.
+    // Fast mode stays instant through its scale of 0 (layout makes every beat 0 ms); any other explicit cap still wins, except that a collapse
+    // cascade (G4) lifts a smaller explicit cap to its own 1.5 s or 3 s cap so its slumps can play. R-20261115-29 (Mala, 2026-11-15), FX3 F2 rev 1.
     const rowCap = ult && ULTIMATES[ult] ? ULTIMATES[ult].cap : null;
-    const raised = rowCap != null && (opts == null || opts.cap == null || (opts.rowCaps === true && opts.cap < rowCap));
-    const layoutOpts = raised ? Object.assign({}, opts, { cap: rowCap }) : opts;
+    const slumps = beats.filter((b) => b && b.kind === "slump").length;
+    if (slumps > 0) beats.push({ kind: "shake", dur: "slump", blocks: false, amp: SHAKE.base + SHAKE.perSlump * Math.min(slumps, SHAKE.maxSlumps), slumps });   // G4 rev 1: a light shake that grows with the slumps; spans the cascade after layout
+    const cascadeCap = slumps >= 6 ? 3000 : slumps > 0 ? 1500 : null;   // G4: a cascade lays out in 3 s or less
+    const rowRaised = rowCap != null && (opts == null || opts.cap == null || (opts.rowCaps === true && opts.cap < rowCap));
+    const cascadeRaised = cascadeCap != null && (opts == null || opts.cap == null || opts.cap < cascadeCap);
+    const layoutOpts = (rowRaised || cascadeRaised) ? Object.assign({}, opts, { cap: cascadeRaised ? cascadeCap : rowCap }) : opts;
     const timed = layout(beats, layoutOpts);
+    { const sk = beats.find((b) => b.kind === "shake"), sl = beats.filter((b) => b.kind === "slump");   // G4 rev 1: the shake runs from the first slump to the last
+      if (sk && sl.length) { sk.start = sl[0].start; sk.end = Math.max(...sl.map((b) => b.end)); sk.ms = sk.end - sk.start; timed.tail = Math.max(...beats.map((b) => b.end)); } }
     return { pose: built ? built.pose : null, actor: built ? built.actor : null, beats, blockingMs: timed.blockingMs, tail: timed.tail, path, cue: built };
   }
 
   return {
-    DURATIONS, MATERIALS, DEFAULTS, CONCEPTS, SHAPES, ULTIMATES, tint, look, cueFromAbility, actionLabel, facingRight, stopFromEvents, lineTiles,
+    DURATIONS, MATERIALS, MATERIAL_TINT, SHAKE, DEFAULTS, CONCEPTS, SHAPES, ULTIMATES, tint, look, cueFromAbility, actionLabel, facingRight, stopFromEvents, lineTiles,
     ultimateId, script, marks, frame, createPlayer, paint,
   };
 });

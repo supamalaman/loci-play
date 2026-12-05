@@ -273,7 +273,7 @@
       const field = dreamSpaceRules?.contains(s.dreamSpace, actor?.x, actor?.y) ? s.dreamSpace : null;
       const cost = H.summonPhiAdd(actor, dreamSpaceRules ? dreamSpaceRules.summonCost(field, base) : base);
       const profile = { ...(EmergentIdeas ? EmergentIdeas.summonProfile(actor, cost) : { ...cost, wardProtection: 0 }), maxActive: summonRules?.data.rules.maxActive ?? 1 };
-      if (field && actor?.widenedPalace) profile.maxActive += 1;   // Widened Palace dream slot
+      profile.maxActive = H.summonDreamMax(field, actor, profile.maxActive);
       return { ...profile, ...summonRules?.Trial?.profile(s, actor, key), active: Object.values(s.actors).filter(u => EmergentIdeas?.summonerOf(u) === id && EmergentIdeas.summonPresent(u)).map(u => u.id) };
     }
     // summonQuestionHints lives in engine/queries.js (moved whole for O2c: engine.js is at its cap).
@@ -557,7 +557,7 @@
       if (opts.bossRush) s.bossRush = true;
       if (opts.houses !== false) H.spawnHouse(s);   // a contested house near the center, on a roll (engine/houses.js)
       for (const u of Object.values(s.actors)) if (u.boss === "gaia") { H.setGaiaForm(s, u, bossRules?.data?.bosses?.gaia?.startForm || "restored"); H.landState(s).gaia = u.id; }   // she starts as the Living Accord   // the boss rush (docs/boss-rush.md): read by the data center's turn-one roll
-      const carriedOrbs = opts.devPlayground ? bossRules?.publicOrbs?.() : opts.orbs; H.carryLearnedForms?.(s, opts); H.nameRandomFoes?.(s); H.assignEnemyLoci?.(s); H.carryLegacy?.(s, opts); H.carryBeasts?.(s, opts); H.carryFruit?.(s, opts); H.carryTenant?.(s, opts); H.carryOrder?.(s, opts); H.fishRound?.(s, true); if (Array.isArray(opts.wildFriends) && opts.wildFriends.length) s.wildFriends = opts.wildFriends.slice();   // learned forms (docs/learned-forms.md)
+      const carriedOrbs = opts.devPlayground ? bossRules?.publicOrbs?.() : opts.orbs; H.carryLearnedForms?.(s, opts); H.nameRandomFoes?.(s); H.assignEnemyLoci?.(s); for (const carry of [H.carryLegacy, H.carryBeasts, H.carryFruit, H.carryTenant, H.carryOrder, H.carryBackpack]) carry?.(s, opts); H.fishRound?.(s, true); if (Array.isArray(opts.wildFriends) && opts.wildFriends.length) s.wildFriends = opts.wildFriends.slice();   // learned forms (docs/learned-forms.md)
       if (Array.isArray(carriedOrbs) && carriedOrbs.length) { const hero = s.actors[s.modeSetup?.hero || "player"]; if (hero) hero.orbs = carriedOrbs.filter((id) => bossRules?.data?.orbs?.[id]); } s.vessels = opts.vessels ? { ...opts.vessels } : null;   // orbs kept on the account (docs/brain-chip.md)   // vessel economy: the packed pouch rides in (null → apprentice shard via pouch())
       if (Array.isArray(opts.beads) && opts.beads.length) { const hero = s.actors[s.modeSetup?.hero || "player"]; if (hero) hero.beads = opts.beads.filter(b => b && (wildRules?.data?.monsters?.[b.kind] || (b.kind === "dream" && typeof b.mind?.key === "string" && b.mind.key && b.name))).map(b => b.kind === "dream"
         ? { kind: "dream", name: b.name, maxLF: b.maxLF || 40, mind: { ...b.mind, dream: { ...(b.mind.dream || {}), key: b.mind.key } } }   // a tamed monster of the mind, kept between battles (2026-10-14)

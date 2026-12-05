@@ -357,6 +357,49 @@
       identity: "What was seen is not lost; it is carried back and handed on.",
       chanceTraits: [["messenger", 1]] },   // R2: the Raven always arrives holding Messenger
 
+    // Familiar art wave FW1 (cursor-familiar-art-wave-spec; R-20261123-28, R-20261204-33): three callable stubs on cleared cuts.
+    // tokenOnly: bought with a familiar token at the account's familiarGates level, never on the legacy level schedule
+    // (benefitOrder stays as it is: tests/familiar-tokens.test.mjs pins it row for row). callEffect lands once when called
+    // (summons.js applyCallEffect). Voices, question banks and refined kits are FW2; no true forms here.
+    cat_owl: { name: "Cat-Owl", sprite: "cat-owl", tokenOnly: true,
+      source: "original familiar (cursor-cat-owl-cut)", attitude: "vigilant", room: "night-perch",
+      standIn: { primary: "sightline", secondary: "stealth" },
+      callEffect: { kind: "reveal", range: 3, text: "When called: reveals concealed foes within 3 and leaves the nearest one Exposed until its next turn (hits from anyone but the Cat-Owl deal ×1.25)." },
+      signature: { name: "Eyes in the Dark", status: "spec",
+        mechanism: "Whatever hides near the Cat-Owl is seen: when it is called, concealment within 3 ends and the nearest foe is left open.",
+        constraint: "Once per call (a death's-door arrival is not a call); 3 tiles from where it lands; a foe out of range is not touched.",
+        counters: ["Stay more than 3 tiles from where it lands", "Keep a body between", "Strike before the Exposed mark is used"] },
+      ultimate: { name: "Silent Swoop", status: "stub",
+        play: { type: "nova", centre: "playerTarget", radius: 1, potency: 12, channel: "nigredo",
+          text: "A silent dive on the player's current target: a 12-potency strike in radius 1 around it." } },
+      pact: { call: { pf: 4, seeds: 30 }, duration: 3 },
+      identity: "Half cat, half owl: patient in the dark, and nothing hides from it for long." },
+    magical_slug: { name: "Magical Slug", sprite: "magical-slug", tokenOnly: true,
+      source: "original familiar (cursor-magical-slug-cut)", attitude: "protective", room: "glimmer-pool",
+      standIn: { primary: "inertia", secondary: "diffusion" },
+      callEffect: { kind: "slow", range: 2, amount: -1, text: "When called: the nearest foe within 2 moves 1 tile less on its next turn; a longer change to its steps already running takes the -1 for as long as it lasts." },
+      signature: { name: "Glimmer Trail", status: "spec",
+        mechanism: "The slug's trail clings: the nearest foe near its landing tile is slowed.",
+        constraint: "Once per call; 2 tiles; 1 tile of movement for one turn. Slime tiles wait for Snail Knight K2 (FW2, R-20261204-33).",
+        counters: ["Stay more than 2 tiles away", "Act at range instead of moving", "Wait out the one turn"] },
+      ultimate: { name: "Soothing Slime", status: "stub",
+        play: { type: "heal", radius: 2, heal: 10, text: "Heals allies within 2 for 10 LF." } },
+      pact: { call: { pf: 4, seeds: 30 }, duration: 3 },
+      identity: "Slow, shining and kind: where it has been, things go gently." },
+    monkey_companion: { name: "Monkey", sprite: "monkey-companion", tokenOnly: true,
+      source: "original familiar (cursor-monkey-companion-cut; R-20261110-70 reopened for this callable row, R-20261123-31)", attitude: "playful", room: "monkey-swing",
+      standIn: { primary: "deception", secondary: "timing" },
+      callEffect: { kind: "disrupt", range: 2, text: "When called: the nearest foe within 2 is Staggered (1 less move while it lasts; Shock Eater forgets it)." },
+      signature: { name: "Monkey Business", status: "spec",
+        mechanism: "Called, the monkey bowls into the nearest foe as it lands and knocks it off its rhythm.",
+        constraint: "Once per call; 2 tiles; Shock Eater forgets it as any stagger.",
+        counters: ["Stay more than 2 tiles away", "Carry Shock Eater", "Keep allies between"] },
+      ultimate: { name: "Barrel of Monkeys", status: "stub",
+        play: { type: "buff", radius: 2, status: { id: "barrelOfMonkeys", moveAdd: 1, duration: 2 },
+          text: "Allies within 2 move +1 for 2 turns." } },
+      pact: { call: { pf: 4, seeds: 30 }, duration: 3 },
+      identity: "Quick hands, quicker feet, and never where you expect it." },
+
     // Gaia (Mala, 2026-10-26: "capture ritual for Gaia and her world form is her Max form"). Not a level unlock: a capture
     // ritual on the weakened Wounded Ground (engine/conditions.js ritualTick) unlocks her for later battles. She comes as the
     // Living Accord; the Dream Space reveals her true form (the Wounded Ground, on your side), and the MAX channel (as

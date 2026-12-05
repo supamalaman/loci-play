@@ -134,9 +134,10 @@
     const travel = beats.find((b) => b.kind === "travel");
     const pose = { t0: poseB ? poseB.start : 0, t1: poseB ? poseB.end : 0 };
     const fold = travel ? { t0: travel.start, t1: travel.end } : { t0: pose.t1, t1: pose.t1 };
-    const impacts = beats.filter((b) => b.kind === "impact").map((b) => ({
-      t0: b.start, t1: b.end, x: (b.at && b.at[0]) || 0, y: (b.at && b.at[1]) || 0, target: b.target
-    }));
+    const impacts = beats.filter((b) => b && (b.kind === "impact" || b.kind === "crumble" || b.kind === "slump")).map((b) => {
+      const at = b.at || (b.points && b.points[1]) || [0, 0];   // G4: slumps throw chunks from the hole they fill
+      return { t0: b.start, t1: b.end, x: at[0] || 0, y: at[1] || 0, target: b.target };
+    });
     const left = (folded || []).map((w) => ({ x: w.x, y: w.y, kind: w.kind }));
     const n = left.length, m = impacts.length, slabs = [];
     const blockingMs = script && script.blockingMs || 0;
@@ -247,8 +248,11 @@
     if (!o.playing || !o.script) return false;
     const cue = o.script.cue || {};
     const FX = root.ConceptCombatFX;
-    if (FX && typeof FX.ultimateId === "function") return FX.ultimateId(cue) === "bastionCollapse";
-    return cue.ability === "bastionCollapse" || cue.name === "Bastion Collapse" || cue.id === "bastionCollapse";
+    if (FX && typeof FX.ultimateId === "function" && FX.ultimateId(cue) === "bastionCollapse") return true;
+    if (cue.ability === "bastionCollapse" || cue.name === "Bastion Collapse" || cue.id === "bastionCollapse") return true;
+    // G4: a big collapse cascade (6 or more slumps) or any crumble tumbles in 3D, as Bastion Collapse does.
+    const beats = (o.script && o.script.beats) || [];
+    return beats.filter((b) => b && b.kind === "slump").length >= 6 || beats.some((b) => b && b.kind === "crumble");
   }
 
   function paint(opts) {

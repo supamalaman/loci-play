@@ -1,0 +1,199 @@
+{
+  "size_class": "small",
+  "world_height": 0.5,
+  "minimum_pixel_size_px": 48,
+  "runtime_consumed": false,
+  "source": "source/Cat-Owl Familiar Sprite Sheet.png",
+  "poses": {
+    "idle": {
+      "canvas": [
+        177,
+        253
+      ],
+      "content_w": 169,
+      "content_h": 245,
+      "foot": [
+        94.4,
+        248.0
+      ]
+    },
+    "walk": {
+      "canvas": [
+        272,
+        201
+      ],
+      "content_w": 264,
+      "content_h": 193,
+      "foot": [
+        194.7,
+        196.0
+      ]
+    },
+    "dodge": {
+      "canvas": [
+        268,
+        238
+      ],
+      "content_w": 260,
+      "content_h": 230,
+      "foot": [
+        189.9,
+        233.0
+      ]
+    },
+    "knockback": {
+      "canvas": [
+        243,
+        228
+      ],
+      "content_w": 235,
+      "content_h": 220,
+      "foot": [
+        89.3,
+        223.0
+      ]
+    },
+    "punch": {
+      "canvas": [
+        287,
+        247
+      ],
+      "content_w": 279,
+      "content_h": 239,
+      "foot": [
+        29.4,
+        242.0
+      ]
+    },
+    "cast-off": {
+      "canvas": [
+        309,
+        252
+      ],
+      "content_w": 301,
+      "content_h": 244,
+      "foot": [
+        81.5,
+        247.0
+      ]
+    },
+    "cast": {
+      "canvas": [
+        251,
+        267
+      ],
+      "content_w": 243,
+      "content_h": 259,
+      "foot": [
+        132.7,
+        262.0
+      ]
+    },
+    "block": {
+      "canvas": [
+        248,
+        254
+      ],
+      "content_w": 240,
+      "content_h": 246,
+      "foot": [
+        158.7,
+        249.0
+      ]
+    },
+    "knocked-out": {
+      "canvas": [
+        259,
+        142
+      ],
+      "content_w": 251,
+      "content_h": 134,
+      "foot": [
+        146.0,
+        137.0
+      ]
+    },
+    "ultimate": {
+      "canvas": [
+        333,
+        269
+      ],
+      "content_w": 325,
+      "content_h": 261,
+      "foot": [
+        173.7,
+        264.0
+      ]
+    },
+    "portrait-neutral": {
+      "canvas": [
+        291,
+        280
+      ],
+      "content_w": 283,
+      "content_h": 272,
+      "foot": [
+        144.0,
+        275.0
+      ]
+    },
+    "portrait-happy": {
+      "canvas": [
+        290,
+        280
+      ],
+      "content_w": 282,
+      "content_h": 272,
+      "foot": [
+        145.2,
+        275.0
+      ]
+    },
+    "portrait-angry": {
+      "canvas": [
+        280,
+        280
+      ],
+      "content_w": 272,
+      "content_h": 272,
+      "foot": [
+        139.5,
+        275.0
+      ]
+    },
+    "portrait-sad": {
+      "canvas": [
+        287,
+        239
+      ],
+      "content_w": 279,
+      "content_h": 231,
+      "foot": [
+        146.9,
+        234.0
+      ]
+    },
+    "portrait-surprised": {
+      "canvas": [
+        281,
+        280
+      ],
+      "content_w": 273,
+      "content_h": 272,
+      "foot": [
+        142.4,
+        275.0
+      ]
+    }
+  },
+  "idle_alpha_size_px": [
+    169,
+    245
+  ],
+  "content_height_px": 245,
+  "foot_point_px": [
+    94.4,
+    248.0
+  ],
+  "note": "Triage SLICE. world_height 0.5 (small) recommended until a consumer names the class."
+}

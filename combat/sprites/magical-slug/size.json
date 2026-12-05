@@ -1,0 +1,198 @@
+{
+  "size_class": "small",
+  "world_height": 0.5,
+  "minimum_pixel_size_px": 48,
+  "runtime_consumed": false,
+  "source": "source/Magical Slug Familiar Sprite Sheet.png",
+  "poses": {
+    "block": {
+      "canvas": [
+        301,
+        187
+      ],
+      "content_w": 293,
+      "content_h": 179,
+      "foot": [
+        217.5,
+        182.0
+      ]
+    },
+    "cast-off": {
+      "canvas": [
+        311,
+        170
+      ],
+      "content_w": 303,
+      "content_h": 162,
+      "foot": [
+        234.7,
+        165.0
+      ]
+    },
+    "cast": {
+      "canvas": [
+        299,
+        181
+      ],
+      "content_w": 291,
+      "content_h": 173,
+      "foot": [
+        167.3,
+        176.0
+      ]
+    },
+    "dodge": {
+      "canvas": [
+        279,
+        147
+      ],
+      "content_w": 271,
+      "content_h": 139,
+      "foot": [
+        122.0,
+        142.0
+      ]
+    },
+    "idle": {
+      "canvas": [
+        262,
+        149
+      ],
+      "content_w": 254,
+      "content_h": 141,
+      "foot": [
+        84.3,
+        144.0
+      ]
+    },
+    "knockback": {
+      "canvas": [
+        177,
+        107
+      ],
+      "content_w": 169,
+      "content_h": 99,
+      "foot": [
+        50.3,
+        102.0
+      ]
+    },
+    "knocked-out": {
+      "canvas": [
+        308,
+        92
+      ],
+      "content_w": 300,
+      "content_h": 84,
+      "foot": [
+        154.8,
+        87.0
+      ]
+    },
+    "portrait-angry": {
+      "canvas": [
+        311,
+        245
+      ],
+      "content_w": 303,
+      "content_h": 237,
+      "foot": [
+        158.7,
+        240.0
+      ]
+    },
+    "portrait-happy": {
+      "canvas": [
+        311,
+        272
+      ],
+      "content_w": 303,
+      "content_h": 264,
+      "foot": [
+        147.2,
+        267.0
+      ]
+    },
+    "portrait-neutral": {
+      "canvas": [
+        310,
+        263
+      ],
+      "content_w": 302,
+      "content_h": 255,
+      "foot": [
+        130.4,
+        258.0
+      ]
+    },
+    "portrait-sad": {
+      "canvas": [
+        312,
+        221
+      ],
+      "content_w": 304,
+      "content_h": 213,
+      "foot": [
+        153.4,
+        216.0
+      ]
+    },
+    "portrait-surprised": {
+      "canvas": [
+        306,
+        254
+      ],
+      "content_w": 298,
+      "content_h": 246,
+      "foot": [
+        146.4,
+        249.0
+      ]
+    },
+    "punch": {
+      "canvas": [
+        305,
+        154
+      ],
+      "content_w": 297,
+      "content_h": 146,
+      "foot": [
+        63.4,
+        149.0
+      ]
+    },
+    "ultimate": {
+      "canvas": [
+        307,
+        213
+      ],
+      "content_w": 299,
+      "content_h": 205,
+      "foot": [
+        158.5,
+        208.0
+      ]
+    },
+    "walk": {
+      "canvas": [
+        311,
+        107
+      ],
+      "content_w": 303,
+      "content_h": 99,
+      "foot": [
+        82.3,
+        102.0
+      ]
+    }
+  },
+  "idle_alpha_size_px": [
+    254,
+    141
+  ],
+  "content_height_px": 141,
+  "foot_point_px": [
+    84.3,
+    144.0
+  ]
+}

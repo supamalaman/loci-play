@@ -350,6 +350,7 @@
       if (!card || (card.status !== "live" && !entry.proto)) return "That card is no longer in the game.";
       if (entry.id === "refuge" && !(s.refugeLab && a.id === "player" && a.controller !== "ai")) return "Refuge is a practice card: play it in the Two Exits lab.";
       if (!dat().rules.liveKinds.includes(card.kind)) return `${dat().kinds[card.kind].label} cards are not playable yet.`;
+      { const aimNo = H.RivalAims?.refuses?.(s, a, { type: "playCard", cardKind: card.kind }); if (aimNo) return aimNo; }   // Rival Aims RA2: a fired forbid on summons refuses a summon card (modes/rival-aims.js refuses)
       if (entry.used) return `Played in round ${entry.usedRound}.`;
       if (by.turnStamp === a.ownerTurns) return "One card per turn: you already played one.";
       if (card.kind === "set") {   // C2: placing a set is the turn's card; its condition waits for the trigger, and Mystery's budget (3 a side, shared with ability plans) is the room

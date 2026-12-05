@@ -1703,7 +1703,7 @@
       return { ap: decider(s)?.actor === a.id && s.phase === "action" ? 20 : 0, lf: law.penalty || 0 };
     }
     function focusActive(s, u) {
-      return u && !u.defeated && !u.notArrived && (H.Rites.capture(u) || u.rite || u.status?.heldTones || s.dreamSpace?.owner === u.id);
+      return u && !u.defeated && !u.notArrived && (H.Rites.capture(u) || u.rite || u.status?.heldTones || s.dreamSpace?.owner === u.id || !!INS()?.holding?.(s, u));   // HW1: a held song
     }
     function concentrationValue(s, a, cand) {
       const W = s.rules.concentrationAI || {};
@@ -1715,7 +1715,7 @@
         return (u.traits || []).filter(t => { const id = typeof t === "string" ? t : t?.id;
           return H.insightRules?.data?.traits?.[id]?.open || ids.has(id) || ids.has(`trait:${id}`); });
       };
-      const weight = (u, ch) => ch === "rite" ? Math.min(12, (u.rite?.steps?.length || 1) * (W.riteStep ?? 3)) : W[ch] ?? ({ritual:8,tones:6,dream:10}[ch] || 0);
+      const weight = (u, ch) => ch === "rite" ? Math.min(12, (u.rite?.steps?.length || 1) * (W.riteStep ?? 3)) : W[ch] ?? ({ritual:8,tones:6,dream:10,song:6}[ch] || 0);
       function risk(before, after, events, only) {
         let total = 0;
         for (const u of Object.values(before.actors)) {
@@ -2422,7 +2422,7 @@
       const taste = TA && cand.type === "ability" && a.adhdChain?.ability ? Object.entries(TA.variety || {}).reduce((n, [k, v]) => hasTrait(a, k) ? n + v : n, 0) : 0;
       const variety = taste ? (a.adhdChain.ability === cand.ability ? -taste : taste) : 0;   // ADHD: something new appeals, the same again bores
       return dmg - self * 1.5 - cost * 0.3 - reserveCost(s, a, cand, cost) + variety + (pv.answerCost || 0) * (AM?.costWeight ?? 1) + (cand.announce ? 2 : 0) + spite - heed + playful + bait + curiousBonus(s, id, cand) + setupBo + rgBo + readyUlt + foundBonus
-        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe
+        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + traceAiTerm("sumoRing", sumoRingValue(s, a, pv)) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe
     }
     // ── In-match lessons (Mala, 2026-10-14: "AI should learn during the match if an attack is effective or not AND
     // understand why"). What a preview already shows (a Shield Wall across a line, a resistance in the damage sum) is
@@ -2529,6 +2529,19 @@
       const route = !a.status.anchor && H.previewCurrent(s, [x, y], a.id);
       const drift = route && H.waterState(s, ...route.to, false).standing ? W.drift : 0;
       return depth + drift + (queued && !H.isFord(s, x, y) ? W.surge : 0);
+    }
+    // Sumo S1: a foe the action rings out (read from its preview) is worth a kill. Its own side needs no veto here: the step-out check runs
+    // on the preview, so a move or shove that puts one of its own out already shows as that fighter defeated.
+    function sumoRingValue(s, actor, pv) {
+      if (s.modeSetup?.mode !== "sumo" || !pv?.state) return 0;
+      const R = s.rules.sumoAi || {};
+      let value = 0;
+      for (const after of Object.values(pv.state.actors)) {
+        const before = s.actors[after.id];
+        if (!before || before.defeated || before.notArrived || (after.side !== "player" && after.side !== "enemy")) continue;
+        if (after.ringOut && after.side !== actor.side) value += R.ringOut ?? 40;
+      }
+      return value;
     }
     function pushedWaterValue(s, actor, pv) {
       const W = s.rules.waterAi;

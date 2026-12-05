@@ -9,6 +9,16 @@
   const MAX_REINFORCE_WAVE = 3;
   const KINDS = ["hold", "channel", "deliver", "count", "untouched"];
   const CONSEQUENCES = ["defeat", "reinforce", "forbid", "mercy", "peace", "withdraw", "empower"];
+  const FORBIDS = ["rites", "summons", "ultimates"];   // RA2: the capabilities a forbid can take from the opposing side
+  // RA2 (spec section "Consequences"): the action types each forbid refuses. Rites: beginning, stepping and sealing, and Love's
+  // For You, which opens a steady rite (riteAbandon stays open, so a unit mid-rite can always let it go). Summons: the call
+  // actions the Chef's table also refuses (banquet/banquet.js CALLS), any technique whose effect is a summon or a dream space,
+  // and a summon card (engine/cards.js asks with the card's kind). Ultimates: any act naming an ultimate, and a summon's ultimate.
+  const RITE_ACTS = new Set(["ritual", "riteStep", "riteComplete", "forYou"]);
+  const CALL_ACTS = new Set(["summon", "callPact", "callPack", "callBeast", "callDream", "monsterSummon", "attend", "treeant", "bead", "wakeDream", "focusDream", "dreamSpace", "nameDream", "tameBeast"]);
+  const FORBID_TEXT = { rites: (label) => `Rites are closed to you: ${label}.`, summons: (label) => `No summons answer: ${label}.`, ultimates: (label) => `Ultimates are sealed: ${label}.` };
+  const FORBID_LOST = { rites: "no rites", summons: "no new summons (those on the field stay)", ultimates: "no ultimates" };
+  const opposing = (side) => (side === "player" ? "enemy" : side === "enemy" ? "player" : null);
 
   const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
   const dist = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
@@ -40,6 +50,9 @@
     }
     if (row.consequence.kind === "empower" && (typeof row.consequence.state !== "string" || !row.consequence.state.trim())) {
       return { ok: false, error: "Empower rival aim requires a state id." };
+    }
+    if (row.consequence.kind === "forbid" && !FORBIDS.includes(row.consequence.what)) {   // RA2: the row names what is lost, { kind: "forbid", what: "rites" | "summons" | "ultimates" }
+      return { ok: false, error: `Forbid rival aim requires what: ${FORBIDS.join(", ")}.` };
     }
     return { ok: true };
   }
@@ -280,10 +293,42 @@
     } else if (c.kind === "withdraw") {
       applyWithdraw(s, aim, holder);
       detail = `the prize leaves the field (${aim.token ?? c.item ?? "token"}); fight on without it`;
+    } else if (c.kind === "forbid" || c.kind === "mercy") {
+      const bound = opposing(aim.side);
+      if (bound) {
+        const binds = ((s.rivalBinds ||= {})[bound] ||= {});
+        const key = c.kind === "forbid" ? c.what : "mercy";
+        if (!binds[key]) binds[key] = { aim: aim.id, holder: aim.holder, side: aim.side, label: aim.label };   // the first bind of a kind stands; a second aim of the same kind adds nothing
+      }
+      detail = c.kind === "forbid"
+        ? `the ${bound || "other"} side has ${FORBID_LOST[c.what] || "lost a power"} for the rest of the battle; win without it`
+        : `beaten, not broken: the ${bound || "other"} side's hits leave ${aim.side} units at 1 LF; win by talk, subdue or ring-out`;
     } else {
       detail = `${c.kind} registered; counter: ${aim.counter}`;
     }
     logLine(s, H, { kind: "rivalAim", actor: aim.holder, aimId: aim.id, consequence: c.kind, text: `${name} achieves ${aim.label}: ${detail}.` });
+  }
+
+  // RA2: what a side has lost. forbidden is pure, for the UI and the AI slices (RA3, RA4); refuses is asked by the engine's
+  // one action gate (engine/states.js refuses, which apply, the AI's technique list and the move lists all share).
+  function forbidden(s, unit, what) {
+    const side = unit?.side;
+    return (side && s?.rivalBinds?.[side]?.[what]) || null;
+  }
+  function refuses(s, a, action, abilityDef) {
+    if (!s?.rivalBinds || !a || !action) return null;
+    const binds = { rites: forbidden(s, a, "rites"), summons: forbidden(s, a, "summons"), ultimates: forbidden(s, a, "ultimates") };
+    const t = action.type, def = abilityDef || null;
+    if (binds.rites && RITE_ACTS.has(t)) return FORBID_TEXT.rites(binds.rites.label);
+    if (binds.summons && (CALL_ACTS.has(t) || (def && ["summon", "dreamSpace"].includes(def.effect)) || (t === "playCard" && action.cardKind === "summon"))) return FORBID_TEXT.summons(binds.summons.label);
+    if (binds.ultimates && (def?.tier === "ultimate" || t === "orderSummonUltimate")) return FORBID_TEXT.ultimates(binds.ultimates.label);
+    return null;
+  }
+  // RA2 mercy: a hit from the bound side on a unit of the aim's own side cannot take it below 1 LF.
+  function merciful(s, src, tgt) {
+    if (!src || !tgt || src.id === tgt.id) return null;
+    const m = s?.rivalBinds?.[src.side]?.mercy;
+    return m && tgt.side === m.side ? m : null;
   }
 
   function bump(s, holderId, aimId, n = 1, H) {
@@ -364,5 +409,9 @@
     bump,
     roundEnd,
     fireConsequence,
+    FORBIDS,
+    forbidden,
+    refuses,
+    merciful,
   };
 });

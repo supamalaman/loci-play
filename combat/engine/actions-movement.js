@@ -85,6 +85,7 @@
         a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; a.walkedThisTurn = (a.walkedThisTurn || 0) + route.length - 1; const traversed = [from];
         for (const [x, y] of route.slice(1)) {
           const prev = [a.x, a.y]; a.x = x; a.y = y; traversed.push([x, y]);
+          if (H.hasTrait(a, "slimeBody") && !(ClassRuntime && ClassRuntime.flies(a))) H.seedSlime(s, a, prev[0], prev[1]);
           const drop = heightAt(s, prev[0], prev[1]) - heightAt(s, x, y);
           if (drop > 0) applyFall(s, a, a, heightAt(s, prev[0], prev[1]), heightAt(s, x, y), true, "walking");
           applyEntryEffects(s, a, a, x, y);

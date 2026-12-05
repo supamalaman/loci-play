@@ -124,6 +124,7 @@
       if (H.Rites.capture(tgt)) channels.push("ritual");
       if (tgt?.rite) channels.push("rite");
       if (tgt?.status?.heldTones) channels.push("tones");
+      if (INS_JI1()?.holding?.(s, tgt)) channels.push("song");   // Heirlooms II HW1: a prepared song (Tune charge or Guqin memory)
       if ((tgt?.soulOf || tgt?.soulId) && (opts.afterLF ?? tgt?.lf ?? 0) > 0) channels.push("astral");
       const field = s.dreamSpace;
       if (field?.owner === tgt?.id && !field.concentrationBroken && lf > 0 && lf <=
@@ -157,6 +158,12 @@
         const r = roll("tones");
         if (r.hold) log(s, { kind: "effect", actor: tgt.id, target: tgt.id, text: `${tgt.name} keeps the held tones through the blow (concentration).`, why: why() });
         else { tgt.status.heldTones = null; log(s, { kind: "effect", actor: tgt.id, target: tgt.id, text: `${tgt.name}'s held tones break under the blow.`, why: ["The verses are lost; Hold the Tone starts the bank again.", ...why()] }); }
+      }
+      const song = INS_JI1()?.holding?.(s, tgt);
+      if (song && tgt.lf > 0) {   // Heirlooms II HW1 (a killing blow ends the performer, not the song roll) (R-20261202-59): a prepared song rolls like held tones; one shared notice for every instrument
+        const r = roll("song");
+        if (r.hold) log(s, { kind: "effect", actor: tgt.id, target: tgt.id, text: `${tgt.name} keeps playing through the blow (concentration).`, why: why() });
+        else { INS_JI1().clearSource(s, song); log(s, { kind: "effect", actor: tgt.id, target: tgt.id, text: "The music stops.", why: [`${tgt.name}'s song breaks under the blow: the prepared charge and any held memory are lost.`, ...why()] }); }
       }
       // Astral form requires concentration (Mala, 2026-10-24): a non-lethal hit on the soul, or any
       // LF hit on the body it left behind, rolls the soul's focus. Fail → forced snap-back. Lethal hits skip
@@ -704,6 +711,7 @@
         }
       }
       if (tgt.lf === 0 && tgt.status?.submission && src && s.actors[tgt.status.submission.by]?.side === src.side) { tgt.lf = 1; notes.push("Pressed for a submission: the hunt is for surrender, not a kill."); }
+      if (tgt.lf === 0 && before > 0 && H.RivalAims?.merciful?.(s, src, tgt)) { tgt.lf = 1; log(s, { kind: "spare", actor: src.id, target: tgt.id, text: `Beaten, not broken: ${tgt.name} stands at 1 LF.` }); }   // Rival Aims RA2: a fired mercy floors the bound side's hits at 1 LF (modes/rival-aims.js merciful)
       if (tgt.lf === 0 && summonRules?.Tandem?.unbound(tgt)) { tgt.lf = 1; notes.push("Unbound: it cannot be killed, only endured."); }   // Tandem T2c: the ordeal's tandem (summons/tandem-trial.js)
       if (dmg > 0) H.Tourist?.hurt(s,tgt,dmg,H.touristH());
       if(before>tgt.lf) tgt.pain={v:Math.min(1,(tgt.pain?.v||0)*Math.pow(0.5,Math.max(0,s.round-(tgt.pain?.round||s.round)))+(before-tgt.lf)/(tgt.maxLF||30)),round:s.round};
@@ -802,6 +810,7 @@
         H.pactLeave(s, tgt);   // a pact summon falls: downed, no standing; kill the caller: the call ends
         { const Spirit = (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onDeath?.(s, tgt, src && src.id !== tgt.id ? src.id : null, H); }   // group spirit: a fallen leader shocks now (SPIRIT-ORDER SPEC)
         { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onDeath(s, tgt, H); }   // admiration: first falls, adjacent losses, ordered falls
+        { const Law = (typeof module === "object" && module.exports ? require("../law/law.js") : globalThis.ConceptCombatLaw) || null; Law?.onBearerFelled?.(s, H, tgt, src); }   // Bearer Law BL2: a felled Commandment bearer passes a borne law to the feller
         if (tgt.form?.golden) { delete tgt.form.golden; log(s, { kind: "form", target: tgt.id, text: `${tgt.name}'s gold falls away: defeat strips the form.`, why: ["EM1: gold is a form you visit — the knocked-out renders base."] }); }   // EM1 defeat-revert
         if (tgt.possessedByCourt) H.courtVesselFell?.(s, tgt);   // the body dies as itself; the court steps out
         ClassRuntime?.Martial?.onDefeat(s, tgt, classH());   // Martial Artist: an ally's fall in her sight is rage

@@ -114,6 +114,25 @@
       { id: "raven-memory", prompt: "Thought and Memory takes damage off your allies. From which harm?", choices: ["Every channel", "Channels already used in a hit this battle", "Only impact"], answer: 1,
         explain: "Memory keeps only what it has seen: a channel counts once any hit this battle has used it, so it does little before the first hits land." },
     ],
+    // Familiar art wave FW1: what each call does and what it costs (stubs; FW2 widens the banks).
+    cat_owl: [
+      { id: "catowl-arrive", prompt: "What does the Cat-Owl do the moment you call it?", choices: ["Reveals concealed foes within 3 and Exposes the nearest", "Heals you", "Slows every foe"], answer: 0,
+        explain: "Eyes in the Dark: concealment within 3 ends, and the nearest foe takes ×1.25 damage from everyone but the Cat-Owl until its next turn." },
+      { id: "catowl-dodge", prompt: "How does a foe avoid the Cat-Owl's call?", choices: ["Stay more than 3 tiles from where it lands", "Guard", "It cannot"], answer: 0,
+        explain: "The reveal reaches 3 tiles from its landing tile and no further." },
+    ],
+    magical_slug: [
+      { id: "slug-arrive", prompt: "What does the Magical Slug do the moment you call it?", choices: ["The nearest foe within 2 moves 1 less next turn", "Stuns every foe", "Reveals hidden foes"], answer: 0,
+        explain: "Glimmer Trail: one tile of movement off the nearest foe within 2, for its next turn." },
+      { id: "slug-ult", prompt: "What does Soothing Slime do?", choices: ["Heals allies within 2 for 10 LF", "Deals damage", "Grants a Guard"], answer: 0,
+        explain: "It is a heal: 10 LF to allies within 2." },
+    ],
+    monkey_companion: [
+      { id: "monkey-arrive", prompt: "What does the Monkey do the moment you call it?", choices: ["Staggers the nearest foe within 2", "Heals you", "Calls a second monkey"], answer: 0,
+        explain: "Monkey Business: the nearest foe within 2 is Staggered (Shock Eater forgets it)." },
+      { id: "monkey-ult", prompt: "What does Barrel of Monkeys give?", choices: ["Allies within 2 move +1 for 2 turns", "A 20-potency burst", "A free call"], answer: 0,
+        explain: "It is a buff: +1 move to allies within 2 for 2 turns." },
+    ],
     // Roman Emperor S1 (muse-roman-emperor-spec S1): what the call costs, what the reveal changes.
     roman_emperor: [
       { id: "emperor-cost", prompt: "Calling the Emperor spends most of a turn. What does the call itself cost?", choices: ["80 action points and 8 phi", "Nothing but the pact", "Half his remaining life"], answer: 0,

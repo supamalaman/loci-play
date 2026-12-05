@@ -1,5 +1,5 @@
 "use strict";
-// Actions, the items family: takeFromCart, dropItem, cook, playCard, showHand, useItem, catchFish.
+// Actions, the items family: takeFromCart, dropItem, digBackpack, cook, playCard, showHand, useItem, catchFish.
 // Split out of actions.js on 2026-11-11 (tools/split-actions.mjs, action seams A2; the map is tools/action-families.json,
 // the lookup docs/action-families.md). Not a module in its own right and not in engine.js's ENGINE_PARTS: actions.js
 // installs it with the host object H and K, the names actions.js has in its own scope (K.handlers is the action table).
@@ -36,6 +36,26 @@
         a.inventory = [...(a.inventory || [])]; a.inventory.splice(i, 1);
         Orders?.()?.settle(s, a);   // Crossings K1: a dropped served dish is no longer the one they were served
         log(s, { kind: "dropItem", actor: a.id, item, text: `${a.name} drops ${name} and leaves it behind.` });
+      },
+      // Dig in Backpack (Q2, PACK_AND_CARE.md; R-20261128-13, R-20261203-06): the account player pays the utility price to move one
+      // reserve copy (s.backpack, the post-pack stash passed to create as opts.backpack) into a free pack slot, once an owner turn, and gives up the rest
+      // of the turn's voluntary movement (digLock, conditions.js). Never into debt. The account side settles in ui.js (Loot.digAndSave).
+      digBackpack(s, a, act) {
+        const item = act.item, R = s.backpack?.[a.id], def = accountItems?.consumables?.[item], name = def?.name || item;
+        if (a.id !== "player" || a.side !== "player") return "Only you can dig in your own backpack.";
+        const held = (x) => x && (x.until == null || x.until >= a.ownerTurns);
+        if (held(a.status?.cuffed) || held(a.status?.detained)) return "Cuffed hands can't dig in a backpack.";
+        if (a.status?.scribedItemLock?.expiresAt > a.ownerTurns) return "Items are restricted by a scribed effect.";
+        if (a.digLock === a.ownerTurns) return "You have already dug in your backpack this turn.";
+        if (!def || def.outsideBattle) return `${name} is used between battles, not dug out in one.`;
+        if (!(R?.[item] > 0)) return `There is no ${name} left in your backpack.`;
+        if ((a.inventory || []).length >= (a.inventoryCapacity ?? 2)) return "Your pack is full: use Drop item to free a slot first.";
+        const spent0 = a.tempoSpent || 0, spendError = spendTempo(s, a, s.rules.actionCosts.utility, "Dig in Backpack"); if (spendError) return spendError;   // spendTempo applies the hold multiplier
+        const price = (a.tempoSpent || 0) - spent0;
+        R[item] -= 1; if (!R[item]) delete R[item];
+        a.inventory = [...(a.inventory || []), item]; a.dug = { ...(a.dug || {}), [item]: (a.dug?.[item] || 0) + 1 }; a.digLock = a.ownerTurns;
+        log(s, { kind: "digBackpack", actor: a.id, item, text: `${a.name} digs ${name} out of the backpack.`,
+          why: [`${price} action points, and no more moving this turn: digging costs the rest of your movement.`, `${R[item] || 0} left in the backpack.`] });
       },
       // Cook in battle (Mala, 2026-10-25; account/cooking.js): anyone makes the field recipes, cooks make every recipe. The
       // ingredients come out of the pack and the dish goes back in, so a pack never grows; the AI never cooks.
@@ -164,6 +184,12 @@
           }
         }
         return rows;
+      } },
+      // Q2 Dig in Backpack: one row per item left in the account player's backpack, judged by preview (a refusal greys the row).
+      digBackpack: { type: "digBackpack", drawer: "act", options(s, a, extra = {}) {
+        if (a?.id !== "player") return [];
+        return Object.entries(s.backpack?.[a.id] || {}).filter(([, n]) => n > 0).map(([item, n]) => judge(s, { type: "digBackpack", actor: a.id, item }, extra,
+          `Dig out ${accountItems?.consumables?.[item]?.name || item} · ${n} left`, Math.round(s.rules.actionCosts.utility * (H.heldCostMul?.(s, a) || 1)), "Dig in Backpack: one item from the stash into a free pack slot; costs the rest of this turn's movement."));
       } },
       useItem: { type: "useItem", drawer: "act", options(s, a, extra = {}) {
         const rows = [];

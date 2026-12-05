@@ -57,6 +57,7 @@
     // rareFoe: a member who walks into a one-foe random battle on an independent seed hash (the Tallyman's pattern, so no stream moves); never on the setup roster.
     cartoons: { members: ["snail_knight"], rareFoe: { snail_knight: { oneIn: 400 } } },   // the Snail Knight (muse-snail-knight-spec K1, R-20261201-44/-45): 8 of 2667 single-foe battles in seeds 1-8000, under half an ordinary foe's 18
     waterAi: { depth: 3, drift: 6, surge: 4, fordProgress: 2, fordClaim: 7, displacement: 0.75 },
+    sumoAi: { ringOut: 40 },   // Sumo S1 (engine/ai.js sumoRingValue): a foe shoved out of the ring is worth a kill
     fordMoveCost: 2,                              // movement points to enter a submerged crossing stone
     waterMoveApSurcharge: 20,                    // AP per step entering, leaving, or crossing water; swimmers can cross deep water
     actionPointsPerTurn: 100,                    // one full turn = 100 tempo points
@@ -165,7 +166,7 @@
     // in all; each one's first turn runs on `ap` action points. When Frogan falls his portals close and their creatures leave. `pool` is the dream monsters for
     // now (R-20261122-80): add keys here, no engine work. Engine: engine/true-forms.js.
     featherRift: { boss: "frogan", pool: ["vampire", "mummy", "skeleton", "frankenstein", "zombie", "werewolf", "ghost"], maxAlive: 2, maxTotal: 4, ap: 40, portalHp: 30, aiScore: 22, portalAiValue: 10 },
-    enemySummons: { apCost: 50, phiCost: 6, minRange: 2, maxRange: 4, turns: 3, traits: ["arcaneMastery"] },   // traits: also an NPC summoner, at the plain price (Mala, 2026-10-27: "The wizard ... should be able to do the normal NPC summons, the non-palace ones: the vampire, Frankenstein")
+    enemySummons: { apCost: 50, phiCost: 6, minRange: 2, maxRange: 4, turns: 3, maxActive: 2, traits: ["arcaneMastery", "masterSummoner"] },   // traits: also an NPC summoner, at the plain price (Mala, 2026-10-27: "The wizard ... should be able to do the normal NPC summons, the non-palace ones: the vampire, Frankenstein"; MS1 adds masterSummoner, cap 2)
     imagination: { rehearsalHints: 1, shelterWard: 8, possibilityWard: 10, summonTurnAdd: 1 },
     // Longtermism (Mala, 2026-10-21). Provisional. A resolved tagged technique rolls once. Children of the Future
     // is an allegiance tag on the traveler, not a battle side and not a palace summon.
@@ -2708,9 +2709,9 @@
         configs: [{ id: `${cls}-1`, label: `${concepts[p].name} + ${concepts[sec].name}`, primary: p, secondary: sec, reserve: [], lens: {} }],
         primary: p, secondary: sec, reserve: [], lens: { [p]: "balanced", [sec]: "balanced" } };
     }
-    // The Snail Knight (muse-snail-knight-spec K1, R-20261201-44/-45/-46: Inertia + Interposition): a Cartoon, never on the setup roster or any picker (randomEventOnly); he reaches
+    // The Snail Knight (muse-snail-knight-spec K1-K2, R-20261201-44/-45/-46, R-20261204-36: Inertia + Interposition): a Cartoon, never on the setup roster or any picker (randomEventOnly); he reaches
     // battle only by the rare random-foe roll (engine/factions.js cartoonFoe, called from engine.js randomEncounterOptions; rules.cartoons.rareFoe) or as a staged unit.
-    if (characters.snail_knight) Object.assign(characters.snail_knight, { randomEventOnly: true, cartoon: true, traits: ["heavyArmor", "animatedBody"] });
+    if (characters.snail_knight) Object.assign(characters.snail_knight, { randomEventOnly: true, cartoon: true, traits: ["heavyArmor", "animatedBody", "slimeBody"] });
     // The Treasure Hunter's wheelhouse blend (TH1b; spec section 0: "Wheelhouse (10% NPC): Alternate Pathway"): the player reaches Discovery + Alternate Pathway with the reserve swap or the
     // second config, an NPC with the seeded secondary swap (engine/wheelhouse.js). That blend holds Relic Path; Sun Ward and Second Claim ride both pairs.
     if (characters.treasure_hunter) Object.assign(characters.treasure_hunter, { wheelhouse: "pathway", wheelhouseEnabled: true, reserve: ["pathway"], conceptPool: ["discovery", "extraction", "pathway"],

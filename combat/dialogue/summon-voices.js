@@ -210,6 +210,20 @@
       defeat: ["Back to the palace. The notes stay.", "Gone. What I saw is still true."],
       rethink: ["Wrong branch. Try the other."] } },
 
+    // Familiar art wave FW1 (cursor-familiar-art-wave-spec): stub voices, one or two lines per event; FW2 writes the full voice.
+    cat_owl: { summary: "Quiet and watchful: half purr, half hoot, and it always saw it first.", lines: {
+      summoned: ["Hoo. I see you.", "Out of the dark, as promised."], dismissed: ["Back to my perch."], attack: ["Pounce."], hit: ["Caught."],
+      hurt: ["Hss!"], ally_hurt: ["Behind you. I saw it."], low_lf: ["My feathers are thin now."], ordered: ["Watching for it."],
+      ultimate: ["Silent wings."], defeat: ["The dark keeps me."], rethink: ["Not there. Look again."] } },
+    magical_slug: { summary: "Slow, gentle and glimmering: it takes its time and means well.", lines: {
+      summoned: ["Here... at last.", "Mind the shine."], dismissed: ["Off I slide."], attack: ["Squish."], hit: ["Stuck."],
+      hurt: ["Ooh. That stung."], ally_hurt: ["Slow down. Breathe."], low_lf: ["Drying out..."], ordered: ["In good time."],
+      ultimate: ["There, there."], defeat: ["Just a trail now."], rethink: ["Slower. Then again."] } },
+    monkey_companion: { summary: "Cheeky and quick: chatters, grabs, and is gone before you blink.", lines: {
+      summoned: ["Ook! Here!", "Did you call? I came anyway."], dismissed: ["Bye-bye!"], attack: ["Grab!"], hit: ["Got it!"],
+      hurt: ["Eek!"], ally_hurt: ["Hey! Leave them!"], low_lf: ["Tired paws..."], ordered: ["Okay, okay!"],
+      ultimate: ["Everybody jump!"], defeat: ["Ook... later."], rethink: ["Wrong tree."] } },
+
     // Roman Emperor S1 (muse-roman-emperor-spec S1): measured, Stoic; calls the player citizen. Flavour only: no digits.
     roman_emperor: { summary: "Measured and Stoic; calls the player citizen, and answers every order as a duty.", lines: {
       summoned: ["The Senate called, and he came.", "Citizen. Rome stands with you."],

@@ -92,6 +92,7 @@
       const targetUnit = snap.units.find((u) => u.side === "enemy" && (u.classId === targetClass || u.class === targetClass || u.character === targetClass || (o.targetId && u.id === o.targetId)));
       if (targetUnit && (targetUnit.escaped || targetUnit.fled || targetUnit.leaveReason)) return lose("The marked target escaped alive.");
       if ((targetUnit && targetUnit.defeated) || !enemyStanding(snap)) return win("Marked target defeated.");
+      if (targetUnit && snap.binds?.player?.mercy && (targetUnit.persuaded || (targetUnit.states?.incapacitated?.count ?? 0) >= 1)) return win("Marked target taken alive.");   // Rival Aims RA2: under a rival's mercy the mark cannot be downed, so subdued or persuaded counts (spec question 9)
       if (over) return lose(`Not defeated by round ${deadline}.`);
       return null;
     }
