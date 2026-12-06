@@ -1,0 +1,294 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "Owl the Observer Sprite Sheet.png (source/owl-observer-sheet.png)",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    273,
+    281
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    269,
+    277
+   ],
+   "foot_point_px": [
+    136.5,
+    277
+   ],
+   "sha256": "9dd9c26dbf1f136efdcb53cfb7999aa86c8632e80a88aa1227f1115a73633fee"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    275,
+    279
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    271,
+    275
+   ],
+   "foot_point_px": [
+    137.5,
+    275
+   ],
+   "sha256": "59867f83ce88cc644d5e77e5fc6ff3ce3c9b667b85d12cf2e4b0a17ec018958f"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    271,
+    273
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    267,
+    269
+   ],
+   "foot_point_px": [
+    135.5,
+    269
+   ],
+   "sha256": "69fba59cdfaf0b56315bf1144fdc816e6048f3fce85c6b032b9aceab10950c4b"
+  },
+  "cast.png": {
+   "pixel_size": [
+    271,
+    273
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    267,
+    269
+   ],
+   "foot_point_px": [
+    135.5,
+    269
+   ],
+   "sha256": "69fba59cdfaf0b56315bf1144fdc816e6048f3fce85c6b032b9aceab10950c4b"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    210,
+    260
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    206,
+    256
+   ],
+   "foot_point_px": [
+    105.0,
+    256
+   ],
+   "sha256": "b01819bc24a4a587163668d6f398e494461d22e4d0209df0b735de2198872490"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    284,
+    336
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    280,
+    332
+   ],
+   "foot_point_px": [
+    142.0,
+    332
+   ],
+   "sha256": "48f299883cb0941d83bc9ab8bd137ef7e4df1b579069727eb6fb0e6cbb8c7626"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    283,
+    339
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    279,
+    335
+   ],
+   "foot_point_px": [
+    141.5,
+    335
+   ],
+   "sha256": "c10b1b23f29021213ec5ffde12d21128e19b0b98efec89a9f47a5b98ecf794e3"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    283,
+    339
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    279,
+    335
+   ],
+   "foot_point_px": [
+    141.5,
+    335
+   ],
+   "sha256": "8436129d1a4449ec32d68754e643af69d2d098c7cb533097714c6fd0053e381d"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    283,
+    332
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    279,
+    328
+   ],
+   "foot_point_px": [
+    141.5,
+    328
+   ],
+   "sha256": "2b071d3619b6ee19d3e615b38064fac573c8507340d106c9c32099de77bbc386"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    289,
+    336
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    285,
+    332
+   ],
+   "foot_point_px": [
+    144.5,
+    332
+   ],
+   "sha256": "71d10fb93f40d005ede09b1a1cade8da693309c8a24f21d173d1bb8201fdc42c"
+  },
+  "idle.png": {
+   "pixel_size": [
+    145,
+    286
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    141,
+    282
+   ],
+   "foot_point_px": [
+    72.5,
+    282
+   ],
+   "sha256": "7d9ad89c124f000d622f71bfb6ab567d7dbef77914d43456e85f0a6724cafcb2"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    172,
+    236
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    168,
+    232
+   ],
+   "foot_point_px": [
+    86.0,
+    232
+   ],
+   "sha256": "3d55939a087e71020b6bcb80892232e9d0832f3b10f26f126284ce0b944a3dbf"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    279,
+    106
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    275,
+    102
+   ],
+   "foot_point_px": [
+    139.5,
+    102
+   ],
+   "sha256": "5dc44e98141c0dd047efeee636c9ddedd5684e07df84745bbcf5ac10d84f5f62"
+  },
+  "punch.png": {
+   "pixel_size": [
+    263,
+    268
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    259,
+    264
+   ],
+   "foot_point_px": [
+    131.5,
+    264
+   ],
+   "sha256": "5ff642fcf1980fdc1972195c9cb9d2d445eee2a34e6c1f77dc5bb2cd8d573600"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    280,
+    281
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    276,
+    277
+   ],
+   "foot_point_px": [
+    140.0,
+    277
+   ],
+   "sha256": "66a22b991da982a821a7d1dcc957be56ea5666fe298141322679bcaabade471c"
+  },
+  "walk.png": {
+   "pixel_size": [
+    212,
+    281
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    208,
+    277
+   ],
+   "foot_point_px": [
+    106.0,
+    277
+   ],
+   "sha256": "61a0247ed2a599c72e039c9bd12a7156a2a476bd5404a89756a571cfaba60bca"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  137,
+  278
+ ],
+ "foot_point": [
+  72,
+  282
+ ],
+ "note": "Owl the Observer, a human scholar (person class); world_height 1.0 is the person class value: no spec names her height yet. Portraits are head-and-shoulders crops, size class portrait."
+}

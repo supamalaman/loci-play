@@ -13,6 +13,7 @@
   const CM = root.ConceptCombatCommunion, PF = root.ConceptCombatPlantFacts, TRP = root.ConceptCombatTraps, IM = root.ConceptCombatImitation, TK = root.ConceptCombatTsukumogami, GST = root.ConceptCombatGuests;
   const OB = root.ConceptCombatObservation || null;   // Observe teaches O3: first-look system notes (insight/observation.js)
   const DR = root.ConceptCombatDream || null;   // Observe teaches O2b: naming the dream from Rituals (dream/dream.js)
+  const RivalAims = root.ConceptCombatRivalAims || null;   // Rival Aims RA4: HUD open aims, Rituals forbid reason
   const GB = root.ConceptCombatGaiaBond;
   const FM = root.ConceptCombatFame;   // account/fame.js (FAME.md): non-lethal victories pay Fame
   const D = root.ConceptCombatTerrain, G = root.ConceptCombatMapgen, V = root.ConceptCombatVegetationRules, S = root.ConceptCombatStructures;
@@ -29,6 +30,7 @@
   const DB = root.ConceptCombatDebt || null;   // W2.2: borrow from the future (vows/debt.js)
   const SL = root.ConceptCombatSealing || null;   // W2.3: bind foes into vessels; inheritances last the battle (vows/sealing.js)
   const KR = root.ConceptCombatCrafting || null;   // vessel economy: kiln crafting (account/crafting.js)
+  const SBK = root.ConceptCombatBank || null;   // Seed Bank SB1: the bank day beside the market day (account/bank.js)
   const MK = root.ConceptCombatMarket || null;   // vessel economy: stall marketing (account/market.js)
   const PY = root.ConceptCombatParley || null;   // haggle chance rides persuasion (ruling 3)
   const WS = root.ConceptCombatWorkshopTraversal || null, GD = root.ConceptCombatGraphData || null;   // W6.1: Workshop tree
@@ -148,7 +150,7 @@
     { id: "ccStageShowdown", label: "Stage Showdown", title: "Themed battle: stage crew against stage crew", options: () => E.themedBattleOptions("stage", "musician", "bard", "actor", "supermodel", "Stage Showdown · themed battle") },
     { id: "ccLabLockdown", label: "Lab Lockdown", title: "Themed battle: lab crew against lab crew", options: () => E.themedBattleOptions("lab", "scientist", "robot_mechanic", "hacker", "defective_machine", "Lab Lockdown · themed battle") },
     { id: "ccWildsClash", label: "Wilds Clash", title: "Themed battle: wilds crew against wilds crew", options: () => E.themedBattleOptions("wilds", "ranger", "animalTamer", "mutant_boar", "boarman", "Wilds Clash · themed battle") },
-    { id: "ccMelee", label: "Sub-faction Melee", title: "Four crews, last standing wins: street vs stage vs lab vs wilds", options: () => E.meleeTestOptions() },
+    { id: "ccMelee", label: "Crew Melee", title: "Four crews, last standing wins: street vs stage vs lab vs wilds", options: () => E.meleeTestOptions() },
     { id: "ccSageDemo", label: "Sage demonstration", title: "Teach mode: the Sage declares turn 0 and demonstrates vow-bound play", teachOnly: true, options: () => SG.demoOptions() },
     { id: "ccRefugeLab", label: "Two Exits", title: "Growth Gap teaching lab: hold the open plaza, walk the corridor bay, play Refuge from the row", options: () => E.refugeLabTestOptions() },
   ];
@@ -226,7 +228,7 @@
     actor: "actor", "actor-m": "actor-m", "actor-f": "actor-f", supermodel: "supermodel", agi: "agi", scientist: "scientist", architect: "architect", soldier: "soldier", "yoga-instructor": "yoga-instructor", president: "president", "knight": "knight", "paladin": "paladin", "pharaoh": "pharaoh", "daedalus": "daedalus", "samurai": "samurai", "gemini": "gemini", "wizard": "wizard", "jujutsu-sorcerer": "jujutsu-sorcerer", "super-hero": "super-hero", "super-heroine": "super-heroine", "super-villain": "super-villain", "defective-machine": "defective-machine", "teleporter": "teleporter", "mutant-boar": "mutant-boar", "boarman": "boarman", "anime-protagonist": "anime-protagonist", "mma-fighter": "mma-fighter", kickboxer: "kickboxer", fighting_coach: "fighting-coach", "fighting-coach": "fighting-coach", freemason: "freemason", "detective": "detective",
     rapper:"rapper", musician:"musician", bard:"bard", "jazz-musician":"jazz-musician", ninja: "ninja", "agent-swarm":"agent-swarm", thief: "thief", dream_hound: "hound", dream_witness: "witness", dream_amber: "amber-host", dream_salt: "salt-heir", dream_customer: "unfinished-customer", customer: "customer", "police-officer": "police-officer",
     "dream-vampire": "dream-vampire", "dream-mummy": "dream-mummy", "dream-skeleton": "dream-skeleton",
-    "dream-frankenstein": "dream-frankenstein", "dream-zombie": "dream-zombie", "dream-werewolf": "dream-werewolf", "dream-ghost": "dream-ghost", "gold-form": "gold-form",
+    "dream-frankenstein": "dream-frankenstein", greek_hero: "greek-warden", "greek-warden": "greek-warden", "dream-zombie": "dream-zombie", "dream-werewolf": "dream-werewolf", "dream-ghost": "dream-ghost", "gold-form": "gold-form",
     dragon: "dragon-boss", oni: "oni-boss", kaiju: "kaiju-boss", "gaia-wounded": "gaia-wounded", "gaia-accord": "gaia-accord", gaia: "gaia-accord", emissary: "emissary-boss", tallyman: "tallyman", sealednext: "sealednext", sasquatch: "sasquatch",   // Gaia as the boss rush fields her (modes/boss-rush.js); accord = restored ally form (land.js setGaiaForm)
     esker: "esker", "modern-artist": "modern-artist", "field-botanist": "field-botanist", cyph: "cyph", hypebeast: "hypebeast", "tech-billionaire": "tech-billionaire", "oil-billionaire": "oil-billionaire", doctor: "doctor", odysseus: "odysseus", maid: "maid", anime_duelist: "anime-duelist", snail_knight: "snail-knight", "snail-knight": "snail-knight", "anime-duelist": "anime-duelist", general: "general", bastet: "bastet", the_king: "the_king", mitsuko: "mitsuko", "mitsuko-true-form":"mitsuko-true-form", inner_child: "inner_child", perimeter_guardian: "perimeter_guardian",
     napoleon: "napoleon", kobe: "kobe", aristotle: "aristotle", genghis_khan: "genghis_khan", zherm: "zherm", little_king: "little_king", "monkey-king": "monkey-king", director: "director", barbarian: "barbarian", clockwork: "clockwork", rogue: "rogue", medusa: "medusa", cleric: "cleric", steam_walker: "steam_walker", ornithopter: "ornithopter", engineer: "engineer",
@@ -254,6 +256,7 @@
     cactusguard: "cactusguard", cactuswar: "cactuswar", pixel_treant: "pixel-treant",   // warrior hot-builds wave 6 (Muse Berry BD, 2026-10-29); facing reviewed 2026-11-07 (claude-sprite-facing-fix-build): these keys are set right-facing in SPRITE_FACES_RIGHT below
     "bard-artificer": "bard-artificer", "big-game-hunter": "big-game-hunter", "burlesque-dancer": "burlesque-dancer", "mma-fighter-alternate": "mma-fighter-alternate", chef: "chef" };   // fighter hot-builds wave 6 (Muse Berry BD, 2026-10-29): facing unreviewed, default left; kebab keys added RETURN-2 T-1 (renderer queries unit.sprite, the kebab art id — fighting_coach precedent); chef cut-in (Berry CU, 2026-10-30)
   for (const key of TRUE_FORM_SPRITES) SPRITE_DIR[key] = key;
+  Object.assign(SPRITE, { greek_hero: "#c8a24a", "greek-warden": "#c8a24a" });   // Greek Hero GH1: the class art (greek-hero/ is the Roman Emperor's Marcus Aurelius, Wythe AP 2026-12-05)
   for (const key of MAX_SPRITES) SPRITE_DIR[key] = key;
   const TREEANT_SPRITES = ["treeant-banyan", "treeant-bristlecone"];   // per-type Treeant art (keys match their folders)
   for (const key of TREEANT_SPRITES) SPRITE_DIR[key] = key;
@@ -380,7 +383,7 @@
     "ember_judge", "defective-machine", "director", "doctor", "gaia", "gaia-accord", "gaia-wounded", "kaiba", "oil-billionaire", "tech-billionaire",
     "oni", "emissary", "tallyman", "dream_hound", "dream_salt", "dream_witness"]) SPRITE_FACES_RIGHT[sprite] = true;
   SPRITE_FACES_RIGHT.deepsea_warrior = true;   // art strikes right in all 10 poses (muse eye-check 2026-10-19, contact sheet); registry default false drew it unflipped, facing away in battle.
-  for (const sprite of ["magistrate", "kaikeyi", "hermes", "control", "sasquatch", "cactusguard", "cactuswar", "pixel_treant", "burlesque_dancer", "burlesque-dancer", "mma_fighter_alternate", "mma-fighter-alternate", "treeant-bristlecone", "remora-adventurer", "teal-eel"]) SPRITE_FACES_RIGHT[sprite] = true;   // eye-checked right on contact sheets (Marlin BD, 2026-11-07; Mala: the Magistrate idled facing away in combat)
+  for (const sprite of ["magistrate", "kaikeyi", "hermes", "control", "sasquatch", "cactusguard", "cactuswar", "pixel_treant", "burlesque_dancer", "burlesque-dancer", "mma_fighter_alternate", "mma-fighter-alternate", "treeant-bristlecone", "remora-adventurer", "teal-eel", "greek_hero", "greek-warden"]) SPRITE_FACES_RIGHT[sprite] = true;   // eye-checked right on contact sheets (Marlin BD, 2026-11-07; Mala: the Magistrate idled facing away in combat)
   function shouldFlipSprite(sprite, targetIsRight) {
     return (SPRITE_FACES_RIGHT[sprite] ?? true) !== targetIsRight;
   }
@@ -614,6 +617,7 @@
   const FACE_ART = { "auditor-goblin":["neutral","happy","angry","sad","surprised"], "magenta-trickster":["neutral","happy","angry","sad","surprised"], "arantxa-leisure":["neutral","happy","angry","sad","surprised"], "paladin-crusader":["neutral","happy","angry","sad","surprised"], raven:["neutral","happy","angry","sad","surprised"], "ember-moth":["neutral","happy","angry","sad","surprised"], "hedge-sprite":["neutral","happy","angry","sad","surprised"], "gatepost-sentry":["neutral","happy","angry","sad","surprised"], "stone-warden":["neutral","happy","angry","sad","surprised"], "pair-of-lanterns":["neutral","happy","angry","sad","surprised"], "long-memory":["neutral","happy","angry","sad","surprised"], chef:["neutral","happy","angry","sad","surprised"], control:["neutral","happy","angry","sad","surprised"], hanuman:["neutral","happy","angry","sad","surprised"], "hanuman-chibi":["neutral","happy","angry","sad","surprised"], "hanuman-giant":["neutral","happy","angry","sad","surprised"], jambavan:["neutral","happy","angry","sad","surprised"], rama:["neutral","happy","angry","sad","surprised"], lakshmana:["neutral","happy","angry","sad","surprised"], sita:["neutral","happy","angry","sad","surprised"], ravana:["neutral","happy","angry","sad","surprised"], kumbhakarna:["neutral","happy","angry","sad","surprised"], "dream-frankenstein":["neutral","happy","angry","sad","surprised"], "shadow-archer":["neutral","happy","angry","sad","surprised"], mandodari:["neutral","happy","angry","sad","surprised"], surpanakha:["neutral","happy","angry","sad","surprised"], jatayu:["neutral","happy","angry","sad","surprised"], pioneer:["neutral","happy","angry","sad","surprised"], starfarer:["neutral","happy","angry","sad","surprised"], freemason: ["neutral", "speaking", "thinking", "amused", "angry", "tired", "determined"], salmacis: ["neutral", "happy", "determined", "sad", "surprised"], haliphron:["neutral","happy","angry","sad","surprised"], "mech-jellyfish":["neutral","happy","angry","sad","surprised"], hypnotist:["neutral","happy","angry","sad","surprised"], "treasure-hunter":["neutral","happy","angry","sad","surprised"], "golden-relic-hunter":["neutral","happy","angry","sad","surprised"], "sammu-nikitti":["neutral","happy","angry","sad","surprised"] };   // hypnotist: registered at merge (Capstan IN, 1.3.546; hotbuilds W1a shipped the five faces without the FACE_ART row).   // haliphron + mech-jellyfish: R-20261106-04 art land (Bollard IN, 1.3.540); faces registered, nothing speaks as them until wired
   FACE_ART["anime-duelist"] = ["neutral","happy","angry","sad","surprised"];
   FACE_ART["snail-knight"] = ["neutral","happy","angry","sad","surprised"]; SPRITE_FACES_RIGHT.snail_knight = true; SPRITE_FACES_RIGHT["snail-knight"] = true;   // muse-snail-knight-spec K1 lands claude-snail-knight-cut (R-20261201-27): faces landed as face-<x>.png, the sheet faces right   // AD1a consumes cursor-anime-duelist-cut (rework 1 FACE_ART row)
+  FACE_ART["greek-warden"] = ["neutral", "happy", "angry", "sad", "surprised"];   // Greek Hero GH1: face-<x>.png cut from the original sheet (R-20261205-25)
   for (const key of ["tofu-yokai", "tofu-archer", "tofu-warden"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Tofu trio (claude-bestiary-art-spec B2): the same five portraits a bark shows from heads/
   for (const key of ["cat-owl", "magical-slug", "monkey-companion"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // FW1: cat-owl and slug cut as portrait-<x>.png (read through the portrait prefix below); the monkey heads/<x>.png moved to face-<x>.png at FW1, as brood-mite (a heads/ folder makes a cutscene speaker, tests/dialogue.test.mjs)
   FACE_ART["brood-mite"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the mite's five portraits were cut as portrait-<x>.png, a name nothing reads; face-<x>.png are the same files (claude-bestiary-art-spec B1-a)
@@ -817,9 +821,11 @@
       U.saveBroken = saved.broken; U.saveBrokenAcked = false;   // a broken save boots a fresh profile but is never overwritten (loop 1a19dca6b72)
       if (saved.broken) console.warn("Loci account save could not be read; the game will not overwrite it. Clear it to save again.");
       U.account = Loot.withBags(saved.raw ? A.deserialize(saved.raw) : A.fromLegacyProfile(U.profile, { name: "Warden", choose: true }));   // S2: a genuinely fresh profile is asked to choose (fromLegacyProfile keeps veterans out);
+      U.packSelection = packPreference().ids; U.packReview = packPreference().missing;
     } catch (error) {
       console.warn("Loci account save could not be read; starting from the compatible XP profile.", error); recordDiagnostic("Account load failed; using compatible XP profile",error);
       U.account = Loot.withBags(A.fromLegacyProfile(U.profile, { name: "Warden" }));
+      U.packSelection = packPreference().ids; U.packReview = packPreference().missing;
     }
     U.profile = { ...U.profile, xp: U.account.xp, level: U.account.level };
     U.account.cognitive ||= INS?.emptyCognitive?.() || { subjects: {}, kinds: {} };
@@ -1161,7 +1167,7 @@
     }
     const wildPoseImages = new Map();
     function wildSprite(kind, pose) {
-      const folder = kind === "feralPig" ? "feral-pig" : kind === "termites" ? "termites" : kind === "gaia" ? "gaia-wounded" : kind === "nettleCaterpillar" ? "nettle-caterpillar" : kind === "wolf" ? "wolf" : kind === "ducks" ? "ducks" : kind === "sasquatch" ? "sasquatch" : kind === "moa" ? "moa" : kind === "porgy" ? "porgy" : kind === "kraken" ? "kraken" : kind === "chicken" ? "wild-chicken" : kind === "tiger" ? "bengal-tiger" : null;   // kraken: muse-kraken-cut + muse-kraken-build (1.3.541, Bollard IN)
+      const folder = kind === "feralPig" ? "feral-pig" : kind === "termites" ? "termites" : kind === "gaia" ? "gaia-wounded" : kind === "nettleCaterpillar" ? "nettle-caterpillar" : kind === "wolf" ? "pariah-dog" : kind === "ducks" ? "ducks" : kind === "sasquatch" ? "sasquatch" : kind === "moa" ? "moa" : kind === "porgy" ? "porgy" : kind === "kraken" ? "kraken" : kind === "chicken" ? "wild-chicken" : kind === "tiger" ? "bengal-tiger" : null;   // kraken: muse-kraken-cut + muse-kraken-build (1.3.541, Bollard IN); wolf: PD1 pariah-dog cut (cursor-pariah-dog-cut)
       if (!folder) return null;
       const key = `${folder}/${pose}`;
       if (!wildPoseImages.has(key)) {
@@ -1236,10 +1242,66 @@
       U.character={classId:id,primary:ch.primary||config.primary,secondary:ch.secondary??config.secondary??"",lens:{...(ch.lens||config.lens||{})}};
       U.setupLenses=U.character.lens;store.set(CHAR_KEY,U.character);showSetup();
     }
+    // Battle Pack, Backpack and Item Care Q1: the pack is drafted in the setup, and the last confirmed pack is remembered as
+    // counts of item ids (an array keeps the order). It preselects the next Random Battle's picker, bounded by what is in the
+    // stash now, the slot limit, and what the camp kitchen pot has reserved. Nothing is substituted for an unavailable copy.
+    function packCounts(ids) { const out = {}; for (const id of ids || []) out[id] = (out[id] || 0) + 1; return out; }
+    function packReserved() { return packCounts(U.potSelection); }
+    function packAvailable(id) { return Math.max(0, (U.account.stash?.[id] || 0) - (packReserved()[id] || 0)); }
+    function packPreference() {
+      const saved = Array.isArray(U.account.packPrefs) ? U.account.packPrefs : [];
+      const slots = Loot.battleSlots(U.account), out = [], missing = [];
+      for (const id of saved) {
+        const item = Loot.data.consumables[id];
+        if (!item || item.outsideBattle) { missing.push(`${item?.name || id} is not a battle item`); continue; }
+        if (out.length >= slots) { missing.push(`${item.name}: the pack holds ${slots}`); continue; }
+        if (out.filter((x) => x === id).length >= packAvailable(id)) { missing.push(`${item.name}: no unused copy in the stash`); continue; }
+        out.push(id);
+      }
+      return { ids: out, missing };
+    }
+    // Q1: the saved pack follows the copies that were actually packed: a use, a cook or a drop removes its copy from the next
+    // default; a floor pickup never adds to it. The source list runs parallel to the player's battle inventory.
+    const packSourcesOf = (inventory, packed) => (inventory || []).map((id, i) => i < (packed || []).length && id === packed[i] ? id : null);
+    function currentPack() { return (U.packSources || []).filter((id) => typeof id === "string"); }
+    function syncPackSources(before, after, action) {
+      if (!U.packSources || U.wasTestBattle || U.practiceBattle) return false;
+      const bi = before?.actors?.player?.inventory || [], ai = after?.actors?.player?.inventory || [];
+      if (bi.length === ai.length && bi.every((id, i) => ai[i] === id)) return false;
+      let src = U.packSources.slice();
+      if (src.length !== bi.length) {   // the list fell out of step: re-mark the saved pack's copies, never a pickup
+        const left = packCounts(Array.isArray(U.account.packPrefs) ? U.account.packPrefs : []);
+        src = bi.map((id) => (left[id] > 0 ? (left[id] -= 1, id) : null));
+      }
+      if (action.type === "cook" && Cook) {
+        const r = Cook.cook(bi, action.recipe, { inBattle: true, cook: Cook.isCook(before.actors.player) });
+        if (!r.ok) return false;
+        src = src.filter((_, k) => !r.used.includes(k)); src.push(null);   // the dish is a new item, not a packed copy
+      } else if (action.type === "useItem" || action.type === "dropItem") {
+        const at = bi.indexOf(action.item); if (at >= 0) src.splice(at, 1);
+      } else {
+        const used = new Set(), next = [];
+        let j = 0;
+        for (let i = 0; i < bi.length; i++) {
+          let at = -1;
+          for (let k = j; k < ai.length; k++) if (!used.has(k) && ai[k] === bi[i]) { at = k; break; }
+          if (at >= 0) { used.add(at); next.push(src[i]); j = at + 1; }
+        }
+        for (let k = 0; k < ai.length; k++) if (!used.has(k)) next.push(null);   // pickups and new copies are not the saved pack
+        src = next;
+      }
+      U.packSources = src;
+      return true;
+    }
+    function savePackSources() {
+      if (U.wasTestBattle || U.practiceBattle) return;
+      U.account = { ...U.account, packPrefs: currentPack() };
+      saveAccount();
+    }
     function setupPack() {
       const slots=Loot.battleSlots(U.account),names=U.packSelection.map(id=>Loot.data.consumables[id]?.name||id);
       const items=Object.entries(U.account.stash).filter(([id,n])=>n>0&&Loot.data.consumables[id]&&!Loot.data.consumables[id].outsideBattle);
-      return `<details class="cc-item-pack" ${U.setupPanels.pack?"open":""}><summary>▣ Item pack <small>${U.packSelection.length}/${slots}</small></summary><div class="cc-pack-body"><p class="cc-muted">${names.map(esc).join(" · ")||"Nothing packed yet"}</p>${items.map(([id,n])=>{const item=Loot.data.consumables[id],planned=U.packSelection.filter(x=>x===id).length;return `<div class="cc-pack-item">${itemIcon(id,item.name)}<div><b title="${esc(item.text)}">${esc(item.name)}</b><small>Stash ${n} · packed ${planned}</small></div><button type="button" data-setup-pack="${id}" ${planned>=n||U.packSelection.length>=slots?"disabled":""} aria-label="Pack ${esc(item.name)}">＋</button><button type="button" data-setup-unpack="${id}" ${!planned?"disabled":""} aria-label="Unpack ${esc(item.name)}">−</button></div>`;}).join("")||`<p class="cc-muted">No battle items in your stash. The field shop and battle rewards supply items.</p>`}<div class="cc-row"><button type="button" id="ccSetupPackClear" ${!names.length?"disabled":""}>Clear pack</button><button type="button" id="ccAccount">Gear &amp; field shop ↗</button></div></div></details>`;
+      return `<details class="cc-item-pack" ${U.setupPanels.pack?"open":""}><summary>▣ Item pack <small>${U.packSelection.length}/${slots}</small></summary><div class="cc-pack-body"><p class="cc-muted">${names.map(esc).join(" · ")||"Nothing packed yet"}</p>${items.map(([id,n])=>{const item=Loot.data.consumables[id],planned=U.packSelection.filter(x=>x===id).length,available=packAvailable(id);return `<div class="cc-pack-item">${itemIcon(id,item.name)}<div><b title="${esc(item.text)}">${esc(item.name)}</b><small>${esc(item.text)} · Available ${available} · packed ${planned}</small></div><button type="button" data-setup-pack="${id}" ${planned>=available||U.packSelection.length>=slots?"disabled":""} aria-label="Pack ${esc(item.name)}">＋</button><button type="button" data-setup-unpack="${id}" ${!planned?"disabled":""} aria-label="Unpack ${esc(item.name)}">−</button></div>`;}).join("")||`<p class="cc-muted">No battle items in your stash. The field shop and battle rewards supply items.</p>`}<div class="cc-row"><button type="button" id="ccSetupPackClear" ${!names.length?"disabled":""}>Clear pack</button><button type="button" id="ccAccount">Gear &amp; field shop ↗</button></div></div></details>`;
     }
     const GEAR_SLOT_LABEL = { head: "Head", body: "Body", feet: "Feet", tool: "Tool", charm: "Charm" };
     // ── Kit board (Mala, 2026-10-25: "change the inventory system to be drag and drop"). Drag items between the stash, the
@@ -1761,6 +1823,48 @@
         else swap(); };
       $("ccSaveCancel").onclick = () => showSetup();
     }
+    function wireSetupPack() {
+      const ov = $("ccOverlay");
+      $("ccSetupPackClear").onclick = () => { U.packSelection = []; U.packReview = []; U.packDraftDirty = true; (U.randomPack ? randomPackScreen : showSetup)(); };
+      ov.querySelectorAll("[data-setup-pack]").forEach(b => b.onclick = () => { const id = b.dataset.setupPack; if (U.packSelection.length < Loot.battleSlots(U.account) && U.packSelection.filter(x => x === id).length < packAvailable(id)) { U.packSelection.push(id); U.packReview = []; U.packDraftDirty = true; (U.randomPack ? randomPackScreen : showSetup)(); } });
+      ov.querySelectorAll("[data-setup-unpack]").forEach(b => b.onclick = () => { const i = U.packSelection.lastIndexOf(b.dataset.setupUnpack); if (i >= 0) U.packSelection.splice(i, 1); U.packReview = []; U.packDraftDirty = true; (U.randomPack ? randomPackScreen : showSetup)(); });
+      $("ccAccount").onclick = showAccount;
+    }
+    // Q1: Random Battle opens the existing pack picker, expanded, with Start Battle and Back, instead of launching at once.
+    function randomPackScreen() {
+      U.mode = "setup";
+      const ov = $("ccOverlay"); ov.hidden = false;
+      const review = (U.packReview || []).length ? `<p class="cc-bad" id="ccPackReview" role="status">Not in this pack: ${(U.packReview || []).map(esc).join("; ")}.</p>` : "";
+      ov.innerHTML = `<div class="cc-card cc-setup"><h2>Random Battle</h2><p class="cc-muted">The encounter, the foes and the ground are random. Pack what you carry; an empty pack is allowed.</p>${review}${setupPack()}<p class="cc-bad" id="ccPackError" role="alert" hidden></p><div class="cc-row"><button type="button" class="cc-primary" id="ccStart">Start Battle</button><button type="button" id="ccRandomBack">Back</button></div></div>`;
+      wireSetupPack();
+      $("ccStart").onclick = startRandomPack;
+      $("ccRandomBack").onclick = () => { U.randomPack = false; U.packLaunching = false; showSetup(); };
+      $("ccStart").focus();
+    }
+    function openRandomPack() {
+      U.randomPack = true; U.setupPanels.pack = true; U.packLaunching = false;
+      const pref = packPreference();
+      U.packReview = pref.missing;
+      randomPackScreen();
+    }
+    function startRandomPack() {
+      if (U.packLaunching) return;   // a repeated Start, or one while the Exile offer is open, launches once
+      const slots = Loot.battleSlots(U.account), stale = [];
+      if (U.packSelection.length > slots) stale.push(`the pack holds ${slots}`);
+      const counts = packCounts(U.packSelection);
+      for (const [id, n] of Object.entries(counts)) {
+        const item = Loot.data.consumables[id];
+        if (!item || item.outsideBattle) { stale.push(`${item?.name || id} is not a battle item`); continue; }
+        if (n > packAvailable(id)) stale.push(`${item.name}: ${n} packed, ${packAvailable(id)} available`);
+      }
+      if (stale.length) {
+        const el = $("ccPackError"); el.hidden = false; el.textContent = `The draft is stale, so nothing was spent: ${stale.join("; ")}. Change the pack or go Back.`;
+        return;
+      }
+      U.packLaunching = true;
+      U.packReview = [];
+      startSafely({ randomEncounter: true, everything: true, opener: "player" });
+    }
     function showSetup() {
       if (U.saveBroken && !U.saveBrokenAcked) return showSaveBroken();
       endTestBattle();   // leaving a test battle unfinished keeps nothing too
@@ -1768,8 +1872,24 @@
       if (needsFirstPick() && !params.autostart && !testBattle()) return showFirstPick();
       if (U.townOn && U.menuView === "town") return showTown();
       leaveTown();
+      const returnedFromBattle = !!U.inBattle;   // an actual battle, not an auxiliary setup screen (Ledger, sheet, town)
+      if (returnedFromBattle) {
+        U.inBattle = false;
+        U.randomPack = false;
+        // Q1: leaving a battle before its result abandons it. Return the packed copies still in hand to the stash and keep them as the
+        // next default; a finished battle's carried path already returned them (finishBattle). Pickups and cooked dishes are not in the default.
+        if (U.s && !U.s.outcome && U.packSources && !U.wasTestBattle && !U.practiceBattle) {
+          const back = currentPack(), stash = { ...U.account.stash };
+          for (const id of back) stash[id] = (stash[id] || 0) + 1;
+          U.account = { ...U.account, stash, carried: [], packPrefs: back };
+          U.packSources = null;
+          saveAccount();
+        }
+        if (!U.packDraftDirty) { const pref = packPreference(); U.packSelection = pref.ids; U.packReview = pref.missing; }
+      }
       if(U.mode==="setup") { U.setupScenario ||= {};for(const id of ["ccGameMode","ccTerrain"]) { const control=$(id);if(control)U.setupScenario[id]=control.value; } }
       U.mode = "setup"; stopAi(); host.classList.add("cc-setting-up");
+      if (U.randomPack) return randomPackScreen();
       U.character ||= { primary: C.characters.warden.primary, secondary: C.characters.warden.secondary, lens: {} };
       U.character.lens ||= {};
       const priorEncounter = U.setupEncounter || params.encounter || U.setupOpts?.encounter || "firstWall";
@@ -1893,7 +2013,7 @@
       $("ccNarration").onchange = (ev) => store.set("loci:combat:narration", ev.target.value);
       // Every test battle is one choice in one dropdown (Mala, 2026-10-13). Choosing one starts it.
       $("ccTestBattle").onchange = (ev) => { const t = TEST_BATTLES.find((x) => x.id === ev.target.value); ev.target.value = ""; if (t) startSafely({ encounter: "firstWall", opener: "player", narration: "off", setupOpts: { ...t.options(), testMenu: true } }); };   // testMenu: everything started here is a test battle (1.3.457 audit: themed tests had no "test" in their titles)
-      $("ccRandomEncounter").onclick = () => startSafely({ randomEncounter: true, everything: true, opener: "player" });   // Mala, 2026-10-09: randomize everything
+      $("ccRandomEncounter").onclick = openRandomPack;   // Q1 (Battle Pack): Random Battle opens the pack picker first; scripted/autoplay starts call startSafely directly. Mala, 2026-10-09: randomize everything
       if ($("ccWorkJob")) $("ccWorkJob").onclick = () => startSafely({ randomEncounter: true, everything: true, opener: "player", workTheJob: true });
       $("ccCustomGame").onclick = () => { const sel = $("ccEncounter"); if (sel) { sel.value = "rosterScrimmage"; sel.onchange?.({ target: sel }); } const p = $("ccScenariosPanel"); if (p) { p.open = true; U.setupPanels.scenarios = true; } flashTip("Custom Game: pick your fighters, then Play scenario."); };
       if ($("ccBossRush")) $("ccBossRush").onclick = () => startSafely({ encounter: "bossRush", opener: "player" });
@@ -1922,9 +2042,7 @@
       ov.querySelectorAll("select[data-lens]").forEach(sel => sel.onchange = () => { U.setupLenses[sel.dataset.lens] = sel.value; U.character.lens = U.setupLenses; store.set(CHAR_KEY, U.character); });
       $("ccGraphMenu").onclick = () => {openGraph();$("ccGClose").focus();};
       $("ccWorkshopMenu").onclick = () => showWorkshopHub("setup");
-      $("ccSetupPackClear").onclick=()=>{U.packSelection=[];showSetup();};
-      ov.querySelectorAll("[data-setup-pack]").forEach(b=>b.onclick=()=>{const id=b.dataset.setupPack;if(U.packSelection.length<Loot.battleSlots(U.account)&&U.packSelection.filter(x=>x===id).length<(U.account.stash[id]||0))U.packSelection.push(id);showSetup();});
-      ov.querySelectorAll("[data-setup-unpack]").forEach(b=>b.onclick=()=>{const i=U.packSelection.lastIndexOf(b.dataset.setupUnpack);if(i>=0)U.packSelection.splice(i,1);showSetup();});
+      wireSetupPack();
       $("ccAccount").onclick = showAccount;
       $("ccBestiaryMenu").onclick = () => showBestiary("setup");
       $("ccTraitWebMenu").onclick = () => showTraitWeb("setup");
@@ -2310,6 +2428,13 @@
         return `<li><b>${esc(b.name || b.kind)}</b>: releases a beast with ${Math.max(1, Math.ceil((b.maxLF || 20) * 0.5))} LF ${b.kind === "dream" && b.mind ? "that stays with you" : "for three turns"}.${BS ? (r?.learned ? ` <span class="cc-muted">Learned already.</span>` : ` <button type="button" class="cc-item" data-swallow="${i}">Swallow · ${left} more to learn it</button>`) : ""}</li>`; }).join("")}</ul><p class="cc-muted">A bead is spent when you release it or swallow it. Unused, it keeps.</p>` : `<p class="cc-muted">None. Weaken a wild monster below 40% and hold a capture ritual over it to make one.</p>`;
       return `<section class="cc-gaia-regard cc-beads"><h3>Beads · ${beads.length}</h3>${list}${tracker}</section>`;
     }
+    // PD2: Pariah Dogs waiting for a name. Later is leaving them here: an unnamed dog stays out of the call list.
+    function pendingDogBoard() {
+      const dogs = A.pendingDogsOf ? A.pendingDogsOf(U.account) : [];
+      if (!dogs.length) return "";
+      const list = dogs.map((d) => `<li><b>A Pariah Dog</b> survived beside you and waits for a name. <input type="text" maxlength="24" data-dog-name="${esc(d.key)}" aria-label="Name for the Pariah Dog" placeholder="Name (1-24 characters)"> <button type="button" class="cc-item" data-name-dog="${esc(d.key)}">Name it</button> <span class="cc-muted">or leave it for later: it keeps here.</span></li>`).join("");
+      return `<section class="cc-gaia-regard cc-pending-dogs"><h3>Pariah Dogs · ${dogs.length} waiting</h3><ul>${list}</ul></section>`;
+    }
     function pactBoard() {   // the contract book: sign once (free), pay per call from the Summons menu
       if (!PC || !SM) return "";
       const store = U.account.contracts || (U.account.contracts = PC.createStore());
@@ -2493,7 +2618,7 @@
       ov.hidden = false;
       const stock = Loot.shopStock(U.account, { seed: U.account.battles + 41, biome: null });
       const closeLabel = returnMode === "setup" ? "Back to setup" : returnMode === "town" ? "Back to town" : returnMode === "over" ? "Back to results" : "Return to quest";
-      ov.innerHTML = `<div class="cc-card cc-account"><header><div><h2>Ledger House</h2><p class="cc-muted">${U.account.seeds} Seeds · ${Object.values(U.account.stash || {}).reduce((n, c) => n + (c || 0), 0)} stashed · ${(U.account.gear?.owned || []).length} gear · who you are is on the Character sheet</p></div><button type="button" id="ccAccountClose">${closeLabel}</button><button type="button" id="ccAccountSheet">Character sheet</button>${Tracks ? `<button type="button" id="ccSoundToggle">Sound: ${Tracks.enabled() ? "on" : "off"}</button>` : ""}</header>${beadBoard()}${pactBoard()}${kilnBoard()}${stallBoard()}
+      ov.innerHTML = `<div class="cc-card cc-account"><header><div><h2>Ledger House</h2><p class="cc-muted">${U.account.seeds} Seeds · ${Object.values(U.account.stash || {}).reduce((n, c) => n + (c || 0), 0)} stashed · ${(U.account.gear?.owned || []).length} gear · who you are is on the Character sheet</p></div><button type="button" id="ccAccountClose">${closeLabel}</button><button type="button" id="ccAccountSheet">Character sheet</button>${Tracks ? `<button type="button" id="ccSoundToggle">Sound: ${Tracks.enabled() ? "on" : "off"}</button>` : ""}</header>${pendingDogBoard()}${beadBoard()}${pactBoard()}${kilnBoard()}${stallBoard()}
         ${FamiliarPicker ? `<p class="cc-muted"><button type="button" id="ccFieldFamiliars">Familiars</button> <span id="ccFamiliarProgress">${esc(FamiliarPicker.summary(U.account, SM.data))}</span></p>` : ""}
         ${fruitCard()}
         ${sagaCard()}
@@ -2514,6 +2639,7 @@
         if (resume === "wait" && !U.s?.outcome) pump();
       };
       ov.querySelectorAll("[data-swallow]").forEach(b => b.onclick = () => { const BS = root.ConceptCombatBeadSwallow; const r = BS ? BS.swallow(U.account, +b.dataset.swallow, W?.data?.monsters) : { ok: false, error: "Swallowing is unavailable." }; if (r.ok) { U.account = r.account; saveAccount(); flashTip(r.line); showAccount(); } else flashTip(r.error); });   // swallow a bead (account/beads.js)
+      ov.querySelectorAll("[data-name-dog]").forEach(b => b.onclick = () => { const input = ov.querySelector(`[data-dog-name="${CSS.escape(b.dataset.nameDog)}"]`); const r = A.namePendingDog ? A.namePendingDog(U.account, b.dataset.nameDog, input?.value) : { ok: false, error: "Naming is unavailable." }; if (r.ok) { U.account = r.account; saveAccount(); flashTip(r.line); showAccount(); } else flashTip(r.error); });   // PD2: name a pending Pariah Dog (account.js namePendingDog)
       ov.querySelectorAll("[data-pact-sign]").forEach(b => b.onclick = () => { const id = b.dataset.pactSign, r = PC.sign(U.account.contracts, { line: id, terms: SM.data.summons[id].pact }); r.ok ? (saveAccount(), showAccount()) : flashTip(r.error); });
       ov.querySelectorAll("[data-pact-apologize]").forEach(b => b.onclick = () => { const id = b.dataset.pactApologize, terms = SM.data.summons[id].pact, due = PC.scale(terms.call, PC.PACT.apologyMul); if ((U.account.seeds || 0) < due.seeds) return flashTip(`The apology needs ${due.seeds} Seeds.`); const r = PC.sign(U.account.contracts, { line: id, terms, apology: true }); if (!r.ok) return flashTip(r.error); U.account.seeds -= due.seeds; saveAccount(); U.keeperCounter = null; showAccount(); flashTip(`${SM.data.summons[id].name} accepts the apology.`); });
       ov.querySelectorAll("[data-pact-release]").forEach(b => b.onclick = () => { const r = PC.release(U.account.contracts, { line: b.dataset.pactRelease }); r.ok ? (saveAccount(), showAccount()) : flashTip(r.error); });
@@ -2714,17 +2840,17 @@
     // visitors the Character library hides.
     function crewNavEntries() {
       if (!U.studio?.fromCrew || !Crews) return null;
-      const crew = Crews.wall(C.characters, C.subfactions).find((c) => c.members.some((m) => m.id === U.sheet));
+      const crew = Crews.wall(C.characters, C.subfactions, C.subcrews).find((c) => c.members.some((m) => m.id === U.sheet));
       if (!crew) return null;
-      return crew.members.map((m) => ({ id: m.id, name: m.name, group: crew.name, sub: m.sub || "", folder: SPRITE_DIR[m.sprite] || null }));
+      return crew.members.map((m) => ({ id: m.id, name: m.name, group: crew.name, sub: Crews.cardSub(m), folder: SPRITE_DIR[m.sprite] || null }));
     }
     function renderCrewWall(ov) {
-      const wall = Crews ? Crews.wall(C.characters, C.subfactions) : [];
+      const wall = Crews ? Crews.wall(C.characters, C.subfactions, C.subcrews) : [];
       const count = wall.reduce((n, c) => n + c.members.length, 0);
       const card = (m) => {
         const folder = SPRITE_DIR[m.sprite];
         const art = folder ? `<img class="st-px" alt="" src="combat/sprites/${folder}/idle.png" loading="lazy">` : `<span class="st-glyph" style="--sprite:${SPRITE[m.sprite] || "#9ad1ff"}">${esc(m.name.slice(0, 1))}</span>`;
-        return `<button type="button" class="st-card${m.id === U.sheet ? " on" : ""}" data-sheet="${m.id}"><span class="st-card-stage">${art}</span><span class="st-card-name">${esc(m.name)}</span><span class="st-card-sub">${esc(m.sub || "")}</span></button>`;
+        return `<button type="button" class="st-card${m.id === U.sheet ? " on" : ""}" data-sheet="${m.id}"><span class="st-card-stage">${art}</span><span class="st-card-name">${esc(m.name)}</span><span class="st-card-sub">${esc(Crews.cardSub(m))}</span></button>`;   // CS0: the sub-crew under the name
       };
       ov.innerHTML = `<div class="cc-card cc-studio2" role="dialog" aria-label="Crews">
         <header class="st-head"><div><p class="st-kicker">The Index</p><h2 class="st-title">Crews</h2></div>
@@ -3062,6 +3188,7 @@
       U.setupOpts.equippedGear = Object.values(U.account.gear?.equipped || {}).filter(Boolean);   // relics the player wears are not doubled by the story carry (engine relicPassives)
       U.setupOpts.tandems = practice || testBattle() ? null : SM?.Trial?.battleOpts(U.account) || null;   // Tandem T2c: a failed Trial's price and a free first call ride into a real battle (summons/tandem-trial.js)
       U.wasTestBattle = testBattle(); U.testSnapshot = U.wasTestBattle ? preBattle : null;   // taken before the pack step, the first change a battle makes to the account
+      if (!practice && !U.wasTestBattle) { U.account = { ...U.account, packPrefs: packed.carried.slice() }; U.packDraftDirty = false; }   // Q1: the confirmed pack is the next default
       if (!practice && !U.testSnapshot) saveAccount();   // a real battle saves its packed pouch; a test battle never writes it, even if abandoned mid-fight
       { const esc = U.account.stakeEscrow || U.stakeHeld; if (esc && AN) { const left = !esc.outcome, st = { ...(esc.stakes || {}), state: "agreed", held: { vessels: esc.vessels || [], levels: esc.levels || 0 } }; const r = AN.applyResolution({ ...U.account, stakeEscrow: null }, st, esc.outcome || "enemy", A.stripLevels); U.account = { ...r.account, stakeEscrow: null }; saveAccount(); flashTip(`${left ? "You left a staked fight: your lot is forfeit. " : ""}${r.lines.join(" ")}`.trim()); } U.stakeHeld = null; }   // a stake left unsettled (exit, reload) settles here: by its recorded outcome, else as a loss (Mala 2026-10-27: "by staking im commiting to finishing")
       U.practiceBattle = practice; U.setupOpts.wildFriends = practice ? [] : A.friendsOf(U.account); U.setupOpts.legacy = practice || !LB ? null : LB.carry(U.account.legacy, { battle: `b${Date.now().toString(36)}` }); U.setupOpts.orbs = practice ? [] : [...A.orbsOf(U.account), ...(A.formsOf(U.account).includes("symbiote") ? ["symbiote"] : [])]; U.setupOpts.learnedFormsMap = U.account.learnedForms || {};   // learned forms, per character: kept even in practice (they're known, not spent)   // orbs kept on the account; a practice battle carries none, so it cannot spend one; an unlocked Symbiote rides along free
@@ -3080,8 +3207,11 @@
         const second = law <= -3 && worst ? root.ConceptCombatCourtRecord?.priors(U.account.record, 2)[1] || null : null;
         U.setupOpts.courtPrior = worst || law ? { ...(worst || {}), law, ...(second ? { second } : {}) } : null;
       }
+      U.packSources = null;
       resetFollow();
-      U.s = E.create({ ...U.setupOpts, receiptId: `tourist-${Date.now()}-${seed}`, cognitive: U.account.cognitive, seeds: U.account.seeds, orgonite: { player: U.account.orgonite || 0 }, inspiration: U.setupOpts?.inspiration ?? (U.account.inspiration || 0), victories: U.setupOpts?.victories ?? (U.account.victories || {}), emissaryMemory: U.setupOpts?.emissaryMemory ?? (U.account.emissary || {}), self: U.account.self, mirror: U.account.mirror, unlockedSummons: A.unlockedSummons(U.account), contracts: U.account.contracts, imitatedTraits: IM ? IM.carried(U.account) : [], gaiaBoons: GB && !U.setupOpts?.focusedDreamTest ? GB.battleOptions(GB.of(U.account).standing) : [], perkMods: A.perkMods(U.account) }); U.s.ruinsAcct = { read: { ...(U.account.dive?.read || {}) }, taken: { ...(U.account.dive?.taken || {}) }, dives: U.account.dive?.dives || 0 }; U.actions = []; U.report = null; U.answered = null; U.fxPlayer?.skip(); if (root.FX3) FX3.release(); U.fxFrame = null; U.bubbles = []; U.actionCues = {}; U.facing = {};   // Sunken Ruins BD3: read-only dive-record snapshot for ruins below (the engine never writes the account)
+      U.s = E.create({ ...U.setupOpts, receiptId: `tourist-${Date.now()}-${seed}` , cognitive: U.account.cognitive, seeds: U.account.seeds, orgonite: { player: U.account.orgonite || 0 }, inspiration: U.setupOpts?.inspiration ?? (U.account.inspiration || 0), victories: U.setupOpts?.victories ?? (U.account.victories || {}), emissaryMemory: U.setupOpts?.emissaryMemory ?? (U.account.emissary || {}), self: U.account.self, mirror: U.account.mirror, unlockedSummons: A.unlockedSummons(U.account), contracts: U.account.contracts, imitatedTraits: IM ? IM.carried(U.account) : [], gaiaBoons: GB && !U.setupOpts?.focusedDreamTest ? GB.battleOptions(GB.of(U.account).standing) : [], perkMods: A.perkMods(U.account) }); U.s.ruinsAcct = { read: { ...(U.account.dive?.read || {}) }, taken: { ...(U.account.dive?.taken || {}) }, dives: U.account.dive?.dives || 0 }; U.actions = []; U.report = null; U.answered = null; U.fxPlayer?.skip(); if (root.FX3) FX3.release(); U.fxFrame = null; U.bubbles = []; U.actionCues = {}; U.facing = {};   // Sunken Ruins BD3: read-only dive-record snapshot for ruins below (the engine never writes the account)
+      U.inBattle = true;
+      if (!practice && !U.wasTestBattle) { const inv = U.s.actors.player?.inventory || []; U.packSources = packSourcesOf(inv, packed.carried); }   // Q1: which copies were packed, so a pickup never joins the default
       if (!practice && root.ConceptCombatInjury) { const kept = U.setupOpts?.injuries ?? U.account.injuries ?? {}; for (const a of Object.values(U.s.actors)) if (a.side === "player" && kept[a.character]) a.injuries = root.ConceptCombatInjury.begin(a, a, { injuries: kept }); }   // wounds cross battles (practice bodies arrive clean)
       if (!practice && U.s.actors.player) for (const text of Loot?.speakingLines?.(U.account) || []) U.s.log.push({ round: U.s.round, kind: "announce", actor: "player", text });   // Active Jinki (J1): round 1 names each soul that speaks
       if (!practice && !testBattle() && root.ConceptCombatCasebook) for (const c of root.ConceptCombatCasebook.carryInto(U.s, U.account, C.characters)) U.s.log.push({ round: U.s.round, kind: "trial", actor: c.unitId, text: `${c.name} is known to the court: ${c.n} open count${c.n === 1 ? "" : "s"} from before.` });   // Investigate I5c (12.3, 12.6): an open case's crimes come in on one unit of its class as counts the court can charge
@@ -3199,6 +3329,7 @@
         const wasTest = !!U.testSnapshot; endTestBattle();   // a test start that failed restores (and writes) what it began with
         if (!wasTest) { U.account = before; saveAccount(); }   // `before` can share objects the failed start already changed (takePack)
         console.error("Concept Combat failed to start", error); recordDiagnostic("Combat failed to start",error);
+        U.packLaunching = false;
         const message = error?.message || String(error);
         const card = $("ccOverlay").querySelector(".cc-setup");
         let alert = card.querySelector("[data-setup-error]");
@@ -3413,7 +3544,9 @@
         if (r.kept) { U.s = r.state; draw(); } recordDiagnostic("Engine action rejected",r.error,a.actor,a); flashTip(r.error); return false;
       }   // kept: refused, but the state changed (contempt of court)
       if (a.type === "digBackpack") { const d = Loot.digAndSave(U.account, a.item, (acc) => !!U.testSnapshot || (!U.saveBroken && store.set(ACCOUNT_KEY, A.serialize(acc)))); if (!d.ok) { flashTip(d.reason); return false; } U.account = d.account; }   // Q2: the stash pays and saves before the battle moves on; a failed save undoes the dig (R-20261203-06)
+      const packMoved = syncPackSources(fxBefore, r.state, a);
       U.s = r.state; U.mode = modeAfterEngineAction(U.s); U.actions.push(a); if (TP && U.tapeRec) TP.noteAction(U.tapeRec, fxBefore, a);   // Fight Tapes: the committed action and its round
+      if (packMoved) savePackSources();
       if (a.type === "riteComplete" && U.s.actors[a.actor]?.riteAugment?.ultMul > 1 && Ceremony) { const r = Ceremony.rite("tea", {}); if (Tracks) for (const c of r.cues) Tracks.cue(c.slot, c.opts || {}); flashTip(r.beats.join(" ")); }   // Tea T1: the seal beats twice and thumps (respec's eat pattern)
       try { root.ConceptCombatCardPlayFx?.play(document, document.querySelector(".cc-arena"), root.ConceptCombatCardPlayFx.cuesFor(E, U.s, U.s.log.slice(logFrom), controlledId(U.s), CardsUI), { motion: U.fullAnimation && !params.fast }); } catch (error) { console.warn("Card play animation failed", error); }   // Battle Cards C7c (R-20261123-46): a played card shows its art over the arena, to the viewers the awareness rule allows; a throw here must never stop act() after the state moved
       announceSystemNote(a);   // Observe teaches O3: the first successful observe of a kind notes the system, once per account
@@ -4985,6 +5118,11 @@
     function riteMenu() {   // Rites (Muse-2 rituals prototype): bank steps, then seal them into a technique
       const s = U.s, p = controlledFighter(s); if (!p) return [];
       const R = s.rules.rite || {}, out = [], rite = p.rite;
+      const ritesBind = RivalAims?.forbidden?.(s, p, "rites");   // Rival Aims RA4: Rituals drawer shows the forbid reason
+      if (ritesBind) {
+        out.push({ id: "riteNote", label: `Rites closed · ${ritesBind.label}`, off: true, why: RivalAims.FORBID_TEXT?.rites?.(ritesBind.label) || `Rites are closed to you: ${ritesBind.label}.` });
+        return out;
+      }
       const stepped = rite?.stepTurn === p.ownerTurns || p.riteStepTurn === p.ownerTurns, maxed = (rite?.steps?.length || 0) >= (R.maxSteps ?? 3);
       const artist = C.characters?.[p.character]?.subfaction === "ink" || (p.traits || []).some((t) => (t?.id || t) === "artist");
       const hands = p.status.bloodyHands?.expiresAt > p.ownerTurns, own = !!p.status.bleed;
@@ -5276,6 +5414,7 @@
           (s.randomDreamRift ? `<span class="cc-pip cc-dream-pip">Dream Rift · ${s.randomDreamRift.turnsRemaining} wave${s.randomDreamRift.turnsRemaining === 1 ? "" : "s"}</span>` : "") +
           (s.vignette ? `<span class="cc-pip" title="${esc(s.vignette.objective.kind)}">${esc(s.vignette.objective.label)} · ${s.vignette.objectiveProgress}/${s.vignette.objective.turns} · defeat ${esc(s.actors[`boss-${s.vignette.branch}`]?.name || s.vignette.branch)} or break objective</span>` : "") +
           (s.modeSetup && MD ? `<span class="cc-pip">${esc(MD.objectiveText(s.modeSetup, { round: s.round, units: Object.values(s.actors), wild: s.wild, arena: s.arena, rules: s.rules, mirror: s.mirror }))}</span>` : "") +
+          ((RivalAims?.hudLines?.(s) || []).map((line) => `<span class="cc-pip" title="${esc(line.counter || "Opposing aim")}">${esc(line.text)}</span>`).join("")) +   // Rival Aims RA4: open aims on the battle HUD
           (d.actor === controlledId(s) && d.kind === "turn" ? `<span class="cc-ap-status" title="Action points available for your current turn"><b>AP</b><strong>${p.tempo}</strong><small>/${p.tempoCapacity}</small></span>${p.bankedTempo ? `<span class="cc-pip">Banked ${p.bankedTempo} AP</span>` : ""}${E.heldCostMul(s, controlledId(s)) !== 1 ? `<span class="cc-pip" title="Contact Reading: while you are in this hold every action costs you this multiple of its action points, breaking out included.">Held · costs ×${E.heldCostMul(s, controlledId(s))}</span>` : ""}${p.tempoDebt ? `<span class="cc-warn">Debt ${p.tempoDebt} AP</span>` : ""}${(() => { const t = E.tallyStatus?.(s, controlledId(s)); return t && (t.owed || t.call) ? `<span class="cc-warn" title="What you owe him: tempo debt plus loans not yet due. At ${t.threshold} or more, your highest-cost technique is held as collateral.">Owed ${t.owed}/${t.threshold}${t.held ? ` · ${esc(t.heldName)} held` : ""}${t.call ? " · CALL DUE" : ""}</span>` : ""; })()}` : "") +
           (p.character==="cyph" ? `<span class="cc-pip">Service · ${p.status.cyphStock??3}/3</span><span class="cc-pip">Pocket · ${esc(p.status.cyphPocket?.until>=p.ownerTurns ? C.abilities[p.status.cyphPocket.id]?.name||"held bar" : "empty")}</span>` : "") +
           (p.inventory?.length ? `<span class="cc-pip cc-pack-status" title="Carried battle items">Pack · ${p.inventory.map(id => esc(Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id)).join(", ")}</span>` : "") +
@@ -5349,6 +5488,13 @@
           const near = E.geometry.dist(s, p.x, p.y, k.x, k.y) <= 1;
           return [{ id: "pet", target: k.id, label: `Pet Kaiba · 10 AP`, off: !near || p.tempo < 10 || !!k.kaiba?.shunned?.[p.id],
             why: near ? `A moment with the cat: +20 AP, +5 LF${k.kaiba?.pettedOnce ? "" : ", and the first pet inspires (+1 Inspiration)"}. Three pets and he sleeps or wanders off (pet ${k.kaiba?.pets || 0} of 3).` : "Get next to Kaiba first." }]; })(),
+        ...((s.wild || []).filter((m) => m.kind === "wolf" && m.form === "unit" && !m.done && m.lf > 0).map((m) => {   // PD1: Pet Pariah Dog
+          const near = E.geometry.dist(s, p.x, p.y, m.x, m.y) <= 1;
+          const grudge = m.provoked && m.target && (s.actors[m.target] || {}).side === "player";
+          const busy = m.fleeing ? `${m.name} is fleeing and will not stand for petting.` : (m.fed && s.round <= m.fed.until) ? `${m.name} is eating and will not be petted mid-meal.` : grudge ? `${m.name} holds a grudge against your side and will not be petted.` : null;
+          const off = !near || p.tempo < 15 || p.lastPetDogTurn === p.ownerTurns || !!m.petBlocked || !!busy;
+          return { id: "pet", target: m.id, label: `Pet Pariah Dog · 15 AP · Trust ${m.petTrust || 0}/3`,
+            off, why: m.petBlocked ? `${m.name} will not come near you after that hit: no more petting this battle.` : !near ? "Get next to the dog to pet it." : busy ? `${busy} A busy dog may also refuse at the touch.` : p.lastPetDogTurn === p.ownerTurns ? "One pet a turn — it is still deciding about you." : `Three pets on separate turns and it comes over to your side (Trust ${m.petTrust || 0}/3). A fleeing, feeding, scavenging or grudging dog refuses; a hit from your side ends petting for this battle.` }; })),
         ...(DS && s.dreamSpace?.owner === p.id ? [3,2].filter(radius=>!s.dreamSpace.region || radius<s.dreamSpace.region.radius).map(radius=>({id:`focusDream:${radius}`,label:`Compress Dream · radius ${radius} · 20 AP`,off:p.tempo<20 || !!s.dreamSpace.imbued,
           help:`Seal a fixed diamond around the dream's original centre (your current tile on first compression). Radius ${radius} gives ×${radius===2?1.5:1.25} efficacy to the dream bonus and imbued aura. Ordinary attacks, movement and summons cannot cross. Diffusion fields can enter from outside; Pathway needs an open route. Smaller usable area lowers ambient monster spawning. Compress before imbuing; the ULT clock stays unchanged.`})) : []),
         ...(AU ? [U.s.dreamSpace?.owner === p.id && !p.aura?.burning
@@ -5569,8 +5715,9 @@
       }), ...(p.beastSummons || []).map((b) => {   // creatures learned by swallowing their beads (account/beads.js): called like a released bead, once a battle
         const cost = E.summonProfile(s, p.id), used = !!s.beastCalled?.[`${p.id}:${b.key}`];
         const at = [[p.x + 1, p.y], [p.x - 1, p.y], [p.x, p.y + 1], [p.x, p.y - 1]].find(([x, y]) => x >= 0 && y >= 0 && x < s.arena.w && y < s.arena.h && !E.geometry.actorAt(s, x, y) && !E.geometry.tileAt(s, x, y).blocksMove && !(s.wild || []).some((w) => w.form === "unit" && w.x === x && w.y === y));
-        const no = used ? "It has answered once this battle." : !at ? "No open tile beside you." : p.tempo < cost.apCost ? `Needs ${cost.apCost} action points.` : p.pf < cost.phiCost ? `Needs ${cost.phiCost} ΦF.` : "";
-        return { id: `beast:${b.key}`, beastKey: b.key, at, label: `Beast: ${b.name} · ${cost.apCost} AP · ${cost.phiCost} ΦF`, why: no || `Learned from swallowed beads. It answers like a released bead (${Math.max(1, Math.ceil((b.maxLF || 20) * 0.5))} LF), once a battle.`, off: !!no };
+        const slotNo = b.source === "petBond" && !used && (cost.active || []).length >= (cost.maxActive ?? 1) ? (cost.maxActive === 1 ? "Another summon is already on the field: the Familiar slot is held." : `Your ${cost.maxActive} summon slots are already occupied.`) : "";
+        const no = used ? "It has answered once this battle." : !at ? "No open tile beside you." : p.tempo < cost.apCost ? `Needs ${cost.apCost} action points.` : p.pf < cost.phiCost ? `Needs ${cost.phiCost} ΦF.` : slotNo;
+        return { id: `beast:${b.key}`, beastKey: b.key, at, label: b.source === "petBond" ? `${b.name} · Pariah Dog · ${cost.apCost} AP · ${cost.phiCost} ΦF` : `Beast: ${b.name} · ${cost.apCost} AP · ${cost.phiCost} ΦF`, why: no || (b.source === "petBond" ? `${b.name} is the Pariah Dog who chose to stay with you. It answers as your Familiar (${Math.max(1, Math.ceil((b.maxLF || 20) * 0.5))} LF) for three of its turns, once a battle.` : `Learned from swallowed beads. It answers like a released bead (${Math.max(1, Math.ceil((b.maxLF || 20) * 0.5))} LF), once a battle.`), off: !!no };
       }),
         ...(PC && SM ? Object.keys((U.account.contracts || {}).pacts || {}).filter((id) => SM.data.summons[id]?.pact).map((id) => {
           const def = SM.data.summons[id], t = def.pact, st = U.account.contracts.standing[id] || { clean: 0 };
@@ -6809,7 +6956,7 @@
           ${a.id === "player" ? `<div class="cc-charge-help">ULT: +${s.rules.ultimateChargePerConcept} per ability · +${s.rules.ultimateChargePairBonus} when alternating primary/secondary · +${s.rules.ultimateChargePairBonus} when their composition changes the move. Damage adds none.</div><div class="cc-muted">Items ${a.inventory?.length || 0}/${a.inventoryCapacity || 2}: ${(a.inventory || []).map(id => esc(Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id)).join(", ") || "none"}</div>${typeof gearLine === "function" ? gearLine() : ""}` : ""}
           ${enemy ? `<div class="cc-muted cc-known">Known: ${known.length ? esc(known.join(", ")) : "nothing yet (Observe, or wait for them to act)"}</div>` : ""}
         </div>`;
-      }).join("") + (s.wild || []).map(m => `<div class="cc-member"><div class="cc-mname"><b style="color:#f08b65">${esc(m.name)}</b><span class="cc-muted">Wild · ${esc(W?.data.monsters[m.kind]?.concept || "landscape process")}</span></div>${m.form === "unit" ? `<div class="cc-bars"><span class="cc-lbl">LF</span><span class="cc-bar"><i class="lf" style="width:${100 * m.lf / m.maxLF}%"></i></span><span class="cc-num">${m.lf}/${m.maxLF}</span></div>` : `<div class="cc-muted">${m.form === "field" ? `${Object.keys(m.tiles || {}).length} active tiles` : "Moving terrain effect"}</div>`}</div>`).join("");
+      }).join("") + (s.wild || []).map(m => `<div class="cc-member"><div class="cc-mname"><b style="color:#f08b65">${esc(m.name)}</b><span class="cc-muted">Wild · ${esc(W?.data.monsters[m.kind]?.concept || "landscape process")}</span></div>${m.form === "unit" ? `<div class="cc-bars"><span class="cc-lbl">LF</span><span class="cc-bar"><i class="lf" style="width:${100 * m.lf / m.maxLF}%"></i></span><span class="cc-num">${m.lf}/${m.maxLF}</span></div>${m.kind === "wolf" && m.petTrust ? `<div class="cc-muted">Trust ${m.petTrust}/3</div>` : ""}` : `<div class="cc-muted">${m.form === "field" ? `${Object.keys(m.tiles || {}).length} active tiles` : "Moving terrain effect"}</div>`}</div>`).join("");
       root.ConceptCombatStatus.replace($("ccParty"), markup);
     }
     function renderLog() {
@@ -6931,9 +7078,11 @@
                 const boardCard = !testBattle() && boardJob?.card && Board.verify(boardJob, boardRecord).ok ? boardJob.card : null;   // Battle Cards (C6a): a constrained job pays its card in kind (test battles pay nothing)
                 const boardRoster = () => Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs)).map(([id]) => id);
                 const preNodes = (U.account.ownedNodes || []).length;
+                if (U.packSources && !U.wasTestBattle && !U.practiceBattle) U.account = { ...U.account, carried: currentPack(), packPrefs: currentPack() };   // Q1: only the packed copies still in hand go home and stay the default
                 const result = Loot.finishBattle(U.account, { winner: U.s.outcome.winner, mode: U.s.mode, scenario: SCN?.tagOf(U.s) ?? null, random: !!SCN?.isRandomBattle(U.s), arena: SCN?.arenaOf(U.s) ?? null, jackpotSeeds: E.jackpotMeter ? E.jackpotMeter(U.s) : 0, vowsKept, showboat: dopeVoid > 0 ? 0 : showboat, enemiesDefeated: defeated.filter(a => !a.monster).length, foes: defeated.filter((a) => !a.mirrorOf && !a.soulOf && !a.clone && !a.summon).map((a) => a.character).filter(Boolean),   // copies drop no relics
           monstersDefeated, correctAnswers: (U.answered?.correct ? 1 : 0) + (U.s.summonCorrectAnswers || 0), round: U.s.round, foughtBeside, royalTribute: U.s.royalTribute || null,
-          pvSeeds: pv.seeds, pvXp: pv.xp, pvCredits: pv.credits, pvMarks: pv.marks, pvLines: pv.lines, boardSeeds, scenarioBonusSeeds, titleTransfer, weighing, dopeLines, convertMarks: U.s.convertMarks || [], fragments: U.s.fragments || [], ruins: E.astral?.ruinsResult ? E.astral.ruinsResult(U.s) : null },   // Sunken Ruins BD3: reads pay win or lose, finds on a win
+          pvSeeds: pv.seeds, pvXp: pv.xp, pvCredits: pv.credits, pvMarks: pv.marks, pvLines: pv.lines, boardSeeds, scenarioBonusSeeds, titleTransfer, weighing, dopeLines, convertMarks: U.s.convertMarks || [], fragments: U.s.fragments || [], ruins: E.astral?.ruinsResult ? E.astral.ruinsResult(U.s) : null,   // Sunken Ruins BD3: reads pay win or lose, finds on a win
+          receiptId: U.s.receiptId || `battle-${U.s.seed}-${U.s.round}-${Date.now()}`, petDogs: (!testBattle() && !U.practiceBattle && A.petDogsFrom) ? A.petDogsFrom(U.s) : [] },   // PD2: surviving pet recruits settle by receipt + wild id (account.js awardBattle)
           { seed: U.s.seed, biome: U.s.arena?.biome || null, stakes: U.s.stakes?.state === "agreed" ? { ...U.s.stakes, held: U.stakeHeld } : null });
         U.account = { ...result.account, stakeEscrow: null }; U.reward = result; U.stakeHeld = null;   // the escrow is settled by finishBattle
         if (CardsLoot && Cardbook && !testBattle()) {   // Battle Cards (C6a): a battle can leave a card; a constrained board job pays its card in kind (test battles: neither)
@@ -6950,6 +7099,7 @@
         if (!testBattle() && !U.practiceBattle && U.s.crewRep && typeof U.s.crewRep === "object") U.account = { ...U.account, crewRep: { ...(U.account.crewRep || {}), ...U.s.crewRep } };   // Reputation R1b (R-20261130-39): the battle's standing goes back to the save, before the exile settle below so an exorcism's halving is kept
         if (root.ConceptCombatTenancy && U.s.tenancy && !U.s.actors[U.s.tenancy.host]?.tenant?.borrowed && !testBattle() && !U.practiceBattle) { const hp = U.s.actors[U.s.tenancy.host], t = hp?.tenant, ts = root.ConceptCombatTenancy.settle(U.account, { won: U.s.outcome.winner === "player", heldBack: !!t?.heldBack, uses: t?.uses, usesMax: t?.usesMax, exorcised: !!U.s.tenancy?.exorcised }); U.account = ts.account; U.reward.lines.push(...ts.lines); }   // Exile tenancy (T0a): +4 a battle housed, +3 restraint
         if (MK && !testBattle()) { const mt = MK.tickMarket(U.account, { won: U.s.outcome.winner === "player" }); U.account = mt.account; U.reward.lines.push(...mt.lines); }   // vessel economy: the market-day turns on real battles (parts inflow, floods reset, campaign ticks, orders refresh)
+        if (SBK && !testBattle()) { const bd = SBK.settleBankDay(U.account, { rounds: U.s.round }); U.account = bd.account; U.reward.lines.push(...bd.lines); }   // Seed Bank SB1: the bank day turns with the market day on real battles of 3+ rounds (savings interest, dividend, standing)
         if (root.ConceptCombatFruit && U.s.actors.rival?.fruit && !testBattle() && !U.practiceBattle) { const rs = root.ConceptCombatFruit.settleRival(U.account, { fruit: U.s.actors.rival.fruit.id, defeated: root.ConceptCombatFruit.rivalBeaten(U.s.actors.rival, U.s.actors), won: U.s.outcome.winner === "player", seed: U.s.seed }); U.account = rs.account; U.reward.lines.push(...rs.lines); }   // Sinkerfruit respec S4b: beat the rival, maybe win its fruit (account/fruit.js)
         if (root.ConceptCombatFruit) { const fd = root.ConceptCombatFruit.afterBattle(U.account, { won: U.s.outcome.winner === "player", test: testBattle(), seed: U.s.seed, abroad: U.s.actors.rival?.fruit?.id || null }); if (fd.dropped) { U.account = fd.account; U.reward.lines.push(fd.line); } }   // Sinkerfruit: a won battle can surface a pooled fruit (account/fruit.js)
         if (root.ConceptCombatOrders && !testBattle() && !U.practiceBattle) { const so = root.ConceptCombatOrders.settleOrders(U.account, U.s); U.account = so.account; U.reward.lines.push(...so.lines); }   // talk orders: trust + respect write home (practice saves nothing)
@@ -7307,6 +7457,7 @@
       if (e.target.closest(".cc-status") && e.key !== "Escape") return; // native disclosure keys must not issue a battle command
       if (U.mode === "studio" && !e.metaKey && !e.ctrlKey && !e.target.closest("input,select,textarea,summary")) { studioKey(e); return; }
       if (U.mode === "setup" && !$("ccGraph").hidden) { if(e.key==="Escape") {e.preventDefault();$("ccGraph").hidden=true;$("ccGraphMenu")?.focus();} return; }
+      if (U.mode === "setup" && U.randomPack && e.key === "Enter" && !e.target.closest("button,summary,textarea,input[type=checkbox],input[type=radio]")) { e.preventDefault(); startRandomPack(); return; }
       if (U.mode === "setup" && e.key === "Enter" && !e.target.closest("button,summary,textarea,input[type=checkbox],input[type=radio]")) { e.preventDefault(); startSafely(); return; }   // Enter starts from selects/inputs (focus sits in Encounter after choosing); buttons/summary/checkboxes/textarea keep native keys
       if (U.mode === "setup" && e.target.closest("button,summary,input,select,textarea")) return;
       if (e.metaKey || e.ctrlKey || e.target.closest("input,select,textarea")) return;
@@ -7410,6 +7561,7 @@
       // The board as drawn, for checks: which camera is up, where a tile is on the canvas, and which tile a canvas point is.
       // sceneKinds: what the isometric scene models (ground and architecture; never the population). sprites: the art drawn for plants and objects.
       followAction: (a, before, logFrom) => followAction(a, before, logFrom),   // tests (tests/unit-follow.test.mjs): feeds a staged walk through the real Follow camera
+      act: (a) => act(a),   // tests (Q1 pack preference): the same action dispatch the command menu calls, so a pack can be used, cooked or dropped without a menu walk
       ritualRows: () => ritualMenu(),   // the Rituals rows as the player would see them (tests: tests/gaia-capture-browser.test.mjs)
       get board() { return { iso: !!isoCam, cam: U.cam ? { ...U.cam } : null, mode: U.mode, zoneTiles: U.zoneTilesShown || 0, tile: geo.tw, zoom: U.zoom, pan: [U.panX, U.panY], centre: (x, y) => centre(x, y), tileAt: (mx, my) => tileFromPoint(mx, my), sprites: spritesDrawn.slice(), dressing: dressingDrawn, shelfTexture, groundTiles: groundDrawn, astralFloors: astralFloorsDrawn, groundSet: MAPD && U.s ? MAPD.groundSet(U.s.arena) : null, sceneKinds: isoCam ? [...new Set(isoCam.faces.map((f) => f.kind))] : [] }; },
 

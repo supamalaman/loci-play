@@ -1062,6 +1062,12 @@
       { kind: "tell", text: "Holds still for one beat too long before the reveal: whoever she catches looking pays to look away (Spotlit, Teased).", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "No audience, no leverage: smoke, walls, and anyone who cannot see her.", difficulty: 1 },
       { kind: "realization", text: "A Spotlight costs you only if you look away: aim your next technique at her, or break her sight line before she casts. Never start a turn beside her.", difficulty: 2 } ] },
+    // Greek Hero GH1: lines true while the stances only announce (Wythe AP, 2026-12-05: text must match the code). GH2 swaps in the spec's
+    // Observe strings ("He has named a channel — hit something else, or hit twice." / "Wait out the citadel; force only buys him AP.").
+    greek_hero: { traits: ["honorable", "dutiful"], obs: [
+      { kind: "tell", text: "Squares up and says aloud what he is ready to bear: each stance costs him AP and a turn he did not strike.", difficulty: 1 },
+      { kind: "weakness", channel: "nigredo", text: "Plain damage: nothing he does turns an ordinary blow aside.", difficulty: 1 },
+      { kind: "realization", text: "He trades this round's ΦF for later: press him on the round he holds his purse shut.", difficulty: 2 } ] },
     clown: { traits: ["fool", "playfulness"], chanceTraits: [["curious", 0.5]], obs: [
       { kind: "tell", text: "Pats its pockets down before anything big comes out of them.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "Short arms: everything it does reaches four tiles or fewer.", difficulty: 1 },

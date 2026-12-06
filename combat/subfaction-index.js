@@ -14,12 +14,14 @@
     return [ch.primary, ch.secondary].filter(Boolean).join(" + ");
   }
 
-  function wall(characters, subfactions) {
+  // subcrews (C.subcrews, CS0): a member of a sub-crew carries its name, shown under theirs; a member with none carries "".
+  function wall(characters, subfactions, subcrews) {
     const byCrew = {};
     for (const [id, ch] of Object.entries(characters || {})) {
       if (!ch || HIDDEN.has(id) || !ch.subfaction) continue;
       (byCrew[ch.subfaction] ||= []).push({
         id, name: ch.name || id, sprite: ch.sprite || "", eventOnly: !!ch.randomEventOnly, sub: subtitle(ch),
+        subcrew: (ch.subcrew && subcrews && subcrews[ch.subcrew] && subcrews[ch.subcrew].name) || "",
       });
     }
     for (const list of Object.values(byCrew)) list.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -28,5 +30,8 @@
     }));
   }
 
-  return { wall, hidden: [...HIDDEN] };
+  // The line under a member's name on a wall card and in the crew nav: the sub-crew name, then the subtitle (CS0).
+  const cardSub = (m) => [m && m.subcrew, m && m.sub].filter(Boolean).join(" · ");
+
+  return { wall, cardSub, hidden: [...HIDDEN] };
 });

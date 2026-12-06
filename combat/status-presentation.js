@@ -115,6 +115,7 @@
       if (key === "tippingPoint" && finite(value.potency)) row.detail = `${value.potency} Albedo`;
       if (key === "tauntProtection" && finite(value.multiplier)) row.detail = `×${value.multiplier}`;
       if (key === "cornerAdvice" && finite(value.mul)) row.detail = `Strikes ×${value.mul}`;
+      if ((key === "lawsProtection" || key === "rememberedThreats") && typeof value.label === "string" && value.label) row.name = value.label;   // R3: only summon ultimates write these two; the chip names the buff that gave it (Pax Romana, Thought and Memory)
       if (key === "lawsProtection" && finite(value.multiplier)) row.detail = `×${value.multiplier}`;
       if (key === "rememberedThreats" && finite(value.multiplier)) row.detail = `×${value.multiplier}`;
       if (key === "ambush" && finite(value.potency)) row.detail = `${value.potency} Albedo on approach`;

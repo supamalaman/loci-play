@@ -179,7 +179,7 @@
       appear: [{ when: "inWater", round: 3, chance: 0.10 }], ends: ["LF 0"],
     },
     wolf: {
-      name: "Feral dog", form: "unit", wave: false, concept: "inertia", channel: "nigredo", sprite: "wolf",
+      name: "Pariah Dog", form: "unit", wave: false, concept: "inertia", channel: "nigredo", sprite: "pariah-dog",   // PD1: keeps the wolf creature ID (W4 remains-detour keys on kind); art + display name are the pariah-dog cut
       sci: "Canis familiaris, gone wild",
       basis: "Feral dogs in Hawaiʻi harass ground-nesting birds (nēnē goslings among them) and chase livestock; they hunt as a pack and single out the animal that strays.",
       teaches: "Predators single out the isolated: stay grouped.",
@@ -242,7 +242,7 @@
       counters: ["pathway", "barrier"],
       lf: 60, move: 4, pounce: 12, leap: 3, ambushMul: 1.5, seekUnits: 8, skittish: 0, pack: false,
       eats: { feralPig: 2, moa: 2, chicken: 2, wolf: 1, ducks: 1 },
-      eatsBasis: "Tigers take wild boar and wild pigs, and when larger prey is short, smaller animals: large birds such as pheasants, and other carnivores such as leopards and bears (Animal Diversity Web, U. Michigan, Panthera tigris; Smithsonian's National Zoo). The game reads the moa and the ducks as large birds, the chickens as the pheasants' own family, and the feral dog as a smaller carnivore.",
+      eatsBasis: "Tigers take wild boar and wild pigs, and when larger prey is short, smaller animals: large birds such as pheasants, and other carnivores such as leopards and bears (Animal Diversity Web, U. Michigan, Panthera tigris; Smithsonian's National Zoo). The game reads the moa and the ducks as large birds, the chickens as the pheasants' own family, and the pariah dog as a smaller carnivore.",
       appear: [{ when: "roundAtLeast", round: 4, biomes: ["grove", "rim"], chance: 0.05 }], ends: ["LF 0"],
     },
 

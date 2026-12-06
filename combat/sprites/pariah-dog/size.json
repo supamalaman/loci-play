@@ -1,0 +1,199 @@
+{
+  "size_class": "small",
+  "world_height": 0.6,
+  "minimum_pixel_size_px": 48,
+  "runtime_consumed": false,
+  "source": "source/Pariah Dog Pixel Sprite Sheet.png",
+  "poses": {
+    "idle": {
+      "canvas": [
+        186,
+        164
+      ],
+      "content_w": 178,
+      "content_h": 156,
+      "foot": [
+        119.0,
+        159.0
+      ]
+    },
+    "walk": {
+      "canvas": [
+        212,
+        148
+      ],
+      "content_w": 204,
+      "content_h": 140,
+      "foot": [
+        37.8,
+        143.0
+      ]
+    },
+    "dodge": {
+      "canvas": [
+        200,
+        137
+      ],
+      "content_w": 192,
+      "content_h": 129,
+      "foot": [
+        94.0,
+        132.0
+      ]
+    },
+    "knockback": {
+      "canvas": [
+        177,
+        158
+      ],
+      "content_w": 169,
+      "content_h": 150,
+      "foot": [
+        32.0,
+        153.0
+      ]
+    },
+    "punch": {
+      "canvas": [
+        227,
+        129
+      ],
+      "content_w": 219,
+      "content_h": 121,
+      "foot": [
+        24.0,
+        124.0
+      ]
+    },
+    "cast-off": {
+      "canvas": [
+        199,
+        156
+      ],
+      "content_w": 191,
+      "content_h": 148,
+      "foot": [
+        138.1,
+        151.0
+      ]
+    },
+    "cast": {
+      "canvas": [
+        176,
+        157
+      ],
+      "content_w": 168,
+      "content_h": 149,
+      "foot": [
+        128.0,
+        152.0
+      ]
+    },
+    "block": {
+      "canvas": [
+        198,
+        107
+      ],
+      "content_w": 190,
+      "content_h": 99,
+      "foot": [
+        135.6,
+        102.0
+      ]
+    },
+    "knocked-out": {
+      "canvas": [
+        233,
+        75
+      ],
+      "content_w": 225,
+      "content_h": 67,
+      "foot": [
+        189.3,
+        70.0
+      ]
+    },
+    "ultimate": {
+      "canvas": [
+        229,
+        157
+      ],
+      "content_w": 221,
+      "content_h": 149,
+      "foot": [
+        163.0,
+        152.0
+      ]
+    },
+    "portrait-neutral": {
+      "canvas": [
+        255,
+        314
+      ],
+      "content_w": 247,
+      "content_h": 306,
+      "foot": [
+        125.2,
+        309.0
+      ]
+    },
+    "portrait-happy": {
+      "canvas": [
+        264,
+        317
+      ],
+      "content_w": 256,
+      "content_h": 309,
+      "foot": [
+        132.6,
+        312.0
+      ]
+    },
+    "portrait-angry": {
+      "canvas": [
+        289,
+        296
+      ],
+      "content_w": 281,
+      "content_h": 288,
+      "foot": [
+        107.9,
+        291.0
+      ]
+    },
+    "portrait-sad": {
+      "canvas": [
+        301,
+        276
+      ],
+      "content_w": 293,
+      "content_h": 268,
+      "foot": [
+        106.0,
+        271.0
+      ]
+    },
+    "portrait-surprised": {
+      "canvas": [
+        275,
+        317
+      ],
+      "content_w": 267,
+      "content_h": 309,
+      "foot": [
+        140.9,
+        312.0
+      ]
+    }
+  },
+  "idle_alpha_size_px": [
+    178,
+    156
+  ],
+  "content_height_px": 156,
+  "foot_point_px": [
+    119.0,
+    159.0
+  ],
+  "note": "Triage SURGERY. world_height 0.6 (small) recommended until a consumer names the class."
+}

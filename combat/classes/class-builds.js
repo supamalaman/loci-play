@@ -562,6 +562,13 @@
       stage_presence: { trigger:"an enemy starts its turn adjacent to this Dancer", effect:{apLoss:20, range:1}, bound:"once per enemy per round, per Dancer; never below 0 AP", counter:"Do not start a turn next to her: step away before your turn ends." },
       encore_call: { trigger:"this Dancer dodges out of an enemy's attack (a dodge that leaves its reach)", effect:{moveAdd:1, nextTurnOnly:true}, bound:"+1 move on her next turn only; its own status, never the shared movement buff", counter:"Attack when she cannot dodge: no reaction left this round, no room to move, or held in a grapple." },
     }, "burlesque-dancer"),
+    // Greek Hero GH1 (cursor-stoicism-greek-hero-spec): the two passives as data only (the live-build gate in tests/class-build.test.mjs matches
+    // them to the brief); no engine reads them until GH2 wires them, and the brief says so. Art: the greek-warden folder (the greek-hero folder
+    // holds the Roman Emperor's Marcus Aurelius art; Wythe AP, 2026-12-05).
+    greek_hero: Object.assign(B(["premeditation", "amorFati", "innerCitadel", "makeDo", "wasteNothing", "hegemonikon"], { primaryBasic: "premeditation", primaryRefined: "amorFati", secondaryBasic: "makeDo", secondaryRefined: "wasteNothing" }, {
+      honorable: { trigger: "a Strike against any foe but the strongest standing one, while that foe stands unstruck (staged: GH2)", effect: { strikeApAdd: 5 }, bound: "+5 AP a Strike; never strikes a stunned, soothed or unaware target", counter: "Stand as the strongest foe and let him come to you, or strike first so the challenge is spent." },
+      dutiful: { trigger: "abandoning a course he accepted as an order (staged: GH2)", effect: { apLoss: 5 }, bound: "5 AP per abandoned order; a completed order earns the ordinary reward and no more", counter: "Give him no orders worth keeping, or make the kept order the wrong one." },
+    }, "greek-warden"), { staged: ["hegemonikon"] }),   // GH1: The Hegemonikon is authored and staged; no slice of cursor-stoicism-greek-hero-spec makes it castable yet (GH1-GH3)
   };
   return { builds };
 });

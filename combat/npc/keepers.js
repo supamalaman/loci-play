@@ -49,7 +49,8 @@
     starfarer: { name: "The Starfarer", role: "Workshop", windows: ["workshop"], art: std("starfarer"), voice: "far-seeing, unhurried", lines: "starfarer", hook: "H16", perk: null, wired: true, slice: "S4" },
     lakshmana: { name: "Lakshmana", role: "School", windows: ["school"], art: std("lakshmana"), voice: "earnest, strict, fair", lines: "lakshmana", hook: "H17", perk: null, wired: true, slice: "S2" },
     gambler: { name: "The Gambler", role: "Town square", windows: ["square", "proposeStakes", "sweatIt", "cardtable"], art: std("gambler", "portrait-{x}.png"), voice: "easy, risky, friendly", lines: "gambler", hook: "H18", perk: null, wired: true, slice: "S2", counters: { cardtable: "gambler" } },   // C6a re-cut: the self counter so counterKeeper("cardtable", "cardtable") resolves and Talk answers fold:cardtable (without it the fold event falls back to fold:scenarios)
-    museumKeeper: { name: "the keeper", role: "The Museum", windows: ["museum"], art: { status: "missing", folder: null, stagedFolder: null, pattern: null, map: {}, fallback: null }, voice: "quiet, reverent", lines: null, hook: "H19", perk: null, wired: false, slice: "S6" },   // M9: unnamed until Mala names them; no face art exists yet, so "missing" (claude-npc-faces-spec); S6 is the new-window bucket (Fame F3a, Card Table)
+    owl: { name: "Owl the Observer", role: "The Courthouse", windows: ["courthouse"], art: std("owl-observer", "portrait-{x}.png"), voice: "keen, patient, dry", lines: "owl", hook: null, perk: null, wired: true, slice: "OW1" },   // OW1 (claude-owl-observer-spec): the Courthouse keeper; hook null, only mount-time and idle lines (Kevel AD return 1)
+    museumKeeper: { name: "The Cyanotype Artist", role: "The Museum", windows: ["museum"], art: std("cyanotype_artist", "heads/{x}.png"), voice: "quiet, reverent", lines: "museum", hook: "H19", perk: null, wired: true, slice: "CK1" },   // CK1 (claude-cyanotype-keeper-spec; R-20261203-46): Mala gave the Museum to the Cyanotype Artist (characters.cyanotype_artist, a permanent ally); her heads/ portraits; H19 has no chip handler yet
   };
 
   const w = (keeper, at, fns, slice, exempt = false) => ({ keeper, exempt, fns, at, slice });
@@ -67,7 +68,7 @@
     ledgerHouse: w("tallyman", "ui.js:1681", ["showAccount"], "S1"),
     threatBoard: w("ravana", "ui.js:1234", ["showSetup"], "S2"), contractBoard: w("hermes", "ui.js:1083", ["showBoard"], "S2"),
     hiringHall: w("jambavan", "ui.js:1100", ["showHall"], "S1"), codex: w("magistrate", "ui.js:1119", ["showCodex"], "S4"),
-    courthouse: w(null, "ui.js:showCourthouse", ["showCourthouse"], null, "no judge named yet (Investigate I5b; the keeper slot waits on the NPC faces shelf)"),
+    courthouse: w("owl", "ui.js:showCourthouse", ["showCourthouse"], "OW1"),
     scribingDesk: w("freemason", "legacy/workshop-ui.js:4", [], "S4"), lab: w("madScientist", "ui.js:1157", ["showLab"], "S5"),
     sheet: w("contextual", "ui.js:showSheet", ["showSheet"], "S6"),   // Fame F3a: the character sheet has no keeper of its own; S6 (the overlay resolver) names who speaks there (FAME.md 10.2 The sheet + 10.8 slicing row; differs from 10.6's exemption wording, disclosed in the shelf NOTE)
     roomOfTrials: w("contextual", "summons/room-of-trials.js:mount", [], "S6"),
@@ -87,7 +88,7 @@
     dive: w(null, "ui.js:showDive", ["showDive"], null, "a dive is silent: the lamp and the breath bar are the only voices (sunken ruins R1, claude-sunken-ruins-spec 4.1)"),
     disheartened: w(null, "ui.js:showDisheartenedPopup", ["showDisheartenedPopup"], null, "system notice at battle start (Disheartened, R-20261128-04): the Trial penalty in plain words before the fight, no keeper (1.3.583 merge)"),
     palace: w(null, "ui.js:showPalace", ["showPalace"], null, "residents speak for themselves in the topic panel; the hall keeps no keeper (mind palace MP1)"),
-    museum: w("museumKeeper", "ui.js:showMuseum", ["showMuseum"], "S6"),   // Museum M2: the town door's panel; keeper unnamed (M9)
+    museum: w("museumKeeper", "ui.js:showMuseum", ["showMuseum"], "S6"),   // Museum M2: the town door's panel; CK1: the Cyanotype Artist keeps it (R-20261203-46)
     familiarPicker: w("contextual", "ui.js:showFamiliarPicker", ["showFamiliarPicker"], "S6"),   // Familiar S3 (codex-familiar-s3-build rev 1): the familiar collection, opened from the field and from the battle's Familiars command; like the summon card, S6 names who speaks
   };
 

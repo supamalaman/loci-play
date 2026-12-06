@@ -713,6 +713,9 @@
             if (mine && d(a.x, a.y) === 1 && d(to[0], to[1]) !== 1) v -= HR.site * 0.5;
           } }
         if (objDev && objGoals.length) v += (objDist(a.x, a.y) - objDist(to[0], to[1])) * T1.objectivePerStep * objDev;   // AI Sight T1: an `objective` trait pulls toward the mode's goal
+        const aimTile = rivalAimTile(s, a);
+        if (aimTile) v += (Math.abs(a.x - aimTile[0]) + Math.abs(a.y - aimTile[1]) - Math.abs(to[0] - aimTile[0]) - Math.abs(to[1] - aimTile[1])) * T1.objectivePerStep;
+        v += rivalStandBonus(s, a, to);
         v += waterHere - waterRisk(s, a, to);
         if (atFord) {
           const here = fordDistance([a.x, a.y]), there = fordDistance(to);
@@ -2020,6 +2023,125 @@
         default: return 0;
       }
     }
+    function openRivalAims(s) {
+      return (s?.rivalAims || []).filter((aim) => aim && !aim.fired && !aim.closed && aim.need > 0);
+    }
+    function rivalAimWeight(aim) {
+      return 2 * (aim.progress || 0) / aim.need * 3;
+    }
+    function rivalAimTile(s, a) {
+      if (!a || a.defeated) return null;
+      const aim = openRivalAims(s).find((x) => x.holder === a.id && (x.kind === "hold" || x.kind === "deliver") && Array.isArray(x.tile) && x.tile.length >= 2);
+      return aim ? aim.tile : null;
+    }
+    function rivalStandBonus(s, a, to) {
+      if (!a || !to) return 0;
+      let bonus = 0;
+      for (const aim of openRivalAims(s)) {
+        const h = s.actors?.[aim.holder];
+        if (!h || h.defeated || h.side === a.side || h.side === "bystander") continue;
+        if (Math.abs(h.x - to[0]) + Math.abs(h.y - to[1]) === 1) bonus += rivalAimWeight(aim);
+      }
+      return bonus;
+    }
+    function rivalChannelScore(s, a, cand) {
+      if (!a || cand?.type !== "ability" || !cand.ability) return 0;
+      const tag = ab(cand.ability)?.aim;
+      if (typeof tag !== "string") return 0;
+      const aim = openRivalAims(s).find((x) => x.holder === a.id && x.kind === "channel" && x.id === tag);
+      return aim ? 3 + 2 * (aim.progress || 0) : 0;
+    }
+    function rivalInterruptBonus(s, a, cand, pv) {
+      if (!a || !pv) return 0;
+      let bonus = 0;
+      for (const aim of openRivalAims(s)) {
+        const h = s.actors?.[aim.holder];
+        if (!h || h.defeated || h.side === a.side || h.side === "bystander") continue;
+        const w = rivalAimWeight(aim);
+        if (w <= 0) continue;
+        const damaged = (pv.deltas || []).some((d) => d.id === h.id && d.lf > 0);
+        const struck = cand.type === "strike" && Array.isArray(cand.target) && cand.target[0] === h.x && cand.target[1] === h.y;
+        const shoved = (pv.events || []).some((e) => e.actor === h.id && (e.forced || e.direction === "push" || e.kind === "knock"));
+        if (damaged || struck || shoved) bonus += w;
+      }
+      return bonus;
+    }
+    // Grading respec G2 (specs/GRADING-RESPEC.md 1f): the AI grades. A grader
+    // scores Cut Slope and Place Fill from the battle, with no per-character
+    // dials: Shardback's Ground Keeper table pays its own bonus on top through
+    // the trait-drive ledger, and G2's values sit under it without repeating it.
+    const gradeStrikeMemo = new WeakMap();   // per position state: is a legal strike open?
+    function gradeHasLegalStrike(st, a) {
+      let hit = gradeStrikeMemo.get(st);
+      if (hit === undefined) {
+        const R = st.rules.actionCosts || {};
+        hit = a.tempo >= R.strikeMin && Object.values(st.actors).some((t) => !t.defeated && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander" && H.PostHuman.atWar(st, a, t) && H.Civilian.atWar(st, a, t) && (H.Visitors?.atWar(st, a, t) ?? true) && H.Factions.atWar(st, a, t) && dist(st, a.x, a.y, t.x, t.y) <= H.strikeRange(st, a) && apply(st, { type: "strike", actor: a.id, target: [t.x, t.y], effort: Math.min(R.strike, R.strikeMax, a.tempo) }, { preview: true }).ok);
+        gradeStrikeMemo.set(st, hit);
+      }
+      return hit;
+    }
+    function gradingValue(s, id, cand) {
+      const a = s.actors[id], def = ab(cand.ability);
+      if (!a || a.gradedThisTurn === a.ownerTurns) return 0;   // at most one grading action a turn
+      if (gradeHasLegalStrike(s, a)) return 0;   // never while a legal strike is open
+      const [tx, ty] = cand.target || [];
+      if (tx == null) return 0;
+      const pv = preview(s, cand); if (!pv.ok) return -1;
+      const after = pv.state;
+      // The settle read (1h): run the deterministic settle on the candidate's
+      // after-heights and price what it buries. Burial counts before any dodge
+      // window: a preview never opens one.
+      const grading = H.structures || (typeof module === "object" && module.exports ? require("../terrain/structures.js") : globalThis.ConceptCombatStructures);
+      const plan = grading?.settleGrades ? grading.settleGrades(after.arena, after.gradingChanged || []) : { slumps: [] };
+      const down = new Set();
+      for (const sl of plan.slumps || []) {
+        const u = actorAt(after, sl.to[0], sl.to[1]);
+        if (u && !u.defeated && (u.size?.w || 1) === 1 && (u.size?.h || 1) === 1 && !(u.status?.dugOut?.until >= u.ownerTurns)) down.add(u.id);
+      }
+      if (down.has(id) || [...down].some((u) => after.actors[u].side === a.side)) return -1;   // never a grade that buries the caster or an ally
+      const foes = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is(u) && u.side !== a.side && u.side !== "bystander");
+      const held = H.abilitiesOf ? H.abilitiesOf(a) : (a.learned || []);
+      let v = 0;
+      if ([...down].some((u) => after.actors[u].side !== a.side)) v += 10;   // burying a foe holds it up to two of its turns
+      if (def.effect === "gradeFill") {
+        const adj = Math.max(Math.abs(tx - a.x), Math.abs(ty - a.y)) === 1;
+        // Elevation (G16): a fill beside the caster that puts it above the
+        // nearest foe it can hit with a placed or line technique, so it steps
+        // up next turn. Line and placed techniques gain x(1+dhx0.1) (damage.js).
+        const far = Math.max(0, ...held.map((bid) => { const d = ab(bid); return d && (d.delivery === "placed" || d.delivery === "line") && typeof d.range === "number" && d.effect !== "gradeCut" && d.effect !== "gradeFill" && d.effect !== "gradeTerrace" ? d.range : 0; }));
+        const newH = after.arena.height[ty][tx];
+        let top = 0, topFoe = null;
+        for (const u of foes) {
+          if (dist(s, a.x, a.y, u.x, u.y) > far) continue;
+          const dh = newH - s.arena.height[u.y][u.x];
+          if (dh > 0 && dh > top) { top = dh; topFoe = u; }
+        }
+        if (adj && top > 0) {
+          v += 6 + 2 * top;
+          if (dist(s, tx, ty, topFoe.x, topFoe.y) < dist(s, a.x, a.y, topFoe.x, topFoe.y)) v += 1;   // the high ground faces the approach
+        }
+        // A little for refilling a trench an ally stands in or must cross.
+        // Filling the trench itself slumps nothing, so the ally standing in it
+        // is never buried by it; the veto above still refuses a fill whose
+        // slump would bury an ally crossing beside it.
+        if (s.arena.height[ty][tx] < 0) {
+          const occ = actorAt(s, tx, ty);
+          if (occ && !occ.defeated && occ.side === a.side) v += 3;
+          else for (const al of Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && u.side === a.side && u.id !== id)) {
+            const nf = foes.length ? foes.reduce((m, u) => (dist(s, al.x, al.y, u.x, u.y) < dist(s, al.x, al.y, m.x, m.y) ? u : m)) : null;
+            if (nf && dist(s, al.x, al.y, tx, ty) + dist(s, tx, ty, nf.x, nf.y) <= dist(s, al.x, al.y, nf.x, nf.y) + 1) { v += 3; break; }
+          }
+        }
+      } else {
+        // Cut Slope: worth something when the bank is under 2 and the caster
+        // holds Place Fill, to feed the fill; more on a tile the nearest foe
+        // must cross, because climbing out costs them +1.
+        if ((a.earthStock || 0) < 2 && held.includes("placeFill")) v += 2;
+        const near = foes.length ? foes.reduce((m, u) => (dist(s, a.x, a.y, u.x, u.y) < dist(s, a.x, a.y, m.x, m.y) ? u : m)) : null;
+        if (near && dist(s, near.x, near.y, tx, ty) + dist(s, tx, ty, a.x, a.y) <= dist(s, near.x, near.y, a.x, a.y) + 1) v += 5;
+      }
+      return v;
+    }
     function rawScore(s, id, cand) {
       if(cand.type==="recoverWater")return H.waterRecovery(s,s.actors[id])?.allowed ? 18 : -1;
       if (cand.type === "surface") {
@@ -2346,6 +2468,10 @@
         if (!cannotDodge(s, target, a)) return 0;   // it lands at their next turn and they step out of it (Trip Threshold, 4 misses in a row, 2026-10-14)
         const m = manifest(s, a, cand.ability); return m.potency * 1.1 - m.cost * 0.3;
       }
+      if (cand.type === "ability" && (ab(cand.ability)?.effect === "gradeCut" || ab(cand.ability)?.effect === "gradeFill")) {   // Grading respec G2 (1f): the AI grades
+        const gv = gradingValue(s, id, cand);
+        return gv > 0 ? gv + (H.traitDriveBonus?.(s, a, cand) || 0) : gv;   // a table bonus (Ground Keeper) pays on top of G2's value, never on a veto
+      }
       if (cand.type === "ability" && cand.ability === "whatIf") {   // Innovation: a pre-cast flexibility premium (the window may still hold at contact); the Mangaka's wires pay it off, not the concept level
         const known = availableAbilities(s, id).filter((x) => ab(x.id)?.tier === "basic");
         return known.length >= 2 ? 4 : 0;
@@ -2422,7 +2548,7 @@
       const taste = TA && cand.type === "ability" && a.adhdChain?.ability ? Object.entries(TA.variety || {}).reduce((n, [k, v]) => hasTrait(a, k) ? n + v : n, 0) : 0;
       const variety = taste ? (a.adhdChain.ability === cand.ability ? -taste : taste) : 0;   // ADHD: something new appeals, the same again bores
       return dmg - self * 1.5 - cost * 0.3 - reserveCost(s, a, cand, cost) + variety + (pv.answerCost || 0) * (AM?.costWeight ?? 1) + (cand.announce ? 2 : 0) + spite - heed + playful + bait + curiousBonus(s, id, cand) + setupBo + rgBo + readyUlt + foundBonus
-        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + traceAiTerm("sumoRing", sumoRingValue(s, a, pv)) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe
+        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + traceAiTerm("sumoRing", sumoRingValue(s, a, pv)) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0) + rivalChannelScore(s, a, cand) + rivalInterruptBonus(s, a, cand, pv);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe; RA3: channel tag and interrupt weight
     }
     // ── In-match lessons (Mala, 2026-10-14: "AI should learn during the match if an attack is effective or not AND
     // understand why"). What a preview already shows (a Shield Wall across a line, a resistance in the damage sum) is

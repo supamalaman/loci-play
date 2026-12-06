@@ -178,7 +178,7 @@
         detail: "~/Documents/concept-combat-characters/afterwake.{proposal.json,review.md} (same signature; merged here as an ally)" },
       ultimate: { name: "You Cannot Frighten Me the Same Way Twice", status: "spec", mechanism: "Deploy several recorded defenses simultaneously.", constraint: "Announce the recognized patterns before resolution." ,
         play: { type: "buff", radius: 2, status: { id: "rememberedThreats", resistSeenChannels: 0.5, duration: 2 },
-        text: "Allies within 2 take half damage from every harm channel that has already hit the player's side this battle, for 2 turns." } },
+        text: "Allies within 2 take half damage from every harm channel already used in a hit this battle, for 2 turns." } },
       identity: "Survived threats become specific protective capabilities." },
 
     napoleon: { name: "Napoleon", trueForm: { sprite: "napoleon-true-form", name: "Napoleon · True Form", provisional: true,
@@ -360,14 +360,15 @@
     // Familiar art wave FW1 (cursor-familiar-art-wave-spec; R-20261123-28, R-20261204-33): three callable stubs on cleared cuts.
     // tokenOnly: bought with a familiar token at the account's familiarGates level, never on the legacy level schedule
     // (benefitOrder stays as it is: tests/familiar-tokens.test.mjs pins it row for row). callEffect lands once when called
-    // (summons.js applyCallEffect). Voices, question banks and refined kits are FW2; no true forms here.
+    // (summons.js applyCallEffect). FW2 (R-20261204-59): the Cat-Owl glides on its first turn, the Monkey steals a pickup before it
+    // staggers, the Slug's call lays K2 slime and its walk leaves more (slimeBody). Still no true forms.
     cat_owl: { name: "Cat-Owl", sprite: "cat-owl", tokenOnly: true,
       source: "original familiar (cursor-cat-owl-cut)", attitude: "vigilant", room: "night-perch",
       standIn: { primary: "sightline", secondary: "stealth" },
-      callEffect: { kind: "reveal", range: 3, text: "When called: reveals concealed foes within 3 and leaves the nearest one Exposed until its next turn (hits from anyone but the Cat-Owl deal ×1.25)." },
+      callEffect: { kind: "reveal", range: 3, glide: true, text: "When called: reveals concealed foes within 3 and leaves the nearest one Exposed until its next turn (hits from anyone but the Cat-Owl deal ×1.25). It glides in: it flies until the end of its first turn, over water and hazards." },
       signature: { name: "Eyes in the Dark", status: "spec",
         mechanism: "Whatever hides near the Cat-Owl is seen: when it is called, concealment within 3 ends and the nearest foe is left open.",
-        constraint: "Once per call (a death's-door arrival is not a call); 3 tiles from where it lands; a foe out of range is not touched.",
+        constraint: "Once per call (a death's-door arrival is not a call); 3 tiles from where it lands; a foe out of range is not touched. The glide lasts only its first turn.",
         counters: ["Stay more than 3 tiles from where it lands", "Keep a body between", "Strike before the Exposed mark is used"] },
       ultimate: { name: "Silent Swoop", status: "stub",
         play: { type: "nova", centre: "playerTarget", radius: 1, potency: 12, channel: "nigredo",
@@ -377,11 +378,12 @@
     magical_slug: { name: "Magical Slug", sprite: "magical-slug", tokenOnly: true,
       source: "original familiar (cursor-magical-slug-cut)", attitude: "protective", room: "glimmer-pool",
       standIn: { primary: "inertia", secondary: "diffusion" },
-      callEffect: { kind: "slow", range: 2, amount: -1, text: "When called: the nearest foe within 2 moves 1 tile less on its next turn; a longer change to its steps already running takes the -1 for as long as it lasts." },
+      traits: ["slimeBody"],   // FW2: K2's trait: every tile it walks off keeps slime for 3 rounds
+      callEffect: { kind: "slime", range: 0, text: "When called: slime covers its landing tile and the open tiles beside it for 3 rounds; every step onto its slime costs any walker but the Slug 2 AP more (flyers and Gaia step free). Where it walks, it leaves more." },
       signature: { name: "Glimmer Trail", status: "spec",
-        mechanism: "The slug's trail clings: the nearest foe near its landing tile is slowed.",
-        constraint: "Once per call; 2 tiles; 1 tile of movement for one turn. Slime tiles wait for Snail Knight K2 (FW2, R-20261204-33).",
-        counters: ["Stay more than 2 tiles away", "Act at range instead of moving", "Wait out the one turn"] },
+        mechanism: "The slug's trail clings: it lands in a pool of slime, and every tile it leaves stays slick (Snail Knight K2's slime, R-20261204-33).",
+        constraint: "The call's pool once per call (up to five tiles; off-board and blocked tiles take none); the trail only on foot; slime lasts 3 rounds and taxes its own side too.",
+        counters: ["Step around the shine", "Act at range instead of moving", "Fly: slime only taxes feet"] },
       ultimate: { name: "Soothing Slime", status: "stub",
         play: { type: "heal", radius: 2, heal: 10, text: "Heals allies within 2 for 10 LF." } },
       pact: { call: { pf: 4, seeds: 30 }, duration: 3 },
@@ -389,11 +391,11 @@
     monkey_companion: { name: "Monkey", sprite: "monkey-companion", tokenOnly: true,
       source: "original familiar (cursor-monkey-companion-cut; R-20261110-70 reopened for this callable row, R-20261123-31)", attitude: "playful", room: "monkey-swing",
       standIn: { primary: "deception", secondary: "timing" },
-      callEffect: { kind: "disrupt", range: 2, text: "When called: the nearest foe within 2 is Staggered (1 less move while it lasts; Shock Eater forgets it)." },
+      callEffect: { kind: "disrupt", range: 2, steal: true, text: "When called: it snatches the nearest field item within 2 for its caller (if the caller has a free slot); with nothing to grab, the nearest foe within 2 is Staggered (1 less move while it lasts; Shock Eater forgets it)." },
       signature: { name: "Monkey Business", status: "spec",
-        mechanism: "Called, the monkey bowls into the nearest foe as it lands and knocks it off its rhythm.",
-        constraint: "Once per call; 2 tiles; Shock Eater forgets it as any stagger.",
-        counters: ["Stay more than 2 tiles away", "Carry Shock Eater", "Keep allies between"] },
+        mechanism: "Called, the monkey grabs the nearest loose item for its caller; empty-handed, it bowls into the nearest foe and knocks it off its rhythm.",
+        constraint: "Once per call; 2 tiles; one item or one Stagger, never both; a full pack means no grab; Shock Eater forgets the Stagger.",
+        counters: ["Pick the items up first", "Stay more than 2 tiles away", "Carry Shock Eater"] },
       ultimate: { name: "Barrel of Monkeys", status: "stub",
         play: { type: "buff", radius: 2, status: { id: "barrelOfMonkeys", moveAdd: 1, duration: 2 },
           text: "Allies within 2 move +1 for 2 turns." } },

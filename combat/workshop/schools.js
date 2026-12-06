@@ -45,6 +45,10 @@
     Owing: ["ap", "utilitarianism", "elasticity", "strategic_commitment", "reciprocal_obligation", "credit", "transference", "tension", "dependency", "leverage", "paradox"],   // Paradox FR1a: dilemmas tax what is owed (builder's call; disclosed in the shelf NOTE)
     Witnessed: ["glamour", "poise", "solfeggio", "collage", "hospitality", "facilitation", "resonance", "mimetic_desire", "bird_mountain", "improvisation", "super_empathy", "diffusion", "aeronautics", "lyricism", "harmony"],
   };
+  // Greek Hero GH1 (cursor-stoicism-greek-hero-spec): Stoicism's door. Doors are Mala-gated (line 11): Mala ruled Quiet (restraint, beside
+  // Austerity), 2026-12-05, R-20261205-25.
+  const STOICISM_DOOR = "Quiet";
+  DOORS[STOICISM_DOOR].push("stoicism");
   const SCHOOL_OF = Object.fromEntries(Object.entries(DOORS).flatMap(([school, ids]) => ids.map((id) => [id, school])));
   // W8.4 gates: prove the school's thesis once. pending = the record system does not exist yet, so the gate stays open.
   const GATES = {

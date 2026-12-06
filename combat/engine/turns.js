@@ -569,19 +569,22 @@
         }
         if (!target || target.defeated) continue;
         target.status ||= {}; target.ownerTurns ||= 0;
-        const ttl = Math.max(1, effect.status?.duration || 1), status = effect.status || {};
+        // R3: "for N turns" means N of the target's own turns. ownerTurns ticks as a turn starts, so a target that is not
+        // mid-turn needs one more (as Forced March, true-forms.js); the summon firing on its own turn is the current actor.
+        const status = effect.status || {}, ttl = Math.max(1, status.duration || 1) + (currentId(s) === target.id ? 0 : 1);
+        const named = (fallback) => summonRules?.statusLabel?.(status.id, fallback) || fallback;   // R3: the label comes from the status id
         if (effect.kind === "heal") {
           const before = target.lf; target.lf = Math.min(target.maxLF || target.lf, target.lf + effect.amount);
           if (effect.amount || target.lf > before) log(s, { kind: "heal", actor: summon.id, target: target.id, tiles: [[target.x,target.y]], text: `${target.name} recovers ${target.lf-before} LF from ${summon.name}'s ultimate.` });
-          if (status.shareDamage) target.status.sharedBurden = { label: "Shared Burden", owner: target.id, expiresAt: target.ownerTurns + ttl, group: summon.summon.owner, ...(status.carry ? { carrier: summon.id } : {}) };
+          if (status.shareDamage) target.status.sharedBurden = { label: named("Shared Burden"), owner: target.id, expiresAt: target.ownerTurns + ttl, group: summon.summon.owner, ...(status.carry ? { carrier: summon.id } : {}) };
         } else if (effect.kind === "status") {
-          if (status.damageTakenMul) target.status.lawsProtection = { label: "The King's Law", owner: target.id, expiresAt: target.ownerTurns + ttl, multiplier: status.damageTakenMul };
-          if (status.rooted) target.status.rooted = { label: "Bound by the Law", owner: target.id, expiresAt: target.ownerTurns + ttl };
-          if (status.moveAdd) target.status.moveAdd = { label: "New Rules", owner: target.id, expiresAt: target.ownerTurns + ttl, amount: status.moveAdd };
-          if (status.resistSeenChannels) target.status.rememberedThreats = { label: "Remembered Threats", owner: target.id, expiresAt: target.ownerTurns + ttl, multiplier: status.resistSeenChannels };
-          if (status.damageMul || status.lockTarget) target.status.onePossession = { label: "One Possession", owner: summon.id, expiresAt: summon.ownerTurns + ttl, multiplier: status.damageMul || 1, targetId: status.lockTarget ? (effect.targetId || s.playerTarget || null) : null };
-          if (status.routeBudgetAdd) target.status.routeBudget = { label: "Open Horizon", owner: target.id, expiresAt: target.ownerTurns + ttl, amount: status.routeBudgetAdd };
-          if (status.shareDamage) target.status.sharedBurden = { label: "Shared Burden", owner: target.id, expiresAt: target.ownerTurns + ttl, group: summon.summon.owner, ...(status.carry ? { carrier: summon.id } : {}) };
+          if (status.damageTakenMul) target.status.lawsProtection = { label: named("The King's Law"), owner: target.id, expiresAt: target.ownerTurns + ttl, multiplier: status.damageTakenMul };
+          if (status.rooted) target.status.rooted = { label: named("Bound by the Law"), owner: target.id, expiresAt: target.ownerTurns + ttl };
+          if (status.moveAdd) target.status.moveAdd = { label: named("New Rules"), owner: target.id, expiresAt: target.ownerTurns + ttl, amount: status.moveAdd };
+          if (status.resistSeenChannels) target.status.rememberedThreats = { label: named("Remembered Threats"), owner: target.id, expiresAt: target.ownerTurns + ttl, multiplier: status.resistSeenChannels };
+          if (status.damageMul || status.lockTarget) target.status.onePossession = { label: named("One Possession"), owner: summon.id, expiresAt: summon.ownerTurns + ttl, multiplier: status.damageMul || 1, targetId: status.lockTarget ? (effect.targetId || s.playerTarget || null) : null };
+          if (status.routeBudgetAdd) target.status.routeBudget = { label: named("Open Horizon"), owner: target.id, expiresAt: target.ownerTurns + ttl, amount: status.routeBudgetAdd };
+          if (status.shareDamage) target.status.sharedBurden = { label: named("Shared Burden"), owner: target.id, expiresAt: target.ownerTurns + ttl, group: summon.summon.owner, ...(status.carry ? { carrier: summon.id } : {}) };
         } else if (effect.kind === "damage") {
           hit(s, summon, target, { name: summonRules.data.summons[summon.summon.key].ultimate.name, ability: `summonUltimate:${summon.summon.key}`, tier: "ultimate", damageType: effect.channel || "nigredo" }, effect.potency, ["The committed summon ultimate resolves after its announced response window."], { label: summonRules.data.summons[summon.summon.key].ultimate.name });
         } else if (effect.kind === "stun") {
@@ -645,6 +648,7 @@
     }
     function endTurn(s) {
       const a = s.actors[currentId(s)];
+      if (a?.summon?.gliding) summonRules?.endGlide?.(s, a, log);   // FW2: the Cat-Owl's call glide ends with its first own turn, before any early return below
       if (s.gradingChanged?.length) { H.beginGradeSettle(s, a); return; }
       if (a?.digOutAtEnd) { a.digOutAtEnd = false; H.freeGradeBurial(s, a); }
       if (a?.status?.dugOut && a.ownerTurns >= a.status.dugOut.until) a.status.dugOut = null;

@@ -55,7 +55,7 @@
     moveBudget: 3,                               // terrain movement points per move action
     // The Cartoons (R-20261118-04, R-20261123-39; a subfaction of Cosmic once they arrive): members Mangaka's call reads (claude-formal-rabbit-spec FR2 adds the Rabbit).
     // rareFoe: a member who walks into a one-foe random battle on an independent seed hash (the Tallyman's pattern, so no stream moves); never on the setup roster.
-    cartoons: { members: ["snail_knight"], rareFoe: { snail_knight: { oneIn: 400 } } },   // the Snail Knight (muse-snail-knight-spec K1, R-20261201-44/-45): 8 of 2667 single-foe battles in seeds 1-8000, under half an ordinary foe's 18
+    cartoons: { members: [], rareFoe: { snail_knight: { oneIn: 400 } } },   // members derived from SUBCREW_OF at the end of content build (CS0); the Snail Knight (muse-snail-knight-spec K1, R-20261201-44/-45): 8 of 2667 single-foe battles in seeds 1-8000, under half an ordinary foe's 18
     waterAi: { depth: 3, drift: 6, surge: 4, fordProgress: 2, fordClaim: 7, displacement: 0.75 },
     sumoAi: { ringOut: 40 },   // Sumo S1 (engine/ai.js sumoRingValue): a foe shoved out of the ring is worth a kill
     fordMoveCost: 2,                              // movement points to enter a submerged crossing stone
@@ -2092,7 +2092,7 @@
     sage: { name: "Sage", side: "enemy", sprite: "control", level: 1, xp: 0,
       primary: "sightline", secondary: "barrier", reserve: [],
       lens: { sightline: "balanced", barrier: "balanced" }, ai: "sage", traits: ["brave"],
-      castingOf: "control", subfaction: "rogues" },
+      castingOf: "control" },   // her crew (rogues) is a row of SUBFACTION_OF, like every seat
     // Hot builds wave 2 (Mala, 2026-10-16): concept-level launches tracked in docs/hot-builds.md.
     // Shaman + Hedge Witch overrule the shelf specs' secondaries (Hospitality and Herbal Medicine
     // were not live concepts): Preservation keeps the ancestors, Succession grows the hedge.
@@ -2391,6 +2391,7 @@
     lanka: { name: "Lanka", blurb: "The fight is held by power taken: a king's hoard, a siege, a gift that was never earned." },   // House of Ravana (docs/ramayana-faction.md)
     ayodhya: { name: "Ayodhya", blurb: "The fight keeps a word given: an exile, a vow, a debt of devotion, honoured at a cost." },   // House of Rama (docs/ramayana-faction.md)
     interdimensional: { name: "Interdimensional", blurb: "They step between dimensions, and what they carry spills through with them." },   // Mala, 2026-10-26: a new crew for the Hot Pot Berserker
+    statesman: { name: "Statesman", blurb: "Holds the polis without ruling it: a citizen whose fight is the law, owed no throne and no bench." },   // the Greek Hero's crew (Mala, 2026-12-05, R-20261205-14; test from cursor-stoicism-greek-hero-spec)
     rogues: { name: "Rogues", blurb: "Checked against every other crew and still no house." },
   };
   // Foe names (Mala, 2026-10-20): every non-boss opponent in a random battle gets a given name, shown as "Name: Class".
@@ -2421,6 +2422,7 @@
       "Tala", "Teo", "Tomas", "Uma", "Valen", "Vika", "Wren", "Xavi", "Yara", "Yusuf", "Zane", "Zola", "Ikaika", "Makana", "Pua"],
   };
   const SUBFACTION_OF = {
+    greek_hero: "statesman",   // R-20261205-14 (Xanthippe sits there too once she is a character)
     barbarian: "street", magenta_trickster: "street", cloaked_drifter: "street", cyph: "street", detective: "street", hypebeast: "street", kickboxer: "street", maid: "street", mma_fighter: "street", ninja: "street", rapper: "street", rogue: "street", thief: "street", martial_artist: "street",
     actor: "stage", bard: "stage", director: "stage", jazz_musician: "stage", jiang_qing: "stage", jpop_idol: "stage", musician: "stage", neon_dj: "stage", neon_idol: "stage", supermodel: "stage",
     agi: "lab", agent_swarm: "lab", android_maker: "lab", clockwork: "lab", defective_machine: "lab", hacker: "lab", ornithopter: "lab", robot_mechanic: "lab", scientist: "lab", sieve: "lab", steam_walker: "lab",
@@ -2437,7 +2439,7 @@
     deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", teal_eel: "wake", remora_adventurer: "wake",
     hanuman: "ayodhya", jambavan: "ayodhya", rama: "ayodhya", lakshmana: "ayodhya", sita: "ayodhya", jatayu: "ayodhya", ravana: "lanka", maricha: "lanka", kumbhakarna: "lanka", indrajit: "lanka", mandodari: "lanka", surpanakha: "lanka",
     hot_pot_berserker: "interdimensional",
-    snail_knight: "cosmic",   // a Cartoon: on Cosmic's wall until the Cartoons arrive (R-20261123-39, R-20261201-44)
+    snail_knight: "cosmic",   // a Cartoon: on Cosmic's wall, sub-crew the Cartoons (SUBCREW_OF below; R-20261123-39, R-20261201-44)
     chef: "street", treasure_hunter: "street", anime_duelist: "stage",   // the Treasure Hunter (TH1; crew street: "hands, a hustle, or a night shift", he scavenges the map)
     hooded_cyber_rogue: "posterity",
     memorialist: "posterity",
@@ -2448,7 +2450,7 @@
     white_jacket_gunner: "posterity",
     bronze_admin: "posterity",
     horned_suit: "posterity",
-    archivist: "rogues", aviator_hero: "rogues", black_swan_warrior: "rogues", control: "rogues", gemini: "rogues", warden: "rogues",
+    archivist: "rogues", aviator_hero: "rogues", black_swan_warrior: "rogues", control: "rogues", gemini: "rogues", sage: "rogues", warden: "rogues",
     bard_artificer: "stage", burlesque_dancer: "stage", clown: "stage", big_game_hunter: "wilds", mma_fighter_alternate: "street", hermes: "divinity", kaikeyi: "court",
     cactusguard: "civic", cactuswar: "street", pixel_treant: "cosmic",
   };
@@ -2857,5 +2859,15 @@
   for (const id of ["agi", "tech_billionaire"]) characters[id].omega = true;
 
   for (const [id, sub] of Object.entries(SUBFACTION_OF)) if (characters[id]) characters[id].subfaction = sub;   // after the class-pack loop: every class tagged
-  return { namePools: NAME_POOLS, rules, progression, tiles, concepts, abilities, states, effectCategories, opposition: allOpposition, composition: allComposition, arenas, characters, subfactions, encounters, damageTypes, conceptDamageTypes };
+  // Sub-crews (Crew Standing CS0, R-20261205-16): a named part of a crew. SUBFACTION_OF stays the only place a seat is written (check-crews refuses an inline seat);
+  // SUBCREW_OF is the only place a sub-crew is, and rules.cartoons.members is derived from it (its readers, factions.js cartoonFoe, do not change).
+  const subcrews = {
+    cartoons: { name: "The Cartoons", of: "cosmic" },
+    fae: { name: "The Fae", of: "spirit" },
+    visitors: { name: "The Visitors", of: "cosmic" },
+  };
+  const SUBCREW_OF = { snail_knight: "cartoons", forest_spirit: "fae", visitor_grey: "visitors", visitor_ship: "visitors", visitor_scientist: "visitors" };
+  for (const [id, sub] of Object.entries(SUBCREW_OF)) if (characters[id]) characters[id].subcrew = sub;
+  rules.cartoons.members = Object.keys(characters).filter((id) => characters[id].subcrew === "cartoons");
+  return { namePools: NAME_POOLS, rules, progression, tiles, concepts, abilities, states, effectCategories, opposition: allOpposition, composition: allComposition, arenas, characters, subfactions, subcrews, encounters, damageTypes, conceptDamageTypes };
 });

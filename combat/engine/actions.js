@@ -267,7 +267,9 @@
         if (!["ability","fullCourtPress"].includes(action.type) && point && !dreamSame(s,a.x,a.y,point.x,point.y)) return err("The sealed Dream Space blocks that interaction.");
         // Distributed Intelligence: an attack he can only make from one of his towers is made from that tower; he does not move.
         const relay = ["strike", "ability"].includes(action.type) ? ClassRuntime?.relayFor?.(s, a, action, H.relayH()) : null;
-        { const leash = H.summonRules?.Tandem?.actionRefusal(s, a, action, dist); if (leash) return err(leash); }   // Tandem T1: strained, only move and guard; a named destination answers to the leash
+        { const leash = H.summonRules?.Tandem?.actionRefusal(s, a, action, dist); if (leash) return err(leash); }
+        { const purse = ClassRuntime?.austerity?.refuses(s, a, action, C); if (purse) return err(purse); }   // Greek Hero GH1: Waste Nothing's seal and gates (classes/class-runtime.js Austerity)
+        const pfBefore = a.pf ?? 0;   // Tandem T1: strained, only move and guard; a named destination answers to the leash
         let r; const reasonFrom = s.log.length, proPre = H.Prophecy?.before(s, a);   // Prophecy S1: the target's tile before its own action (a reading reads the change, never a stale moved flag)   // AI Sight I2: the reason line joins this act's own entry (its "act" line, else its first that is not the AP spend or the charge)
         if (relay) { const home = [a.x, a.y]; a.x = relay[0]; a.y = relay[1];
           log(s, { kind: "effect", actor: a.id, tiles: [relay], relay: true, text: `${a.name} acts through the drone tower at (${relay[0]},${relay[1]}).`, why: ["Distributed Intelligence: his range and sight run from every tower. Nothing reaches him back through one."] });
@@ -275,6 +277,7 @@
         else r = (handlers[action.type] || (() => "Unknown action."))(s, a, action);
         if (r && s.keepRefusal && !opt.preview) { delete s.keepRefusal; return { ok: false, error: r, state: s, kept: true }; }   // contempt of court: refused, but the favor shift and log stand
         if (r) return s.vowConfirm ? { ok: false, error: r, state, confirmVow: s.vowConfirm } : err(r);
+        ClassRuntime?.austerity?.record(s, s.actors[action.actor] || a, action, pfBefore);   // Greek Hero GH1: technique and summon ΦF paid this round
         { const was = state.actors[action.actor], now = s.actors[action.actor]; if (was && now && !["end", "stall"].includes(action.type) && H.digLocked(state, was) && (now.x !== was.x || now.y !== was.y)) return err(H.DIG_LOCK_TEXT); }   // Q2: a dig-locked unit's own act may not relocate it (abilities, special moves); ending the turn may (a current or the round's events move it by force); preview runs the same check
         if (s.actors[action.actor]) { const pa = s.actors[action.actor]; delete pa.aiPlan; if (action.plan) pa.aiPlan = { act: action.plan, round: s.round, turnOf: pa.ownerTurns, side: pa.side }; }   // AI Sight I1: a plan is single-use: any successful act consumes the unit's stored plan first, then a walk that carries its paired act stores the new one (replay never runs aiDecide, so only apply-time lifecycle keeps live and replay identical)
         if (!s.preview && a.status?.kneeling && ["move", "strike", "ability"].includes(action.type)) { delete a.status.kneeling; log(s, { kind: "dispatch", actor: a.id, text: `${a.name} rises: the kneeling is over.` }); }

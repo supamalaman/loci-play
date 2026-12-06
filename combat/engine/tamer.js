@@ -83,6 +83,44 @@
         why: [`${Math.round(chance * 100)}% chance. A tamed beast can be marked as his vessel.`] });
     }
 
+    // PD1: Pet Pariah Dog. Trust is per dog per battle, kept on the wild record; the third pet transfers it.
+    // Ineligible attempts spend no AP and grant no Trust.
+    function petRefusal(s, a, m) {
+      if (!m || m.kind !== "wolf" || m.done || !(m.lf > 0)) return "There is no Pariah Dog there.";
+      if (a.defeated) return "A fallen fighter cannot pet a dog.";
+      if (m.petBlocked) return `${m.name} will not come near you after that hit: no more petting this battle.`;
+      if (H.dist(s, a.x, a.y, m.x, m.y) > 1) return "Get next to the dog to pet it.";
+      if (m.fleeing) return `${m.name} is fleeing and will not stand for petting.`;
+      if (m.fed && s.round <= m.fed.until) return `${m.name} is eating and will not be petted mid-meal.`;
+      if (H.wildRules?.scavenging && H.wildSnapshot && H.wildRules.scavenging(H.wildSnapshot(s), m)) return `${m.name} is busy with the remains.`;
+      const grudge = m.provoked && m.target && s.actors[m.target];
+      if (grudge && grudge.side === "player") return `${m.name} holds a grudge against your side and will not be petted.`;
+      if (a.lastPetDogTurn === a.ownerTurns) return "One pet a turn — it is still deciding about you.";
+      return null;
+    }
+    function petDog(s, a, act) {
+      const m = (s.wild || []).find((w) => w.id === act.target);
+      const no = petRefusal(s, a, m);
+      if (no) return no;
+      const spend = H.spendTempo(s, a, 15, "Pet Pariah Dog"); if (spend) return spend;
+      a.actionsThisTurn++;
+      a.lastPetDogTurn = a.ownerTurns;
+      m.petTrust = (m.petTrust || 0) + 1;
+      m.status = m.status || {}; m.status.petTrust = { trust: m.petTrust, of: 3 };
+      H.log(s, { kind: "pet", actor: a.id, target: m.id, tiles: [[m.x, m.y]], text: `${a.name} pets the Pariah Dog (Trust ${m.petTrust}/3).`, why: ["15 AP. Three pets on separate turns and it comes over to your side."] });
+      if (m.petTrust >= 3) petDogComplete(s, a, m);
+      return undefined;
+    }
+    function petDogComplete(s, a, m) {
+      s.wild = (s.wild || []).filter((w) => w.id !== m.id);
+      const ally = H.beadBeast(s, a, { kind: m.kind, name: "Pariah Dog", maxLF: m.maxLF }, [m.x, m.y]);
+      ally.lf = Math.max(1, m.lf); ally.maxLF = m.maxLF; ally.beast.turnsLeft = null;   // stays for the encounter, charges no summon slot
+      ally.petBond = { by: a.id, trust: 3, wildId: m.id };   // the bond source stays explicit: a regular tame never mints this; PD2 settles by the wild id it was
+      if ((m.traits || []).length) ally.traits = m.traits.slice();
+      if (a.side === "player") ally.permanentAlly = true;
+      H.log(s, { kind: "pet", actor: a.id, target: ally.id, tiles: [[ally.x, ally.y]], text: `The Pariah Dog comes over to ${a.name} (${ally.lf} LF): it fights at his side for the rest of the encounter.`, why: ["Three pets. It leaves the wild list, its target and its feeding behind, so it cannot hunt on two timelines."] });
+    }
+
     function markVessel(s, a, act) {
       const r = R(s); if (!isTamer(s, a)) return "Only a beast tamer can mark a vessel.";
       const v = s.actors[act.target];
@@ -258,6 +296,6 @@
       }
     }
 
-    return { friendRound, tameBeast, markVessel, callPack, summonPack, transmigrate, stateTraits, tamerOptions, tamerValue, tamedTigerHunt, tameChance, isTamer, vesselOf, tameComplete };
+    return { friendRound, tameBeast, markVessel, callPack, summonPack, transmigrate, stateTraits, tamerOptions, tamerValue, tamedTigerHunt, tameChance, isTamer, vesselOf, tameComplete, petDog, petRefusal };
   })();
 });

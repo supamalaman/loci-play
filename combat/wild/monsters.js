@@ -236,6 +236,8 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   // A wild-vs-wild kill leaves remains on the prey's tile for remainsRounds rounds. The dog, and only the dog,
   // detours to fresh remains when huntFor finds no live prey (live prey first). The telegraph names them through
   // targetFor's `why`, like every other destination.
+  // PD1: is the dog busy with remains (the W4 scavenge detour)? A busy dog refuses Pet.
+  function scavenging(w, m) { const t = targetFor(w, m); return !!(t && t.remains); }
   function scavengeFor(w, m) {
     if (m.kind !== "wolf" || eating(w, m)) return null;
     const def = W.monsters[m.kind], d = (r) => man(r.x, r.y, m.x, m.y);
@@ -508,7 +510,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       else { const v = DIRS.map(([dx, dy]) => biteAt(w, m.x + dx, m.y + dy)).find(Boolean); if (v) damageUnit(w, v, def.bite, def.channel, [m.x, m.y], events, 0, "Termites bite:", m.kind, m.id); }
     }
     if (["ducks", "chicken", "wolf", "moa", "porgy"].includes(m.kind)) {   // Muse-2's wild types: one blow at whoever is beside it, its target first
-      const hit = { ducks: [def.peck, "The ducks peck:"], chicken: [def.peck, "The chickens peck:"], wolf: [def.bite, "The feral dog bites:"], moa: [def.kick, "The moa kicks:"], porgy: [def.nip, "The porgy nips:"] }[m.kind];
+      const hit = { ducks: [def.peck, "The ducks peck:"], chicken: [def.peck, "The chickens peck:"], wolf: [def.bite, "The Pariah Dog bites:"], moa: [def.kick, "The moa kicks:"], porgy: [def.nip, "The porgy nips:"] }[m.kind];
       const victim = DIRS.map(([dx, dy]) => biteAt(w, m.x + dx, m.y + dy)).filter(Boolean).sort((a, b) => (a.id === t.unit ? -1 : b.id === t.unit ? 1 : a.id < b.id ? -1 : 1))[0];
       if (victim) { damageUnit(w, victim, hit[0], def.channel, [m.x, m.y], events, 0, hit[1], m.kind, m.id); if (def.skittish && roll(w, m.id, "bolt:" + w.round) < def.skittish) m.fleeing = "bolted after biting"; }
     }
@@ -844,7 +846,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     { const kr = W.monsters.kraken.appear[0], open = underwaterSpawnTiles(w, "kraken");
       if (w.round >= kr.round && open.length) tryKind("kraken", "inWater", open[Math.floor(roll(w, "kraken", "where") * open.length)], "a kraken rises from the deep"); }
     for (const kind of ["wolf", "moa", "sasquatch", "chicken", "tiger"]) { const r = W.monsters[kind].appear[0];
-      if (w.round >= r.round && r.biomes.includes(w.arena.archetype)) tryKind(kind, "roundAtLeast", edgeTileNear(w, [w.arena.map[0].length - 1, Math.floor(w.arena.map.length / 2)], kind), kind === "wolf" ? "a howl, and a feral dog trots in" : kind === "moa" ? "a moa stalks in and settles on a nest" : kind === "chicken" ? "a rooster crows, and a feral flock struts in" : kind === "tiger" ? "the grass goes still, and a tiger slips in" : "something huge steps out of the treeline"); }
+      if (w.round >= r.round && r.biomes.includes(w.arena.archetype)) tryKind(kind, "roundAtLeast", edgeTileNear(w, [w.arena.map[0].length - 1, Math.floor(w.arena.map.length / 2)], kind), kind === "wolf" ? "a howl, and a pariah dog trots in" : kind === "moa" ? "a moa stalks in and settles on a nest" : kind === "chicken" ? "a rooster crows, and a feral flock struts in" : kind === "tiger" ? "the grass goes still, and a tiger slips in" : "something huge steps out of the treeline"); }
     const disturbance = w.arena.map.join("").split("").filter((c) => c === "*").length + debris.length + (w.disturbed || 0);
     if (disturbance >= W.monsters.creeper.appear[0].atLeast) {
       const soil = []; w.arena.map.forEach((r, y) => [...r].forEach((c, x) => { if ([",", "m"].includes(c) && !objAt(w, x, y) && !unitAt(w, x, y)) soil.push([x, y]); }));
@@ -948,5 +950,5 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return { seed, round, arena, units: units.map((u) => ({ ...u })), wild: [], wet: {}, treated: [], bait: [], recent: {}, spawnCounts: {} };
   }
 
-  return { newWorld, useItem, telegraph, environmentPhase, appearances, summonMonster, randomEventWave, clearTiles, hurtMonster, frontier, floodPath, underwaterSpawnTiles, data: W };
+  return { newWorld, useItem, telegraph, environmentPhase, appearances, summonMonster, randomEventWave, clearTiles, hurtMonster, scavenging, frontier, floodPath, underwaterSpawnTiles, data: W };
 });

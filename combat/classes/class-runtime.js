@@ -28,7 +28,7 @@
     super_heroine: ["tension", "elasticity"], super_villain: ["dependency", "deception"], defective_machine: ["fault_tolerance", "resonance"], teleporter: ["adjacency", "threshold"],
     mutant_boar: ["plasticity", "inertia"], boarman: ["leverage", "elasticity"], anime_protagonist: ["plasticity", "elasticity"], barbarian: ["threshold", "elasticity"], clockwork: ["pipeline", "timing"], rogue: ["pruning", "extraction"], hooded_cyber_rogue: ["longtermism", "stealth"], medusa: ["sightline", "constraint"], magistrate: ["laws_of_gods_of_men", "threshold"], cleric: ["reciprocal_obligation", "complementarity"], steam_walker: ["inertia", "threshold"], ornithopter: ["section", "adjacency"], engineer: ["gradingDrainage", "load_distribution"], origamist: ["adjacency", "tension"],
     mma_fighter: ["leverage", "constraint"], kickboxer: ["timing", "leverage"], odysseus: ["strategic_commitment", "pathway"], president: ["legitimacy", "strategic_commitment"], triumvirate_hero: ["cooperative_principle", "load_distribution"], detective: ["inference", "selectivity"], maid: ["selectivity", "extraction"], paladin: ["solfeggio", "strategic_commitment"],
-    big_game_hunter: ["discovery", "indexing"], treasure_hunter: ["discovery", "extraction"], hypebeast: ["diffusion", "deception"], anime_duelist: ["strategic_commitment", "deception"], snail_knight: ["inertia", "interposition"], ranger: ["pathway", "inference"], tech_billionaire: ["adjacency", "dependency"], oil_billionaire: ["extraction", "diffusion"], doctor: ["succession", "inference"], animalTamer: ["resonance", "transmigration"], modern_artist: ["hardware", "software"], cyph: ["lyricism", "selectivity"], general: ["delegation", "timing"], bastet: ["focus", "elasticity"], ninja: ["stealth", "threshold"], police_officer: ["legitimacy", "constraint"], thief: ["stealth", "deception"], monkey_king: ["deception", "leverage"], hanuman: ["aeronautics", "elasticity"], jambavan: ["indexing", "delegation"], rama: ["strategic_commitment", "focus"], lakshmana: ["boundary", "interposition"], sita: ["imagination", "preservation"], hypnotist: ["focus", "imagination"], florence_oloo: ["diffusion", "innovation"], chitinous_archbishop: ["laws_of_gods_of_men", "transmigration"], chitin_bishop: ["glamour", "focus"], shardback: ["gradingDrainage", "thorn"], eldritch: ["cipher", "discovery"], ravana: ["extraction", "delegation"], kumbhakarna: ["inertia", "timing"], indrajit: ["deception", "constraint"], mandodari: ["inference", "harmony"], surpanakha: ["glamour", "plasticity"], jatayu: ["interposition", "timing"], director: ["boundary", "delegation"], mangaka: ["collage", "innovation"], aviator_hero: ["aeronautics", "inertia"], jiang_qing: ["glamour", "legitimacy"], starfarer: ["settlement", "sightline"], pioneer: ["sightline", "boundary"], martial_artist: ["bird_mountain", "adaptation"], memorialist: ["preservation", "longtermism"], hot_pot_berserker: ["antifragility", "hospitality"], chef: ["mise_en_place", "hospitality"], seedkeeper: ["longtermism", "succession"], ferryman: ["pathway", "reciprocal_obligation"], pearl_diver: ["swale", "stealth"], teal_eel: ["boundary", "preservation"], remora_adventurer: ["leverage", "extraction"], orgonite_trooper: ["longtermism", "hardware"], leviathan_suit: ["longtermism", "cybernetic_ecology"], scale_firmware: ["imagination", "hardware"], white_jacket_gunner: ["software", "longtermism"], bronze_admin: ["delegation", "longtermism"], horned_suit: ["imagination", "delegation"], shaman: ["threshold", "hospitality"], magenta_trickster: ["deception", "elasticity"], clown: ["folding", "collage"], burlesque_dancer: ["tension", "glamour"] };
+    big_game_hunter: ["discovery", "indexing"], treasure_hunter: ["discovery", "extraction"], hypebeast: ["diffusion", "deception"], anime_duelist: ["strategic_commitment", "deception"], snail_knight: ["inertia", "interposition"], ranger: ["pathway", "inference"], tech_billionaire: ["adjacency", "dependency"], oil_billionaire: ["extraction", "diffusion"], doctor: ["succession", "inference"], animalTamer: ["resonance", "transmigration"], modern_artist: ["hardware", "software"], cyph: ["lyricism", "selectivity"], general: ["delegation", "timing"], bastet: ["focus", "elasticity"], ninja: ["stealth", "threshold"], police_officer: ["legitimacy", "constraint"], thief: ["stealth", "deception"], monkey_king: ["deception", "leverage"], hanuman: ["aeronautics", "elasticity"], jambavan: ["indexing", "delegation"], rama: ["strategic_commitment", "focus"], lakshmana: ["boundary", "interposition"], sita: ["imagination", "preservation"], hypnotist: ["focus", "imagination"], florence_oloo: ["diffusion", "innovation"], chitinous_archbishop: ["laws_of_gods_of_men", "transmigration"], chitin_bishop: ["glamour", "focus"], shardback: ["gradingDrainage", "thorn"], eldritch: ["cipher", "discovery"], ravana: ["extraction", "delegation"], kumbhakarna: ["inertia", "timing"], indrajit: ["deception", "constraint"], mandodari: ["inference", "harmony"], surpanakha: ["glamour", "plasticity"], jatayu: ["interposition", "timing"], director: ["boundary", "delegation"], mangaka: ["collage", "innovation"], aviator_hero: ["aeronautics", "inertia"], jiang_qing: ["glamour", "legitimacy"], starfarer: ["settlement", "sightline"], pioneer: ["sightline", "boundary"], martial_artist: ["bird_mountain", "adaptation"], memorialist: ["preservation", "longtermism"], hot_pot_berserker: ["antifragility", "hospitality"], chef: ["mise_en_place", "hospitality"], seedkeeper: ["longtermism", "succession"], ferryman: ["pathway", "reciprocal_obligation"], pearl_diver: ["swale", "stealth"], teal_eel: ["boundary", "preservation"], remora_adventurer: ["leverage", "extraction"], orgonite_trooper: ["longtermism", "hardware"], leviathan_suit: ["longtermism", "cybernetic_ecology"], scale_firmware: ["imagination", "hardware"], white_jacket_gunner: ["software", "longtermism"], bronze_admin: ["delegation", "longtermism"], horned_suit: ["imagination", "delegation"], shaman: ["threshold", "hospitality"], magenta_trickster: ["deception", "elasticity"], clown: ["folding", "collage"], burlesque_dancer: ["tension", "glamour"], greek_hero: ["stoicism", "austerity"] };
 
   // Content overrides. kind = runtime handler for "classEffect"; extra = damage-path extras keyed by ability id.
   const D = (o) => ({ effect: "damage", ...o }), X = (kind, o = {}) => ({ effect: "classEffect", kind, ...o });
@@ -48,6 +48,9 @@
     fanDance: D({target:"enemy",delivery:"line",range:3,area:{shape:"line",length:3},knockback:1}),
     showstopper: X("dancerShowstopper", {target:"self",range:0}),
     torchSong: X("dancerTorchSong", {target:"self",range:0}),
+    // Greek Hero GH1 (cursor-stoicism-greek-hero-spec, R-20261123-27): the Stoicism stances announce and pay in GH1, the stance engine is GH2.
+    premeditation: X("stoicism", { target: "self", range: 0 }), amorFati: X("stoicism", { target: "self", range: 0 }), innerCitadel: X("stoicism", { target: "self", range: 0 }),
+    makeDo: X("austerity", { target: "self", range: 0 }), wasteNothing: X("austerity", { target: "self", range: 0 }),
     vanish: X("stealth", {target:"self",range:0}),
     smokeVeil: X("stealth", {target:"tile",range:4}),
     decoy: X("stealth", {target:"self",range:0}),
@@ -2122,6 +2125,66 @@
   }
 
   // ── resolution for classEffect abilities ──
+  // Greek Hero GH1 thin Austerity (R-20261123-27, R-20261205-22): Make Do and Waste Nothing, numbers from the staged kits-data rows. "Spent"
+  // counts technique and summon ΦF only (the cards say so); rites, communes and other payers are not counted and are not sealed.
+  // State lives on the actor (a.austerity), not in status, so cleanses and status chips never touch it. engine/actions.js calls refuses()
+  // before every action (previews too, so the AI never plans a sealed cast) and record() after; actions-technique.js asks discount().
+  const Austerity = (() => {
+    const SUMMON_ACTS = new Set(["summon", "callBeast", "callDream", "callPact", "monsterSummon"]);
+    const R = { makeDoOff: 2, makeDoMin: 1, abstainHeal: 3, wasteGain: 7 };
+    const rec = (s, a) => { const r = (a.austerity ||= {}); if (r.round !== s.round) Object.assign(r, { round: s.round, spent: 0, makeDo: null, wasted: false }); return r; };
+    const spent = (s, a) => (a?.austerity?.round === s.round ? a.austerity.spent : 0);
+    const sealed = (a) => a?.austerity?.lock != null && a.ownerTurns === a.austerity.lock;
+    const pays = (C, action) => SUMMON_ACTS.has(action.type) || (action.type === "ability" && (C?.abilities?.[action.ability]?.cost || 0) > 0);
+    function refuses(s, a, action, C) {
+      if (!a || !action) return null;
+      if (sealed(a) && pays(C, action)) return "Waste Nothing sealed the purse: no technique or summon ΦF until your next turn.";
+      if (action.type === "ability" && action.ability === "wasteNothing") {
+        if (spent(s, a) > 0) return "Waste Nothing needs an unspent round: you have already paid technique or summon ΦF this round.";
+        if (a.austerity?.round === s.round && a.austerity.wasted) return "Waste Nothing works once a round.";
+      }
+      if (action.type === "ability" && action.ability === "makeDo" && a.austerity?.round === s.round && a.austerity.makeDo) return "Make Do works once a round.";
+      return null;
+    }
+    function record(s, a, action, pfBefore) {   // after a successful action: what it paid in technique or summon ΦF
+      if (!a || s.preview || !SUMMON_ACTS.has(action.type) && action.type !== "ability") return;
+      if (!a.austerity && a.primary !== "austerity" && a.secondary !== "austerity") return;   // only Austerity holders keep the ledger (no new state on anyone else)
+      const paid = Math.max(0, pfBefore - (a.pf ?? 0)), r = rec(s, a);
+      if (action.ability === "wasteNothing") return;   // its own 3 ΦF is the price of the fast, netted against the 7 it pays
+      r.spent += paid;
+      if (action.ability === "makeDo" && r.makeDo) r.makeDo.self = r.spent;   // the heal's baseline: everything paid up to and including Make Do
+      if (paid > 0 && action.type === "ability" && action.ability !== "makeDo" && r.makeDo && !r.makeDo.used) r.makeDo.used = true;
+    }
+    const discount = (s, a, abilityId) => { const d = a?.austerity?.round === s.round ? a.austerity.makeDo : null; return d && !d.used && abilityId !== "makeDo" ? R.makeDoOff : 0; };
+    function resolve(s, a, inst, H) {
+      const r = rec(s, a), name = H.C?.abilities?.[inst.ability]?.name || inst.ability;
+      if (inst.ability === "makeDo") {
+        r.makeDo = { used: false, self: r.spent };   // record() runs after this and moves the baseline past Make Do's own price; the heal asks that nothing more was paid
+        H.log(s, { kind: "effect", actor: a.id, text: `${a.name} makes do: his next technique this round costs ${R.makeDoOff} less ΦF (min ${R.makeDoMin}); pay no more technique or summon ΦF this round and he heals ${R.abstainHeal} at round end.`, why: ["Make Do: thrift is a timed skill. Spent means technique and summon ΦF only."] });
+        return true;
+      }
+      if (inst.ability === "wasteNothing") {
+        const got = Math.min(R.wasteGain, Math.max(0, (a.maxPF ?? R.wasteGain) - a.pf)); a.pf += got; r.wasted = true; r.lock = a.ownerTurns;
+        H.log(s, { kind: "effect", actor: a.id, text: `${a.name} wastes nothing: +${got} ΦF, and no technique or summon ΦF until his next turn.`, why: ["Waste Nothing: pay 3, gain 7 (up to his ΦF maximum), once a round, only before any technique or summon ΦF that round."] });
+        return true;
+      }
+      return false;
+    }
+    function roundEnd(s, H) {   // Make Do's abstain-heal: nothing paid this round beyond Make Do itself, and the discount unused
+      for (const a of Object.values(s.actors)) {
+        const d = a && !a.defeated && a.austerity?.round === s.round ? a.austerity.makeDo : null;
+        if (!d || d.used || a.austerity.spent > d.self) continue;
+        const got = Math.min(R.abstainHeal, Math.max(0, a.maxLF - a.lf)); if (!got) continue;
+        a.lf += got; H.log(s, { kind: "heal", actor: a.id, target: a.id, healed: got, tiles: [[a.x, a.y]], text: `${a.name} spent nothing more this round: Make Do heals +${got} LF (${a.lf}/${a.maxLF}).` });
+      }
+    }
+    function aiValue(s, a, cand) {   // a use for each (R-20261205-22): fast when the purse has room; make do when hurt with nothing to buy
+      if (cand.ability === "wasteNothing") return spent(s, a) === 0 && (a.maxPF ?? 0) - a.pf >= R.wasteGain ? 3 : 0;
+      if (cand.ability === "makeDo") return a.lf < a.maxLF - R.abstainHeal && !(a.austerity?.round === s.round && a.austerity.makeDo) ? 2 : 0;
+      return null;
+    }
+    return { R, refuses, record, discount, resolve, roundEnd, aiValue, spent, sealed };
+  })();
   function resolve(s, a, inst, H) {
     if(Auditor.resolve(s,a,inst,H))return true;
     if(Magenta.resolve(s,a,inst,H))return true;
@@ -2147,6 +2210,11 @@
     { const t0 = inst.targets?.[0] ? H.actor(s, inst.targets[0]) : null; if (w.thematic && t0 && w.thematic[t0.character]) w = { ...w, ...w.thematic[t0.character] }; }   // rule 6: stronger for the story partner
     if (w.kind === "forces") { forcesResolve(s, a, inst, H); return true; }   // the Aviator's Four Forces
     if (glamourResolve(s, a, inst, w, H)) return true;   // Glamour: Shimmer, Allure
+    if (w.kind === "austerity" && Austerity.resolve(s, a, inst, H)) return true;   // Greek Hero GH1 thin Austerity
+    if (w.kind === "stoicism") {   // Greek Hero GH1: the stance pays and announces; no stance is set until GH2 (the sheet says so; T-GH1g)
+      H.log(s, { kind: "effect", actor: a.id, text: `${a.name} takes up ${H.C?.abilities?.[inst.ability]?.name || inst.ability}: the stance is announced, and holds nothing yet.`, why: ["Greek Hero GH1: the Stoicism stances announce only; the stance works from GH2."] });
+      return true;
+    }
     if (w.kind === "crownOfPlates") {   // Chitin Bishop F4 merge A: the Fixed foe cannot attack next turn; allies within 3 gain a 6-point ward
       const marked = liveFixed(s, a);
       if (!marked.length) { H.log(s, { kind: "effect", actor: a.id, text: `${a.name}'s Crown of Plates finds no Fixed foe.` }); return true; }
@@ -3749,6 +3817,7 @@
     if (a.status?.complication && a.status.complication.round < s.round) a.status.complication = null;   // the round ended elsewhere: the schedule jams, the ultimate stays spent
   }
   function roundEnd(s, H) {   // Unchained + Grand Complication release at the round's end (turns.js endTurn)
+    Austerity.roundEnd(s, H);   // Greek Hero GH1: Make Do's abstain-heal
     for (const a of Object.values(s.actors)) {   // overpressure unpaid: vent or take 15 (the boiler stays overpressure)
       if (!a || a.defeated || !a.status?.overpressure) continue;
       H.hit(s, a, a, { ability: "overheat", name: "Overheat", delivery: "field", damageType: "citrinitas", tier: "basic" }, STEAM.overheat, [`${a.name} ends the round overpressure: the boiler overheats for ${STEAM.overheat}.`], { label: "Overheat", damageType: "citrinitas" });
@@ -3783,6 +3852,8 @@
 
   // AI: how useful is a classEffect right now? (The engine's scorer only sees damage.) Roughly on the damage scale.
   function aiValue(s, a, cand, H) {
+    if (wire[cand.ability]?.kind === "stoicism") return 0;   // Greek Hero GH1: the stances announce only, so the AI does not spend a turn on them (GH2 prices them)
+    { const av = wire[cand.ability]?.kind === "austerity" ? Austerity.aiValue(s, a, cand) : null; if (av != null) return av; }
     { const mv = Magenta.aiValue(s, a, cand, H); if (mv != null) return mv; }
     { const cv = Clown.aiValue(s, a, cand, H); if (cv != null) return cv; }
     { const dv = Dancer.aiValue(s, a, cand, H); if (dv != null) return dv; }   // Burlesque Dancer SA4c
@@ -4158,7 +4229,7 @@
     return !forced && flies(t);
   }
 
-  const CLASS_NAMES = { auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
+  const CLASS_NAMES = { greek_hero: "Greek Hero", auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
     super_hero: "Super Hero", esker: "Esker", super_heroine: "Super Heroine", super_villain: "Super Villain", defective_machine: "Defective Machine", teleporter: "Teleporter", clockwork: "Clockwork",
     magistrate: "Magistrate", mutant_boar: "Mutant Boar", triumvirate_hero: "African Triumvirate Hero", boarman: "Boarman", animalTamer: "Animal Tamer", anime_protagonist: "Anime Protagonist", mma_fighter: "MMA Fighter", kickboxer: "Kickboxer", hypebeast: "Hypebeast", anime_duelist: "Anime Duelist", snail_knight: "Snail Knight", treasure_hunter: "Treasure Hunter", ranger: "Ranger", tech_billionaire: "Tech Billionaire", oil_billionaire: "Oil Billionaire", doctor: "Doctor", odysseus: "Odysseus", president: "President", detective: "Detective", modern_artist: "Modern Artist", cyph: "Cyph", maid: "Maid", general: "General", bastet: "Bastet", ninja: "Ninja", police_officer: "Police Officer", thief: "Thief", monkey_king: "Monkey King", hanuman: "Hanuman", jambavan: "Jambavan", rama: "Rama", lakshmana: "Lakshmana", sita: "Sita", hypnotist: "The Hypnotist", florence_oloo: "Florence Oloo", chitinous_archbishop: "Chitinous Archbishop", chitin_bishop: "Chitin Bishop", shardback: "Shardback", eldritch: "Eldritch Intruder", ravana: "Ravana", kumbhakarna: "Kumbhakarna", indrajit: "Indrajit", mandodari: "Mandodari", surpanakha: "Surpanakha", jatayu: "Jatayu", director: "Director", actor: "Actor", barbarian: "Barbarian", paladin: "Paladin", rogue: "Rogue", hooded_cyber_rogue: "Cyber Punk Rogue", medusa: "Medusa", cleric: "Cleric", steam_walker: "Steam Walker", ornithopter: "Ornithopter", engineer: "Engineer", origamist: "Origamist", mangaka: "Mangaka", aviator_hero: "Aviator Hero", jiang_qing: "Jiang Qing", starfarer: "Starfarer", pioneer: "Pioneer", martial_artist: "Ascending Martial Artist", memorialist: "Memorialist", hot_pot_berserker: "Hot Pot Berserker", chef: "Chef", seedkeeper: "Seedkeeper", ferryman: "Ferryman", pearl_diver: "Pearl Diver", orgonite_trooper: "Orgonite Trooper", leviathan_suit: "Leviathan Suit", scale_firmware: "Scale Firmware", white_jacket_gunner: "White-Jacket Gunner", bronze_admin: "Bronze Administrator", horned_suit: "Horned Suit", teal_eel: "Teal Eel", remora_adventurer: "Remora Adventurer" };
   // ── The Emissary's memory (docs/emissary.md, "What it remembers") ──
@@ -4268,5 +4339,5 @@
     turnEnd(s, a, log) { Chef()?.turnEnd?.(s, a, log); },
     resistHit(s, src, tgt, inst) { return Chef()?.resistHit?.(s, src, tgt, inst) || null; },
   };
-  return { holyOf, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips };
+  return { holyOf, austerity: Austerity, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips };
 });

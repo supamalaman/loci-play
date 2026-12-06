@@ -8,12 +8,14 @@
 //   heirloomIds(account)  saga picker: owned equipment that is not enshrined
 //   mount(host, ctx)      draw and wire; ctx = { account(), setAccount(a), flash(text), back(), mountKeeper(host, id), note, scene }
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("../account/loot.js"), require("../workshop/jinki-states.js"));
-  else root.ConceptCombatMuseumUI = factory(root.ConceptCombatLoot, root.ConceptCombatJinkiStates);
-})(typeof self !== "undefined" ? self : this, function (Loot, JStates) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("../account/loot.js"), require("../workshop/jinki-states.js"), require("../npc/keepers.js"));
+  else root.ConceptCombatMuseumUI = factory(root.ConceptCombatLoot, root.ConceptCombatJinkiStates, root.ConceptCombatKeepers);
+})(typeof self !== "undefined" ? self : this, function (Loot, JStates, Keepers) {
   const esc = (s) => String(s ?? "").replace(/[&<>\x22]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // M9: Mala writes the placement scene; the spec's own sentence stands until she names the rest. Decision for Mala on the shelf NOTE.
   const SCENE = "The keeper sets it down.";
+  // CK1: the plate reads the keeper's name from the registry (npc/keepers.js loads before this file on every page).
+  const keeperName = () => (Keepers && Keepers.KEEPERS && Keepers.KEEPERS.museumKeeper && Keepers.KEEPERS.museumKeeper.name) || "the keeper";
 
   function kitCardBits(account, id) {
     const a = Loot.withBags(account), placed = Loot.enshrined(a, id), qualifies = Loot.museumQualifies(a, id);
@@ -63,7 +65,7 @@
     const sceneCard = scene ? `<aside class="cc-museum-scene" role="status"><p>${esc(SCENE)}</p></aside>` : "";
     const pick = picking ? `<section class="cc-museum-pick"><h3>Place an item</h3>${placeList(a)}<button type="button" id="ccMuseumPickCancel">Cancel</button></section>` : "";
     return `<div class="cc-card cc-town-hall cc-museum"><div class="cc-codex-head"><div class="cc-keeper-slot" data-keeper-slot="museumKeeper" hidden></div><h2>The Museum</h2></div>
-      <p class="pn-label">the keeper</p>
+      <p class="pn-label">${esc(keeperName())}</p>
       <p class="cc-muted">${n} of ${cap} plinths. A piece here is safe from sale and wear. Take it back whenever you like.</p>
       ${sceneCard}${note ? `<p class="cc-hall-note" role="status">${esc(note)}</p>` : ""}
       <div class="cc-museum-plinths">${cells}</div>

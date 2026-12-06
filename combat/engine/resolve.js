@@ -168,7 +168,7 @@
         const [x, y] = inst.tiles[0];
         if (ClassRuntime?.gradeResisted && ClassRuntime.gradeResisted(s, a, x, y, classH())) return;   // As-Built: the tile keeps its shape
         (s.gradingChanged ||= []).push([x, y]);
-        s.arena.height[y][x] -= 1; a.earthStock = Math.min(12, (a.earthStock || 0) + 1);
+        s.arena.height[y][x] -= 1; a.earthStock = Math.min(12, (a.earthStock || 0) + 1); if (!s.preview) a.gradedThisTurn = a.ownerTurns;   // G2: at most one grading action a turn
         ClassRuntime?.shardback?.graded(s, a, x, y);   // F5a: the grader's graded ground (thorn soil, Hard Place)
         disturbSuccession(s, [[x, y]], "Cut-and-fill"); recordEarthMoved(s, a, 1, [[x, y]]);
         log(s, { kind: "earthwork", actor: a.id, tiles: [[x, y]], text: `${a.name} cuts one soil level at (${x},${y}); the grade is now ${s.arena.height[y][x]}; steep ground settles at turn end.`, why: ["One abstract soil unit was removed from the terrain and added to the actor's earth stock; terrain + stock remain conserved.", `Earth stock: ${a.earthStock}/12. The new elevation immediately changes movement, falls and line range.`] });
@@ -309,7 +309,7 @@
           ClassRuntime?.shardback?.graded(s, a, sx, sy);
           disturbSuccession(s, [[sx, sy]], "Cut-and-fill"); recordEarthMoved(s, a, 1, [[sx, sy]]);
         } else if (!inst.dustFill) a.earthStock -= 1;
-        s.arena.height[y][x] += 1;
+        s.arena.height[y][x] += 1; if (!s.preview) a.gradedThisTurn = a.ownerTurns;   // G2: at most one grading action a turn
         ClassRuntime?.shardback?.graded(s, a, x, y);   // F5a
         disturbSuccession(s, [[x, y]], "Cut-and-fill");
         log(s, { kind: "earthwork", actor: a.id, tiles: [[x, y]], text: `${a.name} places one soil unit at (${x},${y}); the grade is now ${s.arena.height[y][x]}${inst.borrowSource ? `, borrowed from (${inst.borrowSource.join(",")})` : inst.dustFill ? ", formed from dust in the air" : ""}.`, why: [inst.dustFill ? "Dust to Soil forms one soil unit from airborne dust." : inst.borrowSource ? "One soil unit moved from the diagonal source into the terrain; no material was created." : "One soil unit moved from the actor's earth stock into the terrain; no material was created.", `Earth stock: ${a.earthStock || 0}/12. The raised tile immediately changes movement, falls and line range.`] });

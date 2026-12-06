@@ -458,7 +458,7 @@
 
   // Applied by the engine's liveSummon after it builds the summon from the owner's record.
   function freshen(summon) {
-    summon.form = null; summon.formCooldownUntil = 0; summon.traits = [];   // the form and the traits are the summoner's (Mala, 2026-10-27)
+    summon.form = null; summon.formCooldownUntil = 0; summon.traits = [...(SD.summons[summon.summon?.key]?.traits || [])];   // the form and the traits are the summoner's (Mala, 2026-10-27); a row's own body traits come with it (FW2: the Magical Slug's slimeBody, K2)
     for (const k of ownerState.drop) delete summon[k];
     return Object.assign(summon, ownerState.fresh());
   }
@@ -508,13 +508,20 @@
     return result.ok && coherence != null ? { ...result, coherence, duration: SD.azizaStage(coherence).duration } : result;
   }
   // Familiar call effects (FW1, cursor-familiar-art-wave-spec; R-20261204-33): a row's callEffect lands once, when the familiar is
-  // called, on the nearest foe within its range of the landing tile. Existing statuses only: reveal = concealment ends within range and the
-  // nearest foe is Exposed (damage.js x1.25) until its next turn; slow = status.moveAdd (the slug's slime tiles wait for Snail Knight K2,
-  // FW2); disrupt = Stagger. ownerTurns ticks at the start of the foe's turn, so +2 is live through that turn (the engine's
-  // own stagger length, 1 for Iron Jaw or Vat Grown, conditions.js staggerTurns). H is the actions host: dist, log, eatShock, hasTrait.
+  // called, on the nearest foe within its range of the landing tile: reveal = concealment ends within range and the nearest foe is
+  // Exposed (damage.js x1.25) until its next turn; disrupt = Stagger. FW2: slime = K2 slime on the landing tile and the four beside it
+  // (the FW1 -1 move is gone); glide = the familiar flies until its first turn ends; steal = a field item before the Stagger.
+  // ownerTurns ticks at the start of the foe's turn, so +2 is live through that turn (the engine's own stagger length, 1 for Iron Jaw
+  // or Vat Grown, conditions.js staggerTurns). H is the actions host: dist, log, eatShock, hasTrait, seedSlime, pickupRules.
   function applyCallEffect(s, summon, H) {
     const fx = SD.summons[summon?.summon?.key]?.callEffect;
     if (!fx) return null;
+    if (fx.steal && stealPickup(s, summon, fx, H)) return null;   // FW2: the Monkey steals first; its Stagger is the fallback below
+    if (fx.kind === "slime") {   // FW2 (R-20261204-33, -59): the Slug's call lays K2 slime (engine/resolve.js seedSlime: 3 rounds, +2 AP a step for any mover but the Slug)
+      const laid = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [summon.x + dx, summon.y + dy]).filter(([x, y]) => H.seedSlime?.(s, summon, x, y));
+      if (laid.length) H.log(s, { kind: "effect", actor: summon.id, tiles: laid, text: `${summon.name} spreads a glimmering slime around itself (${laid.length} tiles).`, why: [fx.text] });
+      return null;
+    }
     const near = (u) => H.dist(s, summon.x, summon.y, u.x, u.y);
     const foes = Object.values(s.actors).filter((u) => u && !u.defeated && !u.notArrived && u.side !== summon.side && u.side !== "bystander" && u.side !== "civilian" && !u.civilian && near(u) <= fx.range);
     const hidden = (u) => { const c = u.status?.concealed; return !!c && (c.until == null || c.until >= (u.ownerTurns || 0)); };
@@ -523,17 +530,42 @@
     const t = foes.filter((u) => !hidden(u)).sort((p, q) => near(p) - near(q) || (p.id < q.id ? -1 : 1))[0] || null;
     let text = null;
     if (t && fx.kind === "reveal") { t.status.exposed = { owner: summon.id, expiresAt: (t.ownerTurns || 0) + 1, why: `${summon.name} watches it: incoming damage ×1.25 from anyone but the ${summon.name}.` }; text = `${summon.name} leaves ${t.name} Exposed${seen.length ? ` and reveals ${seen.map((u) => u.name).join(", ")}` : ""}.`; }
-    else if (t && fx.kind === "slow") {   // a live step change that already reaches the foe's next turn keeps its own label and length and takes the -1; else the slow is written fresh
-      const cur = t.status.moveAdd, until = (t.ownerTurns || 0) + 2;
-      if (cur?.expiresAt >= until) cur.amount = (cur.amount || 0) + (fx.amount ?? -1);
-      else t.status.moveAdd = { label: "Sticky", owner: t.id, amount: fx.amount ?? -1, expiresAt: until };
-      text = `${summon.name}'s trail clings to ${t.name}: 1 less move next turn.`; }
     else if (t && fx.kind === "disrupt" && !H.eatShock?.(s, t, "stagger")) { t.status.stagger = { label: "Stagger", owner: t.id, expiresAt: (t.ownerTurns || 0) + (H.hasTrait?.(t, "ironJaw") || H.hasTrait?.(t, "vatGrown") ? 1 : 2) }; text = `${summon.name} bowls into ${t.name}: Staggered.`; }
     else if (seen.length) text = `${summon.name} reveals ${seen.map((u) => u.name).join(", ")}.`;
     if (text) H.log(s, { kind: "effect", actor: summon.id, target: t?.id || null, text, why: [fx.text] });
+    if (fx.glide) { summon.winged = true; summon.summon.gliding = true; H.log(s, { kind: "effect", actor: summon.id, text: `${summon.name} glides in: it flies until the end of its first turn.`, why: [fx.text] }); }   // FW2: class-runtime isFlyer reads winged; endGlide clears it
     return t ? t.id : null;
   }
+  // FW2 (cursor-familiar-art-wave-spec, R-20261204-59): the Monkey's call steals first. The nearest field pickup within range of its
+  // landing tile goes to its caller, through the same collect the engine uses when a unit steps on one (terrain/pickups.js collect),
+  // so a full pack refuses it the ordinary way. Nothing in reach, or no room: the call falls back to its Stagger (applyCallEffect).
+  function stealPickup(s, summon, fx, H) {
+    const P = H.pickupRules, owner = s.actors[summon.summon?.owner];
+    if (!P?.collect || !owner || owner.defeated) return false;
+    const near = (p) => H.dist(s, summon.x, summon.y, p.x, p.y);
+    const p = (s.arena?.pickups || []).filter((q) => near(q) <= fx.range).sort((a, b) => near(a) - near(b) || (a.id < b.id ? -1 : 1))[0];
+    if (!p) return false;
+    const got = P.collect(s.arena, { id: owner.id, name: owner.name, x: p.x, y: p.y }, owner.inventory || [], owner.inventoryCapacity);
+    if (got.event?.kind !== "pickup") return false;
+    s.arena = got.arena; owner.inventory = got.inventory;
+    H.log(s, { kind: "pickup", actor: owner.id, tiles: [[p.x, p.y]], text: `${summon.name} snatches ${got.event.text.replace(/^.* picks up /, "").replace(/\.$/, "")} for ${owner.name}.`, why: [fx.text] });
+    H.scenarioPickup?.(s, owner, got);
+    return true;
+  }
+  // FW2: the Cat-Owl's glide ends with its first own turn (engine/turns.js, end of turn). An actor that flies for another reason never had gliding set.
+  function endGlide(s, a, log) {
+    if (!a?.summon?.gliding) return false;
+    delete a.summon.gliding; delete a.winged;
+    if (!a.defeated) log(s, { kind: "effect", actor: a.id, text: `${a.name} lands.` });
+    return true;
+  }
 
-  return { Tandem, Trial, applyCallEffect, callsPalace, familiarSet, usedKey, usedBy, canCall, NOT_A_CALLER, ownerState, freshen, revealTrueForm, revealMaxForm, maxRoom, activeForm, activeUltimate, trueFormTechnique, imaginaryFriendHost, deathDoor, deathDoorChance, deathDoorNeed, available, canSummon, placeSummon, placementTiles, makeSummonActor, afterOwnTurn, pickTarget,
+  // R3 (claude-familiar-choice-spec): a summon buff's player-facing name comes from its status id, not from the key it is
+  // stored under (Pax Romana's damage cut is stored as lawsProtection; every moveAdd used to read "New Rules").
+  const STATUS_LABELS = { lawsProtection: "The King's Law", boundByLaw: "Bound by the Law", paxRomana: "Pax Romana", newRules: "New Rules",
+    openHorizon: "Open Horizon", rememberedThreats: "Remembered Threats", thoughtAndMemory: "Thought and Memory", sharedBurden: "Shared Burden",
+    onePossession: "One Possession" };
+  const statusLabel = (id, fallback = null) => STATUS_LABELS[id] || fallback;
+  return { statusLabel, Tandem, Trial, applyCallEffect, stealPickup, endGlide, callsPalace, familiarSet, usedKey, usedBy, canCall, NOT_A_CALLER, ownerState, freshen, revealTrueForm, revealMaxForm, maxRoom, activeForm, activeUltimate, trueFormTechnique, imaginaryFriendHost, deathDoor, deathDoorChance, deathDoorNeed, available, canSummon, placeSummon, placementTiles, makeSummonActor, afterOwnTurn, pickTarget,
     canOrderUltimate, orderUltimate, resolveUltimate, orderLost, data: SD };
 });

@@ -42,7 +42,7 @@
     // Never offered on a setup screen (`hidden`): the sumoBout scenario row sets it and lays the clay keys in rules.sumo.dohyo.
     sumo:         { name: "Sumo match", hidden: true, text: "Ring-out or submit: force the other fighter off the clay, or make them tap out. Stepping off the clay yourself is a loss.",
                     teaches: "Position as the win condition: the edge of the ring matters more than the damage." },
-    melee:        { name: "Melee", text: "Every sub-faction crew fights every other crew. Last crew standing wins; your crew falling is a loss whatever rivals remain.",
+    melee:        { name: "Melee", text: "Every crew fights every other crew. Last crew standing wins; your side falling is a loss whatever rivals remain.",
                     teaches: "Multi-sided conflict: rivals damage each other while you pick the moment." },
   };
 
@@ -211,8 +211,8 @@
       for (const u of snap.units) { if (unsubdued(u) && !neutral(u)) crews[u.side] = (crews[u.side] || 0) + 1; }
       const standing = Object.keys(crews);
       const ownSub = playerSide.filter(subdued), othersSub = snap.units.filter((u) => u.side !== "player" && !neutral(u) && subdued(u));
-      if (!crews.player) return ownSub.length ? subdueEnd("enemy", ownSub, "Your crew is subdued in the melee.") : { winner: "enemy", reason: "Your crew fell in the melee." };
-      if (standing.length === 1) return othersSub.length ? subdueEnd("player", othersSub, "Your crew is the last standing; the rest are subdued.") : { winner: "player", reason: "Your crew is the last standing." };
+      if (!crews.player) return ownSub.length ? subdueEnd("enemy", ownSub, "Your side is subdued in the melee.") : { winner: "enemy", reason: "Your side fell in the melee." };
+      if (standing.length === 1) return othersSub.length ? subdueEnd("player", othersSub, "Your side is the last standing; the rest are subdued.") : { winner: "player", reason: "Your side is the last standing." };
       return null;
     }
     // Death's door (summons): a downed hero whose unbidden summon still stands has not lost yet.

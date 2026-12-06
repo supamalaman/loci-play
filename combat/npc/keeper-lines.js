@@ -218,5 +218,20 @@
     ["neutral", "return", "Back for another revision? I kept your file."],
     ["neutral", "idle", "Do not fidget. The table is not warm yet."],
   ]);
-  return { LINES: { rama, sita, jatayu, tallyman, jambavan, hermes, ravana, lakshmana, gambler, pioneer, talisman, kaikeyi, magistrate, starfarer, freemason, arantxa, smith, madScientist } };
+  // OW1 (claude-owl-observer-spec section 2): Owl keeps the Courthouse. Only the lines the strip fires
+  // there are here: a greeting on entry (first, return) and the one idle line. The Courthouse emits no
+  // say() events, so it gets no refuse/err/leave lines (Kevel AD return 1, LIES).
+  const owl = bank("owl", [
+    ["neutral", "first", "I watch, I write, and I weigh it. These are the laws and the cases still open."],
+    ["neutral", "return", "Back to the cases. Let us see what the evidence says now."],
+    ["neutral", "idle", "Look closely before you judge. The case will keep."],
+  ]);
+  // CK1 (claude-cyanotype-keeper-spec, Text table): the Cyanotype Artist keeps the Museum. Only the lines the strip fires there
+  // (first, return, idle); every other context falls back to return (account/keepers.js FALLBACK).
+  const museum = bank("museum", [
+    ["neutral", "first", "Every piece here was printed by light. Set yours down where it can be seen."],
+    ["neutral", "return", "Back again. The plinths are as you left them."],
+    ["neutral", "idle", "Light fades what it touches. That is why we keep things."],
+  ]);
+  return { LINES: { rama, sita, jatayu, tallyman, jambavan, hermes, ravana, lakshmana, gambler, pioneer, talisman, kaikeyi, magistrate, starfarer, freemason, arantxa, smith, madScientist, owl, museum } };
 });

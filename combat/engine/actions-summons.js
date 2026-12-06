@@ -27,7 +27,7 @@
         if (!summonRules || !a.summon?.order || a.summon.ultimateUsed || a.defeated) return "No pending summon ultimate.";
         H.continueTurnStart(s);
       },
-      pet(s,a,act) { return H.Kaiba.pet(s,a,act,{ log, dist, seededChance, spendTempo, Inspiration: H.Inspiration }); },
+      pet(s,a,act) { const m = (s.wild || []).find((w) => w.id === act.target); if (m && m.kind === "wolf") return H.petDog(s, a, act, H); return H.Kaiba.pet(s,a,act,{ log, dist, seededChance, spendTempo, Inspiration: H.Inspiration }); },   // PD1: a wild Pariah Dog takes the tamer's pet road, not Kaiba's
       // Wake from the dream (Mala, 2026-10-13: there was no way to end a Dream Space early; imbuing the aura was being
       // used as one). Its owner ends it on their own turn, free. The bar keeps what the clock had not yet taken, and
       // the space closes exactly as when the clock runs out: dreams fade, summons and treeants are let go.
@@ -299,13 +299,18 @@
         const [tx, ty] = act.at || [];
         if (!inside(s, tx, ty) || Math.max(Math.abs(a.x - tx), Math.abs(a.y - ty)) > 1 || (tx === a.x && ty === a.y)) return "Call it to a tile beside you.";
         if (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && w.x === tx && w.y === ty)) return "That tile is not open.";
-        const cost = summonRules ? summonProfile(s, a.id) : { apCost: 80, phiCost: 8 };   // the price of any summon
+        const profile = summonRules ? summonProfile(s, a.id) : { apCost: 80, phiCost: 8, active: [], maxActive: 1 };   // the price of any summon (Dream discounts ride summonProfile)
+        // PD2: a named Pariah Dog is a Familiar, not a bead beast: it takes the normal Familiar slot, which
+        // summonProfile counts both ways (a called dog appears in profile.active for later summon checks).
+        if (learned.source === "petBond" && (profile.active || []).length >= (profile.maxActive ?? 1)) return profile.maxActive === 1 ? "Another summon is already on the field: the Familiar slot is held." : `Your ${profile.maxActive} summon slots are already occupied.`;
+        const cost = profile;
         if (a.tempo < cost.apCost) return `Calling needs ${cost.apCost} action points.`;
         if (a.pf < cost.phiCost) return `Calling needs ${cost.phiCost} ΦF.`;
         const spend = spendTempo(s, a, cost.apCost, `Call ${learned.name}`); if (spend) return spend;
         a.pf -= cost.phiCost; s.beastCalled[once] = true;
         const beast = beadBeast(s, a, learned, [tx, ty]);
-        log(s, { kind: "summon", actor: beast.id, target: a.id, tiles: [[tx, ty]], bead: true, text: `${a.name} calls ${beast.name}, learned from swallowed beads: it answers at (${tx},${ty}) with ${beast.lf} LF${beast.tamed ? " and fights for the rest of the battle" : ` for ${RITUAL.beadTurns} turns`}.` });
+        if (learned.source === "petBond") beast.beast.petDog = learned.key;   // marks the body for the Familiar slot; ordinary learned beasts keep their road
+        log(s, { kind: "summon", actor: beast.id, target: a.id, tiles: [[tx, ty]], bead: true, text: learned.source === "petBond" ? `${a.name} calls ${beast.name}, the Pariah Dog who chose to stay: it answers at (${tx},${ty}) with ${beast.lf} LF for ${RITUAL.beadTurns} turns.` : `${a.name} calls ${beast.name}, learned from swallowed beads: it answers at (${tx},${ty}) with ${beast.lf} LF${beast.tamed ? " and fights for the rest of the battle" : ` for ${RITUAL.beadTurns} turns`}.` });
       },
       callDream(s, a, act) {   // D2: a player-side caller spends an unlocked dream (no question; the enemy 50/6/3 price)
         if (a.form?.golden) return "The Integrated Self has no need to summon.";

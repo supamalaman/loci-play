@@ -133,7 +133,8 @@
     }
     if (phase === "open") {
       if (!beat.text) return null;
-      const shown = present(beat);
+      const aimLine = beat.opposingAim ? `Opposing aim: ${beat.opposingAim}.` : "";   // Rival Aims RA4: preview line beside the open beat
+      const shown = present(aimLine ? { ...beat, text: Array.isArray(beat.text) ? [...beat.text, aimLine] : `${beat.text}\n\n${aimLine}` } : beat);
       if (spokenCovers(ctx.spoken, shown.text)) return null;
       return shown;
     }

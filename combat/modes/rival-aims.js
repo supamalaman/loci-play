@@ -149,7 +149,55 @@
       missingLogged: false,
     };
     s.rivalAims.push(entry);
+    injectObserve(s, entry);   // RA4: Observe on the holder can reveal the counter
     return { ok: true, aim: entry };
+  }
+
+  // RA4: open aims the HUD and preview read; Observe injects a tell card naming the counter.
+  function openAims(s) {
+    return (s?.rivalAims || []).filter((a) => a && !a.fired && !a.closed);
+  }
+  function observeCard(aim) {
+    if (!aim) return null;
+    const reveal = (typeof aim.reveal === "string" && aim.reveal.trim()) ? aim.reveal.trim() : "";
+    const counter = (typeof aim.counter === "string" && aim.counter.trim()) ? aim.counter.trim() : "";
+    const cons = aim.consequence?.kind ? String(aim.consequence.kind) : "";
+    let text = reveal || (counter ? `Counter: ${counter}.` : "An opposing aim ticks here.");
+    if (counter && !text.toLowerCase().includes(counter.toLowerCase())) text = `${counter}. ${text}`;
+    if (cons && !text.toLowerCase().includes(cons.toLowerCase())) text = `${text} If it fills: ${cons}.`;
+    return {
+      id: `rivalAim:${aim.holder}:${aim.id}`,
+      kind: "tell",
+      text,
+      difficulty: 1,
+      open: false,
+      unlocks: [],
+      key: "tell",
+      tie: 0,
+      rivalAim: aim.id,
+    };
+  }
+  function injectObserve(s, aim) {
+    if (!s?.insight?.decks || !aim) return;
+    const deck = s.insight.decks[aim.holder];
+    if (!deck || !Array.isArray(deck.cards)) return;
+    const card = observeCard(aim);
+    if (!card || deck.cards.some((c) => c.id === card.id)) return;
+    deck.cards.push(card);
+  }
+  function hudLines(s) {
+    return openAims(s).map((a) => {
+      const holder = s.actors?.[a.holder];
+      return {
+        holder: a.holder,
+        name: holder?.name || a.holder,
+        label: a.label,
+        progress: a.progress,
+        need: a.need,
+        counter: a.counter,
+        text: `${holder?.name || a.holder} · ${a.label} · ${a.progress}/${a.need}`,
+      };
+    });
   }
 
   function battleStart(s, H) {
@@ -413,5 +461,10 @@
     forbidden,
     refuses,
     merciful,
+    openAims,
+    observeCard,
+    injectObserve,
+    hudLines,
+    FORBID_TEXT,
   };
 });

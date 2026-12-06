@@ -687,7 +687,7 @@
       if (!Array.isArray(opts.beastSummons) || !opts.beastSummons.length) return;
       const hero = s.actors[s.modeSetup?.hero || "player"]; if (!hero) return;
       hero.beastSummons = opts.beastSummons.filter((b) => b && b.key && b.kind !== "gaia" && (wildRules?.data?.monsters?.[b.kind] || (b.kind === "dream" && b.mind?.key)))
-        .map((b) => ({ key: b.key, kind: b.kind, name: b.name, maxLF: b.maxLF || wildRules?.data?.monsters?.[b.kind]?.lf || 20, ...(b.mind ? { mind: { ...b.mind, dream: { ...(b.mind.dream || {}), key: b.mind.key } } } : {}) }));
+        .map((b) => ({ key: b.key, kind: b.kind, name: b.name, maxLF: b.maxLF || wildRules?.data?.monsters?.[b.kind]?.lf || 20, ...(b.source ? { source: b.source, breed: b.breed || null } : {}), ...(b.mind ? { mind: { ...b.mind, dream: { ...(b.mind.dream || {}), key: b.mind.key } } } : {}) }));
     }
     function carryLegacy(s, opts) {
       const Lg = opts.legacy; if (!Lg) return;
@@ -865,7 +865,7 @@
     // A released beast stays three of its own turns, then goes back to the wild.
     function beastTick(s, a) {   // called as its turn ends
       if (!a.beast || a.defeated) return;
-      if (a.beast.tamed) { harrowingTick(s, a); return; }   // a tamed beast stays for the battle (engine/tamer.js) — unless it stares through the bond
+      if (a.petBond) return; if (a.beast.tamed) { harrowingTick(s, a); return; }   // a tamed beast stays for the battle (engine/tamer.js) — unless it stares through the bond; PD1: a Pariah Dog won by three pets (petDogComplete) stays too, and is no tame, so no Harrowing (one line: SA4d rows cite conditions.js lines)
       a.beast.turnsLeft -= 1; if (a.beast.turnsLeft > 0) return;
       a.defeated = true; a.escaped = true; a.leaveReason = "returned to the wild"; a.tempo = 0; spiritGone(s, a);
       log(s, { kind: "ritual", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} slips its bond and goes back to the wild.` }); checkOutcome(s);
@@ -1041,14 +1041,41 @@
       for (const t of tgt.traits || []) p -= insightRules?.data?.traits?.[typeof t === "string" ? t : t?.id]?.fearResist || 0;   // Courageous
       const maimed = (s.rules.injury?.routMaimWeight ?? 1) ? H.Injury?.maimedCount(tgt) || 0 : 0;
       if (maimed) p += 0.05 * maimed;   // the maimed break first: +5% rout chance per maimed zone
+      // Confidence in victory (CF1, R-20261205-23): after today's p, before the clamp. Trial numbers.
+      const live = (u) => u && !u.defeated && !u.routed && u.lf > 0 && !u.notArrived;
+      const seen = (u) => live(u) && u.side !== tgt.side && !H.Instinct?.hidden?.(tgt, u);   // visible foes only: one lying low is not counted
+      const foe = (src && live(src) && src.side !== tgt.side) ? src
+        : Object.values(s.actors).filter(seen)
+            .sort((a, b) => dist(s, tgt.x, tgt.y, a.x, a.y) - dist(s, tgt.x, tgt.y, b.x, b.y))[0] || null;
+      const f = foe ? Math.max(0, Math.min(1, (foe.lf ?? 0) / (foe.maxLF || 1))) : 1;
+      const timid = hasTrait(tgt, "fearful") || hasTrait(tgt, "skittish");
+      const leanIn = hasTrait(tgt, "proud") || hasTrait(tgt, "vengeful") || hasTrait(tgt, "rivalrous");
+      const blend = (mul, q) => 1 - q * (1 - mul);   // quarter strength keeps most fear: mul pulled toward 1
+      let foeMul = 0.25 + 0.75 * f;
+      if (leanIn) foeMul *= foeMul;
+      if (timid) foeMul = blend(foeMul, 0.25);
+      p *= foeMul;
+      const sideLf = (side) => Object.values(s.actors).filter((u) => live(u) && u.side === side && (side === tgt.side || seen(u))).reduce((n, u) => n + Math.max(0, u.lf || 0), 0);
+      const mine = sideLf(tgt.side), theirs = foe ? sideLf(foe.side) : 0, both = mine + theirs;
+      const r = foe && both > 0 ? mine / both : 0.5;   // no visible foe: nothing to weigh, the side reads even
+      let sideMul = Math.max(0.5, Math.min(1.5, 1.5 - r));
+      if (timid) sideMul = blend(sideMul, 0.25);
+      p *= sideMul;
+      const finisher = !timid && foe && (tgt.bestHit || 0) >= (foe.lf ?? 0);
+      const heldP = Math.max(0, Math.min(0.95, p));   // the fear the finisher overrode, for the hold line (shown from 1%)
+      if (finisher) p = 0;
       p = Math.max(0, Math.min(0.95, p));
       s.fearN = (s.fearN || 0) + 1;
       const roll = seededChance(`${s.seed}:fear:${tgt.id}:${s.fearN}`), fled = roll < p;
-      (s.fleeLog ||= []).push({ actor: tgt.id, round: s.round, ego: +(tgt.ego ?? 0.5).toFixed(2), near, alive: allies.length, p: +p.toFixed(3), fled });
+      const sideWord = r > 0.55 ? "ahead" : r < 0.45 ? "behind" : "even";
+      (s.fleeLog ||= []).push({ actor: tgt.id, round: s.round, ego: +(tgt.ego ?? 0.5).toFixed(2), near, alive: allies.length, f: +f.toFixed(3), r: +r.toFixed(3), finisher: !!finisher, p: +p.toFixed(3), fled });
+      const confBits = [`foe at ${Math.round(f * 100)}% life`, `side ${sideWord}`];
+      if (finisher && heldP >= 0.005) log(s, { kind: "fearHold", actor: tgt.id, target: foe.id, tiles: [[tgt.x, tgt.y]], text: `${tgt.name} holds: one blow from winning.`,
+        why: [`Fear check: 0%, from ${Math.round(heldP * 100)}% (ego ${(tgt.ego ?? 0.5).toFixed(2)}, ${tgt.lf}/${tgt.maxLF} LF, ${confBits.join(", ")}, one blow from winning: holds).`, `Its best single blow this battle (${tgt.bestHit}) is at least ${foe.name}'s ${foe.lf} LF, so it stays and fights.`] });
       if (!fled) return false;
       tgt.routed = { round: s.round, by: src?.id || null }; tgt.status.guard = null;
       log(s, { kind: "rout", actor: tgt.id, target: src?.id || null, tiles: [[tgt.x, tgt.y]], text: `${tgt.name} breaks and runs.`,
-        why: [`Fear check: ${Math.round(p * 100)}% (ego ${(tgt.ego ?? 0.5).toFixed(2)}, ${tgt.lf}/${tgt.maxLF} LF, ${near} all${near === 1 ? "y" : "ies"} close${allies.length ? "" : ", last one standing"}${maimed ? `, ${maimed} maimed zone${maimed === 1 ? "" : "s"}` : ""}).`, "A routed unit runs for the edge of the map and leaves the fight when it gets there."] });
+        why: [`Fear check: ${Math.round(p * 100)}% (ego ${(tgt.ego ?? 0.5).toFixed(2)}, ${tgt.lf}/${tgt.maxLF} LF, ${confBits.join(", ")}${near ? `, ${near} all${near === 1 ? "y" : "ies"} close` : ""}${allies.length ? "" : ", last one standing"}${maimed ? `, ${maimed} maimed zone${maimed === 1 ? "" : "s"}` : ""}).`, "A routed unit runs for the edge of the map and leaves the fight when it gets there."] });
       return true;
     }
     // The Emissary's terrifying visage: every foe on the tiles faces fear at advantage
@@ -1276,8 +1303,8 @@
     }
     const isMonster = (a) => !!(EM && a?.monster && a.dream && EM.data.monsters[a.monster]);
     function monsterCtx(s) {
-      const weather = Climate && s.weatherState ? Climate.data.weather[s.weatherState.id] : null;
-      const micro = Climate && s.weatherState ? Climate.microclimate(moduleArena(s.arena), s.weatherState, { wetTiles: Object.keys(s.wildWet || {}).map(k => k.split(",").map(Number)) }) : null;
+      const sky = Climate && s.weatherState ? (s.dreamSpace?.weather ? Climate.effective(s.weatherState, s.dreamSpace) : Climate.sky(s)) : null, row = sky && Climate.data.weather[sky.id], weather = row && sky.night ? { ...row, sun: false } : row || null;   // LN0: through the night rule (Climate.sky): a night sky has no sun for monsters; a Dream Space's own sky stays
+      const micro = sky ? Climate.microclimate(moduleArena(s.arena), sky, { wetTiles: Object.keys(s.wildWet || {}).map(k => k.split(",").map(Number)) }) : null;
       const fires = [];
       s.arena.map.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === "f") fires.push([x, y]); });
       for (const m of s.wild || []) if (m.tiles && !Array.isArray(m.tiles) && /fire/i.test(m.kind || "")) for (const k of Object.keys(m.tiles)) fires.push(k.split(",").map(Number));
@@ -1489,7 +1516,7 @@
     // What the door would offer this unit if it fell holding `ap` points: 0 when it cannot open at all.
     function deathDoorOdds(s, id, ap) {
       const a = s.actors[id]; if (!a || !summonRules?.deathDoorChance || a.side !== "player" || a.id !== (s.modeSetup?.hero || "player") || s.deathDoorUsed) return 0;
-      if (Object.values(s.actors).some(x => x.summon && !x.defeated && x.summon.owner === a.id)) return 0;
+      if (Object.values(s.actors).some(x => (x.summon && !x.defeated && x.summon.owner === a.id) || (x.beast?.petDog && !x.defeated && x.lf > 0 && x.beast.owner === a.id))) return 0;   // PD2: a called named dog holds the Familiar slot here too
       if (!(s.unlockedSummons || []).some(sid => !(s.summonUsed || []).includes(sid))) return 0;
       return summonRules.deathDoorChance(ap, hasTrait(a, summonRules.data?.rules?.deathDoor?.gambler?.trait));
     }
@@ -1497,7 +1524,7 @@
     function tryDeathDoor(s, owner) {
       if (!summonRules?.deathDoor || owner.summon || owner.dream || owner.side !== "player") return;
       if (owner.id !== (s.modeSetup?.hero || "player")) return;
-      const active = Object.values(s.actors).filter(x => x.summon && !x.defeated && x.summon.owner === owner.id).map(x => x.id);
+      const active = Object.values(s.actors).filter(x => (x.summon && !x.defeated && x.summon.owner === owner.id) || (x.beast?.petDog && !x.defeated && x.lf > 0 && x.beast.owner === owner.id)).map(x => x.id);   // PD2: the dog counts against the door's slot cap
       const apLeft = Math.max(0, (owner.tempo || 0) + (owner.bankedTempo || 0) - (owner.tempoDebt || 0));
       const gambler = hasTrait(owner, summonRules.data?.rules?.deathDoor?.gambler?.trait);
       const door = summonRules.deathDoor({ seed: s.seed, round: s.round, ownerId: owner.id, apLeft, unlocked: s.unlockedSummons || [], used: s.summonUsed || [], active, spent: !!s.deathDoorUsed, gambler });

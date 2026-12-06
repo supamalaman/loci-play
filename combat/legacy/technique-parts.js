@@ -3336,7 +3336,13 @@
     // Warp Metric WM4 (R-20261203-34): the three warp techniques, catalogued for Greedigut's boss kit (class-runtime warpRelocate, warpCarry, warpRun).
     slipBubble: {riders:["class:warpRelocate"]},
     carryTheBubble: {riders:["class:warpCarry"]},
-    alcubierreRun: {riders:["class:warpRun","announced"]}
+    alcubierreRun: {riders:["class:warpRun","announced"]},
+    // Greek Hero GH1 (cursor-stoicism-greek-hero-spec): the five wired abilities; the staged hegemonikon gets its row with GH2
+    amorFati: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
+    innerCitadel: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
+    makeDo: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
+    premeditation: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
+    wasteNothing: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}}
   });
   TECHNIQUE_IDS = Object.keys(PARTS).sort();
   const clone = x => x == null ? null : JSON.parse(JSON.stringify(x));

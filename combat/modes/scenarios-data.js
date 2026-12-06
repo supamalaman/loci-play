@@ -141,7 +141,7 @@
     wolfSeason: { id: "wolfSeason", name: "Wolf Season", minTier: 2, weight: 1,   // SC06
       arenas: ["banyanGrove", "banyanEdgeGlade"],
       foes: { crews: ["wilds"], exclude: LAW, count: [1, 2] },
-      wild: [{ kind: "wolf", count: 2 }],   // two feral dogs at the edge, hostile to every side, never holding the battle open
+      wild: [{ kind: "wolf", count: 2 }],   // two pariah dogs at the edge, hostile to every side, never holding the battle open
       objective: { kind: "survive", deadline: 10, onDeadline: "win" },
       hazard: { wild: [{ kind: "brushfire" }] },   // tier 3: a fire at the grove's dry edge (only where the arena has fuel)
       text: {
@@ -245,6 +245,18 @@
         mid: { when: { round: 3 }, text: "If she answers you, she tends the hurt first. A wounded friend near her heals more than once." },
         result: { player: "The canal runs on, and the far bank is yours.", enemy: "The water closes over the place where she grew.",
           none: "Nobody gives way. The plant by the canal keeps its secret." } } },
+
+    // Greek Hero GH1 teaching scenario (cursor-stoicism-greek-hero-spec): meet the class as a foe. GH1 text teaches what is true now (the stances
+    // announce and pay, plain damage lands, Waste Nothing shuts his purse); GH2 adds the second-channel and wait-out-the-citadel lessons.
+    greekSchool: { id: "greekSchool", name: "The Patient Guard", minTier: 2, weight: 1,
+      arenas: ["canalGarden"], quiet: true,
+      foes: { fixed: ["greek_hero"], at: [[13, 5]], holdTurns: 1 },
+      objective: { kind: "classic" },
+      text: {
+        open: "A man in a laurel stands his post by the canal and tells you, calmly, what he is ready to bear. Words are not armour: watch what he spends.",
+        mid: { when: { round: 3 }, text: "When he sells his round for ΦF, his purse stays shut until his next turn. That is the round to press." },
+        result: { player: "He yields the bank without complaint, as if he had expected it.", enemy: "He keeps his post, and says nothing about it.",
+          none: "Neither of you moves him. The canal keeps its quiet." } } },
 
     // ── Slice 4: break and salvage (SCENARIOS.md section 9 row 4; modes/objectives.js) ──
     breakTheSluice: { id: "breakTheSluice", name: "Break the Sluice", minTier: 2, weight: 1,   // SC16
@@ -818,6 +830,24 @@
         mid: { when: { round: 2 }, text: "Her ring moves with her body. Watch the tiles around her: step clear before you shoot a line, or answer with a signal or a wall." },
         result: { player: "The Magistrate falls, and the ring with her.", enemy: "The Magistrate held the court and wore you down. Next time step out of her ring or switch delivery.",
           none: "The rounds run out with the Commandment still standing." } } },
+
+    // Two Clocks (Rival Aims RA4, claude-rival-aims-spec; teaching scenario): a hold aim races the player's survive clock.
+    // Step next to the holder to stop their mark while lasting out your own. Quiet duel; exact deadline so the lesson stays short.
+    twoClocks: { id: "twoClocks", name: "Two Clocks", minTier: 1, weight: 1,
+      arenas: ["canalGarden"],
+      foes: { fixed: ["student"], at: [[6, 3]], rivalAim: { student: {
+        id: "holdTheMark", label: "Hold the Mark", kind: "hold", need: 4, tile: [6, 3],
+        consequence: { kind: "defeat" },
+        counter: "Stand beside the holder to stop the clock",
+        reveal: "Stand beside the holder to stop the clock. If the mark fills first, their side wins.",
+      } } },
+      quiet: true,
+      objective: { kind: "survive", deadline: 8, onDeadline: "win", exact: true },
+      text: {
+        open: "Two clocks race. Yours is to last; theirs is to hold the mark. Step next to the holder to stop their clock, and still be standing when yours runs out.",
+        mid: { when: { round: 3 }, text: "Their clock only advances when nobody stands beside them on the mark. Close the gap." },
+        result: { player: "You held out, and their clock stayed short.", enemy: "Their mark filled. The field is theirs.",
+          none: "Neither clock finished cleanly." } } },
   };
 
   return { SCENARIOS, LAW };

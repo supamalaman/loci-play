@@ -210,19 +210,43 @@
       defeat: ["Back to the palace. The notes stay.", "Gone. What I saw is still true."],
       rethink: ["Wrong branch. Try the other."] } },
 
-    // Familiar art wave FW1 (cursor-familiar-art-wave-spec): stub voices, one or two lines per event; FW2 writes the full voice.
+    // Familiar art wave (cursor-familiar-art-wave-spec): FW1 stubs, full voices in FW2 (two lines on most events, Raven's depth). Flavour only: no digits.
     cat_owl: { summary: "Quiet and watchful: half purr, half hoot, and it always saw it first.", lines: {
-      summoned: ["Hoo. I see you.", "Out of the dark, as promised."], dismissed: ["Back to my perch."], attack: ["Pounce."], hit: ["Caught."],
-      hurt: ["Hss!"], ally_hurt: ["Behind you. I saw it."], low_lf: ["My feathers are thin now."], ordered: ["Watching for it."],
-      ultimate: ["Silent wings."], defeat: ["The dark keeps me."], rethink: ["Not there. Look again."] } },
+      summoned: ["Hoo. I see you.", "Out of the dark, as promised."],
+      dismissed: ["Back to my perch.", "I will be watching from somewhere."],
+      attack: ["Pounce.", "Talons first."],
+      hit: ["Caught.", "Nothing hides from me."],
+      hurt: ["Hss!", "Ruffled. Not beaten."],
+      ally_hurt: ["Behind you. I saw it.", "Mind your back. I am minding it too."],
+      low_lf: ["My feathers are thin now.", "One more glide in these wings."],
+      ordered: ["Watching for it.", "Hoo. Consider it found."],
+      ultimate: ["Silent wings.", "You never hear the one that gets you."],
+      defeat: ["The dark keeps me.", "Close your eyes. I am still looking."],
+      rethink: ["Not there. Look again.", "Wrong shadow. Try the next."] } },
     magical_slug: { summary: "Slow, gentle and glimmering: it takes its time and means well.", lines: {
-      summoned: ["Here... at last.", "Mind the shine."], dismissed: ["Off I slide."], attack: ["Squish."], hit: ["Stuck."],
-      hurt: ["Ooh. That stung."], ally_hurt: ["Slow down. Breathe."], low_lf: ["Drying out..."], ordered: ["In good time."],
-      ultimate: ["There, there."], defeat: ["Just a trail now."], rethink: ["Slower. Then again."] } },
+      summoned: ["Here... at last.", "Mind the shine."],
+      dismissed: ["Off I slide.", "I will leave the trail for you."],
+      attack: ["Squish.", "Gently, now."],
+      hit: ["Stuck.", "That will cling a while."],
+      hurt: ["Ooh. That stung.", "Rude. But I forgive you."],
+      ally_hurt: ["Slow down. Breathe.", "Easy. I am coming, slowly."],
+      low_lf: ["Drying out...", "A little rain would help."],
+      ordered: ["In good time.", "Yes. Eventually. Soon."],
+      ultimate: ["There, there.", "Everything soft, everything mended."],
+      defeat: ["Just a trail now.", "Follow the shine home."],
+      rethink: ["Slower. Then again.", "Hm. The long way round."] } },
     monkey_companion: { summary: "Cheeky and quick: chatters, grabs, and is gone before you blink.", lines: {
-      summoned: ["Ook! Here!", "Did you call? I came anyway."], dismissed: ["Bye-bye!"], attack: ["Grab!"], hit: ["Got it!"],
-      hurt: ["Eek!"], ally_hurt: ["Hey! Leave them!"], low_lf: ["Tired paws..."], ordered: ["Okay, okay!"],
-      ultimate: ["Everybody jump!"], defeat: ["Ook... later."], rethink: ["Wrong tree."] } },
+      summoned: ["Ook! Here!", "Did you call? I came anyway."],
+      dismissed: ["Bye-bye!", "Keep the change! Ook!"],
+      attack: ["Grab!", "Mine now!"],
+      hit: ["Got it!", "Too slow, too slow!"],
+      hurt: ["Eek!", "Hey! That was mine!"],
+      ally_hurt: ["Hey! Leave them!", "Nobody bonks my friend!"],
+      low_lf: ["Tired paws...", "Need a banana break."],
+      ordered: ["Okay, okay!", "On it! Probably!"],
+      ultimate: ["Everybody jump!", "More monkeys! Always more monkeys!"],
+      defeat: ["Ook... later.", "I will steal it back next time."],
+      rethink: ["Wrong tree.", "Other branch! Other branch!"] } },
 
     // Roman Emperor S1 (muse-roman-emperor-spec S1): measured, Stoic; calls the player citizen. Flavour only: no digits.
     roman_emperor: { summary: "Measured and Stoic; calls the player citizen, and answers every order as a duty.", lines: {

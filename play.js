@@ -20,6 +20,7 @@
     ["medusa", "Gorgon", "A gaze that holds you still.", "night"],
     ["warden", "Defender", "Walls that bend and hold.", "day"],
     ["cyph", "Lyricist", "Bars that land, and a careful hand at the counter.", "night"],   // the 13th seat; nobody leaves (Mala, 2026-11-22, R-20261122-64)
+    ["greek_hero", "Greek Hero", "Converts what he cannot control.", "day"],   // the 14th seat (cursor-stoicism-greek-hero-spec GH1); nobody leaves
   ];
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
