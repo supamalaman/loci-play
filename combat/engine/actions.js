@@ -282,6 +282,7 @@
         if (s.actors[action.actor]) { const pa = s.actors[action.actor]; delete pa.aiPlan; if (action.plan) pa.aiPlan = { act: action.plan, round: s.round, turnOf: pa.ownerTurns, side: pa.side }; }   // AI Sight I1: a plan is single-use: any successful act consumes the unit's stored plan first, then a walk that carries its paired act stores the new one (replay never runs aiDecide, so only apply-time lifecycle keeps live and replay identical)
         if (!s.preview && a.status?.kneeling && ["move", "strike", "ability"].includes(action.type)) { delete a.status.kneeling; log(s, { kind: "dispatch", actor: a.id, text: `${a.name} rises: the kneeling is over.` }); }
         H.States?.afterAction(s, a, action);   // States: an ability's grants, and the abilities that break a state
+        H.corollaWatch?.(s);   // C2t: the battle log names a Corolla when it forms and when it breaks (once each)
         H.Prophecy?.after(s, s.actors[action.actor] || a, action, proPre);   // Prophecy S1: the first reading this action made true manifests (listed order, D6); fallen units lapse
         // Concept-aligned actions (Mala, 2026-10-15: "anything that aligns with your concepts should progress you towards
         // your ULT"; techniques were the proxy). rules.conceptActions names the concept an action embodies; a unit that

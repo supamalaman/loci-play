@@ -127,7 +127,7 @@
     if (ally && player) {
       const [px, py] = player.at;
       const beside = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([dx, dy]) => [px + dx, py + dy]).find(([x, y]) => walkable(arena, ctx, x, y) && !taken.has(K(x, y))) || [px, Math.max(0, py - 1)];
-      ally.at = ps[1] || beside; taken.add(K(...ally.at));
+      ally.at = ally.pinnedAt ? ally.pinnedAt.slice() : (ps[1] || beside); taken.add(K(...ally.at));   // C3t: a companion the record pins (companion.at) stands on that tile
     }
     for (const p of out) if (p.eventActor) { p.at = edgeSpot(arena, ctx, taken); taken.add(K(...p.at)); }
     return out;
@@ -387,7 +387,7 @@
     const others = warfare ? base.participants : (base.participants || []).filter((p) => !/^random-foe-/.test(p.id));
     let out = warfare ? { ...base } : { ...base, participants: [others[0], ...foes, ...others.slice(1)] };   // the player first, the foes, then the ally and event arrivals (the engine's order)
     if (S.quiet && !warfare) out = { ...out, participants: (out.participants || []).filter((p) => !p.eventActor && p.id !== "random-ally-1"), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => e.type === "weather"), scenario: { ...(out.scenario || {}), ally: null } };   // teaching: a quiet duel — no ally, no event arrivals; weather stands
-    if (S.companion && !warfare) out = { ...out, participants: [...out.participants, { id: "random-ally-1", character: S.companion.character, side: "player", startingLF: S.companion.lf }] };   // Tandem T5a: the frail companion of the Instar's Trial, beside the player (place puts the ally there); it starts at `lf`, below its usual maximum (a class passive that lowers the maximum cannot drive it under 0)
+    if (S.companion && !warfare) out = { ...out, participants: [...out.participants, { id: "random-ally-1", character: S.companion.character, side: "player", startingLF: S.companion.lf, ...(S.companion.at ? { pinnedAt: S.companion.at.slice() } : {}) }] };   // C3t (Across the Field): `at` puts the companion on a named tile, not beside the player   // Tandem T5a: the frail companion of the Instar's Trial, beside the player (place puts the ally there); it starts at `lf`, below its usual maximum (a class passive that lowers the maximum cannot drive it under 0)
     if (groups) {   // a melee: events that bring in other opponents are dropped with their arrivals (the Powers That Be rule, themed-battles.js KEEP_EVENTS)
       const keep = (e) => e.type === "weather" || e.type === "ally", gone = new Set((out.randomEventSchedule || []).filter((e) => !keep(e)).flatMap((e) => e.actorIds || []));
       out = { ...out, participants: out.participants.filter((p) => !gone.has(p.id)), randomEventSchedule: (out.randomEventSchedule || []).filter(keep) };
@@ -454,6 +454,7 @@
       const P = out.loadouts?.player || {};
       out = { ...out, loadouts: { ...(out.loadouts || {}), player: { ...P, secondary: S.lendConcept } } };
     }
+    if (Number.isInteger(S.summonSlots) && S.summonSlots > 0) out = { ...out, summonSlots: S.summonSlots };   // C2t (Three Petals, R-20261206-14): the player's summon slots for this battle only; nothing is written to the account
     if (typeof S.lendPrimary === "string" && S.lendPrimary) {   // Chef W2 teaching: the primary lent too, so a pair-only technique (Welcome: Mise en Place + Hospitality) is in reach; nothing is written to the account
       const P = out.loadouts?.player || {};
       out = { ...out, loadouts: { ...(out.loadouts || {}), player: { ...P, primary: S.lendPrimary } } };
@@ -505,6 +506,7 @@
       if (gone.size) out = { ...out, participants: out.participants.filter((p) => !gone.has(p.id)), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => !(e.actorIds || []).some((id) => gone.has(id))) };
     }
     if (S.id === "backDoor" && (out.arenaData?.interior || out.arenaData?.setPiece) && ctx.G) out = reArena(out, "gardenCourt", seed, ctx);   // SC19: never the ship's interior (spec section 4)
+    if (S.site) out = { ...out, site: S.site, participants: out.participants.map(p => /^random-foe-1$/.test(p.id) ? { ...p, goal: "dig" } : p) };
     if (Array.isArray(S.gift) && S.gift.length) out = { ...out, scenarioGift: S.gift.slice() };   // SC20: ui.js adds it to the packed pouch after packing (the pouch overwrites startingInventory); the cooldown keeps it to one in five battles (D5)
     // Spec 3.3: tier 1 gets two more rounds, tier 3 one fewer (floor 5); never past the 14-round ceiling objectives.js enforces.
     if (objective.deadline != null && !objective.exact) objective.deadline = Math.min(14, tier <= 1 ? objective.deadline + 2 : tier >= 3 ? Math.max(5, objective.deadline - 1) : objective.deadline);

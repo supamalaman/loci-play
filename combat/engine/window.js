@@ -294,6 +294,7 @@
     function gradingModule() { return H.structures || (typeof module === "object" && module.exports ? require("../terrain/structures.js") : globalThis.ConceptCombatStructures); }
     function beginGradeSettle(s, a) {
       const changed = s.gradingChanged; s.gradingChanged = [];
+      for (const loss of H.Sites?.disturb(s, changed) || []) log(s, { kind: "siteDisturbed", side: loss.side, tiles: [loss.at], text: "Context lost through disturbance." });
       const plan = gradingModule().settleGrades(s.arena, changed);
       if (!plan.slumps.length) { s.gradeClosingTempo = null; endTurn(s); return; }
       const raised = plan.slumps.map(e => e.to), banks = plan.slumps.map(e => e.from);

@@ -1,7 +1,8 @@
 "use strict";
 // Animated Body (codex-animated-body-trait-spec rev 2, slice AB1a; Mala 2026-11-22, R-20261122-44): a cartoon carrier
-// takes ×0.25 from every ordinary hit and cannot die to ordinary harm: a lethal blow flattens it (it sits out its next
-// turn and is back at 1 LF). Only orgonite or a dream grounds a blow (full damage, and it can kill):
+// takes ×0.25 from every ordinary hit, and the first lethal ordinary blow of a battle only flattens it (it sits out its next
+// turn and is back at 1 LF); the next lethal blow finishes it (flatten once a battle, R-20261205-07). Orgonite or a dream
+// grounds a blow (full damage, and it can kill the first time):
 //   - the attacker wears an orgonite charm or is a Posterity suit (drilled by crew, R-20261122-04; the Orgonite Drilled
 //     trait is not in the game yet: when claude-orgonite-reactions-spec lands its drilled(a), this test reads it);
 //   - the cartoon stands inside a live orgonite tower field;
@@ -27,7 +28,7 @@
   const RULES = { takenMul: 0.25, aiSnapBackValue: 14 };   // 14 outbids a Strike on an adjacent foe (tests/animated-body.test.mjs); at the old 3 the AI strikes
   const COPY = {
     squash: (name) => `${name} squashes flat and stretches back: Animated Body ×${RULES.takenMul} (only orgonite or a dream lands in full).`,
-    flatten: (name) => `${name} is flattened like a pancake, not finished: 1 LF, and it sits out its next turn.`,
+    flatten: (name) => `${name} is flattened like a pancake, not finished: 1 LF, and it sits out its next turn (once a battle: the next lethal blow finishes it).`,
     grounded: (name, why) => `${why}: the blow lands on ${name} in full.`,
     snap: (name) => `${name} snaps back into shape: one injury grade straightens (Snap Back, once a battle).`,
   };
@@ -61,11 +62,16 @@
     return { mul: RULES.takenMul, note: COPY.squash(tgt.name) };
   }
   function spare(s, src, tgt, dmg, deps = {}) {
-    if (!(dmg > 0) || dmg < tgt.lf || !carries(tgt, deps.hasTrait) || groundedBy(s, src, tgt, deps)) return { dmg, flattened: false, note: null };
+    // Flatten once a battle (R-20261205-07, gemini-animated-body-flatten-once-spec AB1): once flattened, the next lethal blow lands in full.
+    if (!(dmg > 0) || dmg < tgt.lf || !carries(tgt, deps.hasTrait)) return { dmg, flattened: false, note: null };
+    if (tgt.flattenedOnce || groundedBy(s, src, tgt, deps)) {   // the blow lands in full and finishes it: clear the turn-skip flags (spec lifecycle: cleared on defeat), so a revived cartoon does not sit a turn out
+      if (!s.preview) { tgt.flattened = false; tgt.popped = false; }
+      return { dmg, flattened: false, note: null };
+    }
     // Popped back (termination audit question 5): between sitting out and its next real turn a cartoon cannot be flattened
     // again, so one hit a round cannot lock it out of every turn. It still keeps 1 LF; turns.js clears `popped` when it acts.
     const already = !!tgt.flattened || !!tgt.popped;
-    if (!s.preview && !already) tgt.flattened = true;
+    if (!s.preview && !already) { tgt.flattened = true; tgt.flattenedOnce = true; }   // flattenedOnce: battle-long, apart from the turn-skip flags; a preview stamps neither
     return { dmg: Math.max(0, tgt.lf - 1), flattened: !already, note: already ? null : COPY.flatten(tgt.name) };
   }
   function bleedFloor(s, a, deps = {}) {

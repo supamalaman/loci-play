@@ -72,6 +72,21 @@
       return { ok: true, revealed: learned };
     }
     const family = {
+      documentContext(s, a, act) {
+        const at = act.at;
+        if (!Array.isArray(at) || at.length !== 2) return "Choose a site tile to document.";
+        const layer = s.site?.stacks?.[at.join(",")]?.[0];
+        if (!layer) return "No accessible archaeological layer remains.";
+        if (dist(s, a.x, a.y, ...at) > 1 || !hasSight(s, a.x, a.y, ...at)) return "Move within sight and reach of the site.";
+        if (layer.documentedBy[a.side]) return "You have recorded this layer.";
+        if (layer.lostFor[a.side]) return "The context of this layer has been lost.";
+        const spent = spendTempo(s, a, 20, "Document Context"); if (spent) return spent;
+        if (!s.preview) {
+          layer.documentedBy[a.side] = true;
+          H.Observation.recordFact(s, a, { id: `site:${s.site.id}:${at.join(",")}:${layer.id}`, kind: "site", subject: s.site.id, at: [...at], text: layer.evidence }, "documentContext");
+          log(s, { kind: "documentContext", actor: a.id, tiles: [at], text: "Context documented.", why: a.side === "player" ? [layer.evidence] : [] });
+        }
+      },
       forecast(s, a, act) {   // Rigs RG1: spend 10 AP and one compute to read a visible foe's next move from the current board
         const R = s.rules.forecast, t = s.actors[act.target], lim = forecastLimit(a);
         if (!R) return "Forecast is not in these rules.";
@@ -207,15 +222,17 @@
         if (!Climate || !insightRules || !s.weatherState) return "There is no active weather to survey here.";
         // Investigate the place (I3): all the AP the caller allowed, deepest first (deepLook)
         const invest = Math.max(10, Math.min(50, Math.floor((act.invest || 20) / 10) * 10));
-        if (!deep && a.tempo < s.rules.actionCosts.utility) return `Observe needs ${s.rules.actionCosts.utility} action points.`;
-        if (!deep && a.tempo < invest) return `Observing the place needs ${invest} action points.`;
+        const wwRank = a.id === "player" ? Math.min(2, a.perkMods?.ranks?.weatherwise || 0) : 0, wwFree = !deep && wwRank > (a.weatherwiseUsed || 0);   // A07 Weatherwise (interaction perks S1b): rank free place surveys a battle; unspent ones end with it
+        if (!deep && !wwFree && a.tempo < s.rules.actionCosts.utility) return `Observe needs ${s.rules.actionCosts.utility} action points.`;
+        if (!deep && !wwFree && a.tempo < invest) return `Observing the place needs ${invest} action points.`;
         const deck = s.insight.decks[(a.id==="player"?s.placeObservation:s.placeObservations?.[a.id])?.key] || Climate.placeDeck(moduleArena(s.arena), s.weatherState, { seed: s.seed });
         const bySubject = H.Observation.knowledge(s,a,true);
         const know = bySubject[deck.subject.key] || insightRules.spawnKnowledge(deck);
         const result = deep ? Climate.investigatePlace({ deck, know, cognitive: H.Observation.cognitive(s,a), ap: deep.ap, dreamField: s.dreamSpace })
           : Climate.observePlace({ deck, know, cognitive: H.Observation.cognitive(s,a), invest, dreamField: s.dreamSpace, seed: s.seed + s.round, shared: s.scoutShare?.[a.id]?.[deck.subject.key] || 0 });   // K3: a place word shared by a Messenger (or a Scout's Report) makes this read easier
         if (result.error) return result.lines.join(" ");
-        const spend = spendTempo(s, a, deep ? a.tempo : invest, deep ? "Investigate the place" : "Observe the place"); if (spend) return spend;
+        if (wwFree) { a.weatherwiseUsed = (a.weatherwiseUsed || 0) + 1; log(s, { kind: "observePlace", actor: a.id, text: `Weatherwise: this place survey costs no action points (${a.weatherwiseUsed} of ${wwRank} this battle).` }); }
+        else { const spend = spendTempo(s, a, deep ? a.tempo : invest, deep ? "Investigate the place" : "Observe the place"); if (spend) return spend; }
         if (deep) deep.spent = true;
         ClassRuntime?.law?.foundEvidence?.(s, H, a, { name: "the place" }, result.revealed);   // I4d: finding place evidence upgrades its breach — before recordCards, so findings keep the found text
         H.Observation.recordCards(s,a,deck.subject.key,result.revealed,"observePlace");
@@ -546,11 +563,20 @@
       o.kind === "object" && o.hp > 0 && Tsukumogami.profile(o.type) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange), Infinity)
       .filter((o, i, rows) => !o.wreckId || rows.findIndex((p) => p.wreckId === o.wreckId) === i).slice(0, 6);
     const cards = {
+      documentContext: { type: "documentContext", drawer: "observe", options(s, a, extra = {}) {
+        return (s.site?.tiles || []).map((at) => {
+          const layer = s.site.stacks[at.join(",")]?.[0];
+          if (!layer) return null;
+          return judge(s, { type: "documentContext", actor: a.id, at }, extra,
+            `Document ${layer.name} · (${at.join(", ")}) · 20 AP`, 20, "Record the exposed context before disturbing it.");
+        }).filter(Boolean);
+      } },
       observePlace: { type: "observePlace", drawer: "observe", options(s, a, extra = {}) {
         if (!Climate || !s.weatherState) return [];
         const invest = extra.invest ?? 20;
         const spend = Math.max(10, Math.min(50, Math.floor(invest / 10) * 10));
-        return [judge(s, { type: "observePlace", actor: a.id, invest }, extra, `Observe the place · ${spend} AP`, spend,
+        const free = a.id === "player" && Math.min(2, a.perkMods?.ranks?.weatherwise || 0) > (a.weatherwiseUsed || 0);   // A07 Weatherwise: a free survey is labelled free and needs no AP
+        return [judge(s, { type: "observePlace", actor: a.id, invest }, extra, free ? "Observe the place · free (Weatherwise)" : `Observe the place · ${spend} AP`, free ? 0 : spend,
           "Read the weather, forecast and microclimate here. Place familiarity makes a Dream Space easier to open and hold.")];
       } },
       observePlant: { type: "observePlant", drawer: "observe", options(s, a, extra = {}) {

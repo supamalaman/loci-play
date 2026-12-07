@@ -28,7 +28,7 @@
     super_heroine: ["tension", "elasticity"], super_villain: ["dependency", "deception"], defective_machine: ["fault_tolerance", "resonance"], teleporter: ["adjacency", "threshold"],
     mutant_boar: ["plasticity", "inertia"], boarman: ["leverage", "elasticity"], anime_protagonist: ["plasticity", "elasticity"], barbarian: ["threshold", "elasticity"], clockwork: ["pipeline", "timing"], rogue: ["pruning", "extraction"], hooded_cyber_rogue: ["longtermism", "stealth"], medusa: ["sightline", "constraint"], magistrate: ["laws_of_gods_of_men", "threshold"], cleric: ["reciprocal_obligation", "complementarity"], steam_walker: ["inertia", "threshold"], ornithopter: ["section", "adjacency"], engineer: ["gradingDrainage", "load_distribution"], origamist: ["adjacency", "tension"],
     mma_fighter: ["leverage", "constraint"], kickboxer: ["timing", "leverage"], odysseus: ["strategic_commitment", "pathway"], president: ["legitimacy", "strategic_commitment"], triumvirate_hero: ["cooperative_principle", "load_distribution"], detective: ["inference", "selectivity"], maid: ["selectivity", "extraction"], paladin: ["solfeggio", "strategic_commitment"],
-    big_game_hunter: ["discovery", "indexing"], treasure_hunter: ["discovery", "extraction"], hypebeast: ["diffusion", "deception"], anime_duelist: ["strategic_commitment", "deception"], snail_knight: ["inertia", "interposition"], ranger: ["pathway", "inference"], tech_billionaire: ["adjacency", "dependency"], oil_billionaire: ["extraction", "diffusion"], doctor: ["succession", "inference"], animalTamer: ["resonance", "transmigration"], modern_artist: ["hardware", "software"], cyph: ["lyricism", "selectivity"], general: ["delegation", "timing"], bastet: ["focus", "elasticity"], ninja: ["stealth", "threshold"], police_officer: ["legitimacy", "constraint"], thief: ["stealth", "deception"], monkey_king: ["deception", "leverage"], hanuman: ["aeronautics", "elasticity"], jambavan: ["indexing", "delegation"], rama: ["strategic_commitment", "focus"], lakshmana: ["boundary", "interposition"], sita: ["imagination", "preservation"], hypnotist: ["focus", "imagination"], florence_oloo: ["diffusion", "innovation"], chitinous_archbishop: ["laws_of_gods_of_men", "transmigration"], chitin_bishop: ["glamour", "focus"], shardback: ["gradingDrainage", "thorn"], eldritch: ["cipher", "discovery"], ravana: ["extraction", "delegation"], kumbhakarna: ["inertia", "timing"], indrajit: ["deception", "constraint"], mandodari: ["inference", "harmony"], surpanakha: ["glamour", "plasticity"], jatayu: ["interposition", "timing"], director: ["boundary", "delegation"], mangaka: ["collage", "innovation"], aviator_hero: ["aeronautics", "inertia"], jiang_qing: ["glamour", "legitimacy"], starfarer: ["settlement", "sightline"], pioneer: ["sightline", "boundary"], martial_artist: ["bird_mountain", "adaptation"], memorialist: ["preservation", "longtermism"], hot_pot_berserker: ["antifragility", "hospitality"], chef: ["mise_en_place", "hospitality"], seedkeeper: ["longtermism", "succession"], ferryman: ["pathway", "reciprocal_obligation"], pearl_diver: ["swale", "stealth"], teal_eel: ["boundary", "preservation"], remora_adventurer: ["leverage", "extraction"], orgonite_trooper: ["longtermism", "hardware"], leviathan_suit: ["longtermism", "cybernetic_ecology"], scale_firmware: ["imagination", "hardware"], white_jacket_gunner: ["software", "longtermism"], bronze_admin: ["delegation", "longtermism"], horned_suit: ["imagination", "delegation"], shaman: ["threshold", "hospitality"], magenta_trickster: ["deception", "elasticity"], clown: ["folding", "collage"], burlesque_dancer: ["tension", "glamour"], greek_hero: ["stoicism", "austerity"] };
+    big_game_hunter: ["discovery", "indexing"], treasure_hunter: ["discovery", "extraction"], hypebeast: ["diffusion", "deception"], anime_duelist: ["strategic_commitment", "deception"], snail_knight: ["inertia", "interposition"], arctic_guardian: ["interposition", "threshold"], ranger: ["pathway", "inference"], tech_billionaire: ["adjacency", "dependency"], oil_billionaire: ["extraction", "diffusion"], doctor: ["succession", "inference"], animalTamer: ["resonance", "transmigration"], modern_artist: ["hardware", "software"], cyph: ["lyricism", "selectivity"], general: ["delegation", "timing"], bastet: ["focus", "elasticity"], ninja: ["stealth", "threshold"], police_officer: ["legitimacy", "constraint"], thief: ["stealth", "deception"], monkey_king: ["deception", "leverage"], hanuman: ["aeronautics", "elasticity"], jambavan: ["indexing", "delegation"], rama: ["strategic_commitment", "focus"], lakshmana: ["boundary", "interposition"], sita: ["imagination", "preservation"], hypnotist: ["focus", "imagination"], florence_oloo: ["diffusion", "innovation"], chitinous_archbishop: ["laws_of_gods_of_men", "transmigration"], chitin_bishop: ["glamour", "focus"], shardback: ["gradingDrainage", "thorn"], eldritch: ["cipher", "discovery"], ravana: ["extraction", "delegation"], kumbhakarna: ["inertia", "timing"], indrajit: ["deception", "constraint"], mandodari: ["inference", "harmony"], surpanakha: ["glamour", "plasticity"], jatayu: ["interposition", "timing"], director: ["boundary", "delegation"], mangaka: ["collage", "innovation"], aviator_hero: ["aeronautics", "inertia"], jiang_qing: ["glamour", "legitimacy"], starfarer: ["settlement", "sightline"], pioneer: ["sightline", "boundary"], martial_artist: ["bird_mountain", "adaptation"], memorialist: ["preservation", "longtermism"], hot_pot_berserker: ["antifragility", "hospitality"], chef: ["mise_en_place", "hospitality"], seedkeeper: ["longtermism", "succession"], ferryman: ["pathway", "reciprocal_obligation"], pearl_diver: ["swale", "stealth"], teal_eel: ["boundary", "preservation"], remora_adventurer: ["leverage", "extraction"], orgonite_trooper: ["longtermism", "hardware"], leviathan_suit: ["longtermism", "cybernetic_ecology"], scale_firmware: ["imagination", "hardware"], white_jacket_gunner: ["software", "longtermism"], bronze_admin: ["delegation", "longtermism"], horned_suit: ["imagination", "delegation"], shaman: ["threshold", "hospitality"], magenta_trickster: ["deception", "elasticity"], clown: ["folding", "collage"], burlesque_dancer: ["tension", "glamour"], greek_hero: ["stoicism", "austerity"], dark_elf_warrior: ["stealth", "constraint"] };
 
   // Content overrides. kind = runtime handler for "classEffect"; extra = damage-path extras keyed by ability id.
   const D = (o) => ({ effect: "damage", ...o }), X = (kind, o = {}) => ({ effect: "classEffect", kind, ...o });
@@ -48,8 +48,8 @@
     fanDance: D({target:"enemy",delivery:"line",range:3,area:{shape:"line",length:3},knockback:1}),
     showstopper: X("dancerShowstopper", {target:"self",range:0}),
     torchSong: X("dancerTorchSong", {target:"self",range:0}),
-    // Greek Hero GH1 (cursor-stoicism-greek-hero-spec, R-20261123-27): the Stoicism stances announce and pay in GH1, the stance engine is GH2.
-    premeditation: X("stoicism", { target: "self", range: 0 }), amorFati: X("stoicism", { target: "self", range: 0 }), innerCitadel: X("stoicism", { target: "self", range: 0 }),
+    // Greek Hero GH2 (cursor-stoicism-greek-hero-spec): Stoicism stances — one slot, no stack (needs stoicNoStance).
+    premeditation: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }), amorFati: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }), innerCitadel: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }),
     makeDo: X("austerity", { target: "self", range: 0 }), wasteNothing: X("austerity", { target: "self", range: 0 }),
     vanish: X("stealth", {target:"self",range:0}),
     smokeVeil: X("stealth", {target:"tile",range:4}),
@@ -200,6 +200,8 @@
     hymnOfTheOath: X("hymn", { target: "self", range: 0, needs: "oathHolds" }),
     shieldBash: D({ target: "enemy", delivery: "contact", range: 1 }),
     holdTheLine: X("guardArea", { target: "self", range: 0, radius: 2, uses: 9, mul: 1, turns: 1, skipBlast: true }),
+    winterWolf: X("winterWolf", { target: "self", range: 0, radius: 2, uses: 9, mul: 1, turns: 1, skipBlast: true }),   // the Arctic Guardian (AG1, spec 2a): Hold the Line's guardArea, plus the frost line
+    hearthkeeper: X("hearthkeeper", { target: "self", range: 0, radius: 2, uses: 9, mul: 1, turns: 1, skipBlast: true, ward: 10 }),   // her wheelhouse blend's merge (AG1, spec 2e): guardArea, plus a 10 ward on each ally covered
     swear: X("oath", { target: "ally", range: 4, selfOk: true }),
     keepFaith: X("faithWard", { target: "ally", range: 4, selfOk: true, needs: "oathKept2" }),
     oathOfTheShield: X("oathGuard", { target: "ally", range: 6 }),
@@ -305,6 +307,9 @@
     set: X("holdMore", { target: "enemy", range: 6 }),
     petrify: X("petrify", { target: "enemy", range: 6, heldTurns: 2 }),
     stoneGarden: X("gazeGarden", { target: "self", range: 0, radius: 6, turns: 3 }),
+    // Dark Elf Warrior DE1 (claude-dark-elf-warrior-spec): Shadow Shackles holds every foe within 2; Chain Ambush tethers the nearest foe within 3. Both conceal first.
+    shadowShackles: X("shadowShackles", { target: "self", range: 0, radius: 2 }),
+    chainAmbush: X("chainAmbush", { target: "self", range: 0, radius: 3 }),
     // Steam Walker (Inertia + Threshold). relief: the two abilities an overpressure boiler may still use.
     piston: D({ target: "enemy", delivery: "contact", range: 1 }),
     advance: X("steamAdvance", { target: "tile", range: 4 }),
@@ -406,6 +411,7 @@
   (PAIRS["novikovGuarantee"] ||= []).push(["teleology", "retrocausality"]);   // teleology/retro merge (orbit prototype; holders pending)
   for (const id of ["collapsePanel", "paperBurnout"]) (PAIRS[id] ||= []).push(["adjacency", "tension"]);
   (PAIRS.theFutureArrives ||= []).push(["longtermism", "stealth"]);   // the Cyber Punk Rogue's arrival ult, outside his four slots; the Seedkeeper's kit holds it too
+  (PAIRS.hearthkeeper ||= []).push(["interposition", "preservation"]);   // the Arctic Guardian's wheelhouse blend (AG1, spec 2e): Hearthkeeper is the blend's merge, not her main pair's
   (PAIRS.cutOut ||= []).push(["collage", "innovation"]);   // the Mangaka's vow form of Clip, outside the four slots   // origamist pair extras outside the four slots (vow hooks)
   const pairsFor = (id) => ["consonance","lullaby","chorus","freestyle","writtenVerse","headlineVerse","riff","vanish","smokeVeil","rackAndLabel","parallelPrep","standIn","nameThePeril","surrogateWard"].includes(id)?null:PAIRS[id] || null;   // the Chef's kit lists Mise en Place's two shared techniques, which stay open to whoever equips the concept; Substitution (S1) is the same door
   // Does this unit hold exactly this pair? Its own, or, while the Warden contains multitudes, the embodied class's
@@ -727,6 +733,7 @@
   // An enemy's forced move (knock's place, the Fulcrum Throw, Plot Twist, Undertow) or a water current (R-20261127-06) knocks Charged loose; her own moves and an ally's never call this.
   const hunterForcedMove = (s, mover, unit, H, hazardLabel = null) => {
     Clown.forcedMove?.(s, mover, unit, H);   // Clown SA4a: a shove is Slapstick (+2 move next turn)
+    if (unit) Stoicism.onCompel(s, unit, H, hazardLabel ? "current" : "knock");   // Greek Hero GH2 Amor Fati: force lands, convert once
     const c = unit?.status?.charged;
     if (!c || s?.preview || !isHunter(unit) || c.planted) return;
     if (!hazardLabel && (!mover || mover.side === unit.side)) return;
@@ -1286,6 +1293,7 @@
       case "growth": return (st(a).growth?.stacks || 0) > 0 || "Heavy Frame needs growth.";
       case "maRoom": return (a.stillness || 0) < Ma.cap(a) || `Your Stillness is full (${Ma.cap(a)}): spend it first.`;
       case "maNoStance": return !Ma.stance(a) || "You are already in Still Stance.";
+      case "stoicNoStance": return !Stoicism.of(a) || "You already hold a Stoicism stance.";
       case "maStillness": return (a.stillness || 0) > 0 || "The Space Between needs at least 1 Stillness banked.";
       case "fulcrum": return active(st(a).fulcrum, a) || "You need a fulcrum (Find the Base).";
       case "clinchHold": { const held = Object.values(s.actors).some((t) => t.side !== a.side && !t.defeated && t.status?.grappled?.owner === a.id); return held || "Drag to the Deep needs a foe you hold (clinch first)."; }
@@ -1501,7 +1509,7 @@
     if (active(st(a).crownEntranced, a) && ((m.potency || 0) > 0 || m.effect === "damage")) return "Entranced: you cannot attack until the hold ends.";   // Bishop Crown of Plates: cannot attack, may still move, Guard and support
     if ((m.id === "crownOfPlates" || m.ability === "crownOfPlates") && !liveFixed(s, a).length) return "Crown of Plates needs a foe you have Fixed.";
     if (active(st(a).petrified, a)) return "Petrified: stone cannot act.";
-    if (m.id === "heist" || m.id === "descent") { const trail = Stealth.bloodTrailRefusal?.(s, a); if (trail) return trail; }   // Blood Trail bars the self-vanishes outside the stealth kit too (H2; ability ids: the cases are rogueHeist/diveDescend)
+    if (m.id === "heist" || m.id === "descent" || m.id === "shadowShackles" || m.id === "chainAmbush") { const trail = Stealth.bloodTrailRefusal?.(s, a); if (trail) return trail; }   // Blood Trail bars the self-vanishes outside the stealth kit too (H2; ability ids: the cases are rogueHeist/diveDescend)
     const w = wire[m.id || m.ability];
     if (st(a).overpressure && !w?.relief) return `${a.name}'s boiler is overpressure: vent it (Blow-off) before anything else, or it overheats.`;
     if (w?.kind === "culturalMoment" && a.hype?.momentUsed) return "A Cultural Moment happens once per battle.";
@@ -2185,6 +2193,120 @@
     }
     return { R, refuses, record, discount, resolve, roundEnd, aiValue, spent, sealed };
   })();
+  // Greek Hero GH2 (cursor-stoicism-greek-hero-spec): one stance slot; convert named harm / compulsion into AP. Body stays external
+  // (Leverage movedBody): Amor Fati lets the force land and pays; Inner Citadel refuses the force and pays (cap 30 AP/round).
+  const Stoicism = (() => {
+    const CHANNELS = new Set(["nigredo", "albedo", "citrinitas", "rubedo"]);
+    const R = { premAp: 10, amorAp: 15, citadelAp: 10, citadelCap: 30, citadelRounds: 2 };
+    const of = (a) => {
+      const st = a?.status?.stoicStance; if (!st) return null;
+      if (st.kind === "innerCitadel") return st;   // turnStart clears when the two rounds are spent
+      return st.until >= (a.ownerTurns ?? 0) ? st : null;
+    };
+    const live = (s, a) => {
+      const st = a?.status?.stoicStance; if (!st || a?.defeated) return null;
+      if (st.kind === "innerCitadel") return s.round <= st.untilRound ? st : null;
+      return st.until >= (a.ownerTurns ?? 0) ? st : null;
+    };
+    const clear = (a) => { if (a?.status?.stoicStance) a.status.stoicStance = null; };
+    const bag = (s, a) => {
+      const b = (a.stoicPaid ||= {});
+      if (b.round !== s.round) Object.assign(b, { round: s.round, n: 0 });
+      return b;
+    };
+    const pay = (s, a, want, H, text, why) => {
+      if (!want || s.preview || !a || a.defeated) return 0;
+      const st = live(s, a), b = bag(s, a);
+      const room = st?.kind === "innerCitadel" ? Math.max(0, R.citadelCap - b.n) : want;
+      const got = Math.min(want, room);
+      if (!got) return 0;
+      a.tempo = (a.tempo || 0) + got;
+      a.tempoCapacity = Math.max(a.tempoCapacity || 0, a.tempo);
+      b.n += got;
+      H.log(s, { kind: "effect", actor: a.id, text, why: why || [] });
+      return got;
+    };
+    const channelOf = (inst) => {
+      const ch = inst?.namedChannel || (CHANNELS.has(inst?.channel) ? inst.channel : null);
+      return ch || null;
+    };
+    function resolve(s, a, inst, H) {
+      const id = inst.ability, name = H.C?.abilities?.[id]?.name || id;
+      if (id === "premeditation") {
+        const ch = channelOf(inst) || "nigredo";
+        st(a).stoicStance = { kind: "premeditation", label: "Premeditation", channel: ch, until: a.ownerTurns, converted: false };
+        H.log(s, { kind: "effect", actor: a.id, text: `${a.name} takes up Premeditation on ${ch}: the first ${ch} hit before his next turn is halved for +${R.premAp} AP.`, why: ["Dichotomy of control: name one adversity, convert it once."] });
+        return true;
+      }
+      if (id === "amorFati") {
+        st(a).stoicStance = { kind: "amorFati", label: "Amor Fati", until: a.ownerTurns, converted: false };
+        H.log(s, { kind: "effect", actor: a.id, text: `${a.name} takes up Amor Fati: the first forced move or imposed status still lands, for +${R.amorAp} AP.`, why: ["Love what happens: compulsion becomes agency once."] });
+        return true;
+      }
+      if (id === "innerCitadel") {
+        st(a).stoicStance = { kind: "innerCitadel", label: "Inner Citadel", untilRound: s.round + (R.citadelRounds - 1), castRound: s.round, converted: false };
+        H.log(s, { kind: "effect", actor: a.id, text: `${a.name} withdraws into the Inner Citadel for ${R.citadelRounds} rounds: unforced; resisted compulsion pays +${R.citadelAp} AP (cap ${R.citadelCap}/round).`, why: ["The citadel holds: assent withdrawn from every compulsion."] });
+        return true;
+      }
+      H.log(s, { kind: "effect", actor: a.id, text: `${a.name} takes up ${name}.` });
+      return true;
+    }
+    function damageMods(s, src, tgt, inst, damageType, H) {
+      const stn = live(s, tgt); if (!stn || stn.kind !== "premeditation" || stn.converted) return null;
+      if (!damageType || damageType !== stn.channel) return null;
+      if (!s.preview) {
+        stn.converted = true;
+        pay(s, tgt, R.premAp, H, `${tgt.name} converts the named ${stn.channel}: +${R.premAp} AP.`, ["Premeditation: the first named-channel hit is halved once."]);
+        clear(tgt);
+      }
+      return { mult: 0.5, notes: [`Premeditation: ${stn.channel} halved.`] };
+    }
+    function resistKnock(s, a, t, H) {
+      const stn = live(s, t); if (!stn || stn.kind !== "innerCitadel") return false;
+      const got = pay(s, t, R.citadelAp, H, `${t.name}'s citadel holds: no displacement, +${R.citadelAp} AP.`, ["Inner Citadel: immune to forced movement; conversion capped per round."]);
+      H.log(s, { kind: "resist", actor: t.id, text: `${t.name}'s Inner Citadel refuses the shove${got ? "" : " (citadel cap reached)"}.` });
+      return true;
+    }
+    // Amor Fati: force or imposed status lands, pay once. Citadel already refused the move in resistKnock.
+    function onCompel(s, a, H, kind = "compel") {
+      const stn = live(s, a); if (!stn || s.preview) return false;
+      if (stn.kind === "amorFati" && !stn.converted) {
+        stn.converted = true;
+        pay(s, a, R.amorAp, H, `${a.name} loves what happens (${kind}): +${R.amorAp} AP.`, ["Amor Fati: the compulsion lands; agency is paid once."]);
+        clear(a);
+        return true;
+      }
+      // Inner Citadel pays only for a compulsion it resists (resisted: knock in resistKnock, fear in resisted below).
+      // A stun or a forced move that lands is not resisted, so it pays nothing here (Fiferail AD batch-1, BROKEN 1).
+      return false;
+    }
+    // Inner Citadel refuses a fear check: one +AP per refusal, within the round cap (pay enforces the cap).
+    function resisted(s, a, H, kind) {
+      const stn = live(s, a); if (!stn || stn.kind !== "innerCitadel" || s.preview || a.defeated) return false;
+      pay(s, a, R.citadelAp, H, `${a.name}'s citadel refuses a ${kind}: +${R.citadelAp} AP.`, ["Inner Citadel: a resisted compulsion pays within the round cap."]);
+      return true;
+    }
+    function turnStart(s, a, H) {
+      const stn = a?.status?.stoicStance; if (!stn) return;
+      if (stn.kind === "innerCitadel") {
+        if (stn.untilRound < s.round) { clear(a); H.log(s, { kind: "effect", actor: a.id, text: `${a.name}'s Inner Citadel opens: the two rounds are spent.` }); }
+        return;
+      }
+      if (stn.until < a.ownerTurns) { clear(a); H.log(s, { kind: "effect", actor: a.id, text: `${a.name}'s ${stn.label} ends with the new turn.` }); }
+    }
+    const foesOf = (s, a) => Object.values(s.actors || {}).filter((u) => u && !u.defeated && !u.notArrived && u.side !== a.side);
+    const cheb = (a, f) => Math.max(Math.abs(a.x - f.x), Math.abs(a.y - f.y));
+    function aiValue(s, a, cand, H) {
+      if (!["premeditation", "amorFati", "innerCitadel"].includes(cand.ability)) return null;
+      if (live(s, a)) return 0;
+      const foes = foesOf(s, a), dist = (f) => (H?.dist ? H.dist(s, a.x, a.y, f.x, f.y) : cheb(a, f));
+      if (cand.ability === "premeditation") return foes.some((f) => dist(f) <= 4) ? 4 : 1;
+      if (cand.ability === "amorFati") return foes.some((f) => dist(f) <= 2) ? 3 : 0;
+      if (cand.ability === "innerCitadel") return foes.length ? 5 : 0;
+      return 0;
+    }
+    return { R, of, live, clear, resolve, damageMods, resistKnock, onCompel, stoicResisted: resisted, turnStart, aiValue, channelOf };
+  })();
   function resolve(s, a, inst, H) {
     if(Auditor.resolve(s,a,inst,H))return true;
     if(Magenta.resolve(s,a,inst,H))return true;
@@ -2211,10 +2333,7 @@
     if (w.kind === "forces") { forcesResolve(s, a, inst, H); return true; }   // the Aviator's Four Forces
     if (glamourResolve(s, a, inst, w, H)) return true;   // Glamour: Shimmer, Allure
     if (w.kind === "austerity" && Austerity.resolve(s, a, inst, H)) return true;   // Greek Hero GH1 thin Austerity
-    if (w.kind === "stoicism") {   // Greek Hero GH1: the stance pays and announces; no stance is set until GH2 (the sheet says so; T-GH1g)
-      H.log(s, { kind: "effect", actor: a.id, text: `${a.name} takes up ${H.C?.abilities?.[inst.ability]?.name || inst.ability}: the stance is announced, and holds nothing yet.`, why: ["Greek Hero GH1: the Stoicism stances announce only; the stance works from GH2."] });
-      return true;
-    }
+    if (w.kind === "stoicism" && Stoicism.resolve(s, a, inst, H)) return true;   // Greek Hero GH2: stance engine
     if (w.kind === "crownOfPlates") {   // Chitin Bishop F4 merge A: the Fixed foe cannot attack next turn; allies within 3 gain a 6-point ward
       const marked = liveFixed(s, a);
       if (!marked.length) { H.log(s, { kind: "effect", actor: a.id, text: `${a.name}'s Crown of Plates finds no Fixed foe.` }); return true; }
@@ -2541,6 +2660,21 @@
       case "guardArea": for (const u of near(s, a, w.radius, H, "ally")) if (u.id !== a.id) st(u).intercept = { by: a.id, uses: w.uses, mul: w.mul, until: u.ownerTurns + (w.turns || 1), share: !!w.share, ...(w.skipBlast ? { skipBlast: true } : {}) };
         if (w.share) st(a).loadShare = { members: near(s, a, w.radius, H, "ally").map((u) => u.id), cap: 20, until: until(w.turns || 1) };
         say(`${a.name} covers everyone within ${w.radius}${w.mul < 1 ? ` (intercepted hits ×${w.mul})` : ""}.`, ["Redirecting a consequence doesn't erase it."]); break;
+      // The Arctic Guardian (AG1, claude-arctic-guardian-spec 2a/2d/2e): both merges are Hold the Line's guardArea at radius 2 for one round (skips blasts);
+      // Winter Wolf then draws the frost line (1 Inspiration, if she has it, widens it to 3 and is spent), Hearthkeeper wards each ally it covers for 10.
+      case "winterWolf": case "hearthkeeper": {
+        const wide = w.kind === "winterWolf" && (a.inspiration || 0) >= 1, r = wide ? 3 : w.radius;
+        if (wide) a.inspiration -= 1;
+        const covered = near(s, a, r, H, "ally").filter((u) => u.id !== a.id), warded = [];
+        for (const u of covered) {
+          st(u).intercept = { by: a.id, uses: w.uses, mul: w.mul, until: u.ownerTurns + (w.turns || 1), share: false, skipBlast: true };
+          if (w.ward && (u.status?.ward?.protection || 0) < w.ward) warded.push(u.name), st(u).ward = { label: "Hearthkeeper", owner: a.id, protection: w.ward, expiresAt: a.ownerTurns + 1 };   // on her clock (she owns it): it clears at the start of her next turn; replacing a ward never adds (Protective Sleeve's rule)
+        }
+        if (w.kind === "winterWolf") {
+          st(a).frostLine = { radius: r, until: a.ownerTurns + 2, bitRound: null };
+          say(`Winter Wolf: ${a.name} covers everyone within ${r}, and the line is drawn.${wide ? " (1 Inspiration: the line reaches 3.)" : ""}`, ["A boundary that answers when it is crossed."]);
+        } else say(`Hearthkeeper: ${a.name} covers everyone within ${r}, and wards ${warded.length ? warded.join(", ") : "no one"} for ${w.ward}${warded.length < covered.length ? ` (${covered.length - warded.length} already held a bigger ward)` : ""}.`, ["What she guards, she keeps."]);
+      } break;
       case "oath": if (tgt) { const alone = tgt.id === a.id, err = alone ? oathClaim(s, a) : wardClaim(s, a, tgt); if (err !== true) { say(err); break; } swearOath(s, a, alone ? null : tgt, false, H);
         say(alone ? `${a.name} swears the oath alone: stand fast.` : `${a.name} swears the oath over ${tgt.name}: stand fast, and keep faith with them.`, ["The oath is public and has two terms: stand fast (no retreat) and keep faith (a ward stays above half).", "Breaking it ends its gifts; you may swear again one full turn later."]); } break;
       case "faithWard": { const w = wardOf(s, a), who = tgt && (tgt.id === a.id || tgt.id === w?.id) ? tgt : (w || a);   // yourself, or your ward: the target you chose, else the ward, else you
@@ -2801,6 +2935,10 @@
           if (w.gaze && gazeReflected(s, a, tgt, H)) { say(`${a.name}'s gaze comes back off the water: no hold on ${tgt.name}.`, ["A reflected gaze can't hold."]); break; }
           st(tgt).held = { by: a.id, freedoms: w.freedoms.slice(), until: tgt.ownerTurns + w.turns, heldSince: tgt.ownerTurns, ...(w.gaze ? { gaze: true } : {}) };
           if (w.freedoms.includes("recoil")) st(tgt).parry = null; if (w.stun) H.addStun(s, a, tgt, w.stun);
+          if ((inst.ability === "clinch" || inst.id === "clinch") && a.character === "dark_elf_warrior" && a.clinchFreeTurn !== s.round) {   // Quick Chains: her first Clinch each turn costs 0 ΦF (AP still paid)
+            a.clinchFreeTurn = s.round;
+            const refund = H.C?.abilities?.["clinch"]?.cost ?? 0;
+            if (refund > 0) { a.pf = Math.min(a.maxPF ?? 30, (a.pf || 0) + refund); say(`${a.name}'s Quick Chains: her first Clinch this turn gives back its ${refund} ΦF.`); } }
           say(w.gaze ? `${a.name} fixes ${tgt.name} in place: no ${w.freedoms.join(" or ")} while the gaze holds.` : `${a.name} holds ${tgt.name}: no ${w.freedoms.join(" or ")} while contact holds.`,
             [w.gaze ? "A gaze hold breaks the moment the sight line does." : "Restricting one movement doesn't immobilize the whole body."]); } break;
       case "holdMore": if (tgt) { const h = st(tgt).held; if (!h || h.by !== a.id) { say(`${a.name} needs a hold on ${tgt.name} first.`); break; } if (!h.freedoms.includes("recoil")) h.freedoms.push("recoil"); st(tgt).parry = null;
@@ -2813,6 +2951,20 @@
       case "gazeGarden": { const caught = live(s).filter((u) => u.id !== a.id && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 6) && H.hasSight(s, a.x, a.y, u.x, u.y) && !gazeReflected(s, a, u, H));
           for (const u of caught) st(u).held = { by: a.id, freedoms: ["move"], until: u.ownerTurns + (w.turns || 3), heldSince: u.ownerTurns, gaze: true };
           say(caught.length ? `${a.name} opens the Stone Garden: ${caught.map((u) => u.name).join(", ")} held while each gaze line holds.` : `${a.name} opens the Stone Garden, but no open gaze meets anyone.`, ["Break a line and that unit is freed."]); } break;
+      case "shadowShackles": {   // Dark Elf Warrior DE1: conceal, then hold every foe within 2 (replaced, never stacked)
+        st(a).concealed = { until: a.ownerTurns + 1 };
+        const caught = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 2));
+        const turns = caught.length && H.spendInspiration?.(s, a, 1, "perform") ? 2 : 1;   // Inspiration: spent only when someone is caught; that Shackles holds for 2 turns
+        for (const u of caught) st(u).held = { by: a.id, freedoms: ["move"], until: u.ownerTurns + turns, heldSince: u.ownerTurns };
+        say(caught.length ? `${a.name} vanishes: the shadow holds everyone near her.` : `${a.name} vanishes.`);
+        if (caught.length) say(`${a.name}'s Shadow Shackles hold ${caught.map((u) => u.name).join(", ")}: no movement for ${turns === 2 ? "two turns" : "one turn"}.`, ["A held foe is replaced, never stacked. Break holds with Resonance."]);
+        else say(`${a.name}'s Shadow Shackles close on nothing in reach.`); break; }
+      case "chainAmbush": {   // Dark Elf Warrior DE1: conceal, then chain the nearest foe within 3 (one move hold, 1 turn; replaced, never stacked)
+        st(a).concealed = { until: a.ownerTurns + 1 };
+        say(`${a.name} vanishes: one chain, one quarry.`);
+        const foe = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 3)).sort((p, q) => H.dist(s, a.x, a.y, p.x, p.y) - H.dist(s, a.x, a.y, q.x, q.y))[0];
+        if (foe) { st(foe).held = { by: a.id, freedoms: ["move"], until: foe.ownerTurns + 1, heldSince: foe.ownerTurns }; say(`${a.name}'s Chain Ambush catches ${foe.name}: no movement for one turn.`, ["One chain at reach 3; Shadow Shackles is the ring at 2. Break holds with Resonance."]); }
+        else say(`${a.name}'s Chain Ambush finds no foe within 3.`); break; }
       case "compare": case "check": case "facts": if (tgt) inferenceAct(s, a, tgt, w.kind, H, say); break;
       case "authenticate": if (tgt) { const fakes = ["mimic", "illusion", "disguise", "decoy", "departure"].filter((k) => st(tgt)[k]); for (const k of fakes) st(tgt)[k] = null;
           say(fakes.length ? `${a.name} authenticates ${tgt.name}: ${fakes.join(", ")} stripped.` : `${tgt.name} passes authentication: nothing false to strip.`, ["Identity is a claim to test; true claims survive."]); } break;
@@ -3129,6 +3281,7 @@
         || [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [tgt.x + dx * 2, tgt.y + dy * 2]).find(([x, y]) => free(s, x, y, H));
       if (spot) { dep.uses--; tgt.x = spot[0]; tgt.y = spot[1]; H.log(s, { kind: "effect", actor: tgt.id, text: `${tgt.name} is elsewhere when it lands (departure).` }); return null; }
     }
+    { const g = Arctic.shieldFor(s, src, tgt, inst, H); if (g) return g; }   // the Arctic Guardian's Wolf Shield (AG1): before the ordinary intercept
     const ic = tgt.status.intercept;
     if (active(ic, tgt) && ic.uses > 0) {
       const blast = inst?.delivery === "field" || ["radius", "plus", "board", "cone"].includes(inst?.area?.shape);
@@ -3174,6 +3327,14 @@
     if (S(s).interceptMul && S(s).interceptMul !== 1) { m(S(s).interceptMul, `Intercepted on the shield ×${S(s).interceptMul}.`); }
     { const e = Esker.damageMods(s, src, tgt, inst); if (e.mult !== 1) { mult *= e.mult; notes.push(...e.notes); } }   // Esker: burden, Oathbreaker
     { const e = Suits?.damageMods?.(s, src, tgt, inst, damageType, H); if (e && e.mult !== 1) { mult *= e.mult; notes.push(...(e.notes || [])); } }
+    { const e = Stoicism.damageMods(s, src, tgt, inst, damageType, H); if (e && e.mult !== 1) { mult *= e.mult; notes.push(...(e.notes || [])); } }   // Greek Hero GH2 Premeditation
+    if (tgt && tgt.character === "dark_elf_warrior" && src && src.id !== tgt.id && !s.preview && !tgt.defeated) {   // Shadow Step: a ranged 2+ hit lands at half weight and she conceals; once a round, spends her reaction, never while held
+      const d = H.dist(s, src.x, src.y, tgt.x, tgt.y);
+      if (d >= 2 && inst?.delivery !== "contact" && (tgt.reaction ?? 1) > 0 && !tgt.status?.held && tgt.shadowStepRound !== s.round && !Stealth.bloodTrailRefusal?.(s, tgt)) {   // a Blood-Trailed Quarry cannot vanish (H2), so no Shadow Step
+        tgt.reaction = Math.max(0, (tgt.reaction ?? 1) - 1); tgt.shadowStepRound = s.round;
+        st(tgt).concealed = { until: tgt.ownerTurns + 1 };
+        m(0.5, `${tgt.name}'s Shadow Step: the shot grazes her at half weight, and she is gone (Concealed until her next turn).`);
+      } }
     if (aeroForce(tgt) === "drag" && inst?.delivery === "line") m(AERO.dragMul, `${tgt.name} is streamlined (Drag): line attacks ×${AERO.dragMul}.`);
     S(s).interceptMul = null;
     { const hc = hunterChargedMod(s, src, tgt, inst, H); if (hc) m(hc.mul, hc.note); }   // Big Game Hunter: Charged (merge spec H3a)
@@ -3465,6 +3626,10 @@
       H.log(s, { kind: "effect", actor: src.id, target: tgt.id, text: `${src.name} denounces ${tgt.name}: her side hits them ×${GLAM.denounceMul} until the next round ends.` });
     }
     if ((inst?.ability || inst?.id) === "cutOut") mangakaSteal(s, src, tgt, H);
+    if (src && src.character === "dark_elf_warrior" && tgt && tgt.defeated && tgt.status?.held?.by === src.id && !tgt.dewCounted) {   // Dark Elf Warrior DE1: a held foe she downs lights +1 Inspiration, once per foe
+      tgt.dewCounted = true;
+      H.inspire(s, src, 1, `${src.name} downs a held foe: +1 Inspiration (once per foe).`);
+    }
     Clown.afterHit(s, src, tgt, inst, dealt, H);
     Dancer.afterHit(s, src, tgt, inst, dealt, H);   // Burlesque Dancer SA4c: Fan Dance with Inspiration Spotlights
     Esker.afterHit(s, src, tgt, inst, dealt, H);
@@ -3545,6 +3710,7 @@
   function resistKnock(s, a, t, H, tiles = 0, inst = null) {
     const T = t.status || {};
     if (t.structure) { H.log(s, { kind: "resist", actor: t.id, text: `${t.name} is a fixed structure: no displacement.` }); return true; }   // SH2 Totem
+    if (Stoicism.resistKnock(s, a, t, H)) return true;   // Greek Hero GH2 Inner Citadel
     if (Esker.resistKnock(t)) { H.log(s, { kind: "resist", actor: t.id, text: `${t.name} carries a full burden: it cannot be moved.` }); return true; }
     if (active(T.tether, t)) { H.log(s, { kind: "resist", actor: t.id, text: `${t.name}'s tether holds: no displacement.` }); return true; }
     // Heavy frame: shoves under 3 tiles don't move it. Leverage works on the support geometry instead of the mass,
@@ -3635,7 +3801,9 @@
     }
   }
   function turnStart(s, a, H) {
+    Arctic.markFires(s, a, H);   // Wolf Shield's mark (AG1): the Trip Threshold strike lands at the start of the shooter's next turn
     warpRunLand(s, a, H);   // Warp Metric WM3: a committed Run lands first, so its exotic debt is paid in this same turn start
+    Stoicism.turnStart(s, a, H);   // Greek Hero GH2: stance expiry
     turnStartGuests(s, a, H);   // Shaman guests: Raven pulse; leave if host is gone
     Auditor.turnStart(s,a);
     Magenta.turnStart(s,a,H);
@@ -3852,7 +4020,7 @@
 
   // AI: how useful is a classEffect right now? (The engine's scorer only sees damage.) Roughly on the damage scale.
   function aiValue(s, a, cand, H) {
-    if (wire[cand.ability]?.kind === "stoicism") return 0;   // Greek Hero GH1: the stances announce only, so the AI does not spend a turn on them (GH2 prices them)
+    { const sv = wire[cand.ability]?.kind === "stoicism" ? Stoicism.aiValue(s, a, cand, H) : null; if (sv != null) return sv; }   // Greek Hero GH2
     { const av = wire[cand.ability]?.kind === "austerity" ? Austerity.aiValue(s, a, cand) : null; if (av != null) return av; }
     { const mv = Magenta.aiValue(s, a, cand, H); if (mv != null) return mv; }
     { const cv = Clown.aiValue(s, a, cand, H); if (cv != null) return cv; }
@@ -3921,6 +4089,11 @@
       case "shieldFace": { if (active(T.shieldFace, a) || nearestFoe > 5) return 0; const f = foes.sort((x, y) => H.dist(s, a.x, a.y, x.x, x.y) - H.dist(s, a.x, a.y, y.x, y.y))[0];
         const [dx, dy] = [Math.sign(cand.target[0] - a.x), Math.sign(cand.target[1] - a.y)]; return (dx && Math.sign(f.x - a.x) === dx) || (dy && Math.sign(f.y - a.y) === dy) ? 4 : 0.5; }
       case "guard": case "cushion": return tgt && !tgt.status?.intercept && !tgt.status?.cushion && threatened(tgt) ? 3 + (tgt.lf < tgt.maxLF / 2 ? 2 : 0) : 0;
+      // The Arctic Guardian (AG1, spec 2f): the guardArea value (2.5 + 1.5 per threatened ally covered; 0 with none), plus 2 per foe within 4 of her for
+      // Winter Wolf (the line has someone to bite) or 1 per hurt ally covered for Hearthkeeper. Winter Wolf's radius is 3 when she holds the Inspiration to widen it.
+      case "winterWolf": case "hearthkeeper": { const r = w.kind === "winterWolf" && (a.inspiration || 0) >= 1 ? 3 : (w.radius || 2), inR = allies.filter((u) => u.id !== a.id && H.dist(s, a.x, a.y, u.x, u.y) <= r);
+        const n = inR.filter((u) => threatened(u) && !u.status?.intercept && !u.status?.loadShare).length; if (!n) return 0;
+        return 2.5 + 1.5 * n + (w.kind === "winterWolf" ? 2 * foes.filter((f) => H.dist(s, a.x, a.y, f.x, f.y) <= 4).length : inR.filter((u) => u.lf < u.maxLF).length); }
       case "guardArea": case "cushionArea": case "share": { const n = allies.filter((u) => threatened(u) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 2) && !u.status?.intercept && !u.status?.loadShare).length; return n ? 2.5 + 1.5 * n : 0; }
       case "oath": return !T.oath && tgt ? 2.5 : 0;
       case "faithWard": { const w = wardOf(s, a); return w && threatened(w) ? 5 : 0; }
@@ -4050,6 +4223,8 @@
       case "holdMore": return tgt?.status?.held?.by === a.id && tgt.status.held.freedoms.length < 2 ? 4 : 0;
       case "petrify": return tgt?.status?.held?.by === a.id && tgt.ownerTurns - (tgt.status.held.heldSince ?? 99) >= (w.heldTurns || 2) ? 8 : 0;
       case "gazeGarden": { const n = foes.filter((u) => !u.status?.held && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 6) && H.hasSight(s, a.x, a.y, u.x, u.y)).length; return n ? 4 + 2 * n : 0; }
+      case "shadowShackles": { const n = foes.filter((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && !u.status?.held && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 2)).length; return n ? 3 + 2 * n : 0; }   // Dark Elf Warrior DE1: nothing with no foe to chain; rises per unheld foe
+      case "chainAmbush": { const f = foes.filter((u) => !u.status?.held && !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 3)).sort((p, q) => H.dist(s, a.x, a.y, p.x, p.y) - H.dist(s, a.x, a.y, q.x, q.y))[0]; return f && H.dist(s, a.x, a.y, f.x, f.y) > 1 ? 4 : 0; }   // Dark Elf Warrior DE1: only when the nearest foe is farther than 1
       case "compare": case "check": {
         if (!tgt || active(tgt.status?.confirmed, tgt)) return 0;
         const have = new Set(ledger(s, a, tgt));
@@ -4231,7 +4406,7 @@
 
   const CLASS_NAMES = { greek_hero: "Greek Hero", auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
     super_hero: "Super Hero", esker: "Esker", super_heroine: "Super Heroine", super_villain: "Super Villain", defective_machine: "Defective Machine", teleporter: "Teleporter", clockwork: "Clockwork",
-    magistrate: "Magistrate", mutant_boar: "Mutant Boar", triumvirate_hero: "African Triumvirate Hero", boarman: "Boarman", animalTamer: "Animal Tamer", anime_protagonist: "Anime Protagonist", mma_fighter: "MMA Fighter", kickboxer: "Kickboxer", hypebeast: "Hypebeast", anime_duelist: "Anime Duelist", snail_knight: "Snail Knight", treasure_hunter: "Treasure Hunter", ranger: "Ranger", tech_billionaire: "Tech Billionaire", oil_billionaire: "Oil Billionaire", doctor: "Doctor", odysseus: "Odysseus", president: "President", detective: "Detective", modern_artist: "Modern Artist", cyph: "Cyph", maid: "Maid", general: "General", bastet: "Bastet", ninja: "Ninja", police_officer: "Police Officer", thief: "Thief", monkey_king: "Monkey King", hanuman: "Hanuman", jambavan: "Jambavan", rama: "Rama", lakshmana: "Lakshmana", sita: "Sita", hypnotist: "The Hypnotist", florence_oloo: "Florence Oloo", chitinous_archbishop: "Chitinous Archbishop", chitin_bishop: "Chitin Bishop", shardback: "Shardback", eldritch: "Eldritch Intruder", ravana: "Ravana", kumbhakarna: "Kumbhakarna", indrajit: "Indrajit", mandodari: "Mandodari", surpanakha: "Surpanakha", jatayu: "Jatayu", director: "Director", actor: "Actor", barbarian: "Barbarian", paladin: "Paladin", rogue: "Rogue", hooded_cyber_rogue: "Cyber Punk Rogue", medusa: "Medusa", cleric: "Cleric", steam_walker: "Steam Walker", ornithopter: "Ornithopter", engineer: "Engineer", origamist: "Origamist", mangaka: "Mangaka", aviator_hero: "Aviator Hero", jiang_qing: "Jiang Qing", starfarer: "Starfarer", pioneer: "Pioneer", martial_artist: "Ascending Martial Artist", memorialist: "Memorialist", hot_pot_berserker: "Hot Pot Berserker", chef: "Chef", seedkeeper: "Seedkeeper", ferryman: "Ferryman", pearl_diver: "Pearl Diver", orgonite_trooper: "Orgonite Trooper", leviathan_suit: "Leviathan Suit", scale_firmware: "Scale Firmware", white_jacket_gunner: "White-Jacket Gunner", bronze_admin: "Bronze Administrator", horned_suit: "Horned Suit", teal_eel: "Teal Eel", remora_adventurer: "Remora Adventurer" };
+    magistrate: "Magistrate", arctic_guardian: "The Arctic Guardian", mutant_boar: "Mutant Boar", triumvirate_hero: "African Triumvirate Hero", boarman: "Boarman", animalTamer: "Animal Tamer", anime_protagonist: "Anime Protagonist", mma_fighter: "MMA Fighter", kickboxer: "Kickboxer", hypebeast: "Hypebeast", anime_duelist: "Anime Duelist", snail_knight: "Snail Knight", treasure_hunter: "Treasure Hunter", ranger: "Ranger", tech_billionaire: "Tech Billionaire", oil_billionaire: "Oil Billionaire", doctor: "Doctor", odysseus: "Odysseus", president: "President", detective: "Detective", modern_artist: "Modern Artist", cyph: "Cyph", maid: "Maid", general: "General", bastet: "Bastet", ninja: "Ninja", police_officer: "Police Officer", thief: "Thief", monkey_king: "Monkey King", hanuman: "Hanuman", jambavan: "Jambavan", rama: "Rama", lakshmana: "Lakshmana", sita: "Sita", hypnotist: "The Hypnotist", florence_oloo: "Florence Oloo", chitinous_archbishop: "Chitinous Archbishop", chitin_bishop: "Chitin Bishop", shardback: "Shardback", eldritch: "Eldritch Intruder", ravana: "Ravana", kumbhakarna: "Kumbhakarna", indrajit: "Indrajit", mandodari: "Mandodari", surpanakha: "Surpanakha", jatayu: "Jatayu", director: "Director", actor: "Actor", barbarian: "Barbarian", paladin: "Paladin", rogue: "Rogue", hooded_cyber_rogue: "Cyber Punk Rogue", medusa: "Medusa", cleric: "Cleric", steam_walker: "Steam Walker", ornithopter: "Ornithopter", engineer: "Engineer", origamist: "Origamist", mangaka: "Mangaka", aviator_hero: "Aviator Hero", jiang_qing: "Jiang Qing", starfarer: "Starfarer", pioneer: "Pioneer", martial_artist: "Ascending Martial Artist", memorialist: "Memorialist", hot_pot_berserker: "Hot Pot Berserker", chef: "Chef", seedkeeper: "Seedkeeper", ferryman: "Ferryman", pearl_diver: "Pearl Diver", orgonite_trooper: "Orgonite Trooper", leviathan_suit: "Leviathan Suit", scale_firmware: "Scale Firmware", white_jacket_gunner: "White-Jacket Gunner", bronze_admin: "Bronze Administrator", horned_suit: "Horned Suit", teal_eel: "Teal Eel", remora_adventurer: "Remora Adventurer", dark_elf_warrior: "The Dark Elf Warrior" };
   // ── The Emissary's memory (docs/emissary.md, "What it remembers") ──
   // memory: { classId: { met, won } } from the account. No memory: the seeded random roll it always was (roll("")).
   // With memory it weighs the kits it has worn against you plus one it has not (seeded): one Thompson guess each,
@@ -4339,5 +4514,61 @@
     turnEnd(s, a, log) { Chef()?.turnEnd?.(s, a, log); },
     resistHit(s, src, tgt, inst) { return Chef()?.resistHit?.(s, src, tgt, inst) || null; },
   };
-  return { holyOf, austerity: Austerity, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips };
+  // The Arctic Guardian's frost line (AG1, claude-arctic-guardian-spec 2a): a foe that ends a walk, jump or climb within the line's radius of a holder takes
+  // the bite once a round: a 10-potency hit from her (the ordinary damage path, so reactions and wards apply) and 15 AP of tempo debt (7 for a Cold-Born
+  // foe: frost debt is halved for one built for the cold). Allies, foes under truce with her, and foes outside the radius are never bitten.
+  const Arctic = {
+    BITE: 10, DEBT: 15,
+    coldBorn: (u) => (u?.traits || []).some((x) => (typeof x === "string" ? x : x?.id) === "coldBorn"),   // a trait is an id or { id } (spirit.js, enemy-summons.js)
+    MARK: 11,   // Trip Threshold's strike (content.js tripThreshold, potency 11)
+    holds: (g) => g?.character === "arctic_guardian",
+    // Wolf Shield (spec 2c): a ranged single-target attack from 2+ tiles (rules.reactiveDefense.minRange) at an ally adjacent to her lands on her; it spends her
+    // reaction, once a round, and marks the shooter (its Trip Threshold strike fires at the start of the shooter's next turn). Areas and fields pass.
+    shieldFor(s, src, tgt, inst, H) {
+      if (s.preview || !inst || src.side === tgt.side) return null;
+      const blast = inst.delivery === "field" || ["radius", "plus", "board", "cone", "line"].includes(inst.area?.shape);
+      if (blast || inst.delivery === "contact" || H.dist(s, src.x, src.y, tgt.x, tgt.y) < (s.rules.reactiveDefense?.minRange ?? 2)) return null;
+      const g = Object.values(s.actors).find((u) => Arctic.holds(u) && !u.defeated && u.id !== tgt.id && u.side === tgt.side && (u.reaction || 0) >= 1
+        && u.status?.wolfShieldRound !== s.round && H.dist(s, u.x, u.y, tgt.x, tgt.y) === 1);
+      if (!g) return null;
+      g.reaction -= 1; st(g).wolfShieldRound = s.round;
+      st(src).tripMark = { by: g.id, potency: Arctic.MARK, set: s.round };
+      H.log(s, { kind: "effect", actor: g.id, target: tgt.id, text: `Wolf Shield: ${g.name} takes the shot for ${tgt.name}, and marks ${src.name}.`, why: ["Wolf Shield: a ranged shot from 2 or more tiles at an ally beside her; her reaction, once a round."] });
+      return g;
+    },
+    // ag_inspiration (spec 2d): 1 Inspiration when an intercept of hers takes a hit that would have downed the ally (its LF at or below the hit),
+    // once per ally per battle. The spend is Winter Wolf's radius 3 (case "winterWolf").
+    mayInspire(s, g, ally) { return !!ally && Arctic.holds(g) && !g.defeated && !st(g).agSaved?.[ally.id]; },   // cheap gate before damage.js replays the hit
+    saved(s, g, ally, would, H) {   // would: what the hit deals the ally with no intercept (damage.js replays it on a copy)
+      if (!Arctic.mayInspire(s, g, ally) || !(would >= ally.lf)) return;
+      (st(g).agSaved ||= {})[ally.id] = true;
+      H.inspire?.(s, g, 1, "agSave");   // classH's door to Inspiration.gain (ledgers.js)
+    },
+    markFires(s, a, H) {
+      const m = a?.status?.tripMark; if (!m || a.defeated) return;
+      delete a.status.tripMark;
+      const g = H.actor(s, m.by); if (!g || g.defeated) return;
+      H.hit(s, g, a, { ability: "tripThreshold", name: "Trip Threshold", concept: "threshold", delivery: "routed", area: { shape: "single" }, damageType: H.conceptChannel?.("threshold") || "albedo", tier: "basic" }, m.potency, ["Wolf Shield marked the shooter: the strike lands at the start of its turn."]);
+    },
+    // Rune Ready (spec 2c): her first Trip Threshold each of her turns costs 0 ΦF; AP is still paid. Stamped by ownerTurns when the cast is paid.
+    runeReady: (a, id) => id === "tripThreshold" && Arctic.holds(a) && a.runeReadyTurn !== a.ownerTurns,
+    paid(a, m) { if (m?.runeReady) a.runeReadyTurn = a.ownerTurns; },
+    lineEnd(s, a, H) {
+      if (!a || a.defeated || s.preview) return;
+      for (const g of Object.values(s.actors)) {
+        const fl = g.status?.frostLine;
+        if (!fl || g.defeated || g.id === a.id || g.side === a.side || fl.until <= g.ownerTurns || fl.bitRound === s.round) continue;
+        if ((a.truceWith === g.id && a.truceUntil >= s.round) || (g.truceWith === a.id && g.truceUntil >= s.round)) continue;
+        if (H.dist(s, a.x, a.y, g.x, g.y) > fl.radius) continue;
+        fl.bitRound = s.round;
+        const debt = Arctic.coldBorn(a) ? Math.floor(Arctic.DEBT / 2) : Arctic.DEBT;
+        const n = H.hit(s, g, a, { ability: "winterWolf", name: "Winter Wolf", concept: "threshold", delivery: "contact", damageType: H.conceptChannel?.("threshold") || "albedo", tier: "ultimate" }, Arctic.BITE, ["The foe ended a move inside the frost line."]) || 0;
+        a.tempoDebt = (a.tempoDebt || 0) + debt;
+        H.log(s, { kind: "frostBite", actor: g.id, target: a.id, text: `The frost wolf bites ${a.name} at ${g.name}'s line: ${n} damage, and ${debt} AP owed.` });
+        return;
+      }
+    },
+  };
+  function seesThrough(o, b) { return Stealth.seesThroughBarrier(null, o, b); }   // Night-Sighted (DE1): engine.js hasSight asks here
+  return { seesThrough, holyOf, austerity: Austerity, stoicism: Stoicism, arctic: Arctic, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
 });

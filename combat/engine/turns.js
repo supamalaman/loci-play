@@ -252,8 +252,8 @@
         }
       }
       if (a?.concedeStall && !s.preview) { a.concedeStall = false; log(s, { kind: "parley", actor: a.id, text: `${a.name} sits out the turn (conceded in a battle of minds).` }); a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); return; }   // Mind duel: a forced stall skips the whole turn
-      if (a?.flattened && !a.defeated && !s.preview) { a.flattened = false; a.popped = true; log(s, { kind: "flattened", actor: a.id, text: `${a.name} peels itself off the ground and sits out the turn (flattened).`, why: ["Animated Body: a lethal ordinary blow flattens a cartoon instead of finishing it. Only orgonite or a dream lands in full."] }); a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); return; }   // Animated Body AB1a (R-20261122-44)
-      if (a?.popped && !s.preview) a.popped = false;   // Animated Body: this turn is its own; it can be flattened again from now on
+      if (a?.flattened && !a.defeated && !s.preview) { a.flattened = false; a.popped = true; log(s, { kind: "flattened", actor: a.id, text: `${a.name} peels itself off the ground and sits out the turn (flattened).`, why: ["Animated Body: the first lethal ordinary blow flattens a cartoon once a battle instead of finishing it; the next lethal blow finishes it. Orgonite or a dream lands in full."] }); a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); return; }   // Animated Body AB1a (R-20261122-44)
+      if (a?.popped && !s.preview) a.popped = false;   // Animated Body: this turn is its own (a cartoon flattens once a battle, so the next lethal blow finishes it)
       if (a && s.rules.soul && a.maxSoul == null) { a.maxSoul = s.rules.soul.max; if (a.soul == null) a.soul = a.maxSoul; }
       if (a?.husk && !a.status?.buried) { a.tempo = 0; if (!s.preview) { log(s, { kind: "ritual", actor: a.id, text: `${a.name} is an empty husk and cannot act.` }); ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }
       if (a && !a.defeated && !s.preview && !s.film) {
@@ -295,6 +295,11 @@
       if (MaidSystems && a.character === "maid") for (const found of MaidSystems.visibleFilth(s, a, (x, y) => hasSight(s, a.x, a.y, x, y)))
         log(s, { kind: "observe", actor: a.id, tiles: [found.tile], text: `${a.name} spots battle residue at (${found.tile.join(",")})${found.level > 1 ? ` (${found.level} layers)` : ""}.`, why: ["Maintenance Eye reveals the visible residue, not its source."] });
       settleHomeward(s, a);
+      if (Climate && s.weatherState && !s.preview && !s.film && !a.defeated && hasTrait(a, "skyReader")) {   // TB2 Sky-Reader (interaction perks S1b): the place survey's forecast card is open, so the two-round forecast shows with no AP spent; logged when it changes
+        const ahead = Climate.forecast(s.weatherState, moduleArena(s.arena), { seed: s.seed, round: s.round, rounds: 2 });
+        const sky = (i) => Climate.data.weather[ahead[i]?.weather]?.name || ahead[i]?.weather, read = ahead.length ? `Sky-Reader: next round ${sky(0)}${ahead[1] ? `, the round after ${sky(1)}` : ""}.` : "";
+        if (read && read !== a.skyRead) { a.skyRead = read; log(s, { kind: "observePlace", actor: a.id, text: read }); }
+      }
       tendPlants(s, a);   // Horticulture Expertise (true-forms.js)
       if (a.communed && !a.defeated && a.lf < a.maxLF) {   // Vegetative Propagation: the holder's plants regrow.
         const owner = s.actors[a.communed.owner];
@@ -707,7 +712,8 @@
       if (a.id === "player" && s.round <= 2) s.mirror.lfLostByRound2 = Math.max(s.mirror.lfLostByRound2 || 0, (s.mirror.initialLF - a.lf) / Math.max(1, s.mirror.initialLF));
       if (Climate && s.weatherState && !a.defeated && !s.film) {   // the set has no weather
         const sky = Climate.sky(s), micro = Climate.microclimate(moduleArena(s.arena), sky);
-        const climateEnd = Climate.endOfTurn(a, sky, micro);
+        const sunRank = Math.min(2, a.perkMods?.ranks?.sunDiscipline || 0), hardy = hasTrait(a, "hardy");   // interaction perks S1b: LH1 Hardy halves heat stress, A09 Sun Discipline takes 1 LF off per rank (R-20261206-25)
+        const climateEnd = Climate.endOfTurn(a, sky, micro, hardy || sunRank ? { mul: hardy ? 0.5 : 1, less: sunRank, names: [...(hardy ? ["Hardy ×0.5, rounded down"] : []), ...(sunRank ? [`Sun Discipline ${sunRank}: −${sunRank} LF`] : [])] } : null);
         for (const ev of climateEnd.events) { log(s, ev); if (climateEnd.lfLoss) hit(s, { id: "weather", name: "Heat stress", side: "wild" }, a, null, climateEnd.lfLoss, [ev.text], { label: "Heat stress", damageType: "nigredo" }); }
       }
       if (a.form?.golden) for (const ally of Object.values(s.actors).filter(u => u.id !== a.id && u.side === a.side && !u.defeated && dist(s, a.x, a.y, u.x, u.y) <= 3)) {

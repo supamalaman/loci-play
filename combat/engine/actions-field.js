@@ -13,6 +13,16 @@
     const { Director, Performers, Traps, Vows, ab, actorAt, checkOutcome, classH, dist, hasSight, hasTrait, inside, log, spendTempo, tileAt } = H;
     const { OG, Orders, VerbTech, apply, targeting } = K;
     const family = {
+      perform(s, a) {   // Sumo S2 (crowd/perform deed): play to the crowd. 20 AP and 1 Inspiration, once a battle; Fame's perform row reads inspirationPerformed.
+        if (s.modeSetup?.mode !== "sumo") return "There is no crowd here: a performance needs the bout.";
+        if (s.crowdPerformed?.[a.id]) return `${a.name} has performed for this crowd already.`;
+        if (!H.Inspiration || H.Inspiration.of(a) < 1) return "Performing takes 1 Inspiration.";
+        if ((a.tempo || 0) < 20) return "Performing takes 20 action points.";
+        const spendError = spendTempo(s, a, 20, "Perform"); if (spendError) return spendError;
+        if (!H.Inspiration.spend(s, a, 1, "perform")) return "Performing takes 1 Inspiration.";
+        (s.crowdPerformed ||= {})[a.id] = true;
+        log(s, { kind: "performance", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} turns to the crowd and performs: the dohyō roars.`, why: ["20 AP and 1 Inspiration, spent on the crowd. Fame remembers a performance."] });
+      },
       touristPhoto(s,a,act) { return H.Tourist.photo(s,a,act,H.touristH()); },
       touristExit(s,a,act) { return H.Tourist.exit(s,a,act,H.touristH()); },
       touristDepart(s,a) { return H.Tourist.depart(s,a); },
@@ -143,8 +153,17 @@
         return rows;
       } },
     };
+    const performCards = {
+      perform: { type: "perform", drawer: "act", options(s, a, extra = {}) {
+        if (s.modeSetup?.mode !== "sumo") return [];
+        const off = s.crowdPerformed?.[a.id] ? `${a.name} has performed for this crowd already.` : (H.Inspiration?.of(a) || 0) < 1 ? "Performing takes 1 Inspiration." : (a.tempo || 0) < 20 ? "Performing takes 20 action points." : "";
+        return [{ act: { type: "perform", actor: a.id }, label: "Perform for the crowd · 20 AP · 1 Inspiration", cost: 20, off: !!off, why: off, help: "Play to the crowd once this bout: Fame remembers a performance." }];
+      } },
+    };
     H.actionCards ||= {};
     for (const type of Object.keys(harvestCards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-field.js)`);
     Object.assign(H.actionCards, harvestCards);
+    for (const type of Object.keys(performCards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-field.js)`);
+    Object.assign(H.actionCards, performCards);
   })();
 });

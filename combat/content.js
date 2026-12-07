@@ -998,6 +998,33 @@
       reveal: "Shockwave hits everyone within 2 tiles of you and shoves them 1 tile away. It is not a line, so barriers don't stop it.",
       prompt: "Why does a membrane that filters projectiles amplify a pressure wave?",
     },
+    // Sumo S2 (cursor-sumo-match-spec#S2): the ONI2 kit, carried by oni_yokozuna as learned techniques.
+    // Numbers sibling-priced against Shockwave (7 ΦF, 10 potency, 1 tile in every direction): a focused
+    // one-body shove pays 5 for 9 and two tiles; the grab and the stance pay for their second effect.
+    tachiai: {
+      name: "Tachiai", tier: "basic", concepts: ["inertia"], delivery: "contact", target: "enemy",
+      area: { shape: "single" },
+      mechanism: "The opening clash of a sumo bout: shoulder first, everything behind it, one body driven back.",
+      cost: 5, range: 1, potency: 9, effect: "damage", knockback: 2,
+      reveal: "Tachiai deals 9 potency and shoves its target 2 tiles away. In a sumo bout, a target at the clay's edge goes out.",
+      prompt: "Why does the first contact of a bout carry the whole body's mass?",
+    },
+    beltGrab: {
+      name: "Belt Grab", tier: "refined", concepts: ["inertia"], delivery: "contact", target: "enemy",
+      area: { shape: "single" },
+      mechanism: "Take the belt, drag the body in, and hold it: the grab that starts the clinch.",
+      cost: 6, range: 2, potency: 6, effect: "damage", pull: 1, startsSubmission: true,
+      reveal: "Belt Grab reaches 2 tiles, deals 6 potency, pulls its target 1 tile toward you, and starts a clinch hold on it.",
+      prompt: "What does holding the belt let you decide that holding a limb does not?",
+    },
+    dohyoEdge: {
+      name: "Dohyō Edge", tier: "refined", concepts: ["inertia"], delivery: "self", target: "self",
+      area: { shape: "single" },
+      mechanism: "In a sumo bout, set your feet at the clay's edge and become part of the ring: shoves move you one tile less.",
+      cost: 5, range: 0, potency: 0, effect: "damage",
+      reveal: "In a sumo bout, Dohyō Edge braces you for two of your turns: every shove against you carries 1 tile less. Outside a bout there is no edge to dig into, and it does nothing.",
+      prompt: "Why does a fighter rooted at the edge give ground slower than one braced in the middle?",
+    },
     recoilCascade: {
       name: "Recoil Cascade", tier: "ultimate", concepts: ["elasticity"], delivery: "line", target: "tile", pierce: true,
       area: { shape: "line" },
@@ -2429,7 +2456,7 @@
     animalTamer: "wilds", boarman: "wilds", ecologist: "wilds", esker: "wilds", hedge_witch: "wilds", monkey_king: "wilds", mutant_boar: "wilds", mycologist: "wilds", ranger: "wilds", shaman: "wilds",
     black_armor: "court", triumvirate_hero: "court", daedalus: "court", general: "court", knight: "court", magistrate: "court", mao_zedong: "court", odysseus: "court", oni_yokozuna: "court", paladin: "court", pharaoh: "court", president: "court", samurai: "court", soldier: "court",
     artemesia: "arcane", bastet: "arcane", celestial_priestess: "arcane", devouring_mother: "arcane", ember_judge: "arcane", forest_spirit: "spirit", frogan: "arcane", hypnotist: "arcane", florence_oloo: "lab", chitinous_archbishop: "arcane", chitin_bishop: "arcane", shardback: "cosmic", eldritch: "cosmic", jujutsu_sorcerer: "arcane", medusa: "arcane", new_oni: "arcane", ritual_chanter: "arcane", tofu_archer: "arcane", tofu_warden: "arcane", tofu_yokai: "arcane", wizard: "arcane",
-    moonflower: "arcane", archivist_elf: "arcane", bard_elf: "arcane", astral_security: "arcane", celestial_astral: "arcane",
+    moonflower: "arcane", archivist_elf: "arcane", bard_elf: "arcane", dark_elf_warrior: "arcane", astral_security: "arcane", celestial_astral: "arcane",
     auditor_goblin: "civic", architect: "civic", cleric: "civic", doctor: "civic", engineer: "civic", fbi_agent: "civic", mason: "civic", pioneer: "civic", planner: "civic", police_officer: "civic", policeOfficer: "civic", surveyor: "civic", tactical_operative: "civic", yogaInstructor: "civic",
     arborist: "green", fieldBotanist: "green", gardener: "green", pathfinder: "green", rainkeeper: "green",
     cyanotype_artist: "ink", mangaka: "ink", modern_artist: "ink", origamist: "ink",
@@ -2439,6 +2466,7 @@
     deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", teal_eel: "wake", remora_adventurer: "wake",
     hanuman: "ayodhya", jambavan: "ayodhya", rama: "ayodhya", lakshmana: "ayodhya", sita: "ayodhya", jatayu: "ayodhya", ravana: "lanka", maricha: "lanka", kumbhakarna: "lanka", indrajit: "lanka", mandodari: "lanka", surpanakha: "lanka",
     hot_pot_berserker: "interdimensional",
+    arctic_guardian: "wilds",   // AG1: "A beast, or a person whose partner in the fight is a living thing outside the city": her partner is the frost wolf
     snail_knight: "cosmic",   // a Cartoon: on Cosmic's wall, sub-crew the Cartoons (SUBCREW_OF below; R-20261123-39, R-20261201-44)
     chef: "street", treasure_hunter: "street", anime_duelist: "stage",   // the Treasure Hunter (TH1; crew street: "hands, a hustle, or a night shift", he scavenges the map)
     hooded_cyber_rogue: "posterity",
@@ -2713,7 +2741,16 @@
     }
     // The Snail Knight (muse-snail-knight-spec K1-K2, R-20261201-44/-45/-46, R-20261204-36: Inertia + Interposition): a Cartoon, never on the setup roster or any picker (randomEventOnly); he reaches
     // battle only by the rare random-foe roll (engine/factions.js cartoonFoe, called from engine.js randomEncounterOptions; rules.cartoons.rareFoe) or as a staged unit.
+    // The Arctic Guardian (AG1, claude-arctic-guardian-spec 2b/2e): Cold-Born, Protective, Loyal; wheelhouse Preservation (the blend Interposition + Preservation holds
+    // Hearthkeeper). Dark until AG2 lands her sprites and teaching scenario: randomEventOnly keeps her off every roster and picker (AG2 removes it), as FS1 did.
+    if (characters.arctic_guardian) Object.assign(characters.arctic_guardian, { randomEventOnly: true, traits: ["coldBorn", "protective", "loyal"], wheelhouse: "preservation", wheelhouseEnabled: true, reserve: ["preservation"],
+      conceptPool: ["interposition", "threshold", "preservation"] });
+    if (characters.arctic_guardian) delete characters.arctic_guardian.configs;   // until AG2 wires her sheet: a character with configs must have one (combat.test six-pose sprite check)
     if (characters.snail_knight) Object.assign(characters.snail_knight, { randomEventOnly: true, cartoon: true, traits: ["heavyArmor", "animatedBody", "slimeBody"] });
+    // The Dark Elf Warrior DE1 (claude-dark-elf-warrior-spec, 2026-12-04): Night-Sighted, Vengeful, Proud; wheelhouse Tension with the Stealth + Tension configs. Art lands with DE2 (build status prototype), so she stays out of random encounters until then.
+    if (characters.dark_elf_warrior) Object.assign(characters.dark_elf_warrior, { randomEventOnly: true, traits: ["nightSighted", "vengeful", "proud"], wheelhouse: "tension", wheelhouseEnabled: true, reserve: ["tension"], conceptPool: ["stealth", "constraint", "tension"],
+      configs: [{ id: "dark_elf_warrior-1", label: "Stealth + Constraint", primary: "stealth", secondary: "constraint", reserve: ["tension"], lens: {} },
+        { id: "dark_elf_warrior-tension", label: "Stealth + Tension", primary: "stealth", secondary: "tension", reserve: ["constraint"], lens: {} }] });
     // The Treasure Hunter's wheelhouse blend (TH1b; spec section 0: "Wheelhouse (10% NPC): Alternate Pathway"): the player reaches Discovery + Alternate Pathway with the reserve swap or the
     // second config, an NPC with the seeded secondary swap (engine/wheelhouse.js). That blend holds Relic Path; Sun Ward and Second Claim ride both pairs.
     if (characters.treasure_hunter) Object.assign(characters.treasure_hunter, { wheelhouse: "pathway", wheelhouseEnabled: true, reserve: ["pathway"], conceptPool: ["discovery", "extraction", "pathway"],
@@ -2727,6 +2764,7 @@
     if (characters.burlesque_dancer) Object.assign(characters.burlesque_dancer,{traits:["theLook","playfulness","ambitious"],wheelhouse:"lyricism",wheelhouseEnabled:true,reserve:["lyricism"],conceptPool:["tension","glamour","lyricism"],configs:[{id:"dancer-main",label:"Tension + Glamour",primary:"tension",secondary:"glamour",reserve:["lyricism"],lens:{}},{id:"dancer-torch",label:"Tension + Lyricism",primary:"tension",secondary:"lyricism",reserve:["glamour"],lens:{}}]});
     if (characters.hanuman) Object.assign(characters.hanuman, { traits: ["loyal", "courageous", "playfulness", "rivalrous"], startStates: ["hanumanBase", "hanumanForgotten"],
       learned: ["formBase", "formMonkey", "formGiant", "vanish"], allyFavors: ["jambavan"] });
+    if (characters.oni_yokozuna) Object.assign(characters.oni_yokozuna, { learned: ["tachiai", "beltGrab", "dohyoEdge"] });   // Sumo S2: the ONI2 kit rides learned, like Hanuman's forms
     if (characters.jambavan) characters.jambavan.traits = ["contemplative", "traditionalist", "honorable"];
     if (characters.jatayu) Object.assign(characters.jatayu, { traits: ["aerodynamic", "loyal", "courageous"], startStates: ["jatayuAloft", "jatayuLastWord"] });   // Jatayu (docs/jatayu-build.md): winged, so he breaks the serpent noose
     // SN1b reads Medusa's serpentBearer tag off her class record (classes-data.js), not off this roster:

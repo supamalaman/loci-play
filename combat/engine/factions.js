@@ -144,6 +144,7 @@
     function scenarioCivilians(s, opts) {
       if (s.mirror) s.mirror.salvagePicked = 0;   // SC17 salvage count starts at zero (slice 4; moved from engine.js at merge, engine cap)
       if (Array.isArray(opts.civilians)) for (const c of opts.civilians) H.Civilian.present(s, c);
+      if (Number.isInteger(opts.summonSlots) && opts.summonSlots > 0 && s.actors.player) s.actors.player.summonSlots = opts.summonSlots;   // C2t (R-20261206-14): a teaching battle's extra summon slots, this battle only
       if (Array.isArray(opts.lendSummons) && s.actors.player) s.actors.player.lentSummons = opts.lendSummons.slice();   // Tandem T2b: a teaching scenario lends a summon for this battle (summons.js familiarSet)
       if (typeof opts.answerTeach === "string" && opts.answerTeach) s.answerTeach = opts.answerTeach;   // Tandem T5b: a teaching scenario lets its lent tandem show the Answer (never written to the account)
       if (opts.lendVouch && typeof opts.lendVouch === "object" && typeof opts.lendVouch.id === "string") s.bondVouches = [...(s.bondVouches || []).filter((v) => v.id !== opts.lendVouch.id), { ...opts.lendVouch, lent: true }];   // Bonds B6 teaching: a pact lent for this battle (nothing is written to the account; account.js settleCourt skips it)

@@ -2163,7 +2163,7 @@
       if(cand.type==="contractSpeak"||cand.type==="contractPrepare")return apply(s,cand,{preview:true}).ok?Math.min(16,4+(ab(cand.ability).potency||ab(cand.ability).protection||0)*.3):-1;
       if (ClassRuntime?.aiVeto?.(s, a, cand)) return 0;   // Esker never aims at its own ward while the line holds (classes/esker.js)
       if (cand.type === "ability" && a.status?.overpressure && !ClassRuntime?.wire?.[cand.ability]?.relief) return 0;   // overpressure: vent (a relief wire) or nothing — Strike and moves still score, mirroring the beforeAbility guard
-      if (["observe","investigate","observePlace","observePlant","observeStructure","commune","communeStructure"].includes(cand.type)||cand.observationGoal) {   // Investigate I2: the deep look scores from its study option
+      if (["observe","investigate","observePlace","observePlant","observeStructure","documentContext","commune","communeStructure"].includes(cand.type)||cand.observationGoal) {   // Investigate I2: the deep look scores from its study option
         const firstFor = (t) => (t === "commune" && communeFirstFor(s, a, cand.object)) || (t === "communeStructure" && awakenFirstFor(s, a, cand.object));
         const ot = cand.type === "observe" && cand.target ? s.actors[cand.target] : null;   // Mystery half-1: Observe rips the observed unit's ONE oldest set plan, so a foe holding any face-down card is worth studying once. Counts only, never contents; allies' cards are not; only a unit already inclined to Observe (value > 0: trait or necessity) adds it
         const ripOf = (v) => (v > 0 && ot && ot.side !== a.side && (H.mysteryUnitCount?.(s, ot.id) || 0) > 0 ? (s.rules.mystery?.ai?.ripPerCard ?? 0) : 0);

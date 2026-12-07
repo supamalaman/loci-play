@@ -49,7 +49,8 @@
     const parts = { ...p }, vessels = { ...vesselsOf(account) };
     for (const [t, q] of Object.entries(r.parts)) parts[t] -= q * n;
     vessels[vessel] = (vessels[vessel] || 0) + n;
-    const out = { ...account, seeds: account.seeds - fee, parts, vessels };
+    const m = account?.market && typeof account.market === "object" ? account.market : {};
+    const out = { ...account, seeds: account.seeds - fee, parts, vessels, market: { ...m, fired: Math.max(0, Math.floor(m.fired) || 0) + n } };   // Seed Bank SB3: the Kiln Venture counts each vessel fired (market.js keeps the field)
     if (fluxed) out.orgonite = (account.orgonite || 0) - fluxed;
     return { ok: true, account: out, fluxed };
   }

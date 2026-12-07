@@ -1197,6 +1197,7 @@
         if (thornTiles.length) { const te = findOpp("thorn", "pathway", "taxes", null, "thornTax"); if (te) { edgeUsed(s, te.id); why.push(`Thorns choke the route at (${thornTiles[0].join(",")})${thornTiles.length > 1 ? ` and ${thornTiles.length - 1} more` : ""}: +${thornTiles.length} budget spent [${te.id}].`); } }
         why.push(`Route length ${inst.route.length - 1} of ${inst.routeBudget}.`);
       }
+      if (inst.ability === "dohyoEdge" && !s.outcome) { if (s.modeSetup?.mode === "sumo") { a.status.edgeStance = { label: "Dohyō Edge", owner: a.id, expiresAt: a.ownerTurns + 2 }; log(s, { kind: "effect", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} digs in at the dohyō edge: shoves move them one tile less for two turns.` }); } else log(s, { kind: "effect", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} looks for the clay's edge and finds none: Dohyō Edge needs a sumo bout.` }); }   // Sumo S2: a self stance; the knock path reads it
       const recipients = areaRecipients(s, a, inst, inst.tiles, true);
       const targets = recipients.targets;
       if (targets.length > 1) s.stats.multiHits += 1;
@@ -1502,14 +1503,23 @@
     // Sumo S1: a forced move that leaves the target on land off the clay is a ring-out (the knock itself below never changes for it).
     function knock(s, a, t, n, inst, direction = "push") {
       const from = [t.x, t.y], result = knockMove(s, a, t, n, inst, direction);
+      const saltSpent = !!(a && a._saltPrimed); if (a) delete a._saltPrimed;
+      if (saltSpent && (t.x !== from[0] || t.y !== from[1])) { delete a.status.saltToss; log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `The salt carries ${a.name}'s shove one tile farther.` }); }   // Sumo S2: salt spends only on a shove that moves someone; a resisted shove keeps it
       const MR = H.modeRules;
-      if (s.modeSetup?.mode === "sumo" && MR?.onClay && !t.defeated && !s.film && (t.side === "player" || t.side === "enemy") && (t.x !== from[0] || t.y !== from[1]) && (s.arena?.landW == null || t.x < s.arena.landW) && !MR.onClay(s.modeSetup, t.x, t.y))
+      if (s.modeSetup?.mode === "sumo" && MR?.onClay && !t.defeated && !s.film && (t.side === "player" || t.side === "enemy") && (t.x !== from[0] || t.y !== from[1]) && (s.arena?.landW == null || t.x < s.arena.landW) && !MR.onClay(s.modeSetup, t.x, t.y)) {
         log(s, { kind: "ringOut", actor: a?.id, target: t.id, tiles: [[t.x, t.y]], text: MR.markRingOut(t, direction === "current" ? null : a?.id, true) });
+        if (saltSpent) (s.cardTelemetry ||= {})["sumo.ringOut"] = (s.cardTelemetry["sumo.ringOut"] || 0) + 1;   // Sumo S2 telemetry: salted ring-outs, not plays
+      }
       return result;
     }
     function knockMove(s, a, t, n, inst, direction = "push") {
       const current = direction === "current";
       if (!current) n = H.fruitPushBonus?.(s, a, t, n, direction) ?? n;   // Sinkerfruit (respec S2b1): Mainspring
+      if (!current && direction === "push" && a) {   // Sumo S2: salt and the Vow of the Ring read here, the one place every technique shove passes
+        if (a.status?.saltToss && a.status.saltToss.expiresAt > a.ownerTurns && s.order?.[s.turnIndex] === a.id) { n += a.status.saltToss.tiles ?? 1; a._saltPrimed = true; }   // spent in knock(), only if the shove moves someone
+        const vb = inst?.ability ? H.Vows?.techBoon?.(s, a) : null; if (vb?.shoveAdd) n += vb.shoveAdd;   // a sworn stance reads on techniques, never on card pushes
+      }
+      if (!current && direction === "push" && s.modeSetup?.mode === "sumo" && t.status?.edgeStance && t.status.edgeStance.expiresAt > t.ownerTurns) { n = Math.max(0, n - 1); if (n === 0) { log(s, { kind: "resist", actor: t.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name} holds the dohyō edge: the shove moves nothing.` }); return; } }
       if (H.hasTrait?.(t, "packStrong") && (t.states?.relicGold || t.relicBrokeRound === s.round)) { n = Math.max(0, n - 1); if (n === 0) return; }   // Treasure Hunter (TH1), Pack Strong: carrying treasure (or the blow that just cracked the gold, this round) shortens a knock by 1; the gold breaks inside the hit, before this runs
       if (s.film?.kind === "banquet" && a && (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet)?.pairHolds(s, a, t)) { log(s, { kind: "resist", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `The meal holds: ${t.name} is not moved.` }); return; }   // the Chef's table, spec 5d G3
       if (bossRules?.formImmovable?.(t)) { log(s, { kind: "resist", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name}'s exoskeleton doesn't budge.` }); return; }   // learned forms: Exoskeleton

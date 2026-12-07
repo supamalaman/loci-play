@@ -72,6 +72,22 @@
   const createInspectorEngine = content => root.ConceptCombat.engine(content, D, G, V, S, W, PK, MD, SM, SQ, DS, Loot?.data, INS, MIR, BOSS, root.ConceptCombatPresident);
   const E = createInspectorEngine(C);
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // Sumo S3: a read-only presentation of the featured foe's live battle state.
+  function sumoFeatured(s) {
+    if (s?.modeSetup?.mode !== "sumo" || s.outcome) return null;
+    return Object.values(s.actors || {}).find(a => a.side === "enemy" && a.character === "oni_yokozuna" && !a.defeated && !a.notArrived) || null;
+  }
+  function sumoBossMarkup(s) {
+    const a = sumoFeatured(s); if (!a) return "";
+    const max = Math.max(1, Number(a.maxLF) || 1), lf = Math.max(0, Math.min(max, Number(a.lf) || 0)), pct = Math.round(100 * lf / max);
+    const ring = (a.vows || []).some(v => v.on === "technique" && v.boon === "vowOfTheRing" && (v.untilTurn ?? -1) >= (a.ownerTurns ?? 0));
+    const edge = a.status?.edgeStance && a.status.edgeStance.expiresAt > (a.ownerTurns ?? 0);
+    return `<section class="cc-sumo-boss" aria-label="Featured sumo opponent"><div class="cc-sumo-boss-name"><strong>${esc(a.name)}</strong><span>Yokozuna</span></div><div class="cc-sumo-boss-meter" role="progressbar" aria-label="${esc(a.name)} life force" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${lf}"><i style="width:${pct}%"></i></div><span class="cc-sumo-boss-lf">${lf} / ${max} LF</span>${ring ? '<span class="cc-sumo-boss-stance">Vow of the Ring</span>' : ""}${edge ? '<span class="cc-sumo-boss-stance">Dohyō Edge</span>' : ""}</section>`;
+  }
+  function sumoGyojiOpening(s) {
+    if (!sumoFeatured(s) || s.round !== 1 || s.turnIndex !== 0 || (s.log || []).some(e => e.kind === "announce" && e.text === "Hakkeyoi!")) return null;
+    return { round: s.round, kind: "announce", text: "Hakkeyoi!" };
+  }
   // A revealed summon's true-form traits and unlocked technique, for its status card.
   // Menu entries (Mala, 2026-10-11): the row shows name, cost and ONE line; the full rules live in the rollover, and the
   // rollover is left empty when it would only repeat the row.
@@ -882,6 +898,7 @@
       <div class="cc">
         <div class="cc-main">
           <div class="cc-banner" id="ccBanner"></div>
+          <div id="ccSumoBoss" hidden></div>
           <section id="ccAgentControls" class="cc-agent-controls" aria-label="Live agent connection" hidden>
             <div class="cc-agent-row"><strong id="ccAgentStatus" role="status"></strong><button type="button" id="ccAgentReconnect">Reconnect agent</button><button type="button" id="ccAgentBuiltin">Use built-in AI</button></div>
             <details id="ccAgentConnection"><summary>Connect your agent</summary><p>Copy this command into your active agent chat. Keep that chat working while you play.</p><div class="cc-agent-row"><input id="ccAgentCommand" aria-label="Agent connection command" readonly><button type="button" id="ccAgentCopy">Copy agent command</button></div></details>
@@ -3210,6 +3227,7 @@
       U.packSources = null;
       resetFollow();
       U.s = E.create({ ...U.setupOpts, receiptId: `tourist-${Date.now()}-${seed}` , cognitive: U.account.cognitive, seeds: U.account.seeds, orgonite: { player: U.account.orgonite || 0 }, inspiration: U.setupOpts?.inspiration ?? (U.account.inspiration || 0), victories: U.setupOpts?.victories ?? (U.account.victories || {}), emissaryMemory: U.setupOpts?.emissaryMemory ?? (U.account.emissary || {}), self: U.account.self, mirror: U.account.mirror, unlockedSummons: A.unlockedSummons(U.account), contracts: U.account.contracts, imitatedTraits: IM ? IM.carried(U.account) : [], gaiaBoons: GB && !U.setupOpts?.focusedDreamTest ? GB.battleOptions(GB.of(U.account).standing) : [], perkMods: A.perkMods(U.account) }); U.s.ruinsAcct = { read: { ...(U.account.dive?.read || {}) }, taken: { ...(U.account.dive?.taken || {}) }, dives: U.account.dive?.dives || 0 }; U.actions = []; U.report = null; U.answered = null; U.fxPlayer?.skip(); if (root.FX3) FX3.release(); U.fxFrame = null; U.bubbles = []; U.actionCues = {}; U.facing = {};   // Sunken Ruins BD3: read-only dive-record snapshot for ruins below (the engine never writes the account)
+      const sumoCue = sumoGyojiOpening(U.s); if (sumoCue) U.s.log.push(sumoCue);
       U.inBattle = true;
       if (!practice && !U.wasTestBattle) { const inv = U.s.actors.player?.inventory || []; U.packSources = packSourcesOf(inv, packed.carried); }   // Q1: which copies were packed, so a pickup never joins the default
       if (!practice && root.ConceptCombatInjury) { const kept = U.setupOpts?.injuries ?? U.account.injuries ?? {}; for (const a of Object.values(U.s.actors)) if (a.side === "player" && kept[a.character]) a.injuries = root.ConceptCombatInjury.begin(a, a, { injuries: kept }); }   // wounds cross battles (practice bodies arrive clean)
@@ -4507,6 +4525,9 @@
         if (ch === "T") drawTree(px, py, tw, th, 0);
         if (ch === "h") drawHedge(px, py, tw, th, 0);
       }
+      for (const [x, y] of s.site?.tiles || []) if (!unseen(x, y)) onGround(x, y, (px, py) => {
+        g.save(); g.fillStyle = "rgba(225, 180, 82, .32)"; g.fillRect(px + 2, py + 2, tw - 4, th - 4); g.restore();
+      });
       for (const patch of s.successionPatches || []) onGround(patch.x, patch.y, () => {
         const [cx, cy] = centre(patch.x, patch.y), r = Math.max(3, tw * 0.1);
         g.save(); g.globalAlpha = 0.88;
@@ -5390,6 +5411,7 @@
     }
     function renderBanner() {
       const s = U.s, d = E.decider(s), a = d ? s.actors[d.actor] : null;
+      const boss = $("ccSumoBoss"), bossHtml = sumoBossMarkup(s); if (boss) { boss.innerHTML = bossHtml; boss.hidden = !bossHtml; }
       const p = controlledFighter(s);
       if (s.film && !p) {   // the player is off-camera (stashed): the set is the whole banner
         const mine = s.film.owner === "player", meal = s.film.kind === "banquet";   // Chef W2 (R-20261130-05): a banquet is the Chef's table, not a film set
@@ -5527,7 +5549,7 @@
         ...(p.status?.drowning ? [{id:"recoverWater",label:`${E.recoverWater(s,controlledId(s))?.label} (${E.recoverWater(s,controlledId(s))?.cost} AP)`,off:!E.recoverWater(s,controlledId(s))?.allowed || p.tempo<(E.recoverWater(s,controlledId(s))?.cost||20),why:"Drowning continues until you recover or leave water. This uses your turn's action points."}] : []),
         { id: "guard", ap: U.s.rules.actionCosts.guard, label: `Guard (${U.s.rules.actionCosts.guard} AP)${root.ConceptCombatVows?.refuses(U.s, p, "guard") ? " · sworn off" : ""}${p.tenant?.rentDue && p.tenant.hostId === p.id ? " · her keep" : ""}`, off: p.guardUsedThisTurn || p.tempo < U.s.rules.actionCosts.guard,   // Vows: Open Guard stays labelled; choose() still sends guard so confirmVow can fire
           why: `Cuts incoming LF damage by ${Math.round(U.s.rules.guardReduction.min * 100)}% to ${Math.round(U.s.rules.guardReduction.max * 100)}%, more the more AP you still hold when you set it, until your next turn starts.${p.guardUsedThisTurn ? " Already set this turn." : ""}` },   // Vows: Open Guard
-        { id: "observe", label: `Observe ▸ (${U.observeInvest} AP)`, off: p.tempo < U.observeInvest,
+        { id: "observe", label: `Observe ▸ (${U.observeInvest} AP)`, off: p.tempo < U.observeInvest, opensIfShort: Math.min(2, p.perkMods?.ranks?.weatherwise || 0) > (p.weatherwiseUsed || 0),   // A07 Weatherwise: a free place survey inside stays reachable when AP is short
           why: `Learn a visible character's traits and abilities, or read the place's weather. Each 10 AP of effort adds one insight point. (Investigate goes deeper.)${p.tempo < U.observeInvest ? ` Not enough AP: the effort is ${U.observeInvest}.` : ""}` },
         ...(INS?.data?.rules?.investigate ? [{ id: "investigate", label: `Investigate ▸ (all ${p.tempo} AP)`, off: p.tempo < INS.data.rules.investigate.minAP + invTax(s, p) || E.heldCostMul(s, controlledId(s)) !== 1,
           why: E.heldCostMul(s, controlledId(s)) !== 1 ? "You can't Investigate while held: every action costs more than the AP you have left." : p.tempo < INS.data.rules.investigate.minAP + invTax(s, p) ? `Needs at least ${INS.data.rules.investigate.minAP + invTax(s, p)} AP${invTax(s, p) ? ` (${invTax(s, p)} more with a wounded head)` : ""}. Investigate spends everything you have left.` : `Spend the rest of your turn studying one target. Finds the hardest things first (your focus kind first, if you chose one), +${INS.data.rules.investigate.depthBonus} points for the depth, carries up to ${INS.data.rules.investigate.carryCap}. Your turn ends and your reaction is spent until next round.` }] : []),
@@ -5750,7 +5772,8 @@
                  { id: `finish-insp:${t.id}`, submitOn: t.id, finish: true, pay: "inspiration", label: `Finish the submission on ${t.name} · 1 Inspiration (keep your bar)`, why: `${t.name} gets one answer: break the hold (${R.finishBreakAp} AP owed and their reaction) or submit. 1 Inspiration is spent either way; your ultimate bar stays full.` }]
               : [{ id: `finish:${t.id}`, submitOn: t.id, finish: true, off: !canFinish, label: `Finish the submission on ${t.name} · full ULT or 1 Inspiration`, why: `${t.name} gets one answer: break the hold (${R.finishBreakAp} AP owed and their reaction) or submit. The bar or Inspiration is spent either way.${canFinish ? "" : " You need a full ultimate bar or 1 Inspiration."}` }])];
         }) : []),
-        { id: "grapple", grapple: true, off: p.tempo < E.grappleCost(s, controlledId(s)), label: `Grapple · ${E.grappleCost(s, controlledId(s))} AP · ${E.strongGrip(s, controlledId(s)) ? "always holds (Strong Grip)" : `${Math.round(s.rules.grapple.base * 100)}% to hold`}`, why: `No damage. A held target cannot move or dodge for the rest of this round and the next, and loses ${s.rules.grapple.apCut} AP. Harder against a guard, easier on a stunned target. A hold breaks when either unit is moved by anything but its own Move, Jump or Climb (a shove, pull, throw, dash, swap, teleport or dodge).` }];
+        { id: "grapple", grapple: true, off: p.tempo < E.grappleCost(s, controlledId(s)), label: `Grapple · ${E.grappleCost(s, controlledId(s))} AP · ${E.strongGrip(s, controlledId(s)) ? "always holds (Strong Grip)" : `${Math.round(s.rules.grapple.base * 100)}% to hold`}`, why: `No damage. A held target cannot move or dodge for the rest of this round and the next, and loses ${s.rules.grapple.apCut} AP. Harder against a guard, easier on a stunned target. A hold breaks when either unit is moved by anything but its own Move, Jump or Climb (a shove, pull, throw, dash, swap, teleport or dodge).` },
+        ...(s.modeSetup?.mode === "sumo" ? [{ id: "perform", off: !!s.crowdPerformed?.[p.id] || (p.inspiration || 0) < 1 || p.tempo < 20, label: "Perform for the crowd · 20 AP · 1 Inspiration", why: s.crowdPerformed?.[p.id] ? "You have performed for this crowd already." : "Play to the crowd once this bout: Fame remembers a performance." }] : [])];
       // Action seams A3b: the Observe and Investigate drawers read their rows from the action cards.
       // A card row becomes the menu row it always was: same id, label, off and (for an on-row) text — the
       // card's help is what the menu showed as why. off-rows carry the handler's own refusal sentence.
@@ -6283,6 +6306,7 @@
       if (U.menu === "dig") { const ok = act({ type: "digBackpack", actor: "player", item: it.dig }); if (ok) U.menu = "root"; return; }
       if (U.menu === "cook") { const ok = act({ type: "cook", actor: "player", recipe: it.recipe }); if (ok) U.menu = "root"; return; }
       if (U.menu === "attend") { const ok = act({ type: "attend", actor: "player", kind: it.kind }); if (ok) U.menu = "root"; return; }
+      if (it.id === "perform") return act({ type: "perform", actor: "player" });   // Sumo S2: the crowd deed (engine/actions-field.js perform)
       if (U.menu === "summons" && it.beastKey) return act({ type: "callBeast", actor: "player", key: it.beastKey, at: it.at });   // a learned beast: no summon question
       if (U.menu === "summons" && it.dreamKey) return act({ type: "callDream", actor: "player", key: it.dreamKey, unlocked: summonUnlocks() });   // an unlocked dream: no question either (the engine reads costs + once-only off battle state, not the act)
       if (U.menu === "summons" && it.pactLine) return act({ type: "callPact", actor: "player", line: it.pactLine, at: it.at });   // a pacted line: no question either (the engine reads the sign + standing off its battle-start book, not the act)
@@ -6292,6 +6316,7 @@
       if (U.menu === "investigate" && (it.id === "investigatePlant" || it.id === "investigateStructure")) { const ok = act(it.act); if (ok) { U.menu = "root"; render(); } return; }
       if (U.menu === "investigate") { U.insightTarget = it.id; const ok = act(it.act); if (ok) { U.menu = "root"; render(); } return; }
       if (U.menu === "observe") {
+        if (it.id === "documentContext") { act(it.act); return; }
         if (it.id === "report") { act({ type: "insight", actor: "player", action: "report" }); return; }
         if (it.id === "place") { act(it.act); return; }
         if (it.id === "observePlant") { act(it.act); return; }
@@ -6772,7 +6797,7 @@
       return act(a);
     }
     function miseTile(at) { const M = U.mise; if (!M) return; M.slots[M.active].at = at; const next = M.slots.findIndex((sl) => !sl.at); if (next >= 0) M.active = next; render(); }
-    function abilityAction(){return {type:"ability",actor:"player",ability:U.sel.ability,cureChoice:C.abilities[U.sel.ability]?.cureChoices ? U.cureChoice : undefined,part:U.prunePart,gap:U.gap,sectionAxis:U.sectionAxis,projectionProperty:U.projectionProperty,projectionAxis:U.projectionAxis,fragment:U.fragmentKind,fragmentId:U.fragmentId,montageParts:U.montageParts.filter(Boolean),prototypeSource:U.prototypeSource,recombineParts:U.recombineParts.filter(Boolean),whatIfAs:U.whatIfAs,overclock:U.overclock,reveal:U.reveal,announce:!U.quickened&&(U.sel.m.tier==="ultimate"||U.sel.m.effect==="damage")&&U.announce,revelation:U.revelation||1,deception:!U.quickened&&U.sel.m.tier==="ultimate"&&U.announce&&U.deception,quickened:U.quickened||null,role:U.sel.ability==="audition"?U.audRole||null:null,vow:U.sel.ability==="audition"?U.audVow||null:null,gear:U.sel.ability==="ulaula"?U.gearPick||2:null,surrender:U.sel.ability==="publicPromise"?U.promiseSurrender||"retreat":null};}
+    function abilityAction(){return {type:"ability",actor:"player",ability:U.sel.ability,cureChoice:C.abilities[U.sel.ability]?.cureChoices ? U.cureChoice : undefined,part:U.prunePart,gap:U.gap,sectionAxis:U.sectionAxis,projectionProperty:U.projectionProperty,projectionAxis:U.projectionAxis,fragment:U.fragmentKind,fragmentId:U.fragmentId,montageParts:U.montageParts.filter(Boolean),prototypeSource:U.prototypeSource,recombineParts:U.recombineParts.filter(Boolean),whatIfAs:U.whatIfAs,overclock:U.overclock,reveal:U.reveal,announce:!U.quickened&&(U.sel.m.tier==="ultimate"||U.sel.m.effect==="damage")&&U.announce,revelation:U.revelation||1,deception:!U.quickened&&U.sel.m.tier==="ultimate"&&U.announce&&U.deception,quickened:U.quickened||null,role:U.sel.ability==="audition"?U.audRole||null:null,vow:U.sel.ability==="audition"?U.audVow||null:null,gear:U.sel.ability==="ulaula"?U.gearPick||2:null,surrender:U.sel.ability==="publicPromise"?U.promiseSurrender||"retreat":null,channel:U.sel.ability==="premeditation"?(U.channel||"nigredo"):undefined,namedChannel:U.sel.ability==="premeditation"?(U.channel||"nigredo"):undefined};}
     function renderDetail() {
       const s = U.s, el = $("ccDetail"), p = controlledFighter(s);
       if (s.outcome) { el.innerHTML = reportHtml(); bindReport(el); mountKeeper(el, "battleOver", { entryKey: U.s.receiptId || U.s.seed }); return; }   // Arantxa (S4b): the report keeps its keeper
@@ -6860,6 +6885,8 @@
       const cureSelect = U.mode === "target" && C.abilities[id]?.cureChoices;
       const cureChoice = cureSelect ? Object.hasOwn(cureSelect, U.cureChoice) ? U.cureChoice : Object.keys(cureSelect)[0] : null;
       const cureControl = cureSelect ? `<label>${id === "quietInstruction" ? "Cue" : "Suggestion"} <select id="ccCureChoice">${Object.entries(cureSelect).map(([key, label]) => `<option value="${esc(key)}"${key === cureChoice ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></label>` : "";
+      // Premeditation names one damage channel (GH2; Fiferail AD batch-1, LIES 3: the picker was missing, nothing set U.channel).
+      const premControl = id === "premeditation" ? `<label>Named channel <select id="ccPremChannel">${Object.entries(C.damageTypes).map(([key, t]) => `<option value="${esc(key)}"${(U.channel || "nigredo") === key ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>` : "";
       const special = U.mode !== "target" ? "" : m.effect==="sectionCut" ? `<label>Cut axis <select data-special="sectionAxis"><option value="row" ${U.sectionAxis==="row"?"selected":""}>Row</option><option value="column" ${U.sectionAxis==="column"?"selected":""}>Column</option></select></label>` : m.effect==="project" ? `<label>Copy <select data-special="projectionProperty"><option value="height" ${U.projectionProperty==="height"?"selected":""}>Height</option><option value="surface" ${U.projectionProperty==="surface"?"selected":""}>Surface</option></select></label><label>Axis <select data-special="projectionAxis">${["north","east","south","west"].map(q=>`<option value="${q}" ${U.projectionAxis===q?"selected":""}>${q}</option>`).join("")}</select></label>${m.projectFragment?`<label>Held fragment <select data-special="fragmentId">${(p.heldFragments||[]).map(f=>`<option value="${esc(f.id)}" ${U.fragmentId===f.id?"selected":""}>${esc(f.kind)} · (${f.at?.join(",")||"held"})</option>`).join("")}</select></label>`:""}` : m.effect==="clip" ? `<label>Clip <select data-special="fragmentKind">${["cover","water","mulch","thorns","absorbOneLine","wallProtection10","membrane","growthStage"].map(q=>`<option value="${q}" ${U.fragmentKind===q?"selected":""}>${q}</option>`).join("")}</select></label>` : m.effect==="paste" ? `<label>Paste held <select data-special="fragmentId">${(p.heldFragments||[]).map(f=>`<option value="${esc(f.id)}" ${U.fragmentId===f.id?"selected":""}>${esc(f.kind)} · (${f.at?.join(",")||"held"})</option>`).join("")}</select></label>` : m.effect==="montage" ? `<div class="cc-edge-note">Photomontage records three techniques you have seen: delivery, area, and harm channel. Select each observed non-ultimate technique.</div>${[0,1,2].map(i=>`<label>Part ${i+1} <select data-montage="${i}"><option value="">Choose observed technique</option>${observed.map(q=>`<option value="${q.id}" ${U.montageParts[i]===q.id?"selected":""}>${esc(C.abilities[q.id].name)}</option>`).join("")}</select></label>`).join("")}` : "";
       const copyable = (bid) => { const dd = C.abilities[bid]; return dd && dd.tier === "basic" && (!dd.timing || dd.timing === "immediate") && !dd.announce && dd.effect === "damage" && dd.target === "enemy" && dd.area?.shape === "single" && Number.isFinite(dd.potency); };
       const innoSpecial = U.mode !== "target" ? "" : m.effect === "prototype" ? `<div class="cc-edge-note">Prototype copies one witnessed damaging basic at ×0.7, otherwise unmodified.</div><label>Copy <select data-inno="prototypeSource"><option value="">Choose witnessed basic</option>${observed.filter(q=>copyable(q.id)).map(q=>`<option value="${q.id}" ${U.prototypeSource===q.id?"selected":""}>${esc(C.abilities[q.id].name)}</option>`).join("")}</select></label>`
@@ -6870,7 +6897,7 @@
       el.innerHTML = `<div class="cc-title"><span class="cc-tier t-${m.tier}">${TIER[m.tier]}</span>${esc(m.name)} <span class="cc-muted">${esc(C.concepts[m.concept].name)} · ${x.source}</span></div>
         ${earthHint}
         ${m.tier === "ultimate" && s.dreamSpace?.owner === p.id ? `<p class="cc-edge-note">${DS?.canFinishUltimate(p, s.dreamSpace, s.rules) ? "Dream finisher: full ULT is ready. The barrier and dream bonus hold through announcement and responses; this technique closes the dream after resolving. No extra aura pulse." : "Dream finisher needs a full ULT bar inside your own unburned dream."}${m.timing === "delayed" ? " This delayed move closes the dream when scheduled; its later trigger uses the ordinary field." : ""}</p>` : ""}
-        ${cureControl}${special}
+        ${cureControl}${premControl}${special}
         ${innoSpecial}
         ${U.mode === "target" && m.effect === "damage" ? `<label>Quickened <select id="ccQuickened"><option value="" ${!U.quickened?"selected":""}>Normal · response window applies</option><option value="snap" ${U.quickened==="snap"?"selected":""}>Snap · no reaction · ×0.6 potency</option>${m.tier === "ultimate" ? `<option value="lastWord" ${U.quickened==="lastWord"?"selected":""} ${p.quickenedSpent?.[id]?"disabled":""}>Last Word · full power · spend ultimate for battle</option>` : ""}</select></label>` : ""}
         ${U.mode === "target" && m.effect === "damage" && !E.mindset(U.s, controlledId(U.s))?.noOverclock ? `<label>Overclock · extra AP <select id="ccOverclock"><option value="0">No overclock</option>${Array.from({length:Math.floor(maxOverclock/5)},(_,i)=>(i+1)*5).map(n=>`<option value="${n}" ${U.overclock===n?"selected":""}>+${n} AP · ×${((shownTempo+n)/shownTempo).toFixed(2)} potency${Math.max(0,shownTempo+n-p.tempo)?` · ${shownTempo+n-p.tempo} debt`:""}</option>`).join("")}</select></label>` : ""}
@@ -6908,6 +6935,7 @@
         U.sel.m = U.sel.tg.m;
         render();
       };
+      const pc = el.querySelector("#ccPremChannel"); if (pc) pc.onchange = () => { U.channel = pc.value; renderDetail(); };
       const pp = el.querySelector("#ccPrunePart"); if(pp) pp.onchange=()=>{U.prunePart=pp.value;renderDetail();};
       const gp = el.querySelector("#ccGap"); if(gp) gp.onchange=()=>{U.gap=gp.value;renderDetail();};
       const qc = el.querySelector("#ccQuickened"); if (qc) qc.onchange = () => { U.quickened = qc.value; if (qc.value) { U.announce = false; U.deception = false; } renderDetail(); };
@@ -7033,7 +7061,7 @@
           pv = PVR.settle(completions, brokenHere);
           if (U.s.presenceWon) pv.marks.push(U.s.presenceWon.mark || "overawed");
           if (VT && !testBattle()) VT.settleHaul(U.s, pv);   // verbs: salvage haul pays at settle (verbtech.settleHaul; codex-loci-verbs-1); test battles mint nothing, like the pens   (before the debt claim, so a debtor's haul pays the debt; 1.3.455 audit)
-          if (DB) { for (const o of DB.finishOwed(U.s)) { U.account.debt = (U.account.debt || 0) + o.seeds; pv.lines.push(`Debt carried home (${o.lender}): ${o.tempo} tempo → ${o.seeds} Seeds on the ledger.`); } const cl = DB.claimStipend(U.account, pv.seeds); pv.seeds = cl.remainder; if (cl.paid) pv.lines.push(`Stipend pays debts first: ${cl.paid} Seeds to the ledger.`); }
+          if (DB) { for (const o of DB.finishOwed(U.s)) { if (SBK && !testBattle()) { const fd = SBK.foldDebt(U.account, o.seeds); U.account = fd.account; pv.lines.push(`Debt carried home (${o.lender}): ${o.tempo} tempo → ${o.seeds} Seeds on the ledger.`, fd.line); } else { U.account.debt = (U.account.debt || 0) + o.seeds; pv.lines.push(`Debt carried home (${o.lender}): ${o.tempo} tempo → ${o.seeds} Seeds on the ledger.`); } } const cl = DB.claimStipend(U.account, pv.seeds); pv.seeds = cl.remainder; if (cl.paid) pv.lines.push(`Stipend pays debts first: ${cl.paid} Seeds to the ledger.`); }
           if (SL && testBattle()) { for (const c of SL.finishCaught(U.s)) pv.lines.push(`Sealed ${c.name}: a test battle, so nothing is penned.`); }   // after-ship audit 1.3.453: test catches sold for Seeds
           else if (SL) { for (const c of SL.finishCaught(U.s)) { (U.account.pens || (U.account.pens = [])).push({ key: c.key, name: c.name, maxLF: c.maxLF || 0, dream: !!c.dream, boss: !!c.boss, ...(c.free ? { free: true } : {}) }); pv.lines.push(`Sealed ${c.name}: penned — keep it for bead progress or sell it at the stall.`); } const debt = SL.finishDebt(U.s); if (debt > 0) { U.account.level = Math.max(1, (U.account.level || 1) - debt); pv.lines.push(`Inheritances granted: −${debt} level${debt === 1 ? "" : "s"} (permanent).`); } }   // vessel economy: catches are penned (keep for bead progress or sell at the stall); grants cost nothing until they persist (loop 1a17ca7b95d)
         }
@@ -7099,7 +7127,7 @@
         if (!testBattle() && !U.practiceBattle && U.s.crewRep && typeof U.s.crewRep === "object") U.account = { ...U.account, crewRep: { ...(U.account.crewRep || {}), ...U.s.crewRep } };   // Reputation R1b (R-20261130-39): the battle's standing goes back to the save, before the exile settle below so an exorcism's halving is kept
         if (root.ConceptCombatTenancy && U.s.tenancy && !U.s.actors[U.s.tenancy.host]?.tenant?.borrowed && !testBattle() && !U.practiceBattle) { const hp = U.s.actors[U.s.tenancy.host], t = hp?.tenant, ts = root.ConceptCombatTenancy.settle(U.account, { won: U.s.outcome.winner === "player", heldBack: !!t?.heldBack, uses: t?.uses, usesMax: t?.usesMax, exorcised: !!U.s.tenancy?.exorcised }); U.account = ts.account; U.reward.lines.push(...ts.lines); }   // Exile tenancy (T0a): +4 a battle housed, +3 restraint
         if (MK && !testBattle()) { const mt = MK.tickMarket(U.account, { won: U.s.outcome.winner === "player" }); U.account = mt.account; U.reward.lines.push(...mt.lines); }   // vessel economy: the market-day turns on real battles (parts inflow, floods reset, campaign ticks, orders refresh)
-        if (SBK && !testBattle()) { const bd = SBK.settleBankDay(U.account, { rounds: U.s.round }); U.account = bd.account; U.reward.lines.push(...bd.lines); }   // Seed Bank SB1: the bank day turns with the market day on real battles of 3+ rounds (savings interest, dividend, standing)
+        if (SBK && !testBattle()) { const bd = SBK.settleBankDay(U.account, { rounds: U.s.round, payout: U.reward.seeds || 0, boardDone: Board && boardJob && Board.verify(boardJob, boardRecord).ok ? 1 : 0 }); U.account = bd.account; U.reward.lines.push(...bd.lines); }   // Seed Bank SB1: the bank day turns with the market day on real battles of 3+ rounds; SB2: payout is this battle's pay, garnished when a loan is overdue (savings interest, dividend, standing); SB3: boardDone, this battle's contract, tallied into board.done below
         if (root.ConceptCombatFruit && U.s.actors.rival?.fruit && !testBattle() && !U.practiceBattle) { const rs = root.ConceptCombatFruit.settleRival(U.account, { fruit: U.s.actors.rival.fruit.id, defeated: root.ConceptCombatFruit.rivalBeaten(U.s.actors.rival, U.s.actors), won: U.s.outcome.winner === "player", seed: U.s.seed }); U.account = rs.account; U.reward.lines.push(...rs.lines); }   // Sinkerfruit respec S4b: beat the rival, maybe win its fruit (account/fruit.js)
         if (root.ConceptCombatFruit) { const fd = root.ConceptCombatFruit.afterBattle(U.account, { won: U.s.outcome.winner === "player", test: testBattle(), seed: U.s.seed, abroad: U.s.actors.rival?.fruit?.id || null }); if (fd.dropped) { U.account = fd.account; U.reward.lines.push(fd.line); } }   // Sinkerfruit: a won battle can surface a pooled fruit (account/fruit.js)
         if (root.ConceptCombatOrders && !testBattle() && !U.practiceBattle) { const so = root.ConceptCombatOrders.settleOrders(U.account, U.s); U.account = so.account; U.reward.lines.push(...so.lines); }   // talk orders: trust + respect write home (practice saves nothing)
@@ -7344,6 +7372,7 @@
       if (unseen(t[0], t[1])) return "Unseen";
       const a = E.geometry.actorAt(s, ...t), b = E.geometry.barrierAt(s, ...t), tile = E.geometry.tileAt(s, ...t);
       const parts = [`(${t[0]},${t[1]}) ${tile.name}${tile.blocksMove ? " · blocks movement" : ""}${tile.blocksSightAtHeight >= 3 && tile.cover >= 1 ? " · full line cover" : tile.blocksSightAtHeight ? ` · sight profile ${tile.blocksSightAtHeight}` : " · sight passes"}`];
+      const siteLayer = s.site?.stacks?.[t.join(",")]?.[0]; if (siteLayer) parts.push(`Site: ${siteLayer.name}`);
       if (U.mode === "target" && U.sel?.tg) { const legal = U.sel.tg.legal.find(row => row.at[0] === t[0] && row.at[1] === t[1]); if (legal?.borrowSource) parts.push(`Borrow soil from (${legal.borrowSource.join(",")}) · +2 ΦF · +10 AP.`); if (legal?.dustFill) parts.push("Dust to Soil: form this fill from airborne dust."); }
       if (a?.status?.buried) { const names={m:"mulch",",":"turf",w:"mud","~":"mud","^":"thorn mat","*":"rubble"}, b=a.status.buried, n=s.rules.grading.burial.damage[b.material] || 4; parts.push(`Buried under ${names[b.material] || b.material}: ${n} LF a turn; free in ${Math.max(0,b.freeAt-a.ownerTurns)} turns.`); }
       parts.push(`Height ${E.geometry.heightAt(s, ...t)} · move cost ${tile.moveCost}${tile.cover ? ` · ${Math.round(tile.cover * 100)}% cover` : ""}${tile.hazard ? ` · ${tile.hazard} LF entry hazard` : ""}${tile.tpz ? " · TPZ protected" : ""}`);
@@ -7591,5 +7620,5 @@
       <ol class="cc-rush-roll">${names.map((n) => `<li><span aria-hidden="true">✓</span> ${esc(n)}</li>`).join("")}</ol>
       ${orbs.length ? `<p class="cc-rush-orbs"><b>Kept:</b> ${orbs.map(esc).join(" · ")}</p>` : ""}</section>`;
   }
-  root.ConceptCombatUI = { pickableConceptIds, lexiconSmall, lexiconText, lexiconMore, rushVictoryHtml, FOLLOW, followTarget, framePair, followable, camAt, camAlong, easeInOut, sceneMs, setPace, readingGapMs, createInspectorEngine, portraitSource, portraitMarkup, mindDuelMarkup, conversationMarkup, conversationScenes, learningScenes, auraPlacement: UI_auraPlacement, AURA_STANDING, FACE_ART, faceFile, SKY, skyFor, LEXICON_ART, lexiconOrder, statusMarks, WEATHER_ART, weatherTiles, heldPrices, HAZARD_ART, hazardFrame, SCENE_MS, menuBrief, menuRollover, apGate, apHead, freeFirstTag, defensiveResponsePrices, TEXT_SCENE_MS, DREAM_TIMELINE, dreamScenes, closeupScenes, boonScenes, arrivalScenes, eventScenes, pepTalkScenes, missedCallScenes, beliefScenes, heldBeliefScenes, BELIEF_TIMELINE, dodgeScene, DODGE_TIMELINE, scenePose, mount, modeAfterEngineAction, graphLayout, pickupPresentation, shouldFlipSprite, SPRITE_DIR };   // SPRITE_DIR: tools/check-sprite-facing.mjs
+  root.ConceptCombatUI = { sumoBossMarkup, sumoGyojiOpening, pickableConceptIds, lexiconSmall, lexiconText, lexiconMore, rushVictoryHtml, FOLLOW, followTarget, framePair, followable, camAt, camAlong, easeInOut, sceneMs, setPace, readingGapMs, createInspectorEngine, portraitSource, portraitMarkup, mindDuelMarkup, conversationMarkup, conversationScenes, learningScenes, auraPlacement: UI_auraPlacement, AURA_STANDING, FACE_ART, faceFile, SKY, skyFor, LEXICON_ART, lexiconOrder, statusMarks, WEATHER_ART, weatherTiles, heldPrices, HAZARD_ART, hazardFrame, SCENE_MS, menuBrief, menuRollover, apGate, apHead, freeFirstTag, defensiveResponsePrices, TEXT_SCENE_MS, DREAM_TIMELINE, dreamScenes, closeupScenes, boonScenes, arrivalScenes, eventScenes, pepTalkScenes, missedCallScenes, beliefScenes, heldBeliefScenes, BELIEF_TIMELINE, dodgeScene, DODGE_TIMELINE, scenePose, mount, modeAfterEngineAction, graphLayout, pickupPresentation, shouldFlipSprite, SPRITE_DIR };   // SPRITE_DIR: tools/check-sprite-facing.mjs
 })(typeof self !== "undefined" ? self : this);

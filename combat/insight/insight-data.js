@@ -187,7 +187,7 @@
     masterSummoner: { name: "Master Summoner", category: "biology", rare: true, text: "While in a Dream Space, may have one more summon out (two at most, from any source).", open: true },
     // Animated Body (codex-animated-body-trait-spec rev 2, AB1a; Mala 2026-11-13 R-20261113-01, made scary 2026-11-22 R-20261122-44). Rules: animated-body/animated-body.js.
     // Lab record: reference Game-altering 1400, never grafted (what you are, like immortal; surgery.js). The AB1b DEV "Cartoon body" toggle is the first carrier.
-    animatedBody: { name: "Animated Body", category: "biology", text: "A cartoon. Ordinary blows do a quarter, and a blow that should kill only flattens it: it sits out its next turn and is back at 1 LF (a blow before it has acted again leaves it at 1 LF without a second lost turn). Orgonite (a worn charm, a Posterity crew's drill, a tower's field) or a blow struck from inside an open dream lands in full and can finish it. Once a battle, Recover also straightens one injury grade, even at full ΦF.", open: true },
+    animatedBody: { name: "Animated Body", category: "biology", text: "A cartoon. Ordinary blows do a quarter, and the first ordinary blow that should kill only flattens it (once a battle): it sits out its next turn at 1 LF, and the next lethal blow finishes it. Orgonite (a worn charm, a Posterity crew's drill, a tower's field) or a blow struck from inside an open dream lands in full and can finish it the first time. Once a battle, Recover also straightens one injury grade, even at full ΦF.", open: true },
     immortal:      { name: "Immortal", text: "Doesn't die the way others do. Old things that look down on mortals will speak to them.", difficulty: 4 },
     // Divine DV1 (claude-divine-trait-spec, R-20261203-61, -65): what you are, like Immortal; never grafted or removed (surgery.js). Its rules live in
     // law/law.js (mortal law does not bind it) and engine/damage.js (the player's side defeating one costs 5 Divinity standing, once a battle).
@@ -242,8 +242,11 @@
     keenSenses:    { name: "Keen Senses", text: "Notices what others miss.", open: true, planned: "Observe costs 20% fewer AP; one extra card open on any deck it builds." },
     twentyTwentyVision: { name: "20/20 Vision", category: "biology", text: "Reads fine visual details: each Observe has one extra point toward a visible tell or biological trait. Clear sight is still required; unused visual effort does not carry over.", open: true },
     thinVeil: { name: "Thin Veil", category: "biology", text: "The door is thin: a hidden unit within 2 tiles is seen, and one at 3 tiles is not.", open: true },
-    nightSighted:  { name: "Night-Sighted", text: "Sees in poor light.", difficulty: 2, planned: "Smoke and Dream Space haze do not block its sight." },
-    hardy:         { name: "Hardy", text: "Shrugs off rough ground and weather.", open: true, planned: "Terrain-entry hazards and heat stress x0.5." },
+    nightSighted:  { name: "Night-Sighted", text: "Sees in poor light.", difficulty: 2, planned: "Dream Space haze does not block its sight (smoke and fog already do not; DE1)." },
+    hardy:         { name: "Hardy", text: "Shrugs off rough ground and weather: field damage -10, heat stress halved (3 to 1 LF, rounded down).", open: true },   // LH1 (interaction perks S1b): the heat half is engine/turns.js heat stress, climate.js endOfTurn
+    // Interaction perks S1b (claude-interaction-perks-RTB PERKS.md 2b, Lab valuations): two Lab feats on the weather. Biology, so nobody imitates them; not in biologySpawn (Lab only).
+    skyReader:     { name: "Sky-Reader", category: "biology", text: "Reads the sky at a glance: at the start of each of its turns it sees the next two rounds' weather (the log shows it when the forecast changes), for no action points.", open: true },
+    squallWalker:  { name: "Squall Walker", category: "biology", text: "Rain and squalls never weaken its abilities: in rain or a squall, the weather's multiplier on its hits is at least 1.", open: true },
     fleetFooted:   { name: "Fleet-Footed", text: "Quick on its feet, short of super speed: +1 movement.", open: true, combat: { extra: { moveBudgetAdd: 1 } } },
     // Cavalry and Heavy Armor (Mala, 2026-10-13): the Knight's body. Biology, so nobody imitates them.
     // Cavalry is the first owner turn only. Heavy Armor is a ward replaced each round. Wired in turns.js.
@@ -256,6 +259,7 @@
     // Cactus War (SA4c4, 2026-12-03): the communed cactus's. Wired in states.js (still_standing) and damage.js (battle_scars).
     still_standing: { name: "Still Standing", text: "The first time each battle it would fall below 1 LF, it stays at 1 instead.", open: true },
     battle_scars:  { name: "Battle Scars", text: "Each condition it carries adds 1 potency to its hits (at most 3).", open: true },
+    coldBorn:      { name: "Cold-Born", text: "Built for the long cold: heat wears her down.", difficulty: 2 },   // the Arctic Guardian (AG1, claude-arctic-guardian-spec 2b; G10): live, climate.js endOfTurn doubles heat stress (6 LF, not 3) and the frost bite halves its debt (class-runtime Arctic.lineEnd)
     plantKin:      { name: "Plant-Kin", text: "Green in the blood.", difficulty: 2, planned: "+2 LF at turn end on soil, mulch or growth; fire x1.25; Simples x1.25." },
     ironStomach:   { name: "Iron Stomach", text: "Hard to dose.", difficulty: 2, planned: "Herbal overdoses and poison x0.5; tolerance sets in one dose later." },
     frail:         { name: "Frail", text: "A body that gives out early: 10 less maximum LF.", difficulty: 2, combat: { extra: { maxLFAdd: -10 } }, planned: "Single hits of 15 or more also stagger." },
@@ -401,7 +405,7 @@
     // and the Pond dive counts a carried copy (dive/dive.js swims).
     biology: ["packStrong", "gills", "breathHolder", "theDeep", "superStrength", "superSpeed", "superDurability", "superHealing", "instantRegeneration", "weakToNigredo", "weakToAlbedo", "weakToCitrinitas", "weakToRubedo", "sinksLikeAStone",
       "dreamFragile", "supernaturalWeakness", "immortal", "divine", "animatedBody", "catNap", "touchedByMagic",
-      "survivalInstincts", "keenSenses", "twentyTwentyVision", "thinVeil", "nightSighted", "hardy", "fleetFooted", "cavalry", "heavyArmor", "plantKin", "ironStomach", "frail", "resonantVoice", "dreamTouched", "reach", "strongGrip",
+      "survivalInstincts", "keenSenses", "twentyTwentyVision", "thinVeil", "nightSighted", "hardy", "fleetFooted", "cavalry", "heavyArmor", /* the Arctic Guardian, AG1 */ "coldBorn", "plantKin", "ironStomach", "frail", "resonantVoice", "dreamTouched", "reach", "strongGrip", "skyReader", "squallWalker",
       "telepathy", "telekinetic", "denseMuscle", "vegetativePropagation", "highTolerance", "robot", "ceaselessAdaptation", "insaneReflexes", "cybernetic", "distributedIntelligence", "stickyFingers", "visage", "godlyAgility", "theLook", "perfectConcentration", "adhd", "fireblooded", "territorial", "quenchable", "spiritSight", "ruleOfTheThreshold", "purified", "exoskeleton", "broodmind", "molting", "faceless", "unbearable", "hollow", "rootbound", "greenblood", "woundedLand", "takeoff", "overheat", "platform", "goldenParachute", "burnRate"   /* form traits (learned forms, 2026-10-17; formOnly) */, "aerodynamic", "lightFrame", "ascended",
       /* anime theorycraft batch, 2026-10-26 */ "ironJaw", "poisonAffinity", "crushingHands", "typedSoul", "gyoEyes", "heavyBones", "copyEye", "oneBlindSpot", "treeWalker", "vesselBody", "soulLayers", "looseFit", "vatGrown", "shockEater", "pluggedEye", "oldBlood", "deepWells", "redSliver", "automailLimb", "softSoles", "filterLungs", "openVessel", "atlasBones",
       /* feats batch, 2026-10-27 */ "packMule", "fourArms",
@@ -902,11 +906,16 @@
       { kind: "realization", text: "He is gold only until he is hit. Chip him once with something cheap, then take what falls or fight the man underneath.", difficulty: 2, deep: true } ] },
     // The Anime Duelist (codex-anime-duelist-spec AD1a): 20/20 Vision is his scrutiny passive, Believer makes him aware of Battle Cards, Card Battler deepens his deck.
     // The Snail Knight (muse-snail-knight-spec K1-K2, R-20261201-43/-44/-51): a Cartoon under plate. Heavy Armor (Mala's ask), Animated Body (Mala: "as an anthropomorph"), and Slime Body (K2 trail).
+    // The Arctic Guardian (AG1, spec 2g). Weakness channels: range (3+ tiles is past the line) and heat (Cold-Born).
+    arctic_guardian: { traits: ["coldBorn", "protective", "loyal"], obs: [
+      { kind: "tell", text: "Cross her line and the wolf bites; hit her friends and she takes it.", difficulty: 1 },
+      { kind: "tell", text: "She keeps to the shade: baked paving in the heat costs her twice what it costs anyone else.", difficulty: 2 },
+      { kind: "realization", text: "Stay outside two tiles and shoot whoever stands apart from her, or fight her in the sun.", difficulty: 2, deep: true } ] },
     snail_knight: { traits: ["heavyArmor", "animatedBody", "slimeBody"], obs: [
       { kind: "tell", text: "His shell plates ring when anything hits them, and he barely notices.", difficulty: 1 },
       { kind: "tell", text: "He moves like he has all day, two steps where anyone else takes three.", difficulty: 1 },
       { kind: "tell", text: "A blow that should have dropped him only squashes him flat, and he pops back up.", difficulty: 1 },
-      { kind: "realization", text: "Ordinary blows will not end a cartoon: bring orgonite or a blow from inside a dream, and keep away from his slow advance.", difficulty: 2, deep: true } ] },
+      { kind: "realization", text: "A cartoon only flattens once a battle: the next lethal blow finishes him, and orgonite or a blow from inside a dream ends him the first time. Keep away from his slow advance.", difficulty: 2, deep: true } ] },
     anime_duelist: { traits: ["twentyTwentyVision", "believer", "cardBattler"], obs: [
       { kind: "tell", text: "He fans his cards before every move, as if someone in the stands should see them.", difficulty: 1 },
       { kind: "tell", text: "His deck is thicker than anyone else's here.", difficulty: 1 },
@@ -1017,6 +1026,10 @@
       { kind: "tell", text: "Tests the water with one finger before every descent.", difficulty: 1 },
       { kind: "tell", text: "Never takes the same way out of the water twice.", difficulty: 1 },
     ] },
+    dark_elf_warrior: { traits: ["nightSighted", "vengeful", "proud"], obs: [   // DE1 (claude-dark-elf-warrior-spec 2g)
+      { kind: "tell", text: "She vanishes, then the chain closes on whoever is near.", difficulty: 1 },
+      { kind: "weakness", channel: "rubedo", text: "Her chains reach 2 tiles (3 with Chain Ambush). A Resonance hit shakes a hold loose.", difficulty: 1 },
+      { kind: "realization", text: "When her bar is full, keep three tiles from her (four if she wears Tension), and break holds with Resonance.", difficulty: 2 } ] },
     teal_eel: { traits: ["gills", "proud", "loyal"], obs: [
       { kind: "tell", text: "The gill slits keep working when the hole floods. A drowning mark does not stay.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "On dry stone the coil has nothing to brace against. Fight them off the water.", difficulty: 1 },
@@ -1062,12 +1075,11 @@
       { kind: "tell", text: "Holds still for one beat too long before the reveal: whoever she catches looking pays to look away (Spotlit, Teased).", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "No audience, no leverage: smoke, walls, and anyone who cannot see her.", difficulty: 1 },
       { kind: "realization", text: "A Spotlight costs you only if you look away: aim your next technique at her, or break her sight line before she casts. Never start a turn beside her.", difficulty: 2 } ] },
-    // Greek Hero GH1: lines true while the stances only announce (Wythe AP, 2026-12-05: text must match the code). GH2 swaps in the spec's
-    // Observe strings ("He has named a channel — hit something else, or hit twice." / "Wait out the citadel; force only buys him AP.").
+    // Greek Hero GH2: Observe matches live stances (spec GREEK-HERO.md).
     greek_hero: { traits: ["honorable", "dutiful"], obs: [
-      { kind: "tell", text: "Squares up and says aloud what he is ready to bear: each stance costs him AP and a turn he did not strike.", difficulty: 1 },
+      { kind: "tell", text: "He has named a channel — hit something else, or hit twice.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Plain damage: nothing he does turns an ordinary blow aside.", difficulty: 1 },
-      { kind: "realization", text: "He trades this round's ΦF for later: press him on the round he holds his purse shut.", difficulty: 2 } ] },
+      { kind: "realization", text: "Wait out the citadel; force only buys him AP.", difficulty: 2 } ] },
     clown: { traits: ["fool", "playfulness"], chanceTraits: [["curious", 0.5]], obs: [
       { kind: "tell", text: "Pats its pockets down before anything big comes out of them.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "Short arms: everything it does reaches four tiles or fewer.", difficulty: 1 },

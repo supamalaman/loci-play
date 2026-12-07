@@ -18,7 +18,7 @@
 //   foes.traits: { classId: [traitId...] }              traits granted to that class when it is drawn as a foe (Spilled Pot: Kitchen Animism); a granted trait carries its passives at spawn (R-20261115-38)
 //   foes.look: { classId: { name?, sprite? } }         the drawn foe's name and sprite folder for this scenario (The Vocation: the maid's Vocational form, R-20261115-63)
 //   foes.lf: { classId: n }                           that drawn foe's maximum LF in place of the shared share (LF_BY_COUNT); the others keep the share (Big Game: the giant, R-20261123-43)
-//   companion: { character, lf? }                     one AI ally beside the player (random-ally-1), placed by the scenario; `lf` starts it below its maximum (Tandem T5a); without `lf` it starts full (Big Game)
+//   companion: { character, lf?, at? }                one AI ally beside the player (random-ally-1), placed by the scenario; `lf` starts it below its maximum (Tandem T5a); without `lf` it starts full (Big Game); `at: [x, y]` puts it on that tile instead (Across the Field, C3t)
 //   houses: "always"                                    rules.houses.chance becomes { default: 1 } for this battle
 //   foes: { fixed: [], unbound: summonId, at: [[x, y]] }           a tandem's Trial (Tandem T2c): the only foe is that tandem, unbound; without `at` it arrives where a called summon would, within 2 tiles of the player; never rolled (chainOnly), begun from the Tandem wing
 //   plants: [{ type, at: [x, y] }...]                   a vegetation species or object made on that tile by the game's own maker, replacing any object
@@ -47,6 +47,11 @@
   const LAW = ["policeOfficer", "police_officer", "fbi_agent", "tactical_operative"];
 
   const SCENARIOS = {
+    threeLayersDown: { id: "threeLayersDown", name: "Three Layers Down", minTier: 1, weight: 1, arenas: ["warfareField"], quiet: true, site: "crashSite",
+      foes: { fixed: ["scientist"] }, objective: { kind: "classic" },
+      text: { open: "Something came down here long before you. Document before you disturb the ground.",
+        mid: { when: { round: 3 }, text: "The ground keeps its own record. Disturb it before documenting, and context is lost." },
+        result: { player: "The field falls quiet.", enemy: "The field remains contested.", none: "The field waits for another day." } } },
     smallPrint:{id:"smallPrint",name:"The Small Print",minTier:1,weight:1,arenas:"any",quiet:true,
       foes:{fixed:["auditor_goblin"],at:[[6,3]],holdTurns:0},objective:{kind:"classic"},
       text:{open:"A small goblin straightens his bow tie and opens a much larger ledger. ‘Nothing personal. Just the particulars.’ Observe him, read his posted Statute, and vary your techniques: repeated witnessed attacks give him precedent.",
@@ -848,6 +853,38 @@
         mid: { when: { round: 3 }, text: "Their clock only advances when nobody stands beside them on the mark. Close the gap." },
         result: { player: "You held out, and their clock stayed short.", enemy: "Their mark filled. The field is theirs.",
           none: "Neither clock finished cleanly." } } },
+    // Across the Field (C3t; claude-math-combat-spec C3, MATH_COMBAT.md:222; R-20261206-10). Teaching Long Reach: Arantxa starts six
+    // tiles from the player, and Always by Your Side still fires when the player Guards beside the soldier; she pays the distance
+    // past four in ΦF. Appended last: the termination split is by index, so no other scenario moves. Open map: punchbowlRim (player at
+    // (0,3), the open row at y=3 is walkable from x=0 to x=10).
+    acrossTheField: { id: "acrossTheField", name: "Across the Field", minTier: 2, weight: 1, chainOnly: true,
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["soldier"], at: [[1, 3]], holdTurns: 3 },
+      companion: { character: "arantxa", at: [6, 3] },
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Arantxa stands six tiles off across the open ground, and a soldier is beside you. Guard while it is next to you: Always by Your Side teleports Arantxa behind you, and she fires over your shoulder. She has to cross the field to do it.",
+        mid: { when: { round: 3 }, text: "Her reach is eight tiles, and every tile past four costs her one ΦF. Within four it is free." },
+        result: { player: "The soldier is down. Arantxa crossed the whole field and paid for the tiles past four.", enemy: "The soldier wins. Guard beside it again, and let Arantxa reach across.",
+          none: "The rounds run out with the soldier still standing." } } },
+    // Three Petals (C2t; claude-math-combat-spec C2, MATH_COMBAT.md:221; R-20261206-05, R-20261206-07, R-20261206-14). Teaching the
+    // Corolla: a Sightline fighter (primary Sightline lent, secondary Harmony lent) calls two Sightline stand-in summons (Cat-Owl:
+    // Sightline + Stealth; The Raven: Inference + Sightline) against a pair. summonSlots: 2 lets both be out for this battle only.
+    // Appended last so the other records keep their index order; shard l holds it (termination-shards.mjs).
+    threePetals: { id: "threePetals", name: "Three Petals", minTier: 2, weight: 1, chainOnly: true,
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["soldier", "soldier"], at: [[6, 2], [6, 4]] },
+      lendPrimary: "sightline", lendConcept: "harmony",
+      lend: ["cat_owl", "raven"],
+      summonSlots: 2,
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Two Sightline summons are lent to you for this battle, and a pair of soldiers waits across the rim. Call both: a Sightline fighter with two Sightline summons standing close forms a Corolla, and their Sightline techniques hit harder.",
+        mid: { when: { round: 3 }, text: "A Corolla breaks when a member is knocked more than four tiles from the others, or falls. Keep the three together, and keep the soldiers from knocking one of them out of reach." },
+        result: { player: "The pair is down. The formation held, and the summons go back when the battle ends.", enemy: "The soldiers win. Keep the two summons close, and keep Sightline on the core.",
+          none: "The rounds run out with the pair still standing." } } },
   };
 
   return { SCENARIOS, LAW };

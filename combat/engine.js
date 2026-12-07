@@ -629,7 +629,7 @@
       if (!points || target.defeated) return; if (H.eatShock(s, target, "stun")) return; if (H.hasTrait(target, "perfectConcentration")) points = Math.ceil(points * (s.rules.concentration?.perfect?.stunMul ?? 1));   // shakes it off
       if (isMonster(target) && EM.resists(target, "stun")) { log(s, { kind: "resist", actor: source?.id || null, target: target.id, text: `${target.name} cannot be stunned.`, why: ["Preserved: kept exactly as it was."] }); return; }
       if (target.boss && bossRules?.statusImmune(target,"stun")) { log(s,{kind:"resist",actor:source?.id||null,target:target.id,text:`${target.name} shrugs off Stun while enraged.`,why:["The boss's authored enraged condition is immune to Stun."]}); return; }
-      if (target.form?.golden) { log(s, { kind: "resist", actor: source?.id || null, target: target.id, text: `${target.name} is beyond Stun while golden.`, why: ["The Integrated Self is immune to control effects."] }); return; } if (target.stillwater && !target.stillwaterUsed) { target.stillwaterUsed = true; log(s, { kind: "resist", actor: source?.id || null, target: target.id, text: `${target.name} breathes through the Stillwater Draught: the stagger finds no purchase (once per battle).` }); return; } if (target.status.stagger?.expiresAt > target.ownerTurns) points += target.status.stun?.points || 0;   // W9.4 stillwater + interactions (Muse-2): Stun on a staggered fighter stacks onto the queued disruption instead of refreshing it
+      if (target.form?.golden) { log(s, { kind: "resist", actor: source?.id || null, target: target.id, text: `${target.name} is beyond Stun while golden.`, why: ["The Integrated Self is immune to control effects."] }); return; } if (target.stillwater && !target.stillwaterUsed) { target.stillwaterUsed = true; log(s, { kind: "resist", actor: source?.id || null, target: target.id, text: `${target.name} breathes through the Stillwater Draught: the stagger finds no purchase (once per battle).` }); return; } if (target.status.stagger?.expiresAt > target.ownerTurns) points += target.status.stun?.points || 0;   // W9.4+Muse-2: Stun on stagger stacks onto the queued disruption
       if (currentId(s) === target.id && s.phase === "action") {
         const lost = Math.min(target.tempo, points); target.tempo -= lost;
         log(s, { kind: "stun", actor: source?.id || null, target: target.id, at:[target.x,target.y], text: `${target.name} is stunned: loses ${lost} action points now (${target.tempo} remain).`, why: [`${source?.name || "The effect"} disrupted ${points} tempo; Stun reduces the active turn instead of skipping it.`] });
@@ -637,6 +637,7 @@
         target.status.stun = { label: "Stun", owner: target.id, points: Math.max(target.status.stun?.points || 0, points) };
         log(s, { kind: "stun", actor: source?.id || null, target: target.id, at:[target.x,target.y], text: `${target.name} is stunned: −${target.status.stun.points} action points at their next turn start.`, why: ["The disruption is queued for the target's next action budget; it does not erase the whole turn."] });
       }
+      ClassRuntime?.stoicCompel?.(s, target, classH(), "stun");
     }
 
     function recordMirrorEvent(s, event) {
@@ -757,11 +758,11 @@
       for (;;) { out.push([x, y]); if (x === x1 && y === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x += sx; } if (e2 <= dx) { err += dx; y += sy; } }
       return out;
     }
-    // Sight ignores barriers (they negate on resolution instead; that's the lesson) and units (configurable).
+    // Sight: tiles, blocking barriers, units (configurable).
     function hasSight(s, x0, y0, x1, y1) {
       const observer = actorAt(s, x0, y0);
       if (observer && s.cls?.signs?.[observer.id] && ClassRuntime?.signed(s, observer, actorAt(s, x1, y1))) return true;   // Read Sign (rules.ranger)
-      const pts = line(x0, y0, x1, y1), aloft = (u) => (u && ClassRuntime?.sightHeightBonus ? ClassRuntime.sightHeightBonus(u) : 0);   // ClassRuntime: Aloft counts as height +2
+      const pts = line(x0, y0, x1, y1), aloft = (u) => (u && ClassRuntime?.sightHeightBonus ? ClassRuntime.sightHeightBonus(u) : 0);
       const cutSight = observer && (s.terrainEffects || []).some(e => e.kind === "sectionCut" && e.side === observer.side && s.actors[e.owner]?.ownerTurns < e.expiresAt
         && (e.axis === "row" ? y0 === e.index && y1 === e.index : x0 === e.index && x1 === e.index));
       for (let i = 1; i < pts.length - 1; i++) {
@@ -775,7 +776,7 @@
         if (sightHeight != null && sightHeight > Math.max(heightAt(s, x0, y0) + aloft(observer), heightAt(s, x1, y1) + aloft(actorAt(s, x1, y1)))
           && (obstacle.cover ?? 0) >= 1) return false;
         const obstruction = barrierAt(s, x, y);
-        if (obstruction && obstruction.blocksSight && !cutSight) return false;
+        if (obstruction && obstruction.blocksSight && !cutSight && !ClassRuntime?.seesThrough(observer, obstruction)) return false;
         if (s.rules.unitsBlockSight && actorAt(s, x, y)) return false;
         const glass = (s.arena.objects || []).find((o) => o.window && o.x === x && o.y === y);
         if (glass && Sight && !Sight.windowAllows(glass, x0, y0, x1, y1, s.rules.windowSight ?? 4)) return false;

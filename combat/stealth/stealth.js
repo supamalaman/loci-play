@@ -11,6 +11,8 @@
  const concealed=a=>!!(a&&!a.defeated&&active(a.status?.concealed,a));
  const entranced=a=>!!(a&&!a.defeated&&active(a.status?.entranced,a));
  const hasTrait=(u,id)=>(u?.traits||[]).some(t=>(typeof t==='string'?t:t?.id)===id);
+ // Night-Sighted carriers see through smoke and fog barriers (Dark Elf Warrior DE1, claude-dark-elf-warrior-spec).
+ const seesThroughBarrier=(s,observer,obstruction)=>!!observer&&hasTrait(observer,"nightSighted")&&(obstruction?.concept==="smoke"||obstruction?.concept==="fog");
  const isNinja=a=>a&&a.primary==='stealth'&&a.secondary==='threshold';
  const say=(s,H,a,text,why)=>H.log(s,{kind:'stealth',actor:a.id,text,...(why?{why}:{})});
  const state=s=>(s.stealth||={casts:0});
@@ -128,8 +130,18 @@
   if(id==='genjutsu'){
    if(!H.spendInspiration(s,a,3)){say(s,H,a,`${a.name}'s Genjutsu fizzles: the purse is empty.`);return true;}
    const t=H.actor(s,inst.targets[0]),n=roll(s,H,'genjutsu',3);
+   const citadel=t.status?.stoicStance?.kind==="innerCitadel"&&s.round<=(t.status.stoicStance.untilRound??-1);   // Greek Hero GH2: citadel blocks deception-forced reactions
+   if(citadel){
+    const bag=t.stoicPaid||(t.stoicPaid={round:s.round,n:0}); if(bag.round!==s.round)Object.assign(bag,{round:s.round,n:0});
+    const got=Math.min(10,Math.max(0,30-bag.n)); if(got){t.tempo=(t.tempo||0)+got;t.tempoCapacity=Math.max(t.tempoCapacity||0,t.tempo);bag.n+=got;}
+    say(s,H,a,`${a.name}'s Genjutsu finds no assent: ${t.name}'s Inner Citadel holds${got?` (+${got} AP)`:""}.`);return true;
+   }
    status(t).entranced={until:t.ownerTurns+n,by:a.id,turns:n};
    if(a.status?.concealed)delete a.status.concealed;
+   if(t.status?.stoicStance?.kind==="amorFati"&&!t.status.stoicStance.converted){   // Amor Fati: imposed status lands once
+    t.status.stoicStance.converted=true;t.tempo=(t.tempo||0)+15;t.tempoCapacity=Math.max(t.tempoCapacity||0,t.tempo);t.status.stoicStance=null;
+    say(s,H,a,`${a.name}'s Genjutsu takes ${t.name}: Entranced for ${n} of its turns; Amor Fati pays +15 AP.`,["No standing allies: it stands and stalls."]);return true;
+   }
    say(s,H,a,`${a.name}'s Genjutsu takes ${t.name}: Entranced for ${n} of its turns. It turns on its allies.`,["No standing allies: it stands and stalls."]);return true;
   }
   if(id==='pickpocket'){
@@ -265,5 +277,5 @@
    return take>=need?9:5+4*(take/need);}
   return null;
  }
- return {IDS,concealed,entranced,isNinja,hasTrait,beforeAbility,target,resolve,beforeStrike,afterHit,redirect,turnStart,endTurn,aiValue,decoysOf,liveDecoy,markerEats,bloodTrailRefusal};
+ return {IDS,concealed,entranced,isNinja,hasTrait,seesThroughBarrier,beforeAbility,target,resolve,beforeStrike,afterHit,redirect,turnStart,endTurn,aiValue,decoysOf,liveDecoy,markerEats,bloodTrailRefusal};
 });

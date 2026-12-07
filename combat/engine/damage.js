@@ -315,7 +315,7 @@
     const tofuRanged = (src, tgt, inst) => !!src && !!tgt && !!inst && inst.ability !== "strike" && inst.effect !== "strike" && inst.delivery !== "contact" && Math.abs(src.x - tgt.x) + Math.abs(src.y - tgt.y) >= 2;   // Latch Dose's "ranged" (above)
     const tofuArea = (inst) => !!inst && (inst.delivery === "field" || (!!inst.area?.shape && inst.area.shape !== "single"));   // an area technique: a field, or any shape but single (the reading at ~1099 below)
     const movedThisRound = (s, u) => u.movedRound === s.round;
-    function hit(s, src, tgt, inst, potency, why, opts = {}) {
+    function hit(s, src, tgt, inst, potency, why, opts = {}) { const potency0 = potency;
       const sealedHit = s.film?.kind === "banquet" || opts.label === "Burial";   // the Chef's table is sealed: every landed hit inside is direct, with or without an inst (no guard, established guard, ward or godly agility)
       if (tgt && inst?.answeredBy?.includes(tgt.id)) { log(s, { kind: "negate", actor: src?.id, target: tgt.id, answered: true, text: `${inst.name} meets ${tgt.name}'s answer and is gone.` }); return 0; }   // My Answer Has Changed (window.js castAnswer)
       if (!opts.bleedOut && potency > 0 && ClassRuntime?.purposeSkips?.(s, src, tgt)) { log(s, { kind: "effect", actor: src?.id, target: tgt.id, text: `${src?.name || "An ally"}'s area leaves ${tgt.name} out: they share the purpose.` }); return 0; }
@@ -399,8 +399,8 @@
         checkOutcome(s); return amount;
       }
       const aimed = tgt;
-      if (ClassRuntime && src && inst) { const r = ClassRuntime.redirect(s, src, tgt, inst, classH()); if (r === null) return 0; tgt = r; }   // ClassRuntime: intercepts, departures
-      if (tgt === aimed) tgt = stepBetweenReaction(s, src, aimed, inst);   // Step Between, the reaction: only if nothing already took the hit
+      if (ClassRuntime && src && inst && !opts.noRedirect) { const r = ClassRuntime.redirect(s, src, tgt, inst, classH()); if (r === null) return 0; tgt = r; }   // ClassRuntime: intercepts, departures
+      if (tgt === aimed && !opts.noRedirect) tgt = stepBetweenReaction(s, src, aimed, inst);   // Step Between, the reaction: only if nothing already took the hit
       const tookFor = tgt !== aimed && tgt.side === aimed.side ? tgt.id : null;   // admiration: an intercept stepped in (deed fires below, only if the hit lands)
       if (potency > 0 && H.prepaidEscape?.(s, src, tgt, inst) === "miss") return 0;   // prepaid escape (machine P4): the designated displacement fires before the hit lands
       if (H.monsterOf(inst)) potency = H.monsterPotency(src, tgt, inst, potency);   // Life Drain: what the gradient allows
@@ -440,7 +440,9 @@
         const sky = Climate.sky(s), micro = Climate.microclimate(moduleArena(s.arena), sky);
         const climateAbility = { ...(C.abilities[inst.ability] || {}), ...inst, concept: inst.concept };
         const climate = Climate.modifier(climateAbility, { from: [src.x, src.y], to: [tgt.x, tgt.y], state: sky, micro, channel: damageType });
-        if (climate.mul !== 1) { mult *= climate.mul; notes.push(...climate.notes); }
+        const squallFloor = climate.mul < 1 && /^(rain|squall)$/.test(sky?.id || "") && H.hasTrait(src, "squallWalker");   // TB7 Squall Walker (interaction perks S1b): the floor sits at this call, not in Climate.modifier (ai.js reads that too)
+        if (squallFloor) notes.push(`Squall Walker: rain and squalls never weaken its abilities (×${climate.mul} becomes ×1).`);
+        else if (climate.mul !== 1) { mult *= climate.mul; notes.push(...climate.notes); }
       }
       if ((src?.summoned || src?.summon || src?.dream?.source === "belief") && tgt.passives?.summonDamageTakenMul && tgt.passives.summonDamageTakenMul !== 1) {
         mult *= tgt.passives.summonDamageTakenMul;
@@ -792,6 +794,7 @@
         log(s, { kind: "holySmite", actor: src.id, target: tgt.id, tiles: [[tgt.x, tgt.y]], visibleTo: seers, text: `${src.name}'s ${inst.name || "blow"} strikes with holy power, and it is seen.` });
         if (hp.live) H.Inspiration?.witness(s, src, "seesSmite", src.id, { side: src.side, chance: (s.rules.inspiration?.chance?.seesSmite ?? 0.1) + s.rules.holy.holyStep * hp.step, tier: hp.step });
       }
+      if (tookFor && !s.preview && src && ClassRuntime?.arctic?.mayInspire(s, tgt, aimed)) { const c = JSON.parse(JSON.stringify(s)); c.preview = true; ClassRuntime.arctic.saved(s, tgt, aimed, hit(c, c.actors[src.id], c.actors[aimed.id], inst, potency0, why, { ...opts, noRedirect: true }), classH()); }   // the Arctic Guardian (AG1, R-20261206-09): replay the hit on the ally, on a copy, unredirected, from the potency it came in with; would it have downed the ally? (dmg may be 0: a hit her ward eats whole still saved the ally)
       if (tookFor && dmg > 0 && !s.preview) { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onProtect(s, tookFor, H); }   // admiration: the intercept ate it for a friend
       if (physicallyBlocked) H.Support.grant(s, tgt, "block", "physically blocking an incoming attack");
       if (before > tgt.lf) { concentrationCheck(s, tgt, before - tgt.lf); H.Instinct.painCheck(s, tgt, before - tgt.lf); }   // after the damage line: a hit that gets through tests focus (a fully warded one does not)

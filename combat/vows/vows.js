@@ -32,6 +32,7 @@
     // Technique stances (Muse-2, 2026-10-21): sworn as their own free action, read on every cast until the end of the
     // next turn. The "dials on techniques" Mala asked for when vows were built.
     farShot:      { for: ["technique"], name: "Far Shot", price: 1, text: "Your techniques reach 1 farther until the end of your next turn.", effect: { rangeAdd: 1, stanceTurns: 1 } },
+    vowOfTheRing: { for: ["technique"], name: "Vow of the Ring", price: 2, text: "Your technique shoves carry 1 tile farther until the end of your next turn: the ring itself pushes with you.", effect: { shoveAdd: 1, stanceTurns: 1 } },
     dustToSoil:   { for: ["technique"], name: "Dust to Soil", price: 1, text: "Until the end of your next turn, Place Fill can make soil from dust in the air when your earth stock is empty.", effect: { dustToSoil: true, stanceTurns: 1 } },
     heavyHands:   { for: ["technique"], name: "Heavy Hands", price: 1, text: "Your techniques hit +2 potency until the end of your next turn.", effect: { potencyAdd: 2, stanceTurns: 1 } },
     piercingOath: { for: ["technique"], name: "Piercing Oath", price: 2, text: "Your techniques gain piercing until the end of your next turn.", effect: { piercing: true, stanceTurns: 1 } },
@@ -134,8 +135,8 @@
   const techBoon = (s, a) => {
     const stances = live(s, a).filter((v) => ((v.on === "technique" && !BOONS[v.boon]?.binding && v.boon !== "dazingBlow" && !BOONS[v.boon]?.effect?.taint) || v.on === "word"));   // Dazing Blow and Tainted Blade add nothing to a cast's numbers: both are post-hit riders (tryDazing, tryTaint)
     if (!stances.length) return null;
-    const out = { rangeAdd: 0, potencyAdd: 0, piercing: false, names: [] };
-    for (const v of stances) { const e = BOONS[v.boon]?.effect || {}; out.rangeAdd += e.rangeAdd || 0; out.potencyAdd += e.potencyAdd || 0; out.piercing ||= !!e.piercing; out.names.push(BOONS[v.boon]?.name || v.boon); }
+    const out = { rangeAdd: 0, potencyAdd: 0, shoveAdd: 0, piercing: false, names: [] };
+    for (const v of stances) { const e = BOONS[v.boon]?.effect || {}; out.rangeAdd += e.rangeAdd || 0; out.potencyAdd += e.potencyAdd || 0; out.shoveAdd += e.shoveAdd || 0; out.piercing ||= !!e.piercing; out.names.push(BOONS[v.boon]?.name || v.boon); }
     return out;
   };
 

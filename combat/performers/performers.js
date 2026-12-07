@@ -55,12 +55,19 @@ const lastRoundTechnique=(s,H,u)=>{const acts=(s.log||[]).filter(e=>e.kind==='ac
  }
  function soothe(s,a,t,id,H){
   const spec=K.staged[id]?.soothe;if(!spec||muted(a)||!H.canHear(s,a,t)||s.performers?.damageRound?.[t.id]?.[a.side]===s.round)return false;
+  const citadel=t.status?.stoicStance?.kind==="innerCitadel"&&s.round<=(t.status.stoicStance.untilRound??-1);   // Greek Hero GH2: citadel immune to charm
+  if(citadel){
+    const bag=t.stoicPaid||(t.stoicPaid={round:s.round,n:0}); if(bag.round!==s.round)Object.assign(bag,{round:s.round,n:0});
+    const got=Math.min(10,Math.max(0,30-bag.n)); if(got){t.tempo=(t.tempo||0)+got;t.tempoCapacity=Math.max(t.tempoCapacity||0,t.tempo);bag.n+=got;}
+    say(s,H,a,`${t.name||t.id}'s Inner Citadel refuses the charm${got?` (+${got} AP)`:""}.`);return false;
+  }
   const kind=D.magic.listenerKind(t.form==='unit'?{...t,wild:true}:t),chance=sootheChance(a,t,id);
   const n=state(s).draws['soothe:'+a.id]||0;state(s).draws['soothe:'+a.id]=n+1;
   const hash=(Math.imul((s.seed||0)^Math.imul(n+1,2246822519)^Math.imul(s.round,3266489917)^String(t.id).split('').reduce((v,c)=>Math.imul(v,31)+c.charCodeAt(0),0),1664525)+1013904223)>>>0;
   const took=hash/4294967296<chance;
   if(took){delete t.focus;delete t.status?.attention;}
   if(took)status(t).soothed={source:a.id,side:a.side,throughTurn:(t.ownerTurns||0)+(spec[kind+'Turns']||spec.turns),wildUntil:s.round+(spec[kind+'Turns']||spec.turns)};
+  if(took&&t.status?.stoicStance?.kind==="amorFati"&&!t.status.stoicStance.converted){t.status.stoicStance.converted=true;t.tempo=(t.tempo||0)+15;t.tempoCapacity=Math.max(t.tempoCapacity||0,t.tempo);t.status.stoicStance=null;}
   say(s,H,a,`${t.name||t.id} ${took?'is soothed':'resists '+K.staged[id].name} (${Math.round(chance*100)}% chance; ${kind}).`);return took;
  }
  function beforeAbility(s,a,m){

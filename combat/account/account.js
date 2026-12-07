@@ -63,6 +63,11 @@
         text: "The Hall knows you: Merc contracts and Letters of safe conduct cost 10% less per rank (never under 70% of list)." },
       crowdWork: { name: "Crowd Work", cap: 2, requiresDeed: { id: "persuaded", n: 2 },
         text: "Talking to a crowd works better: each ally still fighting beside them weakens your Talk less." },
+      // Interaction perks S1b (claude-interaction-perks-RTB): weather. Read in battle through a.perkMods.ranks (engine/turns.js heat stress).
+      weatherwise: { name: "Weatherwise", cap: 2, requiresDeed: { id: "storm", n: 2 },
+        text: "You read the sky for free: one place survey per rank each battle costs no action points (there must be weather to read)." },
+      sunDiscipline: { name: "Sun Discipline", cap: 2, requiresDeed: { id: "sun", n: 2 },
+        text: "Heat stress costs you 1 LF less per rank (3 to 2 to 1; never below 0)." },
     },
     titles: [{ level: 5, name: "Blooded" }, { level: 10, name: "Veteran" }, { level: 20, name: "Paragon" }, { level: 40, name: "Mythic" }],
   };

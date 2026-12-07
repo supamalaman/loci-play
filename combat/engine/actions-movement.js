@@ -127,6 +127,7 @@
             hit(s,hunter,a,{ability:"feignedRetreat",name:"Feigned Retreat",concept:"deception",delivery:"contact",damageType:"albedo",tier:"refined"},ambush.potency,["The opponent ended a move closer during the ambush window."]);
           }
         }
+        if(!a.defeated&&ClassRuntime?.arctic)ClassRuntime.arctic.lineEnd(s,a,classH());   // the Arctic Guardian's frost line (AG1): the end of a walk inside it takes the bite
         if(!a.defeated)for(const watcher of Object.values(s.actors)){   // Overwatch (Muse-2): a foe stepping from outside to inside the watched ring eats the snapshot
           const ow=watcher.status.overwatch;
           if(!ow||ow.expiresAt<=watcher.ownerTurns||watcher.defeated||watcher.side===a.side||watcher.id===a.id)continue;
@@ -167,6 +168,7 @@
         const from = [a.x, a.y], fromHeight = heightAt(s, a.x, a.y); spendTempo(s, a, jumpCost(s, a), "Jump"); a.x = tx; a.y = ty; a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
         applyFall(s, a, a, fromHeight, heightAt(s, tx, ty), true, "jumping"); applyEntryEffects(s, a, a, tx, ty);
         if (!a.defeated) provokeOpportunity(s, a, from, [tx, ty]);
+        if (!a.defeated && ClassRuntime?.arctic) ClassRuntime.arctic.lineEnd(s, a, classH());   // AG1 (T3b): a jump that lands inside the frost line is bitten too
         log(s, { kind: "jump", actor: a.id, path: [from, [tx, ty]], text: `${a.name} jumps down ${drop} levels to (${tx},${ty}).` });
       },
       climb(s, a, act) {
@@ -184,6 +186,7 @@
         log(s, { kind: "climb", actor: a.id, path: [from, [tx, ty]], text: `${a.name} climbs ${rise} levels to (${tx},${ty}); the climb uses the main action.` });
         applyEntryEffects(s, a, a, tx, ty);
         if (!a.defeated) provokeOpportunity(s, a, from, [tx, ty]);
+        if (!a.defeated && ClassRuntime?.arctic) ClassRuntime.arctic.lineEnd(s, a, classH());   // AG1: a climb that ends inside the frost line is bitten too
       },
       disengage(s, a) {   // provisional 15 AP: the rest of this turn, leaving a reach draws no opportunity attack
         if (a.disengageTurn === a.ownerTurns) return "Already disengaged this turn.";

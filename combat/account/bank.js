@@ -16,7 +16,20 @@
 //   savingsInterest(savings)       → 2% rounded down, at most 10, never past the balance cap
 //   dividendOf(bank)               → 2 × standing + 1 per running venture, at most 10
 //   clampDay(pending, wanted)      → { fromPending, paid: [..], over, pending, lost }: the 55-a-day clamp
-//   settleBankDay(account, { rounds, test }) → { account, lines, minted }: the settle step ui.js calls
+//   settleBankDay(account, { rounds, test, payout }) → { account, lines, minted }: the settle step ui.js calls
+// SB2 loans (Cuddy BD, 2026-12-05; spec 2b, T7-T11; ruling 9 of 2026-10-26, lodged vessels lower the loan interest):
+//   account.debt owns what is owed; bank.loan holds only the terms { principal, rate, dueDay, lodged, overdue }.
+//   loanCap(bank)                  → 100 + 50 × standing
+//   loanRate(lodged)               → 5% less 1 point per lodged vessel, at least 2%
+//   takeLoan(account, n)           → { ok, account, line } | { ok: false, reason } (one obligation at a time)
+//   lodgeVessel(account, kind)     → { ok, account, line } | { ok: false, reason } (a vessel from the purse to the loan)
+//   repayLoan(account, n)          → { ok, account, paid, line } | { ok: false, reason } (lowers account.debt; in full
+//                                    on time: lodged vessels home, standing +1)
+//   foldDebt(account, seeds)       → { account, line }: in-battle debt carried home (vows/debt.js finishOwed) joins the loan
+// SB3 ventures (Cuddy BD, 2026-12-05; spec 2c, T12-T14): a stake locked 5 bank days that pays by what you do meanwhile.
+//   (inside) VENTURES: kiln / board / stall, each venture's rate and cap; ventureCount(account, kind): the running count it
+//   reads now (market.fired, board.done, market.soldTotal + market.daySales); the window is that count less the count at open
+//   openVenture(account, kind, n)  → { ok, account, line } | { ok: false, reason } (stake 50-300, one per kind)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./mint.js"));
   else root.ConceptCombatBank = factory(root.ConceptCombatMint);
@@ -34,7 +47,22 @@
     standingMax: 4,
     savedDaysPerStanding: 10, // +1 standing for every 10 bank days with at least savedMin in savings
     savedMin: 100,
+    loanBase: 100,            // SB2: the loan cap is loanBase + loanPerStanding × standing (100 to 300)
+    loanPerStanding: 50,
+    loanRate: 0.05,           // simple interest on the principal each bank day, until the due day and never after
+    loanFloor: 0.02,          // each lodged vessel takes a point off, to this floor
+    vesselPoint: 0.01,
+    loanDays: 10,             // due in 10 bank days
+    garnishShare: 0.2,        // overdue: 20% of each battle's payout ...
+    garnishMin: 5,            // ... at least 5, or the whole payout when it is smaller
   };
+  const VESSELS = ["shard", "bead", "orb"];
+  const VENTURES = {
+    kiln: { name: "Kiln Venture", per: 0.1, cap: 1.5 },     // 1 + 0.1 per vessel fired at the Kiln in the window
+    board: { name: "Board Venture", per: 0.15, cap: 1.6 },  // 1 + 0.15 per Board contract completed in the window
+    stall: { name: "Stall Venture", per: 1 / 400, cap: 1.5 }, // 1 + stall sales in the window / 400
+  };
+  const VENTURE = { stakeMin: 50, stakeMax: 300, days: 5, idle: 0.95 };
   const int = (v) => Math.max(0, Math.floor(Number(v) || 0));
   function normalizeBank(raw) {
     const b = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
@@ -44,9 +72,15 @@
       standing: Math.min(RULES.standingMax, int(b.standing)),
       savedDays: int(b.savedDays),
       day: int(b.day),
-      ventures: Array.isArray(b.ventures) ? b.ventures.filter((v) => v && typeof v === "object").map((v) => ({ ...v })) : [],   // SB3 opens them; the dividend counts them
-      loan: b.loan && typeof b.loan === "object" ? { ...b.loan } : null,   // SB2 writes the terms
+      ventures: Array.isArray(b.ventures) ? b.ventures.filter((v) => v && typeof v === "object" && !Array.isArray(v)).map((v) => ({ ...v })) : [],   // SB3 opens them (kind, stake, days, base); the dividend counts them
+      loan: normalizeLoan(b.loan),   // SB2: the terms; what is owed lives in account.debt
     };
+  }
+  function normalizeLoan(l) {
+    if (!l || typeof l !== "object" || Array.isArray(l)) return null;
+    const lodged = {};
+    for (const k of VESSELS) if (int(l.lodged && l.lodged[k])) lodged[k] = int(l.lodged[k]);
+    return { principal: int(l.principal), rate: Number.isFinite(Number(l.rate)) ? Number(l.rate) : RULES.loanRate, dueDay: int(l.dueDay), lodged, overdue: !!l.overdue };
   }
   const bankOf = (a) => normalizeBank(a && a.bank);
   function deposit(a, n) {
@@ -81,12 +115,140 @@
     if (r.flag) flags.push(r.flag);
     return r.seeds;
   }
-  function settleBankDay(a, { rounds = 0, test = false } = {}) {
+  // SB2 loans. Rates are kept to two places so 5% less two points reads 0.03, not 0.030000000000000002.
+  const loanCap = (b) => RULES.loanBase + RULES.loanPerStanding * int(b.standing);
+  const lodgedCount = (lodged) => VESSELS.reduce((n, k) => n + int(lodged && lodged[k]), 0);
+  const loanRate = (lodged) => Math.max(RULES.loanFloor, Math.round((RULES.loanRate - RULES.vesselPoint * lodgedCount(lodged)) * 100) / 100);
+  const owedOf = (a) => int(a && a.debt);
+  const newLoan = (b, principal) => ({ principal, rate: RULES.loanRate, dueDay: b.day + RULES.loanDays, lodged: {}, overdue: false });
+  // A loan whose debt another source cleared (vows/debt.js claimStipend) is repaid: it closes before any loan action, as it
+  // does at the next bank day (loanDay), so a short battle cannot leave the player holding a loan of 0.
+  function settled(a) {
+    const b = bankOf(a);
+    if (!b.loan || owedOf(a)) return { a, b, line: null };
+    const c = closeLoan(a, b);
+    return { a: c.account, b: c.account.bank, line: `Your loan is cleared.${c.rose ? ` Your standing at the Bank rises to ${c.account.bank.standing}.` : ""}` };
+  }
+  const withLine = (r, line) => (line && r.ok ? { ...r, line: `${line} ${r.line}` } : r);
+  function takeLoan(a0, n) {
+    const { a, b, line } = settled(a0), want = int(n), cap = loanCap(b);
+    if (!want) return { ok: false, reason: "Borrow how much?" };
+    if (b.loan) return { ok: false, reason: "You already have a loan: repay it first." };
+    if (owedOf(a)) return { ok: false, reason: `You still owe ${owedOf(a)} Seeds: clear the ledger first.` };
+    if (want > cap) return { ok: false, reason: `The bank lends at most ${cap} at your standing (${b.standing}).` };
+    const loan = newLoan(b, want);
+    return withLine({ ok: true, account: { ...a, seeds: int(a.seeds) + want, debt: want, bank: { ...b, loan } }, line: `Borrowed ${want} Seeds at ${Math.round(loan.rate * 100)}%, due in ${RULES.loanDays} days.` }, line);
+  }
+  function lodgeVessel(a0, kind) {
+    const { a, b } = settled(a0), purse = { shard: 0, bead: 0, orb: 0, ...((a && a.vessels) || {}) };
+    if (!VESSELS.includes(kind)) return { ok: false, reason: "Lodge a shard, a bead or an orb." };
+    if (!b.loan) return { ok: false, reason: "Vessels are lodged against a loan, and you have none." };
+    if (b.loan.overdue) return { ok: false, reason: "The loan is overdue: the bank holds what was lodged." };
+    if (loanRate(b.loan.lodged) <= RULES.loanFloor) return { ok: false, reason: `The rate is already at its floor (${Math.round(RULES.loanFloor * 100)}%).` };
+    if (!int(purse[kind])) return { ok: false, reason: `You have no ${kind} to lodge.` };
+    const lodged = { ...b.loan.lodged, [kind]: int(b.loan.lodged[kind]) + 1 }, rate = loanRate(lodged);
+    return { ok: true, account: { ...a, vessels: { ...purse, [kind]: int(purse[kind]) - 1 }, bank: { ...b, loan: { ...b.loan, lodged, rate } } }, line: `Lodged a ${kind}: the loan's rate is now ${Math.round(rate * 100)}%.` };
+  }
+  // Closing a loan: repaid by the due day and never overdue, the lodged vessels come home and standing rises by 1.
+  function closeLoan(a, b) {
+    const L = b.loan, onTime = !L.overdue && b.day <= L.dueDay, vessels = { shard: 0, bead: 0, orb: 0, ...((a && a.vessels) || {}) };
+    if (onTime) for (const k of VESSELS) vessels[k] = int(vessels[k]) + int(L.lodged[k]);
+    const standing = onTime ? Math.min(RULES.standingMax, b.standing + 1) : b.standing;
+    return { account: { ...a, vessels, bank: { ...b, loan: null, standing } }, rose: standing > b.standing };
+  }
+  function repayLoan(a, n) {
+    if (bankOf(a).loan && !owedOf(a)) { const st = settled(a); return { ok: true, paid: 0, account: st.a, line: st.line }; }
+    const b = bankOf(a), owed = owedOf(a), want = int(n), seeds = int(a && a.seeds);
+    if (!owed) return { ok: false, reason: "You owe the bank nothing." };
+    if (!want) return { ok: false, reason: "Repay how much?" };
+    if (!seeds) return { ok: false, reason: "You have no Seeds to repay with." };
+    const paid = Math.min(want, seeds, owed);
+    let account = { ...a, seeds: seeds - paid, debt: owed - paid, bank: b };
+    if (account.debt > 0 || !b.loan) return { ok: true, paid, account, line: `Repaid ${paid} Seeds: ${account.debt} still owed.` };
+    const c = closeLoan(account, b);
+    return { ok: true, paid, account: c.account, line: `Repaid ${paid} Seeds: the loan is cleared.${c.rose ? ` Your standing at the Bank rises to ${c.account.bank.standing}.` : ""}` };
+  }
+  // In-battle debt carried home (vows/debt.js finishOwed; ui.js at settle) is added to account.debt. With no loan open it
+  // opens one at the base rate, due in 10 bank days; only what fits under the loan cap bears interest.
+  function foldDebt(a, seeds) {
+    const b = bankOf(a), n = int(seeds), cap = loanCap(b);
+    const loan = b.loan ? { ...b.loan, principal: Math.min(cap, b.loan.principal + n) } : newLoan(b, Math.min(cap, n));
+    return { account: { ...a, debt: owedOf(a) + n, bank: { ...b, loan } }, line: "Debt carried home becomes a bank loan." };
+  }
+  // The loan's part of the bank day (spec 2e steps 1 and 2): garnish an overdue loan, else add the day's interest.
+  function loanDay(a, b, payout, lines) {
+    if (!b.loan) return { a, b };
+    if (!owedOf(a)) { const c = closeLoan(a, b); if (c.rose) lines.push(`Your loan is cleared. Your standing at the Bank rises to ${c.account.bank.standing}.`); return { a: c.account, b: c.account.bank }; }
+    let L = b.loan, standing = b.standing;
+    if (b.day >= L.dueDay) {
+      if (!L.overdue) {
+        const kept = lodgedCount(L.lodged), fell = standing > 0;
+        L = { ...L, overdue: true, lodged: {} }; standing = Math.max(0, standing - 1);
+        lines.push(`Your loan is overdue${kept ? `: the bank keeps the ${kept} lodged vessel${kept === 1 ? "" : "s"}` : ""}${fell ? `${kept ? ", and" : ":"} your standing at the Bank falls to ${standing}` : ""}.`);
+      }
+      const pay = int(payout), take = Math.min(owedOf(a), int(a.seeds), pay, Math.max(RULES.garnishMin, Math.floor(pay * RULES.garnishShare)));
+      a = { ...a, seeds: int(a.seeds) - take, debt: owedOf(a) - take };
+      if (take) lines.push(`The bank takes ${take} from this battle's pay.`);
+      b = { ...b, standing, loan: L };
+      if (!a.debt) { const c = closeLoan(a, b); lines.push("Your loan is cleared."); return { a: c.account, b: c.account.bank }; }
+      lines.push(`Your loan: ${a.debt} owed, overdue.`);
+      return { a, b };
+    }
+    const interest = Math.floor(Math.min(L.principal, owedOf(a)) * L.rate + 1e-9), left = L.dueDay - b.day - 1;
+    a = { ...a, debt: owedOf(a) + interest };
+    if (interest) lines.push(`The bank adds ${interest} interest to your loan (${Math.round(L.rate * 100)}%).`);
+    lines.push(`Your loan: ${a.debt} owed, due in ${left > 1 ? `${left} days` : left === 1 ? "1 day" : "after this day"}.`);
+    return { a, b };
+  }
+  // SB3 ventures. The count a venture reads is a running total, so the window is the count at maturity less the count at open.
+  function ventureCount(a, kind) {
+    const m = (a && a.market) || {};
+    if (kind === "kiln") return int(m.fired);
+    if (kind === "board") return int(a && a.board && a.board.done);
+    if (kind === "stall") return int(m.soldTotal) + int(m.daySales);
+    return 0;
+  }
+  const ventureMul = (kind, worked) => {
+    const V = VENTURES[kind];
+    if (!V || !worked) return VENTURE.idle;
+    return Math.min(V.cap, Math.round((1 + V.per * worked) * 100) / 100);
+  };
+  function openVenture(a, kind, n) {
+    const b = bankOf(a), stake = int(n), V = Object.hasOwn(VENTURES, kind) ? VENTURES[kind] : null;   // hasOwn: "constructor" is not a venture
+    if (!V) return { ok: false, reason: "The bank runs a Kiln, a Board and a Stall Venture." };
+    if (b.ventures.some((v) => v.kind === kind)) return { ok: false, reason: `Your ${V.name} is still running.` };
+    if (stake < VENTURE.stakeMin || stake > VENTURE.stakeMax) return { ok: false, reason: `A stake is ${VENTURE.stakeMin} to ${VENTURE.stakeMax} Seeds.` };
+    if (int(a && a.seeds) < stake) return { ok: false, reason: "You do not have that many Seeds." };
+    const v = { kind, stake, days: 0, base: ventureCount(a, kind) };
+    return { ok: true, account: { ...a, seeds: int(a.seeds) - stake, bank: { ...b, ventures: [...b.ventures, v] } }, line: `Opened the ${V.name} with ${stake} Seeds: it matures in ${VENTURE.days} bank days.` };
+  }
+  // Each bank day every venture ages a day; at 5 it matures. Returns the stakes (unminted), the profit wanted (to mint inside the
+  // day's clamp), the still-running ventures and one line per matured venture to finish once the clamp has paid.
+  // boardDone: contracts finished in this battle that ui.js adds to board.done only after the bank day (ui.js ~7132), so a
+  // Board Venture maturing today counts its last battle's contract here (Fiferail AD SB3 pass 1).
+  function ventureDay(a, b, boardDone = 0) {
+    const running = [], matured = [];
+    for (const v0 of b.ventures) {
+      const v = { ...v0, days: int(v0.days) + 1, stake: Math.min(VENTURE.stakeMax, int(v0.stake)) };
+      if (!Object.hasOwn(VENTURES, String(v.kind)) || v.stake < VENTURE.stakeMin || !Number.isFinite(v0.base)) continue;   // a junk entry from a bad save (no kind, stake or opening count; openVenture always writes all three) is dropped on its first bank day, paying nothing
+      if (v.days < VENTURE.days) { running.push(v); continue; }
+      const worked = Math.max(0, ventureCount(a, v.kind) + (v.kind === "board" ? int(boardDone) : 0) - int(v.base)), mul = ventureMul(v.kind, worked), back = Math.floor(int(v.stake) * Math.round(mul * 100) / 100);   // integer hundredths: 100 × 1.15 is 115, not 114.99…
+      matured.push({ v, mul, back, stake: Math.min(int(v.stake), back), profit: Math.max(0, back - int(v.stake)) });
+    }
+    return { running, matured };
+  }
+  function settleBankDay(a, { rounds = 0, test = false, payout = 0, boardDone = 0 } = {}) {
     if (test || int(rounds) < RULES.minRounds) return { account: a, lines: [], minted: 0 };
-    const b = bankOf(a), lines = [], flags = [];
-    const interest = savingsInterest(b.savings), dividend = dividendOf(b);
-    const day = clampDay(b.pending, [interest, dividend]);
-    const fromPending = mint(day.fromPending, flags), paidInterest = mint(day.paid[0], flags), paidDividend = mint(day.paid[1], flags);
+    const lines = [], flags = [];
+    let b = bankOf(a);
+    ({ a, b } = loanDay(a, b, payout, lines));
+    const interest = savingsInterest(b.savings), dividend = dividendOf(b);   // a venture maturing today still counts for today's dividend (planner call)
+    const vd = ventureDay(a, b, boardDone);
+    // spec 2e: savings interest, then each matured venture's profit, then the dividend, all inside the one day's clamp
+    const day = clampDay(b.pending, [interest, ...vd.matured.map((m) => m.profit), dividend]);
+    const fromPending = mint(day.fromPending, flags), paidInterest = mint(day.paid[0], flags);
+    const paidProfits = vd.matured.map((m, i) => mint(day.paid[1 + i], flags)), paidDividend = mint(day.paid[1 + vd.matured.length], flags);
+    const stakes = vd.matured.reduce((n, m) => n + m.stake, 0), profit = paidProfits.reduce((n, p) => n + p, 0);
     const savings = b.savings + paidInterest;
     let { standing, savedDays } = b;
     if (savings >= RULES.savedMin) savedDays += 1;
@@ -94,13 +256,17 @@
     if (savedDays >= RULES.savedDaysPerStanding) { savedDays = 0; if (standing < RULES.standingMax) { standing += 1; rose = true; } }
     if (fromPending) lines.push(`The Bank pays what it held: +${fromPending}.`);
     if (paidInterest) lines.push(`The Bank: +${paidInterest} interest on your savings.${paidInterest === RULES.interestCap ? ` (the bank pays at most ${RULES.interestCap} a day)` : ""}`);
+    vd.matured.forEach((m, i) => {
+      const short = m.profit - paidProfits[i];   // profit the day's 55 could not pay: the held and vault-full lines below account for it
+      lines.push(`The ${VENTURES[m.v.kind].name} matures: +${m.stake + paidProfits[i]} (stake ${m.v.stake} × ${m.mul}${short ? ` is ${m.back}; the bank's daily cap holds back ${short}` : ""}).${m.mul < 1 ? ` The bank keeps its ${Math.round((1 - VENTURE.idle) * 100)}% fee.` : ""}`);
+    });
     if (paidDividend) lines.push(`The Bank's dividend: +${paidDividend} (standing ${b.standing}).`);
     if (day.pending) lines.push(`The bank holds ${day.pending} for tomorrow (at most ${RULES.pendingCap}).`);
     if (day.lost) lines.push(`The bank's vault is full: ${day.lost} more was not paid.`);
     if (rose) lines.push(`Your standing at the Bank rises to ${standing}.`);
     for (const f of flags) lines.push(`Mint: ${f}.`);
-    const bank = { ...b, savings, pending: day.pending, standing, savedDays, day: b.day + 1 };
-    return { account: { ...a, seeds: int(a.seeds) + fromPending + paidDividend, bank }, lines, minted: fromPending + paidInterest + paidDividend };
+    const bank = { ...b, savings, pending: day.pending, standing, savedDays, day: b.day + 1, ventures: vd.running };
+    return { account: { ...a, seeds: int(a.seeds) + fromPending + paidDividend + stakes + profit, bank }, lines, minted: fromPending + paidInterest + profit + paidDividend };
   }
-  return { RULES, bankOf, normalizeBank, deposit, withdraw, savingsInterest, dividendOf, clampDay, settleBankDay };
+  return { RULES, bankOf, normalizeBank, deposit, withdraw, savingsInterest, dividendOf, clampDay, settleBankDay, loanCap, loanRate, takeLoan, lodgeVessel, repayLoan, foldDebt, openVenture };
 });

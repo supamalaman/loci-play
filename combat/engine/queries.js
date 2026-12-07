@@ -36,7 +36,8 @@
       return extraPhi ? { ...cost, phiCost: (cost.phiCost || 0) + extraPhi } : cost;
     }
     function summonDreamMax(field, actor, maxActive) {
-      return field && (actor?.widenedPalace || (actor && H.hasTrait(actor, "masterSummoner"))) ? Math.min(2, maxActive + 1) : maxActive;
+      const m = field && (actor?.widenedPalace || (actor && H.hasTrait(actor, "masterSummoner"))) ? Math.min(2, maxActive + 1) : maxActive;
+      return actor?.summonSlots > m ? actor.summonSlots : m;   // C2t (R-20261206-14): a teaching battle's extra slots (Three Petals), set by the scenario for its battle only; kept here, not in engine.js (room pin T-ER1-2)
     }
     // The Actor's costumes alternate: a live actor-m means the next spawn is actor-f and vice versa;
     // the first of the battle is a seeded coin flip (mirror rule in director.js deliverCameo).
@@ -53,6 +54,44 @@
     // Innovation (muse, 2026-10-16): Prototype copies one witnessed damaging basic at the copying
     // tax; Recombine fuses 2+ readied damaging basics into one action; What If lets a basic resolve
     // as another known basic (options.whatIfAs) while the window holds. Called from manifest.
+    // Corolla (C2, claude-math-combat-spec, family 379 sunflowers): the standing units of one side form a Corolla when there are
+    // three or more, every pair shares the same non-empty set of concepts (the core), and each member is within 4 tiles of
+    // another member. Computed on each read from positions and loadouts; nothing is stored. Returns null when no Corolla stands.
+    function corollaOf(s, a) {
+      if (!a || a.defeated || !(a.lf > 0)) return null;
+      const members = Object.values(s.actors || {}).filter((u) => u && u.side === a.side && !u.defeated && u.lf > 0);
+      if (members.length < 3 || !members.includes(a)) return null;
+      const concepts = (u) => [u.primary, u.secondary].filter(Boolean);
+      let core = null;
+      for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) {
+        const other = concepts(members[j]);
+        const shared = concepts(members[i]).filter((c) => other.includes(c)).sort();
+        if (!shared.length) return null;
+        if (core === null) core = shared;
+        else if (core.join("|") !== shared.join("|")) return null;
+      }
+      for (const u of members) if (!members.some((v) => v !== u && dist(s, u.x, u.y, v.x, v.y) <= 4)) return null;
+      return { core, members };
+    }
+    // Corolla log (C2t, R-20261206-07; MATH_COMBAT.md C2 "Seen by the player"): the battle log names a formation once when it forms
+    // and once when it breaks. The only thing stored is the core last seen per side (s.corollaSeen); the bonus itself is still read
+    // fresh by corollaOf on every manifest. Called after every action (actions.js).
+    function corollaWatch(s) {
+      const seen = (s.corollaSeen ||= {});
+      const live = Object.values(s.actors || {}).filter((u) => u && !u.defeated && u.lf > 0);
+      const name = (c) => (H.conceptName ? H.conceptName(c) : c);
+      for (const side of [...new Set(live.map((u) => u.side))]) {
+        const members = live.filter((u) => u.side === side);
+        let cor = null;
+        for (const u of members) { cor = corollaOf(s, u); if (cor) break; }
+        const key = cor ? cor.core.join("|") : null;
+        const prev = seen[side] ?? null;
+        if (key === prev) continue;
+        seen[side] = key;
+        if (prev) H.log(s, { kind: "formation", actor: members[0].id, text: `The Corolla on ${prev.split("|").map(name).join(" + ")} breaks.` });
+        if (cor) H.log(s, { kind: "formation", actor: cor.members[0].id, tiles: cor.members.map((u) => [u.x, u.y]), text: `A Corolla forms on ${cor.core.map(name).join(" + ")}: ${cor.members.map((u) => u.name).join(", ")}.` });
+      }
+    }
     function innovationManifest(s, a, m, options, lens) {
       const abilityId = m.ability, d = ab(abilityId);
       if (a.riteAugment?.checked?.[abilityId] && a.riteAugment.charges > 0) {   // Rites (Muse-2; moved here from engine.js manifest for the line cap): read-only here; charges spend at commit (resolveAbility), so previews are safe
@@ -74,8 +113,15 @@
         if (vb.rangeAdd) { if (m.delivery === "routed") { const before = m.routeBudget; m.routeBudget = Math.max(1, m.routeBudget + vb.rangeAdd); liveRangeChange = m.routeBudget !== before; }
           else if (m.range > 0) { const before = m.range; m.range = Math.max(1, m.range + vb.rangeAdd); liveRangeChange = m.range !== before && m.target !== "self" && !(m.delivery === "field" && m.area?.shape !== "single"); } }
         if (vb.piercing) m.piercing = true;
-        const receipt = `${vb.potencyAdd ? ` +${vb.potencyAdd} potency` : ""}${liveRangeChange ? ` +${vb.rangeAdd} range` : ""}${vb.piercing ? " piercing" : ""}${m.effect === "gradeFill" && Vows?.live(s, a).some(v => v.on === "technique" && v.boon === "dustToSoil") ? " soil from airborne dust when stock is empty" : ""}`;
+        const receipt = `${vb.potencyAdd ? ` +${vb.potencyAdd} potency` : ""}${liveRangeChange ? ` +${vb.rangeAdd} range` : ""}${vb.shoveAdd ? ` +${vb.shoveAdd} shove tile` : ""}${vb.piercing ? " piercing" : ""}${m.effect === "gradeFill" && Vows?.live(s, a).some(v => v.on === "technique" && v.boon === "dustToSoil") ? " soil from airborne dust when stock is empty" : ""}`;
         m.notes.push(`Oath-bound (${vb.names.join(" + ")}):${receipt || " no applicable change"}.`);
+      }
+      // Corolla bonus: a member's technique of a core concept gains +2 potency (+3 with four or more members). It prints on the receipt.
+      const cor = corollaOf(s, a);
+      if (cor && (m.potency || 0) > 0 && cor.core.includes((d?.concepts || [])[0] ?? m.concept)) {
+        const add = cor.members.length >= 4 ? 3 : 2;
+        m.potency += add;
+        m.notes.push(`Corolla (core ${cor.core.join(" + ")}, ${cor.members.length} petals): +${add} potency.`);
       }
       if (!m.restrained && (Vows?.restraintMul?.(s, a) ?? 1) !== 1 && (m.potency || 0) > 0 && m.effect === "damage") {
         const before = m.potency; m.potency = Vows.restrainPotency(before); m.restrained = true;
@@ -399,6 +445,6 @@
       }
     }
     const RivalAims = typeof module === "object" && module.exports ? require("../modes/rival-aims.js") : globalThis.ConceptCombatRivalAims;
-    return { RivalAims, froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, bodyStyle, animatedBodyRules, toonFloor, summonPhiAdd, summonDreamMax, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
+    return { corollaWatch, RivalAims, froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, bodyStyle, animatedBodyRules, toonFloor, summonPhiAdd, summonDreamMax, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
   })();
 });

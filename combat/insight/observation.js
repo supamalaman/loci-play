@@ -49,7 +49,7 @@
     return (bySub[entryKey(subject)] ||= {});
   }
   function recordFact(s,a,fact,method="observe") {
-    if(!enabled(s)||!a||!fact||!fact.id)return false;
+    if((!enabled(s)&&fact?.kind!=="site")||!a||!fact||!fact.id)return false;
     if(readEntries(s,a.id,fact.subject)?.[fact.id]||(s.insight?.knowledge?.[a.id]?._order||[]).includes(fact.id)||s.findings?.holders?.[a.id]?.[fact.id])return false;
     const origin=fact.origin||a.id, originName=fact.originName||a.name;
     const entry={...fact,origin,originName,via:a.id,viaName:a.name,method,round:s.round};
@@ -70,6 +70,7 @@
   }
   function validFact(s,f) {
     if(!f)return false;
+    if(f.kind==="site") return true;
     if(f.kind==="trap") {const t=s.traps?.[f.index];return !!t&&!t.spent&&t.owner===f.owner&&t.x===f.at[0]&&t.y===f.at[1];}
     if(f.kind==="plant") {const o=s.arena.objects?.find(o=>o.id===f.subject);return !!o&&!o.dead&&o.hp>0&&o.type===f.type;}
     if(f.kind==="structure") {const o=s.arena.objects?.find(o=>o.id===f.subject);return !!o&&o.kind==="object"&&o.hp>0&&o.type===f.type;}
@@ -258,6 +259,23 @@
     if((!eligible(a)&&!(a.summon&&has(a,"messenger")))||s.rules.observationAi===false)return [];   // R2: a Messenger summon observes (unit + place; plant/structure plans self-gate on eligible, so they stay shut)
     const out=plantPlan(s,a,h);
     out.push(...structurePlan(s,a,h));
+    if (s.site && (a.goal === "dig" || (s.rules.observation?.ai?.investigate?.traits || []).some(id => has(a, id)))) {
+      const worth = a.goal === "dig" ? 28 : 14;
+      for (const at of s.site.tiles) {
+        const layer = s.site.stacks[at.join(",")]?.[0];
+        if (!layer || layer.documentedBy[a.side] || layer.lostFor[a.side]) continue;
+        const d = h.dist(s, a.x, a.y, ...at);
+        if (d <= 1 && a.tempo >= 20 && h.hasSight(s, a.x, a.y, ...at)) out.push({ action: { type: "documentContext", actor: a.id, at }, value: worth });
+        else if (d > 1) {
+          const routes = h.paths(s, a.x, a.y, 999, "move");
+          const goals = [[at[0]+1,at[1]],[at[0]-1,at[1]],[at[0],at[1]+1],[at[0],at[1]-1]].map(p => routes.pathTo(...p)).filter(Boolean).sort((x,y) => x.length-y.length);
+          const path = goals[0];
+          const moves = path && h.moveOptions(s, a.id).filter(m => m.path && m.path.every(([x,y]) => !h.tileAt(s,x,y).hazard) && path.some(p => p[0] === m.to[0] && p[1] === m.to[1]));
+          const move = moves?.sort((x,y) => path.findIndex(p => p[0] === y.to[0] && p[1] === y.to[1]) - path.findIndex(p => p[0] === x.to[0] && p[1] === x.to[1]))[0];
+          if (move) out.push({ action: { type: "move", actor: a.id, to: move.to, observationGoal: `site:${at.join(",")}` }, value: Math.max(1, worth - 4) });
+        }
+      }
+    }
     const studied=s.observationTurns?.[a.id]===a.ownerTurns;
     if(!studied&&h.insightRules&&a.tempo>=20){
       if((a.observes||0)<3)for(const t of Object.values(s.actors))if(t.id!==a.id&&!t.defeated&&!t.notArrived&&t.side!==a.side&&t.category!=="bystander"&&h.dreamSame(s,a.x,a.y,t.x,t.y)&&h.hasSight(s,a.x,a.y,t.x,t.y)&&(hidden(s,a,t.id,h)>0||hyped(s,a,t))){   // three studies per battle: keeps the ~2.6 avg, kills the 22-spikes

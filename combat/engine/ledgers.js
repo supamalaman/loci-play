@@ -10,9 +10,12 @@
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).ledgers = install;
 })(typeof self !== "undefined" ? self : this, function install(H) {
   return (function () {
+    const Sites = typeof module === "object" && module.exports ? require("./sites.js") : globalThis.ConceptCombatSites;
     const spiritGone = (s, u) => { const Spirit = (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onExit?.(s, u, H); };   // SP-05: every exit refreshes the roster
     const { C, log, hasSight, insightRules } = H;
     function carryOrder(s, opts) {   // talk orders: trust rides whole, respect rides halved
+      if (opts.site) s.site = Sites.create(opts.site);
+      for (const actor of opts.participants || []) if (actor.goal && s.actors[actor.id]) s.actors[actor.id].goal = actor.goal;
       s.trust = JSON.parse(JSON.stringify(opts.orderCarry?.trust || {}));
       s.respectSeed = { ...(opts.orderCarry?.respect || {}) };
       s.deeds = {}; s.orderBattles = opts.orderCarry?.battles || 0;
@@ -584,6 +587,6 @@
       }
     };
 
-    return { Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, exportKnowledgeCarry, Rep: { repOf, addRep } };
+    return { Sites, Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, exportKnowledgeCarry, Rep: { repOf, addRep } };
   })();
 });

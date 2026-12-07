@@ -5,7 +5,7 @@
 // Arantxa has max friendship with the player character:
 //   • Blessing of Malnote (always hers, no cost): the player moves farther and takes less damage. She renews it on her
 //     turn; it lapses if she's down or too far away.
-//   • Always by Your Side (shared; both within 4 tiles): when the player Guards while adjacent to an enemy, she
+//   • Always by Your Side (shared; in reach: up to 8 tiles, paying ΦF beyond 4, Math Combat C3): when the player Guards while adjacent to an enemy, she
 //     teleports behind the player and fires a blast over their shoulder: the enemy goes back 3 squares, and the
 //     blast hits harder the healthier she is.
 //
@@ -34,15 +34,15 @@
       friendship: "max", partner: "player",
       blessing: { id: "blessingOfMalnote", name: "Blessing of Malnote", range: 6, moveAdd: 1, damageTakenMul: 0.85,
         text: "No cost. The player character moves 1 farther and takes ×0.85 damage until Arantxa's next turn, when she renews it." },
-      shared: { id: "alwaysByYourSide", name: "Always by Your Side", radius: 4, knockback: 3, potency: { min: 8, max: 30 },
-        text: "When you Guard adjacent to an enemy and Arantxa is within 4 tiles, she teleports behind you and fires over your shoulder: the enemy is sent back 3 squares, harder the healthier she is." },
+      shared: { id: "alwaysByYourSide", name: "Always by Your Side", radius: 4, reach: 8, knockback: 3, potency: { min: 8, max: 30 },
+        text: "When you Guard adjacent to an enemy and Arantxa is in reach (up to 8 tiles, paying ΦF beyond 4), she teleports behind you and fires over your shoulder: the enemy is sent back 3 squares, harder the healthier she is." },
     },
   };
   const alive = (u) => u && !u.defeated && !u.notArrived;
   const PAIRS = [
     { pair: ["pharaoh", "mummy"], friendship: "max",
-      shared: { id: "retinueRises", name: "The Retinue Rises", radius: 4, reviveFraction: 0.5,
-        text: "Once a battle, when the Mummy falls with its Pharaoh within 4 tiles, it gets back up at half its LF." } },
+      shared: { id: "retinueRises", name: "The Retinue Rises", radius: 4, reach: 8, reviveFraction: 0.5,
+        text: "Once a battle, when the Mummy falls with its Pharaoh in reach (up to 8 tiles, paying ΦF beyond 4), it gets back up at half its LF." } },
     { pair: ["president", "general"], friendship: "max",
       shared: { id: "chainOfCommand", name: "Chain of Command", radius: 4, presidentTakenMul: 0.8, generalDealtMul: 1.15,
         text: "With the General within 4 tiles, the President takes ×0.8 damage and the General's hits land ×1.15." } },
@@ -56,12 +56,25 @@
     return Object.values(s.actors).filter((v) => alive(v) && v.side === u.side && maxFriends(u, v) && H.dist(s, u.x, u.y, v.x, v.y) <= radius);
   }
   // The Retinue Rises: a rule on the shared survive-the-killing-blow base (survive.js); only the follow-up is the Mummy's own.
-  const pharaohNear = (s, u, H) => keyOf(u) === "mummy" ? friendsNear(s, u, H).find((v) => keyOf(v) === "pharaoh") || null : null;
+  // Long Reach (C3, Mala's Decision 4): a Pharaoh within 4 tiles is free; from 5 to 8 it pays (distance - 4) ΦF when it fires,
+  // and only if it can afford that. Returns the nearest Pharaoh within the reach and the price, or null.
+  const retinueReach = (s, u, H) => {
+    if (keyOf(u) !== "mummy") return null;
+    const S = PAIRS[0].shared, d = (v) => H.dist(s, u.x, u.y, v.x, v.y);
+    const ph = Object.values(s.actors).filter((v) => alive(v) && v.side === u.side && keyOf(v) === "pharaoh" && maxFriends(u, v) && d(v) <= S.reach)
+      .sort((x, y) => d(x) - d(y))[0] || null;
+    return ph ? { ph, cost: Math.max(0, d(ph) - S.radius) } : null;
+  };
+  const pharaohNear = (s, u, H) => {
+    const r = retinueReach(s, u, H);
+    return r && (r.cost === 0 || (r.ph.pf || 0) >= r.cost) ? r.ph : null;
+  };
   const survivor = { id: "retinueRises", holds: (s, u, H) => !!pharaohNear(s, u, H), then(s, u, H) {
-    const ph = pharaohNear(s, u, H), S = PAIRS[0].shared;
+    const { ph, cost } = retinueReach(s, u, H), S = PAIRS[0].shared;
+    if (cost) ph.pf = (ph.pf || 0) - cost;
     u.lf = Math.max(1, Math.round(u.maxLF * S.reviveFraction));
-    H.log(s, { kind: "bond", actor: ph.id, target: u.id, tiles: [[u.x, u.y]], text: `${S.name}: ${u.name} falls, and gets back up for ${ph.name} (${u.lf}/${u.maxLF} LF).`,
-      why: [`Max friendship: the Pharaoh stands within ${S.radius} tiles. Once a battle.`] });
+    H.log(s, { kind: "bond", actor: ph.id, target: u.id, tiles: [[u.x, u.y]], text: `${S.name}: ${u.name} falls, and gets back up for ${ph.name} (${u.lf}/${u.maxLF} LF).${cost ? ` ${ph.name} pays ${cost} ΦF to reach.` : ""}`,
+      why: [`Max friendship: the Pharaoh stands within ${cost ? S.reach : S.radius} tiles. Once a battle.`] });
   } };
   const Survive = () => (typeof module === "object" && module.exports ? require("../survive.js") : self.ConceptCombatSurvive);
   const beforeDefeat = (s, u, H) => Survive().survive(s, u, survivor, H);
@@ -113,11 +126,21 @@
     for (const ally of Object.values(s.actors)) {
       const b = bondOf(s, ally); if (!b || b.partner.id !== g.id) continue;
       const S = b.bond.shared;
-      if (H.dist(s, ally.x, ally.y, g.x, g.y) > S.radius) continue;           // the bond only reaches within 4 tiles
+      const dist = H.dist(s, ally.x, ally.y, g.x, g.y);
+      if (dist > (S.reach || S.radius)) continue;                              // the bond reaches 4 tiles free, and 8 with a price (Long Reach, C3)
       if ((s.bonds ||= { triggered: {} }).triggered[`${ally.id}:${S.id}`] === s.round) continue;   // once a round
       const foe = Object.values(s.actors).filter((u) => alive(u) && u.side !== g.side && Math.abs(u.x - g.x) + Math.abs(u.y - g.y) === 1)
         .sort((x, y) => x.lf - y.lf)[0];
       if (!foe) continue;
+      // Long Reach: from 5 to 8 tiles she pays (distance - 4) ΦF, automatically, if she can; otherwise it does not fire and the log says why.
+      const cost = dist > S.radius ? dist - S.radius : 0;
+      if (cost && (ally.pf || 0) < cost) {
+        H.log(s, { kind: "bond", actor: ally.id, target: g.id, tiles: [[ally.x, ally.y], [g.x, g.y]],
+          text: `${S.name}: ${ally.name} is ${dist} tiles from ${g.name} and needs ${cost} ΦF to reach; she has ${ally.pf || 0}, so it does not fire.`,
+          why: [`Past ${S.radius} tiles a shared ability costs the distance beyond ${S.radius} in ΦF (Long Reach).`] });
+        continue;
+      }
+      if (cost) ally.pf = (ally.pf || 0) - cost;
       s.bonds.triggered[`${ally.id}:${S.id}`] = s.round;
       // Behind the partner = one step from them, directly away from the enemy.
       const bx = g.x + (g.x - foe.x), by = g.y + (g.y - foe.y);
@@ -127,7 +150,7 @@
       const potency = Math.round(S.potency.min + (S.potency.max - S.potency.min) * frac);
       H.log(s, { kind: "bond", actor: ally.id, target: foe.id, tiles: [[ally.x, ally.y], [foe.x, foe.y]],
         text: `${S.name}: ${ally.name} ${free ? "appears behind" : "answers from beside"} ${g.name} and fires over their shoulder at ${foe.name}.`,
-        why: [`${g.name} guarded next to ${foe.name} with ${ally.name} within ${S.radius} tiles (max friendship).`, `Blast potency ${potency}: it scales with her health (${Math.round(frac * 100)}% LF).`] });
+        why: [`${g.name} guarded next to ${foe.name} with ${ally.name} within ${S.reach || S.radius} tiles (max friendship).`, `Blast potency ${potency}: it scales with her health (${Math.round(frac * 100)}% LF).`, ...(cost ? [`${ally.name} pays ${cost} ΦF: a bond across ${dist} tiles costs the distance beyond ${S.radius}.`] : [])] });
       const inst = { ability: S.id, name: S.name, concept: null, delivery: "line", damageType: "rubedo", bond: true };
       H.hit(s, ally, foe, inst, potency, [`${S.name}: over the shoulder.`]);
       if (alive(foe)) H.knock(s, ally, foe, S.knockback, inst, "push");

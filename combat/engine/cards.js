@@ -431,6 +431,10 @@
             log(s, { kind: "effect", actor: a.id, tiles: [[x, y]], text: `${a.name} lures a dream fish onto the water.` });
           }
         }
+        else if (e.key === "saltToss") {   // Sumo S2: the salt primes this turn's next shove; a salted ring-out counts in the sumo.ringOut telemetry (resolve.js knock)
+          a.status.saltToss = { label: "Salt Toss", owner: a.id, expiresAt: a.ownerTurns + 1, tiles: e.tiles ?? 1 };
+          log(s, { kind: "effect", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} tosses salt over the clay: the next shove carries one tile farther this turn.` });
+        }
         else if (e.key === "stagger") { if (t && !t.defeated) addStun(s, a, t, e.ap); }
         else if (e.key === "root") {
           if (!t || t.defeated) continue;

@@ -1005,11 +1005,12 @@
     // a.vessel: the Animal Tamer marked believes he cannot die, and a man who cannot die does not run (Muse's TAMER_KIT.md,
     // proposed and taken 2026-10-15 for Mala to confirm). The mark is cleared when the vessel falls (damage.js).
     const neverFlees = (a) => (a?.traits || []).some((t) => insightRules?.data?.traits?.[typeof t === "string" ? t : t?.id]?.neverFlees);
-    const fearless = (a) => !a || a.boss || a.summon || a.communed || a.beast || a.companion || a.controller === "player" || a.id === "player" || a.permanentAlly || a.routed || !!a.states?.calm || !!a.vessel
+    const fearless = (a, s, ignoreCitadel = false) => !a || a.boss || a.summon || a.communed || a.beast || a.companion || a.controller === "player" || a.id === "player" || a.permanentAlly || a.routed || !!a.states?.calm || !!a.vessel
       || (isMonster(a) && EM.resists(a, "fear")) || (a.dream && !isMonster(a)) || a.character === "kaiba"   // the cat is unbothered
       || neverFlees(a)   // Main Character Energy (the Warden): he faces it head on
       || a.filmCostar   // under contract: the cast never walks off the set (Mala, 2026-10-19; asn-1a155091664)
-      || H.ClassRuntime?.pledgeKept?.(a);   // a kept vow steadies its holder: fear finds no purchase (cleric negate hypothesis)
+      || H.ClassRuntime?.pledgeKept?.(a)   // a kept vow steadies its holder: fear finds no purchase (cleric negate hypothesis)
+      || (!ignoreCitadel && H.ClassRuntime?.stoicUnforced?.(a, s));   // Greek Hero GH2 Inner Citadel: immune to fear (live: the two rounds)
     // An AGI's nerve (content.js rules.agiNerve; docs/data-center.md): before it transcends it does not use the fear
     // formula at all. Every fear check and every hero-down rout is one flat chance, his escaped AGI and an encounter's alike.
     const agiNerve = (s, a) => (s.rules.agiNerve && a?.character === "agi" && !a.takeoff?.transcended && !a.defeated && !a.routed && !a.boss && a.controller !== "player" && a.id !== "player" ? s.rules.agiNerve.flee : null);
@@ -1025,7 +1026,10 @@
     }
     function fearCheck(s, tgt, src) {
       if (agiNerve(s, tgt) != null && tgt.lf > 0) return agiFlinch(s, tgt, src, "fear");
-      if (fearless(tgt) || tgt.defeated || tgt.lf <= 0 || (tgt.ego ?? 0.5) >= FEAR.egoBelow) return null;
+      // Inner Citadel refuses a fear check that would otherwise have run: it pays once for the refusal (Greek Hero GH2).
+      // Only when the Citadel is the sole reason it is fearless, so a controlled or boss unit never pays for a check that never happened.
+      if (!tgt.defeated && tgt.lf > 0 && (tgt.ego ?? 0.5) < FEAR.egoBelow && !fearless(tgt, s, true) && H.ClassRuntime?.stoicUnforced?.(tgt, s)) H.ClassRuntime.stoicResisted?.(s, tgt, H, "fear");
+      if (fearless(tgt, s) || tgt.defeated || tgt.lf <= 0 || (tgt.ego ?? 0.5) >= FEAR.egoBelow) return null;
       const allies = Object.values(s.actors).filter(u => !u.defeated && !u.routed && u.side === tgt.side && u.id !== tgt.id);
       const near = allies.filter(u => dist(s, u.x, u.y, tgt.x, tgt.y) <= FEAR.steadyRadius).length;
       let p = ((FEAR.egoBelow - (tgt.ego ?? 0.5)) / FEAR.egoBelow) * FEAR.base * (1 - Math.min(FEAR.steadyMax, FEAR.steadyPerAlly * near));
@@ -1086,7 +1090,7 @@
       let gazed = 0, fled = 0;
       for (const t of Object.values(s.actors)) {
         if (t.defeated || t.id === src?.id || t.side === src?.side || !set.has(t.x + "," + t.y)) continue;
-        if (fearless(t)) continue;
+        if (fearless(t, s)) continue;
         gazed++;
         t.status.dread = { round: s.round, by: src?.id || null };
         const allies = Object.values(s.actors).filter(u => !u.defeated && !u.routed && u.side === t.side && u.id !== t.id);

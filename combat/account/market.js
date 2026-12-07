@@ -50,11 +50,11 @@
     bank: { name: "Monster Bank", quirk: "Vessels only: −10%, buys unlimited (no flood)" },
     beggars: { name: "Beggar market", quirk: "×0.6, no questions, no standing" },
   };
-  const freshMarket = () => ({ day: 1, floods: {}, campaign: null, standing: { orcish: 0, bank: 0, beggars: 0 }, orders: [], daySales: 0 });
+  const freshMarket = () => ({ day: 1, floods: {}, campaign: null, standing: { orcish: 0, bank: 0, beggars: 0 }, orders: [], daySales: 0, fired: 0, soldTotal: 0 });   // Seed Bank SB3: fired (vessels the Kiln fired) and soldTotal (stall sales, banked at each market-day turn) are running counts the bank's ventures read
   function marketOf(a) {
     const m = a?.market || {}, f = freshMarket();
     return { day: m.day || 1, floods: { ...(m.floods || {}) }, campaign: m.campaign || null,
-      standing: { ...f.standing, ...(m.standing || {}) }, orders: Array.isArray(m.orders) ? m.orders.map((o) => ({ ...o })) : [], daySales: m.daySales || 0 };
+      standing: { ...f.standing, ...(m.standing || {}) }, orders: Array.isArray(m.orders) ? m.orders.map((o) => ({ ...o })) : [], daySales: m.daySales || 0, fired: Math.max(0, Math.floor(m.fired) || 0), soldTotal: Math.max(0, Math.floor(m.soldTotal) || 0) };
   }
   const hashKind = (kind) => [...String(kind)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
   function driftFor(day, kind) {   // mulberry, one draw: pure + seeded-stable
@@ -241,7 +241,7 @@
     const day = m.day + 1;
     const lines = [gain.common + gain.uncommon > 0 ? `Salvaged battlefield refuse: +${gain.common} common parts${gain.uncommon ? `, +${gain.uncommon} uncommon` : ""}.` : "No salvage on a loss — the field keeps its refuse."];
     if (m.campaign && !campaign) lines.push("The advertising campaign lapses.");
-    const market = { day, floods: {}, campaign, standing: m.standing, orders: refreshOrders(day), daySales: 0 };   // the day tally resets when the market-day turns (ruling 10)
+    const market = { day, floods: {}, campaign, standing: m.standing, orders: refreshOrders(day), daySales: 0, fired: m.fired, soldTotal: m.soldTotal + (m.daySales || 0) };   // the day tally resets when the market-day turns (ruling 10); SB3: it joins the running stall total first
     return { account: { ...a, parts, market }, lines };
   }
   function stallPayout(a, seeds) {   // OP1 §7: an installment's share of the stall cap (mint 55/call + day tally, same as a sale)

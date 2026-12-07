@@ -196,10 +196,15 @@
     return out;
   }
 
-  function endOfTurn(actor, state, micro) {
+  // heat: { mul, less, names } from the caller (engine/turns.js): Hardy halves heat stress (x0.5, rounded down), then Sun Discipline
+  // takes 1 LF off per rank (interaction perks S1b, R-20261206-25: whole LF, rounded down, the LF named on the card). Never below 0.
+  function endOfTurn(actor, state, micro, heat = null) {
     const m = micro?.at(actor.x, actor.y);
     if (!m || !W(state).heat || !m.sunbaked || actor.form?.golden) return { lfLoss: 0, events: [] };
-    return { lfLoss: R.heatStress, events: [{ kind: "climate", actor: actor.id, text: `Heat stress on baked paving: −${R.heatStress} LF. Shade would have spared it.` }] };
+    const cold = (actor.traits || []).some((x) => (typeof x === "string" ? x : x?.id) === "coldBorn");   // Cold-Born (AG1): heat wears her down, double (before Hardy and Sun Discipline; stage merge 1.3.588)
+    const lfLoss = Math.max(0, Math.floor(R.heatStress * (heat?.mul || 1) * (cold ? 2 : 1)) - (heat?.less || 0));
+    const why = heat ? ` (${heat.names.join("; ")})` : "", coldWhy = cold ? " Built for the cold, the heat takes twice as much." : "";
+    return { lfLoss, events: [{ kind: "climate", actor: actor.id, text: lfLoss ? `Heat stress on baked paving: −${lfLoss} LF${why}.${coldWhy} Shade would have spared it.` : `Heat stress on baked paving: no LF lost${why}.${coldWhy}` }] };
   }
 
   function describe(state, micro, x, y) {

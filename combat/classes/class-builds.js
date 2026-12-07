@@ -157,10 +157,17 @@
       card_battler: { trait: "cardBattler", trigger: "deck limits at battle start; an instant or set card resolves", effect: { capAdd: 4, countAdd: 2, efficacy: 0.2, efficacyMax: 3 }, bound: "30-point ceiling; one payload per card, at most +3; no card is created", counter: "Study his deck and outlast it." },
     }, "anime-duelist", "brief"),
     // The Snail Knight (muse-snail-knight-spec K1; R-20261201-43/-44/-45/-46): a Cartoon, the Formal Rabbit's first bodyguard. Four shared live techniques;
+    // The Arctic Guardian (AG1, claude-arctic-guardian-spec 2c): passives with trigger, effect, bound and counter. Sprite folder arctic-guardian lands with AG2
+    // (the cut lands with the slice that reads it); until then the build is brief and she is randomEventOnly in content.js (Dark), as FS1 did.
+    arctic_guardian: B(["stepBetween", "holdTheLine", "tripThreshold", "tippingPoint", "winterWolf"], { primaryBasic: "stepBetween", primaryRefined: "holdTheLine", secondaryBasic: "tripThreshold", secondaryRefined: "tippingPoint" }, {
+      wolf_shield: { trigger: "a ranged attack from 2 or more tiles (rules.reactiveDefense.minRange) targets an ally adjacent to her, not an area", effect: { guard: true, uses: 1, markShooter: "tripThreshold" }, bound: "her reaction, once a round", counter: "Shoot an ally who stands apart from her, or use an area." },
+      rune_ready: { trigger: "her first Trip Threshold each of her turns", effect: { pfCost: 0 }, bound: "once a turn; AP still paid", counter: "Stay out of the mark's reach, or make her spend her turn guarding." },
+      ag_inspiration: { trigger: "her intercept takes a hit that would have downed the ally (the ally's LF was at or below the hit)", effect: { inspiration: 1, spend: "1 Inspiration: the next Winter Wolf line has radius 3" }, bound: "once per ally per battle; Inspiration cap", counter: "Spread the damage so no single hit is a killing one." },
+    }, "arctic-guardian", "brief"),   // brief until AG2 lands her sprite folder: tests/class-build.test.mjs's roster gate (which checks the poses) then applies
     // Heavy Armor, Animated Body, and Slime Body (K2) are his traits (insight-data.js snail_knight); his slowness is the one class passive. Merge, slime coating/cleanse (K3-K4) and the bodyguard slice come later.
     snail_knight: B(["anchor", "immovable", "stepBetween", "holdTheLine"], { primaryBasic: "anchor", primaryRefined: "immovable", secondaryBasic: "stepBetween", secondaryRefined: "holdTheLine" }, {
       plated: { trait: "heavyArmor", trigger: "each round", effect: { heavyArmor: true }, bound: "the shared Heavy Armor ward: 10 at the start, one less each round, never below 0", counter: "Outlast the plate; it thins every round." },
-      cartoon: { trait: "animatedBody", trigger: "a blow lands", effect: { animatedBody: true }, bound: "the shared Animated Body rules", counter: "Orgonite, a blow from inside an open dream, or an infection tick." },
+      cartoon: { trait: "animatedBody", trigger: "a blow lands", effect: { animatedBody: true }, bound: "the shared Animated Body rules", counter: "Orgonite, a blow from inside an open dream, an infection tick, or a second lethal blow once he has been flattened." },
       snails_pace: { trigger: "always", effect: { moveBudgetAdd: -1 }, bound: "movement budget only; never below the game's movement floor", counter: "Keep your distance: he walks 2 a move where others walk 3." },
     }, "snail-knight", "brief"),   // brief: no merge yet, never on the setup roster (R-20261201-44)   // brief until AD1b adds the merge and flips it live, as the Hypnotist (W1a) and Eldritch did
     // Tech Billionaire (Muse's plug-in docs/tech-billionaire-build.md; built 2026-10-12, docs/tech-billionaire.md).
@@ -466,6 +473,11 @@
       tide_reader: { trigger: "placing a swale effect", effect: { rangeAdd: 1 }, bound: "placed swale effects only", counter: "None: she reads far water." },
       the_deep: { trigger: "Drown resolves", effect: { refundPhiPerBasin: 2 }, bound: "2 per other basin, no more than ΦF paid", counter: "Break basins before the bar fills." },
     }, "pearl_diver"),
+    // Dark Elf Warrior DE1 (Stealth + Constraint, claude-dark-elf-warrior-spec, 2026-12-04): a shadow duelist; art lands with DE2 (status prototype until then).
+    dark_elf_warrior: B(["vanish", "smokeVeil", "clinch", "jointControl", "shadowShackles"], { primaryBasic: "vanish", primaryRefined: "smokeVeil", secondaryBasic: "clinch", secondaryRefined: "jointControl" }, {
+      shadow_step: { trigger: "a ranged hit from 2 or more tiles targets her", effect: { rushed: 0.5, conceal: 1 }, bound: "once a round, spends her reaction; not while held or Blood-Trailed", counter: "Strike her in contact, or hold or Blood-Trail her before the shot." },
+      quick_chains: { trigger: "her first Clinch each turn lands its hold", effect: { refundPhi: true }, bound: "first Clinch each turn; she needs the 3 ΦF to start it; AP still paid", counter: "The price returns on every later Clinch." },
+    }, "dark-elf-warrior", "prototype"),
     // Posterity suit warriors (Mala, 2026-11-04: Manavu cuts; magic woven into the suit as technology).
     orgonite_trooper: B(["stealPresent", "investFuture", "deployWorkstation", "calibrateTool", "orgoniteLance"], { primaryBasic: "stealPresent", primaryRefined: "investFuture", secondaryBasic: "deployWorkstation", secondaryRefined: "calibrateTool" }, {
       woven_suit: { trigger: "turn start while Hardware is equipped", effect: { workstation: true, hp: 18, follows: true }, bound: "one 18 HP site; Deploy Workstation replaces it with a 3-turn tool", counter: "Destroy the woven site, then stay off adjacent tiles." },
@@ -562,13 +574,12 @@
       stage_presence: { trigger:"an enemy starts its turn adjacent to this Dancer", effect:{apLoss:20, range:1}, bound:"once per enemy per round, per Dancer; never below 0 AP", counter:"Do not start a turn next to her: step away before your turn ends." },
       encore_call: { trigger:"this Dancer dodges out of an enemy's attack (a dodge that leaves its reach)", effect:{moveAdd:1, nextTurnOnly:true}, bound:"+1 move on her next turn only; its own status, never the shared movement buff", counter:"Attack when she cannot dodge: no reaction left this round, no room to move, or held in a grapple." },
     }, "burlesque-dancer"),
-    // Greek Hero GH1 (cursor-stoicism-greek-hero-spec): the two passives as data only (the live-build gate in tests/class-build.test.mjs matches
-    // them to the brief); no engine reads them until GH2 wires them, and the brief says so. Art: the greek-warden folder (the greek-hero folder
-    // holds the Roman Emperor's Marcus Aurelius art; Wythe AP, 2026-12-05).
+    // Greek Hero GH2: stance engine live; passives honorable/dutiful and apatheia stay data-only this slice (engine still does not read them).
+    // Art: greek-warden (greek-hero folder holds the Roman Emperor's Marcus Aurelius art).
     greek_hero: Object.assign(B(["premeditation", "amorFati", "innerCitadel", "makeDo", "wasteNothing", "hegemonikon"], { primaryBasic: "premeditation", primaryRefined: "amorFati", secondaryBasic: "makeDo", secondaryRefined: "wasteNothing" }, {
-      honorable: { trigger: "a Strike against any foe but the strongest standing one, while that foe stands unstruck (staged: GH2)", effect: { strikeApAdd: 5 }, bound: "+5 AP a Strike; never strikes a stunned, soothed or unaware target", counter: "Stand as the strongest foe and let him come to you, or strike first so the challenge is spent." },
-      dutiful: { trigger: "abandoning a course he accepted as an order (staged: GH2)", effect: { apLoss: 5 }, bound: "5 AP per abandoned order; a completed order earns the ordinary reward and no more", counter: "Give him no orders worth keeping, or make the kept order the wrong one." },
-    }, "greek-warden"), { staged: ["hegemonikon"] }),   // GH1: The Hegemonikon is authored and staged; no slice of cursor-stoicism-greek-hero-spec makes it castable yet (GH1-GH3)
+      honorable: { trigger: "a Strike against any foe but the strongest standing one, while that foe stands unstruck (staged: passives/apatheia follow GH2 stances)", effect: { strikeApAdd: 5 }, bound: "+5 AP a Strike; never strikes a stunned, soothed or unaware target", counter: "Stand as the strongest foe and let him come to you, or strike first so the challenge is spent." },
+      dutiful: { trigger: "abandoning a course he accepted as an order (staged: passives/apatheia follow GH2 stances)", effect: { apLoss: 5 }, bound: "5 AP per abandoned order; a completed order earns the ordinary reward and no more", counter: "Give him no orders worth keeping, or make the kept order the wrong one." },
+    }, "greek-warden"), { staged: ["hegemonikon"] }),   // Hegemonikon remains staged until a later slice wires the merge
   };
   return { builds };
 });
