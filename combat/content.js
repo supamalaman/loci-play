@@ -478,6 +478,8 @@
           dreamForge: { bonus: 16, when: [["foeNear", 5]] },
           summonedMandate: { bonus: 14 } },
         ambitious: {
+          assignTheTask: { bonus: 6, when: [["foeNear", 6]] },   // the Fox Strategist (FS1): keyed by technique, so only a carrier holding it is moved
+          kitsuneGambit: { bonus: 14, when: [["foeNear", 5]] },
           rasterPass: { bonus: 8, when: [["foeNear", 5]] },
           posterityRaster: { bonus: 16, when: [["foeNear", 5]] },
           dreamForge: { bonus: 14, when: [["foeNear", 5]] } },
@@ -2481,6 +2483,7 @@
     archivist: "rogues", aviator_hero: "rogues", black_swan_warrior: "rogues", control: "rogues", gemini: "rogues", sage: "rogues", warden: "rogues",
     bard_artificer: "stage", burlesque_dancer: "stage", clown: "stage", big_game_hunter: "wilds", mma_fighter_alternate: "street", hermes: "divinity", kaikeyi: "court",
     cactusguard: "civic", cactuswar: "street", pixel_treant: "cosmic",
+    fox_strategist: "court",   // FS1: "A ruler, a champion of a ruler, or a legend whose fight is an office": she fights as field command, beside the General and Odysseus
   };
 
   function npc(name, primary, pool, secondaryOptions, ai) {
@@ -2756,6 +2759,11 @@
     if (characters.treasure_hunter) Object.assign(characters.treasure_hunter, { wheelhouse: "pathway", wheelhouseEnabled: true, reserve: ["pathway"], conceptPool: ["discovery", "extraction", "pathway"],
       configs: [{ id: "treasure_hunter-1", label: "Discovery + Extraction", primary: "discovery", secondary: "extraction", reserve: ["pathway"], lens: {} },
         { id: "treasure_hunter-path", label: "Discovery + Alternate Pathway", primary: "discovery", secondary: "pathway", reserve: ["extraction"], lens: {} }] });
+    // The Fox Strategist (FS1, claude-fox-strategist-spec 2b/2e): Keen Senses, Ambitious, Spares the Pieces; wheelhouse Alternate Pathway (the blend Delegation + Pathway holds
+    // Flanking Order). Dark until FS2 lands her sprites and teaching scenario: randomEventOnly keeps her off every roster and picker (FS2 removes it), and no event names her yet.
+    if (characters.fox_strategist) Object.assign(characters.fox_strategist, { randomEventOnly: true, traits: ["keenSenses", "ambitious", "sparesThePieces"], wheelhouse: "pathway", wheelhouseEnabled: true, reserve: ["pathway"],
+      conceptPool: ["delegation", "deception", "pathway"] });
+    if (characters.fox_strategist) delete characters.fox_strategist.configs;   // until FS2 wires her sheet: a character with configs must have one (combat.test six-pose sprite check); she fights on her class pair (primary/secondary), and the wheelhouse swap gives the Pathway blend
     if (characters.auditor_goblin) Object.assign(characters.auditor_goblin,{traits:["twentyTwentyVision","attentionToDetail","citesPrecedent"],wheelhouse:"indexing",wheelhouseEnabled:true,reserve:["indexing"],conceptPool:["laws_of_gods_of_men","discovery","indexing"],configs:[{id:"auditor-main",label:"Law + Discovery",primary:"laws_of_gods_of_men",secondary:"discovery",reserve:["indexing"],lens:{}},{id:"auditor-ledger",label:"Law + Indexing",primary:"laws_of_gods_of_men",secondary:"indexing",reserve:["discovery"],lens:{}}]});
     if (characters.magenta_trickster) Object.assign(characters.magenta_trickster,{traits:["competitive","playfulness","looseWrist"],wheelhouse:"sightline",wheelhouseEnabled:true,reserve:["sightline"],conceptPool:["deception","elasticity","sightline"],configs:[{id:"magenta-main",label:"Deception + Elasticity",primary:"deception",secondary:"elasticity",reserve:["sightline"],lens:{}}]});
     if (characters.clown) Object.assign(characters.clown,{traits:["fool","playfulness"],wheelhouse:"deception",wheelhouseEnabled:true,reserve:["deception"],conceptPool:["folding","collage","deception"],configs:[{id:"clown-main",label:"Folding + Collage",primary:"folding",secondary:"collage",reserve:["deception"],lens:{}},{id:"clown-box",label:"Folding + Deception",primary:"folding",secondary:"deception",reserve:["collage"],lens:{}}]});

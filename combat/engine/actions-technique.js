@@ -76,6 +76,7 @@
         if (m.cost > 0 && ClassRuntime?.arctic?.runeReady(a, act.ability)) { m.cost = 0; m.runeReady = true; }   // the Arctic Guardian (AG1): Rune Ready, her first Trip Threshold each turn costs 0 ΦF   // a Crescendo technique needs its Inspiration and only one is in force (ledgers.js)
         const crescendoFree = H.Inspiration.crescendoFree(s, a, act.ability, m); if (crescendoFree) Object.assign(m, { tempoCost: 0, cost: 0, lfPrice: 0 });   // the bend: this cast is free (stamped at commit)
         { const off = ClassRuntime?.austerity?.discount(s, a, act.ability) || 0; if (off && m.cost > 1) m.cost = Math.max(1, m.cost - off); }   // Make Do (Greek Hero GH1): the next technique this round costs 2 less ΦF, min 1
+        if (m.cost > 0 && ClassRuntime?.fox?.quickOrders(a, act.ability)) { m.cost = 0; m.quickOrders = true; }   // The Fox Strategist (FS1): Quick Orders, her first Assign the Task each turn costs 0 ΦF
         { const off = ClassRuntime?.ma?.discount(a) || 0; if (off && m.cost > 0) { m.cost = Math.max(0, m.cost - off); m.maDiscounted = true; } }   // Ma: The Space Between's discount on the next technique
         if (["cure", "markTrace"].includes(m.effect) && (act.from || internal?.prepaid)) return "This technique must be delivered in person.";
         const sigFrom = act.from ? H.validSignalOrigin(s, a, m, act.from) : null;
@@ -170,6 +171,7 @@
         if (widenApart) a.pf -= m.widened.pfAdd;   // widening vows WV1: the base cost went another way; the broad reading's extra is ΦF (R-20261129-06, R-20261201-68)
         ClassRuntime?.ma?.paid(a, m);   // Ma: a discount once used is gone
         ClassRuntime?.arctic?.paid(a, m);   // Rune Ready: stamped for this turn
+        ClassRuntime?.fox?.paid(a, m);   // Quick Orders: stamped for this turn
         if (inspirationPrice > 0 && !internal?.prepaid) { H.Inspiration.spend(s, a, inspirationPrice); log(s, { kind: "inspiration", actor: a.id, spent: inspirationPrice, text: `${a.name} spends ${inspirationPrice} Inspiration on ${m.name}.`, why: ["A Crescendo's price is paid on cast, beside AP and ΦF (never a perform)."] }); }
         if (m.lfPrice && !internal?.prepaid) { a.lf -= m.lfPrice; log(s, { kind: "act", actor: a.id, text: `${a.name} pays ${m.lfPrice} LF for ${m.name} (${a.lf}/${a.maxLF}).`, why: ["A technique's LF price is paid on cast, after the cast is legal and before anything resolves; it can never leave the caster below 1 LF."] }); }
         if (m.miseStation) ClassRuntime.mise.redeem(s, a, m, classH());   // Mise en Place: the prepared station is spent with the cast

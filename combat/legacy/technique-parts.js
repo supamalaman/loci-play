@@ -1981,6 +1981,18 @@
         "class:operationOrder"
       ]
     },
+    "kitsuneGambit": {
+      "riders": [
+        "class:kitsuneGambit",
+        "announced"
+      ]
+    },
+    "flankingOrder": {
+      "riders": [
+        "class:flankingOrder",
+        "announced"
+      ]
+    },
     "orbitalDrop": {
       "riders": [
         "orbitalDrop"

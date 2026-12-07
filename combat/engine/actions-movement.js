@@ -81,6 +81,7 @@
         const moveCost = movementTempoCost(s, a, route) + (dirOpen && !dirObeys ? dir.defyCost : 0);
         const spendError = spendTempo(s, a, moveCost, "Move"); if (spendError) return spendError;
         H.consumeMoveMods(s, a, route);   // movement money (machine P1): a paid move spends once-mods
+        ClassRuntime?.fox?.flankStep(s, a, route, (r) => movementTempoCost(s, a, r), H);   // Flanking Order (FS1): the first step toward the objective is refunded
         if (H.waterRunner(s, a)) a.waterRunning = true;   // True Super Speed: deep tiles crossed mid-run start no drowning (conditions.js refreshWaterDrowning)
         a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; a.walkedThisTurn = (a.walkedThisTurn || 0) + route.length - 1; const traversed = [from];
         for (const [x, y] of route.slice(1)) {

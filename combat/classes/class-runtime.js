@@ -28,7 +28,7 @@
     super_heroine: ["tension", "elasticity"], super_villain: ["dependency", "deception"], defective_machine: ["fault_tolerance", "resonance"], teleporter: ["adjacency", "threshold"],
     mutant_boar: ["plasticity", "inertia"], boarman: ["leverage", "elasticity"], anime_protagonist: ["plasticity", "elasticity"], barbarian: ["threshold", "elasticity"], clockwork: ["pipeline", "timing"], rogue: ["pruning", "extraction"], hooded_cyber_rogue: ["longtermism", "stealth"], medusa: ["sightline", "constraint"], magistrate: ["laws_of_gods_of_men", "threshold"], cleric: ["reciprocal_obligation", "complementarity"], steam_walker: ["inertia", "threshold"], ornithopter: ["section", "adjacency"], engineer: ["gradingDrainage", "load_distribution"], origamist: ["adjacency", "tension"],
     mma_fighter: ["leverage", "constraint"], kickboxer: ["timing", "leverage"], odysseus: ["strategic_commitment", "pathway"], president: ["legitimacy", "strategic_commitment"], triumvirate_hero: ["cooperative_principle", "load_distribution"], detective: ["inference", "selectivity"], maid: ["selectivity", "extraction"], paladin: ["solfeggio", "strategic_commitment"],
-    big_game_hunter: ["discovery", "indexing"], treasure_hunter: ["discovery", "extraction"], hypebeast: ["diffusion", "deception"], anime_duelist: ["strategic_commitment", "deception"], snail_knight: ["inertia", "interposition"], arctic_guardian: ["interposition", "threshold"], ranger: ["pathway", "inference"], tech_billionaire: ["adjacency", "dependency"], oil_billionaire: ["extraction", "diffusion"], doctor: ["succession", "inference"], animalTamer: ["resonance", "transmigration"], modern_artist: ["hardware", "software"], cyph: ["lyricism", "selectivity"], general: ["delegation", "timing"], bastet: ["focus", "elasticity"], ninja: ["stealth", "threshold"], police_officer: ["legitimacy", "constraint"], thief: ["stealth", "deception"], monkey_king: ["deception", "leverage"], hanuman: ["aeronautics", "elasticity"], jambavan: ["indexing", "delegation"], rama: ["strategic_commitment", "focus"], lakshmana: ["boundary", "interposition"], sita: ["imagination", "preservation"], hypnotist: ["focus", "imagination"], florence_oloo: ["diffusion", "innovation"], chitinous_archbishop: ["laws_of_gods_of_men", "transmigration"], chitin_bishop: ["glamour", "focus"], shardback: ["gradingDrainage", "thorn"], eldritch: ["cipher", "discovery"], ravana: ["extraction", "delegation"], kumbhakarna: ["inertia", "timing"], indrajit: ["deception", "constraint"], mandodari: ["inference", "harmony"], surpanakha: ["glamour", "plasticity"], jatayu: ["interposition", "timing"], director: ["boundary", "delegation"], mangaka: ["collage", "innovation"], aviator_hero: ["aeronautics", "inertia"], jiang_qing: ["glamour", "legitimacy"], starfarer: ["settlement", "sightline"], pioneer: ["sightline", "boundary"], martial_artist: ["bird_mountain", "adaptation"], memorialist: ["preservation", "longtermism"], hot_pot_berserker: ["antifragility", "hospitality"], chef: ["mise_en_place", "hospitality"], seedkeeper: ["longtermism", "succession"], ferryman: ["pathway", "reciprocal_obligation"], pearl_diver: ["swale", "stealth"], teal_eel: ["boundary", "preservation"], remora_adventurer: ["leverage", "extraction"], orgonite_trooper: ["longtermism", "hardware"], leviathan_suit: ["longtermism", "cybernetic_ecology"], scale_firmware: ["imagination", "hardware"], white_jacket_gunner: ["software", "longtermism"], bronze_admin: ["delegation", "longtermism"], horned_suit: ["imagination", "delegation"], shaman: ["threshold", "hospitality"], magenta_trickster: ["deception", "elasticity"], clown: ["folding", "collage"], burlesque_dancer: ["tension", "glamour"], greek_hero: ["stoicism", "austerity"], dark_elf_warrior: ["stealth", "constraint"] };
+    big_game_hunter: ["discovery", "indexing"], treasure_hunter: ["discovery", "extraction"], hypebeast: ["diffusion", "deception"], anime_duelist: ["strategic_commitment", "deception"], snail_knight: ["inertia", "interposition"], arctic_guardian: ["interposition", "threshold"], ranger: ["pathway", "inference"], tech_billionaire: ["adjacency", "dependency"], oil_billionaire: ["extraction", "diffusion"], doctor: ["succession", "inference"], animalTamer: ["resonance", "transmigration"], modern_artist: ["hardware", "software"], cyph: ["lyricism", "selectivity"], general: ["delegation", "timing"], bastet: ["focus", "elasticity"], ninja: ["stealth", "threshold"], police_officer: ["legitimacy", "constraint"], thief: ["stealth", "deception"], monkey_king: ["deception", "leverage"], hanuman: ["aeronautics", "elasticity"], jambavan: ["indexing", "delegation"], rama: ["strategic_commitment", "focus"], lakshmana: ["boundary", "interposition"], sita: ["imagination", "preservation"], hypnotist: ["focus", "imagination"], florence_oloo: ["diffusion", "innovation"], chitinous_archbishop: ["laws_of_gods_of_men", "transmigration"], chitin_bishop: ["glamour", "focus"], shardback: ["gradingDrainage", "thorn"], eldritch: ["cipher", "discovery"], ravana: ["extraction", "delegation"], kumbhakarna: ["inertia", "timing"], indrajit: ["deception", "constraint"], mandodari: ["inference", "harmony"], surpanakha: ["glamour", "plasticity"], jatayu: ["interposition", "timing"], director: ["boundary", "delegation"], mangaka: ["collage", "innovation"], aviator_hero: ["aeronautics", "inertia"], jiang_qing: ["glamour", "legitimacy"], starfarer: ["settlement", "sightline"], pioneer: ["sightline", "boundary"], martial_artist: ["bird_mountain", "adaptation"], memorialist: ["preservation", "longtermism"], hot_pot_berserker: ["antifragility", "hospitality"], chef: ["mise_en_place", "hospitality"], seedkeeper: ["longtermism", "succession"], ferryman: ["pathway", "reciprocal_obligation"], pearl_diver: ["swale", "stealth"], teal_eel: ["boundary", "preservation"], remora_adventurer: ["leverage", "extraction"], orgonite_trooper: ["longtermism", "hardware"], leviathan_suit: ["longtermism", "cybernetic_ecology"], scale_firmware: ["imagination", "hardware"], white_jacket_gunner: ["software", "longtermism"], bronze_admin: ["delegation", "longtermism"], horned_suit: ["imagination", "delegation"], shaman: ["threshold", "hospitality"], magenta_trickster: ["deception", "elasticity"], clown: ["folding", "collage"], burlesque_dancer: ["tension", "glamour"], greek_hero: ["stoicism", "austerity"], dark_elf_warrior: ["stealth", "constraint"], fox_strategist: ["delegation", "deception"] };
 
   // Content overrides. kind = runtime handler for "classEffect"; extra = damage-path extras keyed by ability id.
   const D = (o) => ({ effect: "damage", ...o }), X = (kind, o = {}) => ({ effect: "classEffect", kind, ...o });
@@ -383,7 +383,7 @@
     submissionHold: X("hold", { target: "enemy", range: 1, freedoms: ["move", "recoil"], turns: 2, stun: 30 }), caseClosed: X("caseClosed", { target: "self", range: 0, radius: 5 }),
     // General (Delegation + Timing) and Bastet (Focus + Elasticity), 2026-10-09
     assignTheTask: X("assign", { target: "enemy", range: 6 }), delegateTheDecision: X("delegate", { target: "ally", range: 6 }),
-    operationOrder: X("operationOrder", { target: "enemy", range: 7 }), decisiveConvergence: X("convergence", { target: "enemy", range: 7 }), pounceFromStillness: X("pounce", { target: "enemy", range: 6 }),
+    operationOrder: X("operationOrder", { target: "enemy", range: 7 }), kitsuneGambit: X("kitsuneGambit", { target: "enemy", range: 6 }), flankingOrder: X("flankingOrder", { target: "enemy", range: 7 }), decisiveConvergence: X("convergence", { target: "enemy", range: 7 }), pounceFromStillness: X("pounce", { target: "enemy", range: 6 }),
     // base ultimates (concept-level, not pair-gated)
     secondNature: X("buff", { target: "self", range: 0, buff: "specialized" }), everywhereAtOnce: D({ target: "enemy", delivery: "line", range: 7 }),
     perfectMoment: D({ target: "enemy", delivery: "line", range: 5 }), duet: D({ target: "self", delivery: "field", range: 0, area: { shape: "radius", radius: 2 } }),
@@ -405,7 +405,9 @@
   (PAIRS.dragToTheDeep ||= []).push(["swale", "leverage"], ["swale", "timing"]);   // S4: the class merge, castable by the Tidewrestler pair and its Timing wheelhouse blend (D1)   // Tidewrestler class technique (Mala, 2026-11-07; R-20261107-05): wired here, so content.js takes this pair, not the kits row's (riptide is not wired and keeps its own row's pairs)
   (PAIRS.crushingCoil ||= []).push(["swale", "leverage"]);   // S3: the Coil belongs to the Tidewrestler pair
   (PAIRS.maelstromHold ||= []).push(["swale", "leverage"]);   // S3: the Maelstrom belongs to the Tidewrestler pair
-  (PAIRS["perfectHeist"] ||= []).push(["stealth", "deception"]);   // thief pair extra outside the four slots
+  (PAIRS["perfectHeist"] ||= []).push(["stealth", "deception"]);
+  PAIRS.flankingOrder = [["delegation", "pathway"]];   // The Fox Strategist's wheelhouse blend (FS1, spec 2e): Flanking Order is the blend's merge, not her main pair's
+  for (const id of ["assignTheTask", "delegateTheDecision"]) (PAIRS[id] ||= []).push(["delegation", "pathway"]);   // the blend keeps her primary pair (spec 2e)   // thief pair extra outside the four slots
   for (const id of ["merge", "spareHair"]) (PAIRS[id] ||= []).push(["deception", "leverage"]);   // monkey pair extras outside the four slots
   for (const id of ["chargeWave", "vowOpenHand", "vowNeverQuench", "vowSharedBowl", "hurlFeast"]) (PAIRS[id] ||= []).push(["bird_mountain", "adaptation"]);   // martial pair extras outside the four slots
   (PAIRS["novikovGuarantee"] ||= []).push(["teleology", "retrocausality"]);   // teleology/retro merge (orbit prototype; holders pending)
@@ -1311,6 +1313,52 @@
   // ── General: standing orders. An order lives on the ally who holds it, so it outlasts the one who gave it. ──
   const ORDER_MUL = 1.25, ORDER_OFF_MUL = 0.9;
   const orderOf = (u) => (u?.status?.order && active(u.status.order, u) ? u.status.order : null);
+  // ── The Fox Strategist (FS1, claude-fox-strategist-spec; Delegation + Deception, wheelhouse Pathway). Her orders find someone else's
+  // hands; while her doubles stand, two of three single-target shots from a foe find a fox, until that foe's side has Observed her. ──
+  const FOX = { doubles: 2, turns: 2, spares: 0.3 };
+  const carries = (u, id) => !!u && (u.traits || []).some((x) => (x?.id || x) === id);
+  const isFox = (u) => !!u && (u.character === "fox_strategist" || (u.primary === "delegation" && ["deception", "pathway"].includes(u.secondary)));
+  // Spares the Pieces (a value trait): an issuer who carries it never gives an order to an ally below 30% LF.
+  const spared = (a, u) => carries(a, "sparesThePieces") && u.lf < u.maxLF * FOX.spares;
+  const fitMates = (s, a, tgt, H) => live(s).filter((u) => u.side === a.side && u.id !== a.id && !u.notArrived && !spared(a, u))
+    .sort((p, q) => H.dist(s, p.x, p.y, tgt.x, tgt.y) - H.dist(s, q.x, q.y, tgt.x, tgt.y) || (p.id < q.id ? -1 : 1));
+  const giveOrder = (u, a, tgt, extra = {}) => { st(u).order = { from: a.id, target: tgt.id, mul: ORDER_MUL, offMul: ORDER_OFF_MUL, until: u.ownerTurns + 2, ...extra }; };
+  const foxDoubles = (u) => (u?.status?.foxDoubles && active(u.status.foxDoubles, u) ? u.status.foxDoubles : null);
+  const Fox = {
+    // Quick Orders: the first Assign the Task each of her turns costs 0 ΦF (AP still paid); stamped when it is paid.
+    quickOrders: (a, id) => id === "assignTheTask" && isFox(a) && a.quickOrdersTurn !== a.ownerTurns,
+    paid(a, m) { if (m?.quickOrders) a.quickOrdersTurn = a.ownerTurns; },
+    // An Observe of her by a foe while the doubles stand: that observer's side has seen through the Gambit.
+    seen(s, a, t, H) { const d = foxDoubles(t); if (!d || !a || a.side === t.side || (d.seenBy ||= []).includes(a.side)) return;
+      d.seenBy.push(a.side); H?.log?.(s, { kind: "observe", actor: a.id, target: t.id, text: `${a.name} sees which fox is ${t.name}: their side's shots find her now.`, why: ["Kitsune Gambit: a side that has Observed her skips the doubles' roll."] }); },
+    // Fox Seal (reactive): a ranged shot from 2+ tiles strikes the seal (x0) and the shooter becomes a fresh order's objective.
+    seal(s, src, tgt, inst, H) {
+      if (!isFox(tgt) || !src || src.side === tgt.side || !inst || foxDoubles(tgt) || tgt.foxSealRound === s.round) return null;
+      const min = s.rules?.reactiveDefense?.minRange ?? 2, d = H.dist(s, src.x, src.y, tgt.x, tgt.y);
+      const area = inst.delivery === "field" || (inst.area && inst.area.shape !== "single"), ranged = inst.delivery === "line" || inst.delivery === "signal" || (inst.range || 0) >= 2;
+      if (area || !ranged || !Number.isFinite(d) || d < min || (tgt.reaction ?? s.rules?.reactionsPerRound ?? 1) <= 0) return null;
+      if (s.preview) return { mult: 0, notes: ["Fox Seal: a ranged shot strikes the seal."] };
+      tgt.reaction = Math.max(0, (tgt.reaction ?? 1) - 1); tgt.foxSealRound = s.round;
+      const mate = fitMates(s, tgt, src, H)[0]; if (mate) giveOrder(mate, tgt, src);
+      H.log(s, { kind: "effect", actor: tgt.id, target: src.id, text: mate ? `Fox Seal: the shot strikes the seal, and ${mate.name} is ordered onto ${src.name}.` : `Fox Seal: the shot strikes the seal; no one is fit to carry an order onto ${src.name}.`,
+        why: ["Fox Seal: her reaction, once a round, against a ranged shot from 2 or more tiles; not while her doubles stand. Close to melee, or use an area."] });
+      return { mult: 0, notes: ["Fox Seal: the shot strikes the seal (x0)."] };
+    },
+    // An order cashed: the first hit its holder lands on the objective while the order holds gives the Fox who issued it 1 Inspiration.
+    cashed(s, src, tgt, dealt, H) {
+      const o = orderOf(src); if (!o || !tgt || o.target !== tgt.id || o.cashed || dealt <= 0 || s.preview) return;
+      o.cashed = true; const boss = s.actors[o.from];
+      if (isFox(boss) && !boss.defeated) H.inspire?.(s, boss, 1, `${src.name} carried out ${boss.name}'s order on ${tgt.name}: the order is cashed.`);
+    },
+    // A Flanking Order holder's first step toward the objective on its next turn costs no AP (refunded as it is paid).
+    flankStep(s, a, route, stepCost, H) {
+      const o = orderOf(a), obj = o?.flankTurn === a.ownerTurns && !o.flankUsed && s.actors[o.target];
+      if (!obj || !route || route.length < 2 || s.preview) return;
+      if (H.dist(s, route[1][0], route[1][1], obj.x, obj.y) >= H.dist(s, route[0][0], route[0][1], obj.x, obj.y)) return;
+      const back = stepCost(route.slice(0, 2)); o.flankUsed = true; if (back > 0) a.tempo = (a.tempo || 0) + back;
+      H.log(s, { kind: "effect", actor: a.id, text: `Flanking Order: ${a.name}'s first step toward ${obj.name} costs nothing (+${back} AP back).` });
+    },
+  };
   // ── Paladin: one ward, one oath. Status-driven and generic: any unit carrying an oath and a ward
   // behaves the same; only the Paladin's kit grants them. ──
   const wardOf = (s, a) => { const u = a && s.actors[st(a).oath?.ward]; return u && !u.defeated ? u : null; };
@@ -1995,6 +2043,7 @@
       return o && o.from === a.id ? { ok: true, tiles: [[tx, ty]], targets: [occ.id] } : fail("Delegate the Decision follows an order: Assign the Task on that ally first.");
     }
     if (w.kind === "assign" && !live(s).some((u) => u.side === a.side && u.id !== a.id && !u.notArrived)) return fail("Assign the Task needs an ally to carry the order.");
+    if (w.kind === "assign" && occ && occ.side !== a.side && !fitMates(s, a, occ, H).length) return fail("No one fit to carry the order.");   // Spares the Pieces (FS1)
     if (w.kind === "pounce" && occ && occ.side !== a.side) {
       if (!focusedOn(a, occ)) return fail(`Pounce from Stillness springs from Focus: fix your attention on ${occ.name} first.`);
       if (!H.hasSight(s, a.x, a.y, tx, ty)) return fail("No line of sight.");
@@ -2974,9 +3023,12 @@
         say(hit.length ? `${a.name} closes the case on ${hit.map((u) => u.name).join(", ")}: exposed.` : `${a.name} hasn't seen enough to close the case.`); break; }
       case "assign": {
         if (!tgt || tgt.defeated) break;
-        const mate = live(s).filter((u) => u.side === a.side && u.id !== a.id && !u.notArrived).sort((p, q) => H.dist(s, p.x, p.y, tgt.x, tgt.y) - H.dist(s, q.x, q.y, tgt.x, tgt.y))[0];
-        if (!mate) { say(`${a.name} has no one to give the order to.`); break; }
-        st(mate).order = { from: a.id, target: tgt.id, mul: ORDER_MUL, offMul: ORDER_OFF_MUL, until: mate.ownerTurns + 2 };
+        const mates = fitMates(s, a, tgt, H), mate = mates[0];
+        if (!mate) { say(carries(a, "sparesThePieces") && live(s).some((u) => u.side === a.side && u.id !== a.id && !u.notArrived) ? "No one fit to carry the order." : `${a.name} has no one to give the order to.`); break; }
+        // The Fox's Inspiration bends the rule (FS1): with 1 Inspiration and two fit allies, the order goes to the two nearest the objective.
+        const two = isFox(a) && mates.length >= 2 && (a.inspiration || 0) >= 1 && H.spendInspiration?.(s, a, 1, "foxOrders");
+        for (const u of two ? mates.slice(0, 2) : [mate]) giveOrder(u, a, tgt);
+        if (two) { say(`${a.name} spends 1 Inspiration: ${mates[0].name} and ${mates[1].name} both take ${tgt.name}. The order holds for two of their turns.`, ["Her Inspiration gives one order two holders."]); break; }
         say(`${a.name} orders ${mate.name}: take ${tgt.name}. The order holds for two of ${mate.name}'s turns, even without ${a.name}.`, ["A standing order is carried out by its holder: hits on the objective ×1.25, on anyone else ×0.9. It can't be updated, only replaced."]); break;
       }
       case "delegate": {
@@ -2990,6 +3042,14 @@
         const crew = live(s).filter((u) => u.side === a.side && u.id !== a.id && !u.notArrived);
         for (const u of crew) st(u).order = { from: a.id, target: tgt.id, mul: ORDER_MUL, offMul: ORDER_OFF_MUL, until: u.ownerTurns + 2 };
         say(crew.length ? `${a.name} issues the operation: ${crew.map((u) => u.name).join(", ")} take ${tgt.name}. The order holds for two of their turns.` : `${a.name} issues an operation order, but there is no one to carry it.`, ["Each unit follows the same plan: ×1.25 on the objective, ×0.9 on anyone else."]); break;
+      }
+      case "kitsuneGambit": case "flankingOrder": {   // The Fox Strategist's merges (FS1): operationOrder's resolve, plus two doubles or a free first step
+        if (!tgt || tgt.defeated) break;
+        const crew = live(s).filter((u) => u.side === a.side && u.id !== a.id && !u.notArrived && !spared(a, u));   // Spares the Pieces filters the merges' holders too (spec contact table)
+        for (const u of crew) giveOrder(u, a, tgt, w.kind === "flankingOrder" ? { flankTurn: u.ownerTurns + 1 } : {});
+        if (w.kind === "kitsuneGambit") { st(a).foxDoubles = { n: FOX.doubles, until: a.ownerTurns + FOX.turns, seenBy: [] };
+          say(`Kitsune Gambit: ${crew.length ? `every ally takes ${tgt.name}` : "no ally is on the field to take the order"}, and two foxes stand beside ${a.name}.`, ["Two fox doubles for two of her turns: a foe's single-target attack on her is lost to a double 2 times in 3. Area attacks always land; a side that has Observed her hits the real fox.", "Each ally holds the order: ×1.25 on the objective, ×0.9 on anyone else."]); break; }
+        say(crew.length ? `Flanking Order: ${crew.map((u) => u.name).join(", ")} take ${tgt.name}, and each one's first step toward it next turn costs nothing.` : `${a.name} gives a Flanking Order, but there is no one to carry it.`, ["Each ally holds the order: ×1.25 on the objective, ×0.9 on anyone else. The first step toward the objective on their next turn costs no AP."]); break;
       }
       case "convergence": {
         if (!tgt || tgt.defeated) break;
@@ -3270,9 +3330,12 @@
           return null;
         }
       } }
-    { const h = tgt.status.holoSwarm, blast = inst?.delivery === "field" || ["radius", "plus", "board", "cone"].includes(inst?.area?.shape), n = h && !blast && h.until >= tgt.ownerTurns && src.side !== tgt.side ? towersOf(s, tgt).length : 0;   // Holographic Swarm: n holograms and him
-      if (n > 0) { s.holoN = (s.holoN || 0) + 1; if ((H.seededChance?.(`${s.seed}:holo:${tgt.id}:${s.holoN}`) ?? 1) < n / (n + 1)) {
-        H.log(s, { kind: "effect", actor: tgt.id, target: src.id, text: `${src.name}'s attack goes through a hologram of ${tgt.name}.`, why: [`Holographic Swarm: ${n} hologram${n === 1 ? "" : "s"} and one of him.`] }); return null; } } }
+    { const h = tgt.status.holoSwarm, blast = inst?.delivery === "field" || ["radius", "plus", "board", "cone"].includes(inst?.area?.shape), holo = h && !blast && h.until >= tgt.ownerTurns && src.side !== tgt.side ? towersOf(s, tgt).length : 0;   // Holographic Swarm: n holograms and him
+      const fx = foxDoubles(tgt), fox = fx && !blast && src.side !== tgt.side && !(fx.seenBy || []).includes(src.side) ? fx.n : 0, n = holo + fox;   // Kitsune Gambit (FS1): her doubles join the same roll
+      if (holo > 0) { s.holoN = (s.holoN || 0) + 1; if ((H.seededChance?.(`${s.seed}:holo:${tgt.id}:${s.holoN}`) ?? 1) < n / (n + 1)) {
+        H.log(s, { kind: "effect", actor: tgt.id, target: src.id, text: fox ? `${src.name}'s attack finds a hologram or a fox double, not ${tgt.name}.` : `${src.name}'s attack goes through a hologram of ${tgt.name}.`, why: [`Holographic Swarm: ${holo} hologram${holo === 1 ? "" : "s"} and one of him.${fox ? ` Kitsune Gambit adds ${fox} fox doubles to the same roll.` : ""}`] }); return null; } }
+      else if (fox > 0) { s.foxN = (s.foxN || 0) + 1; if ((H.seededChance?.(`${s.seed}:fox:${tgt.id}:${s.foxN}`) ?? 1) < fox / (fox + 1)) {
+        H.log(s, { kind: "effect", actor: tgt.id, target: src.id, text: `${src.name}'s attack finds a fox double, not ${tgt.name}.`, why: [`Kitsune Gambit: ${fox} fox doubles and one of her. Observe her first, or use an area attack.`] }); return null; } } }
     const stealthRedirect = Stealth.redirect(s, src, tgt, inst, H);
     if (stealthRedirect !== undefined) return stealthRedirect;
     const dep = tgt.status.departure;
@@ -3323,6 +3386,7 @@
   function damageMods(s, src, tgt, inst, damageType, H) {
     let mult = 1; const notes = [];
     const m = (k, why) => { mult *= k; notes.push(why); };
+    { const fs = Fox.seal(s, src, tgt, inst, H); if (fs) m(fs.mult, fs.notes[0]); }   // The Fox Strategist (FS1): Fox Seal
     if (S(s).standInReturnMul && S(s).standInReturnMul !== 1) { m(S(s).standInReturnMul, `Return to sender ×${S(s).standInReturnMul}.`); S(s).standInReturnMul = null; }
     if (S(s).interceptMul && S(s).interceptMul !== 1) { m(S(s).interceptMul, `Intercepted on the shield ×${S(s).interceptMul}.`); }
     { const e = Esker.damageMods(s, src, tgt, inst); if (e.mult !== 1) { mult *= e.mult; notes.push(...e.notes); } }   // Esker: burden, Oathbreaker
@@ -3605,6 +3669,7 @@
     returnTrait(s, e.fragment, H);
   }
   function afterHit(s, src, tgt, inst, dealt, H) {
+    Fox.cashed(s, src, tgt, dealt, H);   // The Fox Strategist (FS1): an order cashed on its objective
     afterHitGuests(s, src, tgt, inst, dealt, H);   // Shaman guests: leave when the host falls; a hit ends the Raven
     spendTrophyEye(s, src, dealt);
     Law.afterHit(s, src, tgt, inst, dealt, H);   // the Magistrate's Contempt
@@ -4236,9 +4301,14 @@
       case "facts": return tgt ? 5 : 0;
       case "authenticate": return tgt && ["mimic", "illusion", "disguise", "decoy", "departure"].some((k) => tgt.status?.[k]) ? 5 : 0.5;
       case "caseClosed": return 5;
-      case "assign": return tgt && allies.length && !allies.some((u) => orderOf(u)?.target === tgt.id) ? 3.5 : 0;
+      case "assign": { if (!(tgt && allies.length && !allies.some((u) => orderOf(u)?.target === tgt.id))) return 0;   // Ambitious (FS1): the order goes on the biggest name in reach
+        if (isFox(a) && orderOf(fitMates(s, a, tgt, H)[0])?.from === a.id) return 0;   // FS1: she does not swap a live order of hers to a new objective (it would ping-pong between foes)
+        const big = carries(a, "ambitious") && foes.filter((f) => H.dist(s, a.x, a.y, f.x, f.y) <= (w.range || 6)).every((f) => f.lf <= tgt.lf);
+        return 3.5 + (big ? 1 : 0); }
       case "delegate": return tgt && orderOf(tgt)?.from === a.id ? 3 : 0;
       case "operationOrder": return tgt && allies.length >= 2 && !allies.some((u) => orderOf(u)?.target === tgt.id) ? 6 : 0;
+      case "kitsuneGambit": case "flankingOrder":   // FS1: operationOrder's rule, + 2 per ally within 6 of the objective (they also guard her)
+        return tgt && allies.length >= 2 && !allies.some((u) => orderOf(u)?.target === tgt.id) ? 6 + 2 * allies.filter((u) => H.dist(s, u.x, u.y, tgt.x, tgt.y) <= 6).length : 0;
       case "convergence": { if (!tgt) return 0; const n = allies.filter((u) => H.hasSight(s, u.x, u.y, tgt.x, tgt.y)).length; return n ? 5 + 3 * Math.min(3, n) + (recovering(s, tgt) ? 3 : 0) : 0; }
       case "pounce": return tgt ? 14 + Math.min(4, Math.max(0, H.dist(s, a.x, a.y, tgt.x, tgt.y) - 1)) : 0;
       // The Maid (Mala's Survive log, 2026-10-14: Protect the Essential 13 times on benches and plants, Sort three times down
@@ -4406,7 +4476,7 @@
 
   const CLASS_NAMES = { greek_hero: "Greek Hero", auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
     super_hero: "Super Hero", esker: "Esker", super_heroine: "Super Heroine", super_villain: "Super Villain", defective_machine: "Defective Machine", teleporter: "Teleporter", clockwork: "Clockwork",
-    magistrate: "Magistrate", arctic_guardian: "The Arctic Guardian", mutant_boar: "Mutant Boar", triumvirate_hero: "African Triumvirate Hero", boarman: "Boarman", animalTamer: "Animal Tamer", anime_protagonist: "Anime Protagonist", mma_fighter: "MMA Fighter", kickboxer: "Kickboxer", hypebeast: "Hypebeast", anime_duelist: "Anime Duelist", snail_knight: "Snail Knight", treasure_hunter: "Treasure Hunter", ranger: "Ranger", tech_billionaire: "Tech Billionaire", oil_billionaire: "Oil Billionaire", doctor: "Doctor", odysseus: "Odysseus", president: "President", detective: "Detective", modern_artist: "Modern Artist", cyph: "Cyph", maid: "Maid", general: "General", bastet: "Bastet", ninja: "Ninja", police_officer: "Police Officer", thief: "Thief", monkey_king: "Monkey King", hanuman: "Hanuman", jambavan: "Jambavan", rama: "Rama", lakshmana: "Lakshmana", sita: "Sita", hypnotist: "The Hypnotist", florence_oloo: "Florence Oloo", chitinous_archbishop: "Chitinous Archbishop", chitin_bishop: "Chitin Bishop", shardback: "Shardback", eldritch: "Eldritch Intruder", ravana: "Ravana", kumbhakarna: "Kumbhakarna", indrajit: "Indrajit", mandodari: "Mandodari", surpanakha: "Surpanakha", jatayu: "Jatayu", director: "Director", actor: "Actor", barbarian: "Barbarian", paladin: "Paladin", rogue: "Rogue", hooded_cyber_rogue: "Cyber Punk Rogue", medusa: "Medusa", cleric: "Cleric", steam_walker: "Steam Walker", ornithopter: "Ornithopter", engineer: "Engineer", origamist: "Origamist", mangaka: "Mangaka", aviator_hero: "Aviator Hero", jiang_qing: "Jiang Qing", starfarer: "Starfarer", pioneer: "Pioneer", martial_artist: "Ascending Martial Artist", memorialist: "Memorialist", hot_pot_berserker: "Hot Pot Berserker", chef: "Chef", seedkeeper: "Seedkeeper", ferryman: "Ferryman", pearl_diver: "Pearl Diver", orgonite_trooper: "Orgonite Trooper", leviathan_suit: "Leviathan Suit", scale_firmware: "Scale Firmware", white_jacket_gunner: "White-Jacket Gunner", bronze_admin: "Bronze Administrator", horned_suit: "Horned Suit", teal_eel: "Teal Eel", remora_adventurer: "Remora Adventurer", dark_elf_warrior: "The Dark Elf Warrior" };
+    magistrate: "Magistrate", arctic_guardian: "The Arctic Guardian", mutant_boar: "Mutant Boar", triumvirate_hero: "African Triumvirate Hero", boarman: "Boarman", animalTamer: "Animal Tamer", anime_protagonist: "Anime Protagonist", mma_fighter: "MMA Fighter", kickboxer: "Kickboxer", hypebeast: "Hypebeast", anime_duelist: "Anime Duelist", snail_knight: "Snail Knight", treasure_hunter: "Treasure Hunter", ranger: "Ranger", tech_billionaire: "Tech Billionaire", oil_billionaire: "Oil Billionaire", doctor: "Doctor", odysseus: "Odysseus", president: "President", detective: "Detective", modern_artist: "Modern Artist", cyph: "Cyph", maid: "Maid", general: "General", bastet: "Bastet", ninja: "Ninja", police_officer: "Police Officer", thief: "Thief", monkey_king: "Monkey King", hanuman: "Hanuman", jambavan: "Jambavan", rama: "Rama", lakshmana: "Lakshmana", sita: "Sita", hypnotist: "The Hypnotist", florence_oloo: "Florence Oloo", chitinous_archbishop: "Chitinous Archbishop", chitin_bishop: "Chitin Bishop", shardback: "Shardback", eldritch: "Eldritch Intruder", ravana: "Ravana", kumbhakarna: "Kumbhakarna", indrajit: "Indrajit", mandodari: "Mandodari", surpanakha: "Surpanakha", jatayu: "Jatayu", director: "Director", actor: "Actor", barbarian: "Barbarian", paladin: "Paladin", rogue: "Rogue", hooded_cyber_rogue: "Cyber Punk Rogue", medusa: "Medusa", cleric: "Cleric", steam_walker: "Steam Walker", ornithopter: "Ornithopter", engineer: "Engineer", origamist: "Origamist", mangaka: "Mangaka", aviator_hero: "Aviator Hero", jiang_qing: "Jiang Qing", starfarer: "Starfarer", pioneer: "Pioneer", martial_artist: "Ascending Martial Artist", memorialist: "Memorialist", hot_pot_berserker: "Hot Pot Berserker", chef: "Chef", seedkeeper: "Seedkeeper", ferryman: "Ferryman", pearl_diver: "Pearl Diver", orgonite_trooper: "Orgonite Trooper", leviathan_suit: "Leviathan Suit", scale_firmware: "Scale Firmware", white_jacket_gunner: "White-Jacket Gunner", bronze_admin: "Bronze Administrator", horned_suit: "Horned Suit", teal_eel: "Teal Eel", remora_adventurer: "Remora Adventurer", dark_elf_warrior: "The Dark Elf Warrior", fox_strategist: "The Fox Strategist" };
   // ── The Emissary's memory (docs/emissary.md, "What it remembers") ──
   // memory: { classId: { met, won } } from the account. No memory: the seeded random roll it always was (roll("")).
   // With memory it weighs the kits it has worn against you plus one it has not (seeded): one Thompson guess each,
@@ -4570,5 +4640,5 @@
     },
   };
   function seesThrough(o, b) { return Stealth.seesThroughBarrier(null, o, b); }   // Night-Sighted (DE1): engine.js hasSight asks here
-  return { seesThrough, holyOf, austerity: Austerity, stoicism: Stoicism, arctic: Arctic, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
+  return { seesThrough, holyOf, austerity: Austerity, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
 });

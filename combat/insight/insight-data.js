@@ -287,6 +287,7 @@
     // The Treasure Hunter (TH1): Pack Strong (biology, innate; Lab record docs/trait-lab.md), Gold Fever (psychology, drives his pathing), Finder's Keepers (values).
     packStrong: { name: "Pack Strong", category: "biology", text: "A back and shoulders built to haul: a shove moves him one tile less far while he carries treasure, and until the end of the round in which his gold cracks.", difficulty: 2 },
     goldFever: { name: "Gold Fever", category: "psychology", text: "He is drawn to loot: his steps lean toward any pickup he can still turn to gold, unless a foe within 2 tiles at 6 LF or less is open.", difficulty: 1 },
+    sparesThePieces: { name: "Spares the Pieces", category: "values", text: "Her pieces are worth more than the board: she never gives an order to an ally below 30% LF. With no one fit, the order is refused.", difficulty: 2 },   // the Fox Strategist (FS1)
     findersKeepers: { name: "Finder's Keepers", category: "values", text: "Whatever he finds is his; the first time each battle someone takes the treasure he dropped, he gains an Inspiration.", difficulty: 2 },
     // The Anime Duelist (codex-anime-duelist-spec AD1a; Mala R-20261112-27: "card battler", which increases efficacy and size of his deck). Psychology, portable:
     // any deck holder may carry it. Numbers: cards/cards-data.js rules.cardBattler, read by cards.js limitsFor and engine/cards.js battlerBonus.
@@ -424,7 +425,7 @@
       /* Eldritch Intruder F6 */ "hunterOfWardens", /* the Anime Duelist, AD1a */ "cardBattler", /* Fire Dance D1: a learned practice, imitable like swimmer (R-20261124-05); Breakwater IN 2026-11-26 */ "fireDance"],
     values: ["citesPrecedent", "hardPlace", "believer", "devoutBeliever", "fullBeliever", "convertedDevout", "convertedBeliever", "nonBeliever", "loyal",
       "robotSympathizer", "robotHater", "courageous", "brave", "neverGiveUp", "merciful", "zealous", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting", "awardWinningDirector", "humanExperience", "homestead", "markedGround", "byTheBook", "reckless", "protective",
-      /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "gentleHand", /* the Treasure Hunter, TH1 */ "findersKeepers", /* Florence F2, 2026-11-15 */ "doNoHarm",
+      /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "gentleHand", /* the Treasure Hunter, TH1 */ "findersKeepers", /* the Fox Strategist, FS1 */ "sparesThePieces", /* Florence F2, 2026-11-15 */ "doNoHarm",
       /* Eldritch Intruder F6 */ "noMasters"],
     state: ["complex", "unexplainedEvent"],
     spiritual: ["astralPresence"],   // soul traits (Mala, 2026-10-24): invisible unless the observer is a seer (seesSpirits, planned); rolled like anything else but far rarer for the average person
@@ -463,6 +464,7 @@
     gentleHand: { counters: ["vengeful", "rivalrous"], synergies: ["merciful", "protective", "empathic"] },   // the Hypnotist (hotbuilds W1a): leaves the first kill at 1 LF; row added at landing 1.3.546 (Capstan IN) for the trait registry rule
     doNoHarm: { counters: ["vengeful", "rivalrous"], synergies: ["merciful", "gentleHand", "empathic"] },   // Florence F2 (hotbuilds F2, 1.3.570 merge Northlight IN): mirrors gentleHand, the same spare-at-1-LF mechanic; row added at landing for the trait registry rule (traits.test)
     findersKeepers: { counters: ["charitable", "honest"], synergies: ["greedy", "gambler", "collector"] },   // the Treasure Hunter (TH1)
+    sparesThePieces: { counters: ["reckless", "vengeful"], synergies: ["protective", "merciful", "steward"] },   // the Fox Strategist (FS1)
     goldFever: { counters: ["focused"], synergies: ["greedy", "gambler", "collector"] },   // the Treasure Hunter (TH1)
     cardBattler: { counters: ["scattered"], synergies: ["gambler", "believer"] },   // the Anime Duelist (AD1a): a deep, rehearsed deck
     honorable: { counters: ["greedy", "fool"], synergies: ["proud", "loyal", "honest", "courageous"] },
@@ -899,6 +901,11 @@
       { kind: "tell", text: "He never looks behind him, and never listens when warned.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "He asked Brahma for protection from gods and spirits, and scorned to ask it of men: a mortal's arrow hits him fully.", difficulty: 2 },
       { kind: "realization", text: "Vibhishana's secret: the nectar is in his navel. The Brahmastra stops the heads and breaks the boon at once.", difficulty: 2, deep: true } ] },
+    // The Fox Strategist (FS1, spec 2g). No weakness card: her weakness is area attacks and isolation, which are not a damage channel (a weakness card names one).
+    fox_strategist: { traits: ["keenSenses", "ambitious", "sparesThePieces"], obs: [
+      { kind: "tell", text: "Her orders find someone else's hands; while her doubles stand, two of three shots find a fox.", difficulty: 1 },
+      { kind: "tell", text: "She never orders a badly hurt ally forward, and she usually names the biggest foe in reach.", difficulty: 2 },
+      { kind: "realization", text: "Observe her first: a side that has seen through the Gambit hits the real fox. Or use an area attack, or kill the order holder, not her.", difficulty: 2, deep: true } ] },
     treasure_hunter: { traits: ["packStrong", "goldFever", "findersKeepers"], obs: [
       { kind: "tell", text: "He turns toward every glint on the ground, even in the middle of a fight.", difficulty: 1 },
       { kind: "tell", text: "Once he has grabbed something, gold relics wrap him head to foot.", difficulty: 1 },

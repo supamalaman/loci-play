@@ -55,7 +55,7 @@
         observedFx(s, a, t);
         log(s, { kind: "observe", actor: a.id, target: t.id, free: true, text: `${a.name} reads ${t.name} across the table (${reason}).` });
         observeTail(s, a, t, result, { bySubject, invest: step, free: true });
-        { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); }
+        { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); } ClassRuntime?.fox?.seen(s, a, t, H);   // Kitsune Gambit (FS1): this side has seen through her doubles
         return { ok: true, revealed: result.revealed || [], result };
       }
       const k = s.knowledge?.[a.id]?.[t.id];
@@ -68,7 +68,7 @@
       log(s, { kind: "observe", actor: a.id, target: t.id, free: true,
         text: `${a.name} reads ${t.name} across the table (${reason}): ${conceptName(t.primary)} primary, ${conceptName(t.secondary)} secondary.`,
         why: learned.length ? learned.map((id) => `Learned ${ab(id).name}: ${ab(id).reveal}`) : ["Nothing new to learn."] });
-      { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); }
+      { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); } ClassRuntime?.fox?.seen(s, a, t, H);   // Kitsune Gambit (FS1): this side has seen through her doubles
       return { ok: true, revealed: learned };
     }
     const family = {
@@ -158,7 +158,7 @@
         observedFx(s, a, t);   // only once the look is paid for: a refused Investigate shows nothing
         if (detail) { a.focus.detail = false; log(s, { kind: "observe", actor: a.id, target: t.id, text: `${a.name}'s retained detail on ${t.name} adds +1 point to the study.` }); }
         observeTail(s, a, t, result, { bySubject, invest: ap, free: false, aiText: `${a.name} studies ${t.name} closely, and ends the turn.` });
-        { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); }
+        { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); } ClassRuntime?.fox?.seen(s, a, t, H);   // Kitsune Gambit (FS1): this side has seen through her doubles
         a.tempo = 0; a.reaction = 0; a.absorbedRound = s.round;   // Absorbed: no reaction until the next round starts (turns.js resets it)
         log(s, { kind: "tempo", actor: a.id, text: `${a.name} is absorbed: no reaction until next round.` });
         if (!s.outcome && currentId(s) === a.id) endTurn(s);
@@ -202,7 +202,7 @@
           if (free) spendFree(); else { const spend=spendTempo(s,a,invest+woundTax,"Observe");if(spend)return spend; }
           if (detail) { a.focus.detail = false; log(s, { kind: "observe", actor: a.id, target: t.id, text: `${a.name}'s retained detail on ${t.name} adds +1 point to the study.` }); }
           observeTail(s, a, t, result, { bySubject, invest: invest + (detail ? 10 : 0), free });
-          { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); }
+          { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); } ClassRuntime?.fox?.seen(s, a, t, H);   // Kitsune Gambit (FS1): this side has seen through her doubles
           if (t.side !== a.side) H.mysteryForce?.(s, t.id, undefined, "ripped by Observe", { invest: invest + (detail ? 10 : 0), observer: a.id });
           if (t.side !== a.side) H.Cards?.glimpse(s, a, t, invest + (detail ? 10 : 0));   // Battle Cards C7: an aware Observer glimpses the unused cards of a foe that carries a deck (private; cards.js)   // Mystery: an Eye-read rips a foe's oldest set plan (a card set needs study AP by its power); allies' cards are left alone (Harbor round-2 item 7 ruling)
           return;
@@ -214,7 +214,7 @@
         ClassRuntime?.law?.debrief?.(s, a, t);   // truth engine: the study debriefs a trial exhibit
         log(s, { kind: "observe", actor: a.id, text: `${a.name} observes ${t.name}: ${conceptName(t.primary)} primary, ${conceptName(t.secondary)} secondary.`,
           why: learned.length ? learned.map((id) => `Learned ${ab(id).name}: ${ab(id).reveal}`) : ["Nothing new to learn."] });
-        { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); }
+        { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); } ClassRuntime?.fox?.seen(s, a, t, H);   // Kitsune Gambit (FS1): this side has seen through her doubles
         if (t.side !== a.side) H.mysteryForce?.(s, t.id, undefined, "ripped by Observe", { invest: 0, observer: a.id });   // Mystery: Observe rips a foe's oldest set plan; allies' cards are left alone (Harbor round-2 item 7 ruling). Battle Cards C2: this legacy Observe has no study, so a face-down card set (which needs study AP, Cards.ripAp) stays down
       },
       observePlace(s, a, act, deep = null) {
