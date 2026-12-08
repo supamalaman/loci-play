@@ -33,10 +33,20 @@
     // A rig's compute (its gear passive, computeAdd) is the battle's Forecasts; a Hardware holder gets one more, with a rig only.
     const holdsHardware = (a) => a.primary === "hardware" || a.secondary === "hardware";
     const forecastLimit = (a) => { const c = a.passives?.computeAdd || 0; return c > 0 ? c + (holdsHardware(a) ? 1 : 0) : 0; };
+    function observeSnap(invest) { return Math.max(10, Math.min(50, Math.floor((invest || 20) / 10) * 10)); }
+    function observePoints(a, invest) {   // insight points from the requested look; Director's Vision still shrinks the look by 5
+      const investBase = observeSnap(invest);
+      return hasTrait(a, "directorsVision") ? Math.max(5, investBase - 5) : investBase;
+    }
+    function observeInvest(a, invest) {   // LH5 Keen Senses: 20% less AP after Director's Vision, never below 10; points stay on the look
+      let n = observePoints(a, invest);
+      if (hasTrait(a, "keenSenses")) n = Math.max(10, Math.round(n * 0.8));
+      return n;
+    }
     function runInsightObserve(s, a, t, know, invest) {
       return insightRules.observe({ focusPointBonus: hasTrait(a, "perfectConcentration") ? s.rules.concentration?.perfect?.observePoints || 0 : 0, dreamerPointBonus: hasTrait(a, "trepanation") ? dreamSpaceRules?.modsFor(a, s.dreamSpace, s.arena.objects)?.dreamObservePointBonus || 0 : 0,   /* TP-02: only the hole reads the extra point; plain dreamers (casterMods also carries 1) are unchanged */ demonstrated: demonstratedTraits(s, t.id), demonstratedBonus: REVEAL.observeBonus, deck: s.insight.decks[t.id], know, cognitive: H.Observation.cognitive(s, a), subjectKey: t.id, invest, inDreamSpace: !!s.dreamSpace && dreamSpaceRules.contains(s.dreamSpace, a.x, a.y), seed: s.seed + s.round,
         visualPointBonus: (hasTrait(a, "twentyTwentyVision") ? insightRules.data.rules.observe.twentyTwentyBonus : 0) + (hasTrait(a, "directorsVision") ? 2 : 0) + (hasTrait(a, "spiritSight") ? 1 : 0),   // Spirit Sight (Oni-blooded): one more
-        shared: (s.scoutShare?.[a.id]?.[t.id] || 0) + (H.perfectRecall?.(a) ? 1 : 0), seesSpirits: insightRules.seesSpirits(a) });   // Perfect Recall (S6c): +1 familiarity on every Observe
+        shared: (s.scoutShare?.[a.id]?.[t.id] || 0) + (H.perfectRecall?.(a) ? 1 : 0), seesSpirits: insightRules.seesSpirits(a), extraCard: hasTrait(a, "keenSenses") });   // Perfect Recall (S6c): +1 familiarity on every Observe; LH5 extra observer-side card
     }
     // Chef W3 (CHEF.md sections 3b, 23.3; R-20261125-19): free Observe with its own log line ("the meal teaches", never
     // the codex's), spending 0 AP, gated by Observation.eligible, flowing through observeTail (increments a.observes),
@@ -168,22 +178,23 @@
         const freeSurvey = a.id === "player" && s.surveyFlag, freeCodex = (a.codexObserve || 0) > 0, free = freeSurvey || freeCodex;
         const spendFree = () => { if (freeSurvey && s.surveyFlag) s.surveyFlag--; else if (a.codexObserve > 0) { a.codexObserve--; log(s, { kind: "observe", actor: a.id, text: "The codex is open: this Observe is free." }); } };   // Wizard's codex: survey flag spends first
         const woundTax = (H.Injury?.gradeOf(a, "head") || 0) === 1 ? (s.rules.injury?.headWoundedObserveAp ?? 10) : 0;
-        if (a.tempo < s.rules.actionCosts.utility + woundTax && !free) return `Observe needs ${s.rules.actionCosts.utility + woundTax} action points.`;
+        const utilityFloor = hasTrait(a, "keenSenses") ? Math.max(10, Math.round((s.rules.actionCosts.utility || 20) * 0.8)) : s.rules.actionCosts.utility;
+        if (a.tempo < utilityFloor + woundTax && !free) return `Observe needs ${utilityFloor + woundTax} action points.`;
         const t = s.actors[act.target]; if (!t || t.id === a.id || t.defeated || (!insightRules && t.side === a.side)) return "Choose another living character to Observe.";
         if (t.form?.golden || (t.form?.learned && hasTrait(t, "faceless"))) return `${t.name} has no features to read: there is nothing to Observe.`;   // Featureless (the Integrated Self) and Faceless
         observedFx(s, a, t);
         ClassRuntime?.hunterObserved?.(s, a, t);   // H2: her Observe names the Quarry when there is none (Investigate shares the tail above, not this line)
         if (insightRules) {
-          const investBase = Math.max(10, Math.min(50, Math.floor((act.invest || 20) / 10) * 10));
-          let invest = hasTrait(a, "directorsVision") ? Math.max(5, investBase - 5) : investBase;   // Director's Vision: studies cost 5 less
+          let spend = observeInvest(a, act.invest || 20);   // Director's Vision, then LH5 Keen Senses 20% AP (floor 10)
+          let points = observePoints(a, act.invest || 20);   // the look's insight points; Keen Senses does not shrink them
           const detail = a.focus?.target === t.id && (a.focus.expiresAt ?? 0) > a.ownerTurns && a.focus.detail;   // retained detail: +1 point free
-          if (a.tempo < invest + woundTax && !free) return `Observe needs ${invest + woundTax} action points.`;
+          if (a.tempo < spend + woundTax && !free) return `Observe needs ${spend + woundTax} action points.`;
           if (!hasSight(s, a.x, a.y, t.x, t.y)) return "You need a clear line of sight to Observe.";
           if (!s.insight.decks[t.id]) return `${t.name} has no observable traits: there is nothing to Observe.`;   // arrivals without a deck: refuse cleanly instead of throwing (A3b: previews run at render)
           const fleshKey = `${a.id}>${t.id}`;
           if (hasTrait(t, "unreadableFlesh") && !(s.unreadableMet || {})[fleshKey]) {   // Unreadable Flesh (Eldritch F6): the first paid Observe against her each battle costs one more step
-            if (a.tempo < invest + 10 + woundTax && !free) return `${t.name} will not stay read: this first look costs one more step (${invest + 10 + woundTax} AP).`;
-            invest += 10; (s.unreadableMet ||= {})[fleshKey] = true;
+            if (a.tempo < spend + 10 + woundTax && !free) return `${t.name} will not stay read: this first look costs one more step (${spend + 10 + woundTax} AP).`;
+            spend += 10; points += 10; (s.unreadableMet ||= {})[fleshKey] = true;
             log(s, { kind: "observe", actor: a.id, target: t.id, text: `${t.name} will not stay read: this first look costs one more step.`, why: ["Unreadable Flesh: the first Observe against her each battle costs +10 AP."] });
           }
           const bySubject = H.Observation.knowledge(s,a,true);
@@ -197,14 +208,14 @@
           const snap = { round: s.round, units: Object.values(s.actors), wild: s.wild, playerSeeds: s.seeds || 0,
             alliesOf: Object.fromEntries(Object.values(s.actors).map((u) => [u.id, Object.values(s.actors).filter((v) => v.side === u.side && v.id !== u.id && !v.defeated).map((v) => v.id)])),
             fire: s.arena.map.some((row) => row.includes("f")) };
-          const result = runInsightObserve(s, a, t, know, invest + (detail ? 10 : 0));
+          const result = runInsightObserve(s, a, t, know, points + (detail ? 10 : 0));
           if (result.error) return result.error;
-          if (free) spendFree(); else { const spend=spendTempo(s,a,invest+woundTax,"Observe");if(spend)return spend; }
+          if (free) spendFree(); else { const paid=spendTempo(s,a,spend+woundTax,"Observe");if(paid)return paid; }
           if (detail) { a.focus.detail = false; log(s, { kind: "observe", actor: a.id, target: t.id, text: `${a.name}'s retained detail on ${t.name} adds +1 point to the study.` }); }
-          observeTail(s, a, t, result, { bySubject, invest: invest + (detail ? 10 : 0), free });
+          observeTail(s, a, t, result, { bySubject, invest: points + (detail ? 10 : 0), free });
           { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); } ClassRuntime?.fox?.seen(s, a, t, H);   // Kitsune Gambit (FS1): this side has seen through her doubles
-          if (t.side !== a.side) H.mysteryForce?.(s, t.id, undefined, "ripped by Observe", { invest: invest + (detail ? 10 : 0), observer: a.id });
-          if (t.side !== a.side) H.Cards?.glimpse(s, a, t, invest + (detail ? 10 : 0));   // Battle Cards C7: an aware Observer glimpses the unused cards of a foe that carries a deck (private; cards.js)   // Mystery: an Eye-read rips a foe's oldest set plan (a card set needs study AP by its power); allies' cards are left alone (Harbor round-2 item 7 ruling)
+          if (t.side !== a.side) H.mysteryForce?.(s, t.id, undefined, "ripped by Observe", { invest: points + (detail ? 10 : 0), observer: a.id });
+          if (t.side !== a.side) H.Cards?.glimpse(s, a, t, points + (detail ? 10 : 0));   // Battle Cards C7: an aware Observer glimpses the unused cards of a foe that carries a deck (private; cards.js)   // Mystery: an Eye-read rips a foe's oldest set plan (a card set needs study AP by its power); allies' cards are left alone (Harbor round-2 item 7 ruling)
           return;
         }
         const k = s.knowledge[a.id][t.id];
@@ -617,8 +628,7 @@
       } },
       observe: { type: "observe", drawer: "observe", options(s, a, extra = {}) {
         const invest = extra.invest ?? 20;
-        const base = Math.max(10, Math.min(50, Math.floor(invest / 10) * 10));
-        const ie = hasTrait(a, "directorsVision") ? Math.max(5, base - 5) : base;
+        const ie = observeInvest(a, invest);
         const tax = woundTax(s, a);
         const free = (a.id === "player" && s.surveyFlag) || (a.codexObserve || 0) > 0;
         const charge = free ? 0 : ie + tax, shown = free ? ie : charge;
@@ -626,7 +636,7 @@
           const sees = hasSight(s, a.x, a.y, t.x, t.y);
           return judge(s, { type: "observe", actor: a.id, target: t.id, invest }, extra,
             `${t.name}${t.side === a.side ? " · ally" : ""}${sees ? "" : " · unseen"}`, charge,
-            sees ? `Study ${t.name}: ${shown} AP of effort, one insight point for each 10 AP.` : `${t.name} is out of your line of sight, so you cannot observe them.`);
+            sees ? `Study ${t.name}: ${shown} AP of effort, one insight point for each 10 AP of a ${invest} look.` : `${t.name} is out of your line of sight, so you cannot observe them.`);
         });
       } },
       forecast: { type: "forecast", drawer: "investigate", options(s, a, extra = {}) {   // Rigs RG1 (R-20261122-35): the Investigate drawer acts on any card row, so no ui.js edit

@@ -2733,6 +2733,7 @@
     Object.assign(abilities, ClassRuntime.magenta.abilities);
     Object.assign(abilities, ClassRuntime.clown.abilities);
     Object.assign(abilities, ClassRuntime.dancer.abilities);   // Burlesque Dancer SA4c graduate
+    Object.assign(abilities, ClassRuntime.mma.abilities);   // MMA Alternate SA4c2 graduate
     if(!concepts.laws_of_gods_of_men.abilities.includes("objection"))concepts.laws_of_gods_of_men.abilities.push("objection");
     abilities.survey.freeFirst="turn"; abilities.survey.freeFirstTraits=["attentionToDetail"];
     for (const [cls, [p, sec]] of Object.entries(ClassRuntime.CLASS_PAIRS)) {
@@ -2770,6 +2771,8 @@
     if (abilities.foldAway) Object.assign(abilities.foldAway, { freeFirst: "turn", freeFirstFor: ["clown"], reactive: true, reveal: `${abilities.foldAway.reveal} The Clown's first Fold Away on its own turn each round is free; answers pay full.` });
     // Burlesque Dancer SA4c (R-20261129-13): the headliner, packed with her wheelhouse Lyricism blend (Tension + Lyricism holds Torch Song).
     if (characters.burlesque_dancer) Object.assign(characters.burlesque_dancer,{traits:["theLook","playfulness","ambitious"],wheelhouse:"lyricism",wheelhouseEnabled:true,reserve:["lyricism"],conceptPool:["tension","glamour","lyricism"],configs:[{id:"dancer-main",label:"Tension + Glamour",primary:"tension",secondary:"glamour",reserve:["lyricism"],lens:{}},{id:"dancer-torch",label:"Tension + Lyricism",primary:"tension",secondary:"lyricism",reserve:["glamour"],lens:{}}]});
+    // MMA Fighter Alternate SA4c2 (R-20261201-38): the grinder, packed with Antifragility + Settlement.
+    if (characters.mma_fighter_alternate) Object.assign(characters.mma_fighter_alternate,{conceptPool:["antifragility","settlement","leverage"],configs:[{id:"mma-main",label:"Antifragility + Settlement",primary:"antifragility",secondary:"settlement",reserve:["leverage"],lens:{}}]});
     if (characters.hanuman) Object.assign(characters.hanuman, { traits: ["loyal", "courageous", "playfulness", "rivalrous"], startStates: ["hanumanBase", "hanumanForgotten"],
       learned: ["formBase", "formMonkey", "formGiant", "vanish"], allyFavors: ["jambavan"] });
     if (characters.oni_yokozuna) Object.assign(characters.oni_yokozuna, { learned: ["tachiai", "beltGrab", "dohyoEdge"] });   // Sumo S2: the ONI2 kit rides learned, like Hanuman's forms

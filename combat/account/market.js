@@ -63,6 +63,10 @@
     const r = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     return RULES.driftLo + r * (RULES.driftHi - RULES.driftLo);
   }
+  // Interaction perks S1c (TV2/TV6): the seller's own traits, read off the self card like surgery does.
+  const selfHas = (a, id) => (a?.self?.traits || []).some((t) => (t?.id || t) === id);
+  const saleChance = (a, m, vendor, persuasion) => Math.min(RULES.haggleCap, haggleChance(m.standing[vendor], persuasion) + (selfHas(a, "haggler") ? 0.10 : 0));
+  const saleStanding = (a) => RULES.standingPerSale + (selfHas(a, "loyalCustomer") ? 1 : 0);
   function priceOf(base, { day = 1, kind = "goods", floods = {}, campaign = null, standing = 0, haggled = false, quirk = 1 } = {}) {
     const drift = driftFor(day, kind);
     let m = drift;
@@ -107,12 +111,12 @@
   function sellVessel(a, vendor, tier, roll01 = Math.random(), persuasion = null) {
     if (!VENDORS[vendor]) return { ok: false, reason: "No such vendor." };
     if ((a?.vessels?.[tier] || 0) <= 0) return { ok: false, reason: `No ${tier} to sell.` };
-    const m = marketOf(a), haggled = roll01 < haggleChance(m.standing[vendor], persuasion);
+    const m = marketOf(a), haggled = roll01 < saleChance(a, m, vendor, persuasion);
     const quoted = vendorPrice(RULES.resale[tier], vendor, null, { day: m.day, kind: tier, floods: m.floods, campaign: m.campaign, standing: m.standing[vendor], haggled });
     const r = pay(quoted, m), seeds = r.paid;
     if (seeds <= 0) return { ok: false, reason: `Day tally full (${RULES.stallDayCap}/${RULES.stallDayCap}) — the stall pays no more today.` };
     const vessels = { ...a.vessels, [tier]: a.vessels[tier] - 1 };
-    const out = withMarket({ ...a, seeds: (a.seeds || 0) + seeds, vessels }, { ...flood(bumpStanding(m, vendor, RULES.standingPerSale), tier, vendor), daySales: r.daySales });
+    const out = withMarket({ ...a, seeds: (a.seeds || 0) + seeds, vessels }, { ...flood(bumpStanding(m, vendor, saleStanding(a)), tier, vendor), daySales: r.daySales });
     const lines = [`Sold a ${tier} to the ${VENDORS[vendor].name}: +${seeds} Seeds${haggled ? " (haggled up)" : " (talked down)"}.`];
     if (r.flag) lines.push(`Mint: ${r.flag}.`);
     if (r.capped) lines.push(`Day tally ${r.daySales}/${RULES.stallDayCap} — the stall pays no more today.`);
@@ -123,11 +127,11 @@
   function sellOrgonite(a, vendor, roll01 = Math.random(), persuasion = null) {
     if (vendor !== "orcish") return { ok: false, reason: vendor === "bank" ? "The Monster Bank buys vessels only. Orgonite is not a vessel." : "The beggars have no price for orgonite." };
     if ((a?.orgonite || 0) <= 0) return { ok: false, reason: "No orgonite to sell." };
-    const m = marketOf(a), haggled = roll01 < haggleChance(m.standing[vendor], persuasion);
+    const m = marketOf(a), haggled = roll01 < saleChance(a, m, vendor, persuasion);
     const quoted = vendorPrice(RULES.orgoniteBase, vendor, null, { day: m.day, kind: "orgonite", floods: m.floods, campaign: m.campaign, standing: m.standing[vendor], haggled });
     const r = pay(Math.min(quoted, RULES.orgoniteMax), m), seeds = r.paid;
     if (seeds <= 0) return { ok: false, reason: `Day tally full (${RULES.stallDayCap}/${RULES.stallDayCap}) — the stall pays no more today.` };
-    const out = withMarket({ ...a, seeds: (a.seeds || 0) + seeds, orgonite: a.orgonite - 1 }, { ...flood(bumpStanding(m, vendor, RULES.standingPerSale), "orgonite", vendor), daySales: r.daySales });
+    const out = withMarket({ ...a, seeds: (a.seeds || 0) + seeds, orgonite: a.orgonite - 1 }, { ...flood(bumpStanding(m, vendor, saleStanding(a)), "orgonite", vendor), daySales: r.daySales });
     const lines = [`Sold a puck of orgonite to the ${VENDORS[vendor].name}: +${seeds} Seeds${haggled ? " (haggled up)" : " (talked down)"}.`];
     if (r.flag) lines.push(`Mint: ${r.flag}.`);
     if (r.capped) lines.push(`Day tally ${r.daySales}/${RULES.stallDayCap} — the stall pays no more today.`);
@@ -139,14 +143,14 @@
     const owned = a?.gear?.owned || [];
     if (!owned.includes("orgoniteCharm")) return { ok: false, reason: "No orgonite charm to sell." };
     if ((a.museum?.placed || []).includes("orgoniteCharm")) return { ok: false, reason: CHARM_IN_MUSEUM };   // Museum M2: an enshrined piece is safe from sale (MUSEUM.md M1)
-    const m = marketOf(a), haggled = roll01 < haggleChance(m.standing[vendor], persuasion);
+    const m = marketOf(a), haggled = roll01 < saleChance(a, m, vendor, persuasion);
     const quoted = vendorPrice(RULES.charmBase, vendor, null, { day: m.day, kind: "orgonite-charm", floods: m.floods, campaign: m.campaign, standing: m.standing[vendor], haggled });
     const r = pay(quoted, m), seeds = r.paid;
     if (seeds <= 0) return { ok: false, reason: `Day tally full (${RULES.stallDayCap}/${RULES.stallDayCap}) — the stall pays no more today.` };
     const equipped = { ...(a.gear?.equipped || {}) };
     if (equipped.charm === "orgoniteCharm") delete equipped.charm;
     const gear = { ...a.gear, owned: owned.filter((id) => id !== "orgoniteCharm"), equipped };
-    const out = withMarket({ ...a, seeds: (a.seeds || 0) + seeds, gear }, { ...flood(bumpStanding(m, vendor, RULES.standingPerSale), "orgonite-charm", vendor), daySales: r.daySales });
+    const out = withMarket({ ...a, seeds: (a.seeds || 0) + seeds, gear }, { ...flood(bumpStanding(m, vendor, saleStanding(a)), "orgonite-charm", vendor), daySales: r.daySales });
     const lines = [`Sold an orgonite charm to the ${VENDORS[vendor].name}: +${seeds} Seeds${haggled ? " (haggled up)" : " (talked down)"}.`];
     if (r.flag) lines.push(`Mint: ${r.flag}.`);
     if (r.capped) lines.push(`Day tally ${r.daySales}/${RULES.stallDayCap} — the stall pays no more today.`);
@@ -158,13 +162,13 @@
     const pens = Array.isArray(a?.pens) ? a.pens : [], c = pens[penIndex];
     if (!c) return { ok: false, reason: "Nothing penned there." };
     if (c.free) return { ok: false, reason: PRACTICE };
-    const m = marketOf(a), haggled = roll01 < haggleChance(m.standing[vendor], persuasion);
+    const m = marketOf(a), haggled = roll01 < saleChance(a, m, vendor, persuasion);
     const campaign = m.campaign && m.campaign.kind === catchTier(c) ? { ...m.campaign, kind: c.key } : null;   // a tier campaign lifts same-tier catches; floods stay per foe-key
     const quoted = vendorPrice(catchBase(c), vendor, c, { day: m.day, kind: c.key, floods: m.floods, campaign, standing: m.standing[vendor], haggled });
     const r = pay(quoted, m), seeds = r.paid;
     if (seeds <= 0) return { ok: false, reason: `Day tally full (${RULES.stallDayCap}/${RULES.stallDayCap}) — the stall pays no more today.` };
     const out = withMarket({ ...a, seeds: (a.seeds || 0) + seeds, pens: pens.filter((_, i) => i !== penIndex) },
-      { ...flood(bumpStanding(m, vendor, RULES.standingPerSale), c.key, vendor), daySales: r.daySales });
+      { ...flood(bumpStanding(m, vendor, saleStanding(a)), c.key, vendor), daySales: r.daySales });
     const lines = [`Sold ${c.name} to the ${VENDORS[vendor].name}: +${seeds} Seeds${haggled ? " (haggled up)" : " (talked down)"}.`];
     if (r.flag) lines.push(`Mint: ${r.flag}.`);
     if (r.capped) lines.push(`Day tally ${r.daySales}/${RULES.stallDayCap} — the stall pays no more today.`);

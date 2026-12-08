@@ -149,6 +149,9 @@
     const lodged = { ...b.loan.lodged, [kind]: int(b.loan.lodged[kind]) + 1 }, rate = loanRate(lodged);
     return { ok: true, account: { ...a, vessels: { ...purse, [kind]: int(purse[kind]) - 1 }, bank: { ...b, loan: { ...b.loan, lodged, rate } } }, line: `Lodged a ${kind}: the loan's rate is now ${Math.round(rate * 100)}%.` };
   }
+  // S1c (Mousing AD pass 1): clearing the ledger writes the debtsCleared deed, whichever path clears it.
+  // claimStipend (vows/debt.js) stamps its own clears; repayLoan and the overdue garnish stamp theirs here.
+  const stampCleared = (a) => { const deeds = { ...(a.deeds || {}) }; deeds.debtsCleared = (deeds.debtsCleared || 0) + 1; return { ...a, deeds }; };
   // Closing a loan: repaid by the due day and never overdue, the lodged vessels come home and standing rises by 1.
   function closeLoan(a, b) {
     const L = b.loan, onTime = !L.overdue && b.day <= L.dueDay, vessels = { shard: 0, bead: 0, orb: 0, ...((a && a.vessels) || {}) };
@@ -164,6 +167,7 @@
     if (!seeds) return { ok: false, reason: "You have no Seeds to repay with." };
     const paid = Math.min(want, seeds, owed);
     let account = { ...a, seeds: seeds - paid, debt: owed - paid, bank: b };
+    if (account.debt === 0) account = stampCleared(account);
     if (account.debt > 0 || !b.loan) return { ok: true, paid, account, line: `Repaid ${paid} Seeds: ${account.debt} still owed.` };
     const c = closeLoan(account, b);
     return { ok: true, paid, account: c.account, line: `Repaid ${paid} Seeds: the loan is cleared.${c.rose ? ` Your standing at the Bank rises to ${c.account.bank.standing}.` : ""}` };
@@ -190,7 +194,7 @@
       a = { ...a, seeds: int(a.seeds) - take, debt: owedOf(a) - take };
       if (take) lines.push(`The bank takes ${take} from this battle's pay.`);
       b = { ...b, standing, loan: L };
-      if (!a.debt) { const c = closeLoan(a, b); lines.push("Your loan is cleared."); return { a: c.account, b: c.account.bank }; }
+      if (!a.debt) { const c = closeLoan(stampCleared(a), b); lines.push("Your loan is cleared."); return { a: c.account, b: c.account.bank }; }
       lines.push(`Your loan: ${a.debt} owed, overdue.`);
       return { a, b };
     }

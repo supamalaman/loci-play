@@ -18,11 +18,11 @@
 
   const families = {
     structure: { name: "Structure", text: "Holds or edits the shape of the place: what stops, shelters, resists, or is removed.", concepts: ["barrier", "boundary", "berm", "gradingDrainage", "inertia", "pruning", "constraint", "interposition", "load_distribution", "fault_tolerance", "hardware", "craftsmanship", "austerity", "poise", "hospitality", "borrowed_scenery", "folding", "substitution", "settlement", "mise_en_place"] },
-    flow:      { name: "Flow",      text: "Moves through space and time: routes, spreads, collects and triggers.", concepts: ["pathway", "diffusion", "extraction", "swale", "threshold", "dependency", "adjacency", "timing", "periodicity", "transference", "desire_line", "compression_and_release", "aeronautics", "retrocausality", "affordance", "warp_metric"] },
+    flow:      { name: "Flow",      text: "Moves through space and time: routes, spreads, collects and triggers.", concepts: ["pathway", "diffusion", "extraction", "swale", "threshold", "dependency", "adjacency", "timing", "periodicity", "transference", "desire_line", "compression_and_release", "aeronautics", "retrocausality", "affordance", "warp_metric", "compound_interest"] },
     signal:    { name: "Signal",    text: "Information: what is seen, attended to, filtered, learned or misrepresented.", concepts: ["sightline", "selectivity", "adaptation", "deception", "focus", "inference", "indexing", "software", "expertise", "parapsychology", "discovery", "stealth", "mystery", "truthsaying", "forecasting", "augury", "cipher", "homology", "telepresence", "mesmerism", "paradox"] },   // Paradox FR1a: a signal concept, beside Deception and Inference
     energy:    { name: "Energy",    text: "Stores and releases force: tension and vibration.", concepts: ["elasticity", "resonance", "leverage", "tension", "solfeggio", "bird_mountain"] },
     living:    { name: "Living",    text: "Changes through growth, disturbance, and care over time.", concepts: ["succession", "plasticity", "preservation", "traditional_medicine", "herbal_medicine", "continuousImprovement", "aging", "cybernetic_ecology", "synthetic_biomedical", "edge_effect", "antifragility", "transmigration", "super_empathy", "thorn", "resilience", "reconstitution"] },
-    accord:    { name: "Accord",    text: "Between actors: recognition, promises and obligations that change what others will do.", concepts: ["legitimacy", "strategic_commitment", "complementarity", "reciprocal_obligation", "delegation", "harmony", "utilitarianism", "gratitude", "stoicism", "laws_of_gods_of_men", "credit", "damnation", "co_creation", "bushido", "love", "friendship", "cooperative_principle", "longtermism", "teleology", "fae", "disinhibition"] },
+    accord:    { name: "Accord",    text: "Between actors: recognition, promises and obligations that change what others will do.", concepts: ["legitimacy", "strategic_commitment", "complementarity", "reciprocal_obligation", "delegation", "harmony", "utilitarianism", "gratitude", "stoicism", "laws_of_gods_of_men", "credit", "damnation", "co_creation", "bushido", "love", "friendship", "cooperative_principle", "longtermism", "teleology", "fae", "disinhibition", "charity"] },
     representation: { name: "Representation", text: "How a place is drawn, cut and composed: views that reveal and assemblies that recombine.", concepts: ["section", "collage", "pipeline", "lyricism", "innovation", "imagination", "glamour", "ma", "horror", "conjunction"] },
     // Mala, 2026-10-10: McLuhan's tetrad. What any technique does to everything around it.
     medium:    { name: "Medium",    text: "What a technique does to its surroundings: what it turns up, what it pushes aside, what it brings back, and what it becomes when overdriven.", concepts: ["enhancement", "obsolescence", "retrieval", "reversal"] },
@@ -30,6 +30,9 @@
 
   // domains: the Venn of gameplay (self, others, ideas, action). Every concept is in ideas + action; the rest says who it's about.
   const nodes = {
+    // The Investor IV0 (claude-the-investor-spec): staged, not playable. Ledger and transfers land in IV1/IV2.
+    compound_interest: { family: "flow", channel: "nigredo", deliveries: ["placed", "line", "field", "self"], categories: ["constructive", "conditional", "invariant"], domains: ["ideas", "action", "self", "others"], role: "Places a ledger whose capital grows from its own base while the site stays productive.", status: "proposed" },
+    charity: { family: "accord", channel: null, deliveries: ["contact", "signal", "field"], categories: ["conditional", "constructive"], domains: ["ideas", "action", "self", "others"], role: "Gives the donor's own LF or ΦF to another without creating an obligation.", status: "proposed" },
     mesmerism: { family: "signal", channel: null, deliveries: ["self", "field", "signal"], categories: ["conditional"], domains: ["ideas", "action", "others"], role: "Holds attention and prepares one cue-gated instruction.", status: "proposed" },
     // Paradox FR1a (claude-formal-rabbit-spec): admitted, playable for whoever equips it. Edges stay HY (impl new); impls land in FR1b/FR2.
     paradox: { family: "signal", channel: null, deliveries: ["line", "field"], categories: ["signal", "conditional"], domains: ["ideas", "action", "others"], role: "Asserts A and not-A at once; whoever holds the contradiction pays to resolve it.", status: "proposed" },
@@ -849,6 +852,23 @@
     warpTurnDebt: { impl: "new", text: "A flight's cost for changing heading is paid as exotic debt next turn and not in AP now." },
     warpMassCommit: { impl: "new", text: "A Run in progress is not collapsed by forced movement; Slip Bubble's reach falls to 2." },
     warpIdleCarry: { impl: "new", text: "A body that will not be pushed may still be carried: Carry the Bubble takes her and one ally 1 tile at no debt." },
+    // The Investor IV0 (hypotheses until a scenario validates them)
+    accrueNow: { impl: "new", text: "An eligible Timing effect resolves the ledger's next remaining accrual immediately and spends that scheduled tick." },
+    extraCapitalLoss: { impl: "new", text: "A Pruning technique that damages a ledger removes 2 additional capital, once per ledger per round." },
+    liquidationBlocked: { impl: "new", text: "A Barrier on Liquidation's line stops the strike; spent capital is not refunded." },
+    accrueWhileRooted: { impl: "new", text: "Inertia that roots the owner does not by itself stop accrual if range and contest conditions still hold." },
+    slowAccrual: { impl: "new", text: "A Constraint on a ledger cuts its next successful accrual rate from 50% to 25%." },
+    shortenDependency: { impl: "new", text: "A Charity transfer that restores at least 4 actual LF shortens a compatible Dependency condition by one turn." },
+    giftRedirect: { impl: "new", text: "A legal Deception redirect delivers Directed Giving to the new eligible recipient." },
+    giftNoObligation: { impl: "new", text: "A resolved Charity transfer creates no repayment obligation and triggers no reciprocal-obligation reward." },
+    excludeFromSacrifice: { impl: "new", text: "An actor holding a Charity relief ward is excluded from a compatible Utilitarian sacrifice while the ward lasts. Waits on playable Utilitarianism." },
+    excludeReliefRecipient: { impl: "new", text: "A Selectivity effect lets the donor drop one otherwise eligible recipient from an area relief allocation." },
+    capitalFundedGift: { impl: "new", text: "Stored capital may pay Directed Giving or the Giving Pledge while the owner is in operational range." },
+    healToWard: { impl: "new", text: "Up to 4 points of an eligible Charity heal may become an equally sized temporary ward instead." },
+    studiedStartCapital: { impl: "new", text: "Once a battle, a ledger placed next to terrain the owner has already studied starts at 5 capital. Waits on playable Expertise." },
+    absorbFirstHits: { impl: "new", text: "With Preservation as secondary, the ledger absorbs the first 4 incoming damage." },
+    studiedHealBonus: { impl: "new", text: "Helping Hand gains up to 2 extra healing capacity against a studied temporary condition, paid from the donor's LF. Waits on playable Expertise." },
+    payForwardGift: { impl: "new", text: "Once a battle, a recipient of genuine aid may spend 10 AP to give 2 of their own ΦF to a third eligible actor; the original donor receives nothing. Waits on playable Gratitude." },
   };
 
   // e(id, kind, source, target, type, op, conditions, why, example, teaches)
@@ -1707,6 +1727,27 @@
       "the shock is piled-up matter released at once; a spreading medium thins it", "a Bow Shock of 28 deals 14 inside a spread", "what arrives all at once can be spread out"),
     HY("opp-warp_metric-bypasses-pathway", "warp_metric", "pathway", "bypasses", { kind: "warpRouteEmpty" }, ["a routed technique is in flight toward her when she relocates"],
       "a route is a path over floor; she left without using the floor", "a routed strike aimed at her old tile finds it empty", "a route follows ground, not a target"),
+    // The Investor IV0 (claude-the-investor-spec): hypotheses until a scenario validates them.
+    HY("opp-timing-enhances-compound_interest", "timing", "compound_interest", "enhances", { kind: "accrueNow" }, ["an eligible Timing effect advances a live ledger's next scheduled accrual"],
+      "The frequency and timing of reinvestment influence returns.", "A Timing holder resolves the next accrual now; a ledger at 6 capital becomes 9 one turn early and that tick is spent.", "Time is a productive variable, not merely a passive clock."),
+    HY("opp-pruning-disrupts-compound_interest", "pruning", "compound_interest", "disrupts", { kind: "extraCapitalLoss" }, ["a Pruning technique damages a live ledger"],
+      "Removing productive capital reduces future returns.", "A ledger holding 9 capital takes a Pruning hit and falls to 7 before its next accrual, once that round.", "Damage to the productive base compounds through the future."),
+    HY("opp-barrier-blocks-compound_interest", "barrier", "compound_interest", "blocks", { kind: "liquidationBlocked" }, ["a Barrier intercepts Liquidation's line"],
+      "Accumulated potential is useless without a viable deployment path.", "A mature ledger fires Liquidation into a wall: capital is spent, the strike does not land, nothing is refunded.", "Resources and the ability to deploy them are distinct."),
+    HY("opp-compound_interest-bypasses-inertia", "compound_interest", "inertia", "bypasses", { kind: "accrueWhileRooted" }, ["the ledger's owner is rooted or otherwise movement-restricted and still in operational range with an uncontested ledger"],
+      "An established productive asset need not require continuous movement from its owner.", "A rooted Investor standing within 3 of an uncontested ledger still receives the next accrual.", "Ownership of productive systems differs from active labor."),
+    HY("opp-constraint-constrains-compound_interest", "constraint", "compound_interest", "constrains", { kind: "slowAccrual" }, ["a compatible Constraint effect successfully targets a live ledger"],
+      "Bottlenecks suppress the productive capacity of a system.", "A constrained ledger at 9 capital accrues to 11 rather than 13.", "Removing constraints may matter more than increasing inputs."),
+    HY("opp-charity-dampens-dependency", "charity", "dependency", "dampens", { kind: "shortenDependency" }, ["Helping Hand restores at least 4 actual LF to an actor holding a compatible temporary Dependency condition"],
+      "Effective aid can restore autonomy.", "A 6-LF gift restores 4 missing LF on a dependent ally and shortens that condition by one turn.", "The purpose of some aid is to make further aid unnecessary."),
+    HY("opp-deception-disrupts-charity", "deception", "charity", "disrupts", { kind: "giftRedirect" }, ["an existing legal Deception effect redirects an unverified Directed Giving target"],
+      "False information can divert charitable resources.", "Directed Giving aimed at an ally is legally redirected to a deceptive foe who still has missing ΦF; the gift lands there.", "Generosity benefits from informed judgment."),
+    HY("opp-charity-bypasses-reciprocal_obligation", "charity", "reciprocal_obligation", "bypasses", { kind: "giftNoObligation" }, ["a charitable transfer successfully resolves"],
+      "A gift is not necessarily an exchange.", "Healing an enemy for 4 LF creates no repayment duty and triggers no obligation reward.", "Unconditional giving differs from strategic reciprocity."),
+    HY("opp-charity-constrains-utilitarianism", "charity", "utilitarianism", "constrains", { kind: "excludeFromSacrifice" }, ["an actor holds an active Charity relief ward and would be included in a compatible voluntary sacrifice; waits on playable Utilitarianism"],
+      "Recipient-centered care can conflict with aggregate optimization.", "A warded beneficiary cannot be selected as the expendable participant in a compatible sacrifice while the ward lasts.", "Collective optimization and individual welfare are not identical."),
+    HY("opp-selectivity-enhances-charity", "selectivity", "charity", "enhances", { kind: "excludeReliefRecipient" }, ["a compatible Selectivity effect modifies area-based Charity relief"],
+      "Effective giving considers where resources will be useful.", "Universal Beneficence drops one nearly-full ally so two wounded recipients keep the 4-each split.", "Allocation quality matters as much as generosity."),
   ];
 
   const composition = [
@@ -2283,10 +2324,32 @@
       "mass that resists being moved also resists being carried far", "a Run in progress is not collapsed by forced movement; Slip Bubble's reach falls to 2", "mass holds the line and shortens the hop"),
     HY("comp-inertia-warp_metric", "inertia", "warp_metric", "augment", { kind: "warpIdleCarry" }, ["primary Inertia, secondary Warp Metric"],
       "free fall costs a heavy body nothing", "a body that will not be pushed may still be carried: her own Carry the Bubble can take her and one ally 1 tile at no debt", "resistance to a shove is not a tax on being carried"),
+    // The Investor IV0: the two orders of Compound Interest + Charity do different things; Expertise and Gratitude compositions wait.
+    HY("comp-compound_interest-charity", "compound_interest", "charity", "transform", { kind: "capitalFundedGift" }, ["primary Compound Interest, secondary Charity", "owner in operational range of a live ledger"],
+      "Stored capital becomes an alternative funding source for Directed Giving and the Giving Pledge.", "Directed Giving spends 3 capital from a ledger at 9 instead of the donor's ΦF; 6 capital remains to compound.", "Accumulated wealth can be redirected toward unmet needs."),
+    HY("comp-charity-compound_interest", "charity", "compound_interest", "transform", { kind: "healToWard" }, ["primary Charity, secondary Compound Interest", "an eligible heal is resolving"],
+      "Up to 4 points of an eligible heal may instead become an equally sized temporary ward.", "Helping Hand restores 2 LF and converts the other 4 into a 4 ward on the recipient.", "Aid can provide either immediate relief or future resilience."),
+    HY("comp-compound_interest-preservation", "compound_interest", "preservation", "augment", { kind: "absorbFirstHits" }, ["primary Compound Interest, secondary Preservation", "a live ledger takes incoming damage"],
+      "Avoiding principal loss preserves subsequent growth.", "The ledger's first 4 damage this battle is absorbed; later hits land on its 12 LF as usual.", "Protecting the base keeps later returns."),
+    HY("comp-expertise-compound_interest", "expertise", "compound_interest", "augment", { kind: "studiedStartCapital" }, ["primary Expertise, secondary Compound Interest", "once a battle", "waits on playable Expertise"],
+      "Knowledge improves the quality of allocation.", "A ledger placed adjacent to terrain the owner has already studied begins at 5 capital rather than 4.", "Study before you plant."),
+    HY("comp-charity-expertise", "charity", "expertise", "augment", { kind: "studiedHealBonus" }, ["primary Charity, secondary Expertise", "the recipient holds a relevant studied temporary condition", "waits on playable Expertise"],
+      "Informed giving reaches a known need more fully.", "Helping Hand against a studied condition gains up to 2 extra healing capacity, paid from the donor's LF.", "Knowing the wound changes how much you can usefully give."),
+    HY("comp-gratitude-charity", "gratitude", "charity", "transform", { kind: "payForwardGift" }, ["primary Gratitude, secondary Charity", "once a battle", "waits on playable Gratitude"],
+      "A received gift can be passed on without returning to the donor.", "A healed ally spends 10 AP to give 2 of their own ΦF to a third eligible actor; the original donor receives nothing.", "Thanks can travel onward instead of back."),
   ];
 
   // Pairs players would expect to interact that deliberately don't. Taught as explicitly as edges.
   const notableNone = [
+    // The Investor IV0. Charity's fourth none is Aging (not Gratitude): Gratitude + Charity is a composition, so the pair cannot also be a none.
+    { source: "compound_interest", target: "elasticity", why: "Mechanical recoil is not inherently a reinvestment process." },
+    { source: "compound_interest", target: "resonance", why: "Amplification through oscillation does not necessarily produce cumulative returns." },
+    { source: "compound_interest", target: "aging", why: "Elapsed time does not guarantee appreciation or improvement." },
+    { source: "compound_interest", target: "legitimacy", why: "Accumulated wealth does not automatically confer legitimate authority." },
+    { source: "charity", target: "love", why: "A charitable act need not arise from personal affection." },
+    { source: "charity", target: "legitimacy", why: "Generosity does not automatically confer authority." },
+    { source: "charity", target: "harmony", why: "Receiving assistance does not guarantee agreement." },
+    { source: "charity", target: "aging", why: "The passage of time is not a gift: aging does not transfer the donor's own LF or ΦF to another." },
     // Paradox FR1a (claude-formal-rabbit-spec): 4 notable nones.
     { source: "paradox", target: "reversal", why: "A contradiction has no magnitude to overdrive: it is unresolved or it isn't." },
     { source: "paradox", target: "tension", why: "A tether pulls whatever is tied to it, regardless of claims." },

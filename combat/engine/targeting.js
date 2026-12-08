@@ -74,7 +74,7 @@
         { const leash = H.summonRules?.Tandem?.aimRefusal(s, a, tx, ty, dist); if (leash) return { ok: false, error: leash }; }   // Tandem T1: a tandem aims only within its leash, and not at all while strained
         if (tx != null && (m.delivery === "line" || m.delivery === "routed")) {
           const occ = actorAt(s, tx, ty);
-          if (!m.scribedEffects?.some(e=>e.key==="reveal") && occ && !occ.defeated && Stealth?.concealed(occ) && !Stealth?.markerEats(s, occ) && !ClassRuntime?.Martial?.seesHidden?.(a) && !(hasTrait?.(a, "gyoEyes") && dist(s, a.x, a.y, occ.x, occ.y) <= 3))
+          if (!m.scribedEffects?.some(e=>e.key==="reveal") && occ && !occ.defeated && Stealth?.concealed(occ) && !Stealth?.markerEats(s, occ) && !ClassRuntime?.Martial?.seesHidden?.(a) && !(hasTrait?.(a, "gyoEyes") && dist(s, a.x, a.y, occ.x, occ.y) <= 3) && !(hasTrait?.(a, "nightSighted") && H.isNight?.(s) && dist(s, a.x, a.y, occ.x, occ.y) <= 3))
             return { ok: false, error: `${occ.name} cannot be seen (Concealed).` };
         }
         if (m.effect === "markTrace") return H.States.traceTarget(s, a, m, [tx, ty]);

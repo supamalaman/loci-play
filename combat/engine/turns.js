@@ -664,6 +664,7 @@
       totemTurnEnd(s, a);   // ingredient totems: the host's count runs at her turn end (not the turn she woke it)
       ClassRuntime?.ma?.turnEnd(s, a, log);   // Ma (five concepts M1): a still turn in Still Stance banks 1
       ClassRuntime?.shardback?.turnEnd(s, a, log);   // Shardback F5a: Hard Place, +1 ΦF for a turn ended on ground she made
+      ClassRuntime?.mma?.turnEnd(s, a, log, { tileAt: H.tileAt });   // MMA Alternate SA4c2: Home Cage tops the ward by the wall
       ClassRuntime?.eldritch?.turnEnd(s, a, log);   // Eldritch F6: Amber Spine, +1 ΦF per foe ending its turn on her spine
       ClassRuntime?.chef?.turnEnd(s, a, log);   // Chef W6: Guest Right heals 2 at the receiver's turn end
       if (s.law?.dispatch?.pending && H.Dispatch) { s.law.dispatch.autoArrived = true; H.Dispatch.arrive(s, H); }   // no UI played the call (sims, headless): the officers still come
@@ -715,6 +716,10 @@
         const sunRank = Math.min(2, a.perkMods?.ranks?.sunDiscipline || 0), hardy = hasTrait(a, "hardy");   // interaction perks S1b: LH1 Hardy halves heat stress, A09 Sun Discipline takes 1 LF off per rank (R-20261206-25)
         const climateEnd = Climate.endOfTurn(a, sky, micro, hardy || sunRank ? { mul: hardy ? 0.5 : 1, less: sunRank, names: [...(hardy ? ["Hardy ×0.5, rounded down"] : []), ...(sunRank ? [`Sun Discipline ${sunRank}: −${sunRank} LF`] : [])] } : null);
         for (const ev of climateEnd.events) { log(s, ev); if (climateEnd.lfLoss) hit(s, { id: "weather", name: "Heat stress", side: "wild" }, a, null, climateEnd.lfLoss, [ev.text], { label: "Heat stress", damageType: "nigredo" }); }
+      }
+      if (!a.defeated && hasTrait(a, "plantKin")) {   // LH3 Plant-Kin: +2 LF at turn end on soil, mulch or a growth patch, capped at max LF
+        const tile = H.tileAt(s, a.x, a.y), green = (tile?.tags || []).includes("soil") || !!patchAt(s, a.x, a.y) || H.barrierAt?.(s, a.x, a.y)?.concept === "mulch";
+        if (green) { const before = a.lf; a.lf = Math.min(a.maxLF, a.lf + 2); if (a.lf > before) log(s, { kind: "heal", actor: a.id, target: a.id, tiles: [[a.x, a.y]], text: `${a.name} draws ${a.lf - before} LF from the living ground (Plant-Kin).` }); }
       }
       if (a.form?.golden) for (const ally of Object.values(s.actors).filter(u => u.id !== a.id && u.side === a.side && !u.defeated && dist(s, a.x, a.y, u.x, u.y) <= 3)) {
         const before = ally.lf; ally.lf = Math.min(ally.maxLF, ally.lf + (bossRules?.data?.integratedSelf?.radianceHeal ?? 5));   // 5 → 10 (2026-10-17)
@@ -786,10 +791,15 @@
       if (s.outcome) return;
       advance(s);
     }
+    function armDrilledPucks(s) {   // Orgonite reactions S1: battle start, one puck on each drilled unit's own actor (engine.js create)
+      const O = OG(); if (O) O.armDrilled(s);
+    }
+
     function revealDreamSummons(s) {
       if(!summonRules?.revealTrueForm || !s.dreamSpace) return;
       for(const actor of Object.values(s.actors)) {
         if(!actor.summon || !dreamSpaceRules.contains(s.dreamSpace,actor.x,actor.y)) continue;
+        if(OG()?.inField(s.arena.objects,actor.x,actor.y)) continue;   // Orgonite reactions S1: no reveal inside a live tower field; it reveals once out (or the tower falls)
         if(!s.dreamSpace.summons.includes(actor.id)) s.dreamSpace.summons.push(actor.id);
         const result=summonRules.revealTrueForm(actor);
         if(result.changed) { Object.assign(actor,result.actor);applyRevealEffect(s,actor);applyTrueFormReveal(s,actor);log(s,{kind:"summonTrueForm",actor:actor.id,text:result.text,why:["Revealed once; remains until this summon disappears. Current LF keeps its previous percentage."]}); }
@@ -831,6 +841,6 @@
     }
 
     return { beginRound, patchAt, createSuccessionPatch, setPatchStage, advanceSuccessionRound, disturbSuccession, startTurn, continueTurnStart,
-      summonSnapshot, applySummonUltimateEffects, expire, endTurn, revealDreamSummons, applyRevealEffect };
+      summonSnapshot, applySummonUltimateEffects, expire, endTurn, revealDreamSummons, applyRevealEffect, armDrilledPucks };
   })();
 });

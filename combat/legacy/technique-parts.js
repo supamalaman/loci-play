@@ -3386,6 +3386,11 @@
     tease: {riders:["class:dancer","tax","spread:radius"],requires:{pairs:[["tension","glamour"],["tension","lyricism"]]}},
     smize: {riders:["class:dancer","ward","reactive"],requires:{pairs:[["tension","glamour"]]}},
     fanDance: {riders:["class:dancer","line","knockback"],requires:{pairs:[["tension","glamour"]]}},
+    takeRoot: {riders:["class:mma","ward","stance"],requires:{pairs:[["antifragility","settlement"]]}},   // MMA Alternate SA4c2
+    counterHold: {riders:["class:mma","stance","retaliation"],requires:{pairs:[["antifragility","settlement"]]}},
+    settleIn: {riders:["class:mma","claim"],requires:{pairs:[["antifragility","settlement"]]}},
+    weatherIt: {riders:["class:mma","cleanse","heal"],requires:{pairs:[["antifragility","settlement"]]}},
+    hometownDecision: {riders:["class:mma","merge","retaliation"],requires:{pairs:[["antifragility","settlement"],["antifragility","leverage"]]}},
     showstopper: {riders:["class:dancer","announced","stun"],requires:{pairs:[["tension","glamour"]]}},
     torchSong: {riders:["class:dancer","announced","damage"],requires:{pairs:[["tension","lyricism"]]}},
     // Prophecy S2 (R-20261124-20): Augury's seals. A prophecy's readings race; the payoff is whichever manifests (prophecy/prophecy.js).

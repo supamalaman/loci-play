@@ -5459,7 +5459,7 @@
     // rootItems() is still every root row, flat; rootRows() is what the root menu shows once drawers are folded.
     const rootRows = () => foldDrawers(lyingGate(rootItems(), controlledFighter(U.s)));   // Survival Instincts: a lying unit's rows are off but Stand up and End turn
     const drawerItems = () => { const d = MENU_DRAWERS.find((x) => x.id === U.menu); if (!d) return []; const rows = lyingGate(rootItems(), controlledFighter(U.s)).filter((it) => drawerOf(it) === d); const grouped = d.id === "drawer:rituals" ? groupRitual(rows) : rows; return d.id === "drawer:gear" ? groupGear(grouped) : grouped; };
-    const menuList = () => heldPrices(apGate(foldRows(U.menu === "root" ? rootRows() : inDrawer() ? drawerItems() : subItems()), controlledFighter(U.s)?.tempo ?? 0, E.heldCostMul(U.s, controlledId(U.s)), controlledFighter(U.s)?.lf), E.heldCostMul(U.s, controlledId(U.s)));
+    const menuList = () => heldPrices(apGate(foldRows(U.menu === "root" ? rootRows() : inDrawer() ? drawerItems() : subItems()), controlledFighter(U.s)?.tempo ?? 0, E.costMul(U.s, controlledId(U.s)), controlledFighter(U.s)?.lf), E.costMul(U.s, controlledId(U.s)));   // K3 return: price what spendTempo charges (hold x slime), not the hold alone
     function rootItems() {
       const s = U.s, p = controlledFighter(s);
       if (p.status?.buried) return [{ id: `digOut:${p.id}`, label: "Dig Out · whole turn", why: "Spend your turn digging free." }, { id: "end", label: "Wait · end turn", why: "Wait for the earth to clear." }];
@@ -5696,7 +5696,7 @@
     // the price the engine takes: in a Contact Reading hold every price is scaled, so greying, the "Not enough AP" reason
     // and the help text all read itemCost and agree with each other and with spendTempo.
     function itemAp(id) { const u = U.s.rules.actionCosts.utility, e = Loot.data.consumables[id]?.effect; return !Cook || !e || e.wild || e.hire ? u : Cook.useCost(id, u, U.s.actors.player); }   // the eater's Culinary Training prices the label too
-    function itemHeldMul() { return E.heldCostMul(U.s, controlledId(U.s)) || 1; }
+    function itemHeldMul() { return E.costMul(U.s, controlledId(U.s)) || 1; }
     function itemCost(id) { return Math.round(itemAp(id) * itemHeldMul()); }
     function digAp() { return Math.round(U.s.rules.actionCosts.utility * itemHeldMul()); }   // Q2: the utility price as spendTempo charges it (a hold doubles it)
     // Q2 Dig in Backpack: one row per item left in the backpack (s.backpack, set at launch), each greyed with the engine's own refusal
@@ -5762,7 +5762,8 @@
             why: can.ok ? `${C.concepts[def.concept]?.name || def.concept} · ${def.drawback?.text || ""} Answers once a battle.` : can.reason, off: !can.ok };
         }).filter(Boolean) : []),
         ...(PC && SM && s.pactActive && !s.actors[s.pactActive.summonId]?.defeated ? [{ id: "dismissPact", label: `Dismiss ${SM.data.summons[s.pactActive.line]?.name || "summon"} · free`, off: controlledId(s) !== s.pactActive.owner, why: controlledId(s) !== s.pactActive.owner ? "Only the caller dismisses the call." : "Send them home cleanly: builds standing toward the rate. Free, and keeps your turn." }] : [])]);
-      if (U.menu === "strike") return [...["head", "arms", "legs"].map((z) => ({ id: `aim:${z}`, aim: z, label: `Aim ▸ ${z} (+${s.rules.injury.aimAp} AP, −${Math.round(s.rules.injury.aimMiss * 100)}%)${U.strikeAim === z ? " · SET" : ""}`, why: "A called shot: a landed blow wounds that zone whatever the damage. Pick an effort below to throw it." })),
+      if (U.menu === "strike") return [...(p.gun ? [{ id: "gunShot", shoot: true, off: !(p.gun.shots > 0), label: `Shoot · ${s.rules.actionCosts.strike} AP · ${p.gun.item} ${p.gun.shots}/${p.gun.cap}`, why: p.gun.shots > 0 ? `Shoot (${s.rules.actionCosts.strike} AP): ${p.gun.range} tiles, needs sight; cover on the line cuts it; passes the ward.` : "Out of shots." }] : []),   // Gun system GU1: only a gun wearer sees it
+        ...["head", "arms", "legs"].map((z) => ({ id: `aim:${z}`, aim: z, label: `Aim ▸ ${z} (+${s.rules.injury.aimAp} AP, −${Math.round(s.rules.injury.aimMiss * 100)}%)${U.strikeAim === z ? " · SET" : ""}`, why: "A called shot: a landed blow wounds that zone whatever the damage. Pick an effort below to throw it." })),
         { id: "aim:none", aimClear: true, label: `Aim ▸ none${!U.strikeAim ? " · SET" : ""}`, why: "Strike without a called shot: no extra AP and no added miss chance." },
         ...[10, 25, 40, 50, 75, 100, 125, 150].filter(points => points <= (E.mindset(s, controlledId(s))?.noOverclock ? Math.min(p.tempo, s.rules.actionCosts.strikeMax) : Math.min(p.tempo + s.rules.maxTempoDebt, s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction))).map(points => ({ id: String(points), effort: points, why: `A blow worth ${Math.round(s.rules.strike.potency * points / s.rules.actionCosts.strike)} potency for ${points} AP, no ΦF. You pick its target next. ${points > p.tempo ? `Tempo debt: ${points - p.tempo} AP, repaid from your next turn's budget.` : "No tempo debt."}`, label: `${points > s.rules.actionCosts.strikeMax ? "Overclocked strike" : points === 10 ? "Quick jab" : points === 50 ? "Committed strike" : points === 25 ? "Balanced strike" : "Heavy strike"} · ${points} AP · ${Math.max(0,points-p.tempo)} debt · ${Math.round(s.rules.strike.potency * points / s.rules.actionCosts.strike)} potency` })),
         ...(E.emergentIdeas(s, controlledId(s)).some((x) => x.id === "fulcrumThrow") ? (() => { const T = s.rules.emergentIdeas.fulcrumThrow, can = throwPickTargeting().legal.length > 0;
@@ -5940,7 +5941,7 @@
       }
       const items = menuList();
       U.menuIndex = Math.min(U.menuIndex, Math.max(0, items.length - 1));
-      el.innerHTML = `<div class="cc-title">${U.menu === "root" ? "Command" : `<button type="button" class="cc-back" data-cmd="back">◂</button> ${{ tech: "Techniques", strike: "Strike · choose tempo", observe: "Observe", investigate: "Investigate", insight: "Insight", trial: "Trial", convene: "Convene the Court", mockTrial: "Mock trial", lens: "Lens", swap: "Swap secondary", items: "Use item", drop: "Drop item", dig: "Dig in Backpack", cook: "Cook", attend: "Call a spirit", summons: SM?.callsPalace(controlledFighter(s)) ? "Call a familiar" : "Call an ally", ...Object.fromEntries(MENU_DRAWERS.map((d) => [d.id, d.title])) }[U.menu]}`}${U.menu === "root" && typeof apHead === "function" ? apHead(controlledFighter(s), E.heldCostMul(s, controlledId(s))) : ""}</div>` +
+      el.innerHTML = `<div class="cc-title">${U.menu === "root" ? "Command" : `<button type="button" class="cc-back" data-cmd="back">◂</button> ${{ tech: "Techniques", strike: "Strike · choose tempo", observe: "Observe", investigate: "Investigate", insight: "Insight", trial: "Trial", convene: "Convene the Court", mockTrial: "Mock trial", lens: "Lens", swap: "Swap secondary", items: "Use item", drop: "Drop item", dig: "Dig in Backpack", cook: "Cook", attend: "Call a spirit", summons: SM?.callsPalace(controlledFighter(s)) ? "Call a familiar" : "Call an ally", ...Object.fromEntries(MENU_DRAWERS.map((d) => [d.id, d.title])) }[U.menu]}`}${U.menu === "root" && typeof apHead === "function" ? apHead(controlledFighter(s), E.costMul(s, controlledId(s))) : ""}</div>` +
         (U.menu === "root" && U.mode === "menu" && CS ? `<div class="cc-search"><input id="ccSearch" type="search" placeholder="Search commands  /" autocomplete="off" spellcheck="false" aria-label="Search commands" value="${esc(U.search || "")}"></div>${quickBarMarkup()}<div id="ccSearchResults" ${U.search ? "" : "hidden"}>${U.search ? searchResultsMarkup() : ""}</div>` : "") +
         `<div id="ccMenuRows" ${U.menu === "root" && U.search ? "hidden" : ""}>` +
         items.map((it, i) => it.fold ? foldMarkup(it, i) : `${it.group && it.group !== items[i - 1]?.group ? `<div class="cc-group">${esc(it.group)}</div>` : ""}<div class="cc-command-row${it.inFold ? " cc-in-fold" : ""}" data-help-i="${i}"><button type="button" title="${esc(menuHelp(it))}" class="cc-item ${i === U.menuIndex ? "on" : ""} ${it.cur ? "cur" : ""}${it.dim ? " cc-dim" : ""}" data-i="${i}" ${it.off ? "disabled" : ""}${it.dim ? " aria-disabled=\"true\"" : ""}>
@@ -5986,7 +5987,7 @@
     const cleanLabel = (t) => String(t || "").replace(/\s*▸.*$/, "").trim();
     function commandIndex() {
       const s = U.s; if (!s || s.outcome) return [];
-      const saved = U.menu, gate = (rows) => apGate(rows, controlledFighter(s)?.tempo ?? 0, E.heldCostMul(s, controlledId(s)), controlledFighter(s)?.lf), flat = gate(rootItems()), out = [];
+      const saved = U.menu, gate = (rows) => apGate(rows, controlledFighter(s)?.tempo ?? 0, E.costMul(s, controlledId(s)), controlledFighter(s)?.lf), flat = gate(rootItems()), out = [];
       const entry = (ctx, it, path, parentOff) => ({ key: `${ctx}|${it.id}`, ctx, id: it.id, label: it.label, path, help: menuHelp(it) || "", off: !!it.off || !!parentOff,
         why: it.why || "", cost: it.x ? `${it.x.m.tempoCost} AP · ${it.x.m.cost} ΦF${lfLabel(it.x.m)}` : "" });
       for (const it of flat) if (!it.drawer && !SUBMENUS.includes(it.id)) out.push(entry("root", it, drawerOf(it)?.title || ""));
@@ -6291,6 +6292,7 @@
       }
       if (U.menu === "convene") return act({ type: "convene", actor: controlledId(s), target: it.id.slice(8) });
       if (U.menu === "mockTrial" && it.id.startsWith("accuse:")) return act({ type: "invokeTrial", actor: "player", target: it.id.slice(7) });
+      if (U.menu === "strike" && it.shoot) { U.menu = "root"; U.mode = "target"; U.sel = { strike: true, shoot: true, tg: (({ range, legal }) => ({ range, legal: legal.filter((l) => E.preview(U.s, { type: "gunShot", actor: p.id, target: l.at }).ok) }))(strikeTargeting(p.gun.range)) }; U.cursor = [p.x, p.y]; return render(); }   // Gun system GU1
       if (U.menu === "strike" && it.throwPick) { U.menu = "root"; U.mode = "target"; U.sel = { strike: true, throwPick: true, tg: throwPickTargeting() }; U.cursor = [p.x, p.y]; return render(); }
       if (U.menu === "strike" && it.submitOn) { const t = U.s.actors[it.submitOn]; U.menu = "root"; return act({ type: "pressSubmission", actor: "player", target: [t.x, t.y], pay: it.pay === "inspiration" ? "inspiration" : null, commit: !!it.finish }); }
       if (U.menu === "strike" && it.grapple) { U.menu = "root"; U.mode = "target"; U.sel = { strike: true, grapple: true, tg: strikeTargeting(U.s.rules.grapple.range) }; U.cursor = [p.x, p.y]; return render(); }
@@ -6750,6 +6752,7 @@
 
         if (U.sel.palingenesis) return act({ type: "palingenesis", actor: "player", at, burn: !!U.sel.burn });
         if (U.sel.plantOrgonite) return act({ type: "plantOrgonite", actor: "player", at });
+        if (U.sel.shoot) { U.strikeAim = null; return act({ type: "gunShot", actor: "player", target: at }); }   // Gun system GU1: Shoot from the Strike group
         if (U.sel.strike) { const aim = U.strikeAim; U.strikeAim = null; return act({ type: "strike", actor: "player", target: at, effort: U.sel.effort, ...(aim ? { aim } : {}) }); }
         if (U.sel.item) return act({ type: "useItem", actor: "player", item: U.sel.item, target: at });
         if (U.sel.card != null) return act({ type: "playCard", actor: "player", card: U.sel.card, target: at });   // Battle Cards (C1)
@@ -7065,7 +7068,7 @@
           pv = PVR.settle(completions, brokenHere);
           if (U.s.presenceWon) pv.marks.push(U.s.presenceWon.mark || "overawed");
           if (VT && !testBattle()) VT.settleHaul(U.s, pv);   // verbs: salvage haul pays at settle (verbtech.settleHaul; codex-loci-verbs-1); test battles mint nothing, like the pens   (before the debt claim, so a debtor's haul pays the debt; 1.3.455 audit)
-          if (DB) { for (const o of DB.finishOwed(U.s)) { if (SBK && !testBattle()) { const fd = SBK.foldDebt(U.account, o.seeds); U.account = fd.account; pv.lines.push(`Debt carried home (${o.lender}): ${o.tempo} tempo → ${o.seeds} Seeds on the ledger.`, fd.line); } else { U.account.debt = (U.account.debt || 0) + o.seeds; pv.lines.push(`Debt carried home (${o.lender}): ${o.tempo} tempo → ${o.seeds} Seeds on the ledger.`); } } const cl = DB.claimStipend(U.account, pv.seeds); pv.seeds = cl.remainder; if (cl.paid) pv.lines.push(`Stipend pays debts first: ${cl.paid} Seeds to the ledger.`); }
+          if (DB) { for (const o of DB.finishOwed(U.s)) { if (SBK && !testBattle()) { const fd = SBK.foldDebt(U.account, o.seeds); U.account = fd.account; pv.lines.push(`Debt carried home (${o.lender}): ${o.tempo} tempo → ${o.seeds} Seeds on the ledger.`, fd.line); } else { U.account.debt = (U.account.debt || 0) + o.seeds; pv.lines.push(`Debt carried home (${o.lender}): ${o.tempo} tempo → ${o.seeds} Seeds on the ledger.`); } } const cl = DB.claimStipend(U.account, pv.seeds); pv.seeds = cl.remainder; if (cl.paid) pv.lines.push(`The creditor skims ${cl.paid} Seeds off the stipend toward your debt.`); }   // S1c: the line names the skim (25%, less with Clean Books), not full pay
           if (SL && testBattle()) { for (const c of SL.finishCaught(U.s)) pv.lines.push(`Sealed ${c.name}: a test battle, so nothing is penned.`); }   // after-ship audit 1.3.453: test catches sold for Seeds
           else if (SL) { for (const c of SL.finishCaught(U.s)) { (U.account.pens || (U.account.pens = [])).push({ key: c.key, name: c.name, maxLF: c.maxLF || 0, dream: !!c.dream, boss: !!c.boss, ...(c.free ? { free: true } : {}) }); pv.lines.push(`Sealed ${c.name}: penned — keep it for bead progress or sell it at the stall.`); } const debt = SL.finishDebt(U.s); if (debt > 0) { U.account.level = Math.max(1, (U.account.level || 1) - debt); pv.lines.push(`Inheritances granted: −${debt} level${debt === 1 ? "" : "s"} (permanent).`); } }   // vessel economy: catches are penned (keep for bead progress or sell at the stall); grants cost nothing until they persist (loop 1a17ca7b95d)
         }

@@ -35,7 +35,7 @@
         unit.x=act.to[0];unit.y=act.to[1];delete unit.fullCourtPress;
         log(s,{kind:"fullCourtPress",actor:unit.id,text:`${unit.name} relocates with Full Court Press for 0 AP.`});
       },
-      strike(s, a, act) {
+      strike(s, a, act, shot = null) {   // shot: the worn gun, passed only by gunShot below (Gun system GU1); a sent action never carries it
         const reachDist = a.awakened ? (tx, ty) => Math.min(...footprint(a).map(([x, y]) => dist(s, x, y, tx, ty))) : (tx, ty) => dist(s, a.x, a.y, tx, ty);   // a big body strikes from any tile it stands on
         const awakenedBase = a.awakened ? (Tsukumogami?.data?.rules?.strikeBySize || [])[a.awakened.size] : null;   // size sets the base; effort scales it like any Strike
         if (a.status?.miseLine) delete a.status.miseLine;   // a Chef's spent-station credit belongs to the Strike that spends it: a stale one (a Strike that fizzled) never carries over
@@ -94,11 +94,11 @@
         const seenSide = entr ? (a.side === "player" ? "enemy" : "player") : !a._entrFlip && H.States?.anySide(a) ? null : a.side;   // Cure: a loosed unit sees no side at all
         if (!t || ((t.side === seenSide) && !ClassRuntime?.magenta?.betrayLegal?.(s, a, t)) || H.Instinct.hidden(a, t)) return "Strike needs an adjacent opponent.";   // Magenta (R-20261124-15): unique biggest-threat ally
         if (Parley && !t.wild) { const no = Parley.blocks(s, a, t); if (no) return no; }   // Parley
-        if (reachDist(tx, ty) > strikeRange(s, a)) return strikeRange(s, a) > 1 ? `Strike reaches ${strikeRange(s, a)} tiles.` : "Strike reaches only adjacent tiles.";
-        if (!t.wild && ClassRuntime?.bowBlocked?.(s, a, t, classH())) return "The bow needs a clear line of sight.";
-        const effort = act.effort ?? s.rules.actionCosts.strike;
+        if (!shot && reachDist(tx, ty) > strikeRange(s, a)) return strikeRange(s, a) > 1 ? `Strike reaches ${strikeRange(s, a)} tiles.` : "Strike reaches only adjacent tiles.";   // a shot was ranged by gunShot
+        if (!shot && !t.wild && ClassRuntime?.bowBlocked?.(s, a, t, classH())) return "The bow needs a clear line of sight.";
+        const effort = shot ? s.rules.actionCosts.strike : act.effort ?? s.rules.actionCosts.strike;   // a shot is one balanced Strike (spec section 3)
         if (effort < s.rules.actionCosts.strikeMin || effort > s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction || effort % 5) return `Strike effort must be ${s.rules.actionCosts.strikeMin}–${s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction} in 5-point steps.`;
-        if(presidentRules){for(const h of Object.values(s.actors)){if(!h.law||h.law.until<s.round)continue;const hu=presidentUnits(s).find(u=>u.id===h.id),au=presidentUnits(s).find(u=>u.id===a.id),r=presidentRules.breaksLaw(hu,au,{delivery:"contact"},{...presidentContext(s),round:s.round});if(r.broke){syncPresidentUnit(s,r.actor);log(s,{kind:"law",actor:a.id,target:h.id,text:`${a.name} breaks ${h.name}'s Due Process rule (contact) and becomes an outlaw.`});}}}
+        if(presidentRules){for(const h of Object.values(s.actors)){if(!h.law||h.law.until<s.round)continue;const hu=presidentUnits(s).find(u=>u.id===h.id),au=presidentUnits(s).find(u=>u.id===a.id),r=presidentRules.breaksLaw(hu,au,{delivery:shot?"line":"contact"},{...presidentContext(s),round:s.round});if(r.broke){syncPresidentUnit(s,r.actor);log(s,{kind:"law",actor:a.id,target:h.id,text:`${a.name} breaks ${h.name}'s Due Process rule (contact) and becomes an outlaw.`});}}}
         if (effort > s.rules.actionCosts.strikeMax && H.mindset(a)?.noOverclock) return "Craftsman's Mindset: no overclocked Strike.";
         const free = freeStrike(s, a, t, effort), bars = talksToAttack(a);   // a Rapper with Speed-Talker: the Strike is talk too, at half the action points
         const starTax = ClassRuntime?.actor ? ClassRuntime.actor.taxFor(s, a, [t.id]) : 1;   // GDP: enemies pay ×AP to target the star; potency stays on effort
@@ -107,6 +107,11 @@
         const aimAp = act.aim ? (s.rules.injury?.aimAp ?? 10) : 0;
         const spendError = spendTempo(s, a, (bars ? Math.max(0, Math.round((effort - free - (prep?.save || 0)) * bars.apMul)) : effort - free - (prep?.save || 0)) * starTax * (hasTrait(a, "fourArms") ? 1.5 : 1) + steel + aimAp, "Strike", true); if (spendError) return spendError;   // Four Arms: all four swing — ×1.5 AP (potency doubles below)
         if (prep) ClassRuntime.mise.redeem(s, a, { miseStation: prep.id, miseSaved: prep.save }, classH());
+        if (shot) {   // Gun system GU1: the shot is spent when it commits, whatever stops it after; its line goes through lineStop (Decision 5)
+          shot.shots = Math.max(0, shot.shots - 1);
+          const pts = H.line(a.x, a.y, tx, ty), stop = H.lineStop(s, a, pts), wall = stop >= 0 ? barrierAt(s, pts[stop][0], pts[stop][1]) : null;
+          if (stop >= 0) { if (wall) log(s, { kind: "negate", actor: a.id, target: t.id, tiles: [pts[stop]], text: `The ${wall.name || "barrier"} stops the shot.`, why: [`An enemy barrier stops a gun shot; the shot is spent (${shot.shots} left).`] }); return; }
+        }
         if (act.aim) { s.aimN = (s.aimN || 0) + 1; if (seededChance(`${s.seed}:aim:${a.id}:${t.id}:${s.aimN}`) < (s.rules.injury?.aimMiss ?? 0.15)) { log(s, { kind: "miss", actor: a.id, target: t.id, cause: "aimed-wide", text: `${a.name} aims for the ${act.aim} and misses clean.` }); return; } }
         if (barsTooFast(s, a, "strike")) { log(s, { kind: "act", actor: a.id, target: t.id, fizzled: true, text: `${a.name} talks too fast and the jab goes past ${t.name}.`, why: ["Speed-Talker: his attacks are talk, at half the action points, and they land 85% as often."] }); return; }
         if (free) { a.freeStrikeTurn = a.ownerTurns; log(s, { kind: "freeStrike", actor: a.id, target: t.id, text: `${a.name} strikes from the hold: ${free} action points of it cost nothing.`, why: ["Grappler: the first Strike each turn on a held opponent is free up to a balanced strike."] }); }
@@ -130,18 +135,33 @@
         if (charged) { a.lanceTurn = beatMark(a); potency += charged; log(s, CB.kind === "momentum" ? { kind: "effect", actor: a.id, target: t.id, text: `${a.name} hits at the end of a ${a.walkedThisTurn}-tile sprint: Momentum, +${charged}.`, why: ["True Super Speed: once a turn (once a beat, with a second beat), after walking 3 or more tiles, +1 for every 2 tiles walked, up to +6 (a Knight's Lance Charge is never added to it)."] } : { kind: "effect", actor: a.id, target: t.id, text: `${a.name} strikes at the end of a ${a.walkedThisTurn}-tile run: Lance Charge, +${charged}.`, why: ["Once a turn, after walking 3 or more tiles."] }); }
         const armG = H.Injury?.gradeOf(a, "arms") || 0;
         if (armG === 1) potency *= (s.rules.injury?.armsWoundedMult ?? 0.8);
-        const inst = { name: blade?.name || "Strike", ability: "strike", ...(t.side === "civilian" ? { courtTarget: t.id } : {}), concept: null, delivery: "contact", damageType: blade?.damageType || "nigredo" };
+        const inst = { name: shot ? shot.item : blade?.name || "Strike", ability: "strike", ...(t.side === "civilian" ? { courtTarget: t.id } : {}), concept: null, delivery: shot ? "line" : "contact", damageType: shot ? "nigredo" : blade?.damageType || "nigredo",
+          ...(shot ? { gunShot: true, piercing: true, range: shot.range } : {}) };   // Gun system GU1: a line shot that passes the ward (Decisions 2, 3)
         if (act.aim) { inst.aimZone = act.aim; log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} aims the strike at the ${act.aim} (+${aimAp} AP).` }); }
         if (hasTrait(a, "drunkenMonkey")) inst.directHit = true;   // Drunken Monkey Style: every attack lands direct
         if (steel) inst.carriesWill = true;
         if (!inst.restrained && potency > 0 && (Vows?.restraintMul?.(s, a) ?? 1) !== 1) { const before = potency; potency = Vows.restrainPotency(potency); inst.restrained = true; inst.restrainedNote = `Restrained Force: harmful potency ×0.4 (${roundFn(s)(before)} → ${roundFn(s)(potency)}).`; }
         if (coils.n) log(s, { kind: "effect", actor: a.id, target: t.id, text: `${a.name} lets ${coils.n} coil${coils.n === 1 ? "" : "s"} go: +${coils.potency} potency.`, why: ["Coilfruit: Wind the Spring stores the blow; the next Strike releases it."] });
         if (H.fruitDrift?.(s, a, t, inst)) { log(s, { kind: "act", actor: a.id, target: t.id, fizzled: true, text: `${a.name}'s strike passes through ${t.name}: Drift.`, why: ["Mistfruit: a strike that doesn't carry will misses 35% of the time. Steel will (+10 AP) lands through it."] }); hermitCharge(s, a, "strike"); return; }
-        log(s, { kind: "act", actor: a.id, text: `${a.name} strikes ${t.name} (contact, no ΦF), investing ${effort}% of a turn for ${roundFn(s)(potency)} potency.${dense ? " Dense Muscle doubles it." : ""}${quad ? " Four Arms double it (×1.5 AP)." : ""}${gearBlade ? ` The weapon adds +${gearBlade}.` : ""}${autoArm ? " The automail arm adds +3." : ""}${vesselBulk ? " The vessel body adds +1." : ""}`, ...(starTax > 1 ? { why: [`Genre-Defining Performance: ×${starTax} AP to touch the star.`] } : {}) });
+        if (shot) log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} shoots ${t.name} (${shot.shots} shot${shot.shots === 1 ? "" : "s"} left) for ${roundFn(s)(potency)} potency.${gearBlade ? ` The gun adds +${gearBlade}.` : ""}`, why: [`${shot.item}: a line shot at up to ${shot.range} tiles that passes the ward; cover on the line cuts it.`] });
+        else log(s, { kind: "act", actor: a.id, text: `${a.name} strikes ${t.name} (contact, no ΦF), investing ${effort}% of a turn for ${roundFn(s)(potency)} potency.${dense ? " Dense Muscle doubles it." : ""}${quad ? " Four Arms double it (×1.5 AP)." : ""}${gearBlade ? ` The weapon adds +${gearBlade}.` : ""}${autoArm ? " The automail arm adds +3." : ""}${vesselBulk ? " The vessel body adds +1." : ""}`, ...(starTax > 1 ? { why: [`Genre-Defining Performance: ×${starTax} AP to touch the star.`] } : {}) });
         strikeTarget(s, a, t, inst, potency, [`Universal strike: no concept, no edges beyond parries. ${effort} action points invested; damage scales with tempo committed.`, ...(foundryBonus ? [`The line arms the blow: +${foundryBonus} (Foundry).`] : []), ...(autoArm ? ["Automail arm +3."] : []), ...(vesselBulk ? ["Vessel body +1."] : []), ...(armG === 1 ? ["Wounded arms: −20% potency."] : []), ...(inst.restrainedNote ? [inst.restrainedNote] : [])]);
         if (coils.n && H.fruitOf?.(a)?.ripe && !t.defeated && !s.outcome) { log(s, { kind: "effect", actor: a.id, target: t.id, text: `The ripe coils let go all at once: ${t.name} is knocked back ${H.fruitPushBonus?.(s, a, t, coils.n, "push") ?? coils.n}.`, why: ["Sinkerfruit: a ripened release knocks the target back one tile per coil."] }); { const mk = s.log.length, from = [t.x, t.y]; H.knock(s, a, t, coils.n, inst, "push"); H.fruitKnocked?.(s, a, t, mk, from); } }
         hermitCharge(s, a, "strike");   // Train Hard
         if (blade?.rider && bossRules?.formRider && !s.outcome) bossRules.formRider(a, t, blade.rider, H.formCtx(s, a, t));   // learned forms: the form Strike's effect
+      },
+      // Gun system GU1 (claude-gun-system-spec, R-20261206-52, -75, -78): Shoot, a gun wearer's own action beside Strike. The gun's
+      // range alone (2 tiles up to it, cut by Soul as Strike reach is), sight, one shot from the magazine; Strike itself is unchanged.
+      gunShot(s, a, act) {
+        const g = a.gun; if (!g) return "No gun worn.";
+        if (!(g.shots > 0)) return "Out of shots.";
+        const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || s.wild.find((m) => m.form === "unit" && m.x === tx && m.y === ty);
+        if (!t || t.defeated) return "Shoot needs an opponent to aim at.";
+        const reach = H.gunRange(s, a), d = dist(s, a.x, a.y, tx, ty);
+        if (d < 2) return "Shoot needs 2 or more tiles: Strike what stands beside you.";
+        if (d > reach) return `The ${g.item} shoots ${reach} tiles.`;
+        if (!H.hasSight(s, a.x, a.y, tx, ty)) return "The shot needs a clear line of sight.";
+        return family.strike(s, a, { type: "strike", actor: a.id, target: [tx, ty], ...(act.aim ? { aim: act.aim } : {}), ...(act.steelWill ? { steelWill: true } : {}) }, g);
       },
       grapple(s, a, act) {
         if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; }   // W1.3: no brawling in court
@@ -280,6 +300,12 @@
           }
         }
         return rows;
+      } },
+      gunShot: { type: "gunShot", drawer: "act", options(s, a, extra = {}) {   // Gun system GU1: one row per opponent the shot reaches
+        if (!a.gun) return [];
+        return Object.values(s.actors).filter((u) => !u.defeated && u.side !== a.side).map((u) => ({ type: "gunShot", actor: a.id, target: [u.x, u.y] }))
+          .filter((act) => H.preview(s, act).ok).map((act) => judge(s, act, extra, `Shoot (${act.target.join(",")}) · ${s.rules.actionCosts.strike} AP · ${a.gun.shots}/${a.gun.cap}`, s.rules.actionCosts.strike,
+            `Shoot (${s.rules.actionCosts.strike} AP): ${a.gun.range} tiles, needs sight; cover on the line cuts it; passes the ward.`));
       } },
       throw: { type: "throw", drawer: "act", options(s, a, extra = {}) {
         const T = EmergentIdeas?.active(a).find((x) => x.id === "fulcrumThrow")?.effects;

@@ -62,7 +62,9 @@
   // Culinary Training (Mala, 2026-11-07; spec claude-ingredient-totems-spec 2b): food costs its holder 10 AP less, never under 5. One function prices
   // both the engine's use action and the battle menu, so the label and the charge agree; callers pass the eating unit.
   const trained = (unit) => (unit?.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === rules.culinaryTraining.trait);
-  const useCost = (id, fallback, unit = null) => (FOOD[id] ? Math.max(trained(unit) ? rules.culinaryTraining.floor : 0, rules.eatAp[FOOD[id].prep] - (trained(unit) ? rules.culinaryTraining.foodApLess : 0)) : rules.useAp[I?.consumables?.[id]?.rarity] ?? fallback);
+  const ironStomach = (unit) => (unit?.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === "ironStomach");
+  const prepOfUnit = (id, unit) => { const p = FOOD[id]?.prep; return ironStomach(unit) && p === "raw" ? "ready" : p; };   // LH4: raw food at the prepared-food AP price; Culinary Training still stacks
+  const useCost = (id, fallback, unit = null) => (FOOD[id] ? Math.max(trained(unit) ? rules.culinaryTraining.floor : 0, rules.eatAp[prepOfUnit(id, unit)] - (trained(unit) ? rules.culinaryTraining.foodApLess : 0)) : rules.useAp[I?.consumables?.[id]?.rarity] ?? fallback);
   function isCook(unit) {
     if (!unit) return false;
     if (rules.cooks.characters.includes(unit.character)) return true;

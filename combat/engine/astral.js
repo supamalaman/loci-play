@@ -396,7 +396,7 @@
         if (u.defeated || u.notArrived || u.husk || u.mirrorOf || u.returned) continue;
         if (u.side === projector.side) continue;
         if (astralRegionOf(s, u.x, u.y) !== "land" && !u.soulOf) continue;
-        sources.push({ id: u.id, name: u.name, side: u.side, character: u.character, sprite: u.sprite, primary: u.primary, secondary: u.secondary, traits: u.traits || [], soulKind: u.soulKind || null, presence: hasTrait(u, "astralPresence"), wild: false });
+        sources.push({ id: u.id, name: u.name, side: u.side, character: u.character, sprite: u.sprite, primary: u.primary, secondary: u.secondary, traits: u.traits || [], soulKind: u.soulKind || null, presence: hasTrait(u, "astralPresence") || !!u.boss, wild: false });   // loop#1a251f83fc9 (R-20261207-17): a source with boss set counts as present
       }
       for (const m of s.wild || []) {
         if (m.form !== "unit" || m.defeated) continue;

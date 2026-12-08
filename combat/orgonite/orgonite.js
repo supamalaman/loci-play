@@ -6,6 +6,7 @@
 //   liveTowers(objects) / inField(objects, x, y) / extraTicks(objects, x, y)
 //   dreamDamageMul(attacker, target, objects)   1.25 only inside a live tower field (R-20261110-41)
 //   plantError(s, a, at) / plantSites(s, a) / makeTower(s, a, x, y)
+//   Orgonite reactions S1 (claude-orgonite-reactions-spec, R-20261122-03/-04): drilled(a), armDrilled(s), groundTheDream(s, owner, h)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatOrgonite = factory();
@@ -27,12 +28,16 @@
     summonPhiAdd: 2,
     dreamDrainAdd: 10,
   };
+  const REACT = { trait: "orgoniteDrilled", puck: 1, debt: 20 };   // Ground the Dream (S1, below)
   const COPY = {
     plant: "Plant orgonite",
     refusal: "Orgonite grounds the dream here.",
     help: "Plant orgonite · 40 AP · 1 puck. Raises a 24 HP tower on an adjacent open tile. Its r=2 field (5×5, two tiles in any direction including diagonals) stops Dream Space from opening, stops dream monsters from surfacing, hits dream monsters ×1.25 inside the field, and costs any summon 1 extra turn at turn end (overrides a frozen Dream Space clock; two fields still cost 1 extra, not 2). One tower per side. Neutral: it grounds your own dream and summons too.",
     thin: "stay thins in the orgonite field",
     charm: "Orgonite charm",
+    groundWhy: `Orgonite Drilled: a reaction, ${REACT.puck} puck, ${REACT.debt} AP owed next turn.`,
+    groundField: `Inside its field the dream has no grip: its boosts pause, Channel MAX is refused, summons lose an extra turn. Break the tower (${RULES.hp} HP) or step out.`,
+    maxRefusal: "Orgonite grounds the dream here: MAX cannot drink it.",
     charmHelp: "Dream monsters hit you ×0.8. A wrong name does not feed the dream. Summons and pact calls cost +2 ΦF. A called dream keeps its own price. Your Dream Space drains +10 more per turn.",
   };
 
@@ -117,5 +122,65 @@
     };
   }
 
-  return { RULES, CHARM, COPY, liveTowers, inField, extraTicks, dreamDamageMul, charmDamageMul, charmChoice, plantError, plantSites, makeTower };
+  // ── Ground the Dream (claude-orgonite-reactions-spec S1; R-20261122-03, R-20261122-04) ─────────────────────────
+  // Drilled = the orgoniteDrilled trait, or a Posterity suit by crew (no trait slot). Each drilled unit starts with its own
+  // puck (actor.orgonite, never the side stock). When an opposing Dream Space opens in sight, the first drilled unit in
+  // initiative order that qualifies spends its reaction, the puck and REACT.debt AP of next-turn debt, and drops the
+  // tower beside the dreamer, inside the dreamSpace action, so the reveal pass after the action already meets the field.
+  const Suits = () => (typeof module === "object" && module.exports ? (() => { try { return require("../classes/posterity-suits.js"); } catch { return null; } })() : globalThis.ConceptCombatPosteritySuits) || null;
+  const traitIds = (a) => (a?.traits || []).map((t) => (typeof t === "string" ? t : t?.id));
+  function drilled(a) {   // crew = one of the six suit characters wearing its own pair; a player who only picks a suit's concept pair is not crew (spec 1: the player is never drilled in S1)
+    const S = Suits();
+    return !!a && (traitIds(a).includes(REACT.trait) || (!!S && Object.prototype.hasOwnProperty.call(S.PAIRS, a.character) && S.is(a)));
+  }
+  function armDrilled(s) {   // battle start: one puck on each drilled unit's own actor (a clone or a later arrival gets none)
+    for (const u of Object.values(s.actors || {})) if (drilled(u) && u.orgonite == null) u.orgonite = REACT.puck;
+  }
+  function groundSites(s, owner) {   // the open tiles beside the dreamer, in the plantSites scan order
+    const out = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      if (passableTile(s, owner.x + dx, owner.y + dy)) out.push([owner.x + dx, owner.y + dy]);
+    }
+    return out;
+  }
+  function groundSite(s, owner, field) {   // the site whose field covers the most of the owner's summons inside the dream; ties: first scanned
+    const summons = Object.values(s.actors || {}).filter((u) => !u.defeated && u.summon?.owner === owner.id && (!field?.contains || field.contains(u.x, u.y)));
+    let best = null, most = -1;
+    for (const at of groundSites(s, owner)) {
+      const n = summons.filter((u) => cheb(at[0], at[1], u.x, u.y) <= RULES.radius).length;
+      if (n > most) { best = at; most = n; }
+    }
+    return best;
+  }
+  function canGround(s, u, owner, h) {
+    if (!u || u.defeated || u.notArrived || u.escaped || (u.lf ?? 1) <= 0 || u.side === owner.side) return false;
+    if (u.status?.stun || (u.reaction ?? 0) < 1 || (u.orgonite ?? 0) < 1 || !drilled(u)) return false;
+    if (liveTowers(s.arena?.objects).some((o) => o.side === u.side)) return false;
+    return !!h.hasSight(s, u.x, u.y, owner.x, owner.y);
+  }
+  // h: { hasSight, log, contains(x, y) }. Returns the tower raised, or null.
+  function groundTheDream(s, owner, h) {
+    if (!owner || !s?.arena) return null;
+    const order = [...(s.order || []), ...Object.keys(s.actors || {})].filter((id, i, all) => all.indexOf(id) === i);
+    for (const id of order) {
+      const u = s.actors[id];
+      if (!canGround(s, u, owner, h)) continue;
+      const at = groundSite(s, owner, { contains: h.contains });
+      if (!at) return null;   // no open tile beside the dreamer: nobody can drop it, and nothing is spent
+      u.reaction -= 1;
+      u.orgonite -= 1;
+      u.tempoDebt = (u.tempoDebt || 0) + REACT.debt;
+      const tower = makeTower(s, u, at[0], at[1]);
+      s.arena.objects = s.arena.objects || [];
+      s.arena.objects.push(tower);
+      h.log(s, { kind: "orgoniteGround", actor: u.id, target: owner.id, tiles: [at],
+        text: `${u.name} recognises the dream at once and grounds it: an orgonite tower drops beside ${owner.name} at (${at[0]},${at[1]}).`,
+        why: [COPY.groundWhy, COPY.groundField] });
+      return tower;
+    }
+    return null;
+  }
+
+  return { RULES, CHARM, COPY, REACT, drilled, armDrilled, groundTheDream, liveTowers, inField, extraTicks, dreamDamageMul, charmDamageMul, charmChoice, plantError, plantSites, makeTower };
 });

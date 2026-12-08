@@ -222,7 +222,7 @@
     function tracePoint(s, a, u, range = Infinity) {
       if (!live(u) || u.escaped || H.Instinct?.hidden(a, u)) return null;
       if (a.side !== u.side && H.Stealth?.concealed(u) && !H.Stealth.markerEats(s, u) &&
-          !H.ClassRuntime?.Martial?.seesHidden?.(a) && !(H.hasTrait(a, "gyoEyes") && H.dist(s, a.x, a.y, u.x, u.y) <= 3)) return null;
+          !H.ClassRuntime?.Martial?.seesHidden?.(a) && !(H.hasTrait(a, "gyoEyes") && H.dist(s, a.x, a.y, u.x, u.y) <= 3) && !(H.hasTrait(a, "nightSighted") && H.isNight?.(s) && H.dist(s, a.x, a.y, u.x, u.y) <= 3)) return null;
       return H.footprint(u).find(([x, y]) => H.dist(s, a.x, a.y, x, y) <= range &&
         H.astralSameRegion(s, a.x, a.y, x, y) && H.dreamCanReach(s, a, { ability: "theMarkAnswers", delivery: "signal" }, x, y) &&
         H.hasSight(s, a.x, a.y, x, y)) || null;

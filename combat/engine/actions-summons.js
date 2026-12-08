@@ -13,7 +13,7 @@
     const { Auras, C, ClassRuntime, Communion, EmergentIdeas, EnemySummons, RITUAL, Sealing, Vows, actorAt, auraH, barrierAt, beadBeast, checkOutcome, conceptName,
       dist, dreamSame, dreamSpaceRules, footprint, hasTrait, inside, insightRules, liveSummon, log, classH, saveWildWorld, spendTempo, summonProfile,
       summonQuestions, summonReadiness, summonRules, summonSnapshot, target, tileAt, wildRules, wildSnapshot } = H;
-    const { Dream, PactLib, maxRoomFor, moduleArena, openResponseWindow, score, seededChance } = K;
+    const { Dream, OG, PactLib, maxRoomFor, moduleArena, openResponseWindow, score, seededChance } = K;
     const family = {
       attend(s, a, act) {   // Shaman SH3: call one nature spirit. A utility action, so it does not pulse. (moved here from actions.js at the 1.3.564 merge, Bitt IN)
         if (!ClassRuntime?.attend) return "Attendants are unavailable.";
@@ -281,6 +281,7 @@
         const holdTurns = Math.ceil((a.ultimateCharge ?? 0) / holdDrain);
         const holdWord = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][holdTurns] || String(holdTurns);
         log(s, { kind: "dreamSpace", actor: a.id, text: `The space holds for ${holdWord} of your turns. You gain ×${mods.potencyMul} potency, +${mods.pfRegenAdd} ΦF regen, and +${mods.apPerTurnAdd} AP each turn; the ultimate bar is its clock.${knowledge.placeFamiliarity ? ` Place familiarity lowers its required charge and drain (${opened.field.drain}% per turn).` : ""}` });
+        OG()?.groundTheDream?.(s, a, { hasSight: H.hasSight, log, contains: (x, y) => dreamSpaceRules.contains(s.dreamSpace, x, y) });   // Orgonite reactions S1: a drilled foe in sight grounds it before the reveal pass
       },
       bead(s, a, act) {   // C18: release a bead on an adjacent open tile
         const beads = a.beads || [], bead = beads[act.index ?? 0]; if (!bead) return "You have no bead to release.";
@@ -398,6 +399,7 @@
         if (!summonRules?.revealMaxForm) return "MAX channel is unavailable.";
         const t = s.actors[act.target];
         if (s.dreamSpace?.owner !== a.id) return "Open your Dream Space first; MAX drinks the dream itself.";
+        if (OG()?.inField(s.arena.objects, a.x, a.y)) return OG().COPY.maxRefusal;   // Orgonite reactions S1: a grounded dreamer cannot pour the dream
         const def = t && summonRules.data.summons[t.summon?.key];
         if (!t || t.defeated || !t.summon || t.summon.owner !== a.id || t.side !== a.side) return "Choose your own living summon.";
         if (!t.summon.trueForm || !def?.maxForm) return `${t.name} has no MAX form to rise into: it takes a summon the dream has revealed.`;

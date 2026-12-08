@@ -166,6 +166,10 @@
       const spiritual = T.category === "spiritual";
       deck.push({ id: `${subject.key}:trait:${t}`, kind: "trait", trait: t, text: `${T.name}: ${T.text}`, open: !!T.open && !spiritual, difficulty: T.open && !spiritual ? 0 : T.difficulty, spiritual, unlocks: T.unlocks || [] });
     });
+    (p.crew || []).forEach((t) => {   // crew training (Orgonite reactions S1): the trait's card, worded as the crew's, with no trait slot spent
+      const T = ID.traits[t];
+      if (T) deck.push({ id: `${subject.key}:crew:${t}`, kind: "trait", trait: t, crew: true, text: `${T.name}: ${T.crewText || T.text}`, open: !!T.open, difficulty: T.open ? 0 : T.difficulty, spiritual: false, unlocks: T.unlocks || [] });
+    });
     p.obs.forEach((o, i) => deck.push({ ...o, sourceId: o.id, id: `${subject.key}:${o.kind}:${o.id || i}`, open: false, unlocks: o.unlocks || ID.kinds[o.kind]?.unlocks || [] }));
     const mods = p.traits.map((t) => ID.traits[t].deck || {});
     if (mods.some((m) => m.extra)) ID.complexExtras.forEach((o, i) => deck.push({ ...o, sourceId: o.id, id: `${subject.key}:extra:${i}`, open: false, unlocks: o.unlocks || ID.kinds[o.kind]?.unlocks || [] }));
@@ -199,7 +203,7 @@
   // demonstrated: trait ids the subject has shown in how it acts this battle (engine.js C10); each is `demonstratedBonus` easier to find.
   // shared: difficulty taken off by a Scout's report on this subject. It stacks with the observer's own familiarity but
   // the two together stay inside the familiarity caps.
-  function observe({ deck, know, cognitive, subjectKey, invest, inDreamSpace = false, seed = 0, demonstrated = [], demonstratedBonus = 1, visualPointBonus = 0, shared = 0, focusPointBonus = 0, dreamerPointBonus = 0, seesSpirits: seer = false }) {
+  function observe({ deck, know, cognitive, subjectKey, invest, inDreamSpace = false, seed = 0, demonstrated = [], demonstratedBonus = 1, visualPointBonus = 0, shared = 0, focusPointBonus = 0, dreamerPointBonus = 0, seesSpirits: seer = false, extraCard = false }) {
     const O = R.observe;
     if (invest < O.minAP || invest > O.maxAP) return { know, cognitive, revealed: [], unlocked: [], lines: [`Observe takes ${O.minAP}–${O.maxAP} AP.`], error: true };
     const dreamBonus = inDreamSpace && deck.subject.kind === "dream" ? R.dreamSpacePointBonus + dreamerPointBonus : 0;   // TP-02: the dreamer's own attunement (modsFor dreamObservePointBonus) lands on top of the +1 every occupant gets
@@ -220,6 +224,8 @@
     const extra = visual > 0 && hidden.find(({ o, d }) => !revealed.includes(o) && d > points && d <= points + visual
       && (o.kind === "tell" || (o.kind === "trait" && ID.traits[o.trait]?.category === "biology")));
     if (extra) { points = Math.max(0, points - extra.d); revealed.push(extra.o); }
+    const keen = extraCard && hidden.find(({ o }) => !revealed.includes(o));   // LH5 Keen Senses: one extra observer-side card
+    if (keen) revealed.push(keen.o);
     // everything noticed (newly or again) strengthens the cognitive inventory
     for (const o of revealed) cog = recordNotice(cog, subjectKey, o);
     const leftover = Math.min(O.carryCap, points);
@@ -228,6 +234,7 @@
     const unlocked = actionsUnlockedBy(deck, k2.revealed).filter((a) => !before.has(a));
     const lines = revealed.length ? revealed.map((o) => `You notice: ${o.text}`) : ["Nothing new yet. Keep looking: the effort carries over."];
     if (extra) lines.push("20/20 Vision: a fine visual detail brings one more observation into focus.");
+    if (keen) lines.push("Keen Senses: one extra card opens.");
     for (const a of unlocked) lines.push(`New action: ${ID.actions[a].name}`);
     if (hidden.length > revealed.length && revealed.length) lines.push("There's more to see.");
     if (deepLeft && hidden.length === revealed.length) lines.push("There is more here than looking will show.");

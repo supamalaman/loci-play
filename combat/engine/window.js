@@ -417,6 +417,7 @@
         if (!freeRead) d.reaction -= 1; else d.freeReactionVs = null;
         d.x = opt.to[0]; d.y = opt.to[1];
         if (opt.safe) ClassRuntime?.dancer?.encore(s, d, s.actors[p.attacker], H);   // Burlesque Dancer SA4c: Encore Call, a dodge out of the attack's reach
+        if (opt.safe) ClassRuntime?.mma?.counterHoldAnswer(s, d, s.actors[p.attacker], p.inst, H);   // MMA Alternate SA4c2: Counter Hold answers a dodged contact attack
         log(s, { kind: "respond", actor: id, response: "reposition", safe: !!opt.safe, apCost: dodgeAp, text: `${d.name} dodges to (${d.x},${d.y})${p.inst.convene ? (opt.safe ? ", beyond the court’s reach" : ", still in the court’s reach") : (opt.safe ? ", out of the announced area" : ", still inside the area")}; ${dodgeAp ? `${dodgeAp} AP ${spendsNow ? "spent now" : hasAgility(d, s) ? "debt-free (godly agility)" : "charged as next-turn tempo debt"}` : "no action points"}${freeRead ? "; free reaction" : "; reaction spent"}.` });
       } else if (act.response === "dodgeThrow") {
         const opt = responseOptions(s, d, p.inst).find((o) => o.kind === "dodgeThrow" && o.to[0] === (act.to || [])[0] && o.to[1] === act.to[1]);
@@ -428,6 +429,7 @@
         d.x = opt.to[0]; d.y = opt.to[1];
         if (d.status?.concealed) delete d.status.concealed;
         if (opt.safe) ClassRuntime?.dancer?.encore(s, d, s.actors[p.attacker], H);   // Burlesque Dancer SA4c: Encore Call
+        if (opt.safe) ClassRuntime?.mma?.counterHoldAnswer(s, d, s.actors[p.attacker], p.inst, H);   // MMA Alternate SA4c2
         const atk = s.actors[p.attacker], bleedTurns = 2 + ((s.log.length * 7 + s.round * 13) % 4);   // deterministic 2-5 (this H has no seededChance)
         log(s, { kind: "respond", actor: id, response: "dodgeThrow", safe: !!opt.safe, apCost: throwAp, text: `${d.name} throws mid-dodge to (${d.x},${d.y}) (${throwAp ? `${throwAp} AP${spendsNow ? " spent now" : " charged as next-turn tempo debt"}` : "no action points"}; reaction spent).` });
         if (atk && !atk.defeated) {

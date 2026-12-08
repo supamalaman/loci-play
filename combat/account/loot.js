@@ -497,7 +497,8 @@
     const fameOff = FAME ? FAME.effects(FAME.levelFor(a)).hallDiscount : 0;
     const bargain = 0.10 * Math.max(0, Math.floor(a.perks?.bargainHall || 0));
     const tomato = (a.marks || []).includes("tomatoed") ? 0.10 : 0;
-    return (1 - fameOff) * (1 - bargain) * (1 + tomato);
+    const haggler = (a.self?.traits || []).some((t) => (t?.id || t) === "haggler") ? 0.05 : 0;   // Interaction perks S1c TV2: Hall prices -5%
+    return (1 - fameOff) * (1 - bargain) * (1 + tomato) * (1 - haggler);
   }
   function hallPrice(account, listPrice) {
     const list = Math.max(0, Number(listPrice) || 0);

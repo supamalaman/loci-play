@@ -87,6 +87,7 @@
         for (const [x, y] of route.slice(1)) {
           const prev = [a.x, a.y]; a.x = x; a.y = y; traversed.push([x, y]);
           if (H.hasTrait(a, "slimeBody") && !(ClassRuntime && ClassRuntime.flies(a))) H.seedSlime(s, a, prev[0], prev[1]);
+          if (H.slimeAt?.(s, x, y, a.id) && H.coatSlimed?.(s, a)) log(s, { kind: "status", actor: a.id, text: `${a.name} is slimed by the trail: movement halved; Strikes, items and most techniques cost half again as much.` });   // Snail Knight K3: stepping in slime coats a non-owner
           const drop = heightAt(s, prev[0], prev[1]) - heightAt(s, x, y);
           if (drop > 0) applyFall(s, a, a, heightAt(s, prev[0], prev[1]), heightAt(s, x, y), true, "walking");
           applyEntryEffects(s, a, a, x, y);

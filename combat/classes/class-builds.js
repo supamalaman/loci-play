@@ -587,6 +587,10 @@
       honorable: { trigger: "a Strike against any foe but the strongest standing one, while that foe stands unstruck (staged: passives/apatheia follow GH2 stances)", effect: { strikeApAdd: 5 }, bound: "+5 AP a Strike; never strikes a stunned, soothed or unaware target", counter: "Stand as the strongest foe and let him come to you, or strike first so the challenge is spent." },
       dutiful: { trigger: "abandoning a course he accepted as an order (staged: passives/apatheia follow GH2 stances)", effect: { apLoss: 5 }, bound: "5 AP per abandoned order; a completed order earns the ordinary reward and no more", counter: "Give him no orders worth keeping, or make the kept order the wrong one." },
     }, "greek-warden"), { staged: ["hegemonikon"] }),   // Hegemonikon remains staged until a later slice wires the merge
+    mma_fighter_alternate: B(["takeRoot","counterHold","settleIn","weatherIt","hometownDecision"], {primaryBasic:"takeRoot", primaryRefined:"counterHold", secondaryBasic:"settleIn", secondaryRefined:"weatherIt"}, {
+      granite_chin: { trigger:"the first damage it takes each round", effect:{flat:-2, minPotency:0}, bound:"first damage of the round only; previews never stamp", counter:"Hit it twice: the chin catches only the first." },
+      home_cage: { trigger:"it ends its turn adjacent to a wall or the arena edge", effect:{ward:3, cap:3}, bound:"tops its own ward to 3; never adds, and a bigger ward is left alone", counter:"Drag it off the wall; burn the ward first." },
+    }, "mma-fighter-alternate"),
   };
   return { builds };
 });

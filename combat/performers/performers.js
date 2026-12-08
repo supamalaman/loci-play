@@ -79,14 +79,14 @@ const lastRoundTechnique=(s,H,u)=>{const acts=(s.log||[]).filter(e=>e.kind==='ac
  function target(s,a,m,x,y,H){
   const id=m.id||m.ability;if(!IDS.has(id))return null;
   const fail=error=>({ok:false,error});if(muted(a))return fail('The performer cannot sing while stunned or silenced.');
-  if(id==='riff'){const t=units(s).find(u=>!u.defeated&&u.x===x&&u.y===y);if(!t||t.side!==a.side||t.id===a.id)return fail('Riff needs one ally (never the singer).');if(H.dist(s,a.x,a.y,x,y)>4)return fail('Riff reaches 4.');if(!H.canHear(s,a,t))return fail(`${t.name} can't hear the riff.`);return {ok:true,tiles:[[x,y]],targets:[t.id]};}
+  if(id==='riff'){const t=units(s).find(u=>!u.defeated&&u.x===x&&u.y===y);if(!t||t.side!==a.side||t.id===a.id)return fail('Riff needs one ally (never the singer).');const reach=m.range!=null?m.range:4;if(H.dist(s,a.x,a.y,x,y)>reach)return fail(`Riff reaches ${reach}.`);if(!H.canHear(s,a,t))return fail(`${t.name} can't hear the riff.`);return {ok:true,tiles:[[x,y]],targets:[t.id]};}
   if(id==='jazzSolo'){if(x!==a.x||y!==a.y)return fail('Solo from your own tile.');if((a.inspiration||0)<2)return fail('Jazz Solo needs 2 Inspiration.');const p=a.status?.soloPhrase;if(!p||!H.ability(p.id))return fail('Jazz Solo needs a recastable last technique.');if(a.status?.soloTurn===a.ownerTurns)return fail('One Solo per turn.');return {ok:true,tiles:[[x,y]],targets:[]};}
   if(id==='blueNote'){if(x!==a.x||y!==a.y)return fail('Blue Note sounds from your own tile.');const hs=hearers(s,H,a,10,'foe');if(!hs.length)return fail('Blue Note needs a hearing enemy within 10.');return {ok:true,tiles:disc(s,H,a,10),targets:hs.map(u=>u.id)};}
   if(id==='cuttingContest'){if(x!==a.x||y!==a.y)return fail('The contest starts on your own tile.');const cs=challengers(s,H,a);if(!cs.length)return fail('Cutting Contest needs an enemy in 4 that performed this round.');return {ok:true,tiles:disc(s,H,a,4),targets:cs.map(u=>u.id)};}
   if(['lullaby','enchantingAir','dissTrack'].includes(id)){
    const t=units(s).find(u=>u.x===x&&u.y===y);
    if(!t||t.side===a.side)return fail('Choose an opponent.');
-   if(H.dist(s,a.x,a.y,x,y)>(id==='dissTrack'?5:4)||!H.canHear(s,a,t))return fail('The song cannot reach that target.');
+   if(H.dist(s,a.x,a.y,x,y)>(m.range!=null?m.range:(id==='dissTrack'?5:4))||!H.canHear(s,a,t))return fail('The song cannot reach that target.');
    if(s.performers?.damageRound?.[t.id]?.[a.side]===s.round)return fail('Your side has already harmed that listener this round.');
    if(id==='dissTrack'&&new Set((s.log||[]).filter(e=>e.kind==='act'&&e.actor===t.id&&e.ability&&s.knowledge?.[a.id]?.[t.id]?.abilities?.[e.ability]).map(e=>e.ability)).size<3)return fail('Diss Track needs three different witnessed techniques.');
    return {ok:true,tiles:[[x,y]],targets:[t.id]};
@@ -182,10 +182,15 @@ const lastRoundTechnique=(s,H,u)=>{const acts=(s.log||[]).filter(e=>e.kind==='ac
    }
   }
  }
+ function resonantRange(a,m,d){
+  const has=(a.traits||[]).some(t=>(typeof t==='string'?t:t?.id)==='resonantVoice');
+  if(has&&m.range>0&&(d.concepts||[]).some(c=>c==='harmony'||c==='lyricism')){m.range+=1;m.notes.push('Resonant Voice: +1 range.');}
+ }
  function jamAim(s,H,u,id){
-  if(id==='riff'){const ts=hearers(s,H,u,4,'ally');const t=ts.find(t=>!t.status?.inTune)||ts[0];return t?[t.x,t.y]:null;}
+  const reach=H.manifest?.(s,u,id)?.range;
+  if(id==='riff'){const ts=hearers(s,H,u,reach>0?reach:4,'ally');const t=ts.find(t=>!t.status?.inTune)||ts[0];return t?[t.x,t.y]:null;}
   if(id==='consonance')return units(s).some(t=>t.id!==u.id&&t.side===u.side&&!t.defeated&&H.dist(s,u.x,u.y,t.x,t.y)<=2)?[u.x,u.y]:null;
-  if(id==='lullaby'||id==='enchantingAir'){const dr=s.performers?.damageRound||{};const t=units(s).filter(t=>t.side!==u.side&&!t.defeated&&H.dist(s,u.x,u.y,t.x,t.y)<=4&&H.canHear(s,u,t)&&dr[t.id]?.[u.side]!==s.round).sort((p,q)=>H.dist(s,u.x,u.y,p.x,p.y)-H.dist(s,u.x,u.y,q.x,q.y)||p.id.localeCompare(q.id))[0];return t?[t.x,t.y]:null;}
+  if(id==='lullaby'||id==='enchantingAir'){const r=reach>0?reach:4,dr=s.performers?.damageRound||{};const t=units(s).filter(t=>t.side!==u.side&&!t.defeated&&H.dist(s,u.x,u.y,t.x,t.y)<=r&&H.canHear(s,u,t)&&dr[t.id]?.[u.side]!==s.round).sort((p,q)=>H.dist(s,u.x,u.y,p.x,p.y)-H.dist(s,u.x,u.y,q.x,q.y)||p.id.localeCompare(q.id))[0];return t?[t.x,t.y]:null;}
   if(id==='freestyle'||id==='writtenVerse')return !u.status?.verse&&H.borrowPool(s,u,id!=='freestyle').length?[u.x,u.y]:null;
   return null;
  }
@@ -226,5 +231,5 @@ const lastRoundTechnique=(s,H,u)=>{const acts=(s.log||[]).filter(e=>e.kind==='ac
   if(id==='cuttingContest')return challengers(s,H,a).length*4;
   const t=cand.target&&units(s).find(u=>u.x===cand.target[0]&&u.y===cand.target[1]);return t&&!t.status?.soothed?sootheChance(a,t,id)*8:0;
  }
- return {PERSUASIVE,IDS,pool,draw,tune,soothe,sootheChance,muted,hostile,beforeAbility,target,resolve,turnStart,endTurn,afterHit,techniqueCommitted,turnBudget,afterTechnique,choose,aiValue,units};
+ return {PERSUASIVE,IDS,pool,draw,tune,soothe,sootheChance,muted,hostile,beforeAbility,target,resolve,turnStart,endTurn,afterHit,techniqueCommitted,turnBudget,afterTechnique,choose,aiValue,units,resonantRange};
 });

@@ -42,6 +42,8 @@
     noMasters:{name:"No Masters",category:"values",difficulty:2,text:"She serves no master and treats with none: she never comes to terms, and no terms are offered her."},
     liturgist:{name:"Liturgist",category:"psychology",difficulty:2,text:"The law first, then the body: she posts a Statute while none of hers stands, and marks as her Vessel whoever stands in it. A believer she marks is a body she may wake in."},
     citesPrecedent:{name:"Cites Precedent",category:"values",text:"Remembers witnessed techniques. When answering a visible attacker who repeats a technique you already saw them use, the reactive technique costs 0 AP. Its ΦF and reaction are still paid. Change techniques or deny sight to defeat the precedent.",open:true},
+    haggler:{name:"Haggler",category:"psychology",difficulty:2,text:"You talk a stall around: your sales haggle up 10% more often, and Hiring Hall prices fall 5% for you."},
+    loyalCustomer:{name:"Loyal Customer",category:"values",difficulty:2,text:"Vendors remember a regular: each sale earns 1 more standing with that vendor."},
     discernment:{name:"Discernment",category:"psychology",difficulty:2,text:"Each new hidden fact personally learned through Observe or Investigate gives +5% direct damage against that enemy, up to +25% for this battle. Repeated or shared knowledge adds nothing."},
     catNap:{name:"Cat Nap",text:"When she stalls, she spends 5 bankable AP per LF restored (up to 8 LF); remaining AP is banked. Full health keeps the normal bank.",open:true,unlocks:[]},
     honest:        { name: "Honest",        text: "Hides nothing about themselves.", open: true, deck: { revealAll: true }, unlocks: ["ask"] },
@@ -239,10 +241,10 @@
       speech: { actions: ["talk", "befriend", "taunt", "frighten"], apMul: 0.5, effectMul: 0.85, attackTalkers: ["rapper"] } },
     // biology
     survivalInstincts: { name: "Survival Instincts", category: "biology", text: survivalText(SURVIVAL), difficulty: 1 },
-    keenSenses:    { name: "Keen Senses", text: "Notices what others miss.", open: true, planned: "Observe costs 20% fewer AP; one extra card open on any deck it builds." },
+    keenSenses:    { name: "Keen Senses", text: "Observe costs 20% less (not below 10 AP); one extra card open on decks you build.", open: true },   // LH5 (interaction perks S1b2)
     twentyTwentyVision: { name: "20/20 Vision", category: "biology", text: "Reads fine visual details: each Observe has one extra point toward a visible tell or biological trait. Clear sight is still required; unused visual effort does not carry over.", open: true },
     thinVeil: { name: "Thin Veil", category: "biology", text: "The door is thin: a hidden unit within 2 tiles is seen, and one at 3 tiles is not.", open: true },
-    nightSighted:  { name: "Night-Sighted", text: "Sees in poor light.", difficulty: 2, planned: "Dream Space haze does not block its sight (smoke and fog already do not; DE1)." },
+    nightSighted:  { name: "Night-Sighted", text: "Sees in the dark: at night, hidden foes within 3 tiles are revealed to you; your own night concealment lasts +1.", difficulty: 2 },   // LH2 (interaction perks S1b2); DE1 smoke/fog sight stays in stealth.js
     hardy:         { name: "Hardy", text: "Shrugs off rough ground and weather: field damage -10, heat stress halved (3 to 1 LF, rounded down).", open: true },   // LH1 (interaction perks S1b): the heat half is engine/turns.js heat stress, climate.js endOfTurn
     // Interaction perks S1b (claude-interaction-perks-RTB PERKS.md 2b, Lab valuations): two Lab feats on the weather. Biology, so nobody imitates them; not in biologySpawn (Lab only).
     skyReader:     { name: "Sky-Reader", category: "biology", text: "Reads the sky at a glance: at the start of each of its turns it sees the next two rounds' weather (the log shows it when the forecast changes), for no action points.", open: true },
@@ -260,10 +262,10 @@
     still_standing: { name: "Still Standing", text: "The first time each battle it would fall below 1 LF, it stays at 1 instead.", open: true },
     battle_scars:  { name: "Battle Scars", text: "Each condition it carries adds 1 potency to its hits (at most 3).", open: true },
     coldBorn:      { name: "Cold-Born", text: "Built for the long cold: heat wears her down.", difficulty: 2 },   // the Arctic Guardian (AG1, claude-arctic-guardian-spec 2b; G10): live, climate.js endOfTurn doubles heat stress (6 LF, not 3) and the frost bite halves its debt (class-runtime Arctic.lineEnd)
-    plantKin:      { name: "Plant-Kin", text: "Green in the blood.", difficulty: 2, planned: "+2 LF at turn end on soil, mulch or growth; fire x1.25; Simples x1.25." },
-    ironStomach:   { name: "Iron Stomach", text: "Hard to dose.", difficulty: 2, planned: "Herbal overdoses and poison x0.5; tolerance sets in one dose later." },
+    plantKin:      { name: "Plant-Kin", text: "Draws 2 LF at turn end on soil, mulch or growth; fire damage ×1.25.", difficulty: 2 },   // LH3 (interaction perks S1b2); Simples ×1.25 left to the AP
+    ironStomach:   { name: "Iron Stomach", text: "Poison ticks ×0.5; raw food costs the prepared-food AP price.", difficulty: 2 },   // LH4 (interaction perks S1b2)
     frail:         { name: "Frail", text: "A body that gives out early: 10 less maximum LF.", difficulty: 2, combat: { extra: { maxLFAdd: -10 } }, planned: "Single hits of 15 or more also stagger." },
-    resonantVoice: { name: "Resonant Voice", text: "A voice that carries.", open: true, planned: "Harmony and Lyricism techniques +1 range; its tells are always announced." },
+    resonantVoice: { name: "Resonant Voice", text: "Harmony and Lyricism techniques +1 range.", open: true },   // LH6 (interaction perks S1b2); Decision 8 dropped "tells always announced"
     dreamTouched:  { name: "Dream-Touched", text: "Shaped by dreams the way others are by weather.", difficulty: 3, planned: "Dream Space effects x1.25 on it, good and bad; dream monsters target it last." },
     // values
     // Main Character Energy (Mala, 2026-10-15): the Warden's. He never flees, which makes him a steady combat benchmark:
@@ -296,6 +298,9 @@
     // swimmer (R-20261124-05); the holder gate Mala approved (burlesque_dancer or this trait) lives in
     // engine/actions-rites.js isHolder and web/combat/ui.js flameNote. No class grants it yet.
     fireDance: { name: "Fire Dancer", category: "psychology", text: "Fire Dancer: trained in the Fire Dance; may open and sustain the Flame Dance paired hold with a living ally in ritual range.", difficulty: 1 },
+    // Orgonite reactions S1 (claude-orgonite-reactions-spec; R-20261122-04, "we'll make orgonite drilled a trait too for use later"): a training
+    // trait beside Field Botany. No character carries it yet; the six Posterity suits are drilled by crew (profiles' crew list, no trait slot).
+    orgoniteDrilled: { name: "Orgonite Drilled", category: "psychology", text: "Trained on orgonite hardware: sees a dream open and grounds it on the spot (a reaction, 1 puck, 20 AP owed next turn).", crewText: "Posterity crew training: sees a dream open and grounds it on the spot (a reaction, 1 puck, 20 AP owed next turn).", difficulty: 1 },
     arcaneMastery: { name: "Arcane Mastery", category: "psychology", text: "Every spell carries a rider: offensive techniques curse each enemy they reach (exposed, entangled, or bleeding); support techniques bless each ally they reach (warded, membraned, or recharged).", difficulty: 3 },
     humanExperience: { name: "The Human Experience", text: "14 willpower instead of 10, and parlays land 20% better. Has lived enough to argue anything.", difficulty: 3 },
     courageous:     { name: "Courageous", text: "Fear does not decide for them: Frighten lands on them far less often, and they hold when an ally falls.", difficulty: 3, fearResist: 0.15 },
@@ -422,11 +427,11 @@
       /* the respec fruit, 2026-11-01 */ "fruitbound",
       /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "entrainer", /* the Treasure Hunter, TH1 */ "goldFever", /* Florence F2, 2026-11-15 */ "clinician",
       /* Chitinous Archbishop F3, 2026-11-16 */ "liturgist", /* Shardback F5b, R-20261122-10 */ "groundKeeper", /* the Raven Messenger, K3 (re-cut of R2) */ "messenger", /* the Magistrate's bench, court M2a (1.3.572) */ "bench",
-      /* Eldritch Intruder F6 */ "hunterOfWardens", /* the Anime Duelist, AD1a */ "cardBattler", /* Fire Dance D1: a learned practice, imitable like swimmer (R-20261124-05); Breakwater IN 2026-11-26 */ "fireDance"],
+      /* Eldritch Intruder F6 */ "hunterOfWardens", /* the Anime Duelist, AD1a */ "cardBattler", /* Fire Dance D1: a learned practice, imitable like swimmer (R-20261124-05); Breakwater IN 2026-11-26 */ "fireDance", /* Interaction perks S1c TV2 */ "haggler", /* Orgonite reactions S1 */ "orgoniteDrilled"],
     values: ["citesPrecedent", "hardPlace", "believer", "devoutBeliever", "fullBeliever", "convertedDevout", "convertedBeliever", "nonBeliever", "loyal",
       "robotSympathizer", "robotHater", "courageous", "brave", "neverGiveUp", "merciful", "zealous", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting", "awardWinningDirector", "humanExperience", "homestead", "markedGround", "byTheBook", "reckless", "protective",
       /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "gentleHand", /* the Treasure Hunter, TH1 */ "findersKeepers", /* the Fox Strategist, FS1 */ "sparesThePieces", /* Florence F2, 2026-11-15 */ "doNoHarm",
-      /* Eldritch Intruder F6 */ "noMasters"],
+      /* Eldritch Intruder F6 */ "noMasters", /* Interaction perks S1c TV6 */ "loyalCustomer"],
     state: ["complex", "unexplainedEvent"],
     spiritual: ["astralPresence"],   // soul traits (Mala, 2026-10-24): invisible unless the observer is a seer (seesSpirits, planned); rolled like anything else but far rarer for the average person
   };
@@ -466,8 +471,10 @@
     findersKeepers: { counters: ["charitable", "honest"], synergies: ["greedy", "gambler", "collector"] },   // the Treasure Hunter (TH1)
     sparesThePieces: { counters: ["reckless", "vengeful"], synergies: ["protective", "merciful", "steward"] },   // the Fox Strategist (FS1)
     goldFever: { counters: ["focused"], synergies: ["greedy", "gambler", "collector"] },   // the Treasure Hunter (TH1)
+    orgoniteDrilled: { counters: ["dreamer"], synergies: ["dutiful", "tinkerer"] },   // Orgonite reactions S1: drilled to ground the dream a dreamer would open
     cardBattler: { counters: ["scattered"], synergies: ["gambler", "believer"] },   // the Anime Duelist (AD1a): a deep, rehearsed deck
     honorable: { counters: ["greedy", "fool"], synergies: ["proud", "loyal", "honest", "courageous"] },
+    loyalCustomer: { counters: ["greedy"], synergies: ["loyal", "thrifty"] },   // Interaction perks S1c TV6: a regular pays fair and keeps coming back
     dutiful: { counters: ["impatient", "curious"], synergies: ["loyal", "stubborn", "traditionalist"] },
     byTheBook: { counters: ["fool", "impatient"], synergies: ["dutiful", "honest"] },
     homestead: { counters: ["restless", "impatient"], synergies: ["loyal", "stubborn", "traditionalist", "dutiful"] },
@@ -831,7 +838,8 @@
     telekinetic_hero: { traits: ["telekinetic", "guarded"], obs: [{ kind: "tell", text: "Pinches the bridge of his nose before lifting; whatever he stares at moves next.", difficulty: 1 }] },
     deepsea_warrior: { traits: ["hardy", "stubborn"], obs: [{ kind: "tell", text: "Her fins flare and settle before she strikes; the pressure releases along the trident's line.", difficulty: 1 }] },
     black_armor: { traits: ["heavyArmor", "stubborn"], obs: [{ kind: "tell", text: "Plants his back foot before every step; what he walks toward, he does not stop for.", difficulty: 1 }] },
-    oni_yokozuna: { traits: ["proud", "courageous"], obs: [{ kind: "tell", text: "Stamps twice and lowers into the crouch before the charge; the clash comes on the second stamp.", difficulty: 1 }] },
+    oni_yokozuna: { traits: ["proud", "courageous"], obs: [{ kind: "tell", text: "Stamps twice and lowers into the crouch before the charge; the clash comes on the second stamp.", difficulty: 1 },
+      { kind: "realization", text: "A boss walks the astral plane in his true form, kit and all: that is Astral Presence, and he needs no trait for it — being a boss is the whole of it.", difficulty: 2 }] },   // loop#1a251f83fc9: boss true forms (R-20261207-17)
     black_swan_warrior: { traits: ["proud", "gambler"], obs: [{ kind: "tell", text: "Folds her wings tight before something no one saw coming; when they open, she has already moved.", difficulty: 1 }] },
     forest_spirit: { traits: ["plantKin", "contemplative"], obs: [{ kind: "tell", text: "The leaves around it go still before it acts; growth starts where the stillness was.", difficulty: 1 }] },
     neon_dj: { traits: ["restless", "playfulness"], obs: [{ kind: "tell", text: "Nods to a beat no one else hears; the drop lands on the fourth nod.", difficulty: 1 }] },
@@ -1045,27 +1053,27 @@
       { kind: "tell", text: "The gill slits stay open in the splash. A drowning mark does not stay.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "The trident is the reach. Step inside it, on dry ground.", difficulty: 1 },
       { kind: "realization", text: "They hitch, then take a piece. Dry ground drops the hitch.", difficulty: 2 } ] },
-    orgonite_trooper: { traits: ["heavyArmor", "dutiful", "steward"], obs: [
+    orgonite_trooper: { traits: ["heavyArmor", "dutiful", "steward"], crew: ["orgoniteDrilled"], obs: [
       { kind: "tell", text: "Taps the chest plate once before the first shot: the suit is already the tool.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Break the woven site on their body. Without it the lance refuses.", difficulty: 1 },
       { kind: "realization", text: "The first setup is free. After that, destroy the workstation and stay off adjacent tiles so the call has no door.", difficulty: 2 } ] },
-    leviathan_suit: { traits: ["hardy", "restless", "dreamer"], obs: [
+    leviathan_suit: { traits: ["hardy", "restless", "dreamer"], crew: ["orgoniteDrilled"], obs: [
       { kind: "tell", text: "The suit hums like a plant under glass before they steal a breath of the present.", difficulty: 1 },
       { kind: "weakness", channel: "citrinitas", text: "Kill the plant. Pulse has nothing to restore; the merge only mends and knocks.", difficulty: 1 },
       { kind: "realization", text: "Seal every tile beside them before the bar fills. The circuit still heals; nobody steps through.", difficulty: 2 } ] },
-    scale_firmware: { traits: ["heavyArmor", "imaginative", "ambitious"], obs: [
+    scale_firmware: { traits: ["heavyArmor", "imaginative", "ambitious"], crew: ["orgoniteDrilled"], obs: [
       { kind: "tell", text: "Looks past you at a shape that is not there yet, then aims the suit at it.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "No traveler. Break the workstation and the forge has nowhere to run.", difficulty: 1 },
       { kind: "realization", text: "The picture is the weapon. Cover and a dead tool stop it; there is no Child behind the hit.", difficulty: 2 } ] },
-    white_jacket_gunner: { traits: ["hardy", "tinkerer", "ambitious"], obs: [
+    white_jacket_gunner: { traits: ["hardy", "tinkerer", "ambitious"], crew: ["orgoniteDrilled"], obs: [
       { kind: "tell", text: "Runs a test print in the air before the real shot. The buffer is the invitation.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Layer Mask only cuts albedo. A nigredo hit walks through the print.", difficulty: 1 },
       { kind: "realization", text: "Spend or wait out the raster, then take a non-albedo line. Seal the tiles if the bar is full.", difficulty: 2 } ] },
-    bronze_admin: { traits: ["hardy", "dutiful", "steward"], obs: [
+    bronze_admin: { traits: ["hardy", "dutiful", "steward"], crew: ["orgoniteDrilled"], obs: [
       { kind: "tell", text: "Files the order on you before anyone else has moved. The brief is already dated.", difficulty: 1 },
       { kind: "weakness", channel: "citrinitas", text: "Alone, the order has no carrier until a Child steps through.", difficulty: 1 },
       { kind: "realization", text: "Cut the carrier. Isolate the admin. A sealed ring still means the call lands on nobody.", difficulty: 2 } ] },
-    horned_suit: { traits: ["heavyArmor", "imaginative", "dreamer"], obs: [
+    horned_suit: { traits: ["heavyArmor", "imaginative", "dreamer"], crew: ["orgoniteDrilled"], obs: [
       { kind: "tell", text: "Looks at an ally as if they were already holding the brief.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "No traveler. Nobody to carry means the mandate is only a picture.", difficulty: 1 },
       { kind: "realization", text: "Isolate them and strip the ward. The picture does not walk through walls.", difficulty: 2 } ] },

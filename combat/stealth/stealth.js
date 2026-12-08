@@ -61,7 +61,7 @@
   const foes=path.slice(0,-1).map(([x,y])=>H.actorAt(s,x,y)).filter(u=>u&&u.id!==a.id&&u.side!==a.side&&!u.defeated);
   return {path,foes};
  }
- function conceal(s,H,a,turns,why){status(a).concealed={until:a.ownerTurns+turns};say(s,H,a,`${a.name} vanishes${why?` (${why})`:""}.`);}
+ function conceal(s,H,a,turns,why){const extra=!!s.rules?.time&&s.time?.phase==="night"&&hasTrait(a,"nightSighted")?1:0;status(a).concealed={until:a.ownerTurns+turns+extra};say(s,H,a,`${a.name} vanishes${why?` (${why})`:""}.`);}   // LH2: Night-Sighted own night concealment +1 (read the clock on state; classH has no isNight)
  // Blood Trail (Big Game Hunter H2): a Quarry Cross-Referenced by the Hunter cannot vanish until she takes another
  // turn. The mark sits on the target in her owner-turns; a hunter who fell or left releases it. Generic reads only
  // (only her Cross Reference writes it): smokeVeil/blackout grant cover without vanishing, so they stay open.

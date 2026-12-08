@@ -186,9 +186,13 @@
     return out;
   }
   function claimStipend(account, seeds) {
+    // Interaction perks S1c (R-20261206-33): the creditor skims 25% of the pay toward carried debt, never a pay of 8
+    // or less; A12 Clean Books lowers the skim to 20% then 15%. Clearing the debt writes the debtsCleared deed.
     const debt = Math.max(0, account.debt || 0);
-    const paid = Math.min(debt, seeds);
+    const rate = Math.max(0, 0.25 - 0.05 * Math.floor(account.perks?.cleanBooks || 0));
+    const paid = debt > 0 && seeds > 8 ? Math.min(debt, Math.floor(seeds * rate)) : 0;
     account.debt = debt - paid;
+    if (paid > 0 && account.debt === 0) { const deeds = { ...(account.deeds || {}) }; deeds.debtsCleared = (deeds.debtsCleared || 0) + 1; account.deeds = deeds; }
     return { paid, remainder: seeds - paid };
   }
   return { RULES, LENDERS, book, borrow, repay, repayCost, settleVisit, bankrupt, turnStart, roundHook, finishOwed, claimStipend, owedOut };

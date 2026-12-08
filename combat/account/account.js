@@ -68,6 +68,9 @@
         text: "You read the sky for free: one place survey per rank each battle costs no action points (there must be weather to read)." },
       sunDiscipline: { name: "Sun Discipline", cap: 2, requiresDeed: { id: "sun", n: 2 },
         text: "Heat stress costs you 1 LF less per rank (3 to 2 to 1; never below 0)." },
+      // Interaction perks S1c (claude-interaction-perks-RTB; R-20261206-33 keeps the 25%-with-floor skim): skim half only; the credit-markup half is slice 3.
+      cleanBooks: { name: "Clean Books", cap: 2, requiresDeed: { id: "debtsCleared", n: 1 },
+        text: "The creditor takes 5% less of your pay per rank." },
     },
     titles: [{ level: 5, name: "Blooded" }, { level: 10, name: "Veteran" }, { level: 20, name: "Paragon" }, { level: 40, name: "Mythic" }],
   };
@@ -395,7 +398,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   // deed against a character pays 1, the second 0.5, the third and later 0 (fractions count toward gates; shown floored).
   const DEED_TEXT = { persuaded: "foes persuaded", sealed: "foes sealed", storm: "wins in rain or squall", sun: "wins under clear sun or heat",
     nightWins: "wins at night", mended: "MENDs", salvaged: "SALVAGEs", cooked: "meals cooked", communed: "plants communed", boardJobs: "Board jobs done",
-    busks: "busks", hires: "Hall hires" };
+    busks: "busks", hires: "Hall hires", debtsCleared: "debts cleared in full" };
   // Single-deed writer for town actions (S1a: busk success, Hall hire buy). Real play only; never spent.
   function noteDeed(account, id, n = 1, { test = false } = {}) {
     if (test || !account || !id || !(n > 0)) return { account, gained: 0 };

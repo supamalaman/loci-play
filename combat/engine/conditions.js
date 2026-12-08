@@ -936,8 +936,9 @@
     }
     function poisonTick(s, a) {
       const p = a.status.poison; if (!p || a.defeated) return;
-      const before = a.lf; a.lf = Math.max(1, a.lf - p.lf);   // poison weakens; it does not finish anyone by itself
-      const lost = Math.min(a.tempo, p.apLoss); a.tempo -= lost; p.turnsLeft -= 1;
+      const lfTake = hasTrait(a, "ironStomach") ? Math.floor(p.lf * 0.5) : p.lf, apTake = hasTrait(a, "ironStomach") ? Math.floor(p.apLoss * 0.5) : p.apLoss;   // LH4 Iron Stomach
+      const before = a.lf; a.lf = Math.max(1, a.lf - lfTake);   // poison weakens; it does not finish anyone by itself
+      const lost = Math.min(a.tempo, apTake); a.tempo -= lost; p.turnsLeft -= 1;
       log(s, { kind: "poisonTick", actor: a.id, amount: before - a.lf, tiles: [[a.x, a.y]], text: `${p.label}: ${a.name} loses ${before - a.lf} LF and ${lost} action points${p.turnsLeft > 0 ? ` (${p.turnsLeft} more turn${p.turnsLeft === 1 ? "" : "s"})` : "; the burning fades"}.` });
       H.concentrationCheck?.(s, a, before - a.lf);   // the sting tests focus like any blow (docs/concentration.md)
       if (p.turnsLeft <= 0) a.status.poison = null;
@@ -1253,6 +1254,13 @@
       if (!holder || holder.defeated || holder.side === a.side) return 1;
       return H.ClassRuntime?.builds?.[holder.character]?.passives?.contact_reading?.effect?.heldApCostMul || 1;
     };
+    // Snail Knight K3 (muse-snail-knight-spec#K3, R-20261201-18): the slimed status. Slimed: move x0.5, AP x1.5,
+    // 2 owner turns, recoat renews, the slimeBody bearer is immune; water or fire cleanses.
+    const slimedLive = (a) => !!(a?.status?.slimed && a.status.slimed.expiresAt > a.ownerTurns && !hasTrait(a, "slimeBody"));
+    const slimedCostMul = (s, a) => (slimedLive(a) ? 1.5 : 1);
+    const coatSlimed = (s, a) => { if (!a || a.defeated || hasTrait(a, "slimeBody")) return false; (a.status ||= {}).slimed = { expiresAt: (a.ownerTurns || 0) + 2 }; return true; };
+    const cleanseSlimed = (s, a) => { if (a?.status?.slimed) delete a.status.slimed; };
+    const costMul = (s, a) => heldCostMul(s, a) * slimedCostMul(s, a);   // what spendTempo charges: the hold's x2 and slime's x1.5 stack
     // ADHD (Mala, 2026-10-17; docs/concentration-traits.md): a technique unlike the last one paid costs less, the same
     // one again costs more. Priced in manifest(), so the UI, the AI and the payment see one number. a.adhdChain = { ability, n }.
     function adhdPrice(s, a, abilityId, m) {
@@ -1668,7 +1676,9 @@
     // owner turn (an extra turn too) clears it. Read by Move, Scramble, Jump, Climb, their option lists and apply's ability check.
     const DIG_LOCK_TEXT = "You dug in your backpack: no more moving this turn.";
     const digLocked = (s, a) => a?.digLock != null && a.digLock === a.ownerTurns && s.order?.[s.turnIndex] === a.id;
-    return { carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, digLocked, DIG_LOCK_TEXT, entangle,
+    const gunMagazine = (p) => (p.gun?.cap > 0 ? { gun: { item: p.gun.name, shots: p.gun.cap, cap: p.gun.cap, range: p.gun.range } } : {});   // Gun system GU1: the worn gun's magazine, full at battle start (engine.js create)
+    const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; return frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
+    return { gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, digLocked, DIG_LOCK_TEXT, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

@@ -441,6 +441,17 @@
         result: { player: "The curtain comes down. The room breathes again.", enemy: "Every eye stayed on her, and every eye paid.",
           none: "The round limit comes with the house still watching." } } },
 
+    theCage: { id: "theCage", name: "The Cage", minTier: 1, weight: 1,   // SA4c2 teaching: the MMA Alternate roots, holds and weathers; drag it off its tile and never trade in the pocket
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["mma_fighter_alternate"], at: [[5, 2]] },
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "An Alternate holds the cage. It roots where it stands, answers the clinch, and weathers the storm. Drag it off its tile: off its ground its blows land lighter, but the Decision still answers every one.",
+        mid: { when: { round: 2 }, text: "Its chin takes the first blow light every round. Its cage ward comes back by the wall. Do not trade in the pocket while its Decision stands: every hit is answered." },
+        result: { player: "The cage door swings. The grinder stays down.", enemy: "It never left its corner, and the corner never left it.",
+          none: "The round limit comes with it still holding the middle." } } },
+
     theOpenDoor: { id: "theOpenDoor", name: "The Open Door", minTier: 1, weight: 1,   // SH4 teaching: her table is already full; striking guests loses the race
       arenas: ["punchbowlRim"],
       foes: { fixed: ["shaman"], at: [[5, 2]] },
@@ -554,7 +565,7 @@
       text: {
         open: "One Oni, a boss, and the Mosaic lent to you for this battle: call it from your summons and keep it out. A tandem you own can answer once ever, in a battle that matters: when a blow would end you, it holds you on the brink and offers its two needs. The Mosaic's are Hold and End it. Here it only teaches: the lend ends with the battle, and your own tandems are untouched.",
         mid: { when: { round: 3 }, text: "If the Oni's blow would end you, the Mosaic waits on your word. Hold keeps you standing and unharmed for the rest of the round. End it downs the Oni once it is under a quarter of its life. Whichever need you name, the tandem is gone; asking nothing keeps it, and the blow falls." },
-        result: { player: "The Oni is down. Had the Mosaic answered, a tandem you own would now be gone for good.", enemy: "The Oni wins. Next time keep the Mosaic out, so it can answer.",
+        result: { player: "The Oni is down. Had the Mosaic answered, a tandem you own would now be gone for good. Had you met him on the astral plane instead, you would have met him and not a stand-in: a boss keeps his true form there.", enemy: "The Oni wins. Next time keep the Mosaic out, so it can answer.",
           none: "The rounds run out with the Oni still standing." } } },
     theGlassHall: { id: "theGlassHall", name: "The Glass Hall", minTier: 2, weight: 1,   // Tandem T6 bound place (R-20261122-15, R-20261122-66): a named-rule scenario authored from an existing arena (the Ice Court, whose sheet cracks and gives way) and the classic objective, no engine. The Mosaic is lent; three different foes, so the clean rung's condition is on the board. The named rule is the Mosaic's own third fragment (strain sheds every tile).
       arenas: ["iceCourt"],
@@ -885,6 +896,21 @@
         mid: { when: { round: 3 }, text: "A Corolla breaks when a member is knocked more than four tiles from the others, or falls. Keep the three together, and keep the soldiers from knocking one of them out of reach." },
         result: { player: "The pair is down. The formation held, and the summons go back when the battle ends.", enemy: "The soldiers win. Keep the two summons close, and keep Sightline on the core.",
           none: "The rounds run out with the pair still standing." } } },
+    // Grounded (Orgonite reactions S1, claude-orgonite-reactions-spec section 4; R-20261122-03). Teaching Ground the Dream: two
+    // Posterity suits, each drilled by crew with one puck, against the Warden with Napoleon lent. Opening a Dream Space in their
+    // sight drops a tower beside her. Drawn by the random roll from tier 2 (not chainOnly, so it has a door; LESSONS.md, "the
+    // teaching scenarios had no door"). Appended last so the other records keep their index order; shard l holds it.
+    grounded: { id: "grounded", name: "Grounded", minTier: 2, weight: 1,
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["leviathan_suit", "orgonite_trooper"], at: [[6, 2], [6, 4]] },
+      lend: ["napoleon"],
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Two Posterity suits wait across the rim, and Napoleon is lent to you for this battle. Their suits carry orgonite: open a Dream Space where either can see you, and one drops a tower beside you before the dream takes hold.",
+        mid: { when: { round: 3 }, text: "Inside a tower's field the dream has no grip: its boosts pause, Channel MAX is refused, and summons do not reveal. Break the tower (24 HP) or step out of its reach, two tiles every way." },
+        result: { player: "Both suits are down. The dream got its grip back.", enemy: "The suits win. Open the dream out of their sight, or break the tower first.",
+          none: "The rounds run out with the suits still standing." } } },
   };
 
   return { SCENARIOS, LAW };

@@ -384,7 +384,7 @@
         saveWildWorld(s, r.world);
         // Touching a spined thing: a strike or a contact technique against it poisons the one who touched it.
         const spined = wildRules.data.monsters[tgt.kind]?.poison;
-        if (spined && src && s.actors[src.id] === src && !src.defeated && potency > 0 && (!inst || inst.delivery === "contact" || inst.ability === "strike" || inst.effect === "strike")) applyPoison(s, src, wildRules.data.monsters[tgt.kind], tgt.id, "touched");
+        if (spined && src && s.actors[src.id] === src && !src.defeated && potency > 0 && !inst?.gunShot && (!inst || inst.delivery === "contact" || inst.ability === "strike" || inst.effect === "strike")) applyPoison(s, src, wildRules.data.monsters[tgt.kind], tgt.id, "touched");
         for (const ev of r.events) log(s, { kind: ev.kind, actor: src?.id || null, target: tgt.id, amount: ev.amount, text: ev.text, why: causes });
         const actual=s.wild.find(u=>u.id===tgt.id);
         const hurt = r.events.find((ev) => ev.kind === "wildHurt");
@@ -436,6 +436,8 @@
         if (tgt.drawback === "brittle" && damageType === "nigredo") { mult *= 2; notes.push("Brittle: impact ×2."); }
         if (tgt.drawback === "tinderDry" && fire) { mult *= 3; tgt.status.burning = 6; notes.push("Tinder-dry: fire ×3, and it catches (6 a turn)."); }
       }
+      if (potency > 0 && /ignite|fire|burn/i.test(`${inst?.effect || ""} ${inst?.ability || ""} ${opts.label || ""} ${src?.name || ""}`)) H.cleanseSlimed?.(s, tgt);   // Snail Knight K3: fire bakes slime off (any fighter, not only monsters)
+      if (inst?.delivery === "contact" && src && H.hasTrait(tgt, "slimeBody")) H.coatSlimed?.(s, src);   // Snail Knight K3: contact coats even at 0 potency (a Clinch still touches him)
       if (Climate && s.weatherState && inst && src) {
         const sky = Climate.sky(s), micro = Climate.microclimate(moduleArena(s.arena), sky);
         const climateAbility = { ...(C.abilities[inst.ability] || {}), ...inst, concept: inst.concept };
@@ -481,6 +483,7 @@
         if (gw) { potency = Math.max(0, potency - gw); notes.push(`${tgt.name} stands by a tended grave (−${gw}).`); } }
       if (potency > 0 && H.hasTrait(tgt, "hardy") && inst && (inst.delivery === "field" || inst.terrain === true)) {   // Seedkeeper: Hardy grounds out field/terrain damage
         potency = Math.max(0, potency - 10); notes.push(`${tgt.name} is Hardy: field damage −10.`); }
+      if (potency > 0 && H.hasTrait(tgt, "plantKin") && damageType === "citrinitas") { mult *= 1.25; notes.push(`${tgt.name} is Plant-Kin: fire ×1.25.`); }   // LH3: fire taken is citrinitas
       if (potency > 0 && src && src.side !== tgt.side && H.hasTrait(tgt, "carapace") && tgt.carapaceRound !== s.round) {   // Chitinous Archbishop (F3): the first foe hit on her each round loses 3 potency
         tgt.carapaceRound = s.round; potency = Math.max(0, potency - 3); notes.push(`${tgt.name}'s Carapace turns the first hit this round (−3).`); }
       { const gr = potency > 0 ? ClassRuntime?.chef?.resistHit?.(s, src, tgt, inst) : null; if (gr) { potency = Math.max(0, potency - gr.amount); notes.push(gr.note); } }   // Chef W6: Guest Right resists 4 once a round, not from the caster
@@ -589,6 +592,8 @@
       let formFlat = 0;
       { const gd = potency > 0 ? ClassRuntime?.homology?.guard(s, src, tgt, inst) : 0; if (gd) { formFlat -= gd; notes.push(`Ancestral Guard: ${gd} off the damage to ${tgt.name} (a guarded technique).`); } }   // Homology H5: the first cast of a guarded technique, once
       { const pf = potency > 0 ? (ClassRuntime?.pratfallFlat?.(s, src, tgt, inst, potency) || 0) : 0; if (pf) { formFlat += pf; notes.push(`Pratfall Timing: ${-pf} off the first 10+ technique this round.`); } }   // Clown SA4a
+      { const gf = potency > 0 ? (ClassRuntime?.graniteFlat?.(s, src, tgt, inst, potency) || 0) : 0; if (gf) { formFlat += gf; notes.push(`Granite Chin: ${-gf} off the first damage this round.`); } }   // MMA Alternate SA4c2
+      { const sm = potency > 0 ? (ClassRuntime?.settleMight?.(s, src, tgt, inst, potency) || 0) : 0; if (sm) { formFlat += sm; notes.push(`Settled${src.status?.hometown ? " Hometown" : ""}: +${sm} potency on its claimed tile.`); } }   // MMA Alternate SA4c2
       if (bossRules?.formDamage && (tgt.form?.learned || src?.form?.learned)) { const fd = bossRules.formDamage(src, tgt, inst, damageType, potency); mult *= fd.mul; formFlat += fd.flat; notes.push(...fd.notes); }   // learned forms
       // Ceaseless Adaptation (the Cyborg form, docs/brain-chip.md): the count lives on the form, one number per damage
       // type, for as long as the form lasts. Never an immunity. Adaptation's own auto-attune takes its place if he has it.
@@ -779,7 +784,7 @@
       // A blow that fells the Guard answers nothing; the riposte runs the full hit() path (wards,
       // defeat, logs) with spinesRiposte set so two facing Guards cannot ping-pong forever.
       // Only a unit on the field answers (a wild force's stand-in has no body), and an inst-less hit only from beside the Guard (lodged seeds sprouting far from their owner are not contact; fix at merge, stage 1.3.584).
-      if (opts.label !== "Burial" && !opts.spinesRiposte && applied > 0 && src && s.actors[src.id] && !src.defeated && tgt.lf > 0 && !tgt.defeated && src.side !== tgt.side && src.id !== tgt.id && H.hasTrait(tgt, "spines") && (inst ? (inst.delivery === "contact" || inst.ability === "strike" || inst.effect === "strike") : H.dist(s, src.x, src.y, tgt.x, tgt.y) <= 1)) {
+      if (opts.label !== "Burial" && !opts.spinesRiposte && applied > 0 && src && s.actors[src.id] && !src.defeated && tgt.lf > 0 && !tgt.defeated && src.side !== tgt.side && src.id !== tgt.id && H.hasTrait(tgt, "spines") && !inst?.gunShot && (inst ? (inst.delivery === "contact" || inst.ability === "strike" || inst.effect === "strike") : H.dist(s, src.x, src.y, tgt.x, tgt.y) <= 1)) {
         if (s.preview || (tgt.spinesHit ||= {})[src.id] !== s.round) {
           if (!s.preview) tgt.spinesHit[src.id] = s.round;
           hit(s, tgt, src, { ability: "spines", name: "Spines", concept: "thorn", delivery: "contact", damageType: "nigredo" }, 2, [`${tgt.name}'s spines answer ${src.name} for 2.`], { spinesRiposte: true });

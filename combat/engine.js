@@ -467,7 +467,7 @@
           moved: false, acted: false, tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0, guardUsedThisTurn: false,
           ownerTurns: 0, lastRecoverTurn: -99, perkApAdd: a.id === "player" ? opts.perkMods?.maxAPAdd || 0 : 0, widenedPalace: a.id === "player" ? opts.perkMods?.widenedPalace || 0 : 0, perkMods: a.id === "player" ? opts.perkMods || null : null, waterContact: H.waterAt(s,at[0],at[1]) ? key(...at) : null,   // W3.6: vigor pays out at turn start
           status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null, immovable: null, exposed: null, attention: null, rangeBuff: null, tippingPoint: null, ambush: null, catharsis: null, drowning: null }, inventory: a.id === "player" ? (opts.startingInventory || []).slice() : [],
-          inventoryCapacity: (pickupRules?.rules?.slots || 2) + (passives.battleSlotsAdd || 0), passives, earthStock: ch.earthStock || 0, lanyardUsed: false,
+          inventoryCapacity: (pickupRules?.rules?.slots || 2) + (passives.battleSlotsAdd || 0), passives, ...H.gunMagazine(passives), earthStock: ch.earthStock || 0, lanyardUsed: false,
           bristleconeUsed: false, beliefSummonUsed: false, beliefStrength: traitMods.beliefStrength || 0, lastDamageType: null, heldFragments: [], defeated: false, soul: soulMax, maxSoul: soulMax, soulKind: ch.soulKind || rules.soul?.byCharacter?.[a.character] || null, husk: false,
           persuaded: !!a.persuaded, standDownUntil: a.standDownUntil || null,
           arrivesRound: a.arrivesRound || null, notArrived: Number.isInteger(a.arrivesRound) && a.arrivesRound > 1, arrivesFor: a.arrivesFor || null,
@@ -565,7 +565,7 @@
       if (opts.tourist || (opts.randomizeNPCs && opts.tourist !== false && (s.seed % 5 === 0))) Tourist?.spawn(s,touristH(),typeof opts.tourist === "object" ? opts.tourist : {});
       H.scenarioCivilians(s, opts);   // scenario start hooks (engine/factions.js)
       if (opts.kaiba || (opts.randomizeNPCs && opts.kaiba !== false && H.seededChance(`${s.seed}:kaiba:arrives`) < 0.15)) H.Kaiba.spawn(s,kaibaH(),typeof opts.kaiba === "object" ? opts.kaiba : {}); H.Cards?.init(s,opts);
-      H.States?.battleStart(s); H.openCourt?.(s, opts); beginRound(s);   // States: startStates + presence breakers
+      H.armDrilledPucks?.(s); H.States?.battleStart(s); H.openCourt?.(s, opts); beginRound(s);   // States: startStates + presence breakers
       startTurn(s);
       return s;
     }
@@ -578,8 +578,8 @@
     }
     function spendTempo(s, a, points, actionName, overclock = false, wholeTurn = false) {
       if (!Number.isFinite(points) || points < 0) return `${actionName} has an invalid action-point cost.`;
-      const heldMul = !wholeTurn && H.heldCostMul ? H.heldCostMul(s, a) : 1;   // Contact Reading: a unit in an MMA Fighter's hold pays double for everything
-      if (heldMul !== 1 && points > 0) { points = Math.round(points * heldMul); actionName = `${actionName} (×${heldMul} in the hold)`; }
+      const heldMul = !wholeTurn && H.costMul ? H.costMul(s, a) : 1;
+      if (heldMul !== 1 && points > 0) { points = Math.round(points * heldMul); actionName = `${actionName} (×${heldMul}${a.status?.slimed ? " slimed" : " in the hold"})`; }
       const shortfall = Math.max(0, points - a.tempo);
       if (shortfall && a.awakened) return `${a.name} has spent its turn (${actionName} needs ${points} action points, has ${a.tempo}).`;   // Tsukumogami: one action means one — no overclock debt buys a second
       if (shortfall && overclock && mindset(a)?.noOverclock) return `Craftsman's Mindset: ${a.name} will not borrow against a future turn (${actionName} needs ${points} action points, have ${a.tempo}).`;
@@ -803,7 +803,7 @@
     }
     const flowFull = (s, a) => s.rules.flowState?.enabled !== false && (a.ultimateCharge ?? 0) >= (s.rules.ultimateChargeMax || 100);   // Flow state reads the bar live: the buffs fall off the moment it is spent
     const moveBudgetFor = (s, a) => { if (a.structure) return 0;   // SH2 Totem: structures don't move (actor flag; only the Totem carries it)
-    if (a.awakened) return ((Tsukumogami?.data?.rules?.moveBySize || [])[a.awakened.size] ?? 3) + (H_hasTrait(a, "light") ? 1 : 0) - (H_hasTrait(a, "rigid") ? 1 : 0); const base = Math.max(H.moveFloor(a), Math.floor(s.rules.moveBudget/(a.status.slowStart&&a.status.slowStart.expiresAt>a.ownerTurns?2:1)) - (a.status.stagger ? 1 : 0) - (a.status.nigariSlow?.expiresAt > a.ownerTurns ? a.status.nigariSlow.amount : 0) - H.tangleCut(a) + (a.status.moveAdd?.expiresAt>a.ownerTurns ? a.status.moveAdd.amount : 0) + (a.pathwayPromise ? 2 : 0) + H.Instinct.move(a) + (ClassRuntime ? ClassRuntime.moveMods(a).budgetAdd : 0) + (a.passives?.moveBudgetAdd || 0) + (s.rules.cybernetic && H_hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.move : 0) + (s.rules.ascended && H_hasTrait(a, s.rules.ascended.trait) ? s.rules.ascended.move : 0) + (Auras ? Auras.moveBudgetAdd(s, a, auraH()) : 0) + (Bonds ? Bonds.moveBudgetAdd(s, a) : 0) + (H.Communion?.totemAura?.(s, a, "move", dist)?.def.move || 0) + (flowFull(s, a) ? s.rules.flowState?.moveAdd || 0 : 0)); const frac = H.soulFrac?.(a) ?? 1; return base === 0 || frac >= 1 ? base : Math.max(1, Math.round(base * frac)); };   // Bonds: Blessing of Malnote   // + Super Speed   // ClassRuntime: Flight   // Flow: +move on a full bar   // a thinning soul shortens the budget
+    if (a.awakened) return ((Tsukumogami?.data?.rules?.moveBySize || [])[a.awakened.size] ?? 3) + (H_hasTrait(a, "light") ? 1 : 0) - (H_hasTrait(a, "rigid") ? 1 : 0); const base = Math.max(H.moveFloor(a), Math.floor(s.rules.moveBudget/((a.status.slowStart&&a.status.slowStart.expiresAt>a.ownerTurns?2:1)*(a.status.slimed?.expiresAt>a.ownerTurns?2:1))) - (a.status.stagger ? 1 : 0) - (a.status.nigariSlow?.expiresAt > a.ownerTurns ? a.status.nigariSlow.amount : 0) - H.tangleCut(a) + (a.status.moveAdd?.expiresAt>a.ownerTurns ? a.status.moveAdd.amount : 0) + (a.pathwayPromise ? 2 : 0) + H.Instinct.move(a) + (ClassRuntime ? ClassRuntime.moveMods(a).budgetAdd : 0) + (a.passives?.moveBudgetAdd || 0) + (s.rules.cybernetic && H_hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.move : 0) + (s.rules.ascended && H_hasTrait(a, s.rules.ascended.trait) ? s.rules.ascended.move : 0) + (Auras ? Auras.moveBudgetAdd(s, a, auraH()) : 0) + (Bonds ? Bonds.moveBudgetAdd(s, a) : 0) + (H.Communion?.totemAura?.(s, a, "move", dist)?.def.move || 0) + (flowFull(s, a) ? s.rules.flowState?.moveAdd || 0 : 0)); const frac = H.soulFrac?.(a) ?? 1; return base === 0 || frac >= 1 ? base : Math.max(1, Math.round(base * frac)); };   // Bonds: Blessing of Malnote   // + Super Speed   // ClassRuntime: Flight   // Flow: +move on a full bar   // a thinning soul shortens the budget
     // Stable Dijkstra for weighted movement; route topology stays unit-cost BFS-shaped.
     function paths(s, fromX, fromY, budget, kind, goal) {
       const prev = new Map([[key(fromX, fromY), null]]); const d = new Map([[key(fromX, fromY), 0]]);
@@ -919,6 +919,7 @@
         m.range += a.passives.lineRangeAdd;
         m.notes.push(`Line reach +${a.passives.lineRangeAdd}.`);
       }
+      Performers?.resonantRange(a, m, d);
       if (lens.id !== C.concepts[concept]?.lens.default) m.notes.push(`${lens.name} lens: ${lens.trade}`); if (a.passives?.potencyAdd && m.potency > 0) { m.potency += a.passives.potencyAdd; m.notes.push(`Soul-fuel +${a.passives.potencyAdd}.`); }   // anime batch: Red Sliver (flat, after lenses)
       if (a.boss && a.conditions?.enraged && m.potency > 0) {
         const mul=bossRules?.data?.conditions?.enraged?.mods?.potencyMul || 1;
@@ -1281,15 +1282,12 @@
     };
     for (const part of ENGINE_PARTS) Object.assign(H, part(H));
     H.relayH = relayH; H_hasTrait = H.hasTrait; H.craftMax = craftMax; H.mindset = mindset; H.advanceTime = advanceTime; H.dreamOpening = dreamOpening; H.isNight = isNight;
-    // Horticulture leash (true-forms.js leashAction): every AI decision for a communed plant passes through it. Wrapped here,
-    // on the host, so the look-ahead in actions.js and the public aiAction both get the corrected action.
+    // plant leash.
     { const decide = H.aiAction; H.aiAction = (s) => { const before = decide(s), after = H.leashAction(s, before); if (before !== after) H.traceAiEvent("postprocess", { reason: "plant-leash", before, after }); return after; }; }
-    // Contact Reading doubles a held unit's costs inside spendTempo, after the AI has already judged what it can afford.
-    // So for a unit paying a multiplier, check the chosen action against the real price and fall back to something it
-    // can pay for: break the hold, else guard, else bank the turn.
+    // costMul: recheck at the real price, else break/guard/bank.
     { const decide = H.aiAction; H.aiAction = (s) => {
         const act = decide(s), a = act && s.actors[act.actor];
-        if (!a || H.heldCostMul(s, a) === 1 || ["end", "stall", "respond"].includes(act.type) || H.apply(s, act, { preview: true }).ok) return act;
+        if (!a || H.costMul(s, a) === 1 || ["end", "stall", "respond"].includes(act.type) || H.apply(s, act, { preview: true }).ok) return act;
         for (const alt of [{ type: "breakGrapple", actor: a.id }, { type: "guard", actor: a.id }]) if (H.apply(s, alt, { preview: true }).ok) { H.traceAiEvent("postprocess", { reason: "held-affordability", before: act, after: alt }); return alt; }
         const fallback = { type: a.tempo > 0 ? "stall" : "end", actor: a.id };
         H.traceAiEvent("postprocess", { reason: "held-affordability", before: act, after: fallback }); return fallback;
@@ -1330,7 +1328,7 @@
       knownEnemyTraps: (s, id) => knownEnemyTraps(s, s.actors[id]).map(t => ({ x: t.x, y: t.y, potency: t.potency })),
       fearCheck: (s, tgtId, srcId) => fearCheck(s, s.actors[tgtId], s.actors[srcId]),
       aiCandidates: (s, id) => H.candidates(s, id), dispatchArrive: (s) => { const r = Dispatch.arrive(s, H); H.checkOutcome(s); return r; }, dispatchTrigger: (s, id, opts) => Dispatch.trigger(s, H, id, opts),
-      heldCostMul: (s, id) => H.heldCostMul(s, s.actors[id]), breakCost: (s, id) => H.breakCost(s, s.actors[id]), strongGrip: (s, id) => H.strongGrip(s, s.actors[id]), climbCost: (s, id) => H.climbCost(s, s.actors[id]), jumpCost: (s, id) => H.jumpCost(s, s.actors[id]), reportCheck: (s, id) => H.reportCheck(s, s.actors[id]), roundsToFlip: (s) => { let n = 1; while (n < 99 && phaseAt(s, s.round + n) === phaseAt(s, s.round)) n++; return n; }, phaseAt: (s, round) => phaseAt(s, round), isNight, dreamOpening: (s, openLess) => dreamOpening(s, openLess), testAdvanceTime: (s) => { advanceTime(s); return s; }, talkCost: (s, id, action, base) => H.talkCost(s.actors[id], action, base), mindset: (s, id) => mindset(s.actors[id]), craftMax: (s, id) => craftMax(s.actors[id]),
+      heldCostMul: (s, id) => H.heldCostMul(s, s.actors[id]), costMul: (s, id) => H.costMul(s, s.actors[id]), slimedCostMul: (s, id) => H.slimedCostMul(s, s.actors[id]), cleanseSlimed: (s, id) => H.cleanseSlimed(s, s.actors[id]), breakCost: (s, id) => H.breakCost(s, s.actors[id]), strongGrip: (s, id) => H.strongGrip(s, s.actors[id]), climbCost: (s, id) => H.climbCost(s, s.actors[id]), jumpCost: (s, id) => H.jumpCost(s, s.actors[id]), reportCheck: (s, id) => H.reportCheck(s, s.actors[id]), roundsToFlip: (s) => { let n = 1; while (n < 99 && phaseAt(s, s.round + n) === phaseAt(s, s.round)) n++; return n; }, phaseAt: (s, round) => phaseAt(s, round), isNight, dreamOpening: (s, openLess) => dreamOpening(s, openLess), testAdvanceTime: (s) => { advanceTime(s); return s; }, talkCost: (s, id, action, base) => H.talkCost(s.actors[id], action, base), mindset: (s, id) => mindset(s.actors[id]), craftMax: (s, id) => craftMax(s.actors[id]),
       testTurnStart: (s, id) => { const a = s.actors[id]; H.cornerAdvice(s, a); const ally = H.callCompanion(s, a); H.squeeze(s, a); return ally; },
       strikeRange: (s, id) => H.strikeRange(s, s.actors[id]), grappleCost: (s, id) => H.grappleCost(s, s.actors[id]),
       freeStrike: (s, id, targetId, effort) => H.freeStrike(s, s.actors[id], s.actors[targetId], effort),

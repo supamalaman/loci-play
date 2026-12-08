@@ -185,7 +185,7 @@
     if (O.adaptation) { form.adaptation = { ...O.adaptation }; form.hits = {}; }
     const first = !(a.formsEntered || []).includes(formId);
     const next = { ...a, form, maxLF: (a.maxLF || 100) + add, lf: (a.lf ?? 100) + add, formsEntered: [...(a.formsEntered || []), formId] };
-    if (first) next.ultimateCharge = ultimateChargeMax;   // the first entry each battle fills the bar (docs/orbs.md); re-entries don't
+    if (first && !vow) next.ultimateCharge = ultimateChargeMax;   // the first held entry each battle fills the bar (docs/orbs.md); re-entries and a Borrowed Form don't (R-20261206-64)
     if ((O.grantedTraits || []).includes("hollow")) form.hollowCap = next.lf;   // Hollow: nothing heals past what you had
     if (vow) next.formVowSpent = [...(a.formVowSpent || []), formId];
     const sprite = O.spriteFor?.[a.character] || O.sprite;
@@ -194,7 +194,7 @@
     return { player: next, events: [{ kind: "transform", actor: a.id, form: O.form, overlay: true, learned: true, vowed: vow,
       text: vow ? `${a.name} swears a vow and borrows ${O.form} for ${LF.vowTurns} turns, free.` : `${a.name} takes ${O.form}. Holding it costs ${LF.drain} ΦF a turn, then LF.`,
       why: [vow ? "Borrowed Form: no action points, no drain. When it ends, this form can't be held again this battle." : `${LF.enterAp} action points. Let go any time on your turn; at ${Math.round(LF.forcedAt * 100)}% LF the form throws you out.`,
-        first ? "First form this battle: the ultimate bar is full." : "Not the first entry: the bar stays where it was."] }] };
+        vow ? "Borrowed, not held: the ultimate bar stays where it was." : first ? "First form this battle: the ultimate bar is full." : "Not the first entry: the bar stays where it was."] }] };
   }
   // Gold release: letting go is free on the holder's turn; ejection (pool at 10%) comes back
   // quiet + Burnt Out. Either way the holder returns with exactly the banked LF, never harmed.

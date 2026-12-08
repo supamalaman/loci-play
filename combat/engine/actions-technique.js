@@ -338,6 +338,7 @@
         if (m.effect !== "cure" && !inst.audienceOnly && H.openReactionWindow(s, a, inst, d)) return;   // reactive defense: a seen ranged attack can be answered (window.js)
         ClassRuntime?.referentFollow?.(s, a, inst, { hasSight, log });
         resolveAbility(s, src, inst);
+        if (inst?.delivery === "contact" && (inst.targets || []).some((id) => s.actors[id] && H.hasTrait(s.actors[id], "slimeBody")) && H.coatSlimed?.(s, a)) log(s, { kind: "status", actor: a.id, text: `${a.name} is slimed on contact with the Snail Knight: movement halved; Strikes, items and most techniques cost half again as much.` });   // Snail Knight K3: a contact technique on him coats its user
         ClassRuntime?.turnStep?.(s, a, inst, { dist, inside, tileAt, actorAt, barrierAt, DIRS, log, moveRefusal, applyEntryEffects });
         if (src !== a) for (const k of ["pf", "tempo", "tempoDebt", "ultimateCharge"]) a[k] = src[k];   // signal origin (machine P3): resolve-side costs persist on the caster
         H.finishDreamUltimate(s, a, inst);

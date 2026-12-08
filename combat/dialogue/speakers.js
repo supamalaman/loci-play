@@ -763,6 +763,10 @@
     fox_strategist: { name: "The Fox Strategist", voice: "Quiet, amused, always a move ahead; she speaks to her pieces, rarely to you, and never raises her voice.",   // FS1: the roster voice invariant (dialogue.test); faces come with FS2's art
       rules: { fx_line: ["Everyone, that one."], fx_hurt: ["You hit a fox. Which one, though?"] },
       events: { encounter: ["Everyone, that one."], attack: ["Now, while it looks away."], hurt: ["You hit a fox. Which one, though?"], rethink: ["New order. Same board."], defeat: ["Well played. Keep the pieces safe."] } },
+    mma_fighter_alternate: { name: "MMA Fighter Alternate", voice: "Flat, patient, breathing through the nose; talks like the round never ends.",
+      rules: { mma_line: ["This is my corner now."], mma_hurt: ["Good. Again."] },
+      events: { encounter: ["This is my corner now."], attack: ["Stay down."], hurt: ["Good. Again."], rethink: ["New round. Same cage."], defeat: ["...cornerman, towel..."] },
+      faces: { encounter: "happy", attack: "angry", hurt: "angry", rethink: "surprised", defeat: "sad" } },
     clown: { name: "Clown", voice: "Bright, too loud, always one fall ahead of the room; the pockets never stay empty.",
       rules: { cl_line: ["Wait wait wait — I got a better one."], cl_hurt: ["That's the bit! That's the bit."] },
       events: { encounter: ["Wait wait wait — I got a better one."], attack: ["Ta-da."], hurt: ["That's the bit! That's the bit."], rethink: ["New prop. Same trip."], defeat: ["...okay, you can keep the pie."] },
