@@ -104,7 +104,7 @@
     fieldGrenade: { name: "Field grenade", rarity: "uncommon", biomes: ["quarry"], dropWeight: 0.4, effect: { blockSightTiles: { radius: 1, duration: 2 } }, text: "A field grenade's smoke blocks sight in a plus for 2 turns." },
     badgeGrenade: { name: "Badge grenade", rarity: "uncommon", biomes: ["terrace"], dropWeight: 0.4, effect: { blockSightTiles: { radius: 1, duration: 2 } }, text: "Smoke blocks sight in a plus for 2 turns." },
     stretchedMoment: { name: "Stretched moment", rarity: "rare", biomes: [], dropWeight: 0.4, effect: { actionPoints: 30 }, text: "The moment stretches: +30 action points this turn." },
-    spareMag: { name: "Spare magazine", rarity: "common", biomes: [], dropWeight: 0.4, effect: { actionPoints: 15 }, text: "+15 action points this turn." },
+    spareMag: { name: "Spare magazine", rarity: "common", biomes: [], dropWeight: 0.4, effect: { actionPoints: 15, refillGun: true }, text: "+15 action points this turn; refills a worn gun." },
     coldBrew: { name: "Cold brew", rarity: "common", biomes: [], dropWeight: 0.4, effect: { phiForce: 4 }, text: "Restore 4 ΦF." },
     waterBottle: { name: "Water bottle", rarity: "common", biomes: [], dropWeight: 0.4, effect: { phiForce: 6 }, text: "Restore 6 ΦF." },
     foldedMap: { name: "Folded map", rarity: "uncommon", biomes: ["rim"], dropWeight: 0.4, effect: { observe: 1 }, text: "Reveal one enemy technique (a free Observe)." },
@@ -551,14 +551,14 @@
     crescentScythe: { name: "Crescent scythe", slot: "tool", rarity: "rare", biomes: [], dropWeight: 0.4, weapon: { kind: "blade" }, passive: { strikePotencyAdd: 3 }, text: "A crescent scythe. Strikes hit for +3 potency." },
     telescopicScope: { name: "Telescopic scope", slot: "tool", rarity: "uncommon", biomes: ["rim"], dropWeight: 0.4, passive: { lineRangeAdd: 1 }, text: "A telescopic scope. +1 range on line deliveries." },
     emberBaton: { name: "Ember baton", slot: "tool", rarity: "uncommon", biomes: [], dropWeight: 0.4, weapon: { kind: "blunt" }, passive: { strikePotencyAdd: 2 }, text: "An ember-tipped baton. Strikes hit for +2 potency." },
-    rifleKit: { name: "Rifle kit", slot: "tool", rarity: "rare", biomes: [], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 3, gun: { name: "Rifle kit", range: 6, cap: 4 } }, text: "A rifle with its capsule and cleaning cloth. Shoot 6 tiles, 4 shots a battle, passing wards; +3 Strike potency." },
+    rifleKit: { name: "Rifle kit", slot: "tool", rarity: "rare", biomes: [], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 3, gun: { name: "Rifle kit", range: 6, cap: 4 } }, text: "A rifle with its capsule and cleaning cloth. Shoot 6 tiles, 4 shots a battle, passing wards; +3 Strike potency; reload 20 AP." },
     pressureSphere: { name: "Pressure sphere", slot: "charm", rarity: "uncommon", biomes: [], dropWeight: 0.4, passive: { maxLFAdd: 8 }, text: "A riveted pressure sphere. +8 max LF. It holds." },
     brainJar: { name: "Brain jar", slot: "charm", rarity: "rare", biomes: [], dropWeight: 0.4, passive: { questionHint: 1, xpMul: 1.08 }, text: "A brain in a brass jar. Summon questions remove one wrong choice; +8% XP." },
-    flintlockPistol: { name: "Flintlock pistol", slot: "tool", rarity: "uncommon", biomes: [], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 2, gun: { name: "Flintlock pistol", range: 4, cap: 3 } }, text: "A flintlock pistol. Shoot 4 tiles, 3 shots a battle, passing wards; +2 Strike potency." },
+    flintlockPistol: { name: "Flintlock pistol", slot: "tool", rarity: "uncommon", biomes: [], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 2, gun: { name: "Flintlock pistol", range: 4, cap: 3 } }, text: "A flintlock pistol. Shoot 4 tiles, 3 shots a battle, passing wards; +2 Strike potency; reload 20 AP." },
     handAxe: { name: "Hand axe", slot: "tool", rarity: "common", biomes: [], dropWeight: 0.4, weapon: { kind: "blade" }, passive: { strikePotencyAdd: 1 }, text: "A hand axe. Strikes hit for +1 potency." },
     ghostKnife: { name: "Ghost knife", slot: "tool", rarity: "common", biomes: [], dropWeight: 0.4, weapon: { kind: "thrown" }, passive: { strikePotencyAdd: 1 }, text: "A ghost of a knife, made to throw. Strikes hit for +1 potency." },
     signalBox: { name: "Signal box", slot: "tool", rarity: "uncommon", biomes: [], dropWeight: 0.4, passive: { lineRangeAdd: 1 }, text: "A signal box. +1 range on line deliveries. Wave it high." },
-    assaultRifle: { name: "Assault rifle", slot: "tool", rarity: "rare", biomes: [], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 3, gun: { name: "Assault rifle", range: 5, cap: 6 } }, text: "An assault rifle. Shoot 5 tiles, 6 shots a battle, passing wards; +3 Strike potency." },
+    assaultRifle: { name: "Assault rifle", slot: "tool", rarity: "rare", biomes: [], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 3, gun: { name: "Assault rifle", range: 5, cap: 6 } }, text: "An assault rifle. Shoot 5 tiles, 6 shots a battle, passing wards; +3 Strike potency; reload 20 AP." },
     podLantern: { name: "Pod lantern", slot: "charm", rarity: "common", biomes: ["grove"], dropWeight: 0.4, passive: { pfRegenAdd: 1 }, text: "A lantern grown from a pod. +1 ΦF regen per turn." },
     trinketEgg: { name: "Trinket egg", slot: "charm", rarity: "uncommon", biomes: [], dropWeight: 0.4, passive: { xpMul: 1.08 }, text: "A jeweled egg. +8% XP. Something inside is learning." },
     machete: { name: "Machete", slot: "tool", rarity: "common", biomes: ["grove"], dropWeight: 0.4, weapon: { kind: "blade" }, passive: { strikePotencyAdd: 1 }, text: "A machete. Strikes hit for +1 potency." },
@@ -653,6 +653,7 @@
     else if (e.healAdjacentAllies) sentences.push(`Heals ${e.healAdjacentAllies} LF to each hurt ally beside you.`);
     if (e.phiForce) sentences.push(`Restores ${e.phiForce} ΦF.`);
     if (e.actionPoints) sentences.push(`Gives +${e.actionPoints} action points this turn.`);
+    if (e.refillGun) sentences.push("Refills a worn gun.");   // Gun system GU2: Spare magazine, from the effect so hover cannot drift
     if (e.ultCharge) sentences.push(`Adds ${e.ultCharge} ultimate charge${o.ultMax ? ` (the bar holds ${o.ultMax})` : ""}.`);
     if (e.observe) sentences.push("Reveals one enemy technique: using it opens Observe so you can pick the enemy.");
     if (e.placeBarrier) sentences.push(`Places a 1-tile wall with ${e.placeBarrier.protection} protection that lasts ${e.placeBarrier.duration} turns.`);

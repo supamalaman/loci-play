@@ -81,6 +81,12 @@
     const faithfulResponses = (s, a, opts) => (hasTrait(a, "faithful") && a.status?.oath && !a.status.oath.broken ? opts.filter((o) => !(o.to && faithfulRetreat(s, a, o.to))) : opts);
     function shownTrait(s, a, act, workflow) {
       const ids = (a.traits || []).map(t => typeof t === "string" ? t : t?.id).filter(Boolean), has = (id) => ids.includes(id);
+      // AI inner dialogue ID1: an inner-voiced act shows the temperament trait that put the unit on that side.
+      if (act.reason?.term === "innerVoice" && H.UtilityAI?.innerTraitOf) {
+        const side = act.reason.side;
+        const trait = H.UtilityAI.innerTraitOf(a.traits, side, H.UtilityAI.traitMotives);
+        if (trait && has(trait)) return { trait, goal: side === "press" ? "pressure" : "survive" };
+      }
       if (act.type === "summon" && (a.passives?.summonPhiAdd || 0) > 0 && OG()?.charmChoice?.(a.traits) === "prefer") {
         if (has("fearful")) return { trait: "fearful", goal: "summon" };
         if (has("nonBeliever")) return { trait: "nonBeliever", goal: "summon" };
@@ -288,6 +294,11 @@
       protect: (a, x) => `${a.name} covers ${x.name}.`,
       lookahead: (a, x) => `${a.name} sets up ${x.name}.`,
       walkCost: (a) => `${a.name} strikes from where they stand.`,
+      // AI inner dialogue ID1: body cue only, never a trait; third arg carries side + reading from reasonTerms.
+      innerVoice: (a, _x, top) => ({
+        press: { hurt: `${a.name} grits through the wound and presses in.`, shaken: `${a.name} has something to prove and presses in.`, strained: `${a.name} is short of breath and swings anyway.` },
+        caution: { hurt: `${a.name} feels the wound and holds back.`, shaken: `${a.name} is rattled and keeps their guard up.`, strained: `${a.name} is out of breath and covers up.` },
+      })[top?.side || "press"]?.[top?.reading || "hurt"] || `${a.name} answers the wound.`,
       shellCrack: (a, x) => Coach().TEXT.shellCrack(a, x), shellIgnored: (a, x) => Coach().TEXT.shellIgnored(a, x), lockPivot: (a, x) => Coach().TEXT.lockPivot(a, x), weaknessSeen: (a, x) => Coach().TEXT.weaknessSeen(a, x),   // FT4
     };
     const seen = (s, id) => { const u = id ? s.actors[id] : null; return u && !u.defeated && !(u.status?.concealed && (u.status.concealed.until == null || u.status.concealed.until >= u.ownerTurns)) ? u : null; };
@@ -314,6 +325,11 @@
           const drove = (best.coach || 0) > 0 && (!best.runner || best.sc - best.coach < best.runner.sc - (best.runner.coach || 0));   // without its term the pick would lose to the runner-up
           if (r && (drove || (r.term !== "shellCrack" && r.term !== "lockPivot"))) out.push({ term: r.term, v: Math.abs(r.v) || 1, id: r.who, coach: true }); } }
       if (!la && !best.to && best.hits && walkRival && walkRival.v > best.sc) out.push({ term: "walkCost", v: walkRival.walk });
+      // AI inner dialogue ID1: the line speaks only when the inner term decided the pick (same runner test as coach).
+      if (!la && "runner" in best && (best.inner || 0) !== 0) {
+        const drove = !best.runner || best.sc - best.inner < best.runner.sc - (best.runner.inner || 0);
+        if (drove) out.push({ term: "innerVoice", v: Math.abs(best.inner), side: best.innerSide, reading: best.innerReading });
+      }
       return out.sort((x, y) => y.v - x.v);
     }
     function reasonLine(s, a, best, rival, la, walkRival) {
@@ -322,12 +338,12 @@
       if (!top) return null;
       if (a.side !== "player") {
         const read = s.spiritRead?.[a.side] || 0;
-        const open = top.coach || top.term === "walkCost" || (top.term === "focus" && read >= 1) || (top.term === "protect" && read >= 2);   // FT4: a coached line names only a public cue, so it opens at once (R-20261202-20 item 4)
+        const open = top.coach || top.term === "walkCost" || top.term === "innerVoice" || (top.term === "focus" && read >= 1) || (top.term === "protect" && read >= 2);   // FT4: a coached line names only a public cue, so it opens at once (R-20261202-20 item 4); innerVoice names a body cue, never a trait
         if (!open) return null;
       }
       const who = top.who || (top.id ? seen(s, top.id) : null);
-      if (top.term !== "walkCost" && !who) return null;   // a line that names someone needs someone the player can see
-      return { term: top.term, text: REASONS[top.term](a, who) };
+      if (top.term !== "walkCost" && top.term !== "innerVoice" && !who) return null;   // a line that names someone needs someone the player can see
+      return { term: top.term, text: REASONS[top.term](a, who, top), ...(top.term === "innerVoice" ? { side: top.side, reading: top.reading } : {}) };
     }
     // Kill-beats-all over calls (K2 rework, Mala R-20261115-40): a palace or dream call buys turns, but it never outranks an act that
     // takes a foe out of the fight now. removesFoe: a foe standing before the act is not standing in its preview.
@@ -637,6 +653,15 @@
       const liveFoes = Object.values(s.actors).filter(t => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side);   // a lying foe is not counted as a threat
       const liveAllies = Object.values(s.actors).filter(t => !t.defeated && !H.Tourist?.is(t) && t.id !== a.id && t.side === a.side);
       const painEff = a.pain ? a.pain.v * Math.pow(0.5, Math.max(0, s.round - a.pain.round)) : 0;
+      // AI inner dialogue ID1: one side + three body readings for the whole decide; term is 0 when routed or neutral.
+      const idSwitch = ledgerOn(s, a, "innerDialogue");
+      const idMotives = idSwitch && !a.routed && H.UtilityAI?.innerSide ? motivesOf(s, a) : null;
+      const idSide = idMotives ? H.UtilityAI.innerSide(idMotives) : null;
+      const idReadings = idSide ? {
+        hurt: painEff,
+        shaken: Math.max(0, (0.5 - (a.ego ?? 0.5)) / 0.5),
+        strained: Math.max(0, Math.min(1, 1 - (a.tempoCapacity ?? s.rules.actionPointsPerTurn) / (s.rules.actionPointsPerTurn || 100))),
+      } : null;
       const lowAllyUnit = liveAllies.find(t => t.lf < t.maxLF * 0.45);
       const nearestFoe = liveFoes.length ? liveFoes.reduce((m, t) => dist(s, a.x, a.y, t.x, t.y) < dist(s, a.x, a.y, m.x, m.y) ? t : m) : null;
       const moverTraits = new Set((a.traits || []).map(t => typeof t === "string" ? t : t?.id));
@@ -794,10 +819,15 @@
           const hits = cand.type === "strike" || cand.type === "grapple" || ["damage", "prototype", "recombine"].includes(def?.effect);   // Innovation's copies and fusions are attacks too (as window.js judges them)
           const walk = to && amMove && hits && hitHere > 0 ? Math.max(0, a.tempo - (st.actors[a.id]?.tempo ?? a.tempo)) * amMove : 0;   // walk cost (rules.aiLedger.walkCost): walking to a better attack, when one is open from here, pays for the walk. Closing in from out of range, and walking to talk, film, raise an aura or set up, are priced as before
           const coach = coachTerm(s, st, a.id, cand, to, lessons);
-          const sc = -traceAiTerm("walkCost", walk) + traceAiTerm("careAdjustment", tactical * care - tactical) + traceAiTerm("chargeBuild", buildValue * (mv.ultCharge ?? 1)) + traceAiTerm("reliableTactical", tactical * reliability) - traceAiTerm("landCost", landCost) - traceAiTerm("moveHarm", moveHarm * (mv.selfHealth ?? 1)) + traceAiTerm("petMatch", petMatchBonus(st, st.actors[a.id], cand)) + traceAiTerm("workflow", workflow && tactical > 0 ? Workflow.bias(workflow, a, cand, def, context) : 0) - traceAiTerm("moveTiePenalty", to ? 0.01 : 0) + traceAiTerm("position", to ? moveValue(to) : -(H.crackedStand?.(st, [a.x, a.y]) || 0)) + traceAiTerm("trampleGain", trampleGain) + weatherBonus(st, cand, def) + traceAiTerm("coach", coach);   // FT4: shell-crack bait and the lock pivot (ai/coach.js)
-          if (aiTrace) traceAiEvent("scored", { to, action: cand, value: sc, tactical, reliability, care, chargeGain, buildValue, moveHarm });
-          if (!to && hits && sc > hitHere) hitHere = sc;   // the stays come first: the best attack open without a step
-          { const rec = { sc, to, cand, harm, st, hits, coach }, tk = targetKey(cand);   // AI Sight I2: the record keeps what the reason line reads
+          const idKind = hits ? "offense" : (cand.type === "guard" || cand.type === "recover") ? "defense" : null;
+          const idTerm = (idSide && idReadings && idKind && tactical > 0 && H.UtilityAI?.innerDelta)
+            ? H.UtilityAI.innerDelta(idSide, idReadings, idKind, idSwitch.w, idSwitch.cap) : 0;
+          const innerReading = idTerm && H.UtilityAI?.innerTopReading ? H.UtilityAI.innerTopReading(idSide, idReadings, idKind, idSwitch.w) : null;
+          let sc = -traceAiTerm("walkCost", walk) + traceAiTerm("careAdjustment", tactical * care - tactical) + traceAiTerm("chargeBuild", buildValue * (mv.ultCharge ?? 1)) + traceAiTerm("reliableTactical", tactical * reliability) - traceAiTerm("landCost", landCost) - traceAiTerm("moveHarm", moveHarm * (mv.selfHealth ?? 1)) + traceAiTerm("petMatch", petMatchBonus(st, st.actors[a.id], cand)) + traceAiTerm("workflow", workflow && tactical > 0 ? Workflow.bias(workflow, a, cand, def, context) : 0) - traceAiTerm("moveTiePenalty", to ? 0.01 : 0) + traceAiTerm("position", to ? moveValue(to) : -(H.crackedStand?.(st, [a.x, a.y]) || 0)) + traceAiTerm("trampleGain", trampleGain) + weatherBonus(st, cand, def) + traceAiTerm("coach", coach);   // FT4
+          if (idTerm) sc += traceAiTerm("inner", idTerm);
+          if (aiTrace) traceAiEvent("scored", { to, action: cand, value: sc, tactical, reliability, care, chargeGain, buildValue, moveHarm, ...(idTerm ? { inner: idTerm } : {}) });
+          if (!to && hits && sc > hitHere) hitHere = sc;
+          { const rec = { sc, to, cand, harm, st, hits, coach, inner: idTerm, innerSide: idSide, innerReading }, tk = targetKey(cand);
             if (!byTarget.has(tk) || sc > byTarget.get(tk).sc) byTarget.set(tk, rec);
             if (!best || sc > best.sc) { runner = best; best = rec; } else if (!runner || sc > runner.sc) runner = rec;   // FT4: the runner-up, so a coached line can tell whether its term decided the pick
             if (to && walk > 0 && (!walkRival || sc + walk > walkRival.v)) walkRival = { v: sc + walk, walk }; }
@@ -1239,6 +1269,9 @@
         if (reg === "deep" && apply(s, { type: "surface", actor: id }, { preview: true }).ok) out.push({ type: "surface", actor: id });
       }
       if (((a.maxPF > 0 && a.pf < 6) || H.snapBackReady(s, a)) && !H.canRecover(s, a)) out.push({ type: "recover", actor: id });   // Animated Body AB1a: the shared predicate; Snap Back owed makes Recover worth a turn even at full ΦF
+      // AI inner dialogue ID1: when the switch covers this side, Guard is a scored defense candidate (same gates as the stall fallback). Shipped off: no change.
+      if (ledgerOn(s, a, "innerDialogue") && !a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard"))
+        out.push({ type: "guard", actor: id });
       if (!a.status?.overwatch && (a.reaction ?? 0) > 0 && !a.aggressive && !a.summon && a.tempo >= (s.rules.overwatch?.ap ?? 10)) out.push({ type: "overwatch", actor: id });   // Overwatch (Muse-2)
       if (a.disengageTurn !== a.ownerTurns && a.lf <= (s.rules.opportunity?.potency ?? 6) && a.tempo >= (s.rules.opportunity?.disengageAp ?? 15)
         && Object.values(s.actors).some((w) => !w.defeated && w.side !== a.side && (w.reaction ?? 0) > 0 && !H.Tourist?.is(w) && dist(s, a.x, a.y, w.x, w.y) <= H.strikeRange(s, w))
@@ -2375,6 +2408,7 @@
         const worth = book && held && hasTrait(a, book.trait) ? bookWorth : hasTrait(a, G.grappler.trait) ? G.ai.grapplerValue : G.ai.value;
         return (H.strongGrip(s, a)?.autoSucceed ? 1 : H.grappleChance(s, t)) * worth;
       }
+      if (cand.type === "guard") return 3;   // AI inner dialogue ID1: Guard is scored when the switch is on (candidates above); care and the inner term scale it in the decide loop
       if (cand.type === "recover") return H.snapBackReady(s, a) ? (H.animatedBodyRules?.()?.aiSnapBackValue ?? 3) : 3;   // Animated Body AB1a: straightening an injury grade outweighs the ΦF
       if (cand.type === "ability" && (cand.ability === "clip" || cand.ability === "juxtapose")) {   // Clip/Juxtapose value (Lantern, 2026-10-18)
         const at = cand.target, near = (u, r) => at && Math.abs(u.x - at[0]) + Math.abs(u.y - at[1]) <= r, foes = Object.values(s.actors).filter((u) => !u.defeated && u.side !== a.side && u.side !== "bystander");

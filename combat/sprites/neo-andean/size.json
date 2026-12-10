@@ -1,0 +1,57 @@
+{
+  "size_class": "scenery",
+  "world_height": null,
+  "minimum_pixel_size_px": null,
+  "runtime_consumed": false,
+  "source": "source/Neo-Andean Architectural Sprite Sheet.png",
+  "poses": {
+    "dome-corner": {
+      "canvas": [
+        444,
+        449
+      ],
+      "content_w": 436,
+      "content_h": 441,
+      "foot": [
+        230.0,
+        444.0
+      ]
+    },
+    "facade-court": {
+      "canvas": [
+        622,
+        420
+      ],
+      "content_w": 614,
+      "content_h": 412,
+      "foot": [
+        305.4,
+        415.0
+      ]
+    },
+    "terrace-hall": {
+      "canvas": [
+        507,
+        446
+      ],
+      "content_w": 499,
+      "content_h": 438,
+      "foot": [
+        235.0,
+        441.0
+      ]
+    },
+    "tower-house": {
+      "canvas": [
+        417,
+        469
+      ],
+      "content_w": 409,
+      "content_h": 461,
+      "foot": [
+        204.4,
+        464.0
+      ]
+    }
+  }
+}

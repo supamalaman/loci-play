@@ -1654,5 +1654,149 @@
       },
       "features": []
     }
+  },
+
+  "neoAndeanPlaza": {
+    "schemaVersion": 1,
+    "id": "neoAndeanPlaza",
+    "name": "Highland Cholet Court",
+    "setPiece": true,
+    "archetype": "terrace",
+    "map": [
+      ",,,,,,,,,,,,,",
+      ",,,,,,,,,,,,,",
+      ",,,///////,,,",
+      "///.......///",
+      ".............",
+      ".............",
+      "///.......///",
+      ",,,///////,,,",
+      ",,,,,,,,,,,,,",
+      ",,,,,,,,,,,,,"
+    ],
+    "height": [
+      "0000000000000",
+      "0000000000000",
+      "0000111110000",
+      "1111111111111",
+      "1111122211111",
+      "1111122211111",
+      "1111111111111",
+      "0000111110000",
+      "0000000000000",
+      "0000000000000"
+    ],
+    "spawns": {
+      "player": [
+        [
+          6,
+          1
+        ]
+      ],
+      "enemy": [
+        [
+          5,
+          8
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          7,
+          8
+        ]
+      ]
+    },
+    "requirements": {
+      "walkableLevels": true
+    },
+    "objects": [
+      {
+        "id": "neo-tower-house",
+        "type": "tower-house",
+        "sheet": "neo-andean",
+        "name": "Tower House",
+        "x": 6,
+        "y": 0,
+        "material": "stone",
+        "cover": 0.55,
+        "hp": 48,
+        "maxHp": 48,
+        "sightHeight": 2,
+        "blocksMove": true
+      },
+      {
+        "id": "neo-facade-court",
+        "type": "facade-court",
+        "sheet": "neo-andean",
+        "name": "Facade Court",
+        "x": 6,
+        "y": 9,
+        "material": "stone",
+        "cover": 0.55,
+        "hp": 44,
+        "maxHp": 44,
+        "sightHeight": 2,
+        "blocksMove": true
+      },
+      {
+        "id": "neo-dome-west",
+        "type": "dome-corner",
+        "sheet": "neo-andean",
+        "name": "Dome Corner",
+        "x": 0,
+        "y": 4,
+        "material": "stone",
+        "cover": 0.5,
+        "hp": 36,
+        "maxHp": 36,
+        "sightHeight": 2,
+        "blocksMove": true
+      },
+      {
+        "id": "neo-dome-east",
+        "type": "dome-corner",
+        "sheet": "neo-andean",
+        "name": "Dome Corner",
+        "x": 12,
+        "y": 5,
+        "material": "stone",
+        "cover": 0.5,
+        "hp": 36,
+        "maxHp": 36,
+        "sightHeight": 2,
+        "blocksMove": true
+      },
+      {
+        "id": "neo-terrace-hall",
+        "type": "terrace-hall",
+        "sheet": "neo-andean",
+        "name": "Terrace Hall",
+        "x": 10,
+        "y": 3,
+        "material": "stone",
+        "cover": 0.5,
+        "hp": 40,
+        "maxHp": 40,
+        "sightHeight": 2,
+        "blocksMove": true
+      }
+    ],
+    "note": "Neo-Andean highland cholet court (NA1): dry stepped 0-1-2 courtyard with all four Neo-Andean masonry landmarks as stone cover. Ending a turn on height >= 1 with sight to a foe under an active Vow cashes Highland Facade (+1 Inspiration, max 1/round).",
+    "visual": {
+      "style": "isometric",
+      "seed": 38,
+      "lighting": "day",
+      "palette": {
+        "stone": "#c4b09a",
+        "soil": "#6a4e35",
+        "turf": "#5f8f4a",
+        "water": "#3d8fa8",
+        "wall": "#8a7a68",
+        "ramp": "#b09a7e"
+      },
+      "features": []
+    }
   }
 };});

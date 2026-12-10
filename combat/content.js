@@ -407,6 +407,11 @@
     // answer with a shooter in range; traitActs lets beliefs and focus act (robot harm multipliers, believers preach,
     // ritual start odds by focus trait, ADHD's taste for variety (variety)). Each takes `sides` for a one-sided sim arm.
     aiLedger: { wallLine: false, curiosity: false, lookahead: false, answerModel: { on: true, prior: 0.15, announcedPrior: 0.5, costWeight: 1 }, walkCost: { on: true, weight: 0.5 }, reserve: { on: false, value: 3, range: 6 }, onePlan: { on: true },
+      // AI inner dialogue (claude-ai-inner-dialogue-spec ID1): temperament × body at decision time. Ships off; The Wound Speaks turns it on. Weights provisional (ID2 sims).
+      innerDialogue: { on: false, cap: 4, w: {
+        press: { hurt: { offense: 3, defense: -2 }, shaken: { offense: 2, defense: -1 }, strained: { offense: 2, defense: -2 } },
+        caution: { hurt: { offense: -2, defense: 2 }, shaken: { offense: -2, defense: 2 }, strained: { offense: -1, defense: 3 } },
+      } },
       // Warp Metric WM4 (teleportation-master-spec section 16; R-20261203-34): rows keyed by technique id, read by ai.js warpChoice for a holder whose
       // own turn logic asks (Greedigut, engine/greedigut.js, after his Notice). Run: a full bar and a line of minLine+ tiles ending beside a foe, never when
       // the shock tiles hold more of its own side than the other. Carry: while his Notice is pending and would miss or be taken, a carry that makes it land

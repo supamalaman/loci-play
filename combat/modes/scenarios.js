@@ -513,6 +513,16 @@
     const spec = { id: S.id, name: S.name, tier, objective };
     const rules = { ...(out.rules || {}), scenario: spec };
     if (S.houses === "always" && ctx.rules?.houses) rules.houses = { ...ctx.rules.houses, chance: { default: 1 } };
+    // AI inner dialogue ID1: a scenario's aiLedger merges one key deep over C.rules.aiLedger (engine replaces the whole object).
+    if (S.aiLedger && ctx.rules?.aiLedger) {
+      const base = ctx.rules.aiLedger, merged = { ...base };
+      for (const [k, v] of Object.entries(S.aiLedger)) {
+        const cur = base[k];
+        merged[k] = (cur && typeof cur === "object" && !Array.isArray(cur) && v && typeof v === "object" && !Array.isArray(v))
+          ? { ...cur, ...v } : v;
+      }
+      rules.aiLedger = merged;
+    }
     const sc = out.scenario, terrain = sc?.terrain || arenaName(out.arenaData, out.arenaData?.id, ctx);
     const title = unbound || boundTandem ? `The Trial: ${S.name} · ${terrain} · you move first` : `Random scenario: ${S.name} · ${terrain} · ${n} opponent${n === 1 ? "" : "s"}${sc?.ally ? ` · with ${ctx.characters?.[sc.ally]?.name || sc.ally}` : ""} · ${sc?.theyOpen ? "they move first" : "you move first"}`;
     const aimLabel = (() => {   // RA4: battle preview line "Opposing aim: <label>" when the scenario authors a rival aim

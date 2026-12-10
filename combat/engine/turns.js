@@ -664,6 +664,11 @@
       totemTurnEnd(s, a);   // ingredient totems: the host's count runs at her turn end (not the turn she woke it)
       ClassRuntime?.ma?.turnEnd(s, a, log);   // Ma (five concepts M1): a still turn in Still Stance banks 1
       ClassRuntime?.shardback?.turnEnd(s, a, log);   // Shardback F5a: Hard Place, +1 ΦF for a turn ended on ground she made
+      // Highland Facade (NA1, neoAndeanPlaza): vowed vantage on height >= 1 with sight to a foe → +1 Inspiration (cash max 1/round)
+      if (a && !a.defeated && s.arena?.id === "neoAndeanPlaza" && heightAt(s, a.x, a.y) >= 1 && Vows?.live?.(s, a)?.length) {
+        const foe = Object.values(s.actors).find((u) => u && !u.defeated && u.side !== a.side && hasSight(s, a.x, a.y, u.x, u.y));
+        if (foe) H.Inspiration?.cash(s, a, "Highland Facade: vowed vantage from the stepped terrace.");
+      }
       ClassRuntime?.mma?.turnEnd(s, a, log, { tileAt: H.tileAt });   // MMA Alternate SA4c2: Home Cage tops the ward by the wall
       ClassRuntime?.eldritch?.turnEnd(s, a, log);   // Eldritch F6: Amber Spine, +1 ΦF per foe ending its turn on her spine
       ClassRuntime?.chef?.turnEnd(s, a, log);   // Chef W6: Guest Right heals 2 at the receiver's turn end

@@ -154,7 +154,7 @@
       // range alone (2 tiles up to it, cut by Soul as Strike reach is), sight, one shot from the magazine; Strike itself is unchanged.
       gunShot(s, a, act) {
         const g = a.gun; if (!g) return "No gun worn.";
-        if (!(g.shots > 0)) return "Out of shots.";
+        if (!(g.shots > 0)) return "Out of shots: reload first.";
         const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || s.wild.find((m) => m.form === "unit" && m.x === tx && m.y === ty);
         if (!t || t.defeated) return "Shoot needs an opponent to aim at.";
         const reach = H.gunRange(s, a), d = dist(s, a.x, a.y, tx, ty);
@@ -162,6 +162,15 @@
         if (d > reach) return `The ${g.item} shoots ${reach} tiles.`;
         if (!H.hasSight(s, a.x, a.y, tx, ty)) return "The shot needs a clear line of sight.";
         return family.strike(s, a, { type: "strike", actor: a.id, target: [tx, ty], ...(act.aim ? { aim: act.aim } : {}), ...(act.steelWill ? { steelWill: true } : {}) }, g);
+      },
+      // Gun system GU2: Reload, 20 AP (utility; Quick Hands −5 per rank when GU2p lands the perk). Refills the worn gun to cap.
+      reloadGun(s, a) {
+        const g = a.gun; if (!g) return "No gun worn.";
+        if (g.shots >= g.cap) return "The magazine is full.";
+        const cost = s.rules.actionCosts.utility - 5 * Math.max(0, Math.floor(a.perks?.quickHands || 0));
+        const spendError = spendTempo(s, a, cost, "Reload"); if (spendError) return spendError;
+        g.shots = g.cap;
+        log(s, { kind: "act", actor: a.id, text: `${a.name} reloads.`, why: [`Reload (${cost} AP): fill the ${g.item} to ${g.cap}.`] });
       },
       grapple(s, a, act) {
         if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; }   // W1.3: no brawling in court
@@ -306,6 +315,12 @@
         return Object.values(s.actors).filter((u) => !u.defeated && u.side !== a.side).map((u) => ({ type: "gunShot", actor: a.id, target: [u.x, u.y] }))
           .filter((act) => H.preview(s, act).ok).map((act) => judge(s, act, extra, `Shoot (${act.target.join(",")}) · ${s.rules.actionCosts.strike} AP · ${a.gun.shots}/${a.gun.cap}`, s.rules.actionCosts.strike,
             `Shoot (${s.rules.actionCosts.strike} AP): ${a.gun.range} tiles, needs sight; cover on the line cuts it; passes the ward.`));
+      } },
+      reloadGun: { type: "reloadGun", drawer: "act", options(s, a, extra = {}) {   // Gun system GU2: one Reload row for a gun wearer, judged by preview
+        if (!a.gun) return [];
+        const cost = s.rules.actionCosts.utility - 5 * Math.max(0, Math.floor(a.perks?.quickHands || 0));
+        return [judge(s, { type: "reloadGun", actor: a.id }, extra, `Reload · ${cost} AP · ${a.gun.item} ${a.gun.shots}/${a.gun.cap}`, cost,
+          `Reload (${cost} AP): fill the ${a.gun.item} to ${a.gun.cap}.`)];
       } },
       throw: { type: "throw", drawer: "act", options(s, a, extra = {}) {
         const T = EmergentIdeas?.active(a).find((x) => x.id === "fulcrumThrow")?.effects;

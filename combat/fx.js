@@ -1661,6 +1661,7 @@
 
   return {
     DURATIONS, MATERIALS, MATERIAL_TINT, SHAKE, DEFAULTS, CONCEPTS, SHAPES, ULTIMATES, tint, look, cueFromAbility, actionLabel, facingRight, stopFromEvents, lineTiles,
+    normalizeTiles,   // TA3: drone sorties fly the beam's tile list
     ultimateId, script, marks, frame, createPlayer, paint,
   };
 });

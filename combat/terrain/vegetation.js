@@ -97,13 +97,16 @@
     if (!V.biomes[biomeAt(arena, 0)] && !V.biomes[arena.archetype]) return { ...arena, map: arena.map.slice(), objects: [] };   // interiors (the ship) grow nothing
     const rand = mulberry32(((opts.seed ?? arena.seed ?? 0) ^ 0x9e3779b9) >>> 0);
     const w = arena.map[0].length, h = arena.map.length;
-    let map = arena.map.slice(); const objects = []; let n = 0;
+    // Keep authored props (Neo-Andean landmarks, Heart Court, …); plants fill the rest. Taken tiles skip T/h and scatter.
+    let map = arena.map.slice(); const objects = (arena.objects || []).map((o) => ({ ...o, status: { ...(o.status || {}) } }));
+    let n = Math.max(0, ...objects.map((o) => +String(o.id || "").replace(/\D/g, "") || 0));
     const choice = new Map();
     const at = (x, y) => objects.find((o) => o.x === x && o.y === y);
 
     // 1. authored slots: T = tree, h = hedge. Mirror tiles reuse the same species when their biome matches.
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const ch = arena.map[y][x]; if (ch !== "T" && ch !== "h") continue;
+      if (at(x, y)) continue;   // an authored landmark already holds this tile
       const slot = ch === "T" ? "tree" : "hedge", biome = biomeAt(arena, x);
       const key = `${Math.min(x, w - 1 - x)},${y},${slot},${biome}`;
       if (!choice.has(key)) choice.set(key, weighted(rand, V.biomes[biome][slot]));

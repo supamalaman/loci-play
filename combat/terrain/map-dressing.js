@@ -26,6 +26,7 @@
   const D = (id, size) => ({ group: "objects", id: `dressing/${id}`, size });
   const P = (id, size) => ({ group: "plants", id: `${id}-3`, size });
   const PT = (id, size) => ({ group: "objects", id: `parterre/${id}`, size });   // the Parterre sheet (Muse's cut, 2026-10-26)
+  const NA = (id, size) => ({ group: "objects", id: `neo-andean/${id}`, size });   // Neo-Andean scenery (NA1, cursor-neo-andean-cut)
   const pillars = [T("pillarAncientStone", 0.7), T("pillarAncientBroken", 0.8), T("pillarIonicMarble", 0.7), T("pillarCorinthianMarble", 0.7), T("pillarTuscanGranite", 0.7)];   // the pillar objects' own art
   const parterre = [PT("full-example-1", 2.6), PT("var-a-1", 2), PT("var-c-1", 2), PT("var-e-1", 2.1), PT("fountains-1", 1.4), PT("fountains-3", 1.3), PT("statues-2", 0.7), PT("statues-3", 0.7),
     PT("statues-4", 0.7), PT("topiary-1", 0.6), PT("topiary-2", 1), PT("topiary-3", 0.6), PT("trees-shrubs-1", 0.7), PT("trees-shrubs-3", 0.7), PT("urns-2", 0.5), PT("edges-walls-gates-1", 1.5)];
@@ -43,6 +44,8 @@
     // The formal gardens: the parterre is the backdrop.
     gardenCourt: [...parterre, T("house-manor", 2)], terraceGarden: [...parterre, T("building-townhall", 2.3)],
     warfareField: [D("medieval-keep-intact", 2.1), D("medieval-palisade-intact", 1.9), D("medieval-foundry-intact", 2), D("medieval-rubble-keep", 1.4), D("medieval-rubble-palisade", 1.3), P("koa", 1.5)],
+    // Highland Cholet Court (NA1): the four Neo-Andean landmarks also stand as edge dressing behind the board.
+    neoAndeanPlaza: [NA("tower-house", 2.4), NA("facade-court", 2.6), NA("dome-corner", 2.2), NA("terrace-hall", 2.4)],
   };
   const ASTRAL = [D("astral-citadel-governance", 2.4), D("astral-observatory-research", 2), D("astral-harmony-temple-spiritual", 2.2), D("astral-gateway-transport", 2),
     D("astral-civilian-district-residential", 2), D("astral-celestial-garden-recreation", 2), D("astral-floating-island-large", 1.8), D("astral-floating-island-small", 1.3),

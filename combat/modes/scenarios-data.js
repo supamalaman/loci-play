@@ -57,6 +57,14 @@
       text:{open:"A small goblin straightens his bow tie and opens a much larger ledger. ‘Nothing personal. Just the particulars.’ Observe him, read his posted Statute, and vary your techniques: repeated witnessed attacks give him precedent.",
         mid:{when:{round:3},text:"His Objection adds a tax and refuses push, pull, stun and seed riders. It never cancels the damage. Leave the posted delivery behind, or show him something new."},
         result:{player:"He checks the final entry, nods, and closes the satchel. ‘Quite in order. Well played.’",enemy:"The little auditor finds one last discrepancy. ‘A rematch, once the paperwork is sorted?’",none:"The watch ticks. The ledger stays open, with room for another day."}}},
+    // AI inner dialogue ID1: The Wound Speaks — courageous Hot Pot Berserker presses when hurt; guarded Samurai shells up. Switch on for this battle only.
+    woundSpeaks: { id: "woundSpeaks", name: "The Wound Speaks", minTier: 1, weight: 1, arenas: ["warfareField"], quiet: true,
+      foes: { fixed: ["hot_pot_berserker", "samurai"], at: [[4, 3], [6, 5]] },
+      aiLedger: { innerDialogue: { on: true } },
+      objective: { kind: "classic" },
+      text: { open: "Two of them, and neither likes to bleed the same way. Watch what each does when you draw blood.",
+        mid: { when: { round: 3 }, text: "One presses through the cut. The other covers up. The pattern is the lesson." },
+        result: { player: "You read them both. The next wound will not surprise you.", enemy: "They walked away still answering their own bodies, not yours.", none: "The dust settles. Both still stand, and both still flinch their own way." } } },
     openHouse: { id: "openHouse", name: "The Open House", minTier: 1, weight: 1,   // SC03
       arenas: "any",
       foes: { crews: ["money", "civic"], exclude: LAW, count: [2, 2] },
@@ -631,6 +639,16 @@
         mid: { when: { round: 3 }, text: "Hit the ice they stand on. A light blow only cracks it; a harder one drops the floor. The paving under your feet stays whole." },
         result: { player: "The soldier is down.", enemy: "The soldier held the court. Next time hit the ice they stand on.",
           none: "The rounds run out." } } },
+    highlandCholetCourt: { id: "highlandCholetCourt", name: "Highland Cholet Court", minTier: 1, weight: 1,   // NA1 (gemini-neo-andean-plaza-spec): dry stepped 0-1-2 court with all 4 Neo-Andean landmarks; Highland Facade cashes +1 Inspiration on a vowed terrace
+      arenas: ["neoAndeanPlaza"],
+      foes: { fixed: ["soldier", "soldier"], holdTurns: 2 },
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "A highland cholet court steps 0-1-2 around four Neo-Andean stone landmarks. Hold a Vow on a terrace (height 1 or 2) with sight to a foe: Highland Facade pays +1 Inspiration, once a round.",
+        mid: { when: { round: 3 }, text: "The low courtyard hides you; the terrace pays. Climb, keep the Vow, and look a foe in the eye." },
+        result: { player: "The cholet court is yours.", enemy: "They held the terraces. Next time take the height under a Vow.",
+          none: "The rounds run out on the stepped court." } } },
     theExchange: { id: "theExchange", name: "The Exchange", minTier: 2, weight: 1,   // SC25 (R-20261110-52): teaching Mystery S3 held card + RIK R1 exchange together; tier 2 so the pinned tier-1 lists stay as they are; loop 1a1c7e9e5e6
       arenas: ["punchbowlRim"],
       foes: { fixed: ["student"], at: [[5, 4]], holdTurns: 2 },

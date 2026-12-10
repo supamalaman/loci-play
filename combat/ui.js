@@ -3233,6 +3233,7 @@
       U.s = E.create({ ...U.setupOpts, receiptId: `tourist-${Date.now()}-${seed}` , cognitive: U.account.cognitive, seeds: U.account.seeds, orgonite: { player: U.account.orgonite || 0 }, inspiration: U.setupOpts?.inspiration ?? (U.account.inspiration || 0), victories: U.setupOpts?.victories ?? (U.account.victories || {}), emissaryMemory: U.setupOpts?.emissaryMemory ?? (U.account.emissary || {}), self: U.account.self, mirror: U.account.mirror, unlockedSummons: A.unlockedSummons(U.account), contracts: U.account.contracts, imitatedTraits: IM ? IM.carried(U.account) : [], gaiaBoons: GB && !U.setupOpts?.focusedDreamTest ? GB.battleOptions(GB.of(U.account).standing) : [], perkMods: A.perkMods(U.account) }); U.s.ruinsAcct = { read: { ...(U.account.dive?.read || {}) }, taken: { ...(U.account.dive?.taken || {}) }, dives: U.account.dive?.dives || 0 }; U.actions = []; U.report = null; U.answered = null; U.fxPlayer?.skip(); if (root.FX3) FX3.release(); U.fxFrame = null; U.bubbles = []; U.actionCues = {}; U.facing = {};   // Sunken Ruins BD3: read-only dive-record snapshot for ruins below (the engine never writes the account)
       const sumoCue = sumoGyojiOpening(U.s); if (sumoCue) U.s.log.push(sumoCue);
       U.inBattle = true;
+      try { root.ConceptCombatDroneTowerArt?.clearSorties?.(); } catch (error) { console.warn("Drone sortie clear failed", error); }   // TA3: no leftover drones from the last fight
       if (!practice && !U.wasTestBattle) { const inv = U.s.actors.player?.inventory || []; U.packSources = packSourcesOf(inv, packed.carried); }   // Q1: which copies were packed, so a pickup never joins the default
       if (!practice && root.ConceptCombatInjury) { const kept = U.setupOpts?.injuries ?? U.account.injuries ?? {}; for (const a of Object.values(U.s.actors)) if (a.side === "player" && kept[a.character]) a.injuries = root.ConceptCombatInjury.begin(a, a, { injuries: kept }); }   // wounds cross battles (practice bodies arrive clean)
       if (!practice && U.s.actors.player) for (const text of Loot?.speakingLines?.(U.account) || []) U.s.log.push({ round: U.s.round, kind: "announce", actor: "player", text });   // Active Jinki (J1): round 1 names each soul that speaks
@@ -3571,6 +3572,7 @@
       if (packMoved) savePackSources();
       if (a.type === "riteComplete" && U.s.actors[a.actor]?.riteAugment?.ultMul > 1 && Ceremony) { const r = Ceremony.rite("tea", {}); if (Tracks) for (const c of r.cues) Tracks.cue(c.slot, c.opts || {}); flashTip(r.beats.join(" ")); }   // Tea T1: the seal beats twice and thumps (respec's eat pattern)
       try { root.ConceptCombatCardPlayFx?.play(document, document.querySelector(".cc-arena"), root.ConceptCombatCardPlayFx.cuesFor(E, U.s, U.s.log.slice(logFrom), controlledId(U.s), CardsUI), { motion: U.fullAnimation && !params.fast }); } catch (error) { console.warn("Card play animation failed", error); }   // Battle Cards C7c (R-20261123-46): a played card shows its art over the arena, to the viewers the awareness rule allows; a throw here must never stop act() after the state moved
+      try { root.ConceptCombatDroneTowerArt?.noteLog?.(U.s.log.slice(logFrom), performance.now()); } catch (error) { console.warn("Drone sortie note failed", error); }   // TA3: one sortie per logged tower shot
       announceSystemNote(a);   // Observe teaches O3: the first successful observe of a kind notes the system, once per account
       if (U.s.outcome && U.account?.stakeEscrow && !U.account.stakeEscrow.outcome) { U.account = { ...U.account, stakeEscrow: { ...U.account.stakeEscrow, outcome: U.s.outcome.winner || "none" } }; saveAccount(); }   // decided: record it before anything below can throw
       drainStakes();   // W5.3: settled wagers return to the purse after every act
@@ -4756,6 +4758,16 @@
         g.restore();
       }
       if (cam) isoFlush(cam, guides);
+      // TA3: attack-drone sorties over the board (draw-only; clock is performance.now).
+      try {
+        const DTA = root.ConceptCombatDroneTowerArt;
+        if (DTA?.drawSorties && U.fullAnimation && !params.fast && !testBattle()) {
+          DTA.drawSorties(g, (tx, ty) => tileXY(tx, ty), performance.now(), {
+            tw: geo.tw, th: geo.th, artBox, redraw: () => { if (U.s) draw(); },
+            objectAt: (id) => (s.arena?.objects || []).find((o) => o.id === id),
+          });
+        }
+      } catch (error) { console.warn("Drone sortie draw failed", error); }
       drawMarkTrace(s);
       { const Overlay = (typeof self !== "undefined" ? self : this).ConceptCombatMagentaOverlay;
         Overlay?.draw?.(g, s, { centre, viewer: s.actors?.player, reduced: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, H: { hasSight: (st, x1, y1, x2, y2) => !unseen(x2, y2), dist: (st, x1, y1, x2, y2) => Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2)) } }); }
@@ -5239,10 +5251,16 @@
         if (fallen && poseSprites[communeArt(fallen.sprite)]?.["knocked-out"]?.naturalWidth) return;
         g.save(); g.filter = "grayscale(1) brightness(.55)"; const drawn = drawLivingObject(o, x, y, tw, th, palette); g.restore(); return drawn;
       }
-      const drawn = drawLivingObject(o, x, y, tw, th, palette), DTA = root.ConceptCombatDroneTowerArt;   // drone tower art TA1 (drone-tower-art.js): a towered object's tower stands over it
-      return DTA ? DTA.drawOver(g, o, drawn, x, y, tw, th, { foot: spriteFoot(th), artBox, log: spriteLog, redraw: () => { if (U.s) draw(); } }) : drawn;
+      const drawn = drawLivingObject(o, x, y, tw, th, palette), DTA = root.ConceptCombatDroneTowerArt;   // drone tower art TA1+TA2 (drone-tower-art.js): state sprites + owner ring over the anchor
+      if (!DTA) return drawn;
+      const owner = U.s && o.tower?.owner ? U.s.actors[o.tower.owner] : null;
+      const stance = U.s && owner ? E.stance(U.s, controlledId(U.s), owner.id) : (o.tower?.side === "player" ? "ally" : o.tower?.side === "enemy" ? "enemy" : "other");
+      return DTA.drawOver(g, o, drawn, x, y, tw, th, {
+        foot: spriteFoot(th), artBox, log: spriteLog, redraw: () => { if (U.s) draw(); },
+        state: U.s, H: E.geometry, strokeRing, stance, now: performance.now(),
+      });
     }
-    const objectSpriteId = (o) => o.kind === "plant" ? (o.form === "tree" ? "tree" : o.form) : o.type === "house" || o.type === "orgonite" ? o.sprite : o.type?.startsWith("parterre") ? `parterre/${o.type}` : o.type;   // parterre art lives in its own folder; the loading screen asks the same question
+    const objectSpriteId = (o) => o.kind === "plant" ? (o.form === "tree" ? "tree" : o.form) : o.type === "house" || o.type === "orgonite" ? o.sprite : o.sheet === "neo-andean" || o.type?.startsWith("neo-andean/") ? (o.type.startsWith("neo-andean/") ? o.type : `neo-andean/${o.type}`) : o.type?.startsWith("parterre") ? `parterre/${o.type}` : o.type;   // neo-andean / parterre art live under objects/<folder>/; the loading screen asks the same question
     function drawLivingObject(o, x, y, tw, th, palette) {
       // Sprite art answers with the rectangle it filled, which is what the isometric board needs to know what it covers.
       const plant = o.kind === "plant" && drawSpeciesPlant(o, x, y, tw, th); if (plant) return plant;
@@ -5762,7 +5780,7 @@
             why: can.ok ? `${C.concepts[def.concept]?.name || def.concept} · ${def.drawback?.text || ""} Answers once a battle.` : can.reason, off: !can.ok };
         }).filter(Boolean) : []),
         ...(PC && SM && s.pactActive && !s.actors[s.pactActive.summonId]?.defeated ? [{ id: "dismissPact", label: `Dismiss ${SM.data.summons[s.pactActive.line]?.name || "summon"} · free`, off: controlledId(s) !== s.pactActive.owner, why: controlledId(s) !== s.pactActive.owner ? "Only the caller dismisses the call." : "Send them home cleanly: builds standing toward the rate. Free, and keeps your turn." }] : [])]);
-      if (U.menu === "strike") return [...(p.gun ? [{ id: "gunShot", shoot: true, off: !(p.gun.shots > 0), label: `Shoot · ${s.rules.actionCosts.strike} AP · ${p.gun.item} ${p.gun.shots}/${p.gun.cap}`, why: p.gun.shots > 0 ? `Shoot (${s.rules.actionCosts.strike} AP): ${p.gun.range} tiles, needs sight; cover on the line cuts it; passes the ward.` : "Out of shots." }] : []),   // Gun system GU1: only a gun wearer sees it
+      if (U.menu === "strike") return [...(p.gun ? [{ id: "gunShot", shoot: true, off: !(p.gun.shots > 0), label: `Shoot · ${s.rules.actionCosts.strike} AP · ${p.gun.item} ${p.gun.shots}/${p.gun.cap}`, why: p.gun.shots > 0 ? `Shoot (${s.rules.actionCosts.strike} AP): ${p.gun.range} tiles, needs sight; cover on the line cuts it; passes the ward.` : "Out of shots: reload first." }, { id: "reloadGun", reload: true, ap: s.rules.actionCosts.utility - 5 * (p.perks?.quickHands || 0), off: p.gun.shots >= p.gun.cap, label: `Reload · ${s.rules.actionCosts.utility - 5 * (p.perks?.quickHands || 0)} AP · ${p.gun.item} ${p.gun.shots}/${p.gun.cap}`, why: p.gun.shots >= p.gun.cap ? "The magazine is full." : `Reload (${s.rules.actionCosts.utility - 5 * (p.perks?.quickHands || 0)} AP): fill the ${p.gun.item} to ${p.gun.cap}.` }] : []),   // Gun system GU1/GU2: only a gun wearer sees Shoot and Reload
         ...["head", "arms", "legs"].map((z) => ({ id: `aim:${z}`, aim: z, label: `Aim ▸ ${z} (+${s.rules.injury.aimAp} AP, −${Math.round(s.rules.injury.aimMiss * 100)}%)${U.strikeAim === z ? " · SET" : ""}`, why: "A called shot: a landed blow wounds that zone whatever the damage. Pick an effort below to throw it." })),
         { id: "aim:none", aimClear: true, label: `Aim ▸ none${!U.strikeAim ? " · SET" : ""}`, why: "Strike without a called shot: no extra AP and no added miss chance." },
         ...[10, 25, 40, 50, 75, 100, 125, 150].filter(points => points <= (E.mindset(s, controlledId(s))?.noOverclock ? Math.min(p.tempo, s.rules.actionCosts.strikeMax) : Math.min(p.tempo + s.rules.maxTempoDebt, s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction))).map(points => ({ id: String(points), effort: points, why: `A blow worth ${Math.round(s.rules.strike.potency * points / s.rules.actionCosts.strike)} potency for ${points} AP, no ΦF. You pick its target next. ${points > p.tempo ? `Tempo debt: ${points - p.tempo} AP, repaid from your next turn's budget.` : "No tempo debt."}`, label: `${points > s.rules.actionCosts.strikeMax ? "Overclocked strike" : points === 10 ? "Quick jab" : points === 50 ? "Committed strike" : points === 25 ? "Balanced strike" : "Heavy strike"} · ${points} AP · ${Math.max(0,points-p.tempo)} debt · ${Math.round(s.rules.strike.potency * points / s.rules.actionCosts.strike)} potency` })),
@@ -6293,6 +6311,7 @@
       if (U.menu === "convene") return act({ type: "convene", actor: controlledId(s), target: it.id.slice(8) });
       if (U.menu === "mockTrial" && it.id.startsWith("accuse:")) return act({ type: "invokeTrial", actor: "player", target: it.id.slice(7) });
       if (U.menu === "strike" && it.shoot) { U.menu = "root"; U.mode = "target"; U.sel = { strike: true, shoot: true, tg: (({ range, legal }) => ({ range, legal: legal.filter((l) => E.preview(U.s, { type: "gunShot", actor: p.id, target: l.at }).ok) }))(strikeTargeting(p.gun.range)) }; U.cursor = [p.x, p.y]; return render(); }   // Gun system GU1
+      if (U.menu === "strike" && it.reload) { U.menu = "root"; return act({ type: "reloadGun", actor: "player" }); }   // Gun system GU2: Reload needs no target
       if (U.menu === "strike" && it.throwPick) { U.menu = "root"; U.mode = "target"; U.sel = { strike: true, throwPick: true, tg: throwPickTargeting() }; U.cursor = [p.x, p.y]; return render(); }
       if (U.menu === "strike" && it.submitOn) { const t = U.s.actors[it.submitOn]; U.menu = "root"; return act({ type: "pressSubmission", actor: "player", target: [t.x, t.y], pay: it.pay === "inspiration" ? "inspiration" : null, commit: !!it.finish }); }
       if (U.menu === "strike" && it.grapple) { U.menu = "root"; U.mode = "target"; U.sel = { strike: true, grapple: true, tg: strikeTargeting(U.s.rules.grapple.range) }; U.cursor = [p.x, p.y]; return render(); }

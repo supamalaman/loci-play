@@ -118,6 +118,55 @@
     }
     return { weightMul, temperatureAdd };
   }
+
+  // AI inner dialogue (claude-ai-inner-dialogue-spec ID1): temperament side from motives (selfHealth × caution).
+  // Under 1 = press, over 1 = caution, exactly 1 = neutral (no term). caution reads 1 until AI Sight T2 lands.
+  function innerSide(motives) {
+    const g = (motives?.caution ?? 1) * (motives?.selfHealth ?? 1);
+    if (g < 1) return "press";
+    if (g > 1) return "caution";
+    return null;
+  }
+
+  // Bounded additive term: Σ W[side][reading][kind] × reading, clamped to ±cap. kind is "offense" or "defense".
+  function innerDelta(side, readings, kind, w, cap) {
+    if (!side || (kind !== "offense" && kind !== "defense")) return 0;
+    const table = w?.[side];
+    if (!table) return 0;
+    let sum = 0;
+    for (const reading of ["hurt", "shaken", "strained"]) {
+      sum += (table[reading]?.[kind] ?? 0) * (readings?.[reading] || 0);
+    }
+    const c = cap == null ? 4 : cap;
+    return Math.max(-c, Math.min(c, sum));
+  }
+
+  // Which of the unit's own traits put it furthest on that side (ties: first in the trait list).
+  function innerTraitOf(traits, side, motivesTable) {
+    if (!side) return null;
+    const table = motivesTable || traitMotives;
+    let best = null, bestDist = -1;
+    for (const t of traits || []) {
+      const id = typeof t === "string" ? t : t?.id;
+      if (!id || !table[id]) continue;
+      const m = table[id];
+      const g = (m.caution ?? 1) * (m.selfHealth ?? 1);
+      const dist = side === "press" ? (g < 1 ? 1 - g : -1) : side === "caution" ? (g > 1 ? g - 1 : -1) : -1;
+      if (dist > bestDist) { bestDist = dist; best = id; }
+    }
+    return best;
+  }
+
+  // Reading whose absolute contribution to the term is largest (Text table pick).
+  function innerTopReading(side, readings, kind, w) {
+    if (!side || !kind) return "hurt";
+    let top = "hurt", best = -1;
+    for (const reading of ["hurt", "shaken", "strained"]) {
+      const v = Math.abs((w?.[side]?.[reading]?.[kind] ?? 0) * (readings?.[reading] || 0));
+      if (v > best) { best = v; top = reading; }
+    }
+    return top;
+  }
   function createMind(actor, { posture = "aggressive", personality = {}, seed = 0 } = {}) {
     const base = postures[posture] || postures.aggressive;
     const mul = personality.weightMul || {};
@@ -210,5 +259,5 @@
     return { ...mind, weights: w, reliability: { ...(mem.reliability || {}) } };
   }
 
-  return { FEATURES, postures, phases, fallback, rules, traitMotives, personalityFor, features, createMind, choose, phaseFor, learn, exportMemory, importMemory };
+  return { FEATURES, postures, phases, fallback, rules, traitMotives, personalityFor, innerSide, innerDelta, innerTraitOf, innerTopReading, features, createMind, choose, phaseFor, learn, exportMemory, importMemory };
 });
