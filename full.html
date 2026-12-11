@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="combat/combat.css">
   <link rel="stylesheet" href="combat/ai/decision-inspector.css">
   <link rel="stylesheet" href="combat/surface/surface.css">
+  <link rel="stylesheet" href="combat/surface/surface-mobile.css">
 </head>
 <body>
   <!-- Update ticker (Mala, 2026-10-14): shows when a newer build is staged; Restart installs it. -->
@@ -20,8 +21,9 @@
     <!-- Home (Mala, 2026-10-26): Concept Combat leads; study and labs follow. app.js renderLibrary / renderDuels fill it. -->
     <header class="lib-top">
       <div class="brand">LOCI<span>concept duels &amp; memory palaces</span></div>
-      <span class="lib-tools"><span class="app-version" data-version title="The Loci build you are running"></span><button class="app-restart app-restart-icon" type="button" data-restart title="Close and reopen Loci" aria-label="Restart Loci">↻</button></span>
+      <span class="lib-tools"><span class="app-version" data-version title="The Loci build you are running"></span><button type="button" class="whats-new-open" id="whatsNewBtn" hidden>What's new</button><button class="app-restart app-restart-icon" type="button" data-restart title="Close and reopen Loci" aria-label="Restart Loci">↻</button></span>
     </header>
+    <div id="whatsNew" class="whats-new" hidden></div>
     <div id="ccHome" class="cc-home" aria-label="Concept Combat"></div>
     <h2 class="shelf">Study <span>Memory palace walks: read the stations in order, then test yourself in Recall mode</span></h2>
     <div id="walks" class="walks walks-compact"></div>
@@ -146,6 +148,7 @@
   <script src="combat/classes/clown.js"></script>
   <script src="combat/classes/burlesque-dancer.js"></script>
   <script src="combat/classes/mma-fighter-alternate.js"></script>
+  <script src="combat/orgonite/orgonite.js"></script>
   <script src="combat/classes/class-runtime.js"></script>
   <script src="combat/maid-systems.js"></script>
   <script src="combat/content.js"></script>
@@ -249,7 +252,6 @@
   <script src="combat/summons/questions.js"></script>
   <script src="combat/summons/contracts.js"></script>
   <script src="combat/dream/dream-data.js"></script>
-  <script src="combat/orgonite/orgonite.js"></script>
   <script src="combat/dream/dream.js"></script>
   <script src="combat/dream/enemy-dreams-data.js"></script>
   <script src="combat/summons/familiar-picker.js"></script>
@@ -405,6 +407,8 @@
   <script src="combat/emergent/scenarios.js?v=1.2.4"></script>
   <script src="combat/emergent/math-domain.js?v=1.2.6"></script>
   <script src="combat/emergent/lab-ui.js?v=1.2.6"></script>
+  <script src="changelog-data.js"></script>
+  <script src="whats-new.js"></script>
   <script src="update-check.js"></script>
   <script src="web-shim.js"></script>
   <script src="app.js"></script>

@@ -583,7 +583,7 @@
     }, "burlesque-dancer"),
     // Greek Hero GH2: stance engine live; passives honorable/dutiful and apatheia stay data-only this slice (engine still does not read them).
     // Art: greek-warden (greek-hero folder holds the Roman Emperor's Marcus Aurelius art).
-    greek_hero: Object.assign(B(["premeditation", "amorFati", "innerCitadel", "makeDo", "wasteNothing", "hegemonikon"], { primaryBasic: "premeditation", primaryRefined: "amorFati", secondaryBasic: "makeDo", secondaryRefined: "wasteNothing" }, {
+    greek_hero: Object.assign(B(["premeditation", "amorFati", "innerCitadel", "makeDo", "wasteNothing", "leanSeason", "hegemonikon"], { primaryBasic: "premeditation", primaryRefined: "amorFati", secondaryBasic: "makeDo", secondaryRefined: "wasteNothing" }, {
       honorable: { trigger: "a Strike against any foe but the strongest standing one, while that foe stands unstruck (staged: passives/apatheia follow GH2 stances)", effect: { strikeApAdd: 5 }, bound: "+5 AP a Strike; never strikes a stunned, soothed or unaware target", counter: "Stand as the strongest foe and let him come to you, or strike first so the challenge is spent." },
       dutiful: { trigger: "abandoning a course he accepted as an order (staged: passives/apatheia follow GH2 stances)", effect: { apLoss: 5 }, bound: "5 AP per abandoned order; a completed order earns the ordinary reward and no more", counter: "Give him no orders worth keeping, or make the kept order the wrong one." },
     }, "greek-warden"), { staged: ["hegemonikon"] }),   // Hegemonikon remains staged until a later slice wires the merge

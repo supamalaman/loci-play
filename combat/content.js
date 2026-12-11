@@ -2412,7 +2412,7 @@
     wilds: { name: "Wilds", blurb: "A beast, or a person whose partner in the fight is a living thing outside the city." },
     court: { name: "Court", blurb: "A ruler, a champion of a ruler, or a legend whose fight is an office." },
     arcane: { name: "Arcane", blurb: "Witchcraft, a spirit, a rite, or a curse, practiced as the kit." },
-    spirit: { name: "Spirit", blurb: "A spirit of the land, the sea or the dead, bound by laws older than people." },   // Mala, 2026-10-31: the Fae are a subfaction of the spirit; the Forest Spirit is its first member (docs/fae.md)
+    spirit: { name: "Spirit", blurb: "A spirit of the land, the sea, the dead or the astral, bound by laws older than people." },   // CS1 (R-20261205-14/-15): astral joined the Spirit test
     civic: { name: "Civic", blurb: "The work keeps a place people live in standing: law, care, building, and the homestead at the edge." },
     green: { name: "Green", blurb: "The subject is the living land: grow it, read it, keep it." },
     ink: { name: "Ink", blurb: "The work is an image a person made, on paper, a panel, a print, or a screen." },
@@ -2426,7 +2426,8 @@
     ayodhya: { name: "Ayodhya", blurb: "The fight keeps a word given: an exile, a vow, a debt of devotion, honoured at a cost." },   // House of Rama (docs/ramayana-faction.md)
     interdimensional: { name: "Interdimensional", blurb: "They step between dimensions, and what they carry spills through with them." },   // Mala, 2026-10-26: a new crew for the Hot Pot Berserker
     statesman: { name: "Statesman", blurb: "Holds the polis without ruling it: a citizen whose fight is the law, owed no throne and no bench." },   // the Greek Hero's crew (Mala, 2026-12-05, R-20261205-14; test from cursor-stoicism-greek-hero-spec)
-    rogues: { name: "Rogues", blurb: "Checked against every other crew and still no house." },
+    horizon: { name: "Horizon", blurb: "The fight is a journey past the edge of the map, and coming back is not promised." },   // CS1 (R-20261205-14/-15): Aviator Hero first; Amelia joins with AE1
+    rogues: { name: "Independents", blurb: "They stand with no one but themselves. Each keeps their own opinion of you." },   // CS1 rename; id stays rogues (R-20261205-24)
   };
   // Foe names (Mala, 2026-10-20): every non-boss opponent in a random battle gets a given name, shown as "Name: Class".
   // A class's own pool first, then the shared fallback; seeded by the battle, never twice in one battle. Characters who
@@ -2462,8 +2463,8 @@
     agi: "lab", agent_swarm: "lab", android_maker: "lab", clockwork: "lab", defective_machine: "lab", hacker: "lab", ornithopter: "lab", robot_mechanic: "lab", scientist: "lab", sieve: "lab", steam_walker: "lab",
     animalTamer: "wilds", boarman: "wilds", ecologist: "wilds", esker: "wilds", hedge_witch: "wilds", monkey_king: "wilds", mutant_boar: "wilds", mycologist: "wilds", ranger: "wilds", shaman: "wilds",
     black_armor: "court", triumvirate_hero: "court", daedalus: "court", general: "court", knight: "court", magistrate: "court", mao_zedong: "court", odysseus: "court", oni_yokozuna: "court", paladin: "court", pharaoh: "court", president: "court", samurai: "court", soldier: "court",
-    artemesia: "arcane", bastet: "arcane", celestial_priestess: "arcane", devouring_mother: "arcane", ember_judge: "arcane", forest_spirit: "spirit", frogan: "arcane", hypnotist: "arcane", florence_oloo: "lab", chitinous_archbishop: "arcane", chitin_bishop: "arcane", shardback: "cosmic", eldritch: "cosmic", jujutsu_sorcerer: "arcane", medusa: "arcane", new_oni: "arcane", ritual_chanter: "arcane", tofu_archer: "arcane", tofu_warden: "arcane", tofu_yokai: "arcane", wizard: "arcane",
-    moonflower: "arcane", archivist_elf: "arcane", bard_elf: "arcane", dark_elf_warrior: "arcane", astral_security: "arcane", celestial_astral: "arcane",
+    artemesia: "arcane", bastet: "arcane", celestial_priestess: "arcane", devouring_mother: "arcane", ember_judge: "arcane", forest_spirit: "spirit", frogan: "arcane", hypnotist: "arcane", florence_oloo: "lab", chitinous_archbishop: "arcane", chitin_bishop: "arcane", shardback: "interdimensional", eldritch: "interdimensional", jujutsu_sorcerer: "arcane", medusa: "arcane", new_oni: "arcane", ritual_chanter: "arcane", tofu_archer: "arcane", tofu_warden: "arcane", tofu_yokai: "arcane", wizard: "arcane",
+    moonflower: "spirit", archivist_elf: "spirit", bard_elf: "spirit", dark_elf_warrior: "arcane", astral_security: "spirit", celestial_astral: "spirit",
     auditor_goblin: "civic", architect: "civic", cleric: "civic", doctor: "civic", engineer: "civic", fbi_agent: "civic", mason: "civic", pioneer: "civic", planner: "civic", police_officer: "civic", policeOfficer: "civic", surveyor: "civic", tactical_operative: "civic", yogaInstructor: "civic",
     arborist: "green", fieldBotanist: "green", gardener: "green", pathfinder: "green", rainkeeper: "green",
     cyanotype_artist: "ink", mangaka: "ink", modern_artist: "ink", origamist: "ink",
@@ -2485,7 +2486,7 @@
     white_jacket_gunner: "posterity",
     bronze_admin: "posterity",
     horned_suit: "posterity",
-    archivist: "rogues", aviator_hero: "rogues", black_swan_warrior: "rogues", control: "rogues", gemini: "rogues", sage: "rogues", warden: "rogues",
+    archivist: "posterity", aviator_hero: "horizon", black_swan_warrior: "rogues", control: "rogues", gemini: "rogues", sage: "rogues", warden: "rogues",
     bard_artificer: "stage", burlesque_dancer: "stage", clown: "stage", big_game_hunter: "wilds", mma_fighter_alternate: "street", hermes: "divinity", kaikeyi: "court",
     cactusguard: "civic", cactuswar: "street", pixel_treant: "cosmic",
     fox_strategist: "court",   // FS1: "A ruler, a champion of a ruler, or a legend whose fight is an office": she fights as field command, beside the General and Odysseus

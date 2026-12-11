@@ -32,7 +32,9 @@
   const COPY = {
     plant: "Plant orgonite",
     refusal: "Orgonite grounds the dream here.",
-    help: "Plant orgonite · 40 AP · 1 puck. Raises a 24 HP tower on an adjacent open tile. Its r=2 field (5×5, two tiles in any direction including diagonals) stops Dream Space from opening, stops dream monsters from surfacing, hits dream monsters ×1.25 inside the field, and costs any summon 1 extra turn at turn end (overrides a frozen Dream Space clock; two fields still cost 1 extra, not 2). One tower per side. Neutral: it grounds your own dream and summons too.",
+    leapRefusal: "The orgonite field grounds the leap here.",
+    groundedLeap: "Grounded the Leap: orgonite planted against a sworn teleporter.",
+    help: "Plant orgonite · 40 AP · 1 puck. Raises a 24 HP tower on an adjacent open tile. Its r=2 field (5×5, two tiles in any direction including diagonals) stops Dream Space from opening, stops dream monsters from surfacing, hits dream monsters ×1.25 inside the field, grounds Slip Bubble and Carry the Bubble when either end of the leap is in the field, and costs any summon 1 extra turn at turn end (overrides a frozen Dream Space clock; two fields still cost 1 extra, not 2). One tower per side. Neutral: it grounds your own dream, summons and leaps too.",
     thin: "stay thins in the orgonite field",
     charm: "Orgonite charm",
     groundWhy: `Orgonite Drilled: a reaction, ${REACT.puck} puck, ${REACT.debt} AP owed next turn.`,
@@ -48,6 +50,15 @@
   }
   function inField(objects, x, y) {
     return liveTowers(objects).some((o) => cheb(o.x, o.y, x, y) <= RULES.radius);
+  }
+  // OT1 (gemini-orgonite-anti-teleport-spec): either end of a voluntary leap inside a live tower's r=2 field is refused (both sides).
+  function teleportBlocked(s, from, to) {
+    const objects = s?.arena?.objects;
+    const [fx, fy] = from || [];
+    const [tx, ty] = to || [];
+    if (fx == null || fy == null || tx == null || ty == null) return null;
+    if (inField(objects, fx, fy) || inField(objects, tx, ty)) return COPY.leapRefusal;
+    return null;
   }
   function extraTicks(objects, x, y) {
     return inField(objects, x, y) ? RULES.extraSummonTicks : 0;
@@ -133,6 +144,13 @@
     const S = Suits();
     return !!a && (traitIds(a).includes(REACT.trait) || (!!S && Object.prototype.hasOwnProperty.call(S.PAIRS, a.character) && S.is(a)));
   }
+  // Charm / Posterity drilled wearer vs a unit that voluntarily relocated this round (RULES.damageMul).
+  function relocatedHitMul(attacker, target, round) {
+    if (!attacker || !target || target.relocatedRound !== round) return 1;
+    const charm = typeof attacker.passives?.dreamMonsterDamageMul === "number";
+    if (!charm && !drilled(attacker)) return 1;
+    return RULES.damageMul;
+  }
   function armDrilled(s) {   // battle start: one puck on each drilled unit's own actor (a clone or a later arrival gets none)
     for (const u of Object.values(s.actors || {})) if (drilled(u) && u.orgonite == null) u.orgonite = REACT.puck;
   }
@@ -182,5 +200,5 @@
     return null;
   }
 
-  return { RULES, CHARM, COPY, REACT, drilled, armDrilled, groundTheDream, liveTowers, inField, extraTicks, dreamDamageMul, charmDamageMul, charmChoice, plantError, plantSites, makeTower };
+  return { RULES, CHARM, COPY, REACT, drilled, armDrilled, groundTheDream, liveTowers, inField, teleportBlocked, relocatedHitMul, extraTicks, dreamDamageMul, charmDamageMul, charmChoice, plantError, plantSites, makeTower };
 });

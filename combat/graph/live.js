@@ -31,7 +31,8 @@
   // Already implemented in engine.js (credited there by id) so the live layer must not double-apply them.
   const credited = { "opp-adaptation-reads-the-habit": "engine: hit() counts practice as one stack against an adapted target", "opp-haste-spoils-the-work": "engine: Measure Twice is refused under tempo debt",
     "opp-craft-makes-it-keep": "engine: a Preservation ward by or on a craftsman lasts a turn longer", "opp-craft-keeps-the-tool": "class runtime: a friendly adjacent workstation gains 4 HP once at the craftsman's turn start", "comp-barrier-craftsmanship": "engine: manifest dresses Shield Wall", "comp-craftsmanship-timing": "engine: manifest takes 5 AP off at full practice",
-    "opp-feint-breaks-focus": "engine: hit() breaks Focus on a Feint", "opp-resonance-breaks-focus": "engine: hit() breaks Focus on a resonance hit" };
+    "opp-feint-breaks-focus": "engine: hit() breaks Focus on a Feint", "opp-resonance-breaks-focus": "engine: hit() breaks Focus on a resonance hit",
+    "comp-stoicism-austerity": "class runtime: Stoicism.pay wantNothing ×1.25 with empty cellar", "comp-austerity-stoicism": "class runtime: Austerity.onRation chosenFast +10 AP", "comp-stoicism-craftsmanship": "class runtime: Stoicism.damageMods rehearsedHarm practice" };
 
   function damageMods({ s, src, tgt, inst, damageType }) {
     const out = { mult: 1, notes: [], used: [], strip: [], skipBrace: false };

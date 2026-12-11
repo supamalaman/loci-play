@@ -75,7 +75,7 @@
         { const no = H.Inspiration.crescendoRefuses(s, a, m); if (no) return no; }
         if (m.cost > 0 && ClassRuntime?.arctic?.runeReady(a, act.ability)) { m.cost = 0; m.runeReady = true; }   // the Arctic Guardian (AG1): Rune Ready, her first Trip Threshold each turn costs 0 ΦF   // a Crescendo technique needs its Inspiration and only one is in force (ledgers.js)
         const crescendoFree = H.Inspiration.crescendoFree(s, a, act.ability, m); if (crescendoFree) Object.assign(m, { tempoCost: 0, cost: 0, lfPrice: 0 });   // the bend: this cast is free (stamped at commit)
-        { const off = ClassRuntime?.austerity?.discount(s, a, act.ability) || 0; if (off && m.cost > 1) m.cost = Math.max(1, m.cost - off); }   // Make Do (Greek Hero GH1): the next technique this round costs 2 less ΦF, min 1
+        { const off = ClassRuntime?.austerity?.discount(s, a, act.ability) || 0; if (off && m.cost > 1) { m.cost = Math.max(1, m.cost - off); ClassRuntime.austerity.onRation?.(s, a, H); } }   // Make Do / Lean Season (GH1/GH3); chosenFast banks AP when austerity+stoicism rations bite
         if (m.cost > 0 && ClassRuntime?.fox?.quickOrders(a, act.ability)) { m.cost = 0; m.quickOrders = true; }   // The Fox Strategist (FS1): Quick Orders, her first Assign the Task each turn costs 0 ΦF
         { const off = ClassRuntime?.ma?.discount(a) || 0; if (off && m.cost > 0) { m.cost = Math.max(0, m.cost - off); m.maDiscounted = true; } }   // Ma: The Space Between's discount on the next technique
         if (["cure", "markTrace"].includes(m.effect) && (act.from || internal?.prepaid)) return "This technique must be delivered in person.";

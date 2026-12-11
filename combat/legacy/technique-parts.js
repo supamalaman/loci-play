@@ -3410,6 +3410,7 @@
     amorFati: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
     innerCitadel: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
     makeDo: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
+    leanSeason: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
     premeditation: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
     wasteNothing: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}}
   });

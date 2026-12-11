@@ -495,9 +495,9 @@
     // stoicism (hypotheses)
     falseImpression: { impl: "new", text: "A fabricated impression wins assent: the stance answers the wrong event." },
     movedBody: { impl: "new", text: "Forced movement lands on the body; stances and conversions still fire." },
-    wantNothing: { impl: "new", params: ["mul"], text: "While holding no stockpile, conversions pay out at this multiplier." },
-    chosenFast: { impl: "new", text: "Rationed costs bank agency instead of biting." },
-    rehearsedHarm: { impl: "new", text: "A harm survived under Premeditation counts as practice toward the repeated defense." },
+    wantNothing: { impl: "live", params: ["mul"], text: "While holding no stockpile, conversions pay out at this multiplier." },
+    chosenFast: { impl: "live", text: "Rationed costs bank agency instead of biting." },
+    rehearsedHarm: { impl: "live", text: "A harm survived under Premeditation counts as practice toward the repeated defense." },
     // credit (hypotheses; the Tallyman's concept, admitted after his reveal, 2026-10-20)
     interestCap: { impl: "new", params: ["maxInterest"], text: "A loan written under a posted rule may collect at most this much interest." },
     debtFirst: { impl: "new", params: [], text: "A debtor pays what it owes before a committed promise can draw on the same action points." },

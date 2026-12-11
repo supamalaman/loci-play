@@ -1,0 +1,121 @@
+/* Forum Mobile FM2 (claude-forum-mobile-spec): every rule under the flavor.
+   Inert without [data-flavor="forum-mobile"]. Portrait: foe on top, you below,
+   menu as a bottom sheet; 44×44 targets; safe-area padding; no horizontal scroll at 360. */
+[data-flavor="forum-mobile"] .cc-surface {
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  gap: 8px;
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+[data-flavor="forum-mobile"] .cc-surface-stage {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  align-items: stretch;
+  min-height: 0;
+  gap: 8px;
+}
+[data-flavor="forum-mobile"] .cc-surface-side.is-foe { grid-row: 1; justify-items: center; }
+[data-flavor="forum-mobile"] .cc-surface-gap { grid-row: 2; padding-bottom: 0; }
+[data-flavor="forum-mobile"] .cc-surface-side:not(.is-foe) { grid-row: 3; justify-items: center; }
+[data-flavor="forum-mobile"] .cc-surface-figure { height: 110px; }
+[data-flavor="forum-mobile"] .cc-surface-figure .cc-duel-art { height: 100px; }
+[data-flavor="forum-mobile"] .cc-surface-plate { min-width: 0; width: 100%; max-width: 100%; }
+
+[data-flavor="forum-mobile"] .cc-surface-menu {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  gap: 8px;
+  padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 24px #0008;
+}
+[data-flavor="forum-mobile"] .cc-surface-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+[data-flavor="forum-mobile"] .cc-surface-list button,
+[data-flavor="forum-mobile"] .cc-surface-ask button,
+[data-flavor="forum-mobile"] .cc-surface-open {
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+[data-flavor="forum-mobile"] .cc-surface-open { grid-column: 1 / -1; }
+[data-flavor="forum-mobile"] .cc-surface-open .cc-surface-open-note {
+  display: block;
+  font-weight: 400;
+  font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step)));
+  color: #1c1a21b0;
+}
+[data-flavor="forum-mobile"] .cc-surface-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+[data-flavor="forum-mobile"] .cc-surface-ask p { grid-column: 1 / -1; }
+
+/* Banner + log chrome while the surface is up */
+[data-flavor="forum-mobile"] .cc.cc-surface-on #ccBanner {
+  font-size: max(var(--pn-text-floor), calc(13px * var(--pn-text-step)));
+  padding: 6px 10px;
+}
+[data-flavor="forum-mobile"] .cc.cc-surface-on #ccLog {
+  max-height: 2.4em;
+  overflow: hidden;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #1c1a21e6;
+}
+[data-flavor="forum-mobile"] .cc.cc-surface-on #ccLog.is-open {
+  max-height: 40vh;
+  overflow: auto;
+}
+
+/* Long-press ability detail sheet */
+[data-flavor="forum-mobile"] .cc-surface-detail {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 16px 16px max(20px, env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  border: 1px solid var(--pn-line);
+  background: #1c1a21f8;
+  color: var(--pn-text);
+  box-shadow: 0 -12px 40px #000a;
+}
+[data-flavor="forum-mobile"] .cc-surface-detail[hidden] { display: none !important; }
+[data-flavor="forum-mobile"] .cc-surface-detail h2 {
+  margin: 0 0 4px;
+  font: 400 max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) var(--pn-pixel);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--pn-accent);
+}
+[data-flavor="forum-mobile"] .cc-surface-detail h3 { margin: 0 0 8px; font-size: max(var(--pn-text-floor), calc(18px * var(--pn-text-step))); }
+[data-flavor="forum-mobile"] .cc-surface-detail .cc-surface-detail-meta {
+  display: flex; flex-wrap: wrap; gap: 8px 12px;
+  margin: 0 0 10px;
+  font-size: max(var(--pn-text-floor), calc(13px * var(--pn-text-step)));
+  color: var(--pn-muted);
+}
+[data-flavor="forum-mobile"] .cc-surface-detail p {
+  margin: 0 0 14px;
+  font-size: max(var(--pn-text-floor), calc(15px * var(--pn-text-step)));
+  line-height: 1.35;
+}
+[data-flavor="forum-mobile"] .cc-surface-detail button[data-surface-detail="close"] {
+  min-height: 44px; width: 100%;
+  border-radius: 10px; border: 1px solid #5d5472;
+  background: #2e2938e6; color: var(--pn-text);
+  font: 600 max(var(--pn-text-floor), calc(14px * var(--pn-text-step))) var(--pn-sans);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-flavor="forum-mobile"] .cc-surface-list button,
+  [data-flavor="forum-mobile"] .cc-surface-open,
+  [data-flavor="forum-mobile"] .cc-surface-detail { transition: none; }
+}

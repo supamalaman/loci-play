@@ -66,7 +66,35 @@ const Loci = (() => {
       return r.line;
     } catch { return ""; }
   }
+  function runningVersion() {
+    return (typeof ConceptCombatVersion !== "undefined" && ConceptCombatVersion) || null;
+  }
+  function paintVersionLabels() {
+    const v = runningVersion();
+    if (!v) return;
+    document.querySelectorAll("[data-version]").forEach((el) => { if (!el.textContent) el.textContent = `v${v}`; });
+  }
+  function mountWhatsNew({ history = false } = {}) {
+    const W = window.LociWhatsNew, data = window.LociChangelog, host = $("whatsNew"), btn = $("whatsNewBtn");
+    if (!W || !data || !host) return;
+    const running = runningVersion();
+    if (btn) {
+      btn.hidden = !data.entries?.length;
+      btn.textContent = W.BTN_WHATS;
+      btn.onclick = () => mountWhatsNew({ history: true });
+    }
+    paintVersionLabels();
+    if (history) {
+      W.render(host, (data.entries || []).slice(0, 10), { history: true, running, onDismiss: () => {} });
+      return;
+    }
+    const seen = W.readSeen();
+    const show = W.unseen(data, running, seen);
+    // At most newest open + two older folded (spec).
+    W.render(host, show.slice(0, 3), { running, onDismiss: () => {} });
+  }
   function renderLibrary() {
+    mountWhatsNew();
     const host = $("walks"), grown = grantLocusfruit();
     if (!S.walks.length) {
       host.innerHTML = `<div class="empty"><b>No walks yet.</b><br>Create one in the Explainer Library with
@@ -578,6 +606,7 @@ const Loci = (() => {
   // new update is ready, a little ticker line that says update available"). The app reports what it is running and any newer
   // build tools/ship.sh staged; Restart installs that build (Loci.swift restartApplication). Checked every minute.
   async function refreshVersion() {
+    paintVersionLabels();
     if (!window.webkit?.messageHandlers?.loci) return;
     const v = await call("version"); if (!v || !v.running) return;
     document.querySelectorAll("[data-version]").forEach((el) => { el.textContent = `v${v.running}`; });

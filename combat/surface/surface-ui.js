@@ -9,6 +9,18 @@
   else root.ConceptCombatSurfaceUI = factory(root.ConceptCombatSurface);
 })(typeof self !== "undefined" ? self : this, function (SF) {
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  // FM2 (claude-forum-mobile-spec): phone flavor gates. Tests set data-flavor themselves.
+  const LONG_MS = 500, MOVE_PX = 10;
+  const flavorOn = () => typeof document !== "undefined"
+    && document.documentElement?.getAttribute("data-flavor") === "forum-mobile";
+  // Surface ability rows carry no help string (menuHelp lives in ui.js). Content record fields only.
+  const abilityHelp = (id) => {
+    const g = typeof globalThis !== "undefined" ? globalThis : {};
+    const C = g.ConceptCombatContent || g.C || null;
+    const def = C?.abilities?.[id];
+    if (!def) return "";
+    return String(def.mechanism || def.description || def.reveal || "").trim();
+  };
 
   // ── the Redux test's field (Decision 2, R-20261110-17): open ground, one foe, no weather, wild creatures or objects ──
   // All turf: no water (ducks, porgy, kraken), no objects (termites, caterpillars, plants), no rubble (creeper) and no
@@ -76,6 +88,7 @@
     main.insertBefore(el, main.querySelector(".cc-arena"));
     cc.classList.add("cc-surface-on");
     let picking = null, asking = false, shown = true;
+    let pressTimer = null, pressOrigin = null, suppressClick = false, detailEl = null;
 
     const apText = (n) => (n == null ? "" : `<small>${n} AP</small>`);
     const plateHtml = (p) => `<div class="cc-surface-plate${p.defeated ? " is-down" : ""}" data-plate="${esc(p.id)}"><b>${esc(p.name)}</b>
@@ -90,7 +103,8 @@
       if (asking) return `<div class="cc-surface-ask" role="alertdialog" aria-label="Open the map"><p>${esc(v.ask)}</p>
         ${btn('data-surface="open-yes" class="is-go"', "Open the map")}${btn('data-surface="open-no"', "Stay here")}</div>`;
       if (!m) return `<p class="cc-surface-wait">${esc(v.whose)}</p>`;
-      const open = btn('data-surface="open" class="cc-surface-open"', "Open the map", "<small>full control, one way</small>");
+      const openNote = flavorOn() ? '<span class="cc-surface-open-note">best on a bigger screen</span>' : "";
+      const open = btn('data-surface="open" class="cc-surface-open"', "Open the map", `<small>full control, one way</small>${openNote}`);
       if (m.kind === "mind") return `<p class="cc-surface-wait">An argument: answer it in its own window.</p>${open}`;
       if (m.kind === "response") return `<div class="cc-surface-list">
         ${m.guard ? btn('data-surface="r-guard"', "Guard") : ""}${m.dodge ? btn('data-surface="r-dodge"', "Dodge", apText(m.dodge.apCost)) : ""}
@@ -129,7 +143,76 @@
       el.querySelectorAll(".cc-surface-figure img[data-key]").forEach((img) => {
         const right = !!img.closest(".is-mine"); img.style.transform = `scaleX(${deps.flip(img.dataset.key, right) ? -1 : 1})`;
       });
-      el.querySelectorAll("[data-surface]").forEach((b) => { b.onclick = () => pick(b, v); });
+      el.querySelectorAll("[data-surface]").forEach((b) => {
+        b.onclick = () => {
+          if (suppressClick) { suppressClick = false; return; }
+          pick(b, v);
+        };
+      });
+      wireFlavor(v);
+    }
+
+    function clearPress() {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      pressOrigin = null;
+    }
+
+    function closeDetail() {
+      if (detailEl) { detailEl.remove(); detailEl = null; }
+      suppressClick = false;
+    }
+
+    function openDetail(a) {
+      closeDetail();
+      const sheet = document.createElement("aside");
+      sheet.className = "cc-surface-detail";
+      sheet.setAttribute("role", "dialog");
+      sheet.setAttribute("aria-label", "Ability");
+      const help = abilityHelp(a.id);
+      sheet.innerHTML = `<h2>Ability</h2><h3>${esc(a.name)}</h3>
+        <div class="cc-surface-detail-meta"><span>${a.apCost == null ? "" : `${a.apCost} AP`}</span><span>${esc(a.signifier || "")}</span></div>
+        <p data-detail-help>${esc(help || a.signifier || "")}</p>
+        <button type="button" data-surface-detail="close">Close</button>`;
+      sheet.querySelector("[data-surface-detail=close]").onclick = () => closeDetail();
+      (el.closest(".cc") || document.body).appendChild(sheet);
+      detailEl = sheet;
+    }
+
+    function wireFlavor(v) {
+      if (!flavorOn()) return;
+      // Fold the battle log to a one-line bar; tap toggles.
+      const log = cc.querySelector("#ccLog");
+      if (log && !log.dataset.fm2Log) {
+        log.dataset.fm2Log = "1";
+        log.addEventListener("click", () => log.classList.toggle("is-open"));
+      }
+      // Long-press (500 ms) on an ability opens the detail sheet; move >10 px cancels; tap still acts.
+      el.querySelectorAll('[data-surface="ability"]').forEach((b) => {
+        b.onpointerdown = (ev) => {
+          if (ev.button != null && ev.button !== 0) return;
+          clearPress();
+          pressOrigin = { x: ev.clientX, y: ev.clientY, id: b.dataset.ability };
+          const abilityId = b.dataset.ability;
+          pressTimer = setTimeout(() => {
+            pressTimer = null;
+            const s = deps.state();
+            if (!s) return;
+            const fresh = viewFor(deps.E, s, deps.controlledId(s), { busy: deps.busy() });
+            const a = fresh.surface?.abilities?.find((x) => x.id === abilityId);
+            if (!a) return;
+            suppressClick = true;
+            openDetail(a);
+          }, LONG_MS);
+        };
+        b.onpointermove = (ev) => {
+          if (!pressOrigin) return;
+          const dx = ev.clientX - pressOrigin.x, dy = ev.clientY - pressOrigin.y;
+          if (dx * dx + dy * dy > MOVE_PX * MOVE_PX) clearPress();
+        };
+        b.onpointerup = () => clearPress();
+        b.onpointercancel = () => clearPress();
+        b.onpointerleave = () => clearPress();
+      });
     }
 
     function pick(b, v) {
@@ -160,10 +243,10 @@
 
     function close() {
       if (!shown) return;
-      shown = false; cc.classList.remove("cc-surface-on"); el.remove();
+      shown = false; clearPress(); closeDetail(); cc.classList.remove("cc-surface-on"); el.remove();
     }
-    return { render, close, get shown() { return shown; } };
+    return { render, close, get shown() { return shown; }, LONG_MS, MOVE_PX, flavorOn, abilityHelp };
   }
 
-  return { mount, viewFor, forumSetup, foeRoster, distanceLine, TEACH_HINT };
+  return { mount, viewFor, forumSetup, foeRoster, distanceLine, TEACH_HINT, flavorOn, abilityHelp, LONG_MS, MOVE_PX };
 });

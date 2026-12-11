@@ -68,6 +68,20 @@
         s.orgonite[a.side] = Math.max(0, (s.orgonite[a.side] || 0) - 1);
         s.arena.objects.push(O.makeTower(s, a, at[0], at[1]));
         log(s, { kind: "build", actor: a.id, tiles: [at], text: `${a.name} plants an ${O.RULES.name} at (${at[0]},${at[1]}) (${O.RULES.hp} HP).`, why: [O.COPY.help] });
+        // OT1: Grounded the Leap — active Vow + field covers an observed/known enemy teleporter → +1 Inspiration (max 1/round).
+        if (!s.preview && Vows?.live?.(s, a)?.length && H.Inspiration?.cash) {
+          const teleporter = Object.values(s.actors || {}).find((u) => {
+            if (!u || u.defeated || u.side === a.side) return false;
+            if (!O.inField(s.arena.objects, u.x, u.y)) return false;
+            const leaps = /^(slipBubble|carryTheBubble|warpRelocate|warpCarry)$/;
+            const watched = Object.keys(s.observedAt?.[a.id]?.[u.id] || {});
+            const seenCast = watched.some((id) => leaps.test(id));
+            const seen = seenCast || (s.observedAbilities?.[a.id] || []).some((e) => e && typeof e === "object" && e.actor === u.id && leaps.test(e.ability || ""));
+            const revealed = (s.insight?.knowledge?.[a.id]?.[u.id]?.revealed || []).includes("warp_metric");
+            return seen || revealed;   // hidden primary/secondary is not known (spec §1.1)
+          });
+          if (teleporter) H.Inspiration.cash(s, a, O.COPY.groundedLeap);
+        }
       },
       mendVerb(s, a, act) {   // verb 10 MEND: contact care for the living (+8 LF, downgrades one injury)
         const VT = VerbTech(); if (!VT) return "No verbs today.";

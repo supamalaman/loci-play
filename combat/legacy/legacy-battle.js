@@ -25,31 +25,59 @@
     const l = legacy && typeof legacy === "object" ? clone(legacy) : {};
     l.ledger ||= L.createLedger(); l.journal ||= L.createJournal(); l.memory ||= L.createMemory();
     l.parts ||= []; l.scribed ||= []; l.practice ||= {}; l.findingNotebook ||= []; l.transcribedAt ||= {};
+    l.valenceBonus ||= {};   // TR1: Camp Share Tradition bumps (+1 per teach)
     for (const d of l.scribed) { d.margin ??= []; d.rev ??= 0; d.amendedAt ??= null; }   // C0a1: lazy def defaults (margin is a list, SCRIBING_DESK.md margin (array); no fragments until B3); existing values, 0 included, stay
+    for (const t of l.ledger.traditions || []) t.sharedWith ??= [];   // TR1: lazy sharedWith default
     return l;
   }
 
   // What the hero's battle showed: techniques that landed, two-technique turns, who saw it, a boss form learned.
+  // TR1: act/non-damage counts toward uses; ritual+follow-up recipes; solo self:magistrate witness.
   function report(s, heroId = "player", { successionClaim = null } = {}) {
-    const hero = s.actors?.[heroId]; const uses = {}, seq = {};
-    let lastTurn = null, prev = null;
-    for (const e of s.log || []) {
-      if (e.kind === "damage" && e.actor === heroId && e.ability && e.ability !== "strike" && (e.amount || 0) > 0) uses[e.ability] = (uses[e.ability] || 0) + 1;
+    const hero = s.actors?.[heroId]; const uses = {}, seq = {}, ritualPairs = {};
+    let lastTurn = null, prev = null, pendingRitual = null;
+    const log = s.log || [];
+    const actRound = (ability, round) => log.some((a) => a.kind === "act" && a.actor === heroId && a.ability === ability && (a.round ?? "") === (round ?? ""));
+    for (const e of log) {
+      // A damaging cast writes an act and a damage line. Count the act; count damage only when that cast has no act.
+      if (e.kind === "damage" && e.actor === heroId && e.ability && e.ability !== "strike" && (e.amount || 0) > 0 && !actRound(e.ability, e.round)) uses[e.ability] = (uses[e.ability] || 0) + 1;
       if (e.kind === "act" && e.actor === heroId && e.ability && e.ability !== "strike") {
+        uses[e.ability] = (uses[e.ability] || 0) + 1;   // TR1: wards, heals, buffs found Traditions
         const turn = `${e.round}:${e.turn}`;
         if (turn === lastTurn && prev && prev !== e.ability) { const k = `${prev}>${e.ability}`; seq[k] = (seq[k] || 0) + 1; }
         lastTurn = turn; prev = e.ability;
       }
+      // Ritual-woven recipes: riteComplete/ritual/dreamSpace, then a signature technique within 1 turn.
+      if (e.actor === heroId && (e.kind === "riteComplete" || e.kind === "ritual" || e.kind === "dreamSpace")) {
+        pendingRitual = { rite: e.rite || e.kind, round: e.round ?? 0 };
+      } else if (pendingRitual && e.actor === heroId && e.ability && e.ability !== "strike"
+        && (e.kind === "damage" || e.kind === "act")
+        && (e.round == null || e.round === pendingRitual.round || e.round === pendingRitual.round + 1)) {
+        const key = `${pendingRitual.rite}>${e.ability}`;
+        ritualPairs[key] = (ritualPairs[key] || 0) + 1;
+        pendingRitual = null;
+      }
     }
-    const witnesses = Object.values(s.actors || {}).filter((u) => u.id !== heroId && hero && u.side === hero.side && !u.defeated && !u.escaped && !u.notArrived).map((u) => u.id);
-    return { uses, sequences: Object.entries(seq).map(([key, wins]) => ({ key, wins })), witnesses, successionClaim };
+    let witnesses = Object.values(s.actors || {}).filter((u) => u.id !== heroId && hero && u.side === hero.side && !u.defeated && !u.escaped && !u.notArrived).map((u) => u.id);
+    if (!witnesses.length) {
+      const maxUses = Object.values(uses).reduce((m, n) => Math.max(m, n), 0);
+      const keptVow = (s.vowsKept || []).some((k) => k.actor === heroId)
+        || (hero?.vows || []).some((v) => v && !v.broken);
+      if (keptVow || maxUses >= 4) witnesses = ["self:magistrate"];   // TR1 solo founding
+    }
+    const rituals = Object.entries(ritualPairs).map(([key, times]) => {
+      const i = key.indexOf(">"); return { ritual: key.slice(0, i), followUp: key.slice(i + 1), times };
+    });
+    return { uses, sequences: Object.entries(seq).map(([key, wins]) => ({ key, wins })), rituals, witnesses, successionClaim };
   }
 
-  const samePattern = (a, b) => JSON.stringify({ technique: a.technique, sequence: a.sequence, lineOf: a.lineOf }) === JSON.stringify({ technique: b.technique, sequence: b.sequence, lineOf: b.lineOf });
+  const samePattern = (a, b) => JSON.stringify({ technique: a.technique, sequence: a.sequence, lineOf: a.lineOf, ritual: a.ritual, followUp: a.followUp })
+    === JSON.stringify({ technique: b.technique, sequence: b.sequence, lineOf: b.lineOf, ritual: b.ritual, followUp: b.followUp });
   function performed(t, rep) {
     const p = t.pattern || {};
     if (p.technique) return (rep.uses[p.technique] || 0) > 0;
     if (p.sequence) return rep.sequences.some((x) => x.key === p.sequence);
+    if (p.ritual && p.followUp) return (rep.rituals || []).some((r) => r.ritual === p.ritual && r.followUp === p.followUp);
     if (p.lineOf) return rep.successionClaim === p.lineOf;
     return false;
   }
@@ -80,12 +108,30 @@
     const n = (id) => C?.abilities?.[id]?.name || id;
     if (o.kind === "technique") return `The ${n(o.pattern.technique)} of ${founder}`;
     if (o.kind === "sequence") { const [a, b] = o.pattern.sequence.split(">"); return `${founder}'s Answer: ${n(a)}, then ${n(b)}`; }
+    if (o.kind === "ritualTradition") return `The ${o.pattern.ritual} of ${n(o.pattern.followUp)}`;
     return `The Line of ${o.pattern.lineOf}`;
   }
   function found(legacy, offer, ctx = {}) {
     const l = fresh(legacy);
     const r = L.foundTradition(l.ledger, offer, { name: offer.name, founder: ctx.heroName || "you", battle: ctx.battle || null });
+    if (r.ok) r.tradition.sharedWith ??= [];
     return r.ok ? { ok: true, legacy: l, tradition: r.tradition } : { ok: false, error: r.error, legacy: l };
+  }
+
+  // TR1: teach an Established+ Tradition to a companion at Camp (feature-guarded by the camp UI).
+  function shareTradition(legacy, traditionId, allyId, { practice = false, testBattle = false } = {}) {
+    if (practice || testBattle) return { ok: false, error: "read-only", legacy: fresh(legacy) };
+    const l = fresh(legacy);
+    const t = (l.ledger.traditions || []).find((x) => x.id === traditionId);
+    if (!t) return { ok: false, error: "unknown-tradition", legacy: l };
+    if (!allyId) return { ok: false, error: "no-ally", legacy: l };
+    const tier = L.traditionBonus(t).tier;
+    if (tier === "nascent") return { ok: false, error: "not-established", legacy: l };
+    t.sharedWith ??= [];
+    if (!t.sharedWith.includes(allyId)) t.sharedWith.push(allyId);
+    const key = `share>${allyId}`;
+    l.valenceBonus[key] = (l.valenceBonus[key] || 0) + 1;
+    return { ok: true, legacy: l, tradition: t, valence: 1 };
   }
 
   // A tradition helps its own techniques: its tier's control (fewer AP) and charge discount (fewer ΦF). A dead one
@@ -211,6 +257,6 @@
   function revive(legacy, id) { const l = fresh(legacy); const r = L.reviveTradition(l.ledger, id); return { ...r, legacy: l }; }
   const shop = (legacy, seed) => L.generateShop(fresh(legacy).ledger, { seed, slots: 3 }).map((b) => ({ ...b, price: BOOK_PRICE[b.tier] || BOOK_PRICE.drill }));
 
-  return { MEMORIZE_AT, BOSS_STRENGTH, BOOK_PRICE, RIDERS, fresh, report, settle, found, bonuses, carry, partsOf, disassemble, transcribe, abilityOf,
+  return { MEMORIZE_AT, BOSS_STRENGTH, BOOK_PRICE, RIDERS, fresh, report, settle, found, shareTradition, bonuses, carry, partsOf, disassemble, transcribe, abilityOf,
     memorizeStudy, memoryUse, buyBook, donate, revive, shop, alive, legendary, memorizable, unmemorizableWhy };
 });

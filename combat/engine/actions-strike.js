@@ -98,7 +98,8 @@
         if (!shot && !t.wild && ClassRuntime?.bowBlocked?.(s, a, t, classH())) return "The bow needs a clear line of sight.";
         const effort = shot ? s.rules.actionCosts.strike : act.effort ?? s.rules.actionCosts.strike;   // a shot is one balanced Strike (spec section 3)
         if (effort < s.rules.actionCosts.strikeMin || effort > s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction || effort % 5) return `Strike effort must be ${s.rules.actionCosts.strikeMin}–${s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction} in 5-point steps.`;
-        if(presidentRules){for(const h of Object.values(s.actors)){if(!h.law||h.law.until<s.round)continue;const hu=presidentUnits(s).find(u=>u.id===h.id),au=presidentUnits(s).find(u=>u.id===a.id),r=presidentRules.breaksLaw(hu,au,{delivery:shot?"line":"contact"},{...presidentContext(s),round:s.round});if(r.broke){syncPresidentUnit(s,r.actor);log(s,{kind:"law",actor:a.id,target:h.id,text:`${a.name} breaks ${h.name}'s Due Process rule (contact) and becomes an outlaw.`});}}}
+        const bowLine = !shot && !!ClassRuntime?.hasBow?.(s, a) && reachDist(tx, ty) >= 2;   // Gun system GU5: the ranger's bow at 2+ tiles is a line shot (Decision 3), same road as Shoot
+        if(presidentRules){for(const h of Object.values(s.actors)){if(!h.law||h.law.until<s.round)continue;const hu=presidentUnits(s).find(u=>u.id===h.id),au=presidentUnits(s).find(u=>u.id===a.id),r=presidentRules.breaksLaw(hu,au,{delivery:(shot||bowLine)?"line":"contact"},{...presidentContext(s),round:s.round});if(r.broke){syncPresidentUnit(s,r.actor);log(s,{kind:"law",actor:a.id,target:h.id,text:`${a.name} breaks ${h.name}'s Due Process rule (contact) and becomes an outlaw.`});}}}
         if (effort > s.rules.actionCosts.strikeMax && H.mindset(a)?.noOverclock) return "Craftsman's Mindset: no overclocked Strike.";
         const free = freeStrike(s, a, t, effort), bars = talksToAttack(a);   // a Rapper with Speed-Talker: the Strike is talk too, at half the action points
         const starTax = ClassRuntime?.actor ? ClassRuntime.actor.taxFor(s, a, [t.id]) : 1;   // GDP: enemies pay ×AP to target the star; potency stays on effort
@@ -135,8 +136,8 @@
         if (charged) { a.lanceTurn = beatMark(a); potency += charged; log(s, CB.kind === "momentum" ? { kind: "effect", actor: a.id, target: t.id, text: `${a.name} hits at the end of a ${a.walkedThisTurn}-tile sprint: Momentum, +${charged}.`, why: ["True Super Speed: once a turn (once a beat, with a second beat), after walking 3 or more tiles, +1 for every 2 tiles walked, up to +6 (a Knight's Lance Charge is never added to it)."] } : { kind: "effect", actor: a.id, target: t.id, text: `${a.name} strikes at the end of a ${a.walkedThisTurn}-tile run: Lance Charge, +${charged}.`, why: ["Once a turn, after walking 3 or more tiles."] }); }
         const armG = H.Injury?.gradeOf(a, "arms") || 0;
         if (armG === 1) potency *= (s.rules.injury?.armsWoundedMult ?? 0.8);
-        const inst = { name: shot ? shot.item : blade?.name || "Strike", ability: "strike", ...(t.side === "civilian" ? { courtTarget: t.id } : {}), concept: null, delivery: shot ? "line" : "contact", damageType: shot ? "nigredo" : blade?.damageType || "nigredo",
-          ...(shot ? { gunShot: true, piercing: true, range: shot.range } : {}) };   // Gun system GU1: a line shot that passes the ward (Decisions 2, 3)
+        const inst = { name: shot ? shot.item : blade?.name || "Strike", ability: "strike", ...(t.side === "civilian" ? { courtTarget: t.id } : {}), concept: null, delivery: (shot || bowLine) ? "line" : "contact", damageType: shot ? "nigredo" : blade?.damageType || "nigredo",
+          ...(shot ? { gunShot: true, piercing: true, range: shot.range } : {}) };   // Gun system GU1: a line shot that passes the ward (Decisions 2, 3). GU5: bow at 2+ tiles is line too.
         if (act.aim) { inst.aimZone = act.aim; log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} aims the strike at the ${act.aim} (+${aimAp} AP).` }); }
         if (hasTrait(a, "drunkenMonkey")) inst.directHit = true;   // Drunken Monkey Style: every attack lands direct
         if (steel) inst.carriesWill = true;
@@ -144,7 +145,7 @@
         if (coils.n) log(s, { kind: "effect", actor: a.id, target: t.id, text: `${a.name} lets ${coils.n} coil${coils.n === 1 ? "" : "s"} go: +${coils.potency} potency.`, why: ["Coilfruit: Wind the Spring stores the blow; the next Strike releases it."] });
         if (H.fruitDrift?.(s, a, t, inst)) { log(s, { kind: "act", actor: a.id, target: t.id, fizzled: true, text: `${a.name}'s strike passes through ${t.name}: Drift.`, why: ["Mistfruit: a strike that doesn't carry will misses 35% of the time. Steel will (+10 AP) lands through it."] }); hermitCharge(s, a, "strike"); return; }
         if (shot) log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} shoots ${t.name} (${shot.shots} shot${shot.shots === 1 ? "" : "s"} left) for ${roundFn(s)(potency)} potency.${gearBlade ? ` The gun adds +${gearBlade}.` : ""}`, why: [`${shot.item}: a line shot at up to ${shot.range} tiles that passes the ward; cover on the line cuts it.`] });
-        else log(s, { kind: "act", actor: a.id, text: `${a.name} strikes ${t.name} (contact, no ΦF), investing ${effort}% of a turn for ${roundFn(s)(potency)} potency.${dense ? " Dense Muscle doubles it." : ""}${quad ? " Four Arms double it (×1.5 AP)." : ""}${gearBlade ? ` The weapon adds +${gearBlade}.` : ""}${autoArm ? " The automail arm adds +3." : ""}${vesselBulk ? " The vessel body adds +1." : ""}`, ...(starTax > 1 ? { why: [`Genre-Defining Performance: ×${starTax} AP to touch the star.`] } : {}) });
+        else log(s, { kind: "act", actor: a.id, text: `${a.name} strikes ${t.name} (${bowLine ? "line" : "contact"}, no ΦF), investing ${effort}% of a turn for ${roundFn(s)(potency)} potency.${dense ? " Dense Muscle doubles it." : ""}${quad ? " Four Arms double it (×1.5 AP)." : ""}${gearBlade ? ` The weapon adds +${gearBlade}.` : ""}${autoArm ? " The automail arm adds +3." : ""}${vesselBulk ? " The vessel body adds +1." : ""}`, ...(starTax > 1 ? { why: [`Genre-Defining Performance: ×${starTax} AP to touch the star.`] } : {}) });
         strikeTarget(s, a, t, inst, potency, [`Universal strike: no concept, no edges beyond parries. ${effort} action points invested; damage scales with tempo committed.`, ...(foundryBonus ? [`The line arms the blow: +${foundryBonus} (Foundry).`] : []), ...(autoArm ? ["Automail arm +3."] : []), ...(vesselBulk ? ["Vessel body +1."] : []), ...(armG === 1 ? ["Wounded arms: −20% potency."] : []), ...(inst.restrainedNote ? [inst.restrainedNote] : [])]);
         if (coils.n && H.fruitOf?.(a)?.ripe && !t.defeated && !s.outcome) { log(s, { kind: "effect", actor: a.id, target: t.id, text: `The ripe coils let go all at once: ${t.name} is knocked back ${H.fruitPushBonus?.(s, a, t, coils.n, "push") ?? coils.n}.`, why: ["Sinkerfruit: a ripened release knocks the target back one tile per coil."] }); { const mk = s.log.length, from = [t.x, t.y]; H.knock(s, a, t, coils.n, inst, "push"); H.fruitKnocked?.(s, a, t, mk, from); } }
         hermitCharge(s, a, "strike");   // Train Hard
@@ -167,7 +168,7 @@
       reloadGun(s, a) {
         const g = a.gun; if (!g) return "No gun worn.";
         if (g.shots >= g.cap) return "The magazine is full.";
-        const cost = s.rules.actionCosts.utility - 5 * Math.max(0, Math.floor(a.perks?.quickHands || 0));
+        const cost = s.rules.actionCosts.utility - 5 * Math.max(0, Math.floor(a.perkMods?.ranks?.quickHands || 0));   // GU2p Quick Hands
         const spendError = spendTempo(s, a, cost, "Reload"); if (spendError) return spendError;
         g.shots = g.cap;
         log(s, { kind: "act", actor: a.id, text: `${a.name} reloads.`, why: [`Reload (${cost} AP): fill the ${g.item} to ${g.cap}.`] });
@@ -318,7 +319,7 @@
       } },
       reloadGun: { type: "reloadGun", drawer: "act", options(s, a, extra = {}) {   // Gun system GU2: one Reload row for a gun wearer, judged by preview
         if (!a.gun) return [];
-        const cost = s.rules.actionCosts.utility - 5 * Math.max(0, Math.floor(a.perks?.quickHands || 0));
+        const cost = s.rules.actionCosts.utility - 5 * Math.max(0, Math.floor(a.perkMods?.ranks?.quickHands || 0));   // GU2p Quick Hands
         return [judge(s, { type: "reloadGun", actor: a.id }, extra, `Reload · ${cost} AP · ${a.gun.item} ${a.gun.shots}/${a.gun.cap}`, cost,
           `Reload (${cost} AP): fill the ${a.gun.item} to ${a.gun.cap}.`)];
       } },

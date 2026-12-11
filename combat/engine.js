@@ -467,7 +467,7 @@
           moved: false, acted: false, tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0, guardUsedThisTurn: false,
           ownerTurns: 0, lastRecoverTurn: -99, perkApAdd: a.id === "player" ? opts.perkMods?.maxAPAdd || 0 : 0, widenedPalace: a.id === "player" ? opts.perkMods?.widenedPalace || 0 : 0, perkMods: a.id === "player" ? opts.perkMods || null : null, waterContact: H.waterAt(s,at[0],at[1]) ? key(...at) : null,   // W3.6: vigor pays out at turn start
           status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null, immovable: null, exposed: null, attention: null, rangeBuff: null, tippingPoint: null, ambush: null, catharsis: null, drowning: null }, inventory: a.id === "player" ? (opts.startingInventory || []).slice() : [],
-          inventoryCapacity: (pickupRules?.rules?.slots || 2) + (passives.battleSlotsAdd || 0), passives, ...H.gunMagazine(passives), earthStock: ch.earthStock || 0, lanyardUsed: false,
+          inventoryCapacity: (pickupRules?.rules?.slots || 2) + (passives.battleSlotsAdd || 0), passives, ...H.gunMagazine(passives, a.id, opts.perkMods), earthStock: ch.earthStock || 0, lanyardUsed: false,
           bristleconeUsed: false, beliefSummonUsed: false, beliefStrength: traitMods.beliefStrength || 0, lastDamageType: null, heldFragments: [], defeated: false, soul: soulMax, maxSoul: soulMax, soulKind: ch.soulKind || rules.soul?.byCharacter?.[a.character] || null, husk: false,
           persuaded: !!a.persuaded, standDownUntil: a.standDownUntil || null,
           arrivesRound: a.arrivesRound || null, notArrived: Number.isInteger(a.arrivesRound) && a.arrivesRound > 1, arrivesFor: a.arrivesFor || null,

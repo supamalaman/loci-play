@@ -117,11 +117,14 @@
   }
   // Settle In (+2) and Hometown Decision (+4 instead, on the claimed tile only). Triggered answers
   // (Counter Hold, the Hometown retaliation) deal their nominal potency, never stacked.
+  // SA4c2p Corner Work: +1 per perkMods.ranks.cornerWork on top of that base (R-20261208-01).
   function settleMight(s, src, tgt, inst, potency) {
     if (!isMma(src) || !src.settleClaim) return 0;
     if (inst && (inst.ability === "hometownDecision" || inst.ability === "counterHold")) return 0;
     if (src.x !== src.settleClaim.tile[0] || src.y !== src.settleClaim.tile[1]) return 0;
-    return active(src.status?.hometown, src) ? HOME_MIGHT : SETTLE_MIGHT;
+    const base = active(src.status?.hometown, src) ? HOME_MIGHT : SETTLE_MIGHT;
+    const perk = Math.max(0, Math.floor(src.perkMods?.ranks?.cornerWork || 0));
+    return base + perk;
   }
   function counterHoldAnswer(s, d, atk, inst, H) {
     if (!isMma(d) || !active(d.status?.counterHold, d)) return;

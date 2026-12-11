@@ -119,6 +119,22 @@ code, kbd { font: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) ui
   background: #e8b04a; color: #1d1608; font: 600 max(var(--pn-text-floor), calc(12px * var(--pn-text-step)))/1.3 system-ui, sans-serif; text-align: center; cursor: pointer; }
 .update-ticker:hover { background: #f2c062; }
 body:has(#updateTicker:not([hidden])) { padding-top: 26px; }
+/* What's new card (claude-loci-changelog-spec#CL1): top of #library, Palace Night tokens, not a modal. */
+.whats-new-open { border: 0; background: transparent; color: var(--pn-ink, #f2ebe0); opacity: .75; font: 600 max(var(--pn-text-floor), calc(12px * var(--pn-text-step)))/1 system-ui, sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.whats-new-open:hover { opacity: 1; }
+.whats-new { margin: 12px 0 4px; }
+.whats-new-card { border: 1px solid #ffffff22; background: #12161ecc; border-radius: 10px; padding: 14px 16px 12px; color: var(--pn-ink, #f2ebe0); }
+.whats-new-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.whats-new-head b { flex: 1; font-size: max(var(--pn-text-floor), calc(15px * var(--pn-text-step))); }
+.whats-new-got, .whats-new-x { border: 1px solid #ffffff33; background: #ffffff10; color: inherit; border-radius: 6px; padding: 4px 10px; cursor: pointer; font: 600 max(var(--pn-text-floor), calc(12px * var(--pn-text-step)))/1 system-ui, sans-serif; }
+.whats-new-x { padding: 4px 8px; }
+.whats-new-entry { margin: 6px 0; border-top: 1px solid #ffffff14; padding-top: 6px; }
+.whats-new-entry summary { cursor: pointer; font-weight: 600; }
+.whats-new-group h4 { margin: 8px 0 4px; font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); letter-spacing: .04em; text-transform: uppercase; opacity: .7; }
+.whats-new-group ul { margin: 0; padding-left: 1.1em; }
+.whats-new-group li { margin: 2px 0; line-height: 1.35; }
+.whats-new-more { margin-top: 8px; border: 0; background: transparent; color: inherit; opacity: .8; text-decoration: underline; cursor: pointer; }
+.whats-new-behind, .whats-new-empty { margin: 8px 0 0; opacity: .75; font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); }
 /* Access AC2 (claude-access-spec, R-20261114-09): reduced motion stops every animation and transition in this file; tools/motion-coverage.mjs and tests/access-ac2-reduced-motion.test.mjs hold it. Keep this block last so it wins the cascade. */
 @media (prefers-reduced-motion: reduce) {
   .walk-card { transition: none; }

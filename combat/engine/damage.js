@@ -384,7 +384,8 @@
         saveWildWorld(s, r.world);
         // Touching a spined thing: a strike or a contact technique against it poisons the one who touched it.
         const spined = wildRules.data.monsters[tgt.kind]?.poison;
-        if (spined && src && s.actors[src.id] === src && !src.defeated && potency > 0 && !inst?.gunShot && (!inst || inst.delivery === "contact" || inst.ability === "strike" || inst.effect === "strike")) applyPoison(s, src, wildRules.data.monsters[tgt.kind], tgt.id, "touched");
+        // Gun system GU5: a line Strike (the ranger's bow at 2+) is not a touch; gunShot already skips. ability===strike alone must not count a line arrow.
+        if (spined && src && s.actors[src.id] === src && !src.defeated && potency > 0 && !inst?.gunShot && inst?.delivery !== "line" && (!inst || inst.delivery === "contact" || inst.ability === "strike" || inst.effect === "strike")) applyPoison(s, src, wildRules.data.monsters[tgt.kind], tgt.id, "touched");
         for (const ev of r.events) log(s, { kind: ev.kind, actor: src?.id || null, target: tgt.id, amount: ev.amount, text: ev.text, why: causes });
         const actual=s.wild.find(u=>u.id===tgt.id);
         const hurt = r.events.find((ev) => ev.kind === "wildHurt");
@@ -587,6 +588,7 @@
       const dreamMods = dreamSpaceRules?.modsFor(tgt, s.dreamSpace, s.arena.objects) || {};
       { const ogMul = tgt.dream ? (OG()?.dreamDamageMul?.(src, tgt, s.arena.objects) || 1) : 1; if (ogMul !== 1) { mult *= ogMul; notes.push(`Orgonite grounds the dream: damage ×${ogMul}.`); } }
       { const charmMul = src?.dream ? (OG()?.charmDamageMul?.(tgt) || 1) : 1; if (charmMul !== 1) { mult *= charmMul; notes.push(`The orgonite charm softens the dream: damage ×${charmMul}.`); } }
+      { const leapMul = OG()?.relocatedHitMul?.(src, tgt, s.round) || 1; if (leapMul !== 1) { mult *= leapMul; notes.push(`Orgonite charm against a leap this round: damage ×${leapMul}.`); } }   // OT1: Charm / drilled vs relocatedRound
       if (dreamMods.damageTakenMul && dreamMods.damageTakenMul !== 1) { mult *= dreamMods.damageTakenMul; notes.push(`Dream Space shields its summon: damage ×${dreamMods.damageTakenMul}.`); }
       if (tgt.form?.golden) { const gm = bossRules?.data?.integratedSelf?.damageTakenMul ?? 0.75; mult *= gm; notes.push(`The Integrated Self takes ×${gm} damage.`); }
       let formFlat = 0;
@@ -784,7 +786,7 @@
       // A blow that fells the Guard answers nothing; the riposte runs the full hit() path (wards,
       // defeat, logs) with spinesRiposte set so two facing Guards cannot ping-pong forever.
       // Only a unit on the field answers (a wild force's stand-in has no body), and an inst-less hit only from beside the Guard (lodged seeds sprouting far from their owner are not contact; fix at merge, stage 1.3.584).
-      if (opts.label !== "Burial" && !opts.spinesRiposte && applied > 0 && src && s.actors[src.id] && !src.defeated && tgt.lf > 0 && !tgt.defeated && src.side !== tgt.side && src.id !== tgt.id && H.hasTrait(tgt, "spines") && !inst?.gunShot && (inst ? (inst.delivery === "contact" || inst.ability === "strike" || inst.effect === "strike") : H.dist(s, src.x, src.y, tgt.x, tgt.y) <= 1)) {
+      if (opts.label !== "Burial" && !opts.spinesRiposte && applied > 0 && src && s.actors[src.id] && !src.defeated && tgt.lf > 0 && !tgt.defeated && src.side !== tgt.side && src.id !== tgt.id && H.hasTrait(tgt, "spines") && !inst?.gunShot && inst?.delivery !== "line" && (inst ? (inst.delivery === "contact" || inst.ability === "strike" || inst.effect === "strike") : H.dist(s, src.x, src.y, tgt.x, tgt.y) <= 1)) {   // GU5: line bow (and gunShot) is not contact for spines
         if (s.preview || (tgt.spinesHit ||= {})[src.id] !== s.round) {
           if (!s.preview) tgt.spinesHit[src.id] = s.round;
           hit(s, tgt, src, { ability: "spines", name: "Spines", concept: "thorn", delivery: "contact", damageType: "nigredo" }, 2, [`${tgt.name}'s spines answer ${src.name} for 2.`], { spinesRiposte: true });

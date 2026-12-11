@@ -552,7 +552,7 @@
         art: "greek-warden",
         existingAbilities: { primaryBasic: "premeditation", primaryRefined: "amorFati", secondaryBasic: "makeDo", secondaryRefined: "wasteNothing" },
         engineNote: "GH2 (2026-12-05): Stoicism stance slot and conversions in classes/class-runtime.js Stoicism; thin Austerity from GH1; Hegemonikon merge still staged.",
-        status: "brief", kit: ["premeditation", "amorFati", "innerCitadel", "makeDo", "wasteNothing", "hegemonikon"], rules: "classes/class-runtime.js" }),
+        status: "brief", kit: ["premeditation", "amorFati", "innerCitadel", "makeDo", "wasteNothing", "leanSeason", "hegemonikon"], rules: "classes/class-runtime.js" }),
     // The Fox Strategist (FS1, claude-fox-strategist-spec; R-20261202-14, R-20261202-21; crew court): a field commander on the unused pair Delegation + Deception,
     // wheelhouse Alternate Pathway (blend Delegation + Pathway holds Flanking Order). Not Odysseus (Strategic Commitment + Pathway); not the Shaman's fox. Name provisional (the sheet's title).
     fox_strategist: C("fox_strategist", "The Fox Strategist", ["Delegation", "Deception"], ["Delegation", "Deception", "Alternate Pathway"],
@@ -1470,7 +1470,7 @@
       { existingAbilities: { primaryBasic: "feint", primaryRefined: "feignedRetreat", secondaryBasic: "newConfiguration", secondaryRefined: "takeTheShape" }, origin: "Ramayana (Valmiki, Aranya Kanda); Surpanakha flee chain (cursor-surpanakha-flee-chain-spec)", art: "mutant-boar" }),
     // Tofu Yokai (Muse Berry BD hot-build, 2026-10-29): the pack anchor. Feints, vanishes, and wobbles through; every gift is a trick and every trick starts as a gift. Fights from concept kits; wobble in engine/damage.js, sample_tray in engine/conditions.js (SA4b2); merge staged.
     tofu_yokai: C("tofu_yokai", "Tofu Yokai", ["Deception", "Stealth"], ["Deception", "Stealth", "Inertia"],
-      [["wobble", "The first hit each round that would deal 6+ to the Yokai deals 2 less (min 0); soft curd absorbs.", { appliedBy: "web/combat/engine/damage.js ~639" }],
+      [["wobble", "The first hit each round that would deal 6+ to the Yokai deals 2 less (min 0); soft curd absorbs.", { appliedBy: "web/combat/engine/damage.js ~641" }],
        ["sample_tray", "Enemies ending their turn next to the Yokai smell the tofu: until they walk, jump or climb, their next attack must include it while they stay next to it (through the end of their next turn). Once per enemy per round.", { appliedBy: "web/combat/engine/conditions.js ~1465" }]],
       { primaryBasic: "Feint Gift: Feint (Deception kit), offered as a gift — the threat is the follow-up, not the touch.", primaryRefined: "False Tray: False Horizon (Deception kit) on the Yokai's tile: the tray is set where the enemy must step.", secondaryBasic: "Gone Like Steam: Vanish (Stealth kit): the boy is gone; only the smell of tofu remains.", secondaryRefined: "Curd-Smoke: Smoke Veil (Stealth kit): the pack shuffles behind the veil." },
       "Hundred-Night Vanishing: the Yokai and every ally within 2 Vanish; enemies that strike the empty tiles are Feinted. It needs both concepts: Deception's misdirection, Stealth's exit. Staged.",

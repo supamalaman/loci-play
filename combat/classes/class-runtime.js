@@ -51,6 +51,7 @@
     // Greek Hero GH2 (cursor-stoicism-greek-hero-spec): Stoicism stances — one slot, no stack (needs stoicNoStance).
     premeditation: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }), amorFati: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }), innerCitadel: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }),
     makeDo: X("austerity", { target: "self", range: 0 }), wasteNothing: X("austerity", { target: "self", range: 0 }),
+    leanSeason: X("austerity", { target: "self", range: 0, area: { shape: "radius", radius: 4 }, announce: true }),   // GH3: The Lean Season
     vanish: X("stealth", {target:"self",range:0}),
     smokeVeil: X("stealth", {target:"tile",range:4}),
     decoy: X("stealth", {target:"self",range:0}),
@@ -2179,22 +2180,24 @@
       if (d < 1 || d > reach) return fail(`${spell} reaches 1 to ${reach} tiles away.`);
       for (let i = 1; i < d; i++) { const px = a.x + sx * i, py = a.y + sy * i; if (H.tileAt(s, px, py).blocksMove || H.barrierAt(s, px, py)) return fail("The line must be clear of hard terrain and walls."); }
       if (!free(s, tx, ty, H)) return fail(`${spell} needs an open destination on the line.`);
+      { const OG = (typeof module === "object" && module.exports ? (() => { try { return require("../orgonite/orgonite.js"); } catch { return null; } })() : globalThis.ConceptCombatOrgonite) || null;
+        const blocked = OG?.teleportBlocked?.(s, [a.x, a.y], [tx, ty]); if (blocked) return fail(blocked); }   // OT1: orgonite field grounds the leap (both ends, both sides)
       return { ok: true, tiles: [[tx, ty]], targets: [] };
     }
     return { ok: true, tiles: [[tx, ty]], targets: [] };
   }
 
   // ── resolution for classEffect abilities ──
-  // Greek Hero GH1 thin Austerity (R-20261123-27, R-20261205-22): Make Do and Waste Nothing, numbers from the staged kits-data rows. "Spent"
-  // counts technique and summon ΦF only (the cards say so); rites, communes and other payers are not counted and are not sealed.
-  // State lives on the actor (a.austerity), not in status, so cleanses and status chips never touch it. engine/actions.js calls refuses()
-  // before every action (previews too, so the AI never plans a sealed cast) and record() after; actions-technique.js asks discount().
+  // Greek Hero GH1 thin Austerity (R-20261123-27, R-20261205-22) + GH3 The Lean Season (R-20261123-27).
+  // Make Do / Waste Nothing: "Spent" counts technique and summon ΦF only. Lean Season: 2 rounds, −2 ΦF on every technique (min 1, both sides); allies who spend 0 ΦF that round heal 6.
+  // State lives on the actor (a.austerity) and s.leanSeason; cleanses never touch them. engine/actions.js calls refuses() / record(); actions-technique.js asks discount().
   const Austerity = (() => {
     const SUMMON_ACTS = new Set(["summon", "callBeast", "callDream", "callPact", "monsterSummon"]);
-    const R = { makeDoOff: 2, makeDoMin: 1, abstainHeal: 3, wasteGain: 7 };
-    const rec = (s, a) => { const r = (a.austerity ||= {}); if (r.round !== s.round) Object.assign(r, { round: s.round, spent: 0, makeDo: null, wasted: false }); return r; };
+    const R = { makeDoOff: 2, makeDoMin: 1, abstainHeal: 3, wasteGain: 7, seasonOff: 2, seasonMin: 1, seasonRounds: 2, seasonHeal: 6, seasonRadius: 4 };
+    const rec = (s, a) => { const r = (a.austerity ||= {}); if (r.round !== s.round) Object.assign(r, { round: s.round, spent: 0, makeDo: null, wasted: false, chosenFast: false }); return r; };
     const spent = (s, a) => (a?.austerity?.round === s.round ? a.austerity.spent : 0);
     const sealed = (a) => a?.austerity?.lock != null && a.ownerTurns === a.austerity.lock;
+    const seasonLive = (s) => s?.leanSeason && s.round <= s.leanSeason.untilRound ? s.leanSeason : null;
     const pays = (C, action) => SUMMON_ACTS.has(action.type) || (action.type === "ability" && (C?.abilities?.[action.ability]?.cost || 0) > 0);
     function refuses(s, a, action, C) {
       if (!a || !action) return null;
@@ -2204,49 +2207,90 @@
         if (a.austerity?.round === s.round && a.austerity.wasted) return "Waste Nothing works once a round.";
       }
       if (action.type === "ability" && action.ability === "makeDo" && a.austerity?.round === s.round && a.austerity.makeDo) return "Make Do works once a round.";
+      if (action.type === "ability" && action.ability === "leanSeason") {
+        if (seasonLive(s)) return "The Lean Season is already declared.";
+        const near = Object.values(s.actors || {}).some((u) => u && !u.defeated && u.side === a.side && u.id !== a.id
+          && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= R.seasonRadius);
+        if (!near) return "The Lean Season needs an ally within 4.";
+      }
       return null;
     }
     function record(s, a, action, pfBefore) {   // after a successful action: what it paid in technique or summon ΦF
       if (!a || s.preview || !SUMMON_ACTS.has(action.type) && action.type !== "ability") return;
-      if (!a.austerity && a.primary !== "austerity" && a.secondary !== "austerity") return;   // only Austerity holders keep the ledger (no new state on anyone else)
+      if (!a.austerity && a.primary !== "austerity" && a.secondary !== "austerity" && !seasonLive(s)) return;
       const paid = Math.max(0, pfBefore - (a.pf ?? 0)), r = rec(s, a);
-      if (action.ability === "wasteNothing") return;   // its own 3 ΦF is the price of the fast, netted against the 7 it pays
-      r.spent += paid;
-      if (action.ability === "makeDo" && r.makeDo) r.makeDo.self = r.spent;   // the heal's baseline: everything paid up to and including Make Do
+      if (action.ability === "wasteNothing") return;   // Waste Nothing's own price is aside (GH1)
+      r.spent += paid;   // Lean Season's own 14 ΦF counts: the caster who paid it did not spend nothing
+      if (action.ability === "makeDo" && r.makeDo) r.makeDo.self = r.spent;
       if (paid > 0 && action.type === "ability" && action.ability !== "makeDo" && r.makeDo && !r.makeDo.used) r.makeDo.used = true;
     }
-    const discount = (s, a, abilityId) => { const d = a?.austerity?.round === s.round ? a.austerity.makeDo : null; return d && !d.used && abilityId !== "makeDo" ? R.makeDoOff : 0; };
+    const discount = (s, a, abilityId) => {
+      let off = 0;
+      const d = a?.austerity?.round === s.round ? a.austerity.makeDo : null;
+      if (d && !d.used && abilityId !== "makeDo") off += R.makeDoOff;
+      if (seasonLive(s) && abilityId !== "leanSeason") off += R.seasonOff;   // T-GH3a: floor stays 1 via Math.max in the caller
+      return off;
+    };
     function resolve(s, a, inst, H) {
-      const r = rec(s, a), name = H.C?.abilities?.[inst.ability]?.name || inst.ability;
+      const r = rec(s, a);
       if (inst.ability === "makeDo") {
-        r.makeDo = { used: false, self: r.spent };   // record() runs after this and moves the baseline past Make Do's own price; the heal asks that nothing more was paid
+        r.makeDo = { used: false, self: r.spent };
         H.log(s, { kind: "effect", actor: a.id, text: `${a.name} makes do: his next technique this round costs ${R.makeDoOff} less ΦF (min ${R.makeDoMin}); pay no more technique or summon ΦF this round and he heals ${R.abstainHeal} at round end.`, why: ["Make Do: thrift is a timed skill. Spent means technique and summon ΦF only."] });
         return true;
       }
       if (inst.ability === "wasteNothing") {
         const got = Math.min(R.wasteGain, Math.max(0, (a.maxPF ?? R.wasteGain) - a.pf)); a.pf += got; r.wasted = true; r.lock = a.ownerTurns;
+        a.austerity.stockpile = true;   // GH3 wantNothing: a banked cellar blocks the lean conversion premium
         H.log(s, { kind: "effect", actor: a.id, text: `${a.name} wastes nothing: +${got} ΦF, and no technique or summon ΦF until his next turn.`, why: ["Waste Nothing: pay 3, gain 7 (up to his ΦF maximum), once a round, only before any technique or summon ΦF that round."] });
+        return true;
+      }
+      if (inst.ability === "leanSeason") {
+        const until = s.round + R.seasonRounds - 1;   // this round + one more = 2 rounds
+        s.leanSeason = { by: a.id, untilRound: until, side: a.side, discount: R.seasonOff, heal: R.seasonHeal };
+        H.log(s, { kind: "effect", actor: a.id, text: `${a.name} declares the Lean Season: for ${R.seasonRounds} rounds every technique costs ${R.seasonOff} less ΦF (min ${R.seasonMin}, both sides); allies who spend nothing heal ${R.seasonHeal}.`, why: ["The Lean Season (GH3): price is shared; healing is not."] });
         return true;
       }
       return false;
     }
-    function roundEnd(s, H) {   // Make Do's abstain-heal: nothing paid this round beyond Make Do itself, and the discount unused
+    // GH3 chosenFast (austerity + stoicism): when a rationed cost bites this round, bank 10 AP once instead of only suffering the bite.
+    function onRation(s, a, H) {
+      if (!a || s.preview || a.defeated || a.primary !== "austerity" || a.secondary !== "stoicism") return 0;
+      const r = rec(s, a); if (r.chosenFast) return 0;
+      r.chosenFast = true;
+      const got = 10;
+      a.tempo = (a.tempo || 0) + got;
+      a.tempoCapacity = Math.max(a.tempoCapacity || 0, a.tempo);
+      H.log(s, { kind: "effect", actor: a.id, text: `${a.name}'s chosen fast banks +${got} AP: the ration feeds agency.`, why: ["chosenFast (GH3): imposed scarcity banks agency once a round."] });
+      return got;
+    }
+    function roundEnd(s, H) {   // Make Do abstain-heal + Lean Season ally abstain-heal
       for (const a of Object.values(s.actors)) {
         const d = a && !a.defeated && a.austerity?.round === s.round ? a.austerity.makeDo : null;
-        if (!d || d.used || a.austerity.spent > d.self) continue;
-        const got = Math.min(R.abstainHeal, Math.max(0, a.maxLF - a.lf)); if (!got) continue;
-        a.lf += got; H.log(s, { kind: "heal", actor: a.id, target: a.id, healed: got, tiles: [[a.x, a.y]], text: `${a.name} spent nothing more this round: Make Do heals +${got} LF (${a.lf}/${a.maxLF}).` });
+        if (d && !d.used && a.austerity.spent <= d.self) {
+          const got = Math.min(R.abstainHeal, Math.max(0, a.maxLF - a.lf));
+          if (got) { a.lf += got; H.log(s, { kind: "heal", actor: a.id, target: a.id, healed: got, tiles: [[a.x, a.y]], text: `${a.name} spent nothing more this round: Make Do heals +${got} LF (${a.lf}/${a.maxLF}).` }); }
+        }
       }
+      const season = seasonLive(s); if (!season) return;
+      for (const a of Object.values(s.actors)) {
+        if (!a || a.defeated || a.side !== season.side) continue;
+        if (spent(s, a) > 0) continue;   // spent technique/summon ΦF this round
+        const got = Math.min(R.seasonHeal, Math.max(0, a.maxLF - a.lf)); if (!got) continue;
+        a.lf += got; H.log(s, { kind: "heal", actor: a.id, target: a.id, healed: got, tiles: [[a.x, a.y]], text: `${a.name} abstained through the Lean Season: +${got} LF (${a.lf}/${a.maxLF}).` });
+      }
+      if (s.round >= season.untilRound) s.leanSeason = null;
     }
-    function aiValue(s, a, cand) {   // a use for each (R-20261205-22): fast when the purse has room; make do when hurt with nothing to buy
+    function aiValue(s, a, cand) {
       if (cand.ability === "wasteNothing") return spent(s, a) === 0 && (a.maxPF ?? 0) - a.pf >= R.wasteGain ? 3 : 0;
       if (cand.ability === "makeDo") return a.lf < a.maxLF - R.abstainHeal && !(a.austerity?.round === s.round && a.austerity.makeDo) ? 2 : 0;
+      if (cand.ability === "leanSeason") return !seasonLive(s) && Object.values(s.actors).some((u) => u && !u.defeated && u.side === a.side && u.id !== a.id) ? 4 : 0;
       return null;
     }
-    return { R, refuses, record, discount, resolve, roundEnd, aiValue, spent, sealed };
+    return { R, refuses, record, discount, resolve, roundEnd, aiValue, spent, sealed, seasonLive, onRation };
   })();
   // Greek Hero GH2 (cursor-stoicism-greek-hero-spec): one stance slot; convert named harm / compulsion into AP. Body stays external
   // (Leverage movedBody): Amor Fati lets the force land and pays; Inner Citadel refuses the force and pays (cap 30 AP/round).
+  // GH3: wantNothing (stoicism+austerity, empty cellar ×1.25) and rehearsedHarm (stoicism+craftsmanship → practice) ride pay / damageMods.
   const Stoicism = (() => {
     const CHANNELS = new Set(["nigredo", "albedo", "citrinitas", "rubedo"]);
     const R = { premAp: 10, amorAp: 15, citadelAp: 10, citadelCap: 30, citadelRounds: 2 };
@@ -2269,13 +2313,19 @@
     const pay = (s, a, want, H, text, why) => {
       if (!want || s.preview || !a || a.defeated) return 0;
       const st = live(s, a), b = bag(s, a);
-      const room = st?.kind === "innerCitadel" ? Math.max(0, R.citadelCap - b.n) : want;
-      const got = Math.min(want, room);
+      // GH3 wantNothing: stoicism + austerity with an empty cellar converts at ×1.25 (Amor Fati 15→19).
+      let ask = want;
+      if (a.primary === "stoicism" && a.secondary === "austerity" && !a.austerity?.stockpile) {
+        ask = Math.round(want * 1.25);
+      }
+      const room = st?.kind === "innerCitadel" ? Math.max(0, R.citadelCap - b.n) : ask;
+      const got = Math.min(ask, room);
       if (!got) return 0;
       a.tempo = (a.tempo || 0) + got;
       a.tempoCapacity = Math.max(a.tempoCapacity || 0, a.tempo);
       b.n += got;
-      H.log(s, { kind: "effect", actor: a.id, text, why: why || [] });
+      const note = ask > want ? `${text} (wantNothing ×1.25)` : text;
+      H.log(s, { kind: "effect", actor: a.id, text: note, why: why || [] });
       return got;
     };
     const channelOf = (inst) => {
@@ -2309,6 +2359,13 @@
       if (!s.preview) {
         stn.converted = true;
         pay(s, tgt, R.premAp, H, `${tgt.name} converts the named ${stn.channel}: +${R.premAp} AP.`, ["Premeditation: the first named-channel hit is halved once."]);
+        // GH3 rehearsedHarm: stoicism + craftsmanship — a harm survived under Premeditation counts as practice.
+        if (tgt.primary === "stoicism" && tgt.secondary === "craftsmanship") {
+          const max = H.craftMax?.(tgt) || 5;
+          if (tgt.practice?.ability === "premeditation") tgt.practice.stacks = Math.min(max, tgt.practice.stacks + 1);
+          else tgt.practice = { ability: "premeditation", stacks: 1 };
+          H.log(s, { kind: "effect", actor: tgt.id, text: `${tgt.name} rehearses the survived harm: practice ${tgt.practice.stacks}/${max} on Premeditation.`, why: ["rehearsedHarm (GH3): adversity practiced becomes skill."] });
+        }
         clear(tgt);
       }
       return { mult: 0.5, notes: [`Premeditation: ${stn.channel} halved.`] };
@@ -2616,7 +2673,7 @@
       case "warpRelocate": {   // Warp Metric WM1 (Slip Bubble): arrive without crossing; the debt lands next turn
         const d = Math.max(Math.abs(tx - a.x), Math.abs(ty - a.y));
         const sx0 = Math.sign(tx - a.x), sy0 = Math.sign(ty - a.y);
-        a.x = tx; a.y = ty; a.warpHeading = [sx0, sy0]; a.warpTurn = a.ownerTurns;   // WM4: the last heading, for the held-heading composition (T-WM4d); the turn of the cast, for the AI's one warp a turn
+        a.x = tx; a.y = ty; a.warpHeading = [sx0, sy0]; a.warpTurn = a.ownerTurns; a.relocatedRound = s.round;   // OT1: stamp for Orgonite Charm ×1.25; WM4: the last heading, for the held-heading composition (T-WM4d); the turn of the cast, for the AI's one warp a turn
         const debt = warpDebt(s, a, ((s.rules.warp && s.rules.warp.debtPerSquare) || 5) * d * d);
         say(`${a.name} slips through the warp to (${tx},${ty}) without crossing the ground between (${debt} AP owed next turn).`, [`Exotic debt: 5 AP per tile, squared, taken at the next turn start (banked AP included), never more than ${s.rules.maxTempoDebt} owed in all. The destination's hazards and traps still apply.`]);
         H.applyEntryEffects?.(s, a, a, tx, ty, "slips to");
@@ -2636,7 +2693,7 @@
         const riders = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && !u.status?.buried && H.dreamSame(s, a.x, a.y, u.x, u.y) && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= 1)   // beside her: every tile around her, diagonals included, whatever the range metric (R-20261201-48)
           .sort((p, q) => ((q.x - a.x) * Math.sign(dx) + (q.y - a.y) * Math.sign(dy)) - ((p.x - a.x) * Math.sign(dx) + (p.y - a.y) * Math.sign(dy)) || p.id.localeCompare(q.id));   // the leading side lands first, so a tile one rider leaves is open to the next
         const together = new Set([a.id]);
-        a.x = tx; a.y = ty; a.warpHeading = [Math.sign(dx), Math.sign(dy)]; a.warpTurn = a.ownerTurns;   // WM4: the last heading (T-WM4d); the turn of the cast
+        a.x = tx; a.y = ty; a.warpHeading = [Math.sign(dx), Math.sign(dy)]; a.warpTurn = a.ownerTurns; a.relocatedRound = s.round;   // OT1: stamp for Orgonite Charm ×1.25; WM4: the last heading (T-WM4d); the turn of the cast
         const carried = [], overwatch = [];
         for (const u of riders) {
           if (u.defeated) continue;   // an earlier landing's trap or snapshot may have felled it

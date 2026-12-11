@@ -70,6 +70,7 @@
     var out = [];
     var witnesses = (report.witnesses || []).length;
     if (witnesses < FOUND.minWitnesses) return out;
+    var solo = witnesses === 1 && report.witnesses[0] === "self:magistrate";
     var uses = report.uses || {};
     Object.keys(uses).forEach(function (techId) {
       if (uses[techId] >= FOUND.techniqueUses) {
@@ -81,6 +82,13 @@
         out.push({ kind: "sequence", pattern: { sequence: s.key, wins: s.wins }, witnesses: report.witnesses });
       }
     });
+    // TR1: Ritual-woven recipes — >=1 with a witness, >=2 solo.
+    (report.rituals || []).forEach(function (r) {
+      var need = solo ? 2 : 1;
+      if (r.times >= need) {
+        out.push({ kind: "ritualTradition", pattern: { ritual: r.ritual, followUp: r.followUp, times: r.times }, witnesses: report.witnesses });
+      }
+    });
     if (report.successionClaim) {
       out.push({ kind: "succession", pattern: { lineOf: report.successionClaim }, witnesses: report.witnesses });
     }
@@ -90,6 +98,7 @@
   function autoName(opportunity, founder) {
     if (opportunity.kind === "technique") return "The " + opportunity.pattern.technique + " of " + founder;
     if (opportunity.kind === "sequence") return founder + "'s Answer";
+    if (opportunity.kind === "ritualTradition") return "The " + opportunity.pattern.ritual + " of " + opportunity.pattern.followUp;
     return "The Line of " + opportunity.pattern.lineOf;
   }
 
@@ -109,6 +118,7 @@
       mods: [],
       strength: 0,
       forkOf: opts.forkOf || null,
+      sharedWith: [],   // TR1
     };
     ledger.traditions.push(t);
     return { ok: true, tradition: t, cost: FOUND.foundCost };

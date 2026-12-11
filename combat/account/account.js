@@ -71,6 +71,11 @@
       // Interaction perks S1c (claude-interaction-perks-RTB; R-20261206-33 keeps the 25%-with-floor skim): skim half only; the credit-markup half is slice 3.
       cleanBooks: { name: "Clean Books", cap: 2, requiresDeed: { id: "debtsCleared", n: 1 },
         text: "The creditor takes 5% less of your pay per rank." },
+      // Gun system GU2p (R-20261206-19): default perk cost, no deed. Reload and magazine readers use perkMods.ranks.
+      quickHands: { name: "Quick Hands", cap: 2, text: "Reload costs 5 less action points per rank." },
+      extendedMagazine: { name: "Extended Magazine", cap: 2, text: "Your guns hold 1 more shot per rank." },
+      // SA4c2p Corner Work (R-20261208-01): reads Settle In's claimed tile through settleMight.
+      cornerWork: { name: "Corner Work", cap: 2, text: "+1 potency while standing on your Settle In claim, per point." },
     },
     titles: [{ level: 5, name: "Blooded" }, { level: 10, name: "Veteran" }, { level: 20, name: "Paragon" }, { level: 40, name: "Mythic" }],
   };
