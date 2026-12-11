@@ -196,7 +196,7 @@
     return out;
   }
   function defensiveResponsePrices(s, defender, options = []) {
-    return { guard: 0, take: 0, reach: E.dodgeReach(s, defender.id), dodge: E.dodgeCost(s, defender.id, s.pending?.attacker || null),
+    return { guard: 0, take: 0, reach: E.dodgeReach(s, defender.id), dodge: Math.ceil(E.dodgeCost(s, defender.id, s.pending?.attacker || null) * (E.slimedCostMul ? E.slimedCostMul(s, defender.id) : 1)),   // loop#1a250f6c82c: a slimed dodge previews what it charges
       reaction: defender.freeReactionVs === s.pending?.attacker ? "free reaction" : "1 reaction",
       debt: s.order[s.turnIndex] !== defender.id, dodgeAvailable: options.some(o => o.kind === "reposition") };
   }
@@ -5072,6 +5072,7 @@
     // keep their true proportions; a tree's large form stands a little over two tiles.
     const PLANT_LARGE_H = { tree: 2.25, shrub: 1.3, hedge: 1.3, groundcover: 1.0 }, PLANT_FALLBACK = [.5, .72, 1];
     function plantStage(o) {
+      if (o.young) return o.stage || 1;
       let h = 2166136261; for (const ch of `${o.id}|${o.type}`) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
       h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
       const roll = (h >>> 0) % 100, picked = o.form === "tree" ? (roll < 60 ? 3 : 2) : roll < 45 ? 3 : roll < 80 ? 2 : 1;   // a healthy tree is never a sapling

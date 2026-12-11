@@ -97,6 +97,32 @@
       ${p.statuses.length ? `<span class="cc-surface-status">${p.statuses.map(esc).join(" · ")}</span>` : ""}</div>`;
     const figure = (u, right) => `<div class="cc-surface-figure ${right ? "is-mine" : "is-foe"}">${deps.sprite(u)}<i class="cc-surface-shadow"></i></div>`;
     const btn = (attrs, label, extra = "", disabled = false) => `<button type="button" ${attrs}${disabled ? " disabled" : ""}>${label}${extra}</button>`;
+    // FM3: Ready first. "In range" is the kernel's usable targeted state; it sits in the Ready group.
+    const isReady = (a) => a.signifier === "Ready" || a.signifier === "In range";
+    const ABILITY_GROUPS = [
+      ["Ready", isReady],
+      ["Out of range", (a) => a.signifier === "Out of range"],
+      ["Needs the map", (a) => a.signifier === "Needs the map"],
+      ["Can't pay", (a) => a.signifier === "Can't pay"],
+    ];
+    const stripHtml = (v) => {
+      const foe = v.foes[0];
+      const ap = v.mine.ap == null ? "" : String(v.mine.ap);
+      return `<div class="cc-surface-strip" data-status-strip>
+        <span data-strip-whose>${esc(v.whose)}</span>
+        <span>LF <b data-strip-lf>${v.mine.lf}</b></span>
+        <span>AP <b data-strip-ap>${esc(ap)}</b></span>
+        <span>Foe LF <b data-strip-foe-lf>${foe ? foe.lf : ""}</b></span>
+        <span data-strip-distance>${esc(v.distance)}</span>
+      </div>`;
+    };
+    const rangeHint = (m) => {
+      if (!flavorOn() || deps.teach || !m || m.kind !== "turn") return "";
+      if ((m.abilities || []).some(isReady)) return "";
+      if (m.advance) return `<p class="cc-surface-hint" data-range-hint>Advance brings one into range.</p>`;
+      if (m.withdraw) return `<p class="cc-surface-hint" data-range-hint>Withdraw brings one into range.</p>`;
+      return "";
+    };
 
     function menuHtml(v) {
       const m = v.surface;
@@ -117,10 +143,26 @@
       }
       const ability = (a) => {
         const usable = a.targets.length > 0, map = a.signifier === "Needs the map";
-        return btn(`data-surface="ability" data-ability="${esc(a.id)}" data-signifier="${esc(a.signifier)}"`, esc(a.name),
+        const lit = flavorOn() && isReady(a) ? ' class="is-lit"' : "";
+        const targets = flavorOn() ? ` data-targets="${esc(a.targets.map((t) => t.unitId).join(","))}"` : "";
+        return btn(`data-surface="ability" data-ability="${esc(a.id)}" data-signifier="${esc(a.signifier)}"${lit}${targets}`, esc(a.name),
           `<small class="cc-surface-sig is-${esc(a.signifier.toLowerCase().replace(/[^a-z]+/g, "-"))}">${esc(a.signifier)}</small>${apText(a.apCost)}`, !usable && !map);
       };
-      return `<div class="cc-surface-list">${m.abilities.map(ability).join("")}</div>
+      const abilitiesHtml = () => {
+        if (!flavorOn()) return `<div class="cc-surface-list">${m.abilities.map(ability).join("")}</div>`;
+        const used = new Set();
+        let html = "";
+        for (const [name, pred] of ABILITY_GROUPS) {
+          const rows = m.abilities.filter(pred);
+          rows.forEach((a) => used.add(a.id));
+          if (!rows.length) continue;
+          html += `<div class="cc-surface-list" data-ability-group="${esc(name)}"><h3 class="cc-surface-group">${esc(name)}</h3>${rows.map(ability).join("")}</div>`;
+        }
+        const rest = m.abilities.filter((a) => !used.has(a.id));
+        if (rest.length) html += `<div class="cc-surface-list">${rest.map(ability).join("")}</div>`;
+        return html;
+      };
+      return `${abilitiesHtml()}
         <div class="cc-surface-list cc-surface-moves">
         ${m.advance ? btn('data-surface="advance"', "Advance", apText(m.advance.apCost)) : ""}${m.withdraw ? btn('data-surface="withdraw"', "Withdraw", apText(m.withdraw.apCost)) : ""}
         ${m.guard ? btn('data-surface="guard"', "Guard", apText(m.guard.apCost)) : ""}${btn('data-surface="end"', "End turn")}</div>${open}`;
@@ -134,12 +176,12 @@
       const v = viewFor(deps.E, s, id, { busy: deps.busy() });
       if (!v.surface) { picking = null; asking = false; }
       const foe = v.foes[0] ? s.actors[v.foes[0].id] : null;
-      el.innerHTML = `<div class="cc-surface-stage">
+      el.innerHTML = `${flavorOn() ? stripHtml(v) : ""}<div class="cc-surface-stage">
           <div class="cc-surface-side">${plateHtml(v.mine)}${v.allies.map(plateHtml).join("")}${figure(me, true)}</div>
           <div class="cc-surface-gap"><span class="cc-surface-kicker">Forum</span><b data-distance>${esc(v.distance)}</b></div>
           <div class="cc-surface-side is-foe">${v.foes.map(plateHtml).join("")}${foe ? figure(foe, false) : ""}</div>
         </div>
-        <div class="cc-surface-menu">${deps.teach ? `<p class="cc-surface-hint" data-hint>${esc(TEACH_HINT)}</p>` : ""}<div class="cc-surface-whose" data-whose>${esc(v.whose)}</div>${menuHtml(v)}</div>`;
+        <div class="cc-surface-menu">${deps.teach ? `<p class="cc-surface-hint" data-hint>${esc(TEACH_HINT)}</p>` : rangeHint(v.surface)}<div class="cc-surface-whose" data-whose>${esc(v.whose)}</div>${menuHtml(v)}</div>`;
       el.querySelectorAll(".cc-surface-figure img[data-key]").forEach((img) => {
         const right = !!img.closest(".is-mine"); img.style.transform = `scaleX(${deps.flip(img.dataset.key, right) ? -1 : 1})`;
       });
@@ -150,6 +192,17 @@
         };
       });
       wireFlavor(v);
+      if (flavorOn()) {
+        const host = document.getElementById("duelHost");
+        if (host) {
+          const place = () => {
+            const want = el.getBoundingClientRect().top - host.getBoundingClientRect().top + host.scrollTop;
+            host.scrollTop = Math.max(0, want - 8);
+          };
+          place();
+          requestAnimationFrame(place);
+        }
+      }
     }
 
     function clearPress() {

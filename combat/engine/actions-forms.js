@@ -164,10 +164,11 @@
       declarePresence(s, a, act) {   // W2.1: Rituals ▸ Declare intent → Presence — the zero-blow path opens
         if (!Presence) return "Presence is unavailable.";
         if (a.id !== "player") return "Only the player declares (driven-only).";
-        if ((a.tempo || 0) < Presence.RULES.declareAp) return `Declaring needs ${Presence.RULES.declareAp} tempo.`;
-        a.tempo -= Presence.RULES.declareAp;
+        const ap = Math.round(Presence.RULES.declareAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Declaring needs ${ap} tempo.`;
+        a.tempo -= ap;
         const r = Presence.declare(s, H, a.id);
-        if (!r.ok) { a.tempo += Presence.RULES.declareAp; return r.error; }
+        if (!r.ok) { a.tempo += ap; return r.error; }
       },
       displayPresence(s, a, act) {   // W2.1: Talk ▸ Display — willpower pressure, zero LF, +1 shine
         if (!Presence) return "Presence is unavailable.";
@@ -176,7 +177,7 @@
         if ((a.tempo || 0) < Presence.RULES.displayAp) return `Display needs ${Presence.RULES.displayAp} tempo.`;
         if ((a.pf || 0) < Presence.RULES.displayPf) return `Display needs ${Presence.RULES.displayPf} ΦF.`;
         if (dist(s, a.x, a.y, t.x, t.y) > 6) return "Display needs them within 6.";
-        a.tempo -= Presence.RULES.displayAp; a.pf -= Presence.RULES.displayPf;
+        a.tempo -= Math.round(Presence.RULES.displayAp * H.costMul(s, a)); a.pf -= Presence.RULES.displayPf;   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
         a.status = a.status || {};
         a.status.displayBeauty = Math.min(Presence.RULES.displayBeautyCap, (a.status.displayBeauty || 0) + 1);
         if (!hasSight(s, a.x, a.y, t.x, t.y)) { log(s, { kind: "presence", actor: a.id, target: t.id, text: `${a.name} shines unseen: muted. (+1 beauty still.)` }); return; }
@@ -196,7 +197,7 @@
         if ((a.pf || 0) < Presence.RULES.deathVisionPf) return `Death-vision needs ${Presence.RULES.deathVisionPf} ΦF.`;
         if (dist(s, a.x, a.y, t.x, t.y) > 6) return "Death-vision needs them within 6.";
         if (!hasSight(s, a.x, a.y, t.x, t.y)) return "Unseen: no presence without eyes on you.";
-        a.tempo -= Presence.RULES.deathVisionAp; a.pf -= Presence.RULES.deathVisionPf;
+        a.tempo -= Math.round(Presence.RULES.deathVisionAp * H.costMul(s, a)); a.pf -= Presence.RULES.deathVisionPf;   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
         const p = Presence.RULES.deathVisionBase + Math.max(0, Presence.beautyOf(a) - Presence.beautyOf(t));
         t.willpower = Math.max(0, (t.willpower ?? 10) - p);
         t.status = t.status || {}; t.status.dread = { by: a.id, untilRound: s.round + 1 };
@@ -205,10 +206,11 @@
       },
       takeKneePresence(s, a, act) {   // W2.1: Rest ▸ Take a knee — all broken, zero blows: victory by presence
         if (!Presence) return "Presence is unavailable.";
-        if ((a.tempo || 0) < Presence.RULES.kneeAp) return `Kneeling needs ${Presence.RULES.kneeAp} tempo.`;
-        a.tempo -= Presence.RULES.kneeAp;
+        const ap = Math.round(Presence.RULES.kneeAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Kneeling needs ${ap} tempo.`;
+        a.tempo -= ap;
         const r = Presence.kneel(s, H, a.id);
-        if (!r.ok) { a.tempo += Presence.RULES.kneeAp; return r.error; }
+        if (!r.ok) { a.tempo += ap; return r.error; }
       },
       swap(s, a, act) {
         if (a.tempo < s.rules.actionCosts.swap) return `Swap needs ${s.rules.actionCosts.swap} action points.`;

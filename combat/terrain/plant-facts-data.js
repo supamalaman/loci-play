@@ -723,6 +723,38 @@
       "confidence": "likely"
      }
     ],
+    "mangrove": [
+     {
+      "id": "mangrove-01",
+      "text": "My seeds do not wait for soil. They germinate right on the branch into long green propagules that drop into shallow water or mud and root at once.",
+      "source": "UF/IFAS EDIS https://edis.ifas.ufl.edu/publication/FR460; Florida Museum https://www.floridamuseum.ufl.edu/southflorida/habitats/mangroves/species/",
+      "confidence": "likely"
+     },
+     {
+      "id": "mangrove-02",
+      "text": "Those arching prop roots hold me upright in soft muck and carry tiny breathing pores called lenticels, piping air down to roots buried in flooded mud.",
+      "source": "UF/IFAS EDIS https://edis.ifas.ufl.edu/publication/FR460; Florida Museum https://www.floridamuseum.ufl.edu/southflorida/habitats/mangroves/adaptations/",
+      "confidence": "likely"
+     },
+     {
+      "id": "mangrove-03",
+      "text": "I drink from salt water by leaving the salt at the door. Membranes in my roots filter out most seawater salt before the water ever climbs my trunk.",
+      "source": "UF/IFAS EDIS https://edis.ifas.ufl.edu/publication/FR460",
+      "confidence": "likely"
+     },
+     {
+      "id": "mangrove-04",
+      "text": "Hawaiʻi had no native mangroves until people planted me on Molokaʻi in 1902 to trap mud. Floating propagules carried me to the other islands, where I am now invasive.",
+      "source": "UH Mānoa / Hawaiʻi invasive species studies https://manoa.hawaii.edu/",
+      "confidence": "likely"
+     },
+     {
+      "id": "mangrove-05",
+      "text": "My outer bark is gray, but the inner bark and wood are dark reddish, which is where the name comes from. My submerged roots trap silt and shelter young fish and crabs.",
+      "source": "Florida Museum https://www.floridamuseum.ufl.edu/southflorida/habitats/mangroves/species/; UF/IFAS EDIS https://edis.ifas.ufl.edu/publication/FP502",
+      "confidence": "likely"
+     }
+    ],
     "akulikuli": [
      {
       "id": "akulikuli-01",

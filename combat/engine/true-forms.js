@@ -12,6 +12,7 @@
     const { Communion, Director, Vows, actorAt, addStun, barrierAt, beginRound, bossRules, currentId, dist, dreamSpaceRules, hasTrait, inside, insightRules, log,
       mirrorRules, modeRules, presidentRules, presidentUnits, recordBattleMirrorOutcome, startTurn, summonRules, summonSnapshot, tileAt, Tsukumogami, footprint, vegetation } = H;
     const Banquet = () => (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet) || null;   // the Chef's banquet room (a kind of s.film)
+    const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
     // defined by parts installed after this one: reached through H when called
     const hit = (...args) => H.hit(...args);
     const apply = (...args) => H.apply(...args);
@@ -457,9 +458,12 @@
       const HX = Communion?.rules.horticulture, a = act && s.actors[act.actor];
       if (!HX || !a?.communed || a.defeated || act.type === "respond") return act;
       const owner = s.actors[a.communed.owner];
+      const legal = (alt) => { try { return apply(s, alt, { preview: true }).ok ? alt : null; } catch { return null; } };
+      // Vivipary (VV1): a communed mangrove with a ripe propagule and no foe adjacent drops it on the best legal tile (w nearest owner, else dry nearest owner).
+      { const P = Propagule(), spots = P?.chooseDropTiles(s, a, owner, { inside, dist, tileAt, actorAt, barrierAt }) || [];
+        for (const at of spots) { const alt = legal({ type: "ability", actor: a.id, ability: "dropPropagule", target: at }); if (alt) return alt; } }
       if (!owner || owner.defeated || owner.routed) return act;
       const far = (x, y) => dist(s, x, y, owner.x, owner.y), leash = hasTrait(owner, HX.trait) ? HX.leash : HX.leashOther, now = far(a.x, a.y);
-      const legal = (alt) => { try { return apply(s, alt, { preview: true }).ok ? alt : null; } catch { return null; } };
       // A held plant strikes the weakest enemy it can reach from where it stands, else guards, else waits.
       const strike = () => {
         const foes = Object.values(s.actors).filter(u => !u.defeated && u.side !== a.side);
@@ -615,8 +619,10 @@
         const free = !(s.arena.objects || []).some(o => o.x === a.x && o.y === a.y);
         if (free) { s.arena.objects = (s.arena.objects || []).concat([Communion.corpseObject(a)]); }
         for (let i = s.order.length - 1; i >= 0; i--) if (s.order[i] === a.id && i !== s.turnIndex) { s.order.splice(i, 1); if (i < s.turnIndex) s.turnIndex--; }   // every copy but the slot now playing (SS4: a second beat is a second slot)
-        log(s, { kind: "communeEnd", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} is spent and dies${free ? " where it stands. Its body stays" : ""}.`,
-          why: ["A communed plant fights until its life runs out. What is left is terrain: it blocks and shelters as the plant did, and will not answer again."] });
+        const young = Propagule()?.standingYoung(s, a.id) || [];
+        const why = ["A communed plant fights until its life runs out. What is left is terrain: it blocks and shelters as the plant did, and will not answer again."];
+        if (young.length) why.push(`Its young are already familiar to you (${young.length} standing).`);
+        log(s, { kind: "communeEnd", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} is spent and dies${free ? " where it stands. Its body stays" : ""}.`, why });
       }
     }
     // Does this unit hold its side of the battle open? (the default branch of checkOutcome; also Survival Instincts' "is anyone left")

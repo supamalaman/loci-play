@@ -52,7 +52,7 @@
     const canPayAp = (s, d, ap) => d.id === currentId(s) ? d.tempo >= ap : hasAgility(d, s) || (d.tempoDebt || 0) + ap <= s.rules.maxTempoDebt;
     const lfRefuse = (d, m) => m.lfPrice && d.lf <= m.lfPrice ? `${m.name} costs ${m.lfPrice} LF: you need more than that left (have ${d.lf}).` : null;
     const lfPay = (s, d, m) => { if (!m.lfPrice) return; d.lf -= m.lfPrice; log(s, { kind: "act", actor: d.id, text: `${d.name} pays ${m.lfPrice} LF for ${m.name} (${d.lf}/${d.maxLF}).`, why: ["A technique's LF price is paid once it is legal (a reaction or a borrowed echo too), and it can never leave the caster below 1 LF."] }); };
-    const answerAp = (s, m, d, attack) => ClassRuntime?.auditor.reactionAp(s,d,attack||{},Math.ceil(m.tempoCost * (RD(s)?.answerApShare ?? 1))) ?? Math.ceil(m.tempoCost * (RD(s)?.answerApShare ?? 1));   // the reaction is fast: a reactive answer pays only its share of the tempo cost
+    const answerAp = (s, m, d, attack) => Math.ceil((ClassRuntime?.auditor.reactionAp(s,d,attack||{},Math.ceil(m.tempoCost * (RD(s)?.answerApShare ?? 1))) ?? Math.ceil(m.tempoCost * (RD(s)?.answerApShare ?? 1))) * (H.slimedCostMul ? H.slimedCostMul(s, d) : 1));   // the reaction is fast: a reactive answer pays only its share of the tempo cost; slime prices it (loop#1a250f6c82c, Mousing AD pass 5: holds do not price reactions, so only the slime half applies)
     // An answer ultimate (My Answer Has Changed, docs/beam-clash.md §2): a hard reaction to any attack he sees coming, from an
     // attacker within its reach and in sight, once the bar is full (ΦF or 1 Inspiration pays: docs/inspired-ultimates.md).
     function answerReady(s, d, x, atk, def, inst) {
@@ -346,7 +346,7 @@
       if (!watching && inst.ability === "arrest" && !d.status?.kneeling && (!H.Dispatch || H.Dispatch.wantsTrial(s, d))) opts.push({ kind: "kneel" });   // answer cuffs by kneeling: claim trial (only while the docket is open; loop 1a17c856419)
       const P = paths(s, d.x, d.y, H.Injury.dodgeReach(s, d), "move");
       const area = new Set((s.pending?.announcedTiles || inst.announcedTiles || inst.tiles).map((t) => key(t[0], t[1])));
-      const dodgeAp = H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, inst.owner));   // C15: Restless dodges for less; GDP taxes dodges off the star's attacks
+      const dodgeAp = Math.ceil(H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, inst.owner)) * (H.slimedCostMul ? H.slimedCostMul(s, d) : 1));   // C15: Restless dodges for less; GDP taxes dodges off the star's attacks; slime prices the dodge but holds do not (loop#1a250f6c82c)
       const canPayDodge = !grappled(s, d) && (d.id === currentId(s) ? d.tempo >= dodgeAp : hasAgility(d, s) || (d.tempoDebt || 0) + dodgeAp <= s.rules.maxTempoDebt);   // Grapple: a held unit cannot dodge; godly agility: debt-free off-turn
       const atk = s.actors[inst.owner];
       if (!watching && canPayDodge) for (const [k, n] of P.dist) if (n > 0) {
@@ -355,7 +355,7 @@
         if (safe || !freeRead) opts.push({ kind: "reposition", to: [x, y], safe, apCost: dodgeAp });
       }
       if (inst.convene) return opts;
-      const throwAp = H.Injury.dodgeCost(s, d, H.speedDodge(s, d, 50 * starReactionTax(s, d, inst.owner)));   // a dodge-throw is a dodge: maimed legs double it too, and a blurred speedster's is as free as their dodge
+      const throwAp = Math.ceil(H.Injury.dodgeCost(s, d, H.speedDodge(s, d, 50 * starReactionTax(s, d, inst.owner))) * (H.slimedCostMul ? H.slimedCostMul(s, d) : 1));   // a dodge-throw is a dodge: maimed legs double it too, and a blurred speedster's is as free as their dodge; slime prices the throw but holds do not (loop#1a250f6c82c)
       const canPayThrow = hasReflexes(d) && !grappled(s, d) && atk && !atk.defeated && (d.id === currentId(s) ? d.tempo >= throwAp : (d.tempoDebt || 0) + throwAp <= s.rules.maxTempoDebt);
       if (!watching && canPayThrow) for (const [k, n] of P.dist) if (n > 0) { const [x, y] = k.split(",").map(Number); const safe = !area.has(k);
         if ((safe || !freeRead) && dist(s, x, y, atk.x, atk.y) <= 6) opts.push({ kind: "dodgeThrow", to: [x, y], safe, apCost: throwAp }); }
@@ -369,7 +369,7 @@
       const message = inst.deception ? `I can only reach ${inst.claimedRange} tiles.` : d.announce || `Here comes ${inst.name}.`;
       log(s, { kind: "announce", actor: a.id, tiles: announcedTiles, text: inst.audienceOnly ? `${a.name} performs ${inst.name} for an audience.` : `${a.name} ${["ANNOUNCES", "ANNOUNCES", "EXPLAINS", "SHOWS EVERYTHING OF"][inst.revelation || 1]} ${inst.name}: “${message}”`,
         why: [inst.audienceOnly ? "Only the named target receives the technique. Each visible audience member may spend a reaction to look away before the signal affects them." : inst.deception ? `Declared reach: ${inst.claimedRange} tiles. The amber envelope marks the announced threat area.` : inst.cardRip ? "A hidden card, torn open by an Observe: announced like an attack but with no power boost, and the Observer may answer it." : `${d.tier === "ultimate" || inst.tier === "ultimate" || inst.summonUltimateOrder ? "Announced ultimate" : "Announced attack"} ×${inst.revelationMul ?? s.rules.announceMultiplier}${(inst.revelation || 1) > 1 ? ` (${s.rules.revelation.names[inst.revelation]}: the more you give away, the harder it hits, and the more a reader can use)` : ""} (applied once). Committed area and cost are fixed now.`,
-          ...defenders.map((t) => inst.directHit ? `${t.name} cannot answer it: too unpredictable (direct hit).` : t.status.overwatch?.expiresAt > t.ownerTurns ? `${t.name} holds Overwatch: no Guard or dodge while watching.` : t.freeReactionVs === a.id ? `${t.name} read the tell: the reaction is free; dodging still costs ${apWords(H.Injury.dodgeCost(s, t, dodgeCostFor(s, t, a.id)), "")}.` : t.reaction > 0 ? `${t.name} may respond: Guard, or dodge up to ${H.Injury.dodgeReach(s, t)} tiles for ${apWords(H.Injury.dodgeCost(s, t, dodgeCostFor(s, t, a.id)), " (owed next turn if responding off-turn)")}.${hasReflexes(t) ? ` Insane Reflexes: a dodge-throw (${apWords(H.Injury.dodgeCost(s, t, H.speedDodge(s, t, 50 * starReactionTax(s, t, a.id))), "")}, land within 6 of the attacker) also answers.` : ""}` : `${t.name} has no reaction left this round: no response.`)] });
+          ...defenders.map((t) => inst.directHit ? `${t.name} cannot answer it: too unpredictable (direct hit).` : t.status.overwatch?.expiresAt > t.ownerTurns ? `${t.name} holds Overwatch: no Guard or dodge while watching.` : t.freeReactionVs === a.id ? `${t.name} read the tell: the reaction is free; dodging still costs ${apWords(Math.ceil(H.Injury.dodgeCost(s, t, dodgeCostFor(s, t, a.id)) * (H.slimedCostMul ? H.slimedCostMul(s, t) : 1)), "")}.` : t.reaction > 0 ? `${t.name} may respond: Guard, or dodge up to ${H.Injury.dodgeReach(s, t)} tiles for ${apWords(Math.ceil(H.Injury.dodgeCost(s, t, dodgeCostFor(s, t, a.id)) * (H.slimedCostMul ? H.slimedCostMul(s, t) : 1)), " (owed next turn if responding off-turn)")}.${hasReflexes(t) ? ` Insane Reflexes: a dodge-throw (${apWords(Math.ceil(H.Injury.dodgeCost(s, t, H.speedDodge(s, t, 50 * starReactionTax(s, t, a.id))) * (H.slimedCostMul ? H.slimedCostMul(s, t) : 1)), "")}, land within 6 of the attacker) also answers.` : ""}` : `${t.name} has no reaction left this round: no response.`)] });
       const drAnn = (s.dreamRecent ||= {}); drAnn.announcements = (drAnn.announcements || 0) + 1;   // ambient dreams hear announcements
       skipUnable(s);
     }
@@ -409,7 +409,7 @@
         log(s, { kind: "respond", actor: id, text: `${d.name} braces (Guard${freeRead ? ", free reaction" : ", reaction spent"}).` });
       } else if (act.response === "reposition") {
         const opt = responseOptions(s, d, p.inst).find((o) => o.kind === "reposition" && o.to[0] === (act.to || [])[0] && o.to[1] === act.to[1]);
-        if (!opt) return `Dodge costs ${H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, p.attacker))} AP and must be reachable within ${H.Injury.dodgeReach(s, d)} tiles; its debt limit must also allow it.`;
+        if (!opt) return `Dodge costs ${Math.ceil(H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, p.attacker)) * (H.slimedCostMul ? H.slimedCostMul(s, d) : 1))} AP and must be reachable within ${H.Injury.dodgeReach(s, d)} tiles; its debt limit must also allow it.`;
         const dodgeAp = opt.apCost;
         const spendsNow = d.id === currentId(s);
         if (spendsNow) { const available = p.inst.gradeCollapse ? (s.gradeClosingTempo ?? d.tempo) : d.tempo; if (available < dodgeAp) return `Dodge needs ${dodgeAp} AP on this turn (have ${available}).`; if (p.inst.gradeCollapse && s.gradeClosingTempo != null) { s.gradeClosingTempo -= dodgeAp; if (d._heldAtEnd != null) { d._heldAtEnd = Math.max(0, d._heldAtEnd - dodgeAp); d.bankedTempo = Math.max(0, (d.bankedTempo || 0) - dodgeAp); } } else d.tempo -= dodgeAp; d.tempoSpent = (d.tempoSpent || 0) + dodgeAp; }

@@ -12,6 +12,7 @@
     const Orders = () => (typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders) || null;
     const OG = () => (typeof module === "object" && module.exports ? (() => { try { return require("../orgonite/orgonite.js"); } catch { return null; } })() : globalThis.ConceptCombatOrgonite) || null;
     const Banquet = () => (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet) || null;   // the Chef's banquet room (a kind of s.film)
+    const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
     const { Auras, C, EmergentIdeas, EnemySummons, ClassRuntime, Climate, Director, EM, MaidSystems, Performers, SHADE, Stealth, Vows, actorAt, addStun, auraH, beastTick, callCompanion, companionTick, cornerAdvice, bossRules, classH, conceptName,
       currentId, dist, dreamSpaceRules, edgeUsed, hasSight, heightAt, insightRules, isMonster, key, log, monsterApply, monsterCtx, poisonTick, coilTick,
       presidentContext, presidentRules, presidentUnits, processRandomEvents, progress, refreshDrowning, ritualTick, riteTick, runWildEnvironment, settleHomeward,
@@ -337,6 +338,7 @@
       totemTurnStart(s, a);   // ingredient totems: a host's totem buffs allies within 2 as their turns start (spec claude-ingredient-totems-spec)
       cornerAdvice(s, a); callCompanion(s, a); H.Longtermism?.turnStart(s, a);   // class companions (conditions.js); Longtermism bequest and Endowment expiry
       H.sproutSeeds(s, a);   // lodged seeds (Breadfruit Hurl) sprout as the turn starts (resolve.js)
+      Propagule()?.ripen(a);   // Vivipary (VV1): a communed red mangrove ripens its propagule at turn start (heirs never ripen)
       H.squeeze(s, a);   // Strong Grip: enemies in this unit's Grapple are hurt as its turn starts (actions.js)
       // Inspiration: being inside a dream, and facing a worthy opponent (a boss), each roll once a battle.
       if (!a.defeated && s.dreamSpace && (!dreamSpaceRules?.contains || dreamSpaceRules.contains(s.dreamSpace, a.x, a.y))) H.Inspiration.roll(s, a, "insideDream");
@@ -412,6 +414,17 @@
       if (Climate && s.weatherState && SHADE.weather.includes(s.weatherState.id) && !a.defeated && Climate.microclimate(moduleArena(s.arena), Climate.sky(s)).at(a.x, a.y)?.shade) {
         a.tempo += SHADE.ap; a.tempoCapacity += SHADE.ap; (s.shadeLog ||= []).push({ actor: a.id, round: s.round, ap: SHADE.ap });
         log(s, { kind: "climate", actor: a.id, tiles: [[a.x, a.y]], shadeRest: SHADE.ap, text: `${a.name} rested in the shade: +${SHADE.ap} action points this turn.` });
+      }
+      // Highland Facade (NA2): the terrace mark pays +10 AP here, after the refill, the same site as shade rest.
+      if (a.highlandFacade) {
+        const due = a.highlandFacade.due;   // keep the due turn before the mark is cleared
+        a.highlandFacade = null;
+        if (a.ownerTurns <= due && !a.defeated && !H.chanted?.(s, a.id)) {
+          const HIGHLAND_AP = 10;
+          a.tempo += HIGHLAND_AP; a.tempoCapacity += HIGHLAND_AP;
+          (s.highlandLog ||= []).push({ actor: a.id, round: s.round, ap: HIGHLAND_AP });
+          log(s, { kind: "effect", actor: a.id, tiles: [[a.x, a.y]], highlandFacade: HIGHLAND_AP, text: `${a.name} rested on the vow and the height: +10 action points this turn (Highland Facade).` });
+        }
       }
       ritualTick(s, a);
       riteTick(s, a);   // Rites (Muse-2): the bank hold ticks beside the capture chant
@@ -664,10 +677,14 @@
       totemTurnEnd(s, a);   // ingredient totems: the host's count runs at her turn end (not the turn she woke it)
       ClassRuntime?.ma?.turnEnd(s, a, log);   // Ma (five concepts M1): a still turn in Still Stance banks 1
       ClassRuntime?.shardback?.turnEnd(s, a, log);   // Shardback F5a: Hard Place, +1 ΦF for a turn ended on ground she made
-      // Highland Facade (NA1, neoAndeanPlaza): vowed vantage on height >= 1 with sight to a foe → +1 Inspiration (cash max 1/round)
-      if (a && !a.defeated && s.arena?.id === "neoAndeanPlaza" && heightAt(s, a.x, a.y) >= 1 && Vows?.live?.(s, a)?.length) {
+      // Highland Facade (NA2, neoAndeanPlaza): vowed vantage on height >= 1 with sight to a foe marks +10 AP for the next turn start, once a round.
+      if (a && !a.defeated && s.arena?.id === "neoAndeanPlaza" && heightAt(s, a.x, a.y) >= 1 && Vows?.live?.(s, a)?.length && a.highlandFacadeRound !== s.round) {
         const foe = Object.values(s.actors).find((u) => u && !u.defeated && u.side !== a.side && hasSight(s, a.x, a.y, u.x, u.y));
-        if (foe) H.Inspiration?.cash(s, a, "Highland Facade: vowed vantage from the stepped terrace.");
+        if (foe && !a.highlandFacade) {
+          a.highlandFacade = { round: s.round, due: a.ownerTurns + 1 };
+          a.highlandFacadeRound = s.round;
+          log(s, { kind: "effect", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} holds the terrace under a vow: +10 AP next turn (Highland Facade).` });
+        }
       }
       ClassRuntime?.mma?.turnEnd(s, a, log, { tileAt: H.tileAt });   // MMA Alternate SA4c2: Home Cage tops the ward by the wall
       ClassRuntime?.eldritch?.turnEnd(s, a, log);   // Eldritch F6: Amber Spine, +1 ΦF per foe ending its turn on her spine

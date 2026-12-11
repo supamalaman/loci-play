@@ -114,8 +114,9 @@
         if (a.id !== "player") return "Only the player invokes (driven-only).";
         const no = Courtroom.canInvoke(s, H, a.id, act.target);
         if (no) return no;
-        if ((a.tempo || 0) < Courtroom.RULES.invokeTempo) return `Mock-trial needs ${Courtroom.RULES.invokeTempo} tempo.`;
-        a.tempo -= Courtroom.RULES.invokeTempo;
+        const ap = Math.round(Courtroom.RULES.invokeTempo * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Mock-trial needs ${ap} tempo.`;
+        a.tempo -= ap;
         const r = Courtroom.invoke(s, H, a.id, act.target);
         if (!r.ok) return r.error;
       },
@@ -134,7 +135,7 @@
         if ((a.tempo || 0) < Courtroom.RULES.playTempo) return `Trial plays need ${Courtroom.RULES.playTempo} tempo.`;
         const no = Courtroom.queuePlay(s, act.move);
         if (no) return no;
-        a.tempo -= Courtroom.RULES.playTempo;
+        a.tempo -= Math.round(Courtroom.RULES.playTempo * H.costMul(s, a));   // costMul (loop#1a250f6c82c); no guard here on base, none added
         log(s, { kind: "trial", actor: a.id, text: `${a.name} queues the prosecution's ${act.move}.` });
       },
       trialDefend(s, a, act) {   // the accused queues their own defense
@@ -144,7 +145,7 @@
         if ((a.tempo || 0) < Courtroom.RULES.playTempo) return `Trial plays need ${Courtroom.RULES.playTempo} tempo.`;
         const no = Courtroom.queueDefense(s, act.move);
         if (no) return no;
-        a.tempo -= Courtroom.RULES.playTempo;
+        a.tempo -= Math.round(Courtroom.RULES.playTempo * H.costMul(s, a));   // costMul (loop#1a250f6c82c); no guard here on base, none added
         log(s, { kind: "trial", actor: a.id, text: `${a.name} prepares the defense's ${act.move}.` });
       },
       trialJudgment(s, a, act) {   // M2b: the accused answers a guilty verdict — accept or fight (no AP: a verdict response, not a play)

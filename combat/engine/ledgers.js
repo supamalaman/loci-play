@@ -22,7 +22,7 @@
       s.bondRanks = { ...(opts.orderCarry?.bonds || {}) };   // Bonds B2a: the player's bond ranks, read by Factions.bondValence
       s.bondVouches = (Array.isArray(opts.orderCarry?.vouches) ? opts.orderCarry.vouches : []).map((v) => ({ ...v }));   // Bonds B6: who may vouch at the player's trial (law/courtroom.js vouchersFor)
       s.crewRep = {};   // Reputation R1a (muse-reputation-ledger-spec, R-20261122-19): the battle copy of account.crewRep, seeded whole (R-20261110-72)
-      for (const [sub, v] of Object.entries(opts.crewRep && typeof opts.crewRep === "object" ? opts.crewRep : {})) if (Object.hasOwn(C.subfactions || {}, sub) && Number.isFinite(v)) s.crewRep[sub] = repClamp(v);
+      for (const [sub, v] of Object.entries(opts.crewRep && typeof opts.crewRep === "object" ? opts.crewRep : {})) if (sub !== "rogues" && Object.hasOwn(C.subfactions || {}, sub) && Number.isFinite(v)) s.crewRep[sub] = repClamp(v);
       const testRun = !!(opts.testBattle || opts.devPlayground || opts.focusedDreamTest || opts.testMenu);
       let carry = {};
       if (!testRun && opts.knowledgeCarry && typeof opts.knowledgeCarry === "object" && !Array.isArray(opts.knowledgeCarry)) {
@@ -42,8 +42,9 @@
     // (slice R1b, ui.js, outside a test battle); a test or practice battle passes no crewRep, so nothing it does is kept.
     const REP_NEUTRAL = 50;
     function repClamp(v) { return Math.max(0, Math.min(100, Math.round(v))); }
-    function repOf(s, sub) { const v = s?.crewRep?.[sub]; return Number.isFinite(v) ? v : REP_NEUTRAL; }
-    function addRep(s, sub, delta, why) {   // returns the change that stuck (0 when clamped or unknown)
+    function repOf(s, sub) { if (sub === "rogues") return REP_NEUTRAL; const v = s?.crewRep?.[sub]; return Number.isFinite(v) ? v : REP_NEUTRAL; }
+    function addRep(s, sub, delta, why) {   // returns the change that stuck (0 when clamped, unknown, or Independents)
+      if (sub === "rogues") return 0;   // CS2 (R-20261205-24): Independents take no faction standing
       const crew = Object.hasOwn(C.subfactions || {}, sub) ? C.subfactions[sub] : null; if (!s || !crew || !Number.isFinite(delta) || Math.round(delta) === 0) return 0;
       const had = repOf(s, sub), now = repClamp(had + delta); if (now === had) return 0;
       (s.crewRep ||= {})[sub] = now;
@@ -51,6 +52,111 @@
         text: now > had ? `${crew.name} notes your respect.` : `${crew.name} will remember this.`,
         why: [...(why ? [String(why)] : []), `${crew.name} standing ${had} → ${now}.`] });
       return now - had;
+    }
+    // Crew Standing CS2 (claude-crew-standing-spec section 4, R-20261205-24/-28): witnesses, everyday valued deeds, cap per battle, own-crew double, feud echo.
+    const Fame = () => (typeof module === "object" && module.exports ? (() => { try { return require("../account/fame.js"); } catch { return null; } })() : globalThis.ConceptCombatFame) || null;
+    const standingMember = (u) => !!(u && !u.defeated && !u.notArrived && !u.escaped && !u.summon && !u.summonBinding && !u.communed && !u.beast && !u.monster && !u.dream && !u.wild && !(H.Instinct?.lying?.(u) ?? u.status?.playingDead));
+    const nonSummonActor = (u) => !!(u && !u.notArrived && !u.escaped && !u.summon && !u.summonBinding && !u.communed && !u.beast && !u.monster && !u.dream && !u.wild);
+    const crewOfUnit = (u) => (u?.character && C.characters?.[u.character]?.subfaction) || null;
+    function witnesses(s, deed = {}) {
+      if (!s) return [];
+      const allow = deed.witnessIds ? new Set(deed.witnessIds) : null;
+      const extraTarget = deed.includeTarget && nonSummonActor(deed.target) ? deed.target.id : null;
+      const out = [], seenCrews = new Set();
+      for (const u of Object.values(s.actors || {})) {
+        const isTarget = extraTarget && u.id === extraTarget;
+        if (!isTarget && !standingMember(u)) continue;
+        if (allow && !allow.has(u.id)) continue;
+        if (deed.actor && u.id !== deed.actor.id && H.Instinct?.hidden?.(u, deed.actor)) continue;
+        const crew = crewOfUnit(u);
+        if (!crew || crew === "rogues" || !C.subfactions?.[crew]?.values || seenCrews.has(crew)) continue;
+        seenCrews.add(crew);
+        out.push(crew);
+      }
+      return out;
+    }
+    function applyValuedDeed(s, crew, deedName, why) {
+      if (!s || s.preview || !crew || crew === "rogues") return 0;
+      const meta = C.subfactions?.[crew];
+      if (!meta?.values) return 0;
+      const R = s.rules?.crewStanding || C.rules?.crewStanding || { capPerBattle: 3, honorsDelta: 1, scornsDelta: -1, ownCrewMul: 2 };
+      const done = ((s.crewDeedsApplied ||= {})[crew] ||= {});
+      if (done[deedName]) return 0;
+      let raw = 0;
+      if (deedName === "stoodTogether") raw = R.honorsDelta ?? 1;
+      else if (deedName === "allyFell") raw = R.scornsDelta ?? -1;
+      else if ((meta.values.honors || []).includes(deedName)) raw = R.honorsDelta ?? 1;
+      else if ((meta.values.scorns || []).includes(deedName)) raw = R.scornsDelta ?? -1;
+      else return 0;
+      const playerCrew = crewOfUnit(s.actors?.player);
+      if (crew === playerCrew) raw *= (R.ownCrewMul ?? 2);
+      const cap = R.capPerBattle ?? 3;
+      const moved = ((s.crewRepMoved ||= {})[crew] ||= { up: 0, down: 0 });
+      if (raw > 0) raw = Math.min(raw, Math.max(0, cap - moved.up));
+      else if (raw < 0) raw = -Math.min(-raw, Math.max(0, cap - moved.down));
+      if (raw === 0) return 0;
+      done[deedName] = true;
+      const stuck = addRep(s, crew, raw, why);
+      if (stuck > 0) moved.up += stuck;
+      else if (stuck < 0) moved.down += -stuck;
+      if (stuck !== 0 && H.Factions?.feudBetween) {
+        for (const partner of Object.keys(C.subfactions || {})) {
+          if (partner === crew || partner === "rogues" || !C.subfactions[partner]?.values) continue;
+          if (!H.Factions.feudBetween(s.rules, crew, partner)) continue;
+          const pm = ((s.crewRepMoved ||= {})[partner] ||= { up: 0, down: 0 });
+          let echo = -stuck;
+          if (echo > 0) echo = Math.min(echo, Math.max(0, cap - pm.up));
+          else if (echo < 0) echo = -Math.min(-echo, Math.max(0, cap - pm.down));
+          if (echo === 0) continue;
+          const es = addRep(s, partner, echo, `${meta.name} and ${C.subfactions[partner].name} keep each other's score.`);
+          if (es > 0) pm.up += es;
+          else if (es < 0) pm.down += -es;
+        }
+      }
+      return stuck;
+    }
+    const DEED_WHY = {
+      spared: "A beaten foe was left standing.", persuade: "A foe came to terms.", sealed: "A gated foe was sealed, not killed.",
+      presence: "The battle was won by presence.", trial: "The court settled the fight.", clean: "The battle was won with clean hands.",
+      perform: "You played to the crowd.", tamed: "A beast was tamed.", dirty: "You swore the Tainted Blade.",
+      trap: "You set a trap.", betrayal: "You turned on your own side.", vowKept: "A sworn vow was kept to the end.",
+      vowBroken: "A sworn vow was broken.", civilianHarm: "A civilian was hurt in the fight.",
+    };
+    function noteDeed(s, deedName, opts = {}) {
+      if (!s || s.preview || !deedName) return 0;
+      if (opts.actor && opts.actor.side !== "player") return 0;   // AI writes nothing
+      const crews = opts.crews || witnesses(s, { ...opts, type: deedName });
+      let total = 0;
+      for (const crew of crews) total += applyValuedDeed(s, crew, deedName, opts.why || DEED_WHY[deedName] || deedName);
+      return total;
+    }
+    function settle(s) {
+      if (!s || !s.outcome || s.preview || s.crewStandingSettled) return;
+      s.crewStandingSettled = true;
+      const events = Fame()?.eventsFrom?.(s, C.characters) || [];
+      for (const ev of events) {
+        const deed = ev.row === "bonus" ? "clean" : ev.row;
+        if (deed === "knockout" || deed === "dirty") continue;
+        if (deed === "spared" || deed === "persuade" || deed === "sealed") {
+          const tgt = Object.values(s.actors || {}).find((u) => u.character === ev.key && (u.spared || u.persuaded || u.status?.sealedBeast));
+          const why = deed === "spared" && tgt ? `${tgt.name} was beaten and left standing.` : DEED_WHY[deed];
+          noteDeed(s, deed, { target: tgt, includeTarget: !!tgt, why });
+        } else {
+          noteDeed(s, deed, { why: DEED_WHY[deed] });
+        }
+      }
+      const playerUnits = Object.values(s.actors || {}).filter((u) => u.side === "player");
+      const anyBroken = playerUnits.some((u) => (u.vows || []).some((v) => v.broken));
+      const anySworn = playerUnits.some((u) => (u.vows || []).length > 0);
+      if (anyBroken) noteDeed(s, "vowBroken", { why: DEED_WHY.vowBroken });
+      else if (anySworn) noteDeed(s, "vowKept", { why: DEED_WHY.vowKept });
+      if (s.outcome.winner === "player") {
+        for (const u of playerUnits) {
+          if (u.id === "player" || !standingMember(u)) continue;
+          const crew = crewOfUnit(u);
+          if (crew) applyValuedDeed(s, crew, "stoodTogether", `${u.name} stood with you to the end.`);
+        }
+      }
     }
     // Reached as H.Rep (the writer slices, e.g. R2a's lastRites, call H.Rep.addRep) and as E.rep from outside the engine (one
     // short export: engine.js is at its size cap). The copy is the battle's: a test battle is never seeded and never written back.
@@ -587,6 +693,11 @@
       }
     };
 
-    return { Sites, Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, exportKnowledgeCarry, Rep: { repOf, addRep } };
+    function trapSprung(s, tp, unit, x, y) {
+      if (!s || s.preview || !tp || !H.Traps || s.actors?.[tp.owner]?.side !== "player") return 0;
+      const wIds = Object.values(s.actors || {}).filter((u) => !u.defeated && u.id !== tp.owner && H.Traps.known(u, tp) && (u.id === unit.id || hasSight(s, u.x, u.y, x, y))).map((u) => u.id);
+      return wIds.length ? noteDeed(s, "trap", { actor: s.actors[tp.owner], witnessIds: wIds, why: "You set a trap for one of theirs." }) : 0;
+    }
+    return { Sites, Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, exportKnowledgeCarry, Rep: { repOf, addRep, witnesses, noteDeed, applyValuedDeed, trapSprung, settle } };
   })();
 });

@@ -106,7 +106,7 @@
     const b = BOONS[vow.boon], rs = restrictionsOf(vow);
     a.vows ||= [];
     (s.declarations ||= []).push({ actor: a.id, on: target, boon: vow.boon, round: s.round, consent: !!vow.consent });
-    if (b?.effect?.taint) a.foughtDirty = true;   // IR2: lasts the battle, whether or not the stance does (parley.js persuasion reads it)   // W4.4: the declaration ledger (Collective Promise reads this; W4.6: AI declarations consent)
+    if (b?.effect?.taint) { a.foughtDirty = true; if (a.side === "player") H?.Rep?.noteDeed?.(s, "dirty", { actor: a, why: `${a.name} swore the Tainted Blade.` }); }   // IR2: lasts the battle, whether or not the stance does (parley.js persuasion reads it)   // W4.4: the declaration ledger (Collective Promise reads this; W4.6: AI declarations consent)
     a.vows.push({ on: target, boon: vow.boon, consent: !!vow.consent, restrictions: rs.filter((id) => RESTRICTIONS[id].lasts === "while" || RESTRICTIONS[id].lasts === "battle"), at: [a.x, a.y], round: s.round,
       ...(target === "technique" && !b.binding ? { untilTurn: a.ownerTurns + (b.effect.stanceTurns ?? 1) } : {}) });
     { const v = a.vows[a.vows.length - 1]; if (v.restrictions.length) Orders()?.onVow(s, a.id, "swear", v); }   // V1: a lasting restriction, sworn in front of the side

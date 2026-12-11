@@ -60,19 +60,21 @@
         if (!Sealing) return "No inheritances today.";
         if (a.id !== "player") return "Only the player grants (driven-only).";
         const t = s.actors[act.target];
-        if ((a.tempo || 0) < Sealing.RULES.grantAp) return `Granting needs ${Sealing.RULES.grantAp} tempo.`;
-        a.tempo -= Sealing.RULES.grantAp;
+        const ap = Math.round(Sealing.RULES.grantAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Granting needs ${ap} tempo.`;
+        a.tempo -= ap;
         const r = Sealing.grant(s, a, t, act.ability);
-        if (!r.ok) { a.tempo += Sealing.RULES.grantAp; return r.error; }
+        if (!r.ok) { a.tempo += ap; return r.error; }
         log(s, { kind: "seal", actor: a.id, target: t.id, text: r.text });
       },
       declareWard(s, a, act) {   // Duy's rule: Rituals ▸ Declare — name the precious ward a death-priced seal protects
         if (!Sealing) return "No vessels today.";
         const t = s.actors[act.target];
-        if ((a.tempo || 0) < Sealing.RULES.declareAp) return `Naming a ward needs ${Sealing.RULES.declareAp} tempo.`;
-        a.tempo -= Sealing.RULES.declareAp;
+        const ap = Math.round(Sealing.RULES.declareAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Naming a ward needs ${ap} tempo.`;
+        a.tempo -= ap;
         const r = Sealing.declare(s, a, t);
-        if (!r.ok) { a.tempo += Sealing.RULES.declareAp; return r.error; }
+        if (!r.ok) { a.tempo += ap; return r.error; }
         log(s, { kind: "declare", actor: a.id, target: t.id, text: r.text });
       },
       reaperSeal(s, a, act) {   // W2.3: Techniques ▸ Reaper's Seal — the mutual seal: caught outright, the sealer dies
@@ -80,10 +82,11 @@
         if (a.id !== "player") return "Only the player ties it (driven-only).";
         const t = s.actors[act.target];
         if (!t || t.defeated || t.side !== "enemy" || H.Instinct.hidden(a, t)) return "The Reaper's seal needs a standing enemy.";
-        if ((a.tempo || 0) < Sealing.RULES.reaperAp) return `The knot needs ${Sealing.RULES.reaperAp} tempo.`;
-        a.tempo -= Sealing.RULES.reaperAp;
+        const ap = Math.round(Sealing.RULES.reaperAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `The knot needs ${ap} tempo.`;
+        a.tempo -= ap;
         const r = Sealing.reaper(s, a, t);
-        if (!r.ok) { a.tempo += Sealing.RULES.reaperAp; return r.error; }
+        if (!r.ok) { a.tempo += ap; return r.error; }
         log(s, { kind: "seal", actor: a.id, target: t.id, vessel: r.vessel, text: r.text });
         log(s, { kind: "defeat", target: a.id, text: `${a.name} dies with the knot tied.` });
         for (const e of Sealing.onSealerDown(s, a)) log(s, { kind: "seal", actor: e.foe, text: e.text });

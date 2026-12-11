@@ -13,6 +13,7 @@
     wrapped: { name: "Wrapped", text: "W", color: "#c9b27c", icon: "stun", help: "Binding Wraps: cannot move on its next turn." },
     infected: { name: "Infected", text: "I", color: "#d85c7a", icon: "bleed", help: "Loses 3 LF per infection tick. Healing clears the infection." },
     seedLodge: { name: "Lodged seeds", text: "✿", color: "#a6d85c", icon: "regrow", help: "Each lodged seed sprouts for damage at the next turn start, then clears." },
+    propagule: { name: "Propagule", text: "🌱", color: "#7cc96b", icon: "regrow", help: "A viviparous propagule ripens over two of the mangrove's turns, then drops into nearby shallow water or dry ground as a young mangrove." },
     soothed: { name: "Soothed", text: "z", color: "#b8a6e8", icon: "sleep", help: "Hostile actions are unavailable. Clears at the stated turn end, or when harm to its side breaks the soothing." },
     asleep: { name: "Asleep", text: "Z", color: "#9aa0ae", icon: "sleep", help: "Fast asleep after three pets. Unpettetable; nothing disturbs him." },
     inebriated: { name: "Inebriated", text: "?", color: "#e9c46a", icon: "confuse", help: "The turn's action-point budget is halved while inebriated." },
@@ -24,7 +25,7 @@
     nigariSlow: { name: "Slowed (nigari)", help: "The Tofu Archer's first shot set like curd: −1 movement until the end of your next turn." },
     sampleTray: { name: "Smells the tofu", help: "The Tofu Yokai's tray: while you stay next to it and until you walk, jump or climb, your next attack must include it (through the end of your next turn)." },
     slowStart: { name: "Slow start", help: "Slow off the mark: movement halved while it lasts." },
-    slimed: { name: "Slimed", help: "Slimed: movement halved; Strikes, items and most techniques cost half again as much." }, grounded: { name: "Grounded", help: "Wet wings: a grounded flyer walks until dry." }, held: { name: "Held", help: "No listed freedoms while contact holds. Break contact, answer with resonance, or wait it out." },
+    slimed: { name: "Slimed", help: "Slimed: movement halved; every action costs half again as much." }, grounded: { name: "Grounded", help: "Wet wings: a grounded flyer walks until dry." }, held: { name: "Held", help: "No listed freedoms while contact holds. Break contact, answer with resonance, or wait it out." },
     takeRoot: { name: "Rooted", help: "Roots down: forced movement refused while it holds." }, counterHold: { name: "Counter Hold", help: "Holding the clinch: the first dodged contact attack is answered." }, hometown: { name: "Hometown Decision", help: "The town answers: every enemy that damages it is answered." },
     scramble: { name: "Scrambling", help: "Hurt and running: +2 movement and swing-free steps until your next turn." },
     moveAdd: { name: "Movement boosted", help: "Stride lengthened: movement increased while it lasts." }, rangeBuff: { name: "Range enhanced", help: "Eyes up: line techniques reach farther." }, lockMove: { name: "Movement locked", help: "Pinned: no movement until your next turn." },
@@ -98,6 +99,11 @@
       if (key === "poison") {
         if (finite(value.turnsLeft)) { row.count = value.turnsLeft; row.detail = plural(value.turnsLeft, "turn") + " left"; }
         if (finite(value.lf) && finite(value.apLoss)) row.help += ` Each tick: −${value.lf} LF, −${value.apLoss} AP.`;
+      }
+      if (key === "propagule") {
+        const grown = finite(value.grown) ? value.grown : 0, need = finite(value.need) ? value.need : 2;
+        row.count = grown;
+        row.detail = grown >= need ? "ripe" : `growing ${grown}/${need}`;
       } else if (key === "infected" && finite(value)) { row.count = value; row.detail = plural(value, "tick") + " left"; }
       else if (key === "burning" && finite(value)) row.detail = `${value} LF / turn`;
       else if (key === "stun" && finite(value.points)) row.detail = `${value.points} AP at next turn start`;

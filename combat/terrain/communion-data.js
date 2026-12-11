@@ -97,6 +97,8 @@
     // still_standing + battle_scars ride on the communed ally as identity traits (no signature technique).
     cactusWar: { hp: 24, difficulty: 3, primary: "fault_tolerance", secondary: "adaptation", aura: "thorn", name: "Cactus War",
       identity: { sprite: "commune-cactusWar", traits: ["still_standing", "battle_scars"] } },
+    // Red mangrove (Vivipary VV1, muse-vivipary-spec): ripens and drops propagules that root as young already known to its owner.
+    mangrove: { hp: 26, difficulty: 3, primary: "succession", secondary: "adaptation", aura: "water", name: "Red Mangrove", signature: "dropPropagule" },
   };
   // Study notes (Observe teaches, Mala 2026-10-31): each question carries a `clue`, shown when Observe makes the plant ready.
   // At most two sentences and 140 characters; it teaches the answer and names a wrong choice only as a stated contrast.

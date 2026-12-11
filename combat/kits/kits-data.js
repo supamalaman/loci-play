@@ -77,6 +77,15 @@
       price: "Shorter reach than other line shots (range 4, min 1), and the seeds wait a turn.",
       counter: "Break the line (walls, berms, smoke); drop the target before its turn starts and the seeds die with it.",
       teaches: "What feeds can also fell: the generous tree drops heavy fruit.", domains: ["ideas", "action", "others"] },
+    // Red Mangrove (Vivipary VV1, muse-vivipary-spec): signature technique granted by communion.
+    dropPropagule: { name: "Drop Propagule", tier: "refined", concepts: ["succession"], delivery: "placed", target: "tile", area: { shape: "single" },
+      cost: 3, actionCost: 30, range: 2, potency: 0, effect: "dropPropagule", effectCategory: "universal", signatureOnly: true,
+      mechanism: "Drop a ripe propagule onto a legal tile within 2 (not deep water, wall, or occupied). On shallow water it roots at once as a young mangrove (8 LF, shrub cover 0.25, passable); on dry ground it roots weakly (4 LF, no cover). Its owner's book knows the young at birth. Cap two drops per parent per battle; heirs never ripen.",
+      newEffect: "dropPropagule: places a young mangrove plant object (young: true, bornOf: parent, owner: parent's owner) and marks it familiar in the owner's book; clears status.propagule and increments propagulesDropped (cap 2).",
+      reveal: "Drop Propagule places a young mangrove within 2 (8 LF with cover in shallows, 4 LF on dry ground) that its owner already knows; up to two drops a battle.",
+      price: "Needs a ripe propagule (2 parent turns), 30 AP, and 3 ΦF; max 2 drops per parent per battle.",
+      counter: "Keep a foe adjacent to hold the drop AI, push the parent off the shallows, or strike the young mangrove down (4-8 LF) before the parent falls.",
+      teaches: "Vivipary sends the next generation out already rooted for the water it lands in.", domains: ["ideas", "action", "others"] },
     // Commune signatures wave 6 (Muse Berry BD, 2026-10-29): banyan, kukui and bristlecone bring one
     // botany-built technique each, granted by communion like Breadfruit Hurl (signatureOnly).
     banyanSnare: { name: "Prop-Root Snare", tier: "refined", concepts: ["barrier"], delivery: "line", target: "enemy", area: { shape: "single" },

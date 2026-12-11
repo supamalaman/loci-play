@@ -1783,7 +1783,7 @@
         "blocksMove": true
       }
     ],
-    "note": "Neo-Andean highland cholet court (NA1): dry stepped 0-1-2 courtyard with all four Neo-Andean masonry landmarks as stone cover. Ending a turn on height >= 1 with sight to a foe under an active Vow cashes Highland Facade (+1 Inspiration, max 1/round).",
+    "note": "Neo-Andean highland cholet court (NA2): dry stepped 0-1-2 courtyard with all four Neo-Andean masonry landmarks as stone cover. Ending a turn on height >= 1 with sight to a foe under an active Vow marks Highland Facade (+10 AP at the next turn start, once a round).",
     "visual": {
       "style": "isometric",
       "seed": 38,

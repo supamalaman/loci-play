@@ -18,6 +18,7 @@
     const sapAfterHeal = (s, a, u, healed) => ((typeof module === "object" && module.exports ? require("../mythic-plants/sammu.js") : globalThis.ConceptCombatSammu) || null)?.sap(s, a, u, healed, { rules: s.rules, hasTrait: H.hasTrait, log: H.log, Injury: H.Injury });   // Juvenescent Sap (SN1a): a carrier's useful heal
     const INS = () => (typeof module === "object" && module.exports ? (() => { try { return require("../workshop/instruments.js"); } catch { return null; } })() : globalThis.ConceptCombatWorkshopInstruments) || null;   // Resonant Heirlooms JI1
     const SN1A2 = () => (typeof module === "object" && module.exports ? (() => { try { return require("../mythic-plants/sammu.js"); } catch { return null; } })() : globalThis.ConceptCombatSammu) || null;   // Šammu SN1a2: Tend, Borrowed Years, the reactive Sleeve (lazy per call, like the sap line: the page may load this part first)
+    const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
 
     // Bastion Collapse (Mala and Muse, 2026-10-15): count the boundaries within the area's reach of the caster, at most
     // fold.cap: each barrier and each ward (consumed), each solid wall tile or blocking object (counted, left standing),
@@ -476,6 +477,17 @@
         if (MaidSystems) for (const [x, y] of zone.values()) if (MaidSystems.addFilth(s, x, y, 1)) trampled++;
         if (trampled) log(s, { kind: "terrain", actor: a.id, text: `The stampede churns ${trampled} tiles: crossing costs +10 AP until it is cleaned.` });
         settleDeferredCharge(s, a, inst, struck);
+        return;
+      }
+      if (inst.effect === "dropPropagule") {
+        const [x, y] = inst.tiles[0];
+        const r = Propagule()?.land(s, a, x, y, { inside, dist, tileAt, actorAt, barrierAt, Observation: H.Observation });
+        if (r?.ok) {
+          log(s, { kind: "propagule", actor: a.id, tiles: [[x, y]], text: r.text,
+            why: [r.shallow ? "Shallow water: young red mangrove (8 LF, shrub cover, passable); its owner already knows it." : "Dry ground: young red mangrove (4 LF, no cover, passable); its owner already knows it."] });
+        } else if (r?.reason) {
+          log(s, { kind: "miss", actor: a.id, tiles: [[x, y]], text: r.reason });
+        }
         return;
       }
       if (inst.effect === "successionPatch" || inst.effect === "nurseLog") {

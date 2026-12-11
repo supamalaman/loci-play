@@ -14,6 +14,22 @@
     return [ch.primary, ch.secondary].filter(Boolean).join(" + ");
   }
 
+  const DEED_WORDS = {
+    spared: "sparing a beaten foe", persuade: "coming to terms", sealed: "sealing a gated foe", presence: "winning by presence",
+    trial: "winning a trial", clean: "winning with clean hands", perform: "performing for the crowd", tamed: "taming a beast",
+    dirty: "the Tainted Blade", trap: "setting traps", betrayal: "turning on your own side",
+    vowKept: "keeping a vow", vowBroken: "breaking a vow", civilianHarm: "harming a civilian",
+  };
+  const valuesText = (id, meta) => {
+    if (id === "rogues") return "Each their own.";
+    const v = meta && meta.values;
+    if (!v) return "";
+    const parts = [];
+    if (v.honors && v.honors.length) parts.push(`Honors: ${v.honors.map((d) => DEED_WORDS[d] || d).join(", ")}`);
+    if (v.scorns && v.scorns.length) parts.push(`Scorns: ${v.scorns.map((d) => DEED_WORDS[d] || d).join(", ")}`);
+    return parts.join(" · ");
+  };
+
   // subcrews (C.subcrews, CS0): a member of a sub-crew carries its name, shown under theirs; a member with none carries "".
   function wall(characters, subfactions, subcrews) {
     const byCrew = {};
@@ -26,7 +42,10 @@
     }
     for (const list of Object.values(byCrew)) list.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     return Object.entries(subfactions || {}).filter(([, meta]) => meta.wall !== false).map(([id, meta]) => ({
-      id, name: meta.name, blurb: meta.blurb || "", members: byCrew[id] || [],
+      id, name: meta.name, blurb: meta.blurb || "",
+      values: meta.values ? { honors: (meta.values.honors || []).slice(), scorns: (meta.values.scorns || []).slice() } : null,
+      valuesNote: valuesText(id, meta),
+      members: byCrew[id] || [],
     }));
   }
 

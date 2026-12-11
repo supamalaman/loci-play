@@ -639,13 +639,13 @@
         mid: { when: { round: 3 }, text: "Hit the ice they stand on. A light blow only cracks it; a harder one drops the floor. The paving under your feet stays whole." },
         result: { player: "The soldier is down.", enemy: "The soldier held the court. Next time hit the ice they stand on.",
           none: "The rounds run out." } } },
-    highlandCholetCourt: { id: "highlandCholetCourt", name: "Highland Cholet Court", minTier: 1, weight: 1,   // NA1 (gemini-neo-andean-plaza-spec): dry stepped 0-1-2 court with all 4 Neo-Andean landmarks; Highland Facade cashes +1 Inspiration on a vowed terrace
+    highlandCholetCourt: { id: "highlandCholetCourt", name: "Highland Cholet Court", minTier: 1, weight: 1,   // NA2 (gemini-neo-andean-plaza-spec): dry stepped 0-1-2 court with all 4 Neo-Andean landmarks; Highland Facade marks +10 AP for the next turn on a vowed terrace
       arenas: ["neoAndeanPlaza"],
       foes: { fixed: ["soldier", "soldier"], holdTurns: 2 },
       quiet: true,
       objective: { kind: "classic" },
       text: {
-        open: "A highland cholet court steps 0-1-2 around four Neo-Andean stone landmarks. Hold a Vow on a terrace (height 1 or 2) with sight to a foe: Highland Facade pays +1 Inspiration, once a round.",
+        open: "A highland cholet court steps 0-1-2 around four Neo-Andean stone landmarks. Hold a Vow on a terrace (height 1 or 2) with sight to a foe: Highland Facade pays +10 tempo at the next turn start, once a round.",
         mid: { when: { round: 3 }, text: "The low courtyard hides you; the terrace pays. Climb, keep the Vow, and look a foe in the eye." },
         result: { player: "The cholet court is yours.", enemy: "They held the terraces. Next time take the height under a Vow.",
           none: "The rounds run out on the stepped court." } } },
@@ -929,6 +929,18 @@
         mid: { when: { round: 3 }, text: "Inside a tower's field the dream has no grip: its boosts pause, Channel MAX is refused, and summons do not reveal. Break the tower (24 HP) or step out of its reach, two tiles every way." },
         result: { player: "Both suits are down. The dream got its grip back.", enemy: "The suits win. Open the dream out of their sight, or break the tower first.",
           none: "The rounds run out with the suits still standing." } } },
+    // Born Ready (Vivipary VV1, muse-vivipary-spec): a red mangrove on the canalGarden west bank beside shallow water (6, 9).
+    // Appended last so the other records keep their index order; shard m holds it (termination-shards.mjs).
+    bornReady: { id: "bornReady", name: "Born Ready", minTier: 1, weight: 1,
+      arenas: ["canalGarden"], quiet: true,
+      foes: { fixed: ["student", "ranger"], at: [[13, 5], [13, 3]], holdTurns: 1 },
+      plants: [{ type: "mangrove", at: [5, 9] }],
+      objective: { kind: "classic" },
+      text: {
+        open: "A red mangrove leans over the canal. Study it, commune with it, and keep it near the water: what it drops is already yours.",
+        mid: { when: { round: 3 }, text: "Its propagule ripens over two of its turns. Stand near the shallows so it drops into the water, where the young mangrove roots stronger and gives cover." },
+        result: { player: "The canal bank holds, and the young mangroves stay rooted in the shallows.", enemy: "The far bank takes the canal, leaving the mangroves to the tide.",
+          none: "The rounds run out along the canal." } } },
   };
 
   return { SCENARIOS, LAW };

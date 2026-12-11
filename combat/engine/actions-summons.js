@@ -429,10 +429,11 @@
         if (a.id !== "player") return "Only the player seals (driven-only).";
         const t = s.actors[act.target];
         if (!t || t.defeated || t.side !== "enemy" || H.Instinct.hidden(a, t)) return "Sealing needs a standing enemy.";
-        if ((a.tempo || 0) < Sealing.RULES.sealAp) return `Sealing needs ${Sealing.RULES.sealAp} tempo.`;
-        a.tempo -= Sealing.RULES.sealAp;
+        const ap = Math.round(Sealing.RULES.sealAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Sealing needs ${ap} tempo.`;
+        a.tempo -= ap;
         const r = Sealing.seal(s, a, t);
-        if (!r.ok && !r.text) { a.tempo += Sealing.RULES.sealAp; return r.error; }
+        if (!r.ok && !r.text) { a.tempo += ap; return r.error; }
         log(s, { kind: "seal", actor: a.id, target: t.id, vessel: r.vessel || null, text: r.text });
         if (!r.ok) return;
         checkOutcome(s);

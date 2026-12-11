@@ -138,6 +138,10 @@
     // Its communed body (96 LF, class sammu_nikitti, three traits) is the species-profile override in communion-data.js.
     sammuNikitti: { common: "Šammu nikitti", sci: "unidentified (mythic)", form: "shrub", sources: ["myth:GilgameshXI"], sheet: "sammu", origin: "mythic", hp: 24, stages: 3,
       trait: null, note: "The plant of Tablet XI, 'like a boxthorn', fetched from the deep water; a snake took it. Map art is the cut's mundane pose." },
+    // Red mangrove (Vivipary VV1, muse-vivipary-spec): viviparous shoreline tree; introduced to Molokaʻi in 1902.
+    // sheet: "mangrove" joins at merge with cursor-vivipary-vv1a-build (which ships plants/mangrove-1..3.png).
+    mangrove: { common: "Red mangrove", sci: "Rhizophora mangle", form: "tree", origin: "tropical", sources: ["sprites"], stages: 3, hp: 26,
+      trait: null, note: "Viviparous shoreline tree; introduced to Molokaʻi in 1902 (UF/IFAS; UH). Propagules germinate on the branch and root where they drop." },
   };
 
   // ── non-plant destructibles (site furniture) ─────────────────────────────
@@ -196,7 +200,7 @@
       hedge: { indianHawthorn: 3, plumbago: 2, mockOrange: 2, hibiscus: 2 },
       scatter: { maoHauHele: 2, aalii: 1, pohinahina: 2, ti: 2, birdOfParadise: 2, hibiscus: 1, ukiuki: 1, planter: 3, bench: 2, bollard: 1, pillarDoricLimestone: 1, pillarIonicMarble: 1, parterreUrn: 2, parterreTopiary: 2, parterreStatue: 1, parterreFountain: 1, parterreHedge: 1 }, scatterPairs: [3, 5] },
     wetland: { name: "Coastal wetland",
-      tree:  { milo: 3, paperbark: 2, kou: 2 },
+      tree:  { milo: 3, paperbark: 2, kou: 2, mangrove: 1 },
       hedge: { naupaka: 3, hau: 2 },
       scatter: { naupaka: 2, hau: 1, pohinahina: 2, akulikuli: 3, sundew: 2, pitcherPlant: 2, venusFlytrap: 1, cobraLily: 1, cistern: 2, fence: 2, milo: 1, paperbark: 1 }, scatterPairs: [3, 5] },
     grove: { name: "Shade grove",

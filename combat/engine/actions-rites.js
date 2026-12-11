@@ -30,7 +30,7 @@
         const why = Auras.canActivate(s, a) || (Vows && Vows.validate("aura", act.vow, a, s.rules.inspiration, s)); if (why) return why;
         const spend = spendTempo(s, a, Auras.rules.apCost, "Extend Aura"); if (spend) return spend;
         Auras.activate(s, a, auraH());
-        if (Vows && act.vow?.boon) Auras.applyVow(s, a, Vows.swear(s, a, "aura", act.vow, { log }));   // Vows
+        if (Vows && act.vow?.boon) Auras.applyVow(s, a, Vows.swear(s, a, "aura", act.vow, { log, Rep: H.Rep }));   // Vows
       },
       ritual(s, a, act) {   // C18: begin a capture on a weakened wild monster within 4
         if (a.rite) return "You are already working a rite: one channel at a time.";   // Rites (Muse-2)
@@ -225,7 +225,7 @@
         // W4.4 D-ruling (one unit one vow, concurrent reading: an unbroken vow of any kind blocks a new one; a vow that ended frees the soul again)
         if (Vows.live(s, a).some((v) => !v.broken)) return `${a.name} already bears a vow: one soul, one promise at a time.`;
         if (word) a.wordGiven = true;
-        Vows.swear(s, a, act.target, act.vow, { log });
+        Vows.swear(s, a, act.target, act.vow, { log, Rep: H.Rep });
         if (Sage() && Sage().is(a) && !a.sageDeclared) {   // the lesson lands WITH the vow (SAGE.md coaching)
           const SG = Sage(), d = SG.declareJourney(a.ownerTurns ?? 0);
           if (d) {

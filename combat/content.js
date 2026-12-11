@@ -151,6 +151,9 @@
     borrowedYears: { max: 12, cashMax: 6 },   // Šammu SN1a2 (loyal): a Sleeve stores the prevention it dealt, at most max; the next Repair the Record spends it for up to cashMax healing
     advice: { weight: 3, threshold: 2, max: 6 },   // states.js holdBack: per valence point from 2 up, at most 6 (Mala, 2026-10-24: "to a small degree")
     factions: { villainHate: 2, rivalHate: 2, feuds: [["ayodhya", "lanka"]], bondValence: [0, 0, 0, 1, 2, 3] },   // villains score hero targets ×2 (muse/factions/SPEC.md); feuds: crew pairs always at war, never on one side (docs/ramayana-faction.md); bondValence: a player's bond by rank feeds valence (Bonds B2a, spec 1.3: Close +1, Allied +2, Full Bond +3)
+    // Crew Standing CS2 (claude-crew-standing-spec section 4, R-20261205-24/-28/-111): everyday deeds move standing for crews whose members witness them; cap 3 each way per crew per battle; own crew doubled; Independents (rogues) take no faction standing.
+    crewStanding: { capPerBattle: 3, honorsDelta: 1, scornsDelta: -1, ownCrewMul: 2,
+      deeds: ["spared", "persuade", "sealed", "presence", "trial", "clean", "perform", "tamed", "dirty", "trap", "betrayal", "vowKept", "vowBroken", "civilianHarm", "stoodTogether", "allyFell"] },
     allyFavor: { chance: 60 },   // The Errand (Jambavan): a main character with allyFavors rolls a starting ally 60% of the time (else 35%), half of them the favored
     ramaWord: { aiValue: 14 },   // Rama's word (docs/rama-build.md): what the AI scores giving it, once a battle
     emergentIdeas: { proficientSummoner: { apMul: 0.5, maxActive: 2, wardProtection: 5 },
@@ -2405,28 +2408,28 @@
       mechanism: "Tell Hanuman who he is.", reveal: "A free talk to a Forgotten ally anywhere on the field; it ends Forgotten.", states: { ai: 30 } },
   });
   const subfactions = {
-    street: { name: "Street", blurb: "The fight is hands, a hustle, or a night shift." },
+    street: { name: "Street", blurb: "The fight is hands, a hustle, or a night shift.", values: { honors: ["spared", "perform"], scorns: ["betrayal"] } },
     exiles: { name: "Exiles", blurb: "Refugee spirits who lodge with a host and lend a power while they are made welcome.", wall: false },   // tenants are not classes: no one stands on the crew wall (Exile T0a)
-    stage: { name: "Stage", blurb: "Someone is watching, and the watching is the point of the kit." },
-    lab: { name: "Lab", blurb: "A researcher, a machine, or the person who built that machine." },
-    wilds: { name: "Wilds", blurb: "A beast, or a person whose partner in the fight is a living thing outside the city." },
-    court: { name: "Court", blurb: "A ruler, a champion of a ruler, or a legend whose fight is an office." },
-    arcane: { name: "Arcane", blurb: "Witchcraft, a spirit, a rite, or a curse, practiced as the kit." },
-    spirit: { name: "Spirit", blurb: "A spirit of the land, the sea, the dead or the astral, bound by laws older than people." },   // CS1 (R-20261205-14/-15): astral joined the Spirit test
-    civic: { name: "Civic", blurb: "The work keeps a place people live in standing: law, care, building, and the homestead at the edge." },
-    green: { name: "Green", blurb: "The subject is the living land: grow it, read it, keep it." },
-    ink: { name: "Ink", blurb: "The work is an image a person made, on paper, a panel, a print, or a screen." },
-    cosmic: { name: "Cosmic", blurb: "They came from somewhere this map is not: another world, orbit, or another genre." },
+    stage: { name: "Stage", blurb: "Someone is watching, and the watching is the point of the kit.", values: { honors: ["perform", "spared"], scorns: ["civilianHarm"] } },
+    lab: { name: "Lab", blurb: "A researcher, a machine, or the person who built that machine.", values: { honors: ["clean", "persuade"], scorns: ["civilianHarm"] } },
+    wilds: { name: "Wilds", blurb: "A beast, or a person whose partner in the fight is a living thing outside the city.", values: { honors: ["tamed", "spared"], scorns: ["trap", "dirty"] } },
+    court: { name: "Court", blurb: "A ruler, a champion of a ruler, or a legend whose fight is an office.", values: { honors: ["spared", "clean", "vowKept"], scorns: ["trap", "dirty", "betrayal", "vowBroken"] } },
+    arcane: { name: "Arcane", blurb: "Witchcraft, a spirit, a rite, or a curse, practiced as the kit.", values: { honors: ["vowKept", "sealed"], scorns: ["vowBroken"] } },
+    spirit: { name: "Spirit", blurb: "A spirit of the land, the sea, the dead or the astral, bound by laws older than people.", values: { honors: ["spared", "tamed"], scorns: ["civilianHarm"] } },   // CS1 (R-20261205-14/-15): astral joined the Spirit test
+    civic: { name: "Civic", blurb: "The work keeps a place people live in standing: law, care, building, and the homestead at the edge.", values: { honors: ["persuade", "clean", "spared"], scorns: ["civilianHarm", "dirty"] } },
+    green: { name: "Green", blurb: "The subject is the living land: grow it, read it, keep it.", values: { honors: ["tamed", "clean"], scorns: ["dirty", "trap"] } },
+    ink: { name: "Ink", blurb: "The work is an image a person made, on paper, a panel, a print, or a screen.", values: { honors: ["perform", "persuade"], scorns: ["civilianHarm"] } },
+    cosmic: { name: "Cosmic", blurb: "They came from somewhere this map is not: another world, orbit, or another genre.", values: { honors: ["persuade", "spared"], scorns: ["betrayal"] } },
     divinity: { name: "Divinity", blurb: "The gods, and the messengers who carry their word.", wall: false },   // the gods' crew, a reputation subfaction (Mala, muse-ritual-sacrifice-spec; blurb R-20261123-09); off the wall until a god is a class (R-20261123-10): Hermes, its first member, is a brief
-    money: { name: "Money", blurb: "The power is what they own, or they are apprenticed to the person who owns it." },
-    masks: { name: "Masks", blurb: "The fight is the public mask: a cape, a nemesis, and the crowd that picks a side." },
-    wake: { name: "Wake", blurb: "The ground of the fight is the water." },
-    posterity: { name: "Posterity", blurb: "The kit spends the present on someone who is not here yet." },
-    lanka: { name: "Lanka", blurb: "The fight is held by power taken: a king's hoard, a siege, a gift that was never earned." },   // House of Ravana (docs/ramayana-faction.md)
-    ayodhya: { name: "Ayodhya", blurb: "The fight keeps a word given: an exile, a vow, a debt of devotion, honoured at a cost." },   // House of Rama (docs/ramayana-faction.md)
-    interdimensional: { name: "Interdimensional", blurb: "They step between dimensions, and what they carry spills through with them." },   // Mala, 2026-10-26: a new crew for the Hot Pot Berserker
-    statesman: { name: "Statesman", blurb: "Holds the polis without ruling it: a citizen whose fight is the law, owed no throne and no bench." },   // the Greek Hero's crew (Mala, 2026-12-05, R-20261205-14; test from cursor-stoicism-greek-hero-spec)
-    horizon: { name: "Horizon", blurb: "The fight is a journey past the edge of the map, and coming back is not promised." },   // CS1 (R-20261205-14/-15): Aviator Hero first; Amelia joins with AE1
+    money: { name: "Money", blurb: "The power is what they own, or they are apprenticed to the person who owns it.", values: { honors: ["persuade", "vowKept"], scorns: ["vowBroken"] } },
+    masks: { name: "Masks", blurb: "The fight is the public mask: a cape, a nemesis, and the crowd that picks a side.", values: { honors: ["spared", "perform"], scorns: ["civilianHarm", "dirty"] } },
+    wake: { name: "Wake", blurb: "The ground of the fight is the water.", values: { honors: ["spared", "vowKept"], scorns: ["betrayal"] } },
+    posterity: { name: "Posterity", blurb: "The kit spends the present on someone who is not here yet.", values: { honors: ["spared", "clean"], scorns: ["civilianHarm"] } },
+    lanka: { name: "Lanka", blurb: "The fight is held by power taken: a king's hoard, a siege, a gift that was never earned.", values: { honors: ["presence"], scorns: ["persuade"] } },   // House of Ravana (docs/ramayana-faction.md)
+    ayodhya: { name: "Ayodhya", blurb: "The fight keeps a word given: an exile, a vow, a debt of devotion, honoured at a cost.", values: { honors: ["vowKept", "spared", "clean"], scorns: ["vowBroken", "trap", "dirty", "betrayal"] } },   // House of Rama (docs/ramayana-faction.md)
+    interdimensional: { name: "Interdimensional", blurb: "They step between dimensions, and what they carry spills through with them.", values: { honors: ["persuade"], scorns: ["sealed"] } },   // Mala, 2026-10-26: a new crew for the Hot Pot Berserker
+    statesman: { name: "Statesman", blurb: "Holds the polis without ruling it: a citizen whose fight is the law, owed no throne and no bench.", values: { honors: ["persuade", "trial", "clean"], scorns: ["dirty", "betrayal", "civilianHarm"] } },   // the Greek Hero's crew (Mala, 2026-12-05, R-20261205-14; test from cursor-stoicism-greek-hero-spec)
+    horizon: { name: "Horizon", blurb: "The fight is a journey past the edge of the map, and coming back is not promised.", values: { honors: ["spared", "persuade"], scorns: ["betrayal"] } },   // CS1 (R-20261205-14/-15): Aviator Hero first; Amelia joins with AE1
     rogues: { name: "Independents", blurb: "They stand with no one but themselves. Each keeps their own opinion of you." },   // CS1 rename; id stays rogues (R-20261205-24)
   };
   // Foe names (Mala, 2026-10-20): every non-boss opponent in a random battle gets a given name, shown as "Name: Class".

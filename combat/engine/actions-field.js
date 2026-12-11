@@ -37,12 +37,14 @@
         const there = actorAt(s, tx, ty); if (there && there.id !== a.id) return "Someone is standing there.";
         if (Traps.live(s.traps, tx, ty).length) return "A trap is already hidden there.";
         const spendError = spendTempo(s, a, Traps.rules.placeAp, "Set a trap"); if (spendError) return spendError;
-        const seen = Object.values(s.actors).some(u => !u.defeated && u.side !== a.side && hasSight(s, u.x, u.y, tx, ty));
+        const seenBy = Object.values(s.actors).filter(u => !u.defeated && u.side !== a.side && hasSight(s, u.x, u.y, tx, ty));
+        const seen = seenBy.length > 0;
         const trap = Traps.make({ x: tx, y: ty, owner: a.id, ownerSide: a.side, seen });
         (s.traps ||= []).push(trap); (s.trapLog ||= []).push({ placer: a.id, x: tx, y: ty, hidden: trap.hidden });
         // Only those who could see it being set are told where it is.
         log(s, { kind: "trap", actor: a.id, tiles: seen ? [[tx, ty]] : [], placed: true, hidden: trap.hidden, text: seen ? `${a.name} sets a trap at (${tx},${ty}) in plain sight.` : `${a.name} sets a trap, unseen.`,
           why: [seen ? "An enemy could see the tile: the trap is only 30% hidden." : "No enemy could see the tile: the trap is 90% hidden."] });
+        if (!s.preview && a.side === "player" && seenBy.length) H.Rep?.noteDeed?.(s, "trap", { actor: a, witnessIds: seenBy.map(u => u.id), why: "You set a trap in plain sight." });
       },
       disarm(s, a, act) {   // C14: 50-100 AP (overclock debt allowed), at least 50 in hand, adjacent, and spotted
         if (!Traps) return "Traps are unavailable.";
@@ -86,13 +88,14 @@
       mendVerb(s, a, act) {   // verb 10 MEND: contact care for the living (+8 LF, downgrades one injury)
         const VT = VerbTech(); if (!VT) return "No verbs today.";
         const t = s.actors[act.target];
-        if ((a.tempo || 0) < VT.RULES.mendAp || (a.pf || 0) < VT.RULES.mendPhi) return `MEND needs ${VT.RULES.mendAp} tempo + ${VT.RULES.mendPhi} ΦF.`;
+        const ap = Math.round(VT.RULES.mendAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap || (a.pf || 0) < VT.RULES.mendPhi) return `MEND needs ${ap} tempo + ${VT.RULES.mendPhi} ΦF.`;
         const zones = t && !t.defeated ? H.Injury?.woundedZones(t) || [] : [];
         if (act.zone && (!["head", "arms", "legs"].includes(act.zone) || !zones.includes(act.zone))) return "MEND that zone? It holds no wound.";
-        a.tempo -= VT.RULES.mendAp; a.pf -= VT.RULES.mendPhi;
+        a.tempo -= ap; a.pf -= VT.RULES.mendPhi;
         const low = !!t && (t.lf ?? 0) < (t.maxLF || 100) * 0.25;
         const r = VT.mend(s, a, t, zones.length > 0);
-        if (!r.ok) { a.tempo += VT.RULES.mendAp; a.pf += VT.RULES.mendPhi; return r.error; }
+        if (!r.ok) { a.tempo += ap; a.pf += VT.RULES.mendPhi; return r.error; }
         log(s, { kind: "verb", verb: 10, actor: a.id, target: t.id, text: r.text });
         if (low && !s.preview) Orders()?.onSave(s, a.id, H);   // admiration: a save (MEND landing under 25%)
         if (zones.length) H.Injury?.downgrade(s, a, t, act.zone);
@@ -100,9 +103,10 @@
       tendVerb(s, a, act) {   // verb 9 TEND: raise a downed ally at 1 LF, or steady a standing one's bleeding — once each
         const VT = VerbTech(); if (!VT) return "No verbs today.";
         const t = s.actors[act.target];
-        if ((a.tempo || 0) < VT.RULES.tendAp || (a.pf || 0) < VT.RULES.tendPhi) return `TEND needs ${VT.RULES.tendAp} tempo + ${VT.RULES.tendPhi} ΦF.`;
-        a.tempo -= VT.RULES.tendAp; a.pf -= VT.RULES.tendPhi;
-        const fail = (error) => { a.tempo += VT.RULES.tendAp; a.pf += VT.RULES.tendPhi; return error; };
+        const ap = Math.round(VT.RULES.tendAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap || (a.pf || 0) < VT.RULES.tendPhi) return `TEND needs ${ap} tempo + ${VT.RULES.tendPhi} ΦF.`;
+        a.tempo -= ap; a.pf -= VT.RULES.tendPhi;
+        const fail = (error) => { a.tempo += ap; a.pf += VT.RULES.tendPhi; return error; };
         const r = VT.tend(s, a, t);
         if (r.ok) { log(s, { kind: "verb", verb: 9, actor: a.id, target: t.id, text: r.text }); if (!s.preview) Orders()?.onSave(s, a.id, H); checkOutcome(s); return; }   // admiration: a raise is a save
         if (t && !t.defeated && t.side === a.side && t.id !== a.id) {   // stabilize-the-standing
@@ -118,10 +122,11 @@
       },
       salvageVerb(s, a, act) {   // verb 14 SALVAGE: strip an adjacent corpse (+6 Seeds; parts when the vessel economy lands — loop:1a17ce1c4d1)
         const VT = VerbTech(); if (!VT) return "No verbs today.";
-        if ((a.tempo || 0) < VT.RULES.salvageAp) return `SALVAGE needs ${VT.RULES.salvageAp} tempo.`;
-        a.tempo -= VT.RULES.salvageAp;
+        const ap = Math.round(VT.RULES.salvageAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `SALVAGE needs ${ap} tempo.`;
+        a.tempo -= ap;
         const r = VT.salvage(s, a, act.target);
-        if (!r.ok) { a.tempo += VT.RULES.salvageAp; return r.error; }
+        if (!r.ok) { a.tempo += ap; return r.error; }
         log(s, { kind: "verb", verb: 14, actor: a.id, target: r.corpse, text: r.text });
       },
       chooseVerse(s,a,act){return Performers.choose(s,a,act.ability);},

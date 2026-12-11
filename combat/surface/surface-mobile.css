@@ -18,9 +18,64 @@
 [data-flavor="forum-mobile"] .cc-surface-side.is-foe { grid-row: 1; justify-items: center; }
 [data-flavor="forum-mobile"] .cc-surface-gap { grid-row: 2; padding-bottom: 0; }
 [data-flavor="forum-mobile"] .cc-surface-side:not(.is-foe) { grid-row: 3; justify-items: center; }
-[data-flavor="forum-mobile"] .cc-surface-figure { height: 110px; }
-[data-flavor="forum-mobile"] .cc-surface-figure .cc-duel-art { height: 100px; }
+[data-flavor="forum-mobile"] .cc-surface-figure { height: clamp(88px, 16vh, 150px); }
+[data-flavor="forum-mobile"] .cc-surface-figure .cc-duel-art { height: clamp(80px, 15vh, 140px); }
 [data-flavor="forum-mobile"] .cc-surface-plate { min-width: 0; width: 100%; max-width: 100%; }
+
+/* FM3 readability: raise the text step so body text is at least 16px and labels at least 13px. */
+html[data-flavor="forum-mobile"] { --pn-text-step: 1.25; }
+html[data-flavor="forum-mobile"][data-text="large"] { --pn-text-step: 1.25; }
+html[data-flavor="forum-mobile"][data-text="largest"] { --pn-text-step: 1.35; }
+[data-flavor="forum-mobile"] .cc-surface-list button,
+[data-flavor="forum-mobile"] .cc-surface-ask button,
+[data-flavor="forum-mobile"] .cc-surface-open,
+[data-flavor="forum-mobile"] .cc-surface-hint,
+[data-flavor="forum-mobile"] .cc-surface-whose,
+[data-flavor="forum-mobile"] .cc-surface-stats,
+[data-flavor="forum-mobile"] .cc-surface-plate b {
+  font-size: max(16px, max(var(--pn-text-floor), calc(16px * var(--pn-text-step))));
+}
+[data-flavor="forum-mobile"] .cc-surface-list small,
+[data-flavor="forum-mobile"] .cc-surface-open small,
+[data-flavor="forum-mobile"] .cc-surface-open .cc-surface-open-note,
+[data-flavor="forum-mobile"] .cc-surface-kicker,
+[data-flavor="forum-mobile"] .cc-surface-status,
+[data-flavor="forum-mobile"] .cc-surface-group {
+  font-size: max(13px, max(var(--pn-text-floor), calc(13px * var(--pn-text-step))));
+}
+[data-flavor="forum-mobile"] .cc-surface-plate .cc-surface-bar { height: 10px; border-radius: 5px; }
+[data-flavor="forum-mobile"] .cc-surface-stats [data-lf] {
+  font-size: max(20px, calc(20px * var(--pn-text-step)));
+  font-weight: 800;
+  color: var(--pn-text);
+  line-height: 1.1;
+}
+[data-flavor="forum-mobile"] .cc-surface-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--pn-line);
+  background: #1c1a21e6;
+  font-size: max(16px, calc(16px * var(--pn-text-step)));
+}
+[data-flavor="forum-mobile"] .cc-surface-strip b {
+  font-size: max(20px, calc(20px * var(--pn-text-step)));
+  font-weight: 800;
+}
+[data-flavor="forum-mobile"] .cc-surface-group {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-weight: 600;
+  color: var(--pn-muted);
+}
+[data-flavor="forum-mobile"] .cc-surface-list button.is-lit {
+  border-color: var(--pn-good);
+  background: #1e3a2ce6;
+  box-shadow: inset 0 0 0 1px var(--pn-good);
+}
 
 [data-flavor="forum-mobile"] .cc-surface-menu {
   position: sticky;

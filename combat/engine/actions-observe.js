@@ -15,6 +15,7 @@
       isMonster, line, log, recordMirrorEvent, spendTempo, standFootprint, summonRules, target } = H;
     const { Cooking, Spirit, aiAction, deepLook, demonstratedTraits, moduleArena, observeTail, observedFx, report, score, scoutNoted, seededChance,
       talkCost, talkedTooFast } = K;
+    const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
     // Rigs RG1 (claude-rigs-spec 2.2): the one intent forecast. Observe's Ask and a rig's Forecast both call it, so the two cannot
     // drift: the target takes its turn on a clone of the board with full AP, and its AI's first choice is the intent (or none).
     function forecastIntent(s, target) {
@@ -305,6 +306,8 @@
         book.familiarity[obj.id] = gained; scoutNoted(s, a, null); H.Exposure.looked(s, a);
         const ready = gained >= prof.need, fam = Math.min(gained, prof.need);
         H.Observation.recordFact(s,a,{id:`plant:${obj.id}:${fam}`,kind:"plant",subject:obj.id,type:obj.type,familiarity:fam,text:`${prof.common}: familiarity ${fam}/${prof.need}.`},"observePlant");
+        const youngNote = obj.young && obj.bornOf ? Propagule()?.observeLine(s, a, obj, prof, before) : null;
+        if (youngNote) H.Observation.recordFact(s, a, { id: `plant:${obj.id}:young`, kind: "plant", subject: obj.id, type: obj.type, familiarity: fam, text: youngNote }, "observePlant");
         // Observe teaches (Mala, 2026-10-31): the observe that makes a plant ready (Field Botany: the first look) shows the
         // study note for the question it will ask, and every result names the next step. Perfect Recall also restores a note kept on the account.
         const q = (ready || botanist) ? Communion.questionFor(obj, s.seed) : null;
@@ -316,7 +319,7 @@
         const step = forYou ? H.Observation.nextStep({ kind: "plant", ready, closed: !!book.closed?.[obj.id], need: prof.need, fam, step: Communion.rules.observeStep, bonus, dist: d, range: Communion.rules.range, deed: "perform the ritual", ritual: "Commune", ap: Communion.rules.communeAp, phi, common: prof.common }) : null;   // O2a: the one next-step vocabulary (same strings O1 printed)
         const next = step ? ` ${step.text}` : "";
         log(s, { kind: "observePlant", actor: a.id, ready, tiles: [[obj.x, obj.y]], text: `${a.name} ${deep ? "investigates" : "studies"} the ${prof.common}: familiarity ${fam}/${prof.need}.${clue ? ` Study note: ${clue}` : ""}${next}`,
-          why: [`As an ally: ${prof.name}, ${prof.hp} LF, ${conceptName(prof.primary)} with ${conceptName(prof.secondary)}.`, `Communing costs ${Communion.rules.communeAp} action points and ${prof.phi} ΦF from an adjacent tile.`, ...(hiker ? ["Hiker: +1 familiarity for reading the ground."] : []), ...(botanist ? [`Field Botany: +${BT.observeBonus} familiarity for knowing what they are looking at.`] : []), ...(H.perfectRecall?.(a) ? ["Perfect Recall: +1 familiarity; study notes stay with you."] : [])] });
+          why: [...(youngNote ? [youngNote] : []), `As an ally: ${prof.name}, ${prof.hp} LF, ${conceptName(prof.primary)} with ${conceptName(prof.secondary)}.`, `Communing costs ${Communion.rules.communeAp} action points and ${prof.phi} ΦF from an adjacent tile.`, ...(hiker ? ["Hiker: +1 familiarity for reading the ground."] : []), ...(botanist ? [`Field Botany: +${BT.observeBonus} familiarity for knowing what they are looking at.`] : []), ...(H.perfectRecall?.(a) ? ["Perfect Recall: +1 familiarity; study notes stay with you."] : [])] });
       },
       communeIngredient(s, a, act) {   // Ingredient totems (spec claude-ingredient-totems-spec T1): wake an ingredient from the pack or an adjacent pickup
         if (!Communion?.canCommuneIngredient) return "Ingredient communion is unavailable.";

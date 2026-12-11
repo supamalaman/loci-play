@@ -814,7 +814,8 @@
       const civilianHarm = !s.preview && src?.id === "player" && tgt.side === "civilian" && before > tgt.lf
         ? { round: s.round, targetId: tgt.id, targeted: inst?.courtTarget === tgt.id, killed: false }
         : null;
-      if (civilianHarm) ((s.cls ||= {}).civilianHarm ||= []).push(civilianHarm);
+      if (civilianHarm) { ((s.cls ||= {}).civilianHarm ||= []).push(civilianHarm); H.Rep?.noteDeed?.(s, "civilianHarm", { actor: src, target: tgt, why: `${tgt.name} was hurt in the fight.` }); }
+      if (!s.preview && src && src.side === "player" && tgt.side === "player" && src.id !== tgt.id && before > tgt.lf) H.Rep?.noteDeed?.(s, "betrayal", { actor: src, target: tgt, why: `${src.name} turned on ${tgt.name}.` });
       if (tgt.lf <= 0 && !tgt.defeated && !gentleSpare(s, src, tgt) && !doNoHarmSpare(s, src, tgt, before) && !H.States?.beforeDefeat(s, tgt, classH()) && !H.transmigrate?.(s, tgt) && !TandemAnswer()?.keepUp(s, tgt) && !(!opts.bleedOut && TandemAnswer()?.offer(s, tgt, src, log))) {   // the Tamer wakes in his vessel   // Bonds: The Retinue Rises   // Martial Artist: zenkai survival (Mala, 2026-10-22)
         tgt.defeated = true; delete tgt.status.playingDead; tgt.defeatedBy = opts.label !== "Burial" && src && src.id !== tgt.id ? src.id : null; for (const e of (H.Sealing?.onSealerDown?.(s, tgt) || [])) log(s, { kind: "seal", actor: e.foe, text: e.text });   // the killer, for the corpse (ritual burial; revenge later)   // W2.3: a dead sealer's binds drop
         if (civilianHarm) civilianHarm.killed = true;
@@ -837,6 +838,7 @@
         if (Parley && Parley.isImmortal(tgt)) tgt.knockedOut = true;   // Immortal (Mala, 2026-10-08): knocked out, never killed
         if (H.Dispatch) H.Dispatch.onDefeat(s, H, tgt);
         log(s, { kind: "defeat", target: tgt.id, text: tgt.knockedOut ? `${tgt.name} is knocked out. Immortal: down, not dead.` : `${tgt.name} is defeated.` });
+        if (!s.preview && tgt.side === "player" && tgt.id !== "player" && !tgt.summon && !tgt.summonBinding && !tgt.communed && !tgt.beast && !tgt.monster && !tgt.dream && !tgt.wild) { const ac = C.characters?.[tgt.character]?.subfaction; if (ac) H.Rep?.applyValuedDeed?.(s, ac, "allyFell", `${tgt.name} fell at your side.`); }
         H.broodBeadDrop(s, tgt, src);                                               // a Brood Mite felled after its mother: a 5% bead
         H.riseOnDeath(s, tgt);                                                      // rules.risesOnDeath: a Pharaoh's Mummy
         tryDeathDoor(s, tgt);                                                       // summons: an unbidden defender may arrive

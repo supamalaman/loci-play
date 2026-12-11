@@ -341,6 +341,7 @@
         log(s, { kind: "trap", actor: unit.id, target: tp.owner, tiles: [[x, y]], amount: before - unit.lf, sprung: true,
           text: `${unit.name} ${verb} at (${x},${y}): ${before - unit.lf} LF.`,
           why: [`Set by ${s.actors[tp.owner]?.name || "someone"}. ${aware && !helpless ? "Knowing does not save you; only staying off does." : `It was ${Math.round(tp.hidden * 100)}% hidden.`}`] });
+        H.Rep?.trapSprung?.(s, tp, unit, x, y);
         H.concentrationCheck?.(s, unit, before - unit.lf); if (unit.lf <= 0 && !unit.defeated) { unit.defeated = true; log(s, { kind: "defeat", target: unit.id, text: `${unit.name} is defeated by a hidden trap.` }); H.pactLeave(s, unit); { const Spirit = (typeof module === "object" && module.exports ? require("./spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onDeath?.(s, unit, tp.owner ?? null, H); } { const OD = typeof module === "object" && module.exports ? require("./spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onDeath?.(s, unit, H); } checkOutcome(s); }
       }
       // C26 spotting: from beside a hidden trap you may notice it; spotted traps are shown and known.
@@ -647,7 +648,7 @@
       }
     }
     function recordBattleMirrorOutcome(s) {
-      if (s.outcome) { Vows?.finishTeaVows(s, { log }); Tourist?.settle(s, touristH()); }
+      if (s.outcome) { Vows?.finishTeaVows(s, { log }); Tourist?.settle(s, touristH()); H.Rep?.settle?.(s); }
       if (!mirrorRules || !s.self || !s.outcome) return;
       recordMirrorEvent(s, { kind: "battleEnd", won: s.outcome.winner === "player", mode: s.mode,
         correctAnswers: s.summonCorrectAnswers || 0, lfLostByRound2: s.mirror.lfLostByRound2 || 0,

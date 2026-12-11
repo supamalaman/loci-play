@@ -11,6 +11,7 @@
     const { ClassRuntime, DIRS, MaidSystems, Parley, Performers, Stealth, ab, actorAt, barrierAt, classH, dist, dreamCanReach, gradeableSoil, hasSight, hasTrait, heightAt,
       inside, line, patchAt, paths, presidentCanRecognize, presidentEffects, presidentUnits, surfaceAt, tileAt } = H;
     const INS = () => (typeof module === "object" && module.exports ? (() => { try { return require("../workshop/instruments.js"); } catch { return null; } })() : globalThis.ConceptCombatWorkshopInstruments) || null;   // Resonant Heirlooms JI1
+    const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
     const INS_ART = { has: (id) => !!(id && INS()?.ART_INSTRUMENT?.[id]) };   // JI1c: read from instruments.js ART_INSTRUMENT, the one list (a hand list here missed new arts)
 
     // ── targeting (shared by validation, preview and AI) ───────────────────
@@ -278,6 +279,12 @@
           return { ok: true, tiles: [[tx,ty]], targets: [occ.id] };
         }
         return { ok: true, tiles: [[tx,ty]], targets: [] };
+      }
+      if (m.effect === "dropPropagule") {
+        const P = Propagule();
+        const chk = P ? P.legal(s, a, tx, ty, { inside, dist, tileAt, actorAt, barrierAt }) : { ok: false, reason: "Propagule rules are unavailable." };
+        if (!chk.ok) return fail(chk.reason);
+        return { ok: true, tiles: [[tx, ty]], targets: [] };
       }
       if (m.effect === "successionPatch" || m.effect === "nurseLog") {
         const range = effectiveRange(s, a, m, tx, ty);
