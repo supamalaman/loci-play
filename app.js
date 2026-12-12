@@ -85,7 +85,7 @@ const Loci = (() => {
     }
     paintVersionLabels();
     if (history) {
-      W.render(host, (data.entries || []).slice(0, 10), { history: true, running, onDismiss: () => {} });
+      W.render(host, (data.entries || []).slice(0, 3), { history: true, running, onDismiss: () => {} });
       return;
     }
     const seen = W.readSeen();

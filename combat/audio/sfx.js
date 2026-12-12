@@ -89,10 +89,11 @@
     return el;
   }
 
-  // Core combat + ritual kinds for SFX1; Weave-heavy mappings land in SFX3 (same function, extended).
+  // Core combat + ritual kinds (SFX1) plus Weave mappings (SFX3). Neighbor kinds use safe property checks.
   function eventFor(entry) {
     if (!entry || typeof entry !== "object") return null;
     const kind = entry.kind;
+    const text = typeof entry.text === "string" ? entry.text : "";
     const out = [];
     const add = (id) => { if (id && !out.includes(id) && out.length < MAX_PER_ACTION) out.push(id); };
 
@@ -111,12 +112,35 @@
       add("knockback-thud");
     } else if (kind === "defeat" || kind === "ko" || kind === "fallen") {
       add("ko-fall");
-    } else if (kind === "dreamSpace" || kind === "dream-open") {
+    } else if (kind === "dreamCollapse" || kind === "dream-collapse" || ((kind === "dreamSpace" || kind === "dream-open") && /collapse|eats its walls/i.test(text))) {
+      add("dream-collapse");
+    } else if (kind === "dreamImbue" || kind === "dream-imbue" || kind === "imbue" || (kind === "aura" && /imbues the dream/i.test(text))) {
+      add("dream-imbue-flare");
+    } else if (kind === "dreamSpace" || kind === "dream-open" || kind === "dream_opened") {
       add("dream-open");
     } else if (kind === "vow" || kind === "vowSeal") {
       add("vow-seal");
     } else if (kind === "inspiration") {
       add("inspiration-spark");
+    } else if (kind === "astral") {
+      if (/project/i.test(text) || entry.cause === "project") add("astral-project");
+      else if (/snap|returns to|soul-shaken|stranded|fades/i.test(text) || entry.cause === "snap") add("astral-snap");
+      else add("astral-project");
+    } else if (kind === "orgonite" || kind === "orgoniteGround" || kind === "orgonite-pulse") {
+      add("orgonite-pulse");
+    } else if (kind === "warp" || kind === "teleport" || kind === "warp-blink" || kind === "blink") {
+      add("warp-blink");
+    } else if (kind === "camp" || kind === "campfire") {
+      add("camp-crackle");
+    } else if (kind === "meal" || kind === "food" || kind === "banquet") {
+      add("meal-clink");
+    } else if (kind === "shipLanding" || kind === "ship-landing" || kind === "shipLandingAlarm") {
+      add(entry.phase === "touchdown" || /touchdown|settles|lands/i.test(text) ? "ship-touchdown" : "ship-alarm");
+      if (entry.phase === "both" || entry.both === true) { add("ship-alarm"); add("ship-touchdown"); }
+    } else if (kind === "shipTouchdown" || kind === "ship-touchdown") {
+      add("ship-touchdown");
+    } else if (kind === "shipAlarm" || kind === "ship-alarm") {
+      add("ship-alarm");
     } else if (kind === "turn" || kind === "turnStart") {
       add("turn-chime");
     } else if (kind === "menu" || kind === "click") {

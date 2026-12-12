@@ -284,7 +284,7 @@
     // dividend by standing beside it at round start. A marketplace (Mala, 2026-10-15): the larger stake owns it, so the
     // other side can out-invest you, or break it (every stake is lost). Numbers are a first cut for the sim.
     houses: { chance: { default: 0.3, warfareField: 0.5, oculusCourt: 0.5, gardenCourt: 0.45, canalGarden: 0.4, punchbowlRim: 0.2, quarryLedge: 0.2, loiTerraces: 0.25 },
-      sprites: ["house-cottage", "house-manor", "house-rowhouse", "house-suburban"], hp: 30, cover: 0.5, price: 40,
+      sprites: ["house-cottage", "house-manor", "house-rowhouse", "house-suburban", "textile-block/house-textile-block"], hp: 30, cover: 0.5, price: 40,
       stakeCap: 200, dividend: { base: 6, growth: 3, growthTurns: 4, bankPer: 25, cap: 26 },
       // AI: buy when the dividend over `horizon` rounds beats the price; `apValue` turns action points into score; a unit
       // that ends its move beside a house it can use is worth `site` more (siege and hold both start there).
@@ -2755,10 +2755,10 @@
     // The Snail Knight (muse-snail-knight-spec K1-K2, R-20261201-44/-45/-46, R-20261204-36: Inertia + Interposition): a Cartoon, never on the setup roster or any picker (randomEventOnly); he reaches
     // battle only by the rare random-foe roll (engine/factions.js cartoonFoe, called from engine.js randomEncounterOptions; rules.cartoons.rareFoe) or as a staged unit.
     // The Arctic Guardian (AG1, claude-arctic-guardian-spec 2b/2e): Cold-Born, Protective, Loyal; wheelhouse Preservation (the blend Interposition + Preservation holds
-    // Hearthkeeper). Dark until AG2 lands her sprites and teaching scenario: randomEventOnly keeps her off every roster and picker (AG2 removes it), as FS1 did.
-    if (characters.arctic_guardian) Object.assign(characters.arctic_guardian, { randomEventOnly: true, traits: ["coldBorn", "protective", "loyal"], wheelhouse: "preservation", wheelhouseEnabled: true, reserve: ["preservation"],
-      conceptPool: ["interposition", "threshold", "preservation"] });
-    if (characters.arctic_guardian) delete characters.arctic_guardian.configs;   // until AG2 wires her sheet: a character with configs must have one (combat.test six-pose sprite check)
+    // Hearthkeeper). Public since AG2 landed her sprites and the Hold the Line lesson: she is on the roster, in the pickers and in the random pool (crew wilds).
+    if (characters.arctic_guardian) Object.assign(characters.arctic_guardian, { traits: ["coldBorn", "protective", "loyal"], wheelhouse: "preservation", wheelhouseEnabled: true, reserve: ["preservation"],
+      conceptPool: ["interposition", "threshold", "preservation"],
+      configs: [{ id: "arctic_guardian-1", label: "Interposition + Threshold", primary: "interposition", secondary: "threshold", reserve: ["preservation"], lens: {} }] });   // one config, so an NPC keeps Winter Wolf but for the 10% wheelhouse swap; a player reaches Hearthkeeper by swapping Preservation in from reserve
     if (characters.snail_knight) Object.assign(characters.snail_knight, { randomEventOnly: true, cartoon: true, traits: ["heavyArmor", "animatedBody", "slimeBody"] });
     // The Dark Elf Warrior DE1 (claude-dark-elf-warrior-spec, 2026-12-04): Night-Sighted, Vengeful, Proud; wheelhouse Tension with the Stealth + Tension configs. Art lands with DE2 (build status prototype), so she stays out of random encounters until then.
     if (characters.dark_elf_warrior) Object.assign(characters.dark_elf_warrior, { randomEventOnly: true, traits: ["nightSighted", "vengeful", "proud"], wheelhouse: "tension", wheelhouseEnabled: true, reserve: ["tension"], conceptPool: ["stealth", "constraint", "tension"],

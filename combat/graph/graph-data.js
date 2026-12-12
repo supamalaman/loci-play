@@ -22,7 +22,7 @@
     signal:    { name: "Signal",    text: "Information: what is seen, attended to, filtered, learned or misrepresented.", concepts: ["sightline", "selectivity", "adaptation", "deception", "focus", "inference", "indexing", "software", "expertise", "parapsychology", "discovery", "stealth", "mystery", "truthsaying", "forecasting", "augury", "cipher", "homology", "telepresence", "mesmerism", "paradox"] },   // Paradox FR1a: a signal concept, beside Deception and Inference
     energy:    { name: "Energy",    text: "Stores and releases force: tension and vibration.", concepts: ["elasticity", "resonance", "leverage", "tension", "solfeggio", "bird_mountain"] },
     living:    { name: "Living",    text: "Changes through growth, disturbance, and care over time.", concepts: ["succession", "plasticity", "preservation", "traditional_medicine", "herbal_medicine", "continuousImprovement", "aging", "cybernetic_ecology", "synthetic_biomedical", "edge_effect", "antifragility", "transmigration", "super_empathy", "thorn", "resilience", "reconstitution"] },
-    accord:    { name: "Accord",    text: "Between actors: recognition, promises and obligations that change what others will do.", concepts: ["legitimacy", "strategic_commitment", "complementarity", "reciprocal_obligation", "delegation", "harmony", "utilitarianism", "gratitude", "stoicism", "laws_of_gods_of_men", "credit", "damnation", "co_creation", "bushido", "love", "friendship", "cooperative_principle", "longtermism", "teleology", "fae", "disinhibition", "charity"] },
+    accord:    { name: "Accord",    text: "Between actors: recognition, promises and obligations that change what others will do.", concepts: ["legitimacy", "strategic_commitment", "complementarity", "reciprocal_obligation", "delegation", "harmony", "utilitarianism", "gratitude", "stoicism", "laws_of_gods_of_men", "credit", "damnation", "co_creation", "bushido", "love", "friendship", "cooperative_principle", "longtermism", "teleology", "fae", "disinhibition", "charity", "restraint"] },
     representation: { name: "Representation", text: "How a place is drawn, cut and composed: views that reveal and assemblies that recombine.", concepts: ["section", "collage", "pipeline", "lyricism", "innovation", "imagination", "glamour", "ma", "horror", "conjunction"] },
     // Mala, 2026-10-10: McLuhan's tetrad. What any technique does to everything around it.
     medium:    { name: "Medium",    text: "What a technique does to its surroundings: what it turns up, what it pushes aside, what it brings back, and what it becomes when overdriven.", concepts: ["enhancement", "obsolescence", "retrieval", "reversal"] },
@@ -33,6 +33,7 @@
     // The Investor IV0 (claude-the-investor-spec): staged, not playable. Ledger and transfers land in IV1/IV2.
     compound_interest: { family: "flow", channel: "nigredo", deliveries: ["placed", "line", "field", "self"], categories: ["constructive", "conditional", "invariant"], domains: ["ideas", "action", "self", "others"], role: "Places a ledger whose capital grows from its own base while the site stays productive.", status: "proposed" },
     charity: { family: "accord", channel: null, deliveries: ["contact", "signal", "field"], categories: ["conditional", "constructive"], domains: ["ideas", "action", "self", "others"], role: "Gives the donor's own LF or ΦF to another without creating an obligation.", status: "proposed" },
+    restraint: { family: "accord", channel: "nigredo", deliveries: ["line", "self"], categories: ["conditional"], domains: ["ideas", "action", "others", "self"], role: "Holds committed force until a named trigger, answering with a measured shot instead of haste.", status: "proposed" },
     mesmerism: { family: "signal", channel: null, deliveries: ["self", "field", "signal"], categories: ["conditional"], domains: ["ideas", "action", "others"], role: "Holds attention and prepares one cue-gated instruction.", status: "proposed" },
     // Paradox FR1a (claude-formal-rabbit-spec): admitted, playable for whoever equips it. Edges stay HY (impl new); impls land in FR1b/FR2.
     paradox: { family: "signal", channel: null, deliveries: ["line", "field"], categories: ["signal", "conditional"], domains: ["ideas", "action", "others"], role: "Asserts A and not-A at once; whoever holds the contradiction pays to resolve it.", status: "proposed" },
@@ -859,6 +860,15 @@
     accrueWhileRooted: { impl: "new", text: "Inertia that roots the owner does not by itself stop accrual if range and contest conditions still hold." },
     slowAccrual: { impl: "new", text: "A Constraint on a ledger cuts its next successful accrual rate from 50% to 25%." },
     shortenDependency: { impl: "new", text: "A Charity transfer that restores at least 4 actual LF shortens a compatible Dependency condition by one turn." },
+    holdUntilTrigger: { impl: "new", text: "A Held Fire preparation spends AP and ΦF now and releases one deferred line shot on a named voluntary trigger." },
+    refuseRashPeel: { impl: "new", text: "While a Held Fire preparation is live, Disinhibition's next peel on the bearer is refused once." },
+    spoilHeldShot: { impl: "new", text: "A legal Deception effect that misnames the watched tile or foe cancels one Held Fire preparation without refund." },
+    denyCheapThrow: { impl: "new", text: "While Held Fire is prepared, a Leverage throw that would break the held facing is refused." },
+    downSightsHold: { impl: "new", text: "Focus on the assessed foe adds +1 tile of Sentinel range while Held Fire names that foe." },
+    wardThenWatch: { impl: "new", text: "Safe Passage: allies in 4 gain a 10 ward, and until the bearer's next turn each hostile that voluntarily enters 3 of a warded ally takes one prepared 10-potency shot." },
+    measureUnderWard: { impl: "new", text: "With Preservation primary, Measured Response that lands while the bearer holds a ward refunds 1 ΦF once a battle." },
+    aimThenHold: { impl: "new", text: "Focus primary then Restraint: after an Observe that assesses a foe, Held Fire Personal may name that foe at no extra ΦF once." },
+    holdThenAim: { impl: "new", text: "Restraint primary then Focus: a live Held Fire lets the next Observe on its assessed foe cost 5 AP less." },
     giftRedirect: { impl: "new", text: "A legal Deception redirect delivers Directed Giving to the new eligible recipient." },
     giftNoObligation: { impl: "new", text: "A resolved Charity transfer creates no repayment obligation and triggers no reciprocal-obligation reward." },
     excludeFromSacrifice: { impl: "new", text: "An actor holding a Charity relief ward is excluded from a compatible Utilitarian sacrifice while the ward lasts. Waits on playable Utilitarianism." },
@@ -1748,6 +1758,17 @@
       "Recipient-centered care can conflict with aggregate optimization.", "A warded beneficiary cannot be selected as the expendable participant in a compatible sacrifice while the ward lasts.", "Collective optimization and individual welfare are not identical."),
     HY("opp-selectivity-enhances-charity", "selectivity", "charity", "enhances", { kind: "excludeReliefRecipient" }, ["a compatible Selectivity effect modifies area-based Charity relief"],
       "Effective giving considers where resources will be useful.", "Universal Beneficence drops one nearly-full ally so two wounded recipients keep the 4-each split.", "Allocation quality matters as much as generosity."),
+    // Restraint AK0 (claude-aya-kisaragi-spec)
+    HY("opp-restraint-dampens-disinhibition", "restraint", "disinhibition", "dampens", { kind: "refuseRashPeel" }, ["the bearer holds a live Held Fire preparation"],
+      "While she holds fire, the next peel aimed at her is refused once.", "While she holds fire, the next peel aimed at her is refused once.", "A held commitment can refuse a rash unmasking."),
+    HY("opp-deception-disrupts-restraint", "deception", "restraint", "disrupts", { kind: "spoilHeldShot" }, ["a legal Deception effect misnames the watched tile or assessed foe of a Held Fire preparation"],
+      "A false tell cancels the preparation without refund.", "A false tell cancels the preparation without refund.", "A held shot is only as true as its named trigger."),
+    HY("opp-restraint-constrains-leverage", "restraint", "leverage", "constrains", { kind: "denyCheapThrow" }, ["Held Fire is prepared and a Leverage throw would break the held facing"],
+      "She will not take the cheap throw while the shot is still held.", "She will not take the cheap throw while the shot is still held.", "Holding fire rules out some geometric shortcuts."),
+    HY("opp-focus-enhances-restraint", "focus", "restraint", "enhances", { kind: "downSightsHold" }, ["Focus assesses the foe that Held Fire already names"],
+      "Down-sights on the assessed foe adds one tile of Sentinel reach.", "Down-sights on the assessed foe adds one tile of Sentinel reach.", "Aiming steadies a held commitment."),
+    HY("opp-barrier-blocks-restraint", "barrier", "restraint", "blocks", { kind: "holdUntilTrigger" }, ["a Barrier sits on the Held Fire release line"],
+      "The deferred line stops on the Barrier; the preparation is spent.", "The deferred line stops on the Barrier; the preparation is spent.", "A held shot still needs a clear line."),
   ];
 
   const composition = [
@@ -2337,6 +2358,15 @@
       "Informed giving reaches a known need more fully.", "Helping Hand against a studied condition gains up to 2 extra healing capacity, paid from the donor's LF.", "Knowing the wound changes how much you can usefully give."),
     HY("comp-gratitude-charity", "gratitude", "charity", "transform", { kind: "payForwardGift" }, ["primary Gratitude, secondary Charity", "once a battle", "waits on playable Gratitude"],
       "A received gift can be passed on without returning to the donor.", "A healed ally spends 10 AP to give 2 of their own ΦF to a third eligible actor; the original donor receives nothing.", "Thanks can travel onward instead of back."),
+    // Restraint AK0
+    HY("comp-restraint-preservation", "restraint", "preservation", "transform", { kind: "wardThenWatch" }, ["primary Restraint, secondary Preservation", "full ultimate charge"],
+      "Safe Passage: allies within 4 gain a 10 ward, and until her next turn each hostile that voluntarily enters 3 of a warded ally eats one prepared 10-potency shot.", "Safe Passage: allies within 4 gain a 10 ward, and until her next turn each hostile that voluntarily enters 3 of a warded ally eats one prepared 10-potency shot.", "Protection and held fire share one announce."),
+    HY("comp-preservation-restraint", "preservation", "restraint", "augment", { kind: "measureUnderWard" }, ["primary Preservation, secondary Restraint", "bearer holds a ward", "once a battle"],
+      "A Measured Response that lands while she holds a ward refunds 1 ΦF once a battle.", "A Measured Response that lands while she holds a ward refunds 1 ΦF once a battle.", "A ward can steady the next measured shot."),
+    HY("comp-focus-restraint", "focus", "restraint", "augment", { kind: "aimThenHold" }, ["primary Focus, secondary Restraint", "an Observe has assessed a foe this turn"],
+      "After assessing a foe, Held Fire Personal may name that foe at no extra ΦF once.", "After assessing a foe, Held Fire Personal may name that foe at no extra ΦF once.", "Observation can name the watch for free once."),
+    HY("comp-restraint-focus", "restraint", "focus", "augment", { kind: "holdThenAim" }, ["primary Restraint, secondary Focus", "Held Fire is live"],
+      "A live Held Fire lets the next Observe on its assessed foe cost 5 AP less.", "A live Held Fire lets the next Observe on its assessed foe cost 5 AP less.", "A held shot makes the next look cheaper."),
   ];
 
   // Pairs players would expect to interact that deliberately don't. Taught as explicitly as edges.
@@ -2350,6 +2380,11 @@
     { source: "charity", target: "legitimacy", why: "Generosity does not automatically confer authority." },
     { source: "charity", target: "harmony", why: "Receiving assistance does not guarantee agreement." },
     { source: "charity", target: "aging", why: "The passage of time is not a gift: aging does not transfer the donor's own LF or ΦF to another." },
+    // Restraint AK0
+    { source: "restraint", target: "love", why: "Holding fire is a decision about force, not a bond of affection." },
+    { source: "restraint", target: "extraction", why: "A deferred shot does not move or store material." },
+    { source: "restraint", target: "aging", why: "Waiting with a held shot does not compound like an age counter." },
+    { source: "restraint", target: "charity", why: "Declining to finish a foe is not a transfer of the bearer's own LF or ΦF." },
     // Paradox FR1a (claude-formal-rabbit-spec): 4 notable nones.
     { source: "paradox", target: "reversal", why: "A contradiction has no magnitude to overdrive: it is unresolved or it isn't." },
     { source: "paradox", target: "tension", why: "A tether pulls whatever is tied to it, regardless of claims." },

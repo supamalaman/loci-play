@@ -9,7 +9,7 @@
   const same = (a,b) => a[0] === b[0] && a[1] === b[1];
   const position = a => [a.x,a.y];
   const distance = (a,b) => Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);
-  const allowed = new Set(["move","end","stall","respond","touristPhoto","touristExit","touristDepart"]);
+  const allowed = new Set(["move","end","stall","respond","touristPhoto","touristExit","touristDepart","digOut"]);   // digOut: a buried Tourist digs free (ai.js sends it); it is not combat
   function enforce(s) {
     for (const a of Object.values(s.actors)) if (is(a)) {
       a.category = "bystander"; a.side = "bystander"; a.ai = "tourist";

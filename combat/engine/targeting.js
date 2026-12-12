@@ -260,8 +260,12 @@
       if (m.effect === "montage" && (!m.montageParts || m.montageInvalid)) return fail("Photomontage needs three witnessed, compatible non-ultimate techniques.");
       if (m.effect === "prototype" && (!m.prototypeOf || m.prototypeInvalid)) return fail("Prototype needs one witnessed damaging basic to copy.");
       if (m.effect === "recombine" && (!m.recombineParts || m.recombineInvalid)) return fail("Recombine needs two readied damaging basics that share a delivery (three on Skunkworks).");
-      if (m.effect === "oldGrowth" && !(s.successionPatches || []).some(p => p.owner === a.id)) return fail("Old Growth needs at least one living patch you own.");
-      if (m.effect === "oldGrowth") return { ok: true, tiles: s.successionPatches.filter(p => p.owner === a.id).map(p => [p.x, p.y]), targets: [] };
+      if (m.effect === "oldGrowth") {
+        const patches = (s.successionPatches || []).filter(p => p.owner === a.id);
+        const young = Propagule()?.oldGrowthTargets?.(s, a) || [];
+        if (!patches.length && !young.length) return fail("Old Growth needs at least one living patch you own.");
+        return { ok: true, tiles: [...patches.map(p => [p.x, p.y]), ...young.map(o => [o.x, o.y])], targets: [] };
+      }
       if (m.effect === "treasureHunt") { const r = H.States?.huntTarget?.(s, a, m, tx, ty); if (r) return r; }   // Treasure Hunter (TH1b): Relic Path's route and Second Claim's refusals (engine/states.js); Idol Claim is an ordinary self-cast
       if (m.target === "self" && m.effect !== "barrier") return { ok: true, tiles: areaTiles(s, a, m, a.x, a.y), targets: [] };
       if (tx == null || !inside(s, tx, ty)) return fail("Choose a tile.");

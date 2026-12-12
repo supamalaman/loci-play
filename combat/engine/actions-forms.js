@@ -174,10 +174,11 @@
         if (!Presence) return "Presence is unavailable.";
         const t = s.actors[act.target];
         if (!t || t.defeated || t.side !== "enemy" || H.Instinct.hidden(a, t)) return "Display needs a standing enemy.";
-        if ((a.tempo || 0) < Presence.RULES.displayAp) return `Display needs ${Presence.RULES.displayAp} tempo.`;
+        const ap = Math.round(Presence.RULES.displayAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Display needs ${ap} tempo.`;
         if ((a.pf || 0) < Presence.RULES.displayPf) return `Display needs ${Presence.RULES.displayPf} ΦF.`;
         if (dist(s, a.x, a.y, t.x, t.y) > 6) return "Display needs them within 6.";
-        a.tempo -= Math.round(Presence.RULES.displayAp * H.costMul(s, a)); a.pf -= Presence.RULES.displayPf;   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        a.tempo -= ap; a.pf -= Presence.RULES.displayPf;
         a.status = a.status || {};
         a.status.displayBeauty = Math.min(Presence.RULES.displayBeautyCap, (a.status.displayBeauty || 0) + 1);
         if (!hasSight(s, a.x, a.y, t.x, t.y)) { log(s, { kind: "presence", actor: a.id, target: t.id, text: `${a.name} shines unseen: muted. (+1 beauty still.)` }); return; }
@@ -193,11 +194,12 @@
         const t = s.actors[act.target];
         if (!t || t.defeated || t.side !== "enemy") return "Death-vision needs a standing enemy.";
         if ((t.maxWillpower ?? 10) > (a.maxWillpower ?? 10) + Presence.RULES.deathVisionMaxWpGap) return "Far too strong to awe: Death-vision finds no purchase.";
-        if ((a.tempo || 0) < Presence.RULES.deathVisionAp) return `Death-vision needs ${Presence.RULES.deathVisionAp} tempo.`;
+        const ap = Math.round(Presence.RULES.deathVisionAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Death-vision needs ${ap} tempo.`;
         if ((a.pf || 0) < Presence.RULES.deathVisionPf) return `Death-vision needs ${Presence.RULES.deathVisionPf} ΦF.`;
         if (dist(s, a.x, a.y, t.x, t.y) > 6) return "Death-vision needs them within 6.";
         if (!hasSight(s, a.x, a.y, t.x, t.y)) return "Unseen: no presence without eyes on you.";
-        a.tempo -= Math.round(Presence.RULES.deathVisionAp * H.costMul(s, a)); a.pf -= Presence.RULES.deathVisionPf;   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        a.tempo -= ap; a.pf -= Presence.RULES.deathVisionPf;
         const p = Presence.RULES.deathVisionBase + Math.max(0, Presence.beautyOf(a) - Presence.beautyOf(t));
         t.willpower = Math.max(0, (t.willpower ?? 10) - p);
         t.status = t.status || {}; t.status.dread = { by: a.id, untilRound: s.round + 1 };

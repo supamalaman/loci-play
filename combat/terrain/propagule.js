@@ -14,6 +14,9 @@
     range: 2,
     shallow: { hp: 8, cover: 0.25 },
     dry: { hp: 4, cover: 0 },
+    growRounds: 3,
+    stage2: { hp: 16, cover: 0.5 },
+    nurseryHandHp: 3,
     youngProps: { blocksMove: false, moveCost: 2, sightHeight: 1 },
   };
 
@@ -52,13 +55,15 @@
     const ownerId = a.communed?.owner || a.id;
     const owner = s.actors?.[ownerId];
     const stats = check.shallow ? rules.shallow : rules.dry;
+    const nurseryRank = Math.max(0, Math.floor(Number(owner?.perkMods?.ranks?.nurseryHand) || 0));
+    const hp = stats.hp + nurseryRank * rules.nurseryHandHp;
     const seq = (s.seq = (s.seq || 0) + 1);
     const base = VR.makeObject(rules.species, tx, ty, `-propagule-${seq}`);
     const young = {
       ...base,
       ...rules.youngProps,
-      hp: stats.hp,
-      maxHp: stats.hp,
+      hp,
+      maxHp: hp,
       cover: stats.cover,
       young: true,
       stage: 1,
@@ -83,6 +88,44 @@
 
   function standingYoung(s, parentId) {
     return (s.arena?.objects || []).filter((o) => o.kind === "plant" && o.young && o.bornOf === parentId && o.hp > 0 && !o.dead);
+  }
+
+  function matureYoung(o) {
+    if (!o || o.kind !== "plant" || !o.young || o.dead || (o.hp || 0) <= 0 || (o.stage || 1) >= 2) return false;
+    const prevMax = o.maxHp || o.hp || 0;
+    o.stage = 2;
+    o.maxHp = Math.max(prevMax, rules.stage2.hp);
+    o.hp = Math.min(o.maxHp, (o.hp || 0) + Math.max(0, o.maxHp - prevMax));
+    o.cover = Math.max(o.cover || 0, rules.stage2.cover);
+    return true;
+  }
+
+  function growRound(s, H) {
+    const grown = [];
+    for (const o of s.arena?.objects || []) {
+      if (o.kind !== "plant" || !o.young || o.dead || (o.hp || 0) <= 0 || (o.stage || 1) >= 2) continue;
+      const ch = s.arena?.map?.[o.y]?.[o.x], tile = H?.tileAt?.(s, o.x, o.y);
+      if (ch !== "w" && tile?.ch !== "w") continue;
+      o.youngRounds = (o.youngRounds || 0) + 1;
+      if (o.youngRounds >= rules.growRounds && matureYoung(o)) {
+        grown.push(o);
+        H?.log?.(s, { kind: "propagule", tiles: [[o.x, o.y]], text: `A young red mangrove in the shallows at (${o.x}, ${o.y}) grows to stage 2 (${o.hp} LF, half cover).`,
+          why: ["Vivipary (VV2): a young mangrove standing in shallow water for 3 rounds matures to stage 2."] });
+      }
+    }
+    return grown;
+  }
+
+  function oldGrowthTargets(s, a) {
+    if (!a) return [];
+    const owners = new Set([a.id]);
+    if (isMangrove(a) && a.communed?.owner) owners.add(a.communed.owner);
+    return (s.arena?.objects || []).filter((o) => o.kind === "plant" && o.young && !o.dead && (o.hp || 0) > 0 && (o.stage || 1) < 2 && owners.has(o.owner));
+  }
+
+  function matureForOldGrowth(s, a) {
+    const targets = oldGrowthTargets(s, a);
+    return targets.filter((o) => matureYoung(o));
   }
 
   function observeLine(s, a, obj, prof, beforeFamiliarity) {
@@ -113,5 +156,5 @@
     return out.map((x) => x.at);
   }
 
-  return { rules, isMangrove, isHeir, canRipen, isRipe, ripen, legal, land, standingYoung, observeLine, chooseDropTiles };
+  return { rules, isMangrove, isHeir, canRipen, isRipe, ripen, legal, land, standingYoung, growRound, oldGrowthTargets, matureForOldGrowth, observeLine, chooseDropTiles };
 });

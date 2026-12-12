@@ -759,10 +759,26 @@
       }
       return n;
     }
+    // R-20261211-01: card familiars remain stationary outposts (reach R.reach) at familiarSpot(s, a).
+    // Ward familiars serve as defensive outposts whenever a foe threatens; strike familiars play when a visible foe is within R.reach
+    // of the spawn tile, or as a defensive outpost screen when hurt/protecting with a visible foe approaching on the spawn tile's side.
+    function summonNeed(s, a, card) {
+      const spot = familiarSpot(s, a), f = card.effects.find((e) => e.key === "familiar");
+      if (!spot || !f) return 0;
+      const foes = foesOf(s, a), R = familiarRules(), hurt = hurtSinceTurn(s, a) || a.lf < a.maxLF * 0.4;
+      if (f.mode === "ward") return foes.some((t) => dist(s, a.x, a.y, t.x, t.y) <= 6 || dist(s, spot[0], spot[1], t.x, t.y) <= 6) ? 0.7 + (hurt ? 0.2 : 0) : 0;
+      const seenFromSpot = (t) => visibleFoe(s, a, t) && hasSight(s, spot[0], spot[1], t.x, t.y) && H.dreamSame(s, spot[0], spot[1], t.x, t.y);
+      if (foes.some((t) => dist(s, spot[0], spot[1], t.x, t.y) <= R.reach && seenFromSpot(t))) return 0.7 + (hurt ? 0.2 : 0);
+      const screen = (hurt || card.goal === "protect") && foes.some((t) => {
+        const ds = dist(s, spot[0], spot[1], t.x, t.y), da = dist(s, a.x, a.y, t.x, t.y);
+        return ds <= R.reach + 2 && ds <= da && seenFromSpot(t);
+      });
+      return screen ? 0.65 : 0;
+    }
     function necessity(s, a, card, row, at) {
       const R = dat().rules;
       let n = 0;
-      if (card.kind === "summon") return foesOf(s, a).some((t) => dist(s, a.x, a.y, t.x, t.y) <= 6) ? 0.7 + (hurtSinceTurn(s, a) || a.lf < a.maxLF * 0.4 ? 0.2 : 0) : 0;   // a familiar is called when a foe is near (more when hurt); the slot and tile are check()'s
+      if (card.kind === "summon") return summonNeed(s, a, card);   // R-20261211-01: stationary outpost reach & defensive screen from familiarSpot(s, a)
       if (card.kind === "field") return fieldNeed(s, a, card, at);
       if (card.kind === "equip") return equipNeed(s, a, card, at);
       if (card.kind === "set") return !a.status?.guard && foesOf(s, a).some((t) => dist(s, a.x, a.y, t.x, t.y) <= 5) ? 0.6 + (hurtSinceTurn(s, a) ? 0.2 : 0) : 0;   // spec section 6: a set is placed when a foe is within 5 and the AI is not already guarding (a little more when hurt); the trigger fires it later

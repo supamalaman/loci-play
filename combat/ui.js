@@ -4,6 +4,8 @@
 //
 //   const ui = ConceptCombatUI.mount(hostEl, { onExit, params });   ui.destroy();
 (function (root) {
+  // Empty until a later slice adds web/combat/ui/<part>.js. mount() installs the list onto U.
+  const UI_PARTS = [];
   const C = root.ConceptCombatContent;
   const FX = root.ConceptCombatFX;
   const FXS = root.ConceptCombatFXSprites;
@@ -267,6 +269,7 @@
     "manavu-anti-gravity-soldier": "manavu-anti-gravity-soldier", "manavu-anti-gravity-blue": "manavu-anti-gravity-blue", "manavu-future-warrior-crimson-reptilian": "manavu-future-warrior-crimson-reptilian", "manavu-future-warrior-white-jacket-gunner": "manavu-future-warrior-white-jacket-gunner", "manavu-space-admin-bronze-hooded": "manavu-space-admin-bronze-hooded", "manavu-space-admin-crimson-horned": "manavu-space-admin-crimson-horned",
     hanuman: "hanuman", "hanuman-chibi": "hanuman-chibi", "hanuman-giant": "hanuman-giant", jambavan: "jambavan", rama: "rama", lakshmana: "lakshmana", sita: "sita", "auditor-goblin": "auditor-goblin", auditor_goblin: "auditor-goblin", "magenta-trickster": "magenta-trickster", magenta_trickster: "magenta-trickster", hypnotist: "hypnotist", ravana: "ravana", kumbhakarna: "kumbhakarna", "shadow-archer": "shadow-archer", mandodari: "mandodari", surpanakha: "surpanakha", jatayu: "jatayu",   // Hanuman (2026-10-24): base, monkey and giant forms (State Kit body.sprite)
     bard_artificer: "bard-artificer", big_game_hunter: "big-game-hunter", burlesque_dancer: "burlesque-dancer", clown: "clown", mma_fighter_alternate: "mma-fighter-alternate", hermes: "hermes", kaikeyi: "kaikeyi",
+    "arctic-guardian": "arctic-guardian", arctic_guardian: "arctic-guardian",   // the Arctic Guardian (AG2, claude-arctic-guardian-cut): unit.sprite is the folder name, pickers may ask by character id
     "brood-mite": "brood-mite",   // the Insect Kaiju's brood (true-forms.js callBrood): art cut 2026-11-01, registered 2026-11-08 (claude-bestiary-art-b1-build); until then the Bestiary and the battle drew a placeholder
     "tofu-yokai": "tofu-yokai", "tofu-archer": "tofu-archer", "tofu-warden": "tofu-warden",   // the Tofu trio (random-event pack, landed 1.3.497 without art): art registered 2026-11-08 (claude-tofu-trio-art-build)
     cactusguard: "cactusguard", cactuswar: "cactuswar", pixel_treant: "pixel-treant",   // warrior hot-builds wave 6 (Muse Berry BD, 2026-10-29); facing reviewed 2026-11-07 (claude-sprite-facing-fix-build): these keys are set right-facing in SPRITE_FACES_RIGHT below
@@ -303,7 +306,7 @@
     "commune-banyan": 3, "commune-bristlecone": 3, "commune-kukui": 3,
     "commune-bamboo": 2.2, "commune-birdOfParadise": 2.2,
     treant: 2.2,   // the shared treant fallback (a communed plant with no art of its own, e.g. Kiawe, and a risen treeant): bigger, between the shrub 1.8 and the tree 3 forms (Mala, 2026-11-03: "make it bigger")
-    "commune-hibiscus": 1.8, "commune-plumbago": 1.8, "commune-mockOrange": 1.8, "commune-indianHawthorn": 1.8, "commune-naupaka": 1.8, "commune-ti": 1.8, "commune-ohelo": 1.8, "commune-ukiuki": 1.8, "commune-pitcherPlant": 1.8, "commune-cactusGuard": 1.8, "commune-cactusWar": 1.8,
+    "commune-hibiscus": 1.8, "commune-plumbago": 1.8, "commune-mockOrange": 1.8, "commune-indianHawthorn": 1.8, "commune-naupaka": 1.8, "commune-ti": 1.8, "commune-ohelo": 1.8, "commune-ukiuki": 1.8, "commune-pitcherPlant": 1.8, "commune-cactusGuard": 1.8, "commune-cactusWar": 1.8, "commune-mangrove": 1.8,
     "commune-monstera": 1.4, "commune-cobraLily": 1.4, "commune-venusFlytrap": 1.4,
     "commune-akulikuli": 1.1, "commune-sundew": 1.1, "commune-nativeFern": 1.1,
     "aziza-tenant": 1,
@@ -636,6 +639,7 @@
   FACE_ART["greek-warden"] = ["neutral", "happy", "angry", "sad", "surprised"];   // Greek Hero GH1: face-<x>.png cut from the original sheet (R-20261205-25)
   for (const key of ["tofu-yokai", "tofu-archer", "tofu-warden"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Tofu trio (claude-bestiary-art-spec B2): the same five portraits a bark shows from heads/
   for (const key of ["cat-owl", "magical-slug", "monkey-companion"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // FW1: cat-owl and slug cut as portrait-<x>.png (read through the portrait prefix below); the monkey heads/<x>.png moved to face-<x>.png at FW1, as brood-mite (a heads/ folder makes a cutscene speaker, tests/dialogue.test.mjs)
+  FACE_ART["arctic-guardian"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["arctic-guardian"] = SPRITE_FACES_RIGHT.arctic_guardian = true; SPRITE["arctic-guardian"] = SPRITE.arctic_guardian = "#6f9fc4";   // AG2: the sheet faces right (the cut mirrored cast-off to match, R-20261202-19); the cut's portrait-<x>.png land as face-<x>.png
   FACE_ART["brood-mite"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the mite's five portraits were cut as portrait-<x>.png, a name nothing reads; face-<x>.png are the same files (claude-bestiary-art-spec B1-a)
   FACE_ART["feathered-shaman"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Shaman's Feathered look: the cut's portrait-<x>.png land as face-<x>.png (Mala, 2026-11-11)
   FACE_ART["aziza-tenant"] = ["neutral", "happy", "angry", "sad", "surprised"];
@@ -827,6 +831,7 @@
       timer: null, raf: 0, fxPlayer: FX?.createPlayer?.() || null, fxFrame: null, menu: "root", menuIndex: 0, graph: { kind: "opposition", unknown: true, edge: null }, reveal: false, announce: true,
       llmEnabled: !!opts.llmBridge && !!params.socket, llmConnection: null, llmFailed: false, llmReady: true, llmSeq: 0, llmAbort: null, llmPaused: false, llmError: "", llmEpoch: 0, llmActorId: null, agentSessionUsed: false, llmBattleId: `loci-${Date.now().toString(36)}`, destroyed: false,
       report: null, reward: null, answered: null, deception: false, overclock: 0, quickened: "", prunePart: "foliage", gap: "north", sectionAxis:"row", projectionProperty:"height", projectionAxis:"east", fragmentKind:"cover", fragmentId:null, montageParts:["","",""], prototypeSource:"", recombineParts:["","",""], whatIfAs:"", observeInvest: 20, insightTarget: null, bubbles: [], packSelection: [], potSelection: [], pendingSummon: null, dialogueOn: store.get("loci:combat:dialogue", true), profile: store.get(PROFILE_KEY, { xp: 0, level: 1 }) };
+    for (const name of UI_PARTS) Object.assign(U, root.ConceptCombatUiParts[name](U));
     // The stall's persuasion (FAME.md E2). account.self is { version, seed, traits } with no passives, so the Fame level never reached the haggle through it; this hands
     // Parley.persuasion the same fameAdd passive a battle unit carries (Fame F1). Level 0 passes the self untouched.
     const stallTalk = () => { if (!PY) return null; const self = U.account.self, fl = FM ? FM.levelFor(U.account) : 0; return PY.persuasion(fl > 0 ? { ...self, passives: { ...(self?.passives || {}), fameAdd: fl } } : self); };

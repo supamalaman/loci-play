@@ -139,8 +139,8 @@
     sammuNikitti: { common: "Šammu nikitti", sci: "unidentified (mythic)", form: "shrub", sources: ["myth:GilgameshXI"], sheet: "sammu", origin: "mythic", hp: 24, stages: 3,
       trait: null, note: "The plant of Tablet XI, 'like a boxthorn', fetched from the deep water; a snake took it. Map art is the cut's mundane pose." },
     // Red mangrove (Vivipary VV1, muse-vivipary-spec): viviparous shoreline tree; introduced to Molokaʻi in 1902.
-    // sheet: "mangrove" joins at merge with cursor-vivipary-vv1a-build (which ships plants/mangrove-1..3.png).
-    mangrove: { common: "Red mangrove", sci: "Rhizophora mangle", form: "tree", origin: "tropical", sources: ["sprites"], stages: 3, hp: 26,
+    // Its map art is plants/mangrove-1..3.png (VV1a): a dropped young mangrove draws as stage 1.
+    mangrove: { common: "Red mangrove", sci: "Rhizophora mangle", form: "tree", origin: "tropical", sources: ["sprites"], sheet: "mangrove", stages: 3, hp: 26,
       trait: null, note: "Viviparous shoreline tree; introduced to Molokaʻi in 1902 (UF/IFAS; UH). Propagules germinate on the branch and root where they drop." },
   };
 

@@ -40,7 +40,7 @@
     quarry: [...pillars, D("medieval-rubble-keep", 1.4), D("medieval-rubble-foundry", 1.4), T("pillarOrnateMarble", 0.7)],
     rim: [D("medieval-keep-intact", 2), D("medieval-palisade-intact", 1.8), T("pillarAncientBroken", 0.8), T("pillarAncientStone", 0.7), D("medieval-rubble-palisade", 1.3), P("ohia", 1.3), PT("statues-2", 0.7)],
     // Arena ids with a kit of their own.
-    desertDunes: [D("khadar-villa", 2.8), T("pillarTuscanGranite", 0.7), T("pillarOrnateGilded", 0.7), T("pillarCompositePorphyry", 0.7), T("pillarAncientBroken", 0.8), D("medieval-rubble-keep", 1.3)],
+    desertDunes: [D("khadar-villa", 2.8), T("textile-block/house-textile-block", 2.2), T("textile-block/planter-agave", 0.7), T("textile-block/tree-dry", 1), T("textile-block/rocks", 0.6), T("textile-block/steps", 0.8), T("textile-block/pool", 1), T("pillarTuscanGranite", 0.7), T("pillarOrnateGilded", 0.7), T("pillarCompositePorphyry", 0.7), T("pillarAncientBroken", 0.8), D("medieval-rubble-keep", 1.3)],
     // The formal gardens: the parterre is the backdrop.
     gardenCourt: [...parterre, T("house-manor", 2)], terraceGarden: [...parterre, T("building-townhall", 2.3)],
     warfareField: [D("medieval-keep-intact", 2.1), D("medieval-palisade-intact", 1.9), D("medieval-foundry-intact", 2), D("medieval-rubble-keep", 1.4), D("medieval-rubble-palisade", 1.3), P("koa", 1.5)],

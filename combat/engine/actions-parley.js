@@ -118,7 +118,7 @@
         if ((a.tempo || 0) < ap) return `Mock-trial needs ${ap} tempo.`;
         a.tempo -= ap;
         const r = Courtroom.invoke(s, H, a.id, act.target);
-        if (!r.ok) return r.error;
+        if (!r.ok) { a.tempo += ap; return r.error; }
       },
       convene(s, a, act) {
         if (!Courtroom) return "No court today.";
@@ -132,20 +132,22 @@
         if (!Courtroom) return "No court today.";
         if (!s.trial || s.trial.over) return "No trial in session.";
         if (s.trial.invokerId !== a.id) return "Only the prosecutor directs the prosecution.";
-        if ((a.tempo || 0) < Courtroom.RULES.playTempo) return `Trial plays need ${Courtroom.RULES.playTempo} tempo.`;
+        const ap = Math.round(Courtroom.RULES.playTempo * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Trial plays need ${ap} tempo.`;
         const no = Courtroom.queuePlay(s, act.move);
         if (no) return no;
-        a.tempo -= Math.round(Courtroom.RULES.playTempo * H.costMul(s, a));   // costMul (loop#1a250f6c82c); no guard here on base, none added
+        a.tempo -= ap;
         log(s, { kind: "trial", actor: a.id, text: `${a.name} queues the prosecution's ${act.move}.` });
       },
       trialDefend(s, a, act) {   // the accused queues their own defense
         if (!Courtroom) return "No court today.";
         if (!s.trial || s.trial.over) return "No trial in session.";
         if (s.trial.accusedId !== a.id) return "Only the accused directs the defense.";
-        if ((a.tempo || 0) < Courtroom.RULES.playTempo) return `Trial plays need ${Courtroom.RULES.playTempo} tempo.`;
+        const ap = Math.round(Courtroom.RULES.playTempo * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap) return `Trial plays need ${ap} tempo.`;
         const no = Courtroom.queueDefense(s, act.move);
         if (no) return no;
-        a.tempo -= Math.round(Courtroom.RULES.playTempo * H.costMul(s, a));   // costMul (loop#1a250f6c82c); no guard here on base, none added
+        a.tempo -= ap;
         log(s, { kind: "trial", actor: a.id, text: `${a.name} prepares the defense's ${act.move}.` });
       },
       trialJudgment(s, a, act) {   // M2b: the accused answers a guilty verdict — accept or fight (no AP: a verdict response, not a play)

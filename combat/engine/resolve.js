@@ -484,7 +484,7 @@
         const r = Propagule()?.land(s, a, x, y, { inside, dist, tileAt, actorAt, barrierAt, Observation: H.Observation });
         if (r?.ok) {
           log(s, { kind: "propagule", actor: a.id, tiles: [[x, y]], text: r.text,
-            why: [r.shallow ? "Shallow water: young red mangrove (8 LF, shrub cover, passable); its owner already knows it." : "Dry ground: young red mangrove (4 LF, no cover, passable); its owner already knows it."] });
+            why: [r.shallow ? `Shallow water: young red mangrove (${r.young.hp} LF, shrub cover, passable); its owner already knows it.` : `Dry ground: young red mangrove (${r.young.hp} LF, no cover, passable); its owner already knows it.`] });
         } else if (r?.reason) {
           log(s, { kind: "miss", actor: a.id, tiles: [[x, y]], text: r.reason });
         }
@@ -504,7 +504,17 @@
       if (inst.effect === "oldGrowth") {
         const patches = (s.successionPatches || []).filter(p => p.owner === a.id);
         for (const patch of patches) { patch.permanent = true; patch.expiresAtRound = null; setPatchStage(s, patch, 3, "Old Growth brings every owned patch to its permanent climax stage."); }
-        log(s, { kind: "succession", actor: a.id, tiles: patches.map(p => [p.x, p.y]), text: `Old Growth matures ${patches.length} owned patch${patches.length === 1 ? "" : "es"} for the rest of this battle.`, why: ["This ultimate changes the state of existing patches; it does not create new ones."] });
+        const grown = Propagule()?.matureForOldGrowth?.(s, a) || [];
+        const tiles = [...patches.map(p => [p.x, p.y]), ...grown.map(o => [o.x, o.y])];
+        const text = grown.length && patches.length
+          ? `Old Growth matures ${patches.length} owned patch${patches.length === 1 ? "" : "es"} and ${grown.length} young mangrove${grown.length === 1 ? "" : "s"} for the rest of this battle.`
+          : grown.length
+            ? `Old Growth matures ${grown.length} young mangrove${grown.length === 1 ? "" : "s"} to stage 2.`
+            : `Old Growth matures ${patches.length} owned patch${patches.length === 1 ? "" : "es"} for the rest of this battle.`;
+        const why = grown.length
+          ? ["This ultimate matures existing patches to climax and brings owned young mangroves to stage 2; it does not create new ones."]
+          : ["This ultimate changes the state of existing patches; it does not create new ones."];
+        log(s, { kind: "succession", actor: a.id, tiles, text, why });
         return;
       }
       if (inst.effect === "damage") {

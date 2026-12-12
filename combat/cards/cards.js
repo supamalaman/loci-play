@@ -78,7 +78,11 @@
       const f = eff.find((e) => e.key === "familiar"), h = eff.find((e) => e.key === "heal"), each = f.count > 1 ? "each " : "";
       const twice = f.bodies > 1 ? " twice" : "";   // one familiar with two bodies acts once per body
       const act = f.mode === "strike" ? `${each}strikes for ${f.potency}${twice} on its turns` : `${each}wards an ally (or you, if alone) for ${f.potency}${twice} on its turns`;
+      const reach = rules.familiar.reach;
+      const scope = f.mode === "strike" ? `strikes within ${reach}` : `wards allies within ${reach}, or you at any range`;
+      const outpost = f.count > 1 ? `Stay where called on their turns (stationary outposts; ${scope}).` : `Stays where called on its turns (stationary outpost; ${scope}).`;   // R-20261211-01: card summons remain stationary outposts, distinct from palace summons
       let t = f.bodies > 1 ? `Call an echo with two bodies: ${f.lf} LF in all, ${f.turns} turns, ${act}.` : `Call ${f.count > 1 ? f.count + " echoes" : "an echo"}: ${f.lf} LF${f.count > 1 ? " each" : ""}, ${f.turns} turns, ${act}.`;
+      t += ` ${outpost}`;
       if (h) t += ` Heal ${h.lf} LF.`;
       t += ` A Warden or a full believer calls it +${rules.familiar.thematicLf} LF and +${rules.familiar.thematicTurns} turn${rules.familiar.thematicTurns === 1 ? "" : "s"}.`;   // C3 re-cut: the text names the thematic bonus the engine adds (triage 2026-11-04)
       return t + needsTail(card);

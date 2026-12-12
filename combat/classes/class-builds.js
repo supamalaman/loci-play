@@ -157,13 +157,13 @@
       card_battler: { trait: "cardBattler", trigger: "deck limits at battle start; an instant or set card resolves", effect: { capAdd: 4, countAdd: 2, efficacy: 0.2, efficacyMax: 3 }, bound: "30-point ceiling; one payload per card, at most +3; no card is created", counter: "Study his deck and outlast it." },
     }, "anime-duelist", "brief"),
     // The Snail Knight (muse-snail-knight-spec K1; R-20261201-43/-44/-45/-46): a Cartoon, the Formal Rabbit's first bodyguard. Four shared live techniques;
-    // The Arctic Guardian (AG1, claude-arctic-guardian-spec 2c): passives with trigger, effect, bound and counter. Sprite folder arctic-guardian lands with AG2
-    // (the cut lands with the slice that reads it); until then the build is brief and she is randomEventOnly in content.js (Dark), as FS1 did.
+    // The Arctic Guardian (AG1, claude-arctic-guardian-spec 2c): passives with trigger, effect, bound and counter. Sprite folder arctic-guardian
+    // and the live status came with AG2.
     arctic_guardian: B(["stepBetween", "holdTheLine", "tripThreshold", "tippingPoint", "winterWolf"], { primaryBasic: "stepBetween", primaryRefined: "holdTheLine", secondaryBasic: "tripThreshold", secondaryRefined: "tippingPoint" }, {
       wolf_shield: { trigger: "a ranged attack from 2 or more tiles (rules.reactiveDefense.minRange) targets an ally adjacent to her, not an area", effect: { guard: true, uses: 1, markShooter: "tripThreshold" }, bound: "her reaction, once a round", counter: "Shoot an ally who stands apart from her, or use an area." },
       rune_ready: { trigger: "her first Trip Threshold each of her turns", effect: { pfCost: 0 }, bound: "once a turn; AP still paid", counter: "Stay out of the mark's reach, or make her spend her turn guarding." },
       ag_inspiration: { trigger: "her intercept takes a hit that would have downed the ally (the ally's LF was at or below the hit)", effect: { inspiration: 1, spend: "1 Inspiration: the next Winter Wolf line has radius 3" }, bound: "once per ally per battle; Inspiration cap", counter: "Spread the damage so no single hit is a killing one." },
-    }, "arctic-guardian", "brief"),   // brief until AG2 lands her sprite folder: tests/class-build.test.mjs's roster gate (which checks the poses) then applies
+    }, "arctic-guardian"),
     // Heavy Armor, Animated Body, and Slime Body (K2) are his traits (insight-data.js snail_knight); his slowness is the one class passive. Merge, slime coating/cleanse (K3-K4) and the bodyguard slice come later.
     snail_knight: B(["anchor", "immovable", "stepBetween", "holdTheLine"], { primaryBasic: "anchor", primaryRefined: "immovable", secondaryBasic: "stepBetween", secondaryRefined: "holdTheLine" }, {
       plated: { trait: "heavyArmor", trigger: "each round", effect: { heavyArmor: true }, bound: "the shared Heavy Armor ward: 10 at the start, one less each round, never below 0", counter: "Outlast the plate; it thins every round." },

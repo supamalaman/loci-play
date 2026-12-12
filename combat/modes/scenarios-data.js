@@ -941,6 +941,20 @@
         mid: { when: { round: 3 }, text: "Its propagule ripens over two of its turns. Stand near the shallows so it drops into the water, where the young mangrove roots stronger and gives cover." },
         result: { player: "The canal bank holds, and the young mangroves stay rooted in the shallows.", enemy: "The far bank takes the canal, leaving the mangroves to the tide.",
           none: "The rounds run out along the canal." } } },
+    // Hold the Line (AG2, claude-arctic-guardian-spec section 3, titled "The Frost Line" there; R-20261202-21, R-20261212-15). Teaching the Arctic Guardian's two-tile guard: the player and the Tofu Archer, both on
+    // Sightline + Threshold, against her and one soldier who starts past her two-tile guard. Day and a clear sky: no night wildlife walks in, and heat (Cold-Born) is not part of the lesson.
+    // Appended last so the other records keep their index order; shard m holds it (termination-shards.mjs).
+    holdTheLineLesson: { id: "holdTheLineLesson", name: "Hold the Line", minTier: 2, weight: 1,
+      arenas: ["punchbowlRim"], phase: "day", weather: "sunny", quiet: true,
+      foes: { fixed: ["arctic_guardian", "soldier"], at: [[8, 3], [5, 1]], holdTurns: 1 },
+      companion: { character: "tofu_archer" },
+      lendPrimary: "sightline", lendConcept: "threshold",
+      objective: { kind: "classic" },
+      text: {
+        open: "The Arctic Guardian has sent a soldier out ahead of her. You and the Tofu Archer both shoot from a distance: Sightline and Threshold are lent to you for this battle. Her guard reaches two tiles, so shoot the soldier while they stand apart from her, and keep three tiles off yourself.",
+        mid: { when: { round: 3 }, text: "Anyone beside her is hard to hit: she can step in, take the shot, and mark whoever fired. If she calls Winter Wolf, the first of her foes each round to end a move inside her line is bitten. The line reaches two tiles, or three when she has Inspiration to spend." },
+        result: { player: "Both are down. A guard only covers what stands close to it.", enemy: "The Arctic Guardian holds the field. Next time shoot whoever stands apart from her, and keep out of her line.",
+          none: "The rounds run out with the field still contested." } } },
   };
 
   return { SCENARIOS, LAW };

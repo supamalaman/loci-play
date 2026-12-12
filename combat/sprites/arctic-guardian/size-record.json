@@ -1,0 +1,294 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "Arctic Guardian Pixel Sprite Sheet.png (source/arctic-guardian-sheet.png)",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    251,
+    219
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    247,
+    215
+   ],
+   "foot_point_px": [
+    125.5,
+    215
+   ],
+   "sha256": "838e83fd4bf3018e1fecd83a62c0f193380f7e16ba804c7940cd178f40454a8d"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    204,
+    274
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    200,
+    270
+   ],
+   "foot_point_px": [
+    102.0,
+    270
+   ],
+   "sha256": "83993309d1f98a2789c0c05b71ddc66571b4574d7dd1caff54d4c6fb3be0e9f5"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    267,
+    238
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    263,
+    234
+   ],
+   "foot_point_px": [
+    133.5,
+    234
+   ],
+   "sha256": "c5105348250d408737610e59338aa881f33970e666252a4b6ffa9e0190fe678b"
+  },
+  "cast.png": {
+   "pixel_size": [
+    267,
+    238
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    263,
+    234
+   ],
+   "foot_point_px": [
+    133.5,
+    234
+   ],
+   "sha256": "c5105348250d408737610e59338aa881f33970e666252a4b6ffa9e0190fe678b"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    254,
+    265
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    250,
+    261
+   ],
+   "foot_point_px": [
+    127.0,
+    261
+   ],
+   "sha256": "be26b27deb918e03de5b7c4b4dd5c91d7e7f2d6212ab0dba07ccf1fbe10d8dc4"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    300,
+    286
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    296,
+    282
+   ],
+   "foot_point_px": [
+    150.0,
+    282
+   ],
+   "sha256": "53097e7095638a9782a4c37fd58473eb91c82ec268e81f075293f0dedfe98cf6"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    296,
+    292
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    292,
+    288
+   ],
+   "foot_point_px": [
+    148.0,
+    288
+   ],
+   "sha256": "e74882b1197edcd1a7615f8439e87603be5c53c938d04cd3797259dbd7bd4492"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    296,
+    296
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    292,
+    292
+   ],
+   "foot_point_px": [
+    148.0,
+    292
+   ],
+   "sha256": "92d95faa8013edf1c09d11793faca4df9b22415062ccb54ec5ddd6a2570dc2ed"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    297,
+    286
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    293,
+    282
+   ],
+   "foot_point_px": [
+    148.5,
+    282
+   ],
+   "sha256": "c53a493a71d978cf6c953c6575f54d8886cd15cc7818d749f2132e938fa638c0"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    300,
+    295
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    296,
+    291
+   ],
+   "foot_point_px": [
+    150.0,
+    291
+   ],
+   "sha256": "d96acd1932e56642e3d4a3ef9f67d78b3d69e714f179cb283b3ccec2a2590ec1"
+  },
+  "idle.png": {
+   "pixel_size": [
+    209,
+    272
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    205,
+    268
+   ],
+   "foot_point_px": [
+    104.5,
+    268
+   ],
+   "sha256": "1d29540d95207965e3051391128de8cb1b6c0d905776eae6fd1552717405d7e5"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    197,
+    210
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    193,
+    206
+   ],
+   "foot_point_px": [
+    98.5,
+    206
+   ],
+   "sha256": "8d16d0f66c5c72bdd2e3ff2934a8dbbcb26b4cae4268f296d2433c8e4e240b03"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    280,
+    144
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    276,
+    140
+   ],
+   "foot_point_px": [
+    140.0,
+    140
+   ],
+   "sha256": "dd8a4ad81915941bb8fcffa08a20e30fb2e856c7416cf04fa3a20410e29c99aa"
+  },
+  "punch.png": {
+   "pixel_size": [
+    290,
+    221
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    286,
+    217
+   ],
+   "foot_point_px": [
+    145.0,
+    217
+   ],
+   "sha256": "5c977299fa52cbbe6b8fc0b2b346cfbf03097514ede7b151bfc4a831fab33d59"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    277,
+    276
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    273,
+    272
+   ],
+   "foot_point_px": [
+    138.5,
+    272
+   ],
+   "sha256": "8412b952ede03f7b2d1363e1251a85f63d1dab7d8338ac2f8b79633b5666ba44"
+  },
+  "walk.png": {
+   "pixel_size": [
+    187,
+    258
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    183,
+    254
+   ],
+   "foot_point_px": [
+    93.5,
+    254
+   ],
+   "sha256": "8e8e689fb3302f84e6be4c8203fa7fba751d7da4658e71d76e2be48c5c5f62bd"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  201,
+  264
+ ],
+ "foot_point": [
+  104,
+  268
+ ],
+ "note": "The Arctic Guardian, a human warrior with spear and shield (person class); world_height 1.0 is the person class value: no spec names her height yet. Portraits are head-and-shoulders crops, size class portrait."
+}

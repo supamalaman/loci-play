@@ -188,6 +188,7 @@
       H.friendRound?.(s);
       H.fishRound?.(s);   // dream fish restock the water (engine/conditions.js)   // a remembered Sasquatch may come to help (engine/tamer.js)
       advanceSuccessionRound(s);
+      Propagule()?.growRound?.(s, H);   // Vivipary (VV2): young mangroves on shallow water grow to stage 2 after 3 rounds
       checkOutcome(s);
       if (!s.outcome) updateWildTelegraphs(s);
       if (!s.outcome) Spirit()?.roundHook(s, H);   // group spirit: per-side assessment, cached for the round
