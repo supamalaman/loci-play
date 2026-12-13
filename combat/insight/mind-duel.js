@@ -29,10 +29,35 @@
   const matrixTraits = (u) => [...new Set(traitsOf(u).filter((t) => MX().MATCHUPS[t]))].sort();
   const foeOf = (du, id) => (du.a === id ? du.b : du.a);
 
+  // Heirlooms II HW2: what a side learned outside a duel (the veena), for the rest of the battle. s.mindLessons[side][subject] =
+  // { traits: [], spent }; spent is set when a lesson found nothing left. Plain JSON, absent until the first lesson.
+  const lessonOf = (s, side, subjectId) => (side && s.mindLessons?.[side]?.[subjectId]) || null;
+  // Reveal up to n unknown mind-traits of subject to the caster's whole side. The player's side learns as the player does
+  // (the revealed trait card), so an ally's lesson is hers too. Returns the traits revealed.
+  function teachSide(s, casterId, subjectId, n, H) {
+    const caster = s.actors[casterId], sub = s.actors[subjectId];
+    if (!caster || !sub || sub.defeated || !(n > 0)) return [];
+    const mine = s.actors.player && s.actors.player.side === caster.side, knower = mine ? "player" : casterId;
+    const row = (((s.mindLessons ||= {})[caster.side] ||= {})[subjectId] ||= { traits: [], spent: false }), got = [];
+    // The player's notes on this foe start here if nothing opened them yet (the pattern of every effect that turns a card), before
+    // the trait is picked: a lesson is never spent on an open trait she would notice at once.
+    const deck = mine ? s.insight?.decks?.[subjectId] : null, notes = deck ? ((s.insight.knowledge ||= {}).player ||= {}) : null;
+    const know = notes && (notes[subjectId] ||= H.insightRules?.spawnKnowledge(deck));
+    while (got.length < n) {
+      const next = matrixTraits(sub).find((t) => !knownTo(s, knower, subjectId).includes(t));
+      if (!next) { row.spent = true; break; }
+      row.traits.push(next); got.push(next);
+      const card = deck?.cards.find((c) => c.kind === "trait" && c.trait === next);
+      if (card && know && !know.revealed.includes(card.id)) know.revealed.push(card.id);
+      H.log(s, { kind: "parley", actor: casterId, target: subjectId, text: `${name(caster)} learns that ${name(sub)} is ${next}.`, why: [MX().MATCHUPS[next].why] });
+    }
+    if (!got.length) H.log(s, { kind: "parley", actor: casterId, target: subjectId, text: `${name(sub)} has nothing more to teach.`, why: [`${name(caster)}'s side already knows every mind-trait ${name(sub)} has, or there are none to find.`] });
+    return got;
+  }
   // What knower knows about subject's mind-traits: apparent ones (visible), observed ones (the
   // player's revealed trait cards), and whatever this duel's concedes taught. Sorted, stable.
   function knownTo(s, knowerId, subjectId) {
-    const du = s.mindDuel, sub = s.actors[subjectId], out = new Set(du?.learned?.[knowerId] || []);
+    const du = s.mindDuel, sub = s.actors[subjectId], out = new Set([...(du?.learned?.[knowerId] || []), ...(lessonOf(s, s.actors[knowerId]?.side, subjectId)?.traits || [])]);
     for (const t of matrixTraits(sub)) if (roll(s.seed, `apparent:${t}`) < APPARENT_SHARE) out.add(t);
     if (knowerId === "player") {
       const know = s.insight?.knowledge?.player?.[subjectId], deck = s.insight?.decks?.[subjectId];
@@ -325,5 +350,5 @@
       vowOffer: inDuel && du.round === 1 && !du.picks[viewerId] && !viewer?.status?.mindVow,
       concede: du.concede?.by === viewerId ? concedeOptions(s) : null };
   }
-  return { openDuel, recordPick, swearVow, aiPick, pickConcede, concedeOptions, applyConcede, intel, knownTo, matrixTraits, attack, resolveRound };
+  return { openDuel, recordPick, swearVow, aiPick, pickConcede, concedeOptions, applyConcede, intel, knownTo, teachSide, matrixTraits, attack, resolveRound };
 });

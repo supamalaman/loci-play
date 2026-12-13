@@ -158,8 +158,8 @@
         if (a.soulless) return "The body lies soulless while its soul is out.";
         if (grappled(s, a)) return `${a.name} is held and cannot move.`;
         if (Vows) { const no = Vows.gate(s, a, "move", null, act, { log }); if (no) return no; }   // Vows: Rooted; breakVow elects the breach
-        const spendError = a.tempo < jumpCost(s, a) ? `Jump needs ${jumpCost(s, a)} action points (have ${a.tempo}).` : null;
-        if (spendError) return spendError;
+        const ap = Math.round(jumpCost(s, a) * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+        if (a.tempo < ap) return `Jump needs ${ap} action points (have ${a.tempo}).`;
         const [tx, ty] = act.to || [];
         if (isKraken(a) && tx != null && !waterAt(s, tx, ty) && H.astralRegionOf?.(s, tx, ty) !== "deep") return "The kraken cannot leave the water.";
         if (!inside(s, tx, ty) || dist(s, a.x, a.y, tx, ty) !== 1) return "Jump to an adjacent tile.";
@@ -167,7 +167,8 @@
         if (drop < 2) return "Jump is only needed for a drop of 2 or more levels.";
         if (tileAt(s, tx, ty).blocksMove || (barrierAt(s, tx, ty) && !barrierAt(s, tx, ty).passable) || unitAt(s, tx, ty)) return "The landing tile is blocked.";
         if (sized(a) && !footOpen(s, a, tx, ty, "move")) return "The landing has no room for the whole body.";   // TS-01: a big body must fit its footprint where it lands
-        const from = [a.x, a.y], fromHeight = heightAt(s, a.x, a.y); spendTempo(s, a, jumpCost(s, a), "Jump"); a.x = tx; a.y = ty; a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
+        const from = [a.x, a.y], fromHeight = heightAt(s, a.x, a.y), spend = spendTempo(s, a, jumpCost(s, a), "Jump"); if (spend) return spend;
+        a.x = tx; a.y = ty; a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
         applyFall(s, a, a, fromHeight, heightAt(s, tx, ty), true, "jumping"); applyEntryEffects(s, a, a, tx, ty);
         if (!a.defeated) provokeOpportunity(s, a, from, [tx, ty]);
         if (!a.defeated && ClassRuntime?.arctic) ClassRuntime.arctic.lineEnd(s, a, classH());   // AG1 (T3b): a jump that lands inside the frost line is bitten too

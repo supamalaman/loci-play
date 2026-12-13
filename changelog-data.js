@@ -3,6 +3,43 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.596",
+      "date": "2026-12-13",
+      "items": [
+        {
+          "kind": "new",
+          "text": "Beating the Oil Billionaire or the Tech Billionaire pays a bounty of 30 Seeds each, and the result screen names it.",
+          "shelf": "claude-billionaire-bounty-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Swap, Recover, lens changes, jumps, fishing and Insight actions are no longer free when you are slimed or held and short of AP.",
+          "shelf": "claude-free-actions-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Scholar's Veena, a rare instrument whose arts teach your side what a foe is like.",
+          "shelf": "claude-heirlooms-hw2-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Shadow Shackles and Chain Ambush now really hold a foe 2 or 3 tiles away. Hitting the holder with Resonance frees everyone they hold.",
+          "shelf": "claude-hold-reach-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Nursery Hand's extra LF now stays on a young mangrove after it grows.",
+          "shelf": "claude-nursery-growth-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Dark Elf Warrior joins the roster, and a new scenario, Out of the Shadow, shows how to fight her smoke and chains.",
+          "shelf": "codex-dark-elf-de2-build"
+        }
+      ],
+      "behindTheScenes": 3
+    },
+    {
       "version": "1.3.595",
       "date": "2026-12-12",
       "items": [
@@ -62,23 +99,6 @@
           "kind": "new",
           "text": "Crews gain standing through actions in battle.",
           "shelf": "gemini-crew-standing-cs2-build"
-        }
-      ],
-      "behindTheScenes": 0
-    },
-    {
-      "version": "1.3.593",
-      "date": "2026-12-10",
-      "items": [
-        {
-          "kind": "new",
-          "text": "See what changed from the new card on the home screen.",
-          "shelf": "cursor-loci-changelog-cl1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Gun users can reload and choose perks for faster reloads and larger magazines.",
-          "shelf": "cursor-gun-gu2p-build"
         }
       ],
       "behindTheScenes": 0

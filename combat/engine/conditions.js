@@ -1175,6 +1175,11 @@
       }
     }
     function settleHolds(s, exemptId = null, record = false) {
+      if (!record && H.ClassRuntime) for (const v of Object.values(s.actors)) {   // a Clinch or a chain ends as soon as the pair is past its reach, whoever moved (R-20261212-20); gaze holds end at turn start, with their sight line
+        const h = v.status?.held; if (!h || h.gaze || v.defeated || H.ClassRuntime.holdReaches(s, v, H)) continue;
+        v.status.held = null; const by = s.actors[h.by];
+        if (by && !by.defeated) log(s, { kind: "effect", actor: v.id, text: `${v.name} is out of ${by.name}'s reach: the hold ends.` });
+      }
       for (const v of Object.values(s.actors)) {
         const g = v.status?.grappled; if (!g || g.untilRound < s.round) continue;
         const h = s.actors[g.owner], at = g.at, hat = h ? [h.x, h.y] : null;

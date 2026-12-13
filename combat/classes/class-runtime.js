@@ -1584,13 +1584,18 @@
     if (m.tier === "ultimate" || m.timing === "delayed" || m.announce) S(s).committed[a.id] = s.round;
     return null;
   }
-  function beforeMove(s, a) {
+  // A hold by contact or shadow lasts while the pair is within the reach it was taken at (R-20261212-20): Clinch and Submission Hold 1,
+  // Shadow Shackles 2, Chain Ambush 3, measured by the same range rule that caught them. A hold with no reach (an old save) reads 1.
+  // Gaze holds follow their sight line instead. settleHolds (engine/conditions.js) ends an outreached hold at the end of any action.
+  const holdReaches = (s, v, H) => { const h = v.status?.held, by = h && s.actors[h.by];
+    return !!by && !by.defeated && (h.gaze ? gazeHolds(s, by, v, H) : H.dist(s, by.x, by.y, v.x, v.y) <= (h.reach ?? 1)); };
+  function beforeMove(s, a, H) {
     { const x = Clown.beforeMove(s, a); if (x) return x; }   // Clown SA4a: Prone and Folded Away skip move
     { const x = Law.beforeMove(s, a); if (x) return x; }   // Exile's Gate
     if (active(st(a).petrified, a)) return "Petrified: stone cannot move.";   // stone subsumes any hold underneath it
     const h = st(a).held, holder = h && s.actors[h.by];
-    if (active(h, a) && h.freedoms.includes("move") && holder && !holder.defeated && (h.gaze || Math.abs(holder.x - a.x) + Math.abs(holder.y - a.y) <= 1))
-      return h.gaze ? `${holder.name}'s gaze holds you in place (break the sight line: berm, wall, smoke, or a reflection).` : `${holder.name}'s hold keeps you from moving (break contact: resonance, a shove on them, or wait it out).`;
+    if (active(h, a) && h.freedoms.includes("move") && holder && !holder.defeated && (h.gaze || holdReaches(s, a, H)))
+      return h.gaze ? `${holder.name}'s gaze holds you in place (break the sight line: berm, wall, smoke, or a reflection).` : `${holder.name}'s hold keeps you from moving (hit them with Resonance, shove them out of its reach of ${h.reach ?? 1}, or wait it out).`;
     if (active(st(a).detained, a)) return "Detained: no moving until the hold ends.";
     if (active(st(a).cuffed, a)) return "Cuffed: no moving until the cuffs come off.";
     if (active(st(a).halted, a)) return "Halted: hold still until the order lapses.";
@@ -3043,7 +3048,7 @@
       case "hold": if (tgt) {
           if (w.markedFirst && (!active(st(tgt).marked, tgt) || st(tgt).marked.by !== a.id)) { say(`${tgt.name} isn't marked by ${a.name}'s gaze: mark them first.`); break; }
           if (w.gaze && gazeReflected(s, a, tgt, H)) { say(`${a.name}'s gaze comes back off the water: no hold on ${tgt.name}.`, ["A reflected gaze can't hold."]); break; }
-          st(tgt).held = { by: a.id, freedoms: w.freedoms.slice(), until: tgt.ownerTurns + w.turns, heldSince: tgt.ownerTurns, ...(w.gaze ? { gaze: true } : {}) };
+          st(tgt).held = { by: a.id, freedoms: w.freedoms.slice(), until: tgt.ownerTurns + w.turns, heldSince: tgt.ownerTurns, ...(w.gaze ? { gaze: true } : { reach: w.range || 1 }) };
           if (w.freedoms.includes("recoil")) st(tgt).parry = null; if (w.stun) H.addStun(s, a, tgt, w.stun);
           if ((inst.ability === "clinch" || inst.id === "clinch") && a.character === "dark_elf_warrior" && a.clinchFreeTurn !== s.round) {   // Quick Chains: her first Clinch each turn costs 0 ΦF (AP still paid)
             a.clinchFreeTurn = s.round;
@@ -3065,7 +3070,7 @@
         st(a).concealed = { until: a.ownerTurns + 1 };
         const caught = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 2));
         const turns = caught.length && H.spendInspiration?.(s, a, 1, "perform") ? 2 : 1;   // Inspiration: spent only when someone is caught; that Shackles holds for 2 turns
-        for (const u of caught) st(u).held = { by: a.id, freedoms: ["move"], until: u.ownerTurns + turns, heldSince: u.ownerTurns };
+        for (const u of caught) st(u).held = { by: a.id, freedoms: ["move"], until: u.ownerTurns + turns, heldSince: u.ownerTurns, reach: w.radius || 2 };
         say(caught.length ? `${a.name} vanishes: the shadow holds everyone near her.` : `${a.name} vanishes.`);
         if (caught.length) say(`${a.name}'s Shadow Shackles hold ${caught.map((u) => u.name).join(", ")}: no movement for ${turns === 2 ? "two turns" : "one turn"}.`, ["A held foe is replaced, never stacked. Break holds with Resonance."]);
         else say(`${a.name}'s Shadow Shackles close on nothing in reach.`); break; }
@@ -3073,7 +3078,7 @@
         st(a).concealed = { until: a.ownerTurns + 1 };
         say(`${a.name} vanishes: one chain, one quarry.`);
         const foe = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 3)).sort((p, q) => H.dist(s, a.x, a.y, p.x, p.y) - H.dist(s, a.x, a.y, q.x, q.y))[0];
-        if (foe) { st(foe).held = { by: a.id, freedoms: ["move"], until: foe.ownerTurns + 1, heldSince: foe.ownerTurns }; say(`${a.name}'s Chain Ambush catches ${foe.name}: no movement for one turn.`, ["One chain at reach 3; Shadow Shackles is the ring at 2. Break holds with Resonance."]); }
+        if (foe) { st(foe).held = { by: a.id, freedoms: ["move"], until: foe.ownerTurns + 1, heldSince: foe.ownerTurns, reach: w.radius || 3 }; say(`${a.name}'s Chain Ambush catches ${foe.name}: no movement for one turn.`, ["One chain at reach 3; Shadow Shackles is the ring at 2. Break holds with Resonance."]); }
         else say(`${a.name}'s Chain Ambush finds no foe within 3.`); break; }
       case "compare": case "check": case "facts": if (tgt) inferenceAct(s, a, tgt, w.kind, H, say); break;
       case "authenticate": if (tgt) { const fakes = ["mimic", "illusion", "disguise", "decoy", "departure"].filter((k) => st(tgt)[k]); for (const k of fakes) st(tgt)[k] = null;
@@ -3831,6 +3836,10 @@
     if (inst.ability === "glare" && tgt && !tgt.defeated) { st(tgt).marked = { by: src.id, until: tgt.ownerTurns + 2 };   // INVENTION-M3: the brief gives the mark no duration; 2 target turns matches the hold it arms
       H.log(s, { kind: "effect", actor: src.id, target: tgt.id, text: `${tgt.name} is marked by ${src.name}'s gaze (Fix in Place is armed).` }); }
     if (inst.concept === "resonance" && tgt?.status?.held) { tgt.status.held = null; H.log(s, { kind: "effect", target: tgt.id, text: `The vibration shakes ${tgt.name} loose from the hold.` }); }
+    if (inst.concept === "resonance" && tgt) {   // and a Resonance hit on the holder frees everyone it holds by contact or shadow (R-20261212-20); a gaze keeps its own rule
+      const freed = live(s).filter((u) => u.status?.held?.by === tgt.id && !u.status.held.gaze);
+      for (const u of freed) u.status.held = null;
+      if (freed.length) H.log(s, { kind: "effect", actor: tgt.id, text: `The vibration shakes ${tgt.name}'s hold loose: ${freed.map((u) => u.name).join(", ")} can move.` }); }
     if (inst.ability === "typedChannel" && tgt && active(src.status?.inputFilter, src) && tgt.lastDamageType === src.status.inputFilter.channel) { st(tgt).silenced = { channel: src.status.inputFilter.channel, until: tgt.ownerTurns + 1 }; H.log(s, { kind: "effect", target: tgt.id, text: `${tgt.name} is silenced in ${src.status.inputFilter.channel} for a turn.` }); }
     if (inst.ability === "chokePoint" && tgt?.status) for (const k of ["guard", "ward", "anchor", "membrane"]) if (tgt.status[k]) { tgt.status[k] = null; H.log(s, { kind: "effect", target: tgt.id, text: `Choke Point cuts ${tgt.name}'s ${k}.` }); break; }
   }
@@ -4023,7 +4032,7 @@
       if (o.shore && o.shore.by === a.id && a.ownerTurns >= o.shore.until) delete o.shore;
     }
     const h = a.status?.held, holder = h && s.actors[h.by];
-    if (h && (!holder || holder.defeated || (h.gaze ? !gazeHolds(s, holder, a, H) : Math.abs(holder.x - a.x) + Math.abs(holder.y - a.y) > 1))) {   // a gaze hold breaks with its sight line, not with distance
+    if (h && !holdReaches(s, a, H)) {   // a gaze hold breaks with its sight line, not with distance
       a.status.held = null; if (h.gaze && holder && !holder.defeated) H.log(s, { kind: "effect", actor: a.id, text: `${a.name} is freed: the gaze line broke.` }); }
     // stone_gaze + no_reflection: at her turn start, every unit in her sight slows (−1 move) while its line
     // holds; a line that crosses water reflects and slows her instead. INVENTION-M4: "units" is read literally,
@@ -4704,5 +4713,5 @@
     },
   };
   function seesThrough(o, b) { return Stealth.seesThroughBarrier(null, o, b); }   // Night-Sighted (DE1): engine.js hasSight asks here
-  return { seesThrough, holyOf, austerity: Austerity, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
+  return { holdReaches, seesThrough, holyOf, austerity: Austerity, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
 });

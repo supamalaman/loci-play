@@ -473,11 +473,11 @@
       tide_reader: { trigger: "placing a swale effect", effect: { rangeAdd: 1 }, bound: "placed swale effects only", counter: "None: she reads far water." },
       the_deep: { trigger: "Drown resolves", effect: { refundPhiPerBasin: 2 }, bound: "2 per other basin, no more than ΦF paid", counter: "Break basins before the bar fills." },
     }, "pearl_diver"),
-    // Dark Elf Warrior DE1 (Stealth + Constraint, claude-dark-elf-warrior-spec, 2026-12-04): a shadow duelist; art lands with DE2 (status prototype until then).
+    // Dark Elf Warrior DE1 (Stealth + Constraint, claude-dark-elf-warrior-spec, 2026-12-04): a shadow duelist. Her sprite folder and the live status came with DE2.
     dark_elf_warrior: B(["vanish", "smokeVeil", "clinch", "jointControl", "shadowShackles"], { primaryBasic: "vanish", primaryRefined: "smokeVeil", secondaryBasic: "clinch", secondaryRefined: "jointControl" }, {
       shadow_step: { trigger: "a ranged hit from 2 or more tiles targets her", effect: { rushed: 0.5, conceal: 1 }, bound: "once a round, spends her reaction; not while held or Blood-Trailed", counter: "Strike her in contact, or hold or Blood-Trail her before the shot." },
       quick_chains: { trigger: "her first Clinch each turn lands its hold", effect: { refundPhi: true }, bound: "first Clinch each turn; she needs the 3 ΦF to start it; AP still paid", counter: "The price returns on every later Clinch." },
-    }, "dark-elf-warrior", "prototype"),
+    }, "dark-elf-warrior"),
     // Posterity suit warriors (Mala, 2026-11-04: Manavu cuts; magic woven into the suit as technology).
     orgonite_trooper: B(["stealPresent", "investFuture", "deployWorkstation", "calibrateTool", "orgoniteLance"], { primaryBasic: "stealPresent", primaryRefined: "investFuture", secondaryBasic: "deployWorkstation", secondaryRefined: "calibrateTool" }, {
       woven_suit: { trigger: "turn start while Hardware is equipped", effect: { workstation: true, hp: 18, follows: true }, bound: "one 18 HP site; Deploy Workstation replaces it with a 3-turn tool", counter: "Destroy the woven site, then stay off adjacent tiles." },

@@ -1,0 +1,294 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "Dark Elf Warrior Pixel Sprite Sheet.png (source/dark-elf-warrior-sheet.png)",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    182,
+    263
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    178,
+    259
+   ],
+   "foot_point_px": [
+    91.0,
+    259
+   ],
+   "sha256": "98e2489f4bf37c87305be4b69cabcf4c43ea4fc8aeed674c8b57ce883054bb0a"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    246,
+    299
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    242,
+    295
+   ],
+   "foot_point_px": [
+    123.0,
+    295
+   ],
+   "sha256": "b2e948c3179ee7d547f574027f517437c593f07115f5e20f93971fddf3e4a53e"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    290,
+    285
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    286,
+    281
+   ],
+   "foot_point_px": [
+    145.0,
+    281
+   ],
+   "sha256": "8af67195f6630073ae6daf8da2b954ae6ea103412a3247c362a4637f014be5d6"
+  },
+  "cast.png": {
+   "pixel_size": [
+    290,
+    285
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    286,
+    281
+   ],
+   "foot_point_px": [
+    145.0,
+    281
+   ],
+   "sha256": "8af67195f6630073ae6daf8da2b954ae6ea103412a3247c362a4637f014be5d6"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    266,
+    248
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    262,
+    244
+   ],
+   "foot_point_px": [
+    133.0,
+    244
+   ],
+   "sha256": "bb028a8e6da57144c641d6b4c6b929e2416d8e205d170ac9078d172f9e4d0471"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    268,
+    287
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    264,
+    283
+   ],
+   "foot_point_px": [
+    134.0,
+    283
+   ],
+   "sha256": "f5d74f45aaff7e799e3365fe274a615e1ae8ceadfdcc1331d88a28071bdb01b2"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    261,
+    288
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    257,
+    284
+   ],
+   "foot_point_px": [
+    130.5,
+    284
+   ],
+   "sha256": "2bc80863d05d837df7a7ba39ab1148b7c824dfdac975d58f6b5a2485ee808dde"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    270,
+    288
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    266,
+    284
+   ],
+   "foot_point_px": [
+    135.0,
+    284
+   ],
+   "sha256": "2caea90e2f5880d86a36423f42817ae410c9ea7c2bb3770ef42a1ff1ed74c0f7"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    257,
+    286
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    253,
+    282
+   ],
+   "foot_point_px": [
+    128.5,
+    282
+   ],
+   "sha256": "d7cb39965e9a95a5742bc719a193ffe7aecde88dfb9aff8856cb61ae86ffb53d"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    262,
+    287
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    258,
+    283
+   ],
+   "foot_point_px": [
+    131.0,
+    283
+   ],
+   "sha256": "ed947fd89783cfb9b159402e89059f441021e60d8c57a4b5a07073fbfebdca69"
+  },
+  "idle.png": {
+   "pixel_size": [
+    201,
+    278
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    197,
+    274
+   ],
+   "foot_point_px": [
+    100.5,
+    274
+   ],
+   "sha256": "4e1a4cfd3abe2d5356b5d6849cea959dfd885945c4c5169fbc5a80069659d4ae"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    187,
+    228
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    183,
+    224
+   ],
+   "foot_point_px": [
+    93.5,
+    224
+   ],
+   "sha256": "f80e63bdf67b3b6fe65d01c4c188cf144ff981d22930b8b76b9a1dff519e507e"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    272,
+    156
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    268,
+    152
+   ],
+   "foot_point_px": [
+    136.0,
+    152
+   ],
+   "sha256": "5bfbdeb1cfcbadc6250dafaf17fd0593e283f8dc4faf8b6185ddc9526884c2f6"
+  },
+  "punch.png": {
+   "pixel_size": [
+    263,
+    239
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    259,
+    235
+   ],
+   "foot_point_px": [
+    131.5,
+    235
+   ],
+   "sha256": "7eb72fb281a412f768e6d735493bd441a502d1fb9c6c120773cc5684445e7458"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    299,
+    304
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    295,
+    300
+   ],
+   "foot_point_px": [
+    149.5,
+    300
+   ],
+   "sha256": "783f1ebb063696563ace714de4987c38a37de21bb7c42a75ddfadf3410d33be2"
+  },
+  "walk.png": {
+   "pixel_size": [
+    185,
+    267
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    181,
+    263
+   ],
+   "foot_point_px": [
+    92.5,
+    263
+   ],
+   "sha256": "9d83bdb4b2eda18961b139995fd241240b1f13791f46f8357e4cfce008d6f6ab"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  193,
+  270
+ ],
+ "foot_point": [
+  100,
+  274
+ ],
+ "note": "The Dark Elf Warrior, a twin-sabre elf (person class); world_height 1.0 is the person class value: no spec names her height yet. Portraits are head-and-shoulders crops, size class portrait."
+}

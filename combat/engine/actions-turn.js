@@ -111,7 +111,8 @@
       },
       recover(s, a) {
         const no = H.canRecover(s, a); if (no) return no;   // Animated Body AB1a: one predicate for the handler and the AI (Snap Back may Recover at full ΦF)
-        spendTempo(s, a, s.rules.actionCosts.utility, "Recover"); a.lastRecoverTurn = a.ownerTurns;
+        const spend = spendTempo(s, a, s.rules.actionCosts.utility, "Recover"); if (spend) return spend;
+        a.lastRecoverTurn = a.ownerTurns;
         const before = a.pf; a.pf = Math.min(a.maxPF, a.pf + s.rules.recover.amount);
         log(s, { kind: "act", actor: a.id, text: `${a.name} recovers ${a.pf - before} ΦF (${a.pf}/${a.maxPF}). Not again next turn.` });
         const snap = H.snapBack(s, a); if (snap) log(s, { kind: "heal", actor: a.id, target: a.id, text: snap.text, why: ["Animated Body: once a battle, a Recover straightens one injury grade (worst first, then legs, arms, head)."] });

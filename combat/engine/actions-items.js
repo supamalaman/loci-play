@@ -137,8 +137,10 @@
       catchFish(s, a, act) {   // dream fish (engine/conditions.js fishRound): from beside the water, or standing in it
         const R = s.rules.fish; if (!R) return "There are no fish in this battle.";
         const f = H.fishNear(s, a).find((x) => !act.at || (x.x === act.at[0] && x.y === act.at[1])); if (!f) return "Stand beside a fish in the water.";
-        if (a.tempo < R.catchAp) return `Catching a fish takes ${R.catchAp} action points.`;
-        spendTempo(s, a, R.catchAp, "Catch a fish"); s.fish = s.fish.filter((x) => x.id !== f.id);
+        const ap = Math.round(R.catchAp * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+        if (a.tempo < ap) return `Catching a fish takes ${ap} action points.`;
+        const spend = spendTempo(s, a, R.catchAp, "Catch a fish"); if (spend) return spend;
+        s.fish = s.fish.filter((x) => x.id !== f.id);
         const room = (a.inventory || []).length < (a.inventoryCapacity ?? 2);
         if (room && !act.eat) { (a.inventory ||= []).push("dreamFish"); log(s, { kind: "item", actor: a.id, tiles: [[f.x, f.y]], text: `${a.name} catches a dream fish (in the pack: eat it for +${R.ultCharge} ultimate charge).` }); }
         else { const before = a.ultimateCharge || 0; a.ultimateCharge = Math.min(s.rules.ultimateChargeMax, before + R.ultCharge);

@@ -11,13 +11,13 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatWorkshopInstruments = factory();   // its own global, like every workshop/ module: legacy/workshop.js assigns ConceptCombatWorkshop outright, later in the page
 })(typeof self !== "undefined" ? self : this, function () {
-  const INSTRUMENTS = ["erhu", "guzheng", "guqin", "pipa", "ruan"];
-  const BASIC_ART = { erhu: "erhuWanderingNote", guzheng: "guzhengCrossingStrings", guqin: "guqinQuietLine", pipa: "pipaNeedlePluck", ruan: "ruanSteadyMeasure" };
-  const REFINED_ART = { erhu: "erhuAnswerAche", guzheng: "guzhengThousandBridges", guqin: "guqinUnbrokenListening", pipa: "pipaThreeNotesOneCut", ruan: "ruanStayTogether" };   // JI1 built Guqin's; JI1c the other four (R-20261123-40)
+  const INSTRUMENTS = ["erhu", "guzheng", "guqin", "pipa", "ruan", "veena"];   // the veena: Heirlooms II HW2
+  const BASIC_ART = { erhu: "erhuWanderingNote", guzheng: "guzhengCrossingStrings", guqin: "guqinQuietLine", pipa: "pipaNeedlePluck", ruan: "ruanSteadyMeasure", veena: "veenaTeachingNote" };
+  const REFINED_ART = { erhu: "erhuAnswerAche", guzheng: "guzhengThousandBridges", guqin: "guqinUnbrokenListening", pipa: "pipaThreeNotesOneCut", ruan: "ruanStayTogether", veena: "veenaSharedLesson" };   // JI1 built Guqin's; JI1c the other four (R-20261123-40)
   const ART_INSTRUMENT = {};
   for (const [id, art] of Object.entries(BASIC_ART)) ART_INSTRUMENT[art] = { id, tier: "basic" };
   for (const [id, art] of Object.entries(REFINED_ART)) ART_INSTRUMENT[art] = { id, tier: "refined" };
-  ART_INSTRUMENT.tuneStrings = { id: null, tier: "basic" };   // Tune rides the wearer's own focus, any of the five
+  ART_INSTRUMENT.tuneStrings = { id: null, tier: "basic" };   // Tune rides the wearer's own focus, any string
   const isInstrument = (id) => INSTRUMENTS.includes(id);
   // focusFor(account, heldIds, J): the performing foci. Absent at 0-9 care (no performance);
   // basic at 10+ (basic performance + Tune the Strings); refined at 20+ (refined performance).

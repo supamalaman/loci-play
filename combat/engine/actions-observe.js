@@ -480,9 +480,10 @@
         const def = available.find((x) => x.id === act.action);
         if (!def) return "That Insight action is not unlocked for this target.";
         const price = talkCost(a, act.action, def.cost);
-        if (a.tempo < price) return `${def.name} needs ${price} action points.`;
+        const charged = Math.round(price * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+        if (a.tempo < charged) return `${def.name} needs ${charged} action points.`;
         if (act.action === "bribe" && (s.seeds || 0) < 25) return "Bribing needs 25 Seeds.";
-        if (price) spendTempo(s, a, price, def.name);
+        if (price) { const spend = spendTempo(s, a, price, def.name); if (spend) return spend; }
         if (talkedTooFast(s, a, t, act.action)) { log(s, { kind: "insight", actor: a.id, target: t.id, action: act.action, fizzled: true, text: `${def.name}: ${a.name} talks too fast and it goes past ${t.name}.`, why: ["Speed-Talker: half the action points, and it lands 85% as often."] }); return; }
         const resisted = isMonster(t) && ({ frighten: "fear", taunt: "taunt", talk: "talk", befriend: "standDown" })[act.action];
         if (resisted && EM.resists(t, resisted)) { log(s, { kind: "resist", actor: a.id, target: t.id, text: `${def.name} does nothing to ${t.name}.`, why: [`${EM.data.monsters[t.monster].passive.name}: ${EM.data.monsters[t.monster].passive.text}`] }); return; }
@@ -542,14 +543,16 @@
         return;
       },
       lens(s, a, act) {
-        if (a.tempo < s.rules.actionCosts.utility) return `Changing a lens needs ${s.rules.actionCosts.utility} action points.`;
+        const ap = Math.round(s.rules.actionCosts.utility * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+        if (a.tempo < ap) return `Changing a lens needs ${ap} action points.`;
         const c = C.concepts[act.concept];
         if (!c || (act.concept !== a.primary && act.concept !== a.secondary)) return "Only equipped concepts have an active lens.";
         const p = c.lens.profiles[act.profile]; if (!p) return "Unknown lens profile.";
         if (p.proficiency > a.proficiency) return `${p.name} needs lens proficiency ${p.proficiency}.`;
         if (a.lens[act.concept] === act.profile) return "That lens is already set.";
         if (a.status?.disarmed?.kind === "lens" && a.status.disarmed.concept === act.concept && a.status.disarmed.until >= a.ownerTurns) return "Disarmed: that lens is stripped until it returns.";
-        spendTempo(s, a, s.rules.actionCosts.utility, "Lens change"); a.lens[act.concept] = act.profile;
+        const spend = spendTempo(s, a, s.rules.actionCosts.utility, "Lens change"); if (spend) return spend;
+        a.lens[act.concept] = act.profile;
         log(s, { kind: "lens", actor: a.id, text: `${a.name} sets ${c.name} to the ${p.name} lens.`, why: [p.trade, "Effects already committed keep their snapshot."] });
       },
     };

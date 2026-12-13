@@ -1989,6 +1989,21 @@
     reveal: "The Ruan keeps two together: a ward of 8 and one held ground each.",
     price: "35 AP, 6 ΦF, plus Tune or 1 Inspiration.", counter: "Spend each anchor, then move the bodies again; direct damage still works.", teaches: "There is room for another pair of hands.", domains: ["action", "support"],
     prompt: "Who stands with you?" };
+  // Heirlooms II HW2 (claude-resonant-heirlooms-2-spec section 3): the veena teaches. `revealTraits` is read by resolve.js after the hit.
+  abilities.veenaTeachingNote = { name: "Teaching Note", tier: "basic", concepts: ["discovery"],
+    delivery: "line", target: "enemy", area: { shape: "single" }, cost: 4, tempoCost: 25, range: 4, potency: 6, damageType: "albedo", effect: "damage", effectCategory: "conditional", instrument: "veena", revealTraits: 1,
+    mechanism: "6 Albedo damage down a line to one hostile in 4. If it is still standing, your side learns one mind-trait of its that it does not know yet, for the rest of the battle. Guard, ward and line counters apply to the damage.",
+    newEffect: "generic line damage, then one mind-trait revealed to the caster's side.",
+    reveal: "The Veena asks one question: 6 Albedo down the line, and one mind-trait answers.",
+    price: "25 AP, 4 ΦF.", counter: "Break the line of sight. A foe with nothing left to learn takes only the damage.", teaches: "Listen once more; it is telling you.", domains: ["action", "ideas"],
+    prompt: "What does it tell you about them?" };
+  abilities.veenaSharedLesson = { name: "The Shared Lesson", tier: "refined", concepts: ["discovery"],
+    delivery: "line", target: "enemy", area: { shape: "single" }, cost: 6, tempoCost: 35, range: 4, potency: 10, damageType: "albedo", effect: "damage", effectCategory: "conditional", instrument: "veena", revealTraits: 2,
+    mechanism: "10 Albedo damage down a line to one hostile in 4. If it is still standing, your side learns up to two mind-traits of its that it does not know yet, for the rest of the battle. Guard, ward and line counters apply to the damage. A refined performance: consumes Tune, or 1 Inspiration instead.",
+    newEffect: "generic line damage, then up to two mind-traits revealed to the caster's side.",
+    reveal: "The Veena shares the lesson: 10 Albedo down the line, and up to two mind-traits answer.",
+    price: "35 AP, 6 ΦF, plus Tune or 1 Inspiration.", counter: "Stop the song before the piece, or break the line of sight.", teaches: "Listen once more; it is telling you.", domains: ["action", "ideas"],
+    prompt: "Which two things did you not know?" };
 
   // ── characters + the demo encounter ───────────────────────────────────────
   const characters = {
@@ -2760,8 +2775,8 @@
       conceptPool: ["interposition", "threshold", "preservation"],
       configs: [{ id: "arctic_guardian-1", label: "Interposition + Threshold", primary: "interposition", secondary: "threshold", reserve: ["preservation"], lens: {} }] });   // one config, so an NPC keeps Winter Wolf but for the 10% wheelhouse swap; a player reaches Hearthkeeper by swapping Preservation in from reserve
     if (characters.snail_knight) Object.assign(characters.snail_knight, { randomEventOnly: true, cartoon: true, traits: ["heavyArmor", "animatedBody", "slimeBody"] });
-    // The Dark Elf Warrior DE1 (claude-dark-elf-warrior-spec, 2026-12-04): Night-Sighted, Vengeful, Proud; wheelhouse Tension with the Stealth + Tension configs. Art lands with DE2 (build status prototype), so she stays out of random encounters until then.
-    if (characters.dark_elf_warrior) Object.assign(characters.dark_elf_warrior, { randomEventOnly: true, traits: ["nightSighted", "vengeful", "proud"], wheelhouse: "tension", wheelhouseEnabled: true, reserve: ["tension"], conceptPool: ["stealth", "constraint", "tension"],
+    // The Dark Elf Warrior (claude-dark-elf-warrior-spec DE2): Night-Sighted, Vengeful, Proud; playable now that her art has landed.
+    if (characters.dark_elf_warrior) Object.assign(characters.dark_elf_warrior, { traits: ["nightSighted", "vengeful", "proud"], wheelhouse: "tension", wheelhouseEnabled: true, reserve: ["tension"], conceptPool: ["stealth", "constraint", "tension"],
       configs: [{ id: "dark_elf_warrior-1", label: "Stealth + Constraint", primary: "stealth", secondary: "constraint", reserve: ["tension"], lens: {} },
         { id: "dark_elf_warrior-tension", label: "Stealth + Tension", primary: "stealth", secondary: "tension", reserve: ["constraint"], lens: {} }] });
     // The Treasure Hunter's wheelhouse blend (TH1b; spec section 0: "Wheelhouse (10% NPC): Alternate Pathway"): the player reaches Discovery + Alternate Pathway with the reserve swap or the

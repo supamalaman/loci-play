@@ -98,12 +98,13 @@
       if(s.outcome?.winner==="player")reward(s,a,"victory",h);
     }
   }
+  const photoAp=(s,a,h)=>Math.round(25*(h.costMul?.(s,a)??1));   // the charged price: slimed x1.5, held x2 (loop#1a26cb88035)
   function photo(s,a,act,h) {
     if(!is(a))return "Only the Tourist takes souvenir photos.";
     const p=photoOptions(s,a,h).find(p=>p.id===act.subject);
     if(!p)return "No safe, new subject in camera range with a clear view.";
-    if(a.tempo<25)return "Photography needs 25 AP.";
-    a.tempo-=25;a.tempoSpent+=25;a.actionsThisTurn++;
+    const ap=photoAp(s,a,h);if(a.tempo<ap)return `Photography needs ${ap} AP.`;
+    a.tempo-=ap;a.tempoSpent+=ap;a.actionsThisTurn++;
     a.tourist.photos.push({...p,round:s.round});
     h.log(s,{kind:"touristPhoto",actor:a.id,target:p.id,tiles:[[p.x,p.y]],text:`The Tourist photographs ${p.name} (${a.tourist.photos.length} photos).${isSasquatch(p)?" The shot he's waited his whole life for.":""}`});
   }
@@ -116,7 +117,7 @@
     if(s.phase==="response")return {type:"respond",actor:a.id,response:"none"};
     const end={type:"end",actor:a.id};if(!active(a))return end;
     if(a.tourist.fleeing&&same(position(a),a.tourist.exit))return {type:"touristExit",actor:a.id};
-    const photos=photoOptions(s,a,h);if(photos.length&&a.tempo>=25)return {type:"touristPhoto",actor:a.id,subject:photos[0].id};
+    const photos=photoOptions(s,a,h);if(photos.length&&a.tempo>=photoAp(s,a,h))return {type:"touristPhoto",actor:a.id,subject:photos[0].id};
     const moves=h.moveOptions(s,a.id).filter(m=>m.tempoCost<=a.tempo);
     if(!a.tourist.fleeing&&!safe(s,position(a))) {
       const clearance=p=>Math.min(...threats(s).map(t=>distance(p,position(t))));

@@ -1164,6 +1164,7 @@
           const dealt = strikeTarget(s, a, t, inst, terrainPotency * coverFactor, why.concat(lineArea?.why || [],focusWhy,coverWhy));
           if (inst.instrumentPaid?.perf && t.side !== a.side) INS()?.credit(s, inst.instrumentPaid.perf, Math.max(0, lf0 - t.lf), H);   // True Performance: hostile LF actually lost
           if (inst.ability === "pipaThreeNotesOneCut" && lf0 - t.lf > 0 && !t.defeated && !s.outcome) addStun(s, a, t, ab(inst.ability)?.stunOnSurvive || 10);   // JI1c: one hit; a survivor that actually lost LF takes the native 10 AP stun (resists and timing are addStun's)
+          if (ab(inst.ability)?.revealTraits && t.side !== a.side && !s.outcome) H.MindDuel?.teachSide(s, a.id, t.id, ab(inst.ability).revealTraits, { log, insightRules });   // Heirlooms II HW2: the veena teaches what a surviving hostile is (teachSide refuses the defeated), even when a ward ate the damage
           if (ab(inst.ability)?.readings && lf0 - t.lf > 0 && !t.defeated && !s.outcome && !H.Prophecy.openFor(s, a.id)) H.Prophecy.seal(s, a, ab(inst.ability), t);   // Prophecy S2: Double Meaning seals on a line blow that took LF
           for (const c of cover.filter((c) => c.wall)) { const own = s.actors[c.wall.owner], comp = H.compositionEdge(own), dfl = comp?.op.kind === "enableEdge" ? C.opposition.find((e) => e.id === comp.op.edge) : null;
             const caught = terrainPotency * c.fraction; c.wall.protection -= caught; if (c.wall.protection <= 0) s.barriers = s.barriers.filter((x) => x !== c.wall);

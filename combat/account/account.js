@@ -76,9 +76,9 @@
       extendedMagazine: { name: "Extended Magazine", cap: 2, text: "Your guns hold 1 more shot per rank." },
       // SA4c2p Corner Work (R-20261208-01): reads Settle In's claimed tile through settleMight.
       cornerWork: { name: "Corner Work", cap: 2, text: "+1 potency while standing on your Settle In claim, per point." },
-      // Vivipary VVp (muse-vivipary-spec; R-20261206-19): read in terrain/propagule.js land() via owner.perkMods.ranks.nurseryHand.
+      // Vivipary VVp (muse-vivipary-spec; R-20261206-19): read in terrain/propagule.js land() via owner.perkMods.ranks.nurseryHand; matureYoung keeps the bonus (VVq, R-20261212-07).
       nurseryHand: { name: "Nursery Hand", cap: 2, requiresDeed: { id: "communed", n: 3 },
-        text: "Young mangroves your communed mangrove drops root with +3 LF per rank." },
+        text: "Young mangroves your communed mangrove drops root with +3 LF per rank, and keep it when they grow." },
     },
     titles: [{ level: 5, name: "Blooded" }, { level: 10, name: "Veteran" }, { level: 20, name: "Paragon" }, { level: 40, name: "Mythic" }],
   };

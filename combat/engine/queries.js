@@ -19,10 +19,11 @@
     // summonPhiAdd raises the ΦF a summon costs.
     // Animated Body AB1a (R-20261122-44): the one Recover predicate (actions-turn.js handler, ai.js candidate) and the Snap Back repair.
     const AB = () => (typeof module === "object" && module.exports ? (() => { try { return require("../animated-body/animated-body.js"); } catch { return null; } })() : globalThis.ConceptCombatAnimatedBody) || null;
-    const abDeps = () => ({ hasTrait: H.hasTrait, injury: H.Injury, downgrade: H.Injury?.downgrade });
+    const abDeps = () => ({ hasTrait: H.hasTrait, costMul: H.costMul, injury: H.Injury, downgrade: H.Injury?.downgrade });
     function canRecover(s, a) {
       const ab = AB(); if (ab) return ab.canRecover(s, a, abDeps());
-      if (a.tempo < s.rules.actionCosts.utility) return `Recover needs ${s.rules.actionCosts.utility} action points.`;
+      const ap = Math.round(s.rules.actionCosts.utility * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+      if (a.tempo < ap) return `Recover needs ${ap} action points.`;
       if (a.lastRecoverTurn >= a.ownerTurns - s.rules.recover.cooldownTurns) return "Recover can't be used on consecutive turns.";
       return a.pf >= a.maxPF ? "ΦF is already full." : null;
     }

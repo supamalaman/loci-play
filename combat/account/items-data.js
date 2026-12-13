@@ -432,6 +432,7 @@
     guqin: { name: "Listening Guqin", slot: "tool", rarity: "rare", biomes: [], dropWeight: 0.25, dual: true, emp: true, passive: { questionHint: 1, glamourAdd: 2 }, text: "A listening zither. Its questions land one hint deeper.", empower: { name: "Listening Guqin, awake", passive: { questionHint: 1, glamourAdd: 4 } } },   // Resonant Heirlooms JI1 (R-20261113-06): prepare a ward; turn actual prevention into later care
     pipa: { name: "Duelist's Pipa", slot: "tool", rarity: "rare", biomes: [], dropWeight: 0.25, dual: true, emp: true, passive: { strikePotencyAdd: 2, glamourAdd: 2 }, text: "A duelist's lute. Strikes land +2 potency.", empower: { name: "Duelist's Pipa, awake", passive: { strikePotencyAdd: 3, glamourAdd: 4 } } },   // Resonant Heirlooms JI1 (R-20261113-06): precise ranged pressure with a short timing cut
     ruan: { name: "Companion Ruan", slot: "tool", rarity: "rare", biomes: [], dropWeight: 0.25, dual: true, emp: true, passive: { maxLFAdd: 6, glamourAdd: 2 }, text: "A companion moon-guitar. +6 max LF.", empower: { name: "Companion Ruan, awake", passive: { maxLFAdd: 8, glamourAdd: 4 } } },   // Resonant Heirlooms JI1 (R-20261113-06): protect formation against displacement
+    veena: { name: "Scholar's Veena", slot: "tool", rarity: "rare", biomes: [], dropWeight: 0.25, dual: true, emp: true, passive: { questionHint: 1, glamourAdd: 2 }, text: "A scholar's lute. Its questions land one hint deeper.", empower: { name: "Scholar's Veena, awake", passive: { questionHint: 1, glamourAdd: 4 } } },   // Heirlooms II HW2 (R-20261202-59): teach, reveal what a foe is
     kodandaBow: { name: "Kodanda bow", slot: "tool", rarity: "legendary", biomes: [], mythic: true, questOnly: true, carriedBy: ["rama"], passive: { strikePotencyAdd: 3, strikeRangeAdd: 2 }, text: "Rama's bow. Strikes hit for +3 potency and reach two tiles farther." },
     brahmastraArrow: { name: "Brahmastra arrow", slot: "tool", rarity: "legendary", biomes: [], mythic: true, questOnly: true, carriedBy: ["indrajit"], passive: { strikePotencyAdd: 4, strikeRangeAdd: 1 }, text: "The Brahmastra. Strikes hit for +4 potency and reach one tile farther." },
     ayodhyaQuiver: { name: "Ayodhya quiver", slot: "tool", rarity: "rare", biomes: [], mythic: true, questOnly: true, carriedBy: ["rama", "lakshmana"], passive: { strikeRangeAdd: 2, startingUltimateCharge: 10 }, text: "Ayodhya's quiver. Strikes reach two tiles farther; start battles with 10% ultimate charge." },
@@ -608,7 +609,9 @@
   }
 
   // Seeds earned per battle (before passives). Losses pay a share, like XP.
-  const seedRules = { victory: 30, perEnemy: 10, perMonster: 5, perCorrectAnswer: 5, lossShare: 0.25, minLoss: 5 };
+  // foeBounty (Mala, R-20261212-16): each of these fighters you defeat pays extra, on a win only; `name` is for the result line.
+  const seedRules = { victory: 30, perEnemy: 10, perMonster: 5, perCorrectAnswer: 5, lossShare: 0.25, minLoss: 5,
+    foeBounty: { oil_billionaire: { name: "Oil Billionaire", seeds: 30 }, tech_billionaire: { name: "Tech Billionaire", seeds: 30 } } };
 
   // Drop table: how many rolls, and what each roll can be.
   const dropRules = {

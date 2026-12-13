@@ -2044,6 +2044,11 @@
           if (!t || t.side === a.side) return 0;
           return t.lf - (ab(cand.ability)?.potency ?? 0) > 0 ? 4 : 0;   // a native stun on a hurt survivor, not overkill
         }
+        case "veenaTeachingNote": case "veenaSharedLesson": {   // HW2: a lesson is worth having until one comes back empty. Reads only what our side was taught, never the foe's hidden traits
+          const t = at(cand.target);
+          if (!t || t.side === a.side || s.mindLessons?.[a.side]?.[t.id]?.spent) return 0;
+          return t.lf - (ab(cand.ability)?.potency ?? 0) > 0 ? (art.tier === "refined" ? 4 : 2) : 0;
+        }
         case "ruanSteadyMeasure": case "ruanStayTogether": {
           const t = at(cand.target);
           if (!t || t.side !== a.side) return 0;

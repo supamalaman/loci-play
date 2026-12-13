@@ -365,6 +365,11 @@
     return { ...arena, objects };
   }
 
+  // foes.build (Out of the Shadow): the named config of that class, fixed for this battle: no config roll and no wheelhouse swap (engine.js eventLoadout).
+  const buildOf = (S, character, ctx) => {
+    const cfg = (ctx.characters?.[character]?.configs || []).find((c) => c.id === S.foes?.build?.[character]);
+    return cfg ? { eventLoadout: { primary: cfg.primary, secondary: cfg.secondary, reserve: (cfg.reserve || []).slice() } } : {};
+  };
   function apply(base, id, seed, ctx = {}) {
     const S = SCENARIOS[id]; if (!S || !base) return base;
     if (S.wreckLesson && (!ctx.G || !ctx.V?.placeCruiseWreck)) return base;
@@ -383,7 +388,7 @@
     const sideOf = (character) => (groups ? groups.find((g) => g.ids.includes(character)).crew : "enemy");
     const ids = warfare ? [] : groups ? groups.flatMap((g) => g.ids) : fixed ? fixed.slice() : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((p) => p.character) : unbound ? [] : pickFoes(S, base, seed, tier, ctx).ids;
     let n = warfare ? (base.participants || []).filter((p) => p.side === "enemy").length : ids.length, maxLF = LF_BY_COUNT[n];
-    const foes = warfare ? [] : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((f) => ({ ...f, maxLF, ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) })) : ids.map((character, i) => ({ id: `random-foe-${i + 1}`, character, side: sideOf(character), at: null, maxLF: S.foes?.lf?.[character] ?? maxLF, ...(S.foes?.traits?.[character] ? { traits: S.foes.traits[character].slice() } : {}), ...(S.foes?.boss?.[character] ? { boss: S.foes.boss[character] } : {}), ...(S.foes?.look?.[character]?.name ? { name: S.foes.look[character].name } : {}), ...(S.foes?.look?.[character]?.sprite ? { sprite: S.foes.look[character].sprite } : {}), ...(S.foes?.rivalAim?.[character] ? { rivalAim: JSON.parse(JSON.stringify(S.foes.rivalAim[character])) } : {}), ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) }));   // foes.traits: a scenario grants a class a trait (Spilled Pot); foes.aggressive: Hostage Hall; foes.lf: a drawn class's own maximum LF in place of the shared LF_BY_COUNT share (Big Game, R-20261123-43); foes.rivalAim: RA4 teaching / roster aims
+    const foes = warfare ? [] : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((f) => ({ ...f, maxLF, ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) })) : ids.map((character, i) => ({ id: `random-foe-${i + 1}`, character, side: sideOf(character), at: null, maxLF: S.foes?.lf?.[character] ?? maxLF, ...buildOf(S, character, ctx), ...(S.foes?.traits?.[character] ? { traits: S.foes.traits[character].slice() } : {}), ...(S.foes?.boss?.[character] ? { boss: S.foes.boss[character] } : {}), ...(S.foes?.look?.[character]?.name ? { name: S.foes.look[character].name } : {}), ...(S.foes?.look?.[character]?.sprite ? { sprite: S.foes.look[character].sprite } : {}), ...(S.foes?.rivalAim?.[character] ? { rivalAim: JSON.parse(JSON.stringify(S.foes.rivalAim[character])) } : {}), ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) }));   // foes.traits: a scenario grants a class a trait (Spilled Pot); foes.aggressive: Hostage Hall; foes.lf: a drawn class's own maximum LF in place of the shared LF_BY_COUNT share (Big Game, R-20261123-43); foes.rivalAim: RA4 teaching / roster aims
     const others = warfare ? base.participants : (base.participants || []).filter((p) => !/^random-foe-/.test(p.id));
     let out = warfare ? { ...base } : { ...base, participants: [others[0], ...foes, ...others.slice(1)] };   // the player first, the foes, then the ally and event arrivals (the engine's order)
     if (S.quiet && !warfare) out = { ...out, participants: (out.participants || []).filter((p) => !p.eventActor && p.id !== "random-ally-1"), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => e.type === "weather"), scenario: { ...(out.scenario || {}), ally: null } };   // teaching: a quiet duel — no ally, no event arrivals; weather stands

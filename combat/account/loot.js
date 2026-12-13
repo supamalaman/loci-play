@@ -172,11 +172,22 @@
     return drops;
   }
 
+  // Billionaire bounty (Mala, R-20261212-16): the bounty of every defeated foe that has one, on a win only. `result.foes` holds defeated
+  // fighters, never copies or summons (ui.js), so a called billionaire pays nothing.
+  function bountiesIn(result) {
+    return result.winner === "player" ? (result.foes || []).map((ch) => I.seedRules.foeBounty[ch]).filter(Boolean) : [];
+  }
+  // The result line: what the bounties really added to the Seeds line above it, gear included.
+  function bountyLine(account, result) {
+    const names = bountiesIn(result).map((b) => `the ${b.name}`);
+    return names.length ? [`Bounty for ${names.join(" and ")}: ${seedsFor(account, result) - seedsFor(account, { ...result, foes: [] })} of those Seeds.`] : [];
+  }
   function seedsFor(account, result) {
     const S = I.seedRules;
     const base = (result.winner === "player" ? S.victory : 0) + (result.enemiesDefeated || 0) * S.perEnemy
       + (result.monstersDefeated || 0) * S.perMonster + (result.correctAnswers || 0) * S.perCorrectAnswer;
-    const raw = result.winner === "player" ? base : Math.max(S.minLoss, Math.round(base * S.lossShare));
+    const bounty = bountiesIn(result).reduce((sum, b) => sum + b.seeds, 0);
+    const raw = result.winner === "player" ? base + bounty : Math.max(S.minLoss, Math.round(base * S.lossShare));
     return Math.round(raw * (passives(account).seedsMul ?? 1));
   }
 
@@ -445,7 +456,7 @@
     if (earned) a = earned.account;
     const show = Math.max(0, Math.min(40, result.showboat || 0));   // W6.5: the crowd pays for theater (capped, UI-judged)
     if (show > 0) a = { ...a, seeds: a.seeds + show };
-    const lines = [...xpResult.lines, `+${seeds - (result.winner === "player" ? result.jackpotSeeds || 0 : 0)} Seeds`, ...(result.winner === "player" && result.jackpotSeeds > 0 ? [`Jackpot: +${result.jackpotSeeds} Seeds from the table.`] : []), ...stakeLines, ...(earned ? earned.lines : []), ...pvLines, ...ruinsLines, ...(board.seeds ? [`Contract board pays ${board.seeds} Seeds${board.flag ? ` (${board.flag})` : ""}.`] : board.flag ? [board.flag] : []), ...(scenario.seeds ? [`Scenario bonus pays ${scenario.seeds} Seeds${scenario.flag ? ` (${scenario.flag})` : ""}.`] : scenario.flag ? [scenario.flag] : []), ...titleLines, ...weighLines, ...(result.dopeLines || []), ...(show > 0 ? [`Showboat: +${show} Seeds from the crowd.`] : []), ...wearLines, ...careLines];
+    const lines = [...xpResult.lines, `+${seeds - (result.winner === "player" ? result.jackpotSeeds || 0 : 0)} Seeds`, ...bountyLine(account, result), ...(result.winner === "player" && result.jackpotSeeds > 0 ? [`Jackpot: +${result.jackpotSeeds} Seeds from the table.`] : []), ...stakeLines, ...(earned ? earned.lines : []), ...pvLines, ...ruinsLines, ...(board.seeds ? [`Contract board pays ${board.seeds} Seeds${board.flag ? ` (${board.flag})` : ""}.`] : board.flag ? [board.flag] : []), ...(scenario.seeds ? [`Scenario bonus pays ${scenario.seeds} Seeds${scenario.flag ? ` (${scenario.flag})` : ""}.`] : scenario.flag ? [scenario.flag] : []), ...titleLines, ...weighLines, ...(result.dopeLines || []), ...(show > 0 ? [`Showboat: +${show} Seeds from the crowd.`] : []), ...wearLines, ...careLines];
     for (const d of drops) {
       const it = catalog(d.kind)[d.id];
       if (d.kind === "equipment" && a.gear.owned.includes(d.id)) {

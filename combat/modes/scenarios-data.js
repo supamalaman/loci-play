@@ -18,6 +18,7 @@
 //   foes.traits: { classId: [traitId...] }              traits granted to that class when it is drawn as a foe (Spilled Pot: Kitchen Animism); a granted trait carries its passives at spawn (R-20261115-38)
 //   foes.look: { classId: { name?, sprite? } }         the drawn foe's name and sprite folder for this scenario (The Vocation: the maid's Vocational form, R-20261115-63)
 //   foes.lf: { classId: n }                           that drawn foe's maximum LF in place of the shared share (LF_BY_COUNT); the others keep the share (Big Game: the giant, R-20261123-43)
+//   foes.build: { classId: configId }                  that drawn foe fights in the named config of its class: no config roll, no wheelhouse swap (Out of the Shadow: her chains are the lesson)
 //   companion: { character, lf?, at? }                one AI ally beside the player (random-ally-1), placed by the scenario; `lf` starts it below its maximum (Tandem T5a); without `lf` it starts full (Big Game); `at: [x, y]` puts it on that tile instead (Across the Field, C3t)
 //   houses: "always"                                    rules.houses.chance becomes { default: 1 } for this battle
 //   foes: { fixed: [], unbound: summonId, at: [[x, y]] }           a tandem's Trial (Tandem T2c): the only foe is that tandem, unbound; without `at` it arrives where a called summon would, within 2 tiles of the player; never rolled (chainOnly), begun from the Tandem wing
@@ -955,6 +956,17 @@
         mid: { when: { round: 3 }, text: "Anyone beside her is hard to hit: she can step in, take the shot, and mark whoever fired. If she calls Winter Wolf, the first of her foes each round to end a move inside her line is bitten. The line reaches two tiles, or three when she has Inspiration to spend." },
         result: { player: "Both are down. A guard only covers what stands close to it.", enemy: "The Arctic Guardian holds the field. Next time shoot whoever stands apart from her, and keep out of her line.",
           none: "The rounds run out with the field still contested." } } },
+    // Out of the Shadow (DE2, claude-dark-elf-warrior-spec; R-20261212-20/-21). Teaching the Dark Elf Warrior: smoke hides her from a shot (line and routed deliveries) and not from anything done beside her;
+    // Resonant Pulse hits her there, shoves her, and breaks her chains. foes.build keeps her Stealth + Constraint build, since the Tension one has no chains. Twelve AI battles: she hid in 8 and held someone in 9,
+    // and never used her ultimate, so the text does not name it. Appended last so the other records keep their index order; shard m holds it.
+    outOfTheShadow: { id: "outOfTheShadow", name: "Out of the Shadow", minTier: 2, weight: 1,
+      arenas: ["desertDunes"], phase: "day", weather: "fog", quiet: true,
+      foes: { fixed: ["dark_elf_warrior", "soldier"], build: { dark_elf_warrior: "dark_elf_warrior-1" } }, companion: { character: "tofu_archer" },
+      lendPrimary: "resonance", lendConcept: "threshold", objective: { kind: "classic" },
+      text: {
+        open: "The Dark Elf Warrior waits in the foggy ruins with a soldier. She fights up close and hides in her own smoke, where an aimed shot cannot find her. Resonance is lent to you for this battle: go in close and use Resonant Pulse.",
+        mid: { when: { round: 3 }, text: "Resonant Pulse hits every foe beside you, seen or hidden, and shoves back any with room to move. If her chains hold you beside her, a pulse that lands breaks the hold." },
+        result: { player: "The fog is only fog again. Smoke hides her from an aimed shot, not from a pulse beside her.", enemy: "The Dark Elf Warrior holds the ruins. Next time, when she is beside you, hidden or holding you, use Resonant Pulse.", none: "The rounds run out with the ruins still contested." } } },
   };
 
   return { SCENARIOS, LAW };

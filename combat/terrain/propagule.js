@@ -56,7 +56,7 @@
     const owner = s.actors?.[ownerId];
     const stats = check.shallow ? rules.shallow : rules.dry;
     const nurseryRank = Math.max(0, Math.floor(Number(owner?.perkMods?.ranks?.nurseryHand) || 0));
-    const hp = stats.hp + nurseryRank * rules.nurseryHandHp;
+    const nurseryHp = nurseryRank * rules.nurseryHandHp, hp = stats.hp + nurseryHp;
     const seq = (s.seq = (s.seq || 0) + 1);
     const base = VR.makeObject(rules.species, tx, ty, `-propagule-${seq}`);
     const young = {
@@ -64,6 +64,7 @@
       ...rules.youngProps,
       hp,
       maxHp: hp,
+      ...(nurseryHp ? { nurseryHp } : {}),   // kept when it grows (matureYoung)
       cover: stats.cover,
       young: true,
       stage: 1,
@@ -94,7 +95,7 @@
     if (!o || o.kind !== "plant" || !o.young || o.dead || (o.hp || 0) <= 0 || (o.stage || 1) >= 2) return false;
     const prevMax = o.maxHp || o.hp || 0;
     o.stage = 2;
-    o.maxHp = Math.max(prevMax, rules.stage2.hp);
+    o.maxHp = Math.max(prevMax, rules.stage2.hp + (o.nurseryHp || 0));
     o.hp = Math.min(o.maxHp, (o.hp || 0) + Math.max(0, o.maxHp - prevMax));
     o.cover = Math.max(o.cover || 0, rules.stage2.cover);
     return true;

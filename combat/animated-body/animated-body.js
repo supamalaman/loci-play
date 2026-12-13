@@ -85,7 +85,8 @@
     return carries(a, deps.hasTrait) && !used(s, a) && injured(a, deps);
   }
   function canRecover(s, a, deps = {}) {
-    if (a.tempo < s.rules.actionCosts.utility) return `Recover needs ${s.rules.actionCosts.utility} action points.`;
+    const ap = Math.round(s.rules.actionCosts.utility * (deps.costMul?.(s, a) ?? 1));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+    if (a.tempo < ap) return `Recover needs ${ap} action points.`;
     if ((a.lastRecoverTurn ?? -99) >= a.ownerTurns - s.rules.recover.cooldownTurns) return "Recover can't be used on consecutive turns.";
     if (a.pf >= a.maxPF && !snapBackReady(s, a, deps)) return "ΦF is already full.";
     return null;

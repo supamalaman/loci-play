@@ -215,10 +215,12 @@
         if (!r.ok) { a.tempo += ap; return r.error; }
       },
       swap(s, a, act) {
-        if (a.tempo < s.rules.actionCosts.swap) return `Swap needs ${s.rules.actionCosts.swap} action points.`;
+        const ap = Math.round(s.rules.actionCosts.swap * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+        if (a.tempo < ap) return `Swap needs ${ap} action points.`;
         if (a.pendingSwap) return "A swap is already pending.";
         const i = a.reserve.indexOf(act.concept); if (i < 0) return "That concept isn't in reserve.";
-        const old = a.secondary; spendTempo(s, a, s.rules.actionCosts.swap, "Swap secondary");
+        const spend = spendTempo(s, a, s.rules.actionCosts.swap, "Swap secondary"); if (spend) return spend;
+        const old = a.secondary;
         a.reserve.splice(i, 1); if (old) a.reserve.push(old);
         a.secondary = null; a.pendingSwap = act.concept;
         // dependency-bound effects of the removed secondary end now

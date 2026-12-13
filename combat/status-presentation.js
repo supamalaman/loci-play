@@ -25,7 +25,7 @@
     nigariSlow: { name: "Slowed (nigari)", help: "The Tofu Archer's first shot set like curd: −1 movement until the end of your next turn." },
     sampleTray: { name: "Smells the tofu", help: "The Tofu Yokai's tray: while you stay next to it and until you walk, jump or climb, your next attack must include it (through the end of your next turn)." },
     slowStart: { name: "Slow start", help: "Slow off the mark: movement halved while it lasts." },
-    slimed: { name: "Slimed", help: "Slimed: movement halved; every action costs half again as much." }, grounded: { name: "Grounded", help: "Wet wings: a grounded flyer walks until dry." }, held: { name: "Held", help: "No listed freedoms while contact holds. Break contact, answer with resonance, or wait it out." },
+    slimed: { name: "Slimed", help: "Slimed: movement halved; every action costs half again as much." }, grounded: { name: "Grounded", help: "Wet wings: a grounded flyer walks until dry." }, held: { name: "Held", help: "No listed freedoms while the hold lasts. Get out of its reach (or a gaze's sight), hit a clinch or chain holder with Resonance, or wait it out." },
     takeRoot: { name: "Rooted", help: "Roots down: forced movement refused while it holds." }, counterHold: { name: "Counter Hold", help: "Holding the clinch: the first dodged contact attack is answered." }, hometown: { name: "Hometown Decision", help: "The town answers: every enemy that damages it is answered." },
     scramble: { name: "Scrambling", help: "Hurt and running: +2 movement and swing-free steps until your next turn." },
     moveAdd: { name: "Movement boosted", help: "Stride lengthened: movement increased while it lasts." }, rangeBuff: { name: "Range enhanced", help: "Eyes up: line techniques reach farther." }, lockMove: { name: "Movement locked", help: "Pinned: no movement until your next turn." },
@@ -175,7 +175,7 @@
     }
     const song = state && instruments()?.holding?.(state, a);
     if (song) {
-      const item = String(song).split(">")[0], nm = item.charAt(0).toUpperCase() + item.slice(1);   // the five strings are named by their id (technique-parts.js INSTRUMENT_NAME)
+      const item = String(song).split(">")[0], nm = item.charAt(0).toUpperCase() + item.slice(1);   // the strings are named by their id (technique-parts.js INSTRUMENT_NAME)
       out.push({ key: "playing", name: "Playing", text: null, color: null, icon: null, count: null, detail: nm,
         help: "Holding a prepared song: every hit that costs LF rolls concentration, and a failed roll stops the music, losing the Tune charge and any held memory." });
     }

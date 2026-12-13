@@ -3381,6 +3381,9 @@
     guzhengThousandBridges: {riders:["field","damage","push"]},
     pipaThreeNotesOneCut: {riders:["line","damage","stun"]},
     ruanStayTogether: {riders:["signal","ward","anchor"]},
+    // Heirlooms II HW2: the veena.
+    veenaTeachingNote: {riders:["line","damage","reveal"]},
+    veenaSharedLesson: {riders:["line","damage","reveal"]},
     palmTheThread: {riders:["class:magenta","thread-attach"],requires:{pairs:[["deception","elasticity"]]}},
     snapTheThread: {riders:["class:magenta","thread-snap","consume-once"],requires:{pairs:[["deception","elasticity"]]}},
     theLastCardReturns: {riders:["class:magenta","announced","consume-once"],mechanics:["thread-return"],requires:{pairs:[["deception","elasticity"]]}},   // 3-rider display cap; `mechanics` keeps thread-return (stage 1.3.577)
@@ -3471,13 +3474,13 @@
       counter:t.counter||t.reveal||null, original:clone(t)};
   }
 
-  // JI1f: the instrument source of a content technique, or null. "tune" (Tune the Strings) rides any of the five.
+  // JI1f: the instrument source of a content technique, or null. "tune" (Tune the Strings) rides any of the strings.
   function instrumentSource(t) {
     if(!t||!t.instrument)return null;
     const refined=t.tier==="refined";
     return {instrument:t.instrument==="tune"?"any":t.instrument,tier:refined?"refined":"basic",care:refined?20:10,tune:refined};
   }
-  const INSTRUMENT_NAME={any:"instrument",erhu:"Erhu",guzheng:"Guzheng",guqin:"Guqin",pipa:"Pipa",ruan:"Ruan"};
+  const INSTRUMENT_NAME={any:"instrument",erhu:"Erhu",guzheng:"Guzheng",guqin:"Guqin",pipa:"Pipa",ruan:"Ruan",veena:"Veena"};
   // The one sentence the Codex and the parts record share (R-20261124-13).
   function instrumentNote(inst) {
     if(!inst)return null;

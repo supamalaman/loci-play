@@ -53,7 +53,7 @@
   function engine(content, terrainData = null, mapgen = null, vegetation = null, structures = null, wildRules = null, pickupRules = null, modeRules = null, summonRules = null, summonQuestions = null, dreamSpaceRules = null, accountItems = null, insightRules = null, mirrorRules = null, bossRules = null, presidentRules = President) {
     const C = content;
     const observationH = () => ({ insightRules, threatened:(s,a)=>!!H.Instinct?.threatened?.(s,a), Communion, Tsukumogami, Climate, paths, moveOptions:(...args)=>H.moveOptions(...args), hasSight, dreamSame, dist, actorAt, tileAt, moduleArena:(...args)=>H.moduleArena(...args), communeDiscount:(...args)=>H.communeDiscount(...args), log });
-    const touristH = () => ({ paths, tileAt, actorAt, barrierAt, hasSight, dreamSame, log, plantInfo: o => ({name:vegetation?.label?.(o)||o.type,thumbnail:vegetation?.data?.species?.[o.type]?.sheet ? `combat/sprites/plants/${o.type}-3.png` : `combat/sprites/objects/${o.form||"groundcover"}.png`}), moveOptions: (...args) => H.moveOptions(...args) });
+    const touristH = () => ({ paths, tileAt, actorAt, barrierAt, hasSight, dreamSame, log, costMul: H.costMul, plantInfo: o => ({name:vegetation?.label?.(o)||o.type,thumbnail:vegetation?.data?.species?.[o.type]?.sheet ? `combat/sprites/plants/${o.type}-3.png` : `combat/sprites/objects/${o.form||"groundcover"}.png`}), moveOptions: (...args) => H.moveOptions(...args) });
     const kaibaH = () => ({ tileAt, actorAt, barrierAt, log, seededChance: H.seededChance });
     const Performers = ClassRuntime?.performers;
     const Stealth = ClassRuntime?.stealth;
