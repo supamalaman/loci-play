@@ -32,7 +32,7 @@
   // animatedBody is left out the same way (a whole cartoon body, not a part; reference Game-altering 1400, R-20261122-44).
   // instantRegeneration is not sold (Mala, 2026-11-22: "cant be bought"; reference Game-altering 1400, claude-instant-regeneration-spec).
   const catalog = {
-    survivalInstincts: 1, keenSenses: 1, /* the Arctic Guardian, AG1 (graftable at tier 1 like keenSenses) */ coldBorn: 1, nightSighted: 1, hardy: 1, ironStomach: 1, highTolerance: 1, resonantVoice: 1, plantKin: 1, twentyTwentyVision: 1, thinVeil: 1, skyReader: 1,   // skyReader 80, squallWalker 220: interaction perks S1b Lab valuations (PERKS.md)
+    survivalInstincts: 1, keenSenses: 1, /* the Arctic Guardian, AG1 (graftable at tier 1 like keenSenses) */ coldBorn: 1, nightSighted: 1, hardy: 1, ironStomach: 1, highTolerance: 1, resonantVoice: 1, plantKin: 1, twentyTwentyVision: 1, thinVeil: 1, skyReader: 1, bountyScent: 1,   // skyReader/bountyScent 80; S2 Lab feats
     fleetFooted: 2, reach: 2, cavalry: 2, vegetativePropagation: 2, stickyFingers: 2, catNap: 2, heavyArmor: 2, squallWalker: 2, moonBlood: 2, gentleHands: 2, bindersPatience: 2,
     marrowBank: 3,
     strongGrip: 3, telekinetic: 3, telepathy: 3, insaneReflexes: 3, cybernetic: 3, superSpeed: 3, superHealing: 3,

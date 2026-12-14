@@ -27,6 +27,10 @@
     : (typeof self !== "undefined" ? self : globalThis).ConceptCombatWorkshopInstruments;
   const perks = () => (typeof module === "object" && module.exports) ? perksNode()
     : (typeof self !== "undefined" ? self : globalThis).ConceptCombatKeeperPerks;
+  // I-02 / S2: Bingo settlement uses battle outcomes supplied by the reward panel.
+  const Bingo = () => (typeof module === "object" && module.exports)
+    ? require("../law/bingo.js")
+    : (typeof self !== "undefined" ? self : globalThis).ConceptCombatBingo;
   function roll(seed, tag) {
     let h = 2166136261;
     for (const c of `${seed}:${tag}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -445,6 +449,18 @@
     const scenario = MINT ? MINT.capped("scenario", result.scenarioBonusSeeds || 0) : { seeds: 0, flag: null };   // S7 faucet (R-20261103-03 D8): scenario bonuses pay through the mint
     const seeds = seedsFor(account, result) + (result.winner === "player" ? result.jackpotSeeds || 0 : 0) + board.seeds + scenario.seeds;   // W5.3: the table's pot pays the winner only
     a = { ...a, seeds: a.seeds + seeds, carried: [] };                 // unused carried items return to the stash below
+    let bingoLines = [];   // I-02 / S2: foe Bingo payouts when the battle result names heads.
+    if (result.winner === "player" && Array.isArray(result.bingoHeads) && result.bingoHeads.length && a.bingo) {
+      const BingoMod = Bingo();
+      if (BingoMod?.settleClaims) {
+        const store = { ...a.bingo, bounties: { ...(a.bingo.bounties || {}) }, collected: [...(a.bingo.collected || [])], log: [...(a.bingo.log || [])] };
+        const sc = BingoMod.settleClaims(store, { heads: result.bingoHeads, hunter: "player", battle: a.battles || 0, boosts: BingoMod.boostsOf(a) });
+        let bingoSeeds = 0;
+        for (const p of sc.paid || []) bingoSeeds += p.payout?.seeds || 0;
+        a = { ...a, bingo: store, seeds: a.seeds + bingoSeeds };
+        bingoLines = sc.lines || [];
+      }
+    }
     for (const id of withBags(account).carried) a = addToStash(a, id).a;
     // wear: every equipped piece loses durability for the battle it was worn in
     const durability = { ...a.gear.durability }, wearLines = [];
@@ -476,7 +492,7 @@
     if (earned) a = earned.account;
     const show = Math.max(0, Math.min(40, result.showboat || 0));   // W6.5: the crowd pays for theater (capped, UI-judged)
     if (show > 0) a = { ...a, seeds: a.seeds + show };
-    const lines = [...xpResult.lines, `+${seeds - (result.winner === "player" ? result.jackpotSeeds || 0 : 0)} Seeds`, ...bountyLine(account, result), ...(result.winner === "player" && result.jackpotSeeds > 0 ? [`Jackpot: +${result.jackpotSeeds} Seeds from the table.`] : []), ...stakeLines, ...(earned ? earned.lines : []), ...pvLines, ...ruinsLines, ...(board.seeds ? [`Contract board pays ${board.seeds} Seeds${board.flag ? ` (${board.flag})` : ""}.`] : board.flag ? [board.flag] : []), ...(scenario.seeds ? [`Scenario bonus pays ${scenario.seeds} Seeds${scenario.flag ? ` (${scenario.flag})` : ""}.`] : scenario.flag ? [scenario.flag] : []), ...titleLines, ...weighLines, ...(result.dopeLines || []), ...(show > 0 ? [`Showboat: +${show} Seeds from the crowd.`] : []), ...wearLines, ...careLines];
+    const lines = [...xpResult.lines, `+${seeds - (result.winner === "player" ? result.jackpotSeeds || 0 : 0)} Seeds`, ...bountyLine(account, result), ...bingoLines, ...(result.winner === "player" && result.jackpotSeeds > 0 ? [`Jackpot: +${result.jackpotSeeds} Seeds from the table.`] : []), ...stakeLines, ...(earned ? earned.lines : []), ...pvLines, ...ruinsLines, ...(board.seeds ? [`Contract board pays ${board.seeds} Seeds${board.flag ? ` (${board.flag})` : ""}.`] : board.flag ? [board.flag] : []), ...(scenario.seeds ? [`Scenario bonus pays ${scenario.seeds} Seeds${scenario.flag ? ` (${scenario.flag})` : ""}.`] : scenario.flag ? [scenario.flag] : []), ...titleLines, ...weighLines, ...(result.dopeLines || []), ...(show > 0 ? [`Showboat: +${show} Seeds from the crowd.`] : []), ...wearLines, ...careLines];
     for (const d of drops) {
       const it = catalog(d.kind)[d.id];
       if (d.kind === "equipment" && a.gear.owned.includes(d.id)) {
@@ -768,8 +784,9 @@
     if (i < 0) return a;
     return { ...a, carried: [...a.carried.slice(0, i), ...a.carried.slice(i + 1)] };
   }
+  const craftingModule = () => (typeof module === "object" && module.exports) ? require("./crafting.js") : (typeof self !== "undefined" ? self : globalThis).ConceptCombatCrafting;
   function castOrgoniteCharm(account) {
-    const KR = (typeof module === "object" && module.exports) ? require("./crafting.js") : (typeof self !== "undefined" ? self : globalThis).ConceptCombatCrafting;
+    const KR = craftingModule();
     const a = withBags(account);
     const spent = KR.castCharm(a);
     if (!spent.ok) return { ok: false, account: a, short: spent.short };
@@ -778,5 +795,28 @@
     return { ok: true, account: { ...spent.account, gear }, id };
   }
 
-  return { finishBattle, grantCampaignItem, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, backpackOf, digCarried, digAndSave, mirrorPack, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, canCherish, cherishAll, tendAllQuote, tendAllAt, empowerLines, data: I };
+  // Feathers (loop 1a222d1b1a1): the ones still in your own pack when a battle ends go home, won or lost. Returns null with none.
+  function bankFeathers(account, unit) {
+    const n = (unit?.inventory || []).filter((id) => id === "feather").length;
+    if (!n) return null;
+    const feathers = (account.feathers || 0) + n;
+    return { account: { ...account, feathers }, line: `Brought home: ${n} feather${n === 1 ? "" : "s"} (${feathers} in all).` };
+  }
+  // Sew a Feather cape, or mend the one you own: like a duplicate drop, a second cape repairs the worn one, so feathers never run out of use.
+  function featherCapeState(account) {
+    const KR = craftingModule(), a = withBags(account), id = KR.CAPE.id, owned = a.gear.owned.includes(id), top = maxDurability(id, a);
+    const short = enshrined(a, id) ? "inMuseum" : owned && (a.gear.durability[id] ?? top) >= top ? "owned" : KR.capable(a).short;
+    return { owned, short };
+  }
+  function sewFeatherCape(account) {
+    const KR = craftingModule(), a = withBags(account), id = KR.CAPE.id, { owned, short } = featherCapeState(a);
+    if (short) return { ok: false, account: a, short };
+    const paid = KR.sewCape(a).account, top = maxDurability(id, paid), before = a.gear.durability[id] ?? top;
+    let out = { ...paid, gear: { ...paid.gear, owned: owned ? paid.gear.owned : [...paid.gear.owned, id], durability: { ...paid.gear.durability, [id]: top } } };
+    const lines = [owned ? "Mended your feather cape." : "Sewed 1 × feather cape."];
+    if (owned) { const crossed = stateCrossed(id, before, top, top); if (crossed) lines.push(crossed); const logged = logCare(out, id, { dupMends: 1 }); out = logged.account; lines.push(...logged.reached.map((m) => `${I.equipment[id].name} is ${m} now.`)); if (logged.animist) lines.push(logged.animist); }
+    return { ok: true, account: out, id, mended: owned, lines };
+  }
+
+  return { finishBattle, grantCampaignItem, bankFeathers, featherCapeState, sewFeatherCape, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, backpackOf, digCarried, digAndSave, mirrorPack, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, canCherish, cherishAll, tendAllQuote, tendAllAt, empowerLines, data: I };
 });

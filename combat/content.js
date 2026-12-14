@@ -12,6 +12,7 @@
 
   // ── rules (spec §2, §7, §8 defaults) ─────────────────────────────────────
   const rules = {
+    land: { cryptobiosphere: true },   // CB2: the stir switch is on; CB1 left it dark behind this flag
     grading: { burial: { damage: { m: 2, ",": 4, w: 4, "~": 4, "^": 5, "*": 6 } } },
     // Codex's Focus renewal (engine/focus-plans.js; review in ~/loci-orbit/ready-to-review/landed/codex-focus-renewal).
     // announcements: the AI announces an ultimate only when every visible enemy it would hit has no answer but Guard.
@@ -227,6 +228,12 @@
     spirit_totem: { name: "Spirit Totem", of: "shaman", sprite: "spirit-totem", primary: "threshold", secondary: "hospitality",
       lf: 20, turns: null, rounds: 4, manual: true, move: 0, noAttack: true, structure: true, immobile: true,
       arrival: "rises beside {owner} for 4 rounds", leave: "sinks back through the door" },
+    // kaipo (muse-kaipo-spec KA1; R-20261213-72, -73): Mala's friend. Every player has him; engine/kaipo.js plays him. Nothing here may say that he died.
+    kaipo: { name: "Kaipo", of: "everyone", sprite: "kaipo", primary: null, secondary: null, manual: true, fearless: true,
+      lf: 40, turns: null, wordless: true, nudge: 2, curl: 4, curlWithin: 2, nibble: 2, roam: 4,
+      hello: "Kaipo is glad to see you.", curls: "Kaipo curls up beside {name}. (+{n} LF)", curlsWell: "Kaipo curls up beside {name}.",
+      curlWhy: "Rest within {r} tiles of Kaipo and he comes over: +{n} LF, once a round.", nibbles: "Kaipo nibbles the {plant}. (+{n} LF; the plant is fine.)",
+      sleeps: "Kaipo curls up and falls asleep.", wakes: "Kaipo is awake again, and glad to see you.", waits: "Kaipo is glad to see you." },
     // agi (Mala, 2026-10-12): a small chance that the Tech Billionaire's AGI gets out when he is at 40% and jumps in
     // on his side. One 10% roll per battle, like the Freemason; a miss is silent (it stays contained).
     // Mala: "it should be the real AGI not a 4 turn mini summon". The key IS the character id, so every takeoff rule
@@ -2746,10 +2753,24 @@
         if (!concepts.periodicity.abilities.includes(id)) concepts.periodicity.abilities.push(id);
       }
     }
-    for (const c of ["mise_en_place", "homology", "ma", "credit", "cooperative_principle", "substitution", "paradox", "augury"]) if (!concepts[c] && Kits.stagedConcepts[c]) {   // playable (Mala, 2026-10-28): whoever equips it gets its kit; Rack and Label and Parallel Prep carry no class pair (the Chef, 2026-10-30, holds it but leaves them open) Cooperative Principle (five-concepts P1, 2026-11-11) joins that list.
+    for (const c of ["mise_en_place", "homology", "ma", "credit", "cooperative_principle", "substitution", "paradox", "augury", "compound_interest"]) if (!concepts[c] && Kits.stagedConcepts[c]) {   // playable (Mala, 2026-10-28): whoever equips it gets its kit; Rack and Label and Parallel Prep carry no class pair (the Chef, 2026-10-30, holds it but leaves them open) Cooperative Principle (five-concepts P1, 2026-11-11) joins that list. Investor IV1: Compound Interest becomes playable (ledger + Seed Capital / Liquidation / Critical Mass).
       const { channel, ...def } = Kits.stagedConcepts[c];
       concepts[c] = { ...def, abilities: [] }; conceptDamageTypes[c] = channel;
       for (const id of def.abilities || []) if (abilities[id] && !concepts[c].abilities.includes(id)) concepts[c].abilities.push(id);   // Paradox FR1a: kit abilities authored in Kits.abilities (no staged ultimate yet) join the list here, after the playableKits merge
+    }
+    // The Investor IV1: castable Compound Interest techniques (staged kits already author the design fields).
+    if (concepts.compound_interest && Kits.staged) {
+      const live = (id, effect, extra = {}) => {
+        const st = Kits.staged[id]; if (!st || abilities[id]) return;
+        abilities[id] = { name: st.name, concepts: st.concepts, tier: st.tier, delivery: st.delivery, target: st.delivery === "placed" ? "tile" : "enemy",
+          area: st.area || { shape: "single" }, cost: st.cost, tempoCost: st.tier === "basic" ? 25 : st.tier === "refined" ? 35 : 50, range: st.range ?? 0, potency: st.potency ?? 0,
+          damageType: st.channel || "nigredo", effect, effectCategory: "constructive", mechanism: st.mechanism, reveal: st.reveal, announce: st.announce || null,
+          price: st.price, counter: st.counter, teaches: st.teaches, classKind: null, ...extra };   // classKind marks a promoted staged row (tests/staged-kits.test.mjs)
+        if (!concepts.compound_interest.abilities.includes(id)) concepts.compound_interest.abilities.push(id);
+      };
+      live("seedCapital", "seedCapital", { target: "tile", domains: ["ideas", "action"] });
+      live("liquidation", "liquidation", { target: "enemy", domains: ["ideas", "action", "others"] });
+      live("criticalMass", "criticalMass", { target: "enemy", timing: "announced", announce: "The years have done their work.", domains: ["ideas", "action", "others"] });
     }
     // Prophecy S2 (muse-prophecy-spec; R-20261124-20): Augury's two techniques are castable rows here, riding prophecy/prophecy.js (S1).
     // Written Before, its ultimate, stays a staged kit row (not castable in S2). The readings are the resolver's: moves | acts.

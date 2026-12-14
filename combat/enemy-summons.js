@@ -20,8 +20,9 @@
     const dreamBonus = inDream(s, a, H) && (a?.widenedPalace || hasTraitId(a, "masterSummoner")) ? 1 : 0;
     return Math.min(cap, baseMax + dreamBonus);
   }
-  function qualifies(a) {
-    return a?.side === "enemy" && !a.summon && !a.summonBinding && !a.monster && a.lf > 0 && !a.defeated &&
+  // evenSides: the neutral benches (tools/sim.mjs) give either team the call; in a game battle it is a foe's (R-20261213-78)
+  function qualifies(a, s) {
+    return (a?.side === "enemy" || (!!s?.rules?.evenSides && a?.side === "player")) && !a.summon && !a.summonBinding && !a.monster && a.lf > 0 && !a.defeated &&
       (!!EI?.active(a).some(i => i.id === "proficientSummoner") || traitSummoner(a));
   }
   function profile(s, a, H) {
@@ -44,12 +45,12 @@
     if (!H.inside(s, x, y)) return false;
     const d = H.dist(s, a.x, a.y, x, y), barrier = H.barrierAt(s, x, y);
     return d >= r.minRange && d <= r.maxRange && H.dreamSame(s, a.x, a.y, x, y) &&
-      !H.actorAt(s, x, y) && !(s.wild || []).some(u => u.form === "unit" && !u.defeated && u.x === x && u.y === y) &&
+      !H.actorAt(s, x, y) && !(s.wild || []).some(u => u.form === "unit" && !u.defeated && H.coversTile(u, x, y)) &&
       !H.tileAt(s, x, y).blocksMove && (!barrier || barrier.passable) &&
       !(s.arena.objects || []).some(o => o.blocksMove && o.hp !== 0 && o.x === x && o.y === y);
   }
   function readiness(s, a, H) {
-    if (!qualifies(a)) return { ok: false, reason: "Enemy group calls need equipped Imagination and Full Believer on one living caller." };
+    if (!qualifies(a, s)) return { ok: false, reason: "Enemy group calls need equipped Imagination and Full Believer on one living caller." };
     if (!H.dreamSpaceRules?.makeEnemyDreamActor) return { ok: false, reason: "Enemy dream summoning is unavailable." };
     const p = profile(s, a, H), used = new Set(a.enemySummonUsed || []);
     if (p.active.length >= p.maxActive) return { ok: false, reason: `All ${p.maxActive} summon slots are occupied.` };

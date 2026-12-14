@@ -117,9 +117,21 @@
       }
     }
     function resolveDreamAbility(s, a, inst) {
+      const ledgerTarget = inst.aim && actorAt(s, ...inst.aim);
+      if (ledgerTarget?.kind === "asset" && ledgerTarget.ledgerOwner && !ledgerTarget.defeated && ((["tick", "rewind"].includes(inst.ability) && ledgerTarget.side === a.side) || (inst.ability === "clinch" && ledgerTarget.side !== a.side))) {
+        const L = typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
+        const owner = s.actors[ledgerTarget.ledgerOwner];
+        if (owner && L) {
+          if (inst.ability === "clinch") L.applyConstraint(s, owner, { log });
+          else L.advanceAccrualNow(s, owner, { log, hasSight: classH().hasSight });
+        }
+        return;
+      }
+
       ClassRuntime?.noMoreTrim?.(s, a, inst, { dist, log, actorAt });
       if (inst.effect === "markTrace") return H.States.traceResolve(s, a, inst);
       if (inst.effect === "cure") return H.States.cureResolve(s, a, inst);
+      if (inst.effect === "encounter") return H.EncounterRuntime?.resolve(s, a, inst, H);
       if(inst.scribedEffects){resolveScribedEffects(s,a,inst);return;}
       const why = [];
       if (inst.mult !== 1) why.push(`Combined committed potency multiplier ×${+inst.mult.toFixed(3)}.`);
@@ -127,7 +139,7 @@
       // every boss effect to damage/guard. If the adapter ever preserves custom effects,
       // prefer inst.effect === "visage".
       if (inst.ability === "boss_emissary_unbearableVisage") { visageGaze(s, a, inst.tiles); return; }
-      { const t = H.Greedigut?.resolve(s, a, inst, why) || H.Tally?.resolve(s, a, inst, why); if (t === true) return; if (t) inst = t; }   // Exile G1 Notice; the ledger boss, matched by id (engine/tally.js)   // terrifying is biology now (visage trait, turns.js)
+      { const t = H.Greedigut?.resolve(s, a, inst, why) || H.Cryptobiosphere?.resolve(s, a, inst) || H.Tally?.resolve(s, a, inst, why); if (t === true) return; if (t) inst = t; }   // Exile G1 Notice; CB2 spore/root/curl/knit; the ledger boss (engine/tally.js)
       if (inst.ability === "bastionCollapse" && ab(inst.ability)?.fold) inst = bastionFold(s, a, inst, why);   // Bastion Collapse: the boundaries in reach set its weight
       if (inst.effect === "imaginedRehearsal") {
         a.status.imaginedRehearsal = { label: "Pictured arrival", owner: a.id, hints: C.rules.imagination.rehearsalHints, expiresAt: a.ownerTurns + 1 };
@@ -176,7 +188,7 @@
         return;
       }
       if(inst.effect?.startsWith("archivist")) {
-        const viewer=a.side==="player" ? "player" : a.id;
+        const viewer=a.side==="player" && !s.rules.evenSides ? "player" : a.id;
         const knowledge=s.insight.knowledge[viewer] ||= {};
         const index=target=>{
           const deck=s.insight.decks[target.id];if(!deck || !insightRules)return;
@@ -477,6 +489,15 @@
         if (MaidSystems) for (const [x, y] of zone.values()) if (MaidSystems.addFilth(s, x, y, 1)) trampled++;
         if (trampled) log(s, { kind: "terrain", actor: a.id, text: `The stampede churns ${trampled} tiles: crossing costs +10 AP until it is cleaned.` });
         settleDeferredCharge(s, a, inst, struck);
+        return;
+      }
+      if (inst.effect === "seedCapital" || inst.effect === "liquidation" || inst.effect === "criticalMass") {   // The Investor IV1
+        const L = (typeof module === "object" && module.exports ? (() => { try { return require("../investor/ledger.js"); } catch { return null; } })() : globalThis.ConceptCombatInvestorLedger);
+        if (!L) return;
+        const err = inst.effect === "seedCapital" ? L.resolveSeed(s, a, inst, H)
+          : inst.effect === "liquidation" ? L.resolveLiquidation(s, a, inst, H)
+          : L.resolveCriticalMass(s, a, inst, H);
+        if (err) log(s, { kind: "miss", actor: a.id, text: err });
         return;
       }
       if (inst.effect === "dropPropagule") {
@@ -1536,7 +1557,7 @@
       return result;
     }
     function knockMove(s, a, t, n, inst, direction = "push") {
-      const current = direction === "current";
+      const current = direction === "current" || direction === "pressure";   // both carry a unit to one exact tile (inst.from, inst.to): every resist holds, no shove bonus applies
       if (!current) n = H.fruitPushBonus?.(s, a, t, n, direction) ?? n;   // Sinkerfruit (respec S2b1): Mainspring
       if (!current && direction === "push" && a) {   // Sumo S2: salt and the Vow of the Ring read here, the one place every technique shove passes
         if (a.status?.saltToss && a.status.saltToss.expiresAt > a.ownerTurns && s.order?.[s.turnIndex] === a.id) { n += a.status.saltToss.tiles ?? 1; a._saltPrimed = true; }   // spent in knock(), only if the shove moves someone
@@ -1554,7 +1575,7 @@
         const shifted = t.x !== x || t.y !== y;
         t.x = x; t.y = y;
         if (shifted) H.breakHoldsApart?.(s, t);   // forced apart, the hold breaks at once (Mala, 2026-10-26)
-        if (shifted) ClassRuntime?.hunterForcedMove?.(s, current ? null : a, t, classH(), current ? "The current" : null);   // Big Game Hunter: an enemy's shove or a water current knocks Charged loose (H3a, R-20261127-06)
+        if (shifted) ClassRuntime?.hunterForcedMove?.(s, current ? null : a, t, classH(), current ? (direction === "pressure" ? "The pressure" : "The current") : null);   // Big Game Hunter: an enemy's shove or a water current knocks Charged loose (H3a, R-20261127-06)
         if (t.wild) { const live = s.wild.find(m => m.id === t.id); if (live) { live.x = x; live.y = y; } }
         // Established Guard's counter is a shove that actually moves him. A slam into a wall never calls place.
         if (shifted && t.status?.establishedGuard) {
@@ -1601,8 +1622,8 @@
       if (current) {
         const [nx, ny] = inst.to, [x, y] = inst.from;
         place(nx, ny);
-        log(s, { kind: "move", actor: t.id, forced: true, direction, path: [inst.from, inst.to], text: `The current drags ${t.name} downstream to (${nx},${ny}).` });
-        applyFall(s, null, t, heightAt(s, x, y), heightAt(s, nx, ny), false, "carried by the current");
+        log(s, { kind: "move", actor: t.id, forced: true, direction, path: [inst.from, inst.to], text: direction === "pressure" ? `The pressure moves ${t.name} to (${nx},${ny}).` : `The current drags ${t.name} downstream to (${nx},${ny}).` });
+        applyFall(s, null, t, heightAt(s, x, y), heightAt(s, nx, ny), false, direction === "pressure" ? "shoved" : "carried by the current");
         if (!t.defeated) applyEntryEffects(s, null, t, nx, ny, "is carried into");
         checkOw(x, y);
         return;
@@ -1613,8 +1634,9 @@
       }
       if (t.id === a.id) { log(s, { kind: "note", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} shoves against themselves and goes nowhere.`, why: ["A shove needs someone else to push against."] }); return; }   // zero-vector displacement is undefined; decline it instead of inventing a self-collision
       const sign = direction === "pull" ? -1 : 1;
-      const dx = Math.sign(t.x - a.x) * sign, dy = Math.sign(t.y - a.y) * sign;
-      let [sx, sy] = Math.abs(t.x - a.x) >= Math.abs(t.y - a.y) ? [dx, 0] : [0, dy];
+      const [hx, hy] = t.wild || t.beast ? H.nearTile(t, a.x, a.y) : [t.x, t.y], [ox, oy] = a.beast ? H.nearTile(a, hx, hy) : [a.x, a.y];   // a beast wider than one tile (the Kraken) is shoved from the side that was hit, not from its corner
+      const dx = Math.sign(hx - ox) * sign, dy = Math.sign(hy - oy) * sign;
+      let [sx, sy] = Math.abs(hx - ox) >= Math.abs(hy - oy) ? [dx, 0] : [0, dy];
       if (waterPull) {
         let anchor = null, best = Infinity;   // the caster's nearest standing water, ties in reading order
         for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
@@ -1751,6 +1773,7 @@
           return stay(`${t.name}'s roots hold against the pocket, but the force topples them: staggered.`, "Root + forced movement: displacement cancelled, balance lost.");
         }
       }
+      if ((t.wild || t.beast) && H.sized(t) && !H.footOpen(s, t, tx, ty, "move")) return stay(`${t.name} is too big for (${tx},${ty}): it stays in the water.`, "The whole body has to fit where it lands, every tile of it in water.");   // the Kraken
       const from = [t.x, t.y];
       t.x = tx; t.y = ty;
       if (t.wild) { const live = s.wild.find((m) => m.id === t.id); if (live) { live.x = tx; live.y = ty; } }

@@ -67,7 +67,7 @@
           const x = near[0] + dx, y = near[1] + dy;
           if (x < P.x0 || x >= P.x0 + P.w || y < 0 || y >= h || taken.has(key(x, y))) continue;
           if (tileAt(s, x, y).blocksMove || actorAt(s, x, y) || barrierAt(s, x, y)) continue;
-          if ((s.wild || []).some((m) => m.form === "unit" && m.x === x && m.y === y)) continue;
+          if ((s.wild || []).some((m) => m.form === "unit" && H.coversTile(m, x, y))) continue;
           return [x, y];
         }
       return null;
@@ -84,7 +84,7 @@
           const x = sx + dx, y = sy + dy;
           if (x < 0 || x >= landW || y < 0 || y >= h || taken.has(key(x, y))) continue;
           if (tileAt(s, x, y).blocksMove || actorAt(s, x, y) || (barrierAt(s, x, y) && !barrierAt(s, x, y).passable)) continue;
-          if ((s.wild || []).some((m) => m.form === "unit" && !m.defeated && m.x === x && m.y === y)) continue;
+          if ((s.wild || []).some((m) => m.form === "unit" && !m.defeated && H.coversTile(m, x, y))) continue;
           return [x, y];
         }
       return null;

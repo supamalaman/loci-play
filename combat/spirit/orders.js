@@ -238,7 +238,7 @@
     const SP = Spirit();
     s.shotsCalled = s.shotsCalled || {};
     for (const side of new Set(Object.values(s.actors || {}).map((u) => u.side))) {
-      if (side === "player" || s.shotsCalled[side]) continue;   // the player conducts their own; each leader calls it once a battle
+      if ((side === "player" && !s.rules?.evenSides) || s.shotsCalled[side]) continue;   // the player conducts their own (evenSides: the neutral benches have no player); each leader calls it once a battle
       const cache = SP?.cached(s, side, H);
       const leader = Object.values(s.actors || {}).find((u) => u.side === side && living(u) && SP?.cached(s, side)?.roles?.[u.id] === "leader");
       const focus = cache?.signals?.focus;

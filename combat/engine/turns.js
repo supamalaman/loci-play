@@ -140,6 +140,10 @@
     function beginRound(s) {
       s.round += 1;
       if (s.round === 1) H.RivalAims?.battleStart?.(s, H);
+      if (s.encounterRuntime) {
+        H.EncounterRuntime?.settle(s, H);
+        if (s.outcome) return;
+      }
       H.mysteryTick?.(s);   // Mystery (Muse W2.5): set plans age; stale ones fade unrevealed
       if (s.round === 1) H.animeOrbit?.(s);   // the anime orbit (engine/anime-orbit.js): each Anime Protagonist brings one anime kit
       if (s.round === 1 && s.actors.player && !s.spawnBase) s.spawnBase = H.clone(s.actors.player);   // what spawned bodies are built from (queries.js freshBody): the player before any battle state
@@ -265,6 +269,8 @@
       // Repeated-channel adaptation measures one attacker's action turn at a time.
       s.turnDamageCounts = {};
       if (!buriedAtStart) a.ownerTurns += 1;
+      // The Investor IV1: ledger accrual/expiry after the beat return and ownerTurns tick (never on a beat).
+      { const L = (typeof module === "object" && module.exports ? (() => { try { return require("../investor/ledger.js"); } catch { return null; } })() : globalThis.ConceptCombatInvestorLedger); if (L && a && !s.preview) L.ownerTurnStart(s, a, H); }
       if (a?.husk) { a.tempo = 0; if (!s.preview) endTurn(s); return; }
       H.summonRules?.Tandem?.turnStart(s, a, dist, log);   // Tandem T1: a tandem that starts its turn outside its leash strains for this turn
       H.mysteryTurnStart?.(s, a);   // Mystery (Muse W2.5): on-turn-start set plans fire
@@ -371,7 +377,7 @@
       if(a.committed?.expiresAt<=a.ownerTurns){a.committed=null;log(s,{kind:"expire",actor:a.id,text:`${a.name}'s Burn the Boats commitment ends.`});}
       if(a.order){const ord=a.order;a.order=null;if(a.ai){a.pendingOrder=ord;log(s,{kind:"order",actor:a.id,target:ord.by,text:`${a.name} receives an optional Executive Direction for this turn.`});}else log(s,{kind:"order",actor:a.id,target:ord.by,text:`${a.name} may accept or decline ${ord.abilityId} this turn.`});}
       if (a.focus && a.focus.expiresAt <= a.ownerTurns) { log(s,{kind:"expire",actor:a.id,target:a.focus.target,text:`${a.name}'s Focus on ${s.actors[a.focus.target]?.name||"the target"} fades.`}); a.focus=null; }
-      for(const k of ["immovable","exposed","attention","rangeBuff","tippingPoint","ambush","slowStart","lockMove","imaginedRehearsal"]) if(a.status[k]?.expiresAt<=a.ownerTurns){
+      for(const k of ["immovable","exposed","attention","rangeBuff","tippingPoint","ambush","slowStart","lockMove","hyphalNet","imaginedRehearsal"]) if(a.status[k]?.expiresAt<=a.ownerTurns){
         if(k==="tippingPoint")log(s,{kind:"expire",actor:a.id,text:`${a.name}'s Tipping Point mark expires without crossing the threshold.`});
         if(k==="attention")log(s,{kind:"expire",actor:a.id,target:a.status[k].target,text:`${a.name}'s Undivided Attention ends.`});
         if(k==="ambush")log(s,{kind:"expire",actor:a.id,text:`${a.name}'s ambush window closes.`});
@@ -435,6 +441,7 @@
       riteTick(s, a);   // Rites (Muse-2): the bank hold ticks beside the capture chant
       H.FireDance?.turnStart(s, a);   // Fire Dance D1/D2: soak/defeat breaks; Lava heat scorches foes beside a link
       poisonTick(s, a);   // after the turn's action points are set, so the loss is felt this turn
+      H.Cryptobiosphere?.turnStart?.(s, a);   // CB2 Spore Veil: 10 AP for starting a turn inside
       coilTick(s, a);   // S3 Crushing Coil: a foe held in water by the Tidewrestler pair takes 4 at their turn start
       if (H.Injury?.bleedTick(s, a)) { endTurn(s); return; }   // wound-bleed is honest LF damage: a corpse yields the turn
       if (a.status.catharsis && a.status.catharsis.expiresAt <= a.ownerTurns) a.status.catharsis = null;
@@ -572,6 +579,10 @@
       }
       splitBeat(s, a);   // True Super Speed SS4: half now, half in the second beat
       if (a.tempo <= 0) { log(s, { kind: "tempo", actor: a.id, text: `${a.name} has no action points after debt and turn-start effects; the turn passes.` }); endTurn(s); }
+      else refreshEncounterRuntimeInput(s);
+    }
+    function refreshEncounterRuntimeInput(s) {
+      if (s.encounterRuntime && H.decider(s)?.kind === "turn") H.EncounterRuntime?.inputReady(s, s.actors[currentId(s)], isBeat(s), H);
     }
     function summonSnapshot(s) { return { round: s.round, width: s.arena.w, height: s.arena.h,
       units: [...Object.values(s.actors), ...(s.wild || []).map(m => ({ ...m, wild: true }))] };
@@ -659,6 +670,7 @@
         if (def.cleanse && !t.cleansed.includes(a.id)) {
           const k = IG.rules.tofuCleanses.find((key) => a.status?.[key]);
           if (k) { a.status[k] = null; t.cleansed.push(a.id); log(s, { kind: "effect", actor: h.id, target: a.id, text: `The ${t.name} eases ${a.name}: ${k} ends.` }); }
+          else if (H.Injury?.ease(s, h, a).length) t.cleansed.push(a.id);
         }
       }
     }
@@ -679,6 +691,7 @@
         if (a?.beatNo === 1) { a.beatNo = 0; log(s, { kind: "turn-end", actor: a.id, text: `${a.name} ends the second beat.` }); }
         return roundTail(s);
       }
+      if (s.encounterRuntime) H.EncounterRuntime?.inputFinished(s, a);
       totemTurnEnd(s, a);   // ingredient totems: the host's count runs at her turn end (not the turn she woke it)
       ClassRuntime?.ma?.turnEnd(s, a, log);   // Ma (five concepts M1): a still turn in Still Stance banks 1
       ClassRuntime?.shardback?.turnEnd(s, a, log);   // Shardback F5a: Hard Place, +1 ΦF for a turn ended on ground she made
@@ -757,7 +770,9 @@
       if (a.form?.golden) for (const ally of Object.values(s.actors).filter(u => u.id !== a.id && u.side === a.side && !u.defeated && dist(s, a.x, a.y, u.x, u.y) <= 3)) {
         const before = ally.lf; ally.lf = Math.min(ally.maxLF, ally.lf + (bossRules?.data?.integratedSelf?.radianceHeal ?? 5));   // 5 → 10 (2026-10-17)
         if (ally.lf > before) log(s, { kind: "heal", actor: a.id, target: ally.id, text: `${ally.name} recovers ${ally.lf - before} LF in the Integrated Self's radiance.` });
-        for (const status of ["stun", "entangled", "exposed", "immovable"]) if (ally.status[status]) { ally.status[status] = null; log(s, { kind: "heal", actor: a.id, target: ally.id, text: `${ally.name}'s ${status} clears in the golden radiance.` }); break; }
+        const status = ["stun", "entangled", "exposed", "immovable"].find((k) => ally.status[k]);
+        if (status) { ally.status[status] = null; log(s, { kind: "heal", actor: a.id, target: ally.id, text: `${ally.name}'s ${status} clears in the golden radiance.` }); }
+        else H.Injury?.ease(s, a, ally);
       }
       if (a.form && bossRules) { const form = bossRules.endOfTurnForms(a); Object.assign(a, form.player); if (!("sprite" in form.player)) delete a.sprite; if (form.player.form === null) a.form = null; for (const ev of form.events) log(s, ev); }
       for(const e of s.terrainEffects||[])if(e.kind==="rainGarden"&&e.tiles.includes(key(a.x,a.y))&&s.actors[e.owner]?.side===a.side&&s.actors[e.owner]?.ownerTurns<e.expiresAt&&!a.defeated){const before=a.lf;a.lf=Math.min(a.maxLF,a.lf+4);if(a.lf>before)log(s,{kind:"heal",actor:e.owner,target:a.id,tiles:[[a.x,a.y]],text:`${a.name} rests in the Rain Garden and recovers ${a.lf-before} LF.`});}
@@ -874,6 +889,6 @@
     }
 
     return { beginRound, patchAt, createSuccessionPatch, setPatchStage, advanceSuccessionRound, disturbSuccession, startTurn, continueTurnStart,
-      summonSnapshot, applySummonUltimateEffects, expire, endTurn, revealDreamSummons, applyRevealEffect, armDrilledPucks };
+      refreshEncounterRuntimeInput, summonSnapshot, applySummonUltimateEffects, expire, endTurn, revealDreamSummons, applyRevealEffect, armDrilledPucks };
   })();
 });

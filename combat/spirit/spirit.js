@@ -12,7 +12,8 @@
     roleFocus: { leader: 1, striker: 1.5, screen: 0.5, scout: 1, admin: 0 },
     roleProtect: { leader: 1, striker: 0.5, screen: 1.5, scout: 1, admin: 0 } };
   const R = (s) => ({ ...TUNABLES, ...(s.rules?.spirit || {}) });
-  const live = (s, side) => Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !u.husk && u.side === side);
+  const dog = (u) => u.companion?.key === "kaipo";   // he is nobody's fighter: no side counts him
+  const live = (s, side) => Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !u.husk && !dog(u) && u.side === side);
   const lfSum = (us) => us.reduce((n, u) => n + Math.max(0, u.lf || 0), 0);
   const lfFrac = (u) => (u.maxLf || u.maxLF || 1) > 0 ? Math.max(0, u.lf || 0) / (u.maxLf || u.maxLF || 1) : 0;
   const dist = (s, x1, y1, x2, y2) => Math.abs(x1 - x2) + Math.abs(y1 - y2);
@@ -27,7 +28,8 @@
     return true;
   }
   // The player's side assesses (telegraphs, Observe reads) but its fighters decide for themselves.
-  const aiSide = (s, a) => a.side !== "player" && conducted(s, a.side);
+  // evenSides: in the neutral benches (tools/sim.mjs) nobody is the player, so both teams are conducted (R-20261213-78).
+  const aiSide = (s, a) => (a.side !== "player" || !!s.rules?.evenSides) && conducted(s, a.side);
 
   // SP-03: the side knows only what it can see — the established veiled rule (ai.js),
   // and only sides it is at war with. Veiled foes shrink every denominator below.
@@ -35,7 +37,7 @@
   function knownFoes(s, side, H) {
     const us = live(s, side), rep = us[0] || null;
     const atWar = H?.Factions?.atWar;
-    return Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !u.husk && u.side !== side && u.side !== "bystander" && u.side !== "wild" && !veiled(u) && (!atWar || atWar(s, rep, u)));
+    return Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !u.husk && !dog(u) && u.side !== side && u.side !== "bystander" && u.side !== "wild" && !veiled(u) && (!atWar || atWar(s, rep, u)));
   }
   function stanceOf(s, side, H) {
     const us = live(s, side), them = knownFoes(s, side, H);

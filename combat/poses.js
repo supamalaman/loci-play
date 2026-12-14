@@ -91,6 +91,8 @@
     return true;                                                     // self buffs, stances, reads
   }
 
+  // Support ultimates show Cast Def; these show the caster's own Ultimate art instead (the Bard raises his lute).
+  const SHOWPIECE = ["balladOfTheBattle"];
   // src: { type, response, ability, name, effect, def }   def = the ability definition when there is one
   function route(src = {}) {
     if (src.pose) return src.pose;
@@ -102,6 +104,7 @@
     if (src.type === "grapple" || src.type === "throw") return "punch";                      // a Grapple reaches with the same arm
     if (src.type === "gunShot") return "shoot";                      // a worn gun fires: asked before Strike, because its hits carry ability: "strike" too
     if (isStrike(src)) return "punch";                               // a Strike is a punch even though its damage events carry ability: "strike"
+    if (SHOWPIECE.includes(src.ability)) return "ultimate";
     if (isHelpful(def, src)) return "cast-def";
     return (def.tier || src.tier) === "ultimate" ? "ultimate" : "cast-off";
   }

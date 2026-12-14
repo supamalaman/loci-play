@@ -165,7 +165,7 @@
     totems: {
       bokChoy: { name: "Bok Choy Totem", sprite: "hotpot-bok-choy", heal: 2, text: "Allies within 2 heal 2 LF at the start of each of their turns." },
       shiitake: { name: "Shiitake Totem", sprite: "hotpot-shiitake", phi: 1, text: "Allies within 2 recover 1 ΦF at the start of each of their turns." },
-      tofu: { name: "Tofu Totem", sprite: "hotpot-tofu", cleanse: true, text: "At the start of each of their turns, an ally within 2 is freed of one of these (once per ally): bleeding, poison, burning, entangled, stagger, dread, soaked, woozy, drunk, wrapped or a lodged seed. Stuns and grapples hold." },
+      tofu: { name: "Tofu Totem", sprite: "hotpot-tofu", cleanse: true, text: "At the start of each of their turns, an ally within 2 is freed of one of these (once per ally): bleeding, poison, burning, entangled, stagger, dread, soaked, woozy, drunk, wrapped or a lodged seed; with none of them, an injury eases. Stuns and grapples hold." },
       // T2 (spec section 3): the three "while in range" totems. They are read where the thing happens (the move budget, the hit), not at turn start.
       veganShrimp: { name: "Shrimp Totem", sprite: "hotpot-shrimp", move: 1, text: "Allies within 2 move 1 tile further." },
       napaCabbage: { name: "Napa Totem", sprite: "hotpot-napa", hitLess: 2, hitFloor: 1, text: "Each hit an ally within 2 takes is 2 lower (never below 1)." },

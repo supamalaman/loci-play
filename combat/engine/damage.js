@@ -358,7 +358,7 @@
         return 0;
       }
       if (potency > 0 && TandemAnswer()?.shielded(s, tgt)) { log(s, { kind: "tandemAnswer", actor: src?.id || null, target: tgt.id, held: true, text: `${tgt.name} is held: the blow takes nothing.`, why: ["The Answer holds them at 1 LF (Tandem T5b)."] }); return 0; }   // Tandem T5b: a user waiting on the Answer, or holding (Hold), takes no damage
-      if (src && potency > 0) {
+      if (s.encounterRuntime && src && src.side !== tgt.side && !opts.bleedOut && H.EncounterRuntime?.holdField?.(s, tgt, inst, potency0, H)) return 0; if (src && potency > 0) {
         const frac = soulFrac(src);
         if (frac < 1) { potency *= frac; why = (why || []).concat([`A thinning soul weakens the blow (×${frac.toFixed(2)}).`]); }
       }
@@ -816,13 +816,17 @@
         : null;
       if (civilianHarm) { ((s.cls ||= {}).civilianHarm ||= []).push(civilianHarm); H.Rep?.noteDeed?.(s, "civilianHarm", { actor: src, target: tgt, why: `${tgt.name} was hurt in the fight.` }); }
       if (!s.preview && src && src.side === "player" && tgt.side === "player" && src.id !== tgt.id && before > tgt.lf) H.Rep?.noteDeed?.(s, "betrayal", { actor: src, target: tgt, why: `${src.name} turned on ${tgt.name}.` });
+      if (tgt.kind === "asset" && tgt.lf <= 0 && !tgt.defeated) {   // Investor IV1: a destroyed ledger closes; nobody died, so no loot, grief or body
+        const L = typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
+        L.closeLedger(s, tgt, { ...H, log }, `${tgt.name} is destroyed.`);
+      }
       if (tgt.lf <= 0 && !tgt.defeated && !gentleSpare(s, src, tgt) && !doNoHarmSpare(s, src, tgt, before) && !H.States?.beforeDefeat(s, tgt, classH()) && !H.transmigrate?.(s, tgt) && !TandemAnswer()?.keepUp(s, tgt) && !(!opts.bleedOut && TandemAnswer()?.offer(s, tgt, src, log))) {   // the Tamer wakes in his vessel   // Bonds: The Retinue Rises   // Martial Artist: zenkai survival (Mala, 2026-10-22)
         tgt.defeated = true; delete tgt.status.playingDead; tgt.defeatedBy = opts.label !== "Burial" && src && src.id !== tgt.id ? src.id : null; for (const e of (H.Sealing?.onSealerDown?.(s, tgt) || [])) log(s, { kind: "seal", actor: e.foe, text: e.text });   // the killer, for the corpse (ritual burial; revenge later)   // W2.3: a dead sealer's binds drop
         if (civilianHarm) civilianHarm.killed = true;
         if (tgt.defeatedBy && !s.preview && s.actors[tgt.defeatedBy]?.side === "player" && (tgt.traits || []).some((t) => (t?.id || t) === "divine") && !(s.cls ||= {}).divineFell) { s.cls.divineFell = true; H.Rep?.addRep(s, "divinity", -5, `${tgt.name} was of the gods.`); }   // Divine DV1: the gods watch, once a battle
         H.pactLeave(s, tgt);   // a pact summon falls: downed, no standing; kill the caller: the call ends
-        { const Spirit = (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onDeath?.(s, tgt, src && src.id !== tgt.id ? src.id : null, H); }   // group spirit: a fallen leader shocks now (SPIRIT-ORDER SPEC)
-        { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onDeath(s, tgt, H); }   // admiration: first falls, adjacent losses, ordered falls
+        { const Spirit = (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; if (!H.Kaipo?.is(tgt)) Spirit?.onDeath?.(s, tgt, src && src.id !== tgt.id ? src.id : null, H); }   // group spirit: a fallen leader shocks now (SPIRIT-ORDER SPEC)
+        { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; if (!H.Kaipo?.is(tgt)) OD?.onDeath(s, tgt, H); }   // admiration: first falls, adjacent losses, ordered falls
         { const Law = (typeof module === "object" && module.exports ? require("../law/law.js") : globalThis.ConceptCombatLaw) || null; Law?.onBearerFelled?.(s, H, tgt, src); }   // Bearer Law BL2: a felled Commandment bearer passes a borne law to the feller
         if (tgt.form?.golden) { delete tgt.form.golden; log(s, { kind: "form", target: tgt.id, text: `${tgt.name}'s gold falls away: defeat strips the form.`, why: ["EM1: gold is a form you visit — the knocked-out renders base."] }); }   // EM1 defeat-revert
         if (tgt.possessedByCourt) H.courtVesselFell?.(s, tgt);   // the body dies as itself; the court steps out
@@ -837,6 +841,7 @@
         if (tgt.id === (s.modeSetup?.hero || "player")) (s.dreamRecent ||= {}).heroFell = true;   // ambient dreams hear the hero fall
         if (Parley && Parley.isImmortal(tgt)) tgt.knockedOut = true;   // Immortal (Mala, 2026-10-08): knocked out, never killed
         if (H.Dispatch) H.Dispatch.onDefeat(s, H, tgt);
+        H.Cryptobiosphere?.onDefeat?.(s, tgt, src);   // CB2: earth-unit wound, no XP/loot
         log(s, { kind: "defeat", target: tgt.id, text: tgt.knockedOut ? `${tgt.name} is knocked out. Immortal: down, not dead.` : `${tgt.name} is defeated.` });
         if (!s.preview && tgt.side === "player" && tgt.id !== "player" && !tgt.summon && !tgt.summonBinding && !tgt.communed && !tgt.beast && !tgt.monster && !tgt.dream && !tgt.wild) { const ac = C.characters?.[tgt.character]?.subfaction; if (ac) H.Rep?.applyValuedDeed?.(s, ac, "allyFell", `${tgt.name} fell at your side.`); }
         H.broodBeadDrop(s, tgt, src);                                               // a Brood Mite felled after its mother: a 5% bead
@@ -856,7 +861,7 @@
         s.scheduled = s.scheduled.filter((e) => e.owner !== tgt.id);
         checkOutcome(s);
       }
-      if (tgt.defeated && src) H.fruitKilled?.(s, src, tgt, inst);   // Sinkerfruit (respec S1b): a kill the engine let stand, with the borrowed move
+      if (tgt.defeated && src && tgt.kind !== "asset") H.fruitKilled?.(s, src, tgt, inst);   // Sinkerfruit (respec S1b): a kill the engine let stand, with the borrowed move
       if (src && tgt && src.id !== tgt.id && s.actors[src.id]) H.mysteryAttacked?.(s, tgt, src, before - tgt.lf);   // MCR-02: springs only after the damage/survival/defeat decision is final (defeated victims don't spring)
       for (const u of sharedVictims) if (u.lf <= 0 && !u.defeated) {
         u.defeated = true; H.pactLeave(s, u); delete u.status.playingDead; if (Parley && Parley.isImmortal(u)) u.knockedOut = true; log(s, { kind: "defeat", target: u.id, text: `${u.name} is ${u.knockedOut ? "knocked out" : "defeated"} through Shared Burden.` });
@@ -877,6 +882,7 @@
       if (gl?.strip.length) for (const k of gl.strip) tgt.status[k] = null;
       if (H.monsterOf(inst) || tgt.status?.infected) H.monsterRider(s, src, tgt, inst, before);   // the classic monsters' named attacks and infection
       if (ClassRuntime) ClassRuntime.afterHit(s, src, tgt, inst, before - tgt.lf, classH());   // ClassRuntime
+      { const L = (typeof module === "object" && module.exports ? (() => { try { return require("../investor/ledger.js"); } catch { return null; } })() : globalThis.ConceptCombatInvestorLedger); if (L && before > tgt.lf) L.onHit(s, src, tgt, inst, before - tgt.lf, H); }   // Investor IV1: Pruning strips 2 capital once a round
       H.States?.afterHit(s, src, tgt, inst, before - tgt.lf, damageType);   // States: triggers, hurt breakers, hit clocks
       H.Exposure.hit(s, src, tgt, inst, before - tgt.lf);   // Exposure: repeated shots on one body
       { const edge = tgt.maxLF * (s.rules.inspiration?.nearDeathBelow ?? 0); if (tgt.lf > 0 && tgt.lf <= edge && before > edge) H.Inspiration.roll(s, tgt, "nearDeath"); }   // Inspiration: on the verge of death
@@ -1147,13 +1153,13 @@
     const opponentsOn = (s, src, tiles, includeWild = false) => {
       const set = new Set(tiles.map((t) => key(t[0], t[1])));
       const actors = Object.values(s.actors).filter((a) => !a.defeated && !a.status?.buried && (a.side !== src.side || ClassRuntime?.magenta?.betrayLegal?.(s, src, a)) && footprint(a).some(([x,y]) => set.has(key(x,y))));   // Magenta (R-20261124-15): unique biggest-threat ally is a legal line mark
-      if (includeWild) actors.push(...s.wild.filter((m) => m.form === "unit" && set.has(key(m.x, m.y))).map((m) => ({ ...m, wild: true, side: "wild", maxLF: m.maxLF, status: {} })));
+      if (includeWild) actors.push(...s.wild.filter((m) => m.form === "unit" && footprint(m).some(([x, y]) => set.has(key(x, y)))).map((m) => ({ ...m, wild: true, side: "wild", maxLF: m.maxLF, status: {} })));
       return actors;
     };
     const unitsOn = (s, tiles, includeWild = false) => {
       const set = new Set(tiles.map((t) => key(t[0], t[1])));
       const actors = Object.values(s.actors).filter((a) => !a.defeated && !a.status?.buried && footprint(a).some(([x,y]) => set.has(key(x,y))));
-      if (includeWild) actors.push(...s.wild.filter((m) => m.form === "unit" && set.has(key(m.x, m.y))).map((m) => ({ ...m, wild: true, side: "wild", maxLF: m.maxLF, status: {} })));
+      if (includeWild) actors.push(...s.wild.filter((m) => m.form === "unit" && footprint(m).some(([x, y]) => set.has(key(x, y)))).map((m) => ({ ...m, wild: true, side: "wild", maxLF: m.maxLF, status: {} })));
       return actors;
     };
     function terrainDamagingArea(inst) {

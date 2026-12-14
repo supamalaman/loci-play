@@ -214,6 +214,7 @@
         a.tempo -= ap;
         const r = Presence.kneel(s, H, a.id);
         if (!r.ok) { a.tempo += ap; return r.error; }
+        H.Kaipo?.rested(s, a);
       },
       swap(s, a, act) {
         const ap = Math.round(s.rules.actionCosts.swap * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)

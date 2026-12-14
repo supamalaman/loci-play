@@ -27,7 +27,7 @@
   const id=action.ability,st=status(s,a,id);if(!known(a,id))return 'That contract is not held.';if(!st.ready)return st.reason;
   const c=def(id).contract,p=progress(a,id,true);
   if(Object.values(c.active).some(Boolean)&&(a.soulOf||H.ClassRuntime?.relayFor?.(s,a,action,H.relayH())))return 'Maintained workshop effects currently require a body-origin cast.';
-  if(c.cast.onlyType&&c.cast.onlyType!=='none'){const t=typeof action.target==='string'?s.actors[action.target]:Array.isArray(action.target)?H.actorAt(s,...action.target)||s.wild?.find(t=>t.x===action.target[0]&&t.y===action.target[1]):null;if(!t||!matches(s,t,c.cast.onlyType))return 'This technique only targets '+D.specialties[c.cast.onlyType].name+'.';}
+  if(c.cast.onlyType&&c.cast.onlyType!=='none'){const t=typeof action.target==='string'?s.actors[action.target]:Array.isArray(action.target)?H.actorAt(s,...action.target)||s.wild?.find(t=>H.coversTile(t, action.target[0], action.target[1])):null;if(!t||!matches(s,t,c.cast.onlyType))return 'This technique only targets '+D.specialties[c.cast.onlyType].name+'.';}
   if(c.cast.lf){a.lf-=c.cast.lf;H.log(s,{kind:'contractCost',actor:a.id,amount:c.cast.lf,text:`${a.name} pays ${c.cast.lf} LF for ${def(id).name}; this is a cost, not damage.`});}
   if(c.cast.reaction){a.reaction=0;emit(s,a,'spends the reaction promised on the sheet.');}
   authorize(s,a,id);p.index=0;p.count=0;delete p.prepared;if(c.reset==='once')p.spent=true;

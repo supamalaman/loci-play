@@ -25,6 +25,7 @@
         }
         return out;
       }
+      if (shp === "square") { const r = m.area.radius || 1, out = []; for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) if (inside(s, x, y) && !tileAt(s, x, y).blocksMove) out.push([x, y]); return out; }   // around the aimed tile (the Cryptobiosphere's Spore Veil)
       if (shp === "plus") return [[tx, ty], ...DIRS.map(([dx, dy]) => [tx + dx, ty + dy])].filter(([x, y]) => inside(s, x, y) && !tileAt(s, x, y).blocksMove);
       if (shp === "line") {
         const path = line(a.x, a.y, tx, ty).slice(1, 1 + (m.area.length || 999));
@@ -107,6 +108,7 @@
         for (const [x,y] of tiles) if (actorAt(s,x,y) || barrierAt(s,x,y) || tileAt(s,x,y).blocksMove || s.arena.objects?.some(o => o.x === x && o.y === y && o.blocksMove)) return fail(`The design line is blocked at (${x},${y}).`);
         return { ok: true, tiles };
       }
+      if (m.effect === "encounter") return H.EncounterRuntime?.aim(s, a, m, action, H) || fail("That technique is not in this fight.");
       if (m.effect === "cure") return H.States.cureTarget(s, a, m, actorAt(s, tx, ty), [tx, ty], action.cureChoice);
       // Resonant Heirlooms JI1: the instrument source gate runs before any generic targeting. It checks the
       // speaking focus, the tier, hands/silence and the Tune rules; queued AP-stun alone is not a ban.
@@ -124,6 +126,21 @@
         }
       }
       const songError=Performers?.beforeAbility(s,a,m);if(songError)return fail(songError);
+      // What the ledger refuses has no target, so an improviser's verse pool (borrowPool) never deals a Liquidation with nothing to liquidate.
+      if (["seedCapital", "liquidation", "criticalMass"].includes(m.ability)) {
+        const L = typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
+        const no = L?.refuse(s, a, { ability: m.ability }); if (no) return fail(no);
+      }
+      // R-20261213-67: Timing can tend an allied ledger, and Clinch can slow a hostile one.
+      const ledgerTarget = tx != null && actorAt(s, tx, ty);
+      const ledgerTiming = ["tick", "rewind"].includes(m.ability) && ledgerTarget?.kind === "asset" && ledgerTarget.ledgerOwner && ledgerTarget.side === a.side && !ledgerTarget.defeated;
+      const ledgerClinch = m.ability === "clinch" && ledgerTarget?.kind === "asset" && ledgerTarget.ledgerOwner && ledgerTarget.side !== a.side && !ledgerTarget.defeated;
+      if (ledgerTiming || ledgerClinch) {
+        if (dist(s, a.x, a.y, tx, ty) > (ledgerClinch ? 1 : effectiveRange(s, a, m, tx, ty))) return fail("The ledger is out of reach.");
+        if (!hasSight(s, a.x, a.y, tx, ty)) return fail("No clear view to the ledger.");
+        if (ledgerTiming && (ledgerTarget.accrualsLeft <= 0 || ledgerTarget.timingRound === s.round)) return fail("The ledger has no available Timing accrual this round.");
+        return { ok: true, tiles: [[tx, ty]], targets: [ledgerTarget.id] };
+      }
       if (ClassRuntime && m.effect === "classEffect") {
         if (m.ability === "clearTheObstruction" && MaidSystems?.canClean(s, a, tx, ty) && dist(s, a.x, a.y, tx, ty) <= 1 && hasSight(s, a.x, a.y, tx, ty))
           return { ok: true, tiles: [[tx, ty]], targets: [], maidFilth: true };
@@ -269,7 +286,7 @@
       if (m.effect === "treasureHunt") { const r = H.States?.huntTarget?.(s, a, m, tx, ty); if (r) return r; }   // Treasure Hunter (TH1b): Relic Path's route and Second Claim's refusals (engine/states.js); Idol Claim is an ordinary self-cast
       if (m.target === "self" && m.effect !== "barrier") return { ok: true, tiles: areaTiles(s, a, m, a.x, a.y), targets: [] };
       if (tx == null || !inside(s, tx, ty)) return fail("Choose a tile.");
-      const occ = actorAt(s, tx, ty) || (s.wild.find((m) => m.form === "unit" && m.x === tx && m.y === ty) ? { ...s.wild.find((m) => m.form === "unit" && m.x === tx && m.y === ty), wild: true, side: "wild", status: {} } : null);
+      const occ = actorAt(s, tx, ty) || (s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty)) ? { ...s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty)), wild: true, side: "wild", status: {} } : null);
       if(a.status.attention&&m.target==="enemy"&&occ?.id!==a.status.attention.target)return fail("Undivided Attention prevents targeting anyone but the attended opponent.");
       if (m.effect === "prune") {
         const range = effectiveRange(s, a, m, tx, ty);
@@ -379,6 +396,12 @@
       return { ok: true, tiles: areaTiles(s, a, m, tx, ty), targets: occ ? [occ.id] : [] };
     }
 
-    return { areaTiles, rawAreaTiles, effectiveRange, target };
+    // The tile of a body nearest (x, y): its own tile for anyone one tile wide.
+    const nearTile = (a, x, y) => [Math.max(a.x, Math.min(x, a.x + (a.size?.w || 1) - 1)), Math.max(a.y, Math.min(y, a.y + (a.size?.h || 1) - 1))];
+    // What the wild animals are told of a body wider than one tile: a woken object, or a tamed beast (engine.js wildSnapshot).
+    const bodySnap = (a) => a.awakened ? { awakened: true, size: { w: a.size?.w || 1, h: a.size?.h || 1 } }
+      : a.beast && a.size ? { size: { w: a.size.w, h: a.size.h }, ...(a.beast.kind === "kraken" ? { waterOnly: true } : {}) } : {};
+
+    return { areaTiles, rawAreaTiles, effectiveRange, target, nearTile, bodySnap, bodies: { coversTile: H.coversTile, nearTile, footprint: H.footprint } };
   })();
 });

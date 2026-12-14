@@ -170,9 +170,9 @@
       name: "Kraken", form: "unit", wave: false, concept: "swale", channel: "nigredo", sprite: "kraken",
       sci: "Architeuthis dux, impossibly alive",
       basis: "Giant squid live a kilometre down and surface only as corpses and fishermen's stories; every rope, spar and sailor the sea gives back chewed is laid at the kraken's door.",
-      teaches: "Deep water hides big teeth. It cannot follow you ashore: the sand is the wall.",
+      teaches: "Deep water hides big teeth. It lies over four tiles: strike any of them, and mind all eight beside it. It cannot follow you ashore: the sand is the wall.",
       counters: ["movement", "selectivity"],
-      lf: 70, move: 6, slam: 10, knockback: 1, seekUnits: 6, waterOnly: true, deepWater: true,
+      lf: 70, move: 6, slam: 10, knockback: 1, seekUnits: 6, waterOnly: true, deepWater: true, size: { w: 2, h: 2 }, massive: true,   // kaiju size (Mala, R-20261213-53): two tiles by two, every one of them water; too large to hold, lift or throw (R-20261213-58)
       eats: { porgy: 2, ducks: 1 },
       eatsBasis: "Giant Pacific octopus middens are mostly clams, crabs, fish and squid (Animal Diversity Web, U. Michigan); octopuses have been seen catching gulls and other seabirds (Anderson & Shimek, American Malacological Bulletin 32(2), 2014). The kraken is the myth at that scale.",
       traits: ["swimmer"], skittish: 0, ready: true,   // art landed with muse-kraken-cut (1.3.541, Bollard IN): ambient appear and summons are live

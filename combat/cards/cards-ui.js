@@ -21,7 +21,7 @@
   const gem = (r) => { const k = GEM_SHAPES[r] ? r : "common"; return `<span class="cc-rarity-gem is-${k} is-${GEM_SHAPES[k]}" aria-hidden="true"></span>`; };
   // One card face: kind and rarity are words (never colour alone), the generated rule text is the screen-reader text.
   const ART_BASE = "combat/cards/";
-  const art = (card) => (CA && card?.art?.key && CA.art[card.art.key]) || null;
+  const art = (card) => (CA && card?.art?.key && CA.art[card.art.key]) || (card?.art?.src ? card.art : null);   // a sealed card carries its own picture record, so no manifest lists it
   // The picture: the cut art when the manifest has it, else a plain panel with the kind glyph and the kind word (every card in the data has art today; the panel is the safety net).
   // A card whose art carries its own name plate (`baked`) prints no second name; a suit or a renamed card gets a plain label over the picture (CARDS.md 18.6).
   function picture(card, A, big = false) {
@@ -39,10 +39,12 @@
       + `<small class="cc-card-meta">${gem(card.rarity)}${k.label} · ${word(card.rarity)} · ${card.cost} point${card.cost === 1 ? "" : "s"}</small>`
       + `<small class="cc-card-text">${esc(text)}</small>${note ? `<small class="cc-card-note">${esc(note)}</small>` : ""}</button>`;
   }
+  // The cards this account may read about: every listed card, and a sealed one once it has been held.
+  const known = (account) => { const seen = CB.normalize(account || {}).cardbook.seen; return [...D.cards, ...Object.keys(seen).map((id) => D.sealed?.[id]).filter(Boolean)]; };
   // Your shelf: kinds you hold, and kinds you have only seen. A key that is not a card id is not a sighting.
   function collection(account) {
     const b = CB.normalize(account || {}).cardbook;
-    const ids = new Set(D.cards.map((c) => c.id));
+    const ids = new Set(known(account).map((c) => c.id));
     const ownOf = {}, seenOf = {};
     for (const [id, n] of Object.entries(b.owned)) if (ids.has(id) && n > 0) ownOf[id] = n;
     for (const [id, v] of Object.entries(b.seen)) if (ids.has(id) && v && !ownOf[id]) seenOf[id] = true;
@@ -51,9 +53,9 @@
   // The Codex "Card almanac": every card in the data, by series, with its art. A card that cannot be played (staged, or its kind has no battle slice yet)
   // says so in words; none of this changes what a deck may hold. Pass the account and each figure also says "owned ×n" or "seen", with no cost, potency or points.
   function almanac(account) {
-    const playable = new Set(Cards.liveCards().map((c) => c.id)), series = [];
-    for (const c of D.cards) { let g = series.find((x) => x.name === (c.series || "Cards")); if (!g) series.push(g = { name: c.series || "Cards", cards: [] }); g.cards.push(c); }
-    const total = D.cards.length, n = [...playable].length;
+    const list = known(account), playable = new Set([...Cards.liveCards(), ...list.slice(D.cards.length)].map((c) => c.id)), series = [];
+    for (const c of list) { let g = series.find((x) => x.name === (c.series || "Cards")); if (!g) series.push(g = { name: c.series || "Cards", cards: [] }); g.cards.push(c); }
+    const total = list.length, n = [...playable].length;
     const col = account ? collection(account) : null;
     const mark = (c) => !col ? "" : col.ownOf[c.id] ? ` · owned ×${col.ownOf[c.id]}` : col.seenOf[c.id] ? " · seen" : "";
     const shelf = col ? ` Your shelf: ${col.owned} owned · ${col.seen} seen.` : "";

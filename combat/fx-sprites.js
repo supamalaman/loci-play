@@ -25,7 +25,7 @@
     substitution: "arcane", pathway: "arcane", section: "arcane", collage: "arcane", indexing: "arcane", homology: "arcane", adjacency: "arcane", inference: "arcane", software: "arcane", retrieval: "arcane", imagination: "arcane", longtermism: "arcane",
     boundary: "fire", strategic_commitment: "fire", antifragility: "fire", hospitality: "fire",   // the Hot Pot Berserker: the boiling pot and the hearth (2026-10-25)
     diffusion: "poison", obsolescence: "poison", disinhibition: "poison",   // Disinhibition (Cure S2): dissolves a unit's restraints layer by layer, like an intoxicant
-    pruning: "nature", succession: "nature", traditional_medicine: "nature", herbal_medicine: "nature",
+    compound_interest: "nature", pruning: "nature", succession: "nature", traditional_medicine: "nature", herbal_medicine: "nature",
     reciprocal_obligation: "blood", dependency: "blood", extraction: "blood", credit: "blood",   // Credit (five concepts K1): a debt, like Reciprocal Obligation; assigned at the 1.3.564 merge (Bitt IN)
   };
   const CHANNEL_ELEMENT = { nigredo: "earth", albedo: "holy", citrinitas: "poison", rubedo: "blood" };

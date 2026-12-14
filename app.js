@@ -141,7 +141,7 @@ const Loci = (() => {
     const ov = host.querySelector("h2") ? host : host.appendChild(document.createElement("div"));
     const b = acc.board || {}, job = (b.postings || []).find((m) => m.id === b.accepted && m.expiresAt > (acc.battles || 0));
     return KU.mount(ov, windowId, { account: acc, store, dialogueOn: store.get("loci:combat:dialogue", true),
-      facts: { owed: Math.max(0, acc.debt || 0), accepted: job ? { text: Board ? Board.describe(job) : job.condition, left: job.expiresAt - (acc.battles || 0) } : null, perkPoints: acc.perkPoints || 0 },
+      facts: { owed: Math.max(0, acc.debt || 0), accepted: job ? { text: Board ? Board.describe(job, acc) : job.condition, left: job.expiresAt - (acc.battles || 0) } : null, perkPoints: acc.perkPoints || 0 },
       onAccount: (a) => { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(A.serialize(a))); } catch {} },
       onDialogue: (on) => store.set("loci:combat:dialogue", on) });
   }
@@ -152,7 +152,8 @@ const Loci = (() => {
     const A = window.ConceptCombatAccount, level = acc?.level || 1, per = A?.rules?.xpPerLevel || 100, into = acc ? (acc.xp % per) : 0;
     const earned = acc && A?.titlesOf ? A.titlesOf(acc).slice(-1)[0] : null;   // titles are kept as earned; fall back to what the level has reached
     const title = earned?.name || (typeof earned === "string" ? earned : "") || ((A?.rules?.titles || []).filter((t) => level >= t.level).slice(-1)[0]?.name || "");
-    const secretDone = !!(acc && window.ConceptCombatSecretWarriorNext && A?.secretsOf?.(acc).includes(window.ConceptCombatSecretWarriorNext.ENCOUNTER));   // beaten: grey out until a new secret ships
+    const featuredSecret = window.ConceptCombatUI?.featuredSecret;
+    const secretDone = !!(acc && featuredSecret && A?.secretsOf?.(acc).includes(featuredSecret.ENCOUNTER));
     const campaign = readStory(), story = campaign?.status === "active" ? "Resume" : campaign?.status === "won" || campaign?.status === "lost" ? "Review" : "Begin";
     $("ccHome").innerHTML = `<div class="cch-art"><img src="${esc(art)}" alt=""></div>
       <div class="cch-main">
@@ -161,14 +162,15 @@ const Loci = (() => {
         <div class="cch-stats"><b>Level ${level}</b><span class="bar" title="${into}/${per} XP to level ${level + 1}"><i style="width:${Math.round((into / per) * 100)}%"></i></span>
           <span>${acc ? `${acc.seeds ?? 0} Seeds · ${acc.wins || 0}/${acc.battles || 0} won` : "A new account starts at level 1"}</span></div>
         <div class="cch-actions">
-          ${window.ConceptCombatSecretWarriorNext ? (secretDone ? `<button type="button" class="cch-go cch-secret" id="ccHomeSecret" disabled title="No new sealed fight yet">Fight Secret Warrior ▶<small>Coming soon...</small></button>` : `<button type="button" class="cch-go cch-secret" id="ccHomeSecret" title="The sealed fight, straight from the front page">Fight Secret Warrior ▶<small>a sealed fight</small></button>`) : ""}
+          ${featuredSecret ? (secretDone ? `<button type="button" class="cch-go cch-secret" id="ccHomeSecret" disabled title="No new sealed fight yet">Fight Secret Warrior ▶<small>Coming soon...</small></button>` : `<button type="button" class="cch-go cch-secret" id="ccHomeSecret" title="The sealed fight, straight from the front page">Fight Secret Warrior ▶<small>a sealed fight</small></button>`) : ""}
           <button type="button" class="cch-go" id="ccHomeGo">Continue ▶<small>the town and every mode</small></button>
           <button type="button" id="ccHomeQuick" title="A random battle: arena, foes and weather all rolled">Quick battle</button>
           <button type="button" id="ccHomeStory" title="A branching campaign: evidence, a hearing, a verdict">${story} The Quiet House</button>
           <button type="button" id="ccHomeKit" title="Stash, battle pack, worn gear and the camp kitchen">Field Kit</button>
         </div>
       </div>`;
-    if ($("ccHomeSecret")) $("ccHomeSecret").onclick = () => duel("secret");
+    const secretButton = $("ccHomeSecret");
+    if (secretButton && !secretDone) secretButton.onclick = () => duel("secret");
     $("ccHomeGo").onclick = () => duel();
     $("ccHomeQuick").onclick = () => duel("quick");
     $("ccHomeStory").onclick = campaignBoard;
@@ -244,7 +246,7 @@ const Loci = (() => {
     const duelTitle = document.querySelector("#duel .play-title span");
     const setEncounterTitle = (id) => {
       if (!duelTitle) return;
-      duelTitle.textContent = id === "secretWarriorNext" ? "Secret Warrior · 1 vs 1 · sealed fight"
+      duelTitle.textContent = (id === "secretWarriorNext" || id === window.ConceptCombatUI?.featuredSecret?.ENCOUNTER) ? "Secret Warrior · 1 vs 1 · sealed fight"
         : id === "gapCourt"
         ? "The Gap Court · 1 vs 2 · challenge · provisional rules"
         : "First Wall · 1 vs 1 · practice · provisional rules";

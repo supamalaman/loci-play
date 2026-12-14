@@ -50,10 +50,14 @@
     // It reads the technique's own `widen` record (applyWiden below); the price is paid in ΦF on that cast (priceKind "pf"), never by a restriction.
     broadReading: { for: ["cast"], name: "Broad Reading", priceKind: "pf", price: 0, text: "Cast a technique whose target or setup is missing, read broadly: its declared substitute stands in, for more ΦF and less power.", effect: { widen: true } },
     ramasName:    { for: ["word"], name: "Rama's Name", price: 3, text: "Your techniques reach 1 farther and hit +3 potency for the whole battle.", effect: { rangeAdd: 1, potencyAdd: 3 } },
+    // The Investor IV1: Compound Interest vows (INVESTOR-DESIGN §COMPOUND INTEREST VOWS; T32).
+    theLongHold: { for: ["investment"], name: "The Long Hold", price: 1, text: "Seed Capital begins at 5 capital; you may not spend capital until three accruals pass.", effect: { longHoldStart: 5 }, binding: "holdUntilMature" },
+    marginOfSafety: { for: ["investment"], name: "Margin of Safety", price: 2, text: "The ledger has 20 LF; Seed Capital costs 2 more ΦF and places at range 1.", effect: { marginLf: 20, seedCostAdd: 2, seedRange: 1 } },
   };
   const RESTRICTIONS = {
     noTea:   { name: "Swear off ceremony", worth: 1, text: "Banking a tea step breaks this vow. It lasts for the battle.", lasts: "battle", boundOnly: true },
     sealTea: { name: "Always seal", worth: 1, text: "Seal each tea step you bank before battle ends. Losing unsealed tea breaks this vow.", lasts: "battle", boundOnly: true },
+    holdUntilMature: { name: "Hold until mature", worth: 1, text: "Voluntary capital expenditure is forbidden until three accrual opportunities have elapsed.", lasts: "battle", boundOnly: true },
     rooted:        { name: "Rooted", worth: 2, text: "You can't move, jump or climb while it lasts. Being forced off your spot breaks the vow.", lasts: "while" },
     singleMind:    { name: "Single Mind", worth: 1, text: "Only techniques of your primary concept while it lasts.", lasts: "while" },
     openGuard:     { name: "Open Guard", worth: 1, text: "You can't Guard while it lasts.", lasts: "while" },
@@ -127,7 +131,7 @@
     : v.on === "dream" ? s.dreamSpace?.owner === a.id
     : v.on === "technique" ? !!BOONS[v.boon]?.binding || (v.untilTurn ?? -1) >= a.ownerTurns
     : v.on === "role" ? !!a.role
-    : v.on === "word" ? true : false;   // a word holds until it is broken
+    : v.on === "word" || v.on === "investment" ? true : false;   // a word / Investor investment vow holds until it is broken
   const live = (s, a) => (a.vows || []).filter((v) => sourceLasts(s, a, v));
   const holds = (s, a, id) => live(s, a).some((v) => v.restrictions.includes(id));
   // Merged technique-stance boons, for manifest: ranges and potencies add across stances, piercing needs one oath.
@@ -171,7 +175,7 @@
   function tryDazing(s, src, tgt, inst, dealt, H) {
     if (!src || src.defeated || !tgt || tgt.defeated || tgt.wild) return 0;
     if (!(dealt >= 1)) return 0;   // misses and zero-LF/fully absorbed hits do not spend the rider
-    if (!tgt || tgt.side === src.side || tgt.side === "bystander" || src.side === "bystander") return 0;
+    if (!tgt || tgt.side === src.side || tgt.side === "bystander" || src.side === "bystander" || tgt.companion?.key === "kaipo") return 0;
     if (tgt.side === "civilian" && !((H && H.preHitHostile) || []).includes(src.side)) return 0;   // Stunning Restraint: actual hostility at impact, not side !== side — hit marking runs before the rider, so the mark from THIS hit does not count (spec contact row)
     if (tgt.truce && tgt.truce.side === src.side && tgt.truce.until >= s.round) return 0;   // a live mediator truce toward the striker's side never triggers the rider either
     if ((tgt.truceWith === src.id && tgt.truceUntil >= s.round) || (src.truceWith === tgt.id && src.truceUntil >= s.round)) return 0;   // nor the observe-effect pair truce (Befriend, oil buy-out: truceWith/truceUntil), the same pair test as states.js truce()
@@ -321,5 +325,22 @@
     return m;
   }
   const widenLine = (a, m) => `${a.name} reads ${m.name} broadly: ${m.widened.to} for ${m.widened.from}, +${m.widened.pfAdd} ΦF.`;
-  return { BOONS, RESTRICTIONS, widenOf, applyWiden, widenLine, MAX_RESTRICTIONS, BREACH_AP, options, worth, validate, swear, refuses, turnStart, live, techBoon, tryTaint, gate, confirmLine, restrictionsOf, riteEvent, finishTeaVows, applyPlainCup, plainCupReady, restraintMul, restrainPotency, tryDazing, dazingQualifies, restrainedLive };
+  // Margin of Safety, sworn on this cast or still held: Seed Capital costs more and is planted closer (engine.js manifest,
+  // so the menu, the lit tiles and the price all agree).
+  function applyInvestment(s, a, m, vow) {
+    if (m.ability !== "seedCapital") return;
+    const held = [vow, ...live(s, a)].find((v) => BOONS[v?.boon]?.effect?.seedRange), e = held && BOONS[held.boon].effect;
+    if (!e) return;
+    m.cost += e.seedCostAdd; m.range = e.seedRange;
+    m.notes?.push(`${BOONS[held.boon].name}: +${e.seedCostAdd} ΦF, range ${e.seedRange}.`);
+  }
+
+  // Every vow that changes one cast's numbers, in order (engine.js manifest).
+  function applyCast(s, a, m, d, options) {
+    if (!options.copySource) applyPlainCup(s, a, m);
+    if (options.widen) applyWiden(m, d);
+    applyInvestment(s, a, m, options.vow);
+  }
+
+  return { applyCast, BOONS, RESTRICTIONS, widenOf, applyWiden, widenLine, MAX_RESTRICTIONS, BREACH_AP, options, worth, validate, swear, refuses, turnStart, live, techBoon, tryTaint, gate, confirmLine, restrictionsOf, riteEvent, finishTeaVows, applyPlainCup, plainCupReady, restraintMul, restrainPotency, tryDazing, dazingQualifies, restrainedLive };
 });

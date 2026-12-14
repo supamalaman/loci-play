@@ -17,7 +17,7 @@
     return Array.isArray(R.abilities) && R.abilities.includes(inst.ability);
   };
   const openBeside = (s, a) => {
-    const open = ([x, y]) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !actorAt(s, x, y) && !barrierAt(s, x, y) && !(s.wild || []).some((m) => m.form === "unit" && m.x === x && m.y === y);
+    const open = ([x, y]) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !actorAt(s, x, y) && !barrierAt(s, x, y) && !(s.wild || []).some((m) => m.form === "unit" && H.coversTile(m, x, y));
     return [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [a.x + dx, a.y + dy]).find(open) || null;
   };
   const poolOf = (s) => rulesOf(s).members || [rulesOf(s).key || "child_of_the_future"];

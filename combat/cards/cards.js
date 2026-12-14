@@ -108,9 +108,9 @@
     let first = !(card.kind === "set" && card.trigger[0] === "onAttacked");
     const foe = [], self = [];
     for (const e of eff) {
-      const lead = first; if (["damage", "push", "stagger", "root", "reveal", "pullTowardWater", "spawnFish", "lavaRing"].includes(e.key) || e.key === "itemLock") first = false;
-      if (e.key === "damage") foe.push(lead ? `Deal ${e.potency} ${e.type} damage to a foe within ${range}` : `deal ${e.potency} ${e.type} damage to it`);
-      else if (e.key === "push") foe.push(lead ? `Push a foe within ${range} away ${e.tiles} tiles` : `push it away ${e.tiles} tiles`);
+      const lead = first, near = card.line ? `the nearest foe in a straight line within ${range}` : `a foe within ${range}`; if (["damage", "push", "stagger", "root", "reveal", "pullTowardWater", "spawnFish", "lavaRing"].includes(e.key) || e.key === "itemLock") first = false;
+      if (e.key === "damage") foe.push(lead ? `Deal ${e.potency} ${e.type} damage to ${near}` : `deal ${e.potency} ${e.type} damage to it`);
+      else if (e.key === "push") foe.push(lead ? `Push ${near} away ${plural(e.tiles, "tile")}` : `push it away ${plural(e.tiles, "tile")}`);
       else if (e.key === "pullTowardWater") foe.push(lead ? `Pull a foe within ${range} ${e.tiles} tile${e.tiles === 1 ? "" : "s"} toward you` : `pull it ${e.tiles} tile${e.tiles === 1 ? "" : "s"} toward you`);
       else if (e.key === "stagger") foe.push(lead ? `Stagger a foe within ${range} ${e.ap} AP` : `stagger it ${e.ap} AP`);
       else if (e.key === "root") foe.push(lead ? `Root a foe within ${range} for ${plural(e.turns, "turn")}` : `root it for ${plural(e.turns, "turn")}`);
@@ -129,6 +129,7 @@
     const parts = [...foe, ...self];
     let s = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0];
     let tail = needsTail(card);
+    if (card.open) tail = ` Foes see the marked tiles. With no one there it waits one more turn, then fades.${tail}`;
     if (card.kind === "set") {
       // an on-attacked set with a "foe within N" condition names the attacker: the condition rides in the trigger, not in a Needs line
       const near = card.trigger[0] === "onAttacked" && card.condition.id === "foeWithin" ? ` within ${card.condition.n}` : "";
@@ -218,7 +219,7 @@
     return why;
   }
 
-  const byId = (id) => D.cards.find((c) => c.id === id) || null;
+  const byId = (id) => D.cards.find((c) => c.id === id) || D.sealed?.[id] || null;   // sealed: a card that is in no list until it is owned; only a lookup by id finds it
   const kindLive = (kind) => rules.liveKinds.includes(kind);
   const liveCards = () => D.cards.filter((c) => c.status === "live" && kindLive(c.kind) && !problems(c).length);
 

@@ -124,8 +124,8 @@
     // Why a unit cannot move at all, whatever the destination (shared by `move` and Scramble so the two cannot drift).
     // ── movement costs (moved verbatim from engine.js core, tsukumogami cap K3 2026-10-29)
     // A big body that must fit its whole footprint where it moves or lands: a woken Tsukumogami, or a sized summon (MX2: the
-    // two-tile Max Genghis Khan). Big bosses keep their own rules (they are neither).
-    const sized = (u) => !!u && !!(u.awakened || u.summon) && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1);
+    // two-tile Max Genghis Khan), or a Kraken, wild or tamed (R-20261213-53). Big bosses keep their own rules (they are none of these).
+    const sized = (u) => !!u && !!(u.awakened || u.summon || isKraken(u)) && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1);
     // Where a MAX form's bigger body goes (MX2: the Khan's winged rhino, 2x1): east of him, else west; null = no room, and
     // the channel is refused before anything is spent. Open = inside, walkable, no water, no closed barrier, no unit, the
     // same dream side and astral region. Never a squeeze or an overlap. The action and the menu ask this one question.
@@ -135,13 +135,14 @@
     }
     // Tsukumogami: every non-anchor tile of a big awakened body's footprint must be open at the new anchor.
     function footOpen(s, mover, nx, ny, kind, goal) {
-      const w = mover.size?.w || 1, h = mover.size?.h || 1;
+      const w = mover.size?.w || 1, h = mover.size?.h || 1, kraken = isKraken(mover);
+      if (kraken && !bodyWet(s, mover, nx, ny)) return false;   // the whole Kraken stays in the water: the sand is the wall
       for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
         if (!dx && !dy) continue;   // the anchor passed the standard checks
         const tx = nx + dx, ty = ny + dy;
         if (!inside(s, tx, ty) || !dreamSame(s, nx, ny, tx, ty)) return false;
         if (mover.awakened?.parts && heightAt(s, nx, ny) !== heightAt(s, tx, ty)) return false;
-        if (kind === "move" ? tileAt(s, tx, ty).blocksMove : tileAt(s, tx, ty).blocksRoute) return false;
+        if (!kraken && (kind === "move" ? tileAt(s, tx, ty).blocksMove : tileAt(s, tx, ty).blocksRoute)) return false;   // a pool blocks walkers, never the Kraken
         const ob = barrierAt(s, tx, ty);
         if (kind !== "route-open" && ob && !ob.passable) return false;
         const oc = unitAt(s, tx, ty);
@@ -151,6 +152,17 @@
     }
     const waterAt = (s, x, y) => !!tileAt(s, x, y).tags?.includes("water");
     const isKraken = (m) => !!m && (m.kind === "kraken" || m.beast?.kind === "kraken");   // tamed krakens keep kind under beast (tamer.js)
+    const bodyWet = (s, u, x, y) => H.footprint({ x, y, size: u.size }).every(([tx, ty]) => inside(s, tx, ty) && (waterAt(s, tx, ty) || H.astralRegionOf?.(s, tx, ty) === "deep"));   // every tile of the body, not only the one it is counted from
+    // Where a beast wider than one tile can be set down so that it covers (x, y): its corner tile, null when there is no
+    // room, undefined for a beast of one tile (its caller's own checks stand). Only the Kraken is bigger today.
+    function bigBeastRoom(s, kind, x, y) {
+      const size = H.wildRules?.data?.monsters?.[kind]?.size; if (!size) return undefined;
+      for (let dy = 0; dy < size.h; dy++) for (let dx = 0; dx < size.w; dx++) {
+        const u = { id: null, kind, size }, ax = x - dx, ay = y - dy;
+        if (inside(s, ax, ay) && !unitAt(s, ax, ay) && !(barrierAt(s, ax, ay) && !barrierAt(s, ax, ay).passable) && footOpen(s, u, ax, ay, "move")) return [ax, ay];
+      }
+      return null;
+    }
     // Pathing entry: the mover reaches stepCost only when awakened, kraken or a Trailcraft holder — everyone else's pathing is untouched (engine.js paths calls this).
     const hasTrailcraft = (m) => !!ClassRuntime?.builds?.[m?.character]?.passives?.trailcraft;   // Trailcraft prices her reach too, not only her AP (Fathom AD batch 5)
     const onRelicPath = (s, m, nx, ny) => !!m && !!s.terrainEffects?.length && !!H.States?.relicPathAt?.(s, m, nx, ny);   // Relic Path (Treasure Hunter TH1b): a tile of the mover's own live path (engine/states.js)
@@ -193,6 +205,7 @@
       if (H.digLocked(s, a)) return H.DIG_LOCK_TEXT;   // Q2 Dig in Backpack: no more voluntary movement this owner turn
       if (a.summon?.holdPosition) return `${a.name} is holding position for its committed ultimate.`;
       if (a.status.rooted?.expiresAt > a.ownerTurns) return a.status.rooted.scribed?`${a.name} is rooted by ${a.status.rooted.label} and cannot move yet.`:`${a.name} is bound by the King's Law and cannot move yet.`;
+      if (H.Cryptobiosphere?.netted(a)) return `${a.name} is caught in a Hyphal Net and cannot walk this turn. A jump still works.`;   // CB2
       if (grappled(s, a)) return `${a.name} is held and cannot move.`;
       if (a.status.warpRun) return `${a.name} is committed to the Alcubierre Run and cannot move until it lands.`;   // Warp Metric WM3: the line cannot be changed
       { const lock = a.status.lockMove; if (lock?.expiresAt > a.ownerTurns) return `${lock.label || "Long View"} locks your position until your next turn.`; }
@@ -271,12 +284,14 @@
         { const purse = ClassRuntime?.austerity?.refuses(s, a, action, C); if (purse) return err(purse); }   // Greek Hero GH1: Waste Nothing's seal and gates (classes/class-runtime.js Austerity)
         const pfBefore = a.pf ?? 0;   // Tandem T1: strained, only move and guard; a named destination answers to the leash
         let r; const reasonFrom = s.log.length, proPre = H.Prophecy?.before(s, a);   // Prophecy S1: the target's tile before its own action (a reading reads the change, never a stale moved flag)   // AI Sight I2: the reason line joins this act's own entry (its "act" line, else its first that is not the AP spend or the charge)
+        const Law = H.Law(); Law?.actBegins(s, a, action.type);   // Magistrate MJ1: a Warranted Outlaw's act is noted before it runs
         if (relay) { const home = [a.x, a.y]; a.x = relay[0]; a.y = relay[1];
           log(s, { kind: "effect", actor: a.id, tiles: [relay], relay: true, text: `${a.name} acts through the drone tower at (${relay[0]},${relay[1]}).`, why: ["Distributed Intelligence: his range and sight run from every tower. Nothing reaches him back through one."] });
           try { r = (handlers[action.type] || (() => "Unknown action."))(s, a, action); } finally { a.x = home[0]; a.y = home[1]; } }
         else r = (handlers[action.type] || (() => "Unknown action."))(s, a, action);
-        if (r && s.keepRefusal && !opt.preview) { delete s.keepRefusal; return { ok: false, error: r, state: s, kept: true }; }   // contempt of court: refused, but the favor shift and log stand
+        if (r && s.keepRefusal && !opt.preview) { delete s.keepRefusal; Law?.actRefused(s); return { ok: false, error: r, state: s, kept: true }; }   // contempt of court: refused, but the favor shift and log stand
         if (r) return s.vowConfirm ? { ok: false, error: r, state, confirmVow: s.vowConfirm } : err(r);
+        Law?.settleJustice(s, H);   // after the act; one that opened a response window settles when it closes (window.js)
         ClassRuntime?.austerity?.record(s, s.actors[action.actor] || a, action, pfBefore);   // Greek Hero GH1: technique and summon ΦF paid this round
         { const was = state.actors[action.actor], now = s.actors[action.actor]; if (was && now && !["end", "stall"].includes(action.type) && H.digLocked(state, was) && (now.x !== was.x || now.y !== was.y)) return err(H.DIG_LOCK_TEXT); }   // Q2: a dig-locked unit's own act may not relocate it (abilities, special moves); ending the turn may (a current or the round's events move it by force); preview runs the same check
         if (s.actors[action.actor]) { const pa = s.actors[action.actor]; delete pa.aiPlan; if (action.plan) pa.aiPlan = { act: action.plan, round: s.round, turnOf: pa.ownerTurns, side: pa.side }; }   // AI Sight I1: a plan is single-use: any successful act consumes the unit's stored plan first, then a walk that carries its paired act stores the new one (replay never runs aiDecide, so only apply-time lifecycle keeps live and replay identical)
@@ -305,6 +320,14 @@
       H.Tourist?.settle(s,H.touristH());
       if (H.Tourist?.topologyChanged(state,s) && !H.Tourist.exitsUsable(s,H.touristH()) && H.Tourist.exitsUsable(state,H.touristH())) return err("Keep the Tourist’s assigned exit and a route to it open.");
       for(const unit of Object.values(s.actors))if(unit.permanentAlly)unit.side="player";
+      // A ledger belongs to its owner's original side: a lasting side change closes it, and so does the owner's fall or exit, by any road (a hit, a ring-out, a sacrifice).
+      if (!s.preview) for (const unit of Object.values(s.actors)) {
+        const ledger = unit.activeLedgerId && s.actors[unit.activeLedgerId];
+        if (ledger && ledger.ledgerOwner === unit.id && !ledger.defeated && (ledger.side !== unit.side || unit.defeated || unit.escaped)) {
+          const L = typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
+          if (ledger.side !== unit.side) L?.onSideChange?.(s, unit, H); else L?.onOwnerDefeated?.(s, unit, H);
+        }
+      }
       keepDreamPositions(s,state,action.type==="fullCourtPress" ? [action.unit] : []);
       H.settleHolds(s, H.OWN_MOVE_ACTIONS.includes(action.type) ? action.actor : null);   // forced movement of a holder or a held breaks the hold, however it happened (Mala, 2026-10-30)
       ClassRuntime?.ma?.afterAction(state, s, action, start, H.OWN_MOVE_ACTIONS, log, C.abilities);   // Ma (five concepts M1): the moved stamp, shaken stances, tripped and washed Stillness
@@ -324,6 +347,14 @@
       H.FocusPlans?.after(s,action);
       markConversation(state,s,action,start);
       H.States?.refreshMarkTraces(s);
+      if (s.encounterRuntime) {
+        if (s.outcome) H.EncounterRuntime?.clear(s);
+        else {
+          H.EncounterRuntime?.sync(s);
+          H.EncounterRuntime?.react?.(state, s, H);
+          H.refreshEncounterRuntimeInput(s);
+        }
+      }
       if (!opt.preview) delete s.preview;
       if (!opt.preview) Spirit()?.acted(s, action, H);
       if (s.outcome) Vows?.finishTeaVows(s, H);
@@ -344,7 +375,7 @@
     // Parley and soothing still stop it), every enemy in their Grapple is squeezed at their turn start, and climbing or
     // jumping down costs them less.
     const strongGrip = (s, a) => { const g = s.rules.grapple.strongGrip; return g && a && hasTrait(a, g.trait) ? g : null; };
-    const climbCost = (s, a) => Math.max(1, Math.round(s.rules.actionCosts.climb * (a.passives?.climbCostMul || 1) * (strongGrip(s, a)?.climbMul || 1) * (ClassRuntime?.aeroForce?.(a) === "lift" ? 0.02 : 1)));   // Four Forces Lift: climbs cost almost nothing
+    const climbCost = (s, a) => Math.max(1, Math.round(s.rules.actionCosts.climb * (a.passives?.climbCostMul || 1) * (strongGrip(s, a)?.climbMul || 1) * (ClassRuntime?.aeroForce?.(a) === "lift" ? 0.02 : 1)) - 5 * (a.perkMods?.ranks?.handholds || 0));   // Four Forces Lift: climbs cost almost nothing. Handholds: 5 AP a rank, off the finished price
     const jumpCost = (s, a) => Math.max(1, Math.round(s.rules.actionCosts.jump * (strongGrip(s, a)?.climbMul || 1)));
     function squeeze(s, holder) {   // called as the holder's turn starts (turns.js)
       H.settleHolds(s);   // a hold whose holder or held was forced to another tile this round is already broken: no stale squeeze
@@ -411,13 +442,13 @@
       const about = s.actors[subject]?.name || "the place";
       log(s, { kind: "report", actor: a.id, targets: crew.map((u) => u.id), subjects: [subject], transmitted, text: `${a.name} brings word at once: ${crew.map((u) => u.name).join(" and ")} will read ${about} more easily now.` });
     };
-    const shareCrew = (s, a, radius) => Object.values(s.actors).filter((u) => u.side === a.side && u.id !== a.id && !u.defeated && !u.notArrived && u.category !== "bystander" && dist(s, a.x, a.y, u.x, u.y) <= radius);   // R2: Scout's crew rule, shared with Messenger
+    const shareCrew = (s, a, radius) => Object.values(s.actors).filter((u) => u.side === a.side && u.id !== a.id && !u.defeated && !u.notArrived && u.category !== "bystander" && !H.Kaipo?.is(u) && dist(s, a.x, a.y, u.x, u.y) <= radius);   // R2: Scout's crew rule, shared with Messenger. Nobody briefs Kaipo
     const scoutNoted = (s, a, subject) => {
       messengerNoted(s, a, subject);
       if (!hasTrait(a, "scout")) return;
       a.scoutObserves = (a.scoutObserves || 0) + 1; if (subject && !(a.scoutSubjects ||= []).includes(subject)) a.scoutSubjects.push(subject);
       const need = insightRules?.data?.actions?.report?.effect?.requiresObserves ?? 3;
-      const crew = Object.values(s.actors).some((u) => u.side === a.side && u.id !== a.id && !u.defeated && !u.notArrived && u.category !== "bystander");
+      const crew = Object.values(s.actors).some((u) => u.side === a.side && u.id !== a.id && !u.defeated && !u.notArrived && u.category !== "bystander" && !H.Kaipo?.is(u));
       if (a.scoutObserves === need && !crew && !a.scoutReported) { a.scoutStoodDown = true; log(s, { kind: "report", actor: a.id, stoodDown: true, text: `${a.name} has nobody left to report to and stands down from scouting.` }); }
     };
     function reportCheck(s, a) {
@@ -599,6 +630,6 @@
       stallPreview, strikeRange, strongGrip, talkCost, talkedTooFast, talksToAttack, targeting, waterAt };
     for (const fam of ACTION_FAMILIES) (typeof module === "object" && module.exports ? require("./actions-" + fam + ".js") : globalThis.ConceptCombatEngineParts["actions" + fam[0].toUpperCase() + fam.slice(1)])(H, K);
 
-    return { scoutNoted, messengerNoted, talksToAttack, talkCost, reportCheck, strongGrip, climbCost, jumpCost, squeeze, aiFailure, aiSnapshot, aiLearnResult, apply, stallPreview, handlers, resolvePrune, pruneFind, imitateComplete, moveRefusal, footOpen, sized, maxRoomFor, stepCost, moveCost, movementTempoCost, usableRamp, waterAt };
+    return { scoutNoted, messengerNoted, talksToAttack, talkCost, reportCheck, strongGrip, climbCost, jumpCost, squeeze, aiFailure, aiSnapshot, aiLearnResult, apply, stallPreview, handlers, resolvePrune, pruneFind, imitateComplete, moveRefusal, footOpen, bodyWet, bigBeastRoom, sized, maxRoomFor, stepCost, moveCost, movementTempoCost, usableRamp, waterAt };
   })();
 });

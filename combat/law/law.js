@@ -17,11 +17,11 @@
   // Numbers. AP is on the 25/35/50-per-technique scale, so the tax is 15 (Mala, 2026-10-19: enough to decide whether a Guard still fits), not the card's draft +2.
   const LAW = {
     statute: { radius: 2, range: 3, turns: 2, apAdd: 15 },
-    warrant: { range: 4, turns: 2, apAdd: 15 },
+    warrant: { range: 4, turns: 2, apAdd: 15, justice: 3, justiceCap: 10 },   // Magistrate MJ1 (R-20261205-56): justice + breaches a turn it acts, capped; provisional
     judgment: { range: 3, radius: 3, base: 10, perBreach: 5, breachCap: 2 },
     gate: { range: 6, length: 5, perStatute: 1, maxLength: 7, potency: 15, outlawTurns: 2, turns: 2 },
     jurisdiction: { pfAdd: 3 },
-    contempt: { slow: 1 },
+    contempt: { slow: 1, turns: 2, justiceAdd: 3 },
     truth: { witnessRange: 5, testimonyCap: 40, exhibitCap: 20 },
     ordeal: { trial: 6, falseAccuser: 4 },   // provisional (SPEC): the ordeal stays cheaper than the 10+ sentence it replaces
     // The Chitinous Archbishop's liturgy (hot-build cuts F3; HOTBUILDS.md section 3; R-20261116-01, -05, -06). Provisional numbers.
@@ -75,6 +75,33 @@
   }
   const inZone = (e, x, y) => (e.tiles || []).some(([zx, zy]) => zx === x && zy === y);
   const outlawBy = (s, u, ownerId) => { const o = u?.status?.outlaw; return !!o && o.until >= u.ownerTurns && (!ownerId || o.by === ownerId); };
+  // ── Magistrate MJ1: a Warrant has teeth, and Contempt is a status ──
+  // In Contempt lasts while the unit is still an Outlaw on the side it was on: whatever clears the mark clears it too.
+  const contemptOn = (u) => { const c = u?.status?.contempt; return !!c && c.until >= u.ownerTurns && c.side === u.side && outlawBy(null, u, null); };
+  const contemptSlow = (u) => contemptOn(u) ? LAW.contempt.slow : 0;
+  const justiceFor = (s, u, judgeId) => Math.min(LAW.warrant.justiceCap, LAW.warrant.justice + breaches(s, u, judgeId) + (contemptOn(u) ? u.status.contempt.justiceAdd || 0 : 0));
+  const OUTLAW_ACTS = new Set(["ability", "strike", "gunShot", "throw", "grapple", "pressSubmission"]);   // "uses a technique or attacks"; a defensive response is neither
+  // The lawgiver whose Warrant bites `u` now: only the Warrant technique's own mark does (`justice`), never a court's long one (R-20261213-75).
+  const judgeOver = (s, u) => { const o = u?.status?.outlaw, j = o?.justice && outlawBy(s, u, null) ? s.actors[o.by] : null; return j && !j.defeated && j.side !== u.side ? j : null; };
+  // The act is noted before it runs, because a spent bar can end the turn inside it; settleJustice collects once it has resolved.
+  function actBegins(s, a, type) {
+    const paid = S(s).justicePaid || {};
+    if (!OUTLAW_ACTS.has(type) || paid[a.id] === a.ownerTurns || !judgeOver(s, a)) return;
+    S(s).justiceDue = { id: a.id, turn: a.ownerTurns };
+  }
+  const actRefused = (s) => { if (s.cls) delete s.cls.justiceDue; };
+  function settleJustice(s, H) {
+    const due = s.cls?.justiceDue; if (!due || s.outcome || s.phase !== "action" || s.pending || (s.pendingStack || []).length) return;
+    delete s.cls.justiceDue;
+    const u = s.actors[due.id], judge = u && !u.defeated ? judgeOver(s, u) : null; if (!judge) return;
+    const pact = (x, y) => x.truceWith === y.id && x.truceUntil >= s.round;
+    if (pact(u, judge) || pact(judge, u) || H.Parley?.blocks(s, judge, u)) return;   // a truce holds justice back as it holds back any attack
+    (s.cls.justicePaid ||= {})[u.id] = due.turn;
+    const n = breaches(s, u, judge.id), extra = contemptOn(u) ? u.status.contempt.justiceAdd || 0 : 0, dmg = justiceFor(s, u, judge.id);
+    if (extra) u.status.contempt.justiceAdd = 0;   // the next one only
+    H.hit(s, judge, u, { ability: "warrant", name: "Justice", delivery: "signal", damageType: "albedo", tier: "refined", justice: true }, dmg,
+      [`Warrant: ${u.name} acted as ${judge.name}'s Outlaw: ${LAW.warrant.justice}${n ? `, +${n} for breaches on the ledger` : ""}${extra ? `, +${extra} for Contempt` : ""}, ${LAW.warrant.justiceCap} at most, once a turn.`], { label: "Justice", damageType: "albedo", noRedirect: true });
+  }
   const breaches = (s, u, ownerId) => S(s).lawLedger?.[u.id]?.[ownerId] || 0;
   const guilty = (s, u, ownerId) => outlawBy(s, u, ownerId) || breaches(s, u, ownerId) > 0;
   // ── liturgy (F3) ── a foe standing inside the writer's live Statute is "named" (R-20261116-01); the one predicate every
@@ -312,7 +339,8 @@
     if (id === "warrant") {
       const t = H.actor(s, inst.targets?.[0]); if (!t) return true;
       if (!setOutlaw(s, H, a, t, LAW.warrant.turns, true)) return true;
-      say(s, H, a, `${a.name} issues a warrant: ${t.name} is an Outlaw for ${LAW.warrant.turns} turns (+${LAW.warrant.apAdd} AP on every technique; the Statute follows them everywhere).`, ["Outlast the mark; it doesn't refresh."]);
+      t.status.outlaw.justice = true;
+      say(s, H, a, `${a.name} issues a warrant: ${t.name} is an Outlaw for ${LAW.warrant.turns} turns (+${LAW.warrant.apAdd} AP on every technique; the Statute follows them everywhere). Each turn they use a technique or attack, justice deals ${LAW.warrant.justice} plus their breaches, up to ${LAW.warrant.justiceCap}, at any distance.`, ["Outlast the mark; it doesn't refresh."]);
       return true;
     }
     if (id === "judgmentOfGods") {
@@ -409,21 +437,21 @@
     if (x && x.until >= a.ownerTurns) return "Exiled: you crossed the gate as an Outlaw and lose your move until your next turn ends.";
     return null;
   }
-  // Contempt: once per round, an Outlaw who damages the Magistrate is Slowed 1 (their next turn).
+  // Contempt: once per round, an Outlaw who damages the Magistrate is In Contempt (status.contempt: Slowed 1, next justice +3).
   function afterHit(s, src, tgt, inst, dealt, H) {
     if (src && inst && dealt > 0) {   // testimony: the act landed (a sworn act that never lands is perjury fuel for the Liar Lawyer)
       const e = (S(s).testimony || []).findLast?.((t) => t.actor === src.id && t.ability === inst.ability && t.round === s.round && !t.landed);
       if (e) e.landed = true;
     }
-    if (!src || !tgt || !(dealt > 0) || src.side === tgt.side || !isMagistrate(tgt) || !outlawBy(s, src, null)) return;
+    if (inst?.justice || !src || !tgt || !(dealt > 0) || src.side === tgt.side || !isMagistrate(tgt) || !outlawBy(s, src, null)) return;
     const R = (S(s).contempt ||= {}); if (R[tgt.id] === s.round) return; R[tgt.id] = s.round;
-    const prev = src.status?.moveAdd;
-    st(src).moveAdd = { amount: Math.min(prev && prev.expiresAt > src.ownerTurns ? prev.amount : 0, 0) - LAW.contempt.slow, expiresAt: src.ownerTurns + 2 };
-    say(s, H, tgt, `Contempt of court: ${src.name} is Slowed ${LAW.contempt.slow} for striking the Magistrate.`);
+    st(src).contempt = { by: tgt.id, side: src.side, until: src.ownerTurns + LAW.contempt.turns, justiceAdd: LAW.contempt.justiceAdd };
+    say(s, H, tgt, `Contempt of court: ${src.name} struck the Magistrate. Slowed ${LAW.contempt.slow} for ${LAW.contempt.turns} turns, and a Warrant's next justice deals ${LAW.contempt.justiceAdd} more.`, ["It ends when the Outlaw mark does."]);
   }
   // Expired Statutes and gates leave the board.
   function turnStart(s, a) {
     if (s.terrainEffects?.length) s.terrainEffects = s.terrainEffects.filter((e) => !(e.kind === "statute" || e.kind === "exileGate" || e.kind === "vestment") || zoneLive(s, e));
+    if (a.status?.contempt && !contemptOn(a)) delete a.status.contempt;
     if (a.status?.vestPinned && a.status.vestPinned.until < a.ownerTurns) delete a.status.vestPinned;
     if (a.status?.liturgyVessel && !vesselBy(s, a, null)) delete a.status.liturgyVessel;   // lapsed, writer fallen, or a side changed
     if (a.status?.commandment && !a.status.commandment.borne && (!a.aura || a.aura.effect !== "commandment")) delete a.status.commandment;
@@ -593,5 +621,5 @@
     return null;
   }
 
-  return { isDivine, binds, MORTAL_LAW_BINDS, named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, commandments, pickDelivery, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw, onBearerFelled };
+  return { contemptOn, contemptSlow, justiceFor, actBegins, actRefused, settleJustice, isDivine, binds, MORTAL_LAW_BINDS, named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, commandments, pickDelivery, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw, onBearerFelled };
 });

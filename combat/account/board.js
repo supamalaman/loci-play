@@ -12,19 +12,25 @@
 //   refresh(account, { seed })               → expire + refill after a battle (accepted stays pinned)
 //   accept(account, id) / abandon(account)   → one at a time; walk away clean
 //   verify(mission, record)                  → { ok, reason } (proof over the record)
-//   settle(mission, record)                  → payout seeds or 0
+//   settle(mission, record)                  → payout seeds or 0 (a wanted head is paid by the Bingo Book, so 0 here)
+// Wanted heads (interaction perks S2b, I-02): a bingoBounty posting lists its target in the Bingo Book for as long as it
+// hangs on the board. Any won battle that beats, persuades or seals a listed head collects (account/loot.js finishBattle);
+// accepting the job keeps the posting up through the next refreshes, and can send you to the fight.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./mint.js"));
   else root.ConceptCombatBoard = factory(root.ConceptCombatMint);
 })(typeof self !== "undefined" ? self : this, function (MINT) {
   const CL = () => (typeof module === "object" && module.exports ? require("../cards/cards-loot.js") : (typeof self !== "undefined" ? self : this).ConceptCombatCardsLoot);   // lazy: board.js loads before the cards tags on the town pages
+  const need = (path, name) => (typeof module === "object" && module.exports ? require(path) : (typeof self !== "undefined" ? self : globalThis)[name]);   // lazy, like CL
+  const Book = () => need("../law/bingo.js", "ConceptCombatBingo"), person = (id) => need("../content.js", "ConceptCombatContent")?.characters?.[id];
+  const HOUSE = "the Notice Board";   // the poster of every wanted head this board lists
   const RULES = { postings: 3, expiryBattles: 3,
-    bases: { assassinate: 18, survive: 12, escape: 14, noDamage: 20, solo: 16, turnLimit: 14, noUlts: 15, vowBound: 12, convert: 14, capture: 14, kneeVictory: 22, trialWin: 12 },   // the last four are the non-lethal jobs Fame opens (FAME.md E7; PROVISIONAL, under the mint cap)
+    bases: { assassinate: 18, survive: 12, escape: 14, noDamage: 20, solo: 16, turnLimit: 14, noUlts: 15, vowBound: 12, convert: 14, capture: 14, kneeVictory: 22, trialWin: 12, bingoBounty: 20 },   // the last four are the non-lethal jobs Fame opens (FAME.md E7; PROVISIONAL, under the mint cap)
     constraintMul: { solo: 1.5, turnLimit: 1.4, noUlts: 1.3, noDamage: 1.6 } };
-  const LIVE = ["assassinate", "survive", "escape", "noDamage", "solo", "turnLimit", "noUlts", "vowBound"];
+  const LIVE = ["assassinate", "survive", "escape", "noDamage", "solo", "turnLimit", "noUlts", "vowBound", "bingoBounty"];
   const FAME_LIVE = ["convert", "capture", "kneeVictory", "trialWin"];   // Fame F2 (FAME.md E7): non-lethal jobs, offered from Fame 2, verified from the finished battle's Fame rows
   const FAME_MIN = 2;
-  const STUBS = ["revelationFirst", "bingoBounty", "ladderRanked", "tabooBound", "kitLocked", "kneesOnly"];
+  const STUBS = ["revelationFirst", "ladderRanked", "tabooBound", "kitLocked", "kneesOnly"];
   const roll = (seed, tag) => {
     let h = 2166136261;
     for (const c of `${seed}:${tag}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -42,6 +48,10 @@
     const m = { id: `b${battles}-${condition}-${i}`, condition, constraints: [], expiresAt: battles + RULES.expiryBattles };
     let diff = 1;
     if (condition === "assassinate") m.target = pick(seed, `board:target:${i}`, roster.length ? roster : ["student"]);
+    if (condition === "bingoBounty") {   // an Omega threat is never a job (PERKS.md Decision 6); a wanted head carries no other terms
+      const heads = roster.filter((id) => !person(id)?.omega);
+      return { ...m, target: pick(seed, `board:target:${i}`, heads.length ? heads : ["student"]), payout: price(condition, 1, []) };
+    }
     if (condition === "survive") { m.n = 3 + Math.floor(roll(seed, `board:n:${i}`) * 4); diff = m.n / 3; }
     if (condition === "turnLimit") { m.n = 4 + Math.floor(roll(seed, `board:n:${i}`) * 5); diff = 9 / m.n; }
     const pool = ["solo", "noUlts", "turnLimit", "noDamage"].filter((c) => c !== condition && !(condition === "turnLimit" && c === "turnLimit"));
@@ -57,12 +67,21 @@
   }
   // A04 Hunter's License: one extra posting per rank (cap 1 → 4 postings). Mindless roster still draws only LIVE jobs.
   function postingCap(account) { return RULES.postings + Math.max(0, account?.perks?.huntersLicense || 0); }
+  const sameHead = (a, b) => a?.condition === "bingoBounty" && b.condition === "bingoBounty" && a.target === b.target;
+  // The Book lists exactly the heads on the board: a posting that goes takes its head with it. Other posters' heads are left alone.
+  function listHeads(account) {
+    const wanted = account.board.postings.filter((p) => p.condition === "bingoBounty"), B = Book();
+    if (!B || (!wanted.length && !account.bingo?.bounties)) return;
+    const store = account.bingo = account.bingo?.bounties ? account.bingo : B.createStore();
+    for (const b of B.list(store)) if (b.poster === HOUSE && !wanted.some((p) => p.target === b.head)) delete store.bounties[b.head];
+    for (const p of wanted) if (!store.bounties[p.target]) B.post(store, { head: p.target, poster: HOUSE, amount: p.payout, battle: account.battles || 0 });
+  }
   function generate({ seed = 1, battles = 0, lastIds = [], roster = [], fame = 0, level = 1, postings = RULES.postings } = {}) {
     const out = [], want = Math.max(1, postings | 0);
     let guard = 0;
     while (out.length < want && guard++ < 40) {
       const m = draft(`${seed}:${guard}`, out.length, battles, roster, fame, level);
-      if (lastIds.includes(m.id) || out.some((o) => o.id === m.id)) continue;
+      if (lastIds.includes(m.id) || out.some((o) => o.id === m.id || sameHead(o, m))) continue;
       out.push(m);
     }
     return out;
@@ -74,8 +93,9 @@
     const kept = b.postings.find((p) => p.id === b.accepted && p.expiresAt > battles);
     if (b.accepted && !kept) b.accepted = null;   // the accepted job rotted off the board (no back-pay, no penalty)
     const fresh = generate({ seed: `${seed}:b${battles}`, battles, lastIds: b.lastIds, roster, fame, level: account.level || 1, postings: cap })
-      .filter((p) => p.id !== b.accepted).slice(0, cap - (kept ? 1 : 0));
+      .filter((p) => p.id !== b.accepted && !sameHead(kept, p)).slice(0, cap - (kept ? 1 : 0));
     b.postings = [...(kept ? [kept] : []), ...fresh];
+    listHeads(account);
     return account;
   }
   function accept(account, id) {
@@ -103,6 +123,7 @@
     solo: (m, r) => r.winner === "player" && !r.foughtBeside.length ? null : "not alone (or not a win).",
     turnLimit: (m, r) => r.winner === "player" && r.round <= m.n ? null : `over ${m.n} rounds (or not a win).`,
     noUlts: (m, r) => r.winner === "player" && !r.playerUlts ? null : "an ult went off (or not a win).",
+    bingoBounty: (m, r) => r.winner === "player" && (r.heads || []).some((h) => h.head === m.target) ? null : `${person(m.target)?.name || m.target} is still at large.`,
     vowBound: (m, r) => r.winner === "player" && r.vowsKept > 0 ? null : "no kept vow (or not a win).",
     // Fame F2: the record carries `fameRows`, the row names Fame.eventsFrom read off the finished battle (persuade, spared, knockout, sealed, tamed, presence, bonus, trial).
     convert: (m, r) => r.winner === "player" && (r.fameRows || []).includes("persuade") ? null : "no foe came to terms (or not a win).",
@@ -130,9 +151,10 @@
   }
   function settle(mission, record) {
     const v = verify(mission, record);
-    return v.ok ? mission.payout : 0;
+    return v.ok && mission.condition !== "bingoBounty" ? mission.payout : 0;
   }
-  function describe(m) {
+  function describe(m, account = null) {
+    if (m.condition === "bingoBounty") return `Wanted: ${person(m.target)?.name || m.target}, ${Book()?.quote(m.payout, Book().boostsOf(account)) || `${m.payout} Seeds`}`;
     const bits = { assassinate: `Assassinate ${m.target}`, survive: `Survive ${m.n} rounds`, escape: "Get out alive",
       noDamage: "Win untouched", solo: "Win solo", turnLimit: `Win in ${m.n} rounds`, noUlts: "Win without ults", vowBound: "Win with a kept vow",
       convert: "Win a foe over", capture: "Seal or tame a foe", kneeVictory: "Win by presence", trialWin: "Win a trial" };

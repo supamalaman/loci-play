@@ -55,8 +55,8 @@
     }),
     weatherIt: def("Weather It", PAIR, "refined", 0, {
       cost: 6, target: "self", delivery: "self", cleanse: "all", heal: WEATHER_HEAL, oncePerRound: true, prerequisites: "Antifragility + Settlement equipped.",
-      reveal: "Cleanse all conditions and heal 4, once per round.",
-      mechanism: "Shakes the weather off: removes every curable condition and heals 4. Once per round.",
+      reveal: "Cleanse all conditions and every injury, and heal 4, once per round.",
+      mechanism: "Shakes the weather off: removes every curable condition and every injury, and heals 4. Once per round.",
       potencyDefinition: "No damage. Cleanse all + heal 4.",
       targetRule: "Self.",
       price: "6 ΦF, 35 AP; once per round.",
@@ -181,9 +181,9 @@
     if (id === "weatherIt") {
       if (a.weatherRound === s.round) return true;   // once per round: the second storm is paid for and fizzles
       a.weatherRound = s.round;
-      const gone = scrub(s, a, H);
+      const gone = scrub(s, a, H), healed = H.Injury?.ease(s, a, a, true) || [];
       a.lf = Math.min(a.maxLF, a.lf + WEATHER_HEAL);
-      H.log(s, { kind: "effect", actor: a.id, text: `${a.name} weathers it: ${gone.length ? gone.join(", ") + " end" : "nothing to shake"} and heals ${WEATHER_HEAL}.` });
+      H.log(s, { kind: "effect", actor: a.id, text: `${a.name} weathers it: ${gone.length ? gone.join(", ") + " end" : healed.length ? "every injury heals" : "nothing to shake"} and heals ${WEATHER_HEAL}.` });
       return true;
     }
     if (id === "hometownDecision") {
@@ -206,7 +206,7 @@
   function afterHit(s, src, tgt, inst, dealt, H) {
     if (s.preview || !src || !tgt || !dealt) return;
     if (inst && (inst.ability === "hometownDecision" || inst.ability === "counterHold")) return;   // answers never answer answers: no mirror ping-pong
-    if (isMma(tgt) && active(tgt.status?.hometown, tgt) && live(src) && src.side !== tgt.side) {
+    if (isMma(tgt) && active(tgt.status?.hometown, tgt) && live(src) && s.actors[src.id] && src.side !== tgt.side) {   // only a unit on the field is answered: a wild force's stand-in has no body (as Spines, 1.3.584)
       H.log(s, { kind: "act", actor: tgt.id, target: src.id, text: `${tgt.name}'s town answers: Hometown Decision for ${HOME_BACK}.` });
       H.hit(s, tgt, src, { name: "Hometown Decision", ability: "hometownDecision", delivery: "contact", damageType: "nigredo" }, HOME_BACK, [`${tgt.name}'s answer: ${HOME_BACK}.`], { label: "Hometown Decision" });
     }

@@ -144,7 +144,7 @@
     // nearest first, through the ability handler (range, sight and line checked like a player's pick), and the first one accepted takes
     // it; a self-centred attack fires only with such a foe inside its radius; any other self-resolving plan fires outright. With no
     // valid target the plan holds for a later turn (the expiry still ends it).
-    const fights = (s, a, u) => u.id !== a.id && !u.defeated && !u.notArrived && !H.Instinct.lying(u) && !H.Tourist?.is(u) && u.side !== a.side && u.side !== "bystander"
+    const fights = (s, a, u) => u.id !== a.id && !u.defeated && !u.notArrived && !H.Instinct.lying(u) && !H.Tourist?.is(u) && !H.Kaipo?.is(u) && u.side !== a.side && u.side !== "bystander"
       && H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u) && (H.Visitors?.atWar(s, a, u) ?? true) && H.Factions.atWar(s, a, u)
       && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(H.Parley && H.Parley.blocks(s, a, u));   // the foes this unit fights: the test the AI applies to its own foe list (ai.js candidates)
     function mysteryTurnStart(s, a) {
@@ -162,13 +162,13 @@
     }
 
     // The victim's on-attacked plans of one phase, oldest first. oldest() runs first only for its MCR-06 heal of a plan stranded on the other side by a conversion.
-    const springers = (s, victim, phase) => { oldest(s, victim.side, victim.id, "on-attacked", phase); return (lists(s)[victim.side] || []).filter((c) => c.unitId === victim.id && c.trigger === "on-attacked" && (c.phase || "after") === phase); };
+    const springers = (s, victim, attacker, phase) => { if (H.Kaipo?.is(attacker)) return [];   /* his nudge springs nothing: the plan waits for a real blow */ oldest(s, victim.side, victim.id, "on-attacked", phase); return (lists(s)[victim.side] || []).filter((c) => c.unitId === victim.id && c.trigger === "on-attacked" && (c.phase || "after") === phase); };
 
     // After a hit lands: the victim's oldest on-attacked card fires back at the attacker. `hurt` is the LF the hit took (a set CARD with phase "after" needs it above 0).
     // A set card that holds (its condition unmet, nothing hurt) leaves the next card its turn; an ability plan that holds ends the try, as before.
     function mysteryAttacked(s, victim, attacker, hurt) {
       if (!victim || victim.defeated || !attacker) return;
-      for (const card of springers(s, victim, "after")) {
+      for (const card of springers(s, victim, attacker, "after")) {
         if (!fireCard(s, card, [attacker.x, attacker.y], "sprung by the attack", { attacker, hurt: hurt || 0 }) || card.kind !== "card") break;
       }
     }
@@ -176,7 +176,7 @@
     // Before a hit lands (damage.js, ahead of the ward): the victim's on-attacked set CARDS with phase "before" fire (a ward that the same blow then meets). One card per hit.
     function mysteryBeforeHit(s, victim, attacker) {
       if (!victim || victim.defeated || !attacker) return;
-      for (const card of springers(s, victim, "before")) {
+      for (const card of springers(s, victim, attacker, "before")) {
         if (!fireCard(s, card, [attacker.x, attacker.y], "sprung by the attack", { attacker, hurt: 0 })) break;
       }
     }

@@ -66,7 +66,7 @@
       syncTrueFormFields(s);
     }
     function runTrueFormTechnique(s, a) {
-      const occupied = (x, y) => !!actorAt(s, x, y) || (s.wild || []).some(u => u.form === "unit" && u.x === x && u.y === y);
+      const occupied = (x, y) => !!actorAt(s, x, y) || (s.wild || []).some(u => u.form === "unit" && H.coversTile(u, x, y));
       const snapshot = { ...summonSnapshot(s), seed: s.seed, playerTarget: s.playerTarget || null, fields: s.trueFormFields || [],
         isFree: (x, y) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !barrierAt(s, x, y) && !occupied(x, y) && !H.waterAt(s, x, y),
         hiddenCards: insightRules ? Object.fromEntries(Object.values(s.actors).map(u => { const deck = s.insight?.decks?.[u.id], known = s.insight?.knowledge?.[a.summon.owner]?.[u.id]?.revealed || []; return [u.id, deck ? deck.cards.filter(c => !c.open && !known.includes(c.id)).length : 0]; })) : {} };
@@ -138,7 +138,7 @@
     }
     function fullCourtPressOptions(s,id) {
       const unit=s.actors[id];if(!unit?.fullCourtPress || unit.defeated || unit.status?.buried || unit.summon?.holdPosition || unit.status.rooted?.expiresAt>unit.ownerTurns || unit.status.lockMove?.expiresAt>unit.ownerTurns || Vows?.refuses(s,unit,"move")) return [];
-      const out=[];for(let y=0;y<s.arena.h;y++)for(let x=0;x<s.arena.w;x++)if(H.astralSameRegion(s,unit.x,unit.y,x,y) && !tileAt(s,x,y).blocksMove && (!(unit.committed?.noRetreat || unit.promise?.surrender==="retreat") || !presidentRules || presidentRules.canMove({...presidentUnits(s).find(u=>u.id===unit.id),committed:{noRetreat:true}},{x,y},presidentUnits(s).filter(u=>u.side!==unit.side))) && !actorAt(s,x,y) && !barrierAt(s,x,y) && !(s.wild || []).some(u=>u.form==="unit"&&u.x===x&&u.y===y))out.push({to:[x,y]});
+      const out=[];for(let y=0;y<s.arena.h;y++)for(let x=0;x<s.arena.w;x++)if(H.astralSameRegion(s,unit.x,unit.y,x,y) && !tileAt(s,x,y).blocksMove && (!(unit.committed?.noRetreat || unit.promise?.surrender==="retreat") || !presidentRules || presidentRules.canMove({...presidentUnits(s).find(u=>u.id===unit.id),committed:{noRetreat:true}},{x,y},presidentUnits(s).filter(u=>u.side!==unit.side))) && !actorAt(s,x,y) && !barrierAt(s,x,y) && !(s.wild || []).some(u=>u.form==="unit"&&H.coversTile(u, x, y)))out.push({to:[x,y]});
       return out;
     }
 
@@ -260,7 +260,7 @@
     function broodOpen(s, a, [x, y]) {
       const own = footprint(a);
       return Number.isInteger(x) && Number.isInteger(y) && inside(s, x, y) && !own.some(([ox, oy]) => ox === x && oy === y) && own.some(([ox, oy]) => Math.max(Math.abs(ox - x), Math.abs(oy - y)) === 1)
-        && !actorAt(s, x, y) && !tileAt(s, x, y).blocksMove && (!barrierAt(s, x, y) || barrierAt(s, x, y).passable) && !(s.wild || []).some((w) => w.form === "unit" && !w.defeated && w.x === x && w.y === y)
+        && !actorAt(s, x, y) && !tileAt(s, x, y).blocksMove && (!barrierAt(s, x, y) || barrierAt(s, x, y).passable) && !(s.wild || []).some((w) => w.form === "unit" && !w.defeated && H.coversTile(w, x, y))
         && !(s.arena.objects || []).some((o) => o.blocksMove && o.hp !== 0 && o.x === x && o.y === y);
     }
     function broodTile(s, a) {
@@ -630,6 +630,7 @@
     // Nonlethal victory (NONLETHAL.md N3): a unit incapacitated with at least one own turn still to come does not hold the battle open (a unit on a clock of 0 wakes at its next turn start).
     const subduedUnit = (a) => !!a?.states?.incapacitated && !a.defeated && !a.notArrived && (a.states.incapacitated.count ?? 0) >= 1;
     function holdsOpen(s, a) {
+      if (H.Kaipo?.is(a)) return false;   // Kaipo, awake or asleep (R-20261213-73)
       if (a.companion?.guest) return false;   // Shaman guests (SH1): they do not hold the battle open
       if (subduedUnit(a)) return false;
       if (a.side === "enemy" && a.persuaded && !a.defeated && !a.notArrived) return false;   // Parley: standing down
@@ -640,6 +641,8 @@
       return !a.defeated || !!a.notArrived;
     }
     function checkOutcome(s) {
+      H.Kaipo?.settle(s);   // first: whatever put him at 0 LF, he is asleep
+      const fighters = Object.values(s.actors).filter((u) => !H.Kaipo?.is(u));   // who can hold a side up: never Kaipo
       // Ingredient totems: a host that falls loses its totem at once, so a revive never brings it back (Fathom AD batch 5).
       // Here because nearly every defeat path ends in checkOutcome; totemTurnEnd still clears it on any path that does not.
       for (const u of Object.values(s.actors)) if (u.totem && u.defeated) { log(s, { kind: "totem", actor: u.id, text: `The ${u.totem.name} goes back to sleep: its host fell.` }); u.totem = null; }
@@ -664,13 +667,13 @@
       const stoodDown = (a) => !!a.standDownUntil && a.standDownUntil >= s.round;
       if (modeRules && s.modeSetup) {
         for (const u of modeRules.steppedOut?.(s.modeSetup, Object.values(s.actors), s.arena?.landW) || []) log(s, { kind: "ringOut", tiles: [[u.x, u.y]], text: modeRules.markRingOut(u, null, u.id !== H.currentId?.(s)) });   // Sumo S1: off the clay after an action is out (forced unless it is the acting unit)
-        const result = modeRules.outcome(s.modeSetup, { round: s.round, units: Object.values(s.actors), wild: s.wild, arena: s.arena, rules: s.rules, mirror: s.mirror, binds: s.rivalBinds });   // arena, rules, mirror: the scenario objective (modes/objectives.js); salvage reads mirror.salvagePicked
+        const result = modeRules.outcome(s.modeSetup, { round: s.round, units: fighters, wild: s.wild, arena: s.arena, rules: s.rules, mirror: s.mirror, binds: s.rivalBinds });   // arena, rules, mirror: the scenario objective (modes/objectives.js); salvage reads mirror.salvagePicked
         if (result && !s.outcome) { s.outcome = { ...result, round: s.round }; s.phase = "over"; log(s, { kind: "outcome", text: result.reason }); }
         recordBattleMirrorOutcome(s);
         return;
       }
       if (s.randomEventSchedule?.length) {
-        const playerSide = Object.values(s.actors).filter(a => a.side === "player" && !a.defeated && !a.notArrived && !a.husk);
+        const playerSide = fighters.filter(a => a.side === "player" && !a.defeated && !a.notArrived && !a.husk);
         const enemySide = Object.values(s.actors).filter(a => a.side === "enemy" && !a.defeated && !a.notArrived && !a.persuaded && !a.husk);   // Parley: standing down opens terms; only coming to terms takes them out. An empty husk does not hold the battle.
         const roaming = Object.values(s.actors).filter(a => a.eventActor && a.side !== "player" && a.side !== "enemy" && a.side !== "visitors" && a.side !== "hero" && !a.defeated && !a.notArrived);   // visitors and heroes never hold the battle open (civilian precedent); villains do
         const pendingHeroes = Object.values(s.actors).some(a => a.eventRole === "superhero" && a.notArrived && !a.defeated);
@@ -696,7 +699,7 @@
         return;
       }
       if (s.vignette) {
-        const boss = s.actors[`boss-${s.vignette.branch}`], allies = Object.values(s.actors).some(a => a.side === "player" && !a.defeated && !a.notArrived);
+        const boss = s.actors[`boss-${s.vignette.branch}`], allies = fighters.some(a => a.side === "player" && !a.defeated && !a.notArrived);
         if (!allies) { s.outcome = { winner: "enemy", round: s.round, reason: s.vignette.outcomeText.loss }; s.phase="over"; log(s,{kind:"outcome",text:s.vignette.outcomeText.loss}); recordBattleMirrorOutcome(s); return; }
         const objectiveObject = s.arena.objects.find(o => o.vignetteObjective);
         if (!boss || boss.defeated || objectiveObject?.hp <= 0) { s.outcome = { winner: "player", round: s.round, reason: s.vignette.outcomeText.win }; s.phase="over"; log(s,{kind:"outcome",text:s.vignette.outcomeText.win}); recordBattleMirrorOutcome(s); return; }
@@ -710,7 +713,7 @@
         if (a.side === "enemy" && a.persuaded && !a.defeated && !a.notArrived) surrendered.push(a);   // Parley (Mala, 2026-10-08): standing down opens "Come to terms"; only terms end it non-lethally
         if (holdsOpen(s, a)) sides[sideKey(a)] += 1;
       }
-      { const playerSide = Object.values(s.actors).filter((a) => a.side === "player" && !a.defeated && !a.notArrived);   // Mind duel mirror: talked down on every side, the day is lost (never the lives)
+      { const playerSide = fighters.filter((a) => a.side === "player" && !a.defeated && !a.notArrived);   // Mind duel mirror: talked down on every side, the day is lost (never the lives)
         if (playerSide.length && playerSide.every(stoodDown) && !s.outcome) { s.outcome = { winner: "enemy", round: s.round, forcedTerms: true, nonLethal: true, reason: "Forced terms: retreat." }; s.phase = "over";
           log(s, { kind: "outcome", text: "Forced terms: every player unit has stood down. The enemy dictates the day: retreat with units kept. Talk can lose you the day and the ground. It can never flatline you." }); recordBattleMirrorOutcome(s); return; } }
       const subOn = (side) => Object.values(s.actors).some((a) => subduedUnit(a) && sideKey(a) === side);   // Nonlethal victory: is anyone on this side subdued (alive, out of the fight)?

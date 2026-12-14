@@ -1612,8 +1612,8 @@
       counter: "Step out, outlast 2 rounds, or fell the lawgiver (their Statutes fall with them).", teaches: "Read the posted law before you act." }),
     warrant: SK("Warrant", "refined", ["laws_of_gods_of_men"], 6, { delivery: "line", range: 4, area: { shape: "single" }, potency: 0, channel: "citrinitas",
       targetRule: "One visible enemy.", prerequisites: [],
-      potencyDefinition: "No damage. Marks the target Outlaw for 2 turns: Statute taxes apply to it anywhere, and it pays +2 AP on hostile techniques even outside zones.", expiry: "2 turns.", dependencies: [],
-      mechanism: "A name on a warrant follows its bearer.", newEffect: "Outlaw mark applying Statute taxes field-wide.",
+      potencyDefinition: "Marks the target Outlaw for 2 turns: Statute taxes apply to it anywhere, and each technique costs it 15 more AP. Each turn it uses a technique or attacks, justice then deals it 3 albedo plus 1 per breach on your ledger, up to 10, at any distance.", expiry: "2 turns.", dependencies: [],
+      mechanism: "A name on a warrant follows its bearer.", newEffect: "Outlaw mark applying Statute taxes field-wide; justice damage once in each turn the Outlaw acts.",
       reveal: "The mark is public; everyone sees who is wanted.", price: "One Outlaw at a time per lawgiver.",
       counter: "Outlast 2 turns; marks don't refresh.", teaches: "Status follows the named." }),
     // Credit (the Tallyman's concept, admitted 2026-10-20 after his reveal). Staged for a future holder; the boss's own

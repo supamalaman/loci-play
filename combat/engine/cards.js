@@ -32,6 +32,8 @@
   if (typeof module === "object" && module.exports) module.exports = install;
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).cards = install;
 })(typeof self !== "undefined" ? self : this, function install(H) {
+  // An encounter that brings its own rules (modes/) rides this part, as Prophecy does: engine.js is at its size cap.
+  H.EncounterRuntime = globalThis.ConceptCombatEncounterRuntime; H.EncounterRuntime?.install?.(H.content, H.bossRules?.data, H);
   return (function () {
     const lib = () => (typeof module === "object" && module.exports ? require("../cards/cards.js") : globalThis.ConceptCombatCards);
     const dat = () => (typeof module === "object" && module.exports ? require("../cards/cards-data.js") : globalThis.ConceptCombatCardsData);
@@ -112,11 +114,37 @@
       if (card.target !== "foe") return out;
       const reach = c.id === "foeWithin" ? Math.min(range, c.n) : range;
       for (const t of foesOf(s, a)) {
-        if (dist(s, a.x, a.y, t.x, t.y) > reach || !visibleFoe(s, a, t)) continue;
+        if (card.line ? !onLine(s, a, t, reach) : dist(s, a.x, a.y, t.x, t.y) > reach) continue;
+        if (!visibleFoe(s, a, t)) continue;
         if (c.id === "foeLfBelow" && !(foeFrac(t) < c.n)) continue;
         out.push([t.x, t.y]);
       }
       return out;
+    }
+    // A `line` card reaches along the four straight lines from its owner, as far as the owner can see down each one.
+    function lineTiles(s, a, reach) {
+      const out = [];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 1; i <= reach; i++) {
+        const x = a.x + dx * i, y = a.y + dy * i;
+        if (!H.inside(s, x, y) || !hasSight(s, a.x, a.y, x, y) || !H.dreamSame(s, a.x, a.y, x, y)) break;
+        out.push([x, y]);
+      }
+      return out;
+    }
+    const onLine = (s, a, t, reach) => lineTiles(s, a, reach).some(([x, y]) => H.coversTile(t, x, y));
+    // The tiles every `open` set threatens now, read from where its owner stands. Public: the board draws them and the AI steps off them.
+    function openThreats(s) {
+      if (!s.cardplay) return [];
+      return Object.values(s.mystery || {}).flat().flatMap((e) => {
+        const card = e.kind === "card" ? lib().byId(e.cardId) : null, a = s.actors[e.unitId];
+        if (!card?.open || !a || a.defeated || a.escaped || a.notArrived) return [];
+        return [{ owner: a.id, side: a.side, tiles: lineTiles(s, a, card.range), amount: card.effects.reduce((n, x) => n + (x.key === "damage" ? x.potency : 0), 0) }];
+      });
+    }
+    // The LF a unit risks by ending its move at a tile that a foe's open set threatens.
+    function openRisk(s, unit, [x, y]) {
+      const there = { ...unit, x, y };
+      return openThreats(s).reduce((n, o) => n + (H.stanceFor(s, s.actors[o.owner], unit) === "enemy" && o.tiles.some((p) => H.coversTile(there, p[0], p[1])) ? o.amount : 0), 0);
     }
     // Growth Gap GG1: the smallest holding footprint around the caster. An exact port of the reference
     // oracle (sims/pieces/card-frontier-proof.mjs) read over the charted ground of spec GROWTH_GAP.md section 1:
@@ -311,7 +339,7 @@
       const c = a.companion, R = familiarRules(), owner = s.actors[c.owner]; if (!c?.card || a.defeated) return;
       for (let i = 0; i < c.bodies; i++) {
         if (c.mode === "strike") {
-          const foes = foesOf(s, a).filter((t) => dist(s, a.x, a.y, t.x, t.y) <= R.reach && visibleFoe(s, a, t)).sort((p, q) => dist(s, a.x, a.y, p.x, p.y) - dist(s, a.x, a.y, q.x, q.y) || (p.id < q.id ? -1 : 1));
+          const foes = foesOf(s, a).filter((t) => !H.Kaipo?.is(t) && dist(s, a.x, a.y, t.x, t.y) <= R.reach && visibleFoe(s, a, t)).sort((p, q) => dist(s, a.x, a.y, p.x, p.y) - dist(s, a.x, a.y, q.x, q.y) || (p.id < q.id ? -1 : 1));
           if (!foes.length) break;
           hit(s, a, foes[0], instOf("nigredo"), c.potency, [], { label: `${a.name}'s blow`, damageType: "nigredo" });
         } else {
@@ -518,6 +546,7 @@
         if (bad) return bad;
         entry.used = true; entry.usedRound = s.round; by.turnStamp = a.ownerTurns; by.played += 1;
         cardEvent(s, a, card, `${a.name} sets ${card.name} face-down (${H.mysteryCardCount(s, a.id)} card${H.mysteryCardCount(s, a.id) === 1 ? "" : "s"} down). ${L.textOf(card)} A foe's Observe needs ${ripAp({ cardId: card.id })} AP of study to rip it open.`, `${a.name} sets a card face-down.`);
+        if (card.open) log(s, { kind: "effect", actor: a.id, tiles: lineTiles(s, a, card.range), text: `${nameless(a)} marks the ground in four straight lines, ${card.range} tiles each way. The nearest foe standing there when their turn starts is struck.` });
         return null;
       }
       entry.used = true; entry.usedRound = s.round; by.turnStamp = a.ownerTurns; by.played += 1;
@@ -543,7 +572,7 @@
     function ripSet(s, a, entry, card, ctx, why) {
       const L = lib(), R = dat().rules, obs = ctx.observer ? s.actors[ctx.observer] : null;
       const reach = Math.min(card.range || R.defaultRange, card.condition?.id === "foeWithin" ? card.condition.n : Infinity);
-      const valid = !!obs && !obs.defeated && !obs.escaped && !obs.notArrived && obs.side !== a.side && visibleFoe(s, a, obs) && dist(s, a.x, a.y, obs.x, obs.y) <= reach && !setCondition(s, a, card, { attacker: obs });
+      const valid = !!obs && !obs.defeated && !obs.escaped && !obs.notArrived && obs.side !== a.side && visibleFoe(s, a, obs) && (card.line ? onLine(s, a, obs, reach) : dist(s, a.x, a.y, obs.x, obs.y) <= reach) && !setCondition(s, a, card, { attacker: obs });
       if (!valid) { cardEvent(s, a, card, `${a.name}'s ${card.name} is ripped open with no one to strike, and is wasted. ${L.textOf(card)}`, `${a.name}'s hidden card is ripped open and fizzles.`); return null; }
       cardEvent(s, a, card, `${a.name}'s ${card.name} springs (${why || "ripped by Observe"}) at ${obs.name}. ${L.textOf(card)}`);
       a = s.actors[a.id]; const cp = s.cardplay;
@@ -585,7 +614,7 @@
           const pick = (Array.isArray(targetOverride) && legal.find((p) => p[0] === targetOverride[0] && p[1] === targetOverride[1])) || legal.sort((p, q) => dist(s, a.x, a.y, p[0], p[1]) - dist(s, a.x, a.y, q[0], q[1]) || (p[0] - q[0]) || (p[1] - q[1]))[0];
           victim = pick ? H.actorAt(s, pick[0], pick[1]) || null : null;
         }
-        if (!victim && entry.trigger === "manual") return "No foe in reach and in sight.";   // a manual or turn-start set with nothing to hit waits for one; an attacker-less rip simply finds none
+        if (!victim && (entry.trigger === "manual" || card.open)) return "No foe in reach and in sight.";   // a manual or open set with nothing to hit waits for one; an attacker-less rip simply finds none
       }
       cardEvent(s, a, card, `${a.name}'s ${card.name} springs (${why || "its trigger"}). ${L.textOf(card)}`);
       a = s.actors[a.id];
@@ -690,8 +719,8 @@
     // Push shares the root/stagger control rule (a push peels like a root holds); an effect with no rule scores 0.
     const SECRET_ENCOUNTERS = ["secretWarrior", "secretWarriorNext"];
     const NO_DECK_CATEGORY = ["summon", "companion", "familiar", "civilian", "bystander"];
-    function deckEligible(a) {
-      if (!a || a.side !== "enemy") return false;
+    function deckEligible(a, even) {   // even: rules.evenSides, the neutral benches (tools/sim.mjs), where either team is dealt its decks (R-20261213-78)
+      if (!a || (a.side !== "enemy" && !(even && a.side === "player"))) return false;
       if (a.boss || a.summon || a.communed || a.beast || a.dream || a.wild || a.companion || a.clone) return false;   // a live companion (conditions.js callCompanion) or a clone is a body, not a fighter with a deck
       if (NO_DECK_CATEGORY.includes(a.category)) return false;
       const ch = H.C?.characters?.[a.character];
@@ -743,7 +772,7 @@
     function fieldNeed(s, a, card, at) {
       if (!at) return 0; const Z = card.zone, foes = foesOf(s, a), near = foes.some((t) => dist(s, a.x, a.y, t.x, t.y) <= 6);
       const lock = card.effects.some((e) => e.key === "cardLock");   // Quiet Hour (CARDS.md section 12): worth only the foes inside who hold unused cards, read through viewFor, so an unaware AI reads nothing and never plays it
-      const inside = Object.values(s.actors).filter((u) => !u.defeated && !u.escaped && !u.notArrived && (Z.side === "own" ? u.side === a.side : u.side !== a.side) && dist(s, at[0], at[1], u.x, u.y) <= Z.radius && (!lock || (viewFor(s, a.id, u.id)?.unused || 0) > 0));
+      const inside = Object.values(s.actors).filter((u) => !u.defeated && !u.escaped && !u.notArrived && (Z.side === "own" ? u.side === a.side : u.side !== a.side && !H.Kaipo?.is(u) && !H.Tourist?.is(u)) && dist(s, at[0], at[1], u.x, u.y) <= Z.radius && (!lock || (viewFor(s, a.id, u.id)?.unused || 0) > 0));
       if (!inside.length || (Z.side === "own" && !near)) return 0;
       return Math.min(1, 0.75 + 0.125 * (inside.length - 1));
     }
@@ -813,6 +842,7 @@
       for (const r of rows) {
         const card = L.byId(r.id), w = card.goal === "summon" ? Math.max(weights.summon || 0, ((weights.pressure || 0) + (weights.protect || 0)) / 2) : (weights[card.goal] || 0);   // nobody but a dreamer weighs "summon" itself: a summon is pressure or protection, by temperament
         for (const at of r.needsTarget ? r.targets : [null]) {
+          if (at && H.spared(s, { type: "playCard", actor: a.id, target: at })) continue;
           const n = necessity(s, a, card, r, at), score = n * w;
           if (score >= bar && (!best || score > best.score)) best = { score, necessity: n, goal: card.goal, act: { type: "playCard", actor: a.id, card: r.index, target: at } };
         }
@@ -863,7 +893,7 @@
       }
       if (dat().rules.enemyDecks && !opts?.noEnemyDecks && !SECRET_ENCOUNTERS.includes(s.encounter)) {   // `opts.noEnemyDecks`: a staged scenario (tests/helpers/battle.mjs duel) keeps its enemies deck-free unless it asks for decks
         for (const a of Object.values(s.actors)) {
-          if (by[a.id] || a.fixedIdentity || !deckEligible(a)) continue;   // a fixed identity (Control v2) carries no seeded deck
+          if (by[a.id] || a.fixedIdentity || !deckEligible(a, s.rules?.evenSides)) continue;   // a fixed identity (Control v2) carries no seeded deck
           const built = buildEnemyDeck(a, { seed: s.seed ?? 0 });
           if (built.deck.length) by[a.id] = freshBook(built.deck, built.maxCards);
         }
@@ -880,6 +910,7 @@
       // H.Prophecy: the hooks actions.js (before and after each action) and turns.js (turn end) call; engine.js is at its size cap, so the
       // prophecy module rides this part instead of an ENGINE_PARTS entry.
       const Prophecy = { openFor: (s, id) => PR().openFor(s, id), seal: (s, a, def, t) => PR().seal(s, a, def, t, H), before: (s, a) => PR().before(s, a), after: (s, a, act, pre) => PR().after(s, a, act, pre, H), turnEnd: (s, a) => PR().turnEnd(s, a, H) };
-      return { Prophecy, Cards: { init, options, check, play, resolveSet, sweep, zoneTick, zoneTiles, lavaTurnStart, lavaDamaged, familiarTurn, glimpse, ripAp, showHand, showOptions, viewFor, logFor, aware, aiPick, listeningPlay, buildEnemyDeck, eligible: deckEligible } };
+      const start = (s, opts) => { init(s, opts); if (opts.encounterRuntime) H.EncounterRuntime?.init(s, opts.encounterRuntime, H); };
+      return { Prophecy, Cards: { init: start, options, check, play, resolveSet, sweep, zoneTick, zoneTiles, lavaTurnStart, lavaDamaged, familiarTurn, glimpse, ripAp, showHand, showOptions, viewFor, logFor, openThreats, openRisk, aware, aiPick, listeningPlay, buildEnemyDeck, eligible: deckEligible } };
   })();
 });

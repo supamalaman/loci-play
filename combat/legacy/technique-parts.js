@@ -1615,6 +1615,11 @@
     "nagapashaShot": { "riders": ["state:grant:target", "bind", "thematic:rama+lakshmana"] },
     "shakti": { "riders": ["class:shakti", "thematic:lakshmana"] },
     "notice": { "riders": ["delayed:next-round-end", "host-mark", "full-to-zero-guard"], "source": "boss:greedigut" },
+    "crustSlam": { "riders": ["knockback"], "source": "boss:cryptobiosphere" },
+    "sporeVeil": { "riders": ["terrain:patch", "ap-tax"], "source": "boss:cryptobiosphere" },
+    "hyphalNet": { "riders": ["state:grant:target", "rooted"], "source": "boss:cryptobiosphere" },
+    "conglobate": { "riders": ["self-ward", "half-damage"], "source": "boss:cryptobiosphere" },
+    "slowAges": { "riders": ["announced", "land-knit"], "source": "boss:cryptobiosphere" },
     "nikumbhila": { "riders": ["state:grant", "channel-2-turns", "empower"], "requires": { "pairs": [["deception", "constraint"]] } },
     "readTheOmens": { "riders": ["reveal-observation"] },
     "counsel": { "riders": ["state:grant:target", "conditional-ward", "thematic:ravana"], "requires": { "pairs": [["inference", "harmony"]] } },
@@ -3417,6 +3422,10 @@
     slipBubble: {riders:["class:warpRelocate"]},
     carryTheBubble: {riders:["class:warpCarry"]},
     alcubierreRun: {riders:["class:warpRun","announced"]},
+    // The Investor IV1 (claude-the-investor-spec): Compound Interest kit — ledger place / liquidate / critical mass.
+    seedCapital: {riders:["class:investorLedger"]},
+    liquidation: {riders:["class:investorLedger"]},
+    criticalMass: {riders:["class:investorLedger","announced"]},
     // Greek Hero GH1 (cursor-stoicism-greek-hero-spec): the five wired abilities; the staged hegemonikon gets its row with GH2
     amorFati: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
     innerCitadel: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},

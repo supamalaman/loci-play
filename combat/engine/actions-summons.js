@@ -170,7 +170,7 @@
         if (play.centre === "playerTarget" || play.status?.lockTarget) {
           const [x,y] = act.target || [];
           target = Object.values(s.actors).find(u => !u.defeated && u.side !== a.side && H.coversTile(u, x, y))   // any tile of a big foe
-            || (s.wild || []).find(u => u.form === "unit" && !u.defeated && u.x === x && u.y === y);
+            || (s.wild || []).find(u => u.form === "unit" && !u.defeated && H.coversTile(u, x, y));
           if (!target) return "Choose a living opponent as the committed target.";
         }
         const snapshot = { ...summonSnapshot(s), playerTarget: target?.id || null };
@@ -192,8 +192,8 @@
       monsterSummon(s, a, act) {
         if (a.boss === "frogan") return H.openFeatherRift(s, a, act);   // boss Frogan's Featherfall Rift (true-forms.js; IR4)
         if (a.boss === "kaiju") return H.callBrood(s, a, act);   // the Insect Kaiju's brood: the only boss that summons (true-forms.js; content.js rules.brood)
-        if (EnemySummons?.qualifies(a)) return EnemySummons.call(s, a, act, H);
-        if (a.side !== "enemy" || !a.passives.rareMonsterSummon) return "Only an enemy with the Believer trait can call a wild creature.";
+        if (EnemySummons?.qualifies(a, s)) return EnemySummons.call(s, a, act, H);
+        if ((a.side !== "enemy" && !s.rules.evenSides) || !a.passives.rareMonsterSummon) return "Only an enemy with the Believer trait can call a wild creature.";
         if (a.beliefSummonUsed) return "This Believer has already called a monster in this battle.";
         if (!wildRules?.summonMonster) return "Wild monster summoning is unavailable.";
         const kinds = act.dreamKinds || [act.kind];
@@ -211,7 +211,7 @@
           if (!dreamSame(s,a.x,a.y,x,y)) return "Summons cannot cross the sealed Dream Space.";
           if (isDreamSummon) {
             if (!inside(s,x,y) || dist(s,a.x,a.y,x,y) < 2 || dist(s,a.x,a.y,x,y) > 4 || actorAt(s,x,y)
-              || s.wild.some(m=>m.form==="unit"&&m.x===x&&m.y===y) || tileAt(s,x,y).blocksMove
+              || s.wild.some(m=>m.form==="unit"&&H.coversTile(m, x, y)) || tileAt(s,x,y).blocksMove
               || (barrierAt(s,x,y) && !barrierAt(s,x,y).passable)) return "Choose open tiles 2–4 spaces from the Believer for the dream creatures.";
           } else if (dist(s,a.x,a.y,x,y)!==1) return "A wild creature must arrive on an adjacent tile.";
           if (tiles.slice(0,i).some(([px,py])=>px===x&&py===y)) return "Each creature needs its own open tile.";
@@ -287,10 +287,11 @@
         const beads = a.beads || [], bead = beads[act.index ?? 0]; if (!bead) return "You have no bead to release.";
         const [tx, ty] = act.at || [];
         if (!inside(s, tx, ty) || Math.max(Math.abs(a.x - tx), Math.abs(a.y - ty)) > 1 || (tx === a.x && ty === a.y)) return "Release the bead on a tile beside you.";
-        if (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && w.x === tx && w.y === ty)) return "That tile is not open.";
+        const room = H.bigBeastRoom(s, bead.kind, tx, ty); if (room === null) return "The kraken needs open water two tiles by two.";
+        if (!room && (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && H.coversTile(w, tx, ty)))) return "That tile is not open.";
         const spendError = spendTempo(s, a, RITUAL.beadAp, "Release bead"); if (spendError) return spendError;
         beads.splice(beads.indexOf(bead), 1);
-        const beast = beadBeast(s, a, bead, [tx, ty]);
+        const beast = beadBeast(s, a, bead, room || [tx, ty]);
         H.Rites.recordCapture(s, a, "released", { released: beast.id, kind: bead.kind, lf: beast.lf });
         log(s, { kind: "summon", actor: beast.id, target: a.id, tiles: [[tx, ty]], bead: true, text: beast.tamed ? `${beast.name} steps out of the bead at (${tx},${ty}) with ${beast.lf} LF, tamed: it fights for ${a.name} for the rest of the battle.` : `${beast.name} bursts from the bead at (${tx},${ty}) with ${beast.lf} LF. It stays ${RITUAL.beadTurns} turns.` });
       },
@@ -299,7 +300,8 @@
         const once = `${a.id}:${learned.key}`; if ((s.beastCalled ||= {})[once]) return `${learned.name} has answered once this battle already.`;
         const [tx, ty] = act.at || [];
         if (!inside(s, tx, ty) || Math.max(Math.abs(a.x - tx), Math.abs(a.y - ty)) > 1 || (tx === a.x && ty === a.y)) return "Call it to a tile beside you.";
-        if (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && w.x === tx && w.y === ty)) return "That tile is not open.";
+        const room = H.bigBeastRoom(s, learned.kind, tx, ty); if (room === null) return "The kraken needs open water two tiles by two.";
+        if (!room && (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && H.coversTile(w, tx, ty)))) return "That tile is not open.";
         const profile = summonRules ? summonProfile(s, a.id) : { apCost: 80, phiCost: 8, active: [], maxActive: 1 };   // the price of any summon (Dream discounts ride summonProfile)
         // PD2: a named Pariah Dog is a Familiar, not a bead beast: it takes the normal Familiar slot, which
         // summonProfile counts both ways (a called dog appears in profile.active for later summon checks).
@@ -309,7 +311,7 @@
         if (a.pf < cost.phiCost) return `Calling needs ${cost.phiCost} ΦF.`;
         const spend = spendTempo(s, a, cost.apCost, `Call ${learned.name}`); if (spend) return spend;
         a.pf -= cost.phiCost; s.beastCalled[once] = true;
-        const beast = beadBeast(s, a, learned, [tx, ty]);
+        const beast = beadBeast(s, a, learned, room || [tx, ty]);
         if (learned.source === "petBond") beast.beast.petDog = learned.key;   // marks the body for the Familiar slot; ordinary learned beasts keep their road
         log(s, { kind: "summon", actor: beast.id, target: a.id, tiles: [[tx, ty]], bead: true, text: learned.source === "petBond" ? `${a.name} calls ${beast.name}, the Pariah Dog who chose to stay: it answers at (${tx},${ty}) with ${beast.lf} LF for ${RITUAL.beadTurns} turns.` : `${a.name} calls ${beast.name}, learned from swallowed beads: it answers at (${tx},${ty}) with ${beast.lf} LF${beast.tamed ? " and fights for the rest of the battle" : ` for ${RITUAL.beadTurns} turns`}.` });
       },
@@ -327,7 +329,7 @@
         const cost = s.rules.enemySummons;
         if (a.tempo < cost.apCost) return `Calling needs ${cost.apCost} action points.`;
         if (a.pf < cost.phiCost) return `Calling needs ${cost.phiCost} ΦF.`;
-        const tileH = { inside, dist, barrierAt, dreamSame, actorAt, tileAt };
+        const tileH = { coversTile: H.coversTile, inside, dist, barrierAt, dreamSame, actorAt, tileAt };
         if (act.at && !EnemySummons.openTile(s, a, act.at, tileH)) return "Choose an open tile 2–4 spaces away, inside the caller's Dream Space region.";
         let at = act.at || null;
         if (!at) for (let y = 0; y < s.arena.h && !at; y++) for (let x = 0; x < s.arena.w && !at; x++)

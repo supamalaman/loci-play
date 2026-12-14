@@ -48,6 +48,7 @@
   const beside = (s, a, x, y) => Math.max(Math.abs(x - a.x), Math.abs(y - a.y)) <= 1;
   function mend(s, a, t, skipWhole = false) {
     if (!t || t.defeated) return { ok: false, error: "MEND needs a standing ally (the downed need TEND)." };
+    if (t.kind === "asset") return { ok: false, error: "MEND is care for the living, not for an investment." };
     if (t.side !== a.side && t.id !== a.id) return { ok: false, error: "MEND is care, not war: allies and self only." };
     if (t.id !== a.id && !beside(s, a, t.x, t.y)) return { ok: false, error: `${t.name} is too far to reach.` };
     const whole = (t.lf ?? 0) >= (t.maxLF ?? 0);
@@ -61,7 +62,7 @@
   }
   function tend(s, a, t) {
     if (!t || !t.defeated) return { ok: false, error: "TEND needs a downed ally (the standing need MEND)." };
-    if (t.escaped || t.notArrived || t.knockedOut || t.summon || t.summonBinding || t.clone || t.dream || t.companion || t.communed) return { ok: false, error: `${t.name} is gone, not down — there is nothing left to tend.` };   // the no-corpse family (conditions.js corpseSweep): never dead, never raised
+    if (t.kind === "asset" || t.escaped || t.notArrived || t.knockedOut || t.summon || t.summonBinding || t.clone || t.dream || t.companion || t.communed) return { ok: false, error: `${t.name} is gone, not down — there is nothing left to tend.` };   // the no-corpse family (conditions.js corpseSweep): never dead, never raised
     if (t.side !== a.side || t.id === a.id) return { ok: false, error: "TEND raises allies — the fallen beside you, not foes." };
     if (!beside(s, a, t.x, t.y)) return { ok: false, error: `${t.name} is too far to reach.` };
     if (t.sacrifice) return { ok: false, error: `${t.name} gave their life on purpose: TEND does not take it back.` };   // a sacrifice stays given (1.3.455 audit)

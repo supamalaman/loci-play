@@ -36,7 +36,7 @@
         log(s,{kind:"fullCourtPress",actor:unit.id,text:`${unit.name} relocates with Full Court Press for 0 AP.`});
       },
       strike(s, a, act, shot = null) {   // shot: the worn gun, passed only by gunShot below (Gun system GU1); a sent action never carries it
-        const reachDist = a.awakened ? (tx, ty) => Math.min(...footprint(a).map(([x, y]) => dist(s, x, y, tx, ty))) : (tx, ty) => dist(s, a.x, a.y, tx, ty);   // a big body strikes from any tile it stands on
+        const reachDist = a.awakened || (a.beast && H.sized(a)) ? (tx, ty) => Math.min(...footprint(a).map(([x, y]) => dist(s, x, y, tx, ty))) : (tx, ty) => dist(s, a.x, a.y, tx, ty);   // a big body strikes from any tile it stands on
         const awakenedBase = a.awakened ? (Tsukumogami?.data?.rules?.strikeBySize || [])[a.awakened.size] : null;   // size sets the base; effort scales it like any Strike
         if (a.status?.miseLine) delete a.status.miseLine;   // a Chef's spent-station credit belongs to the Strike that spends it: a stale one (a Strike that fizzled) never carries over
         if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; }   // W1.3: no brawling in court
@@ -50,10 +50,11 @@
         const foundryBonus = !arming ? 0 : s.actors[arming.owner]?.character === "starfarer" ? 3 : 2;   // Settlement: the line arms its strikers; Ship's Engineer: her works arm +3 (Mala, 2026-10-19)
         { const [lx, ly] = act.target || []; const leash = H.summonRules?.Tandem?.aimRefusal(s, a, lx, ly, dist); if (leash) return leash; }   // Tandem T1: a strike answers to the leash and the strain too
         if (act.target && actorAt(s, ...act.target)?.status?.buried) return "That unit is buried and cannot be targeted.";
-        const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || (s.wild.find((m) => m.form === "unit" && m.x === tx && m.y === ty) ? { ...s.wild.find((m) => m.form === "unit" && m.x === tx && m.y === ty), wild: true, side: "wild", status: {} } : null);
+        const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || (s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty)) ? { ...s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty)), wild: true, side: "wild", status: {} } : null);
         if (act.aim) {
           if (!["head", "arms", "legs"].includes(act.aim)) return "Aim at head, arms, or legs.";
           if (!t || t.wild || t.defeated) return "Called shots need a standing opponent.";
+          if (H.Injury?.aimHeld(s, t)) return H.Injury.aimHeldText(t);   // one aimed wound a round, refused before anything is paid
         }
         // (pocket model, 2026-10-24: souls are fighters on the plane now — a strike at a soul is a
         // strike like any other. The old same-map ghost relay is gone; cipher expose still wounds the soul bar.)
@@ -117,7 +118,7 @@
         if (barsTooFast(s, a, "strike")) { log(s, { kind: "act", actor: a.id, target: t.id, fizzled: true, text: `${a.name} talks too fast and the jab goes past ${t.name}.`, why: ["Speed-Talker: his attacks are talk, at half the action points, and they land 85% as often."] }); return; }
         if (free) { a.freeStrikeTurn = a.ownerTurns; log(s, { kind: "freeStrike", actor: a.id, target: t.id, text: `${a.name} strikes from the hold: ${free} action points of it cost nothing.`, why: ["Grappler: the first Strike each turn on a held opponent is free up to a balanced strike."] }); }
         if (!s.preview) ClassRuntime?.magenta?.announceHunt?.(s, a, t, classH());   // Magenta (R-20261124-17): next-mark cutscene names who he goes for
-        const blade = a.form?.strike || null;   // an orb form's own strike (the Cyborg's energy blade, docs/brain-chip.md)
+        const blade = a.form?.strike || H.Kaipo?.nudge(s, a) || null;   // an orb form's own strike (the Cyborg's energy blade, docs/brain-chip.md)
         let potency = (awakenedBase ?? blade?.potency ?? s.rules.strike.potency) * effort / s.rules.actionCosts.strike * (a.omen ? a.omen.multiplier : 1) * H.adviceMul(a) * (H.mindset(a)?.baseMul || 1) * flowMul;   // Corner advice (companions); Craftsman's Mindset; Flow state
         if (a.awakened && hasTrait(a, "heavy")) potency += 2;   // Tsukumogami: Heavy stone lands harder
         const dense = hasTrait(a, "denseMuscle"); if (dense) potency *= 2;   // Dense Muscle: a Strike is the most physical attack there is
@@ -156,7 +157,7 @@
       gunShot(s, a, act) {
         const g = a.gun; if (!g) return "No gun worn.";
         if (!(g.shots > 0)) return "Out of shots: reload first.";
-        const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || s.wild.find((m) => m.form === "unit" && m.x === tx && m.y === ty);
+        const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty));
         if (!t || t.defeated) return "Shoot needs an opponent to aim at.";
         const reach = H.gunRange(s, a), d = dist(s, a.x, a.y, tx, ty);
         if (d < 2) return "Shoot needs 2 or more tiles: Strike what stands beside you.";

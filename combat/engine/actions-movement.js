@@ -65,7 +65,7 @@
       move(s, a, act) {
         { const refused = moveRefusal(s, a, act); if (refused) return refused; }   // the reasons a unit cannot move at all, shared with Scramble
         const [tx, ty] = act.to || [];
-        if (isKraken(a) && tx != null && !waterAt(s, tx, ty) && H.astralRegionOf?.(s, tx, ty) !== "deep") return "The kraken cannot leave the water.";
+        if (isKraken(a) && tx != null && !H.bodyWet(s, a, tx, ty)) return "The kraken cannot leave the water.";
         if((a.committed?.noRetreat||a.promise?.surrender==="retreat")&&presidentRules&&!presidentRules.canMove({...presidentUnits(s).find(u=>u.id===a.id),committed:{noRetreat:true}},{x:tx,y:ty},presidentUnits(s).filter(u=>u.side!==a.side)))return "Your commitment has surrendered retreat: that move would increase your distance from the nearest enemy.";
         const baseBudget = H.Injury.moveBudget(s, a, moveBudgetFor(s, a) - (a.pathwayPromise ? 2 : 0));   // the homeward extra sits on top of the legs-adjusted base
         const budget = H.Injury.moveBudget(s, a, moveBudgetFor(s, a)), moveMap = H.movePaths(s, a, budget), route = moveMap.pathTo(tx, ty);   // Injury: the move action reads the same legs budget as moveOptions (wounded −1, maimed 0)
@@ -105,7 +105,7 @@
           }
           if (!a.defeated && syncPickup) syncPickup(s, a);   // loot v1: stepping onto a pickup tile collects it (hands free)
           if (a.defeated) break;
-          provokeOpportunity(s, a, prev, [x, y]);
+          if (!H.Kaipo?.is(a)) provokeOpportunity(s, a, prev, [x, y]);   // nobody swings at Kaipo
           if (a.defeated) break;
         }
         if (!a.defeated && gate?.has(key(a.x, a.y))) log(s, { kind: "status", actor: gate.get(key(a.x, a.y)).id, target: a.id, text: `Gate Stands: ${a.name} walks up to ${gate.get(key(a.x, a.y)).name} and stops.`, why: ["A walk that steps next to the Tofu Warden ends there."] });
@@ -121,7 +121,7 @@
             log(s, { kind: "stagger", actor: a.id, target: u.id, text: `${a.name}'s footfall staggers ${u.name}.` });
           }
         }
-        if(!a.defeated)for(const hunter of Object.values(s.actors)){
+        if(!a.defeated&&!H.Kaipo?.is(a))for(const hunter of Object.values(s.actors)){
           const ambush=hunter.status.ambush;
           if(!ambush||ambush.expiresAt<=hunter.ownerTurns||hunter.side===a.side||ambush.hit?.includes(a.id))continue;
           if(dist(s,from[0],from[1],hunter.x,hunter.y)>dist(s,a.x,a.y,hunter.x,hunter.y)){
@@ -130,7 +130,7 @@
           }
         }
         if(!a.defeated&&ClassRuntime?.arctic)ClassRuntime.arctic.lineEnd(s,a,classH());   // the Arctic Guardian's frost line (AG1): the end of a walk inside it takes the bite
-        if(!a.defeated)for(const watcher of Object.values(s.actors)){   // Overwatch (Muse-2): a foe stepping from outside to inside the watched ring eats the snapshot
+        if(!a.defeated&&!H.Kaipo?.is(a))for(const watcher of Object.values(s.actors)){   // Overwatch (Muse-2): a foe stepping from outside to inside the watched ring eats the snapshot
           const ow=watcher.status.overwatch;
           if(!ow||ow.expiresAt<=watcher.ownerTurns||watcher.defeated||watcher.side===a.side||watcher.id===a.id)continue;
           if(dist(s,from[0],from[1],watcher.x,watcher.y)<=ow.range||dist(s,a.x,a.y,watcher.x,watcher.y)>ow.range)continue;
@@ -161,7 +161,7 @@
         const ap = Math.round(jumpCost(s, a) * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
         if (a.tempo < ap) return `Jump needs ${ap} action points (have ${a.tempo}).`;
         const [tx, ty] = act.to || [];
-        if (isKraken(a) && tx != null && !waterAt(s, tx, ty) && H.astralRegionOf?.(s, tx, ty) !== "deep") return "The kraken cannot leave the water.";
+        if (isKraken(a) && tx != null && !H.bodyWet(s, a, tx, ty)) return "The kraken cannot leave the water.";
         if (!inside(s, tx, ty) || dist(s, a.x, a.y, tx, ty) !== 1) return "Jump to an adjacent tile.";
         const drop = heightAt(s, a.x, a.y) - heightAt(s, tx, ty);
         if (drop < 2) return "Jump is only needed for a drop of 2 or more levels.";
@@ -181,7 +181,7 @@
         if (grappled(s, a)) return `${a.name} is held and cannot move.`;
         if (Vows) { const no = Vows.gate(s, a, "move", null, act, { log }); if (no) return no; }   // Vows: Rooted; breakVow elects the breach
         const [tx, ty] = act.to || [];
-        if (isKraken(a) && tx != null && !waterAt(s, tx, ty) && H.astralRegionOf?.(s, tx, ty) !== "deep") return "The kraken cannot leave the water.";
+        if (isKraken(a) && tx != null && !H.bodyWet(s, a, tx, ty)) return "The kraken cannot leave the water.";
         if (!climbOptions(s, a.id).some(o => o.to[0] === tx && o.to[1] === ty)) return "Choose an adjacent ledge you can climb.";   // TS-01: climbOptions already drops ledges the whole footprint cannot fit
         const climbCost = H.climbCost(s, a);
         const spendError = spendTempo(s, a, climbCost, "Climb"); if (spendError) return spendError;

@@ -772,6 +772,7 @@
 .cc-status summary:focus-visible { outline: 2px solid #b5d6ff; outline-offset: 2px; border-radius: 6px; }
 .cc-status summary img { width: 22px; height: 22px; object-fit: contain; image-rendering: pixelated; flex: 0 0 22px; }
 .cc-status summary img[hidden] { display: none; }
+.cc-status-kind { flex: 0 0 1.2em; text-align: center; font-size: 1.15em; line-height: 1; }
 .cc-status summary span { overflow-wrap: anywhere; }
 .cc-status summary small { color: #c3ccdf; font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); }
 .cc-status-help { color: #e1e6ef; font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); line-height: 1.5; padding: 2px 8px 8px; max-width: 32ch; overflow-wrap: anywhere; }
@@ -1098,6 +1099,7 @@
 .cc-gear-line b { color: #c9c6e8; font-weight: 600; }
 .cc-gear-item { color: #cfd3ff; }
 .cc-gear-item.is-worn { color: #8a8fb8; text-decoration: line-through; text-decoration-color: #ef6f6c88; }
+.cc-kaipo{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:1.05em}.cc-kaipo img{width:56px;height:56px;object-fit:contain;image-rendering:pixelated}
 .cc-report-postcard{margin:10px 0;padding:10px 12px;border:1px solid #6b5a33;border-radius:6px;background:rgba(235,226,201,.06)}.cc-report-postcard p{margin:4px 0 0}.cc-report-postcard .cc-postcard-photos{margin-top:10px}
 .cc-ws-node.cc-ws-locked{opacity:.55;border-style:dashed}.cc-ws-lock{color:#e9c46a;margin:6px 0}
 .cc-swallow-tracker{list-style:none;padding:0;margin:6px 0 0}.cc-swallow-tracker li{display:flex;align-items:center;gap:10px;margin:3px 0}.cc-pips{display:inline-flex;gap:4px}.cc-pips i{width:10px;height:10px;border-radius:50%;border:1px solid #c9b98a;display:inline-block}.cc-pips i.on{background:#e3c46a}

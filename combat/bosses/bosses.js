@@ -41,6 +41,7 @@
     if (!a.boss || a.conditions.enraged || a.lf <= 0 || a.lf > C.trigger.lfBelow * a.maxLF) return { actor: a, events };
     // Gaia: ENRAGED turns the Living Accord into the Wounded Ground (engine/land.js setGaiaForm, Mala 2026-10-14).
     const b = BD.bosses[a.boss];
+    if (b.noEnrage) return { actor: a, events };
     const next = { ...a, conditions: { ...a.conditions, enraged: { ...C.mods } }, abilities: [...a.abilities, ...Object.keys(b.enragedUnlocks)] };
     events.push({ kind: "condition", condition: "enraged", actor: a.id, text: `${a.name} is ENRAGED. ${b.flatResist && opts.bossRush ? C.text.replace("it takes 30% less damage, ", "the blows that pierce its hide still take 30% less, ") : C.text}`, unlocked: Object.keys(b.enragedUnlocks) });
     if (b.enragedSize) {

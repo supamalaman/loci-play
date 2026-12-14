@@ -3,6 +3,88 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.599",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "kind": "changed",
+          "text": "Aimed hits injure a unit once a round at most, and anything that clears debuffs now eases injuries too.",
+          "shelf": "claude-aimed-wounds-as1-build"
+        },
+        {
+          "kind": "changed",
+          "text": "the Bard has his own dodge, hit, casting and ultimate poses, and a face when he talks.",
+          "shelf": "claude-bard-wiring-build"
+        },
+        {
+          "kind": "new",
+          "text": "A new perk, Handholds, makes climbing a ledge cost 5 less action points per rank.",
+          "shelf": "claude-handholds-cjp-build"
+        },
+        {
+          "kind": "new",
+          "text": "Kaipo is here. He opens your battles beside you. Rest near him and he curls up with you.",
+          "shelf": "claude-kaipo-ka1-build"
+        },
+        {
+          "kind": "changed",
+          "text": "the Kraken is now as big as the kaiju. It fills four tiles of water, can be hit on any of them, and will not fit in a small pond.",
+          "shelf": "claude-kraken-size-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "a battle could stop with an error when a wild creature hit an MMA Fighter with Hometown Decision up.",
+          "shelf": "claude-mma-wild-answer-build"
+        },
+        {
+          "kind": "art",
+          "text": "the Arctic Guardian, the Dark Elf Warrior and the Snail Knight now lean away from a blow instead of into it.",
+          "shelf": "claude-recoil-live-fix-cut"
+        },
+        {
+          "kind": "new",
+          "text": "The land can raise a Cryptobiosphere when a fight scars the ground. Stop wounding it and the creature settles.",
+          "shelf": "cursor-cryptobiosphere-cb2-build"
+        },
+        {
+          "kind": "new",
+          "text": "Compound Interest: plant a ledger, guard it while it grows, then spend it for 6 plus its capital, 19 at most.",
+          "shelf": "cursor-investor-iv1-build"
+        },
+        {
+          "kind": "new",
+          "text": "Feathers have a use. Carry them out of a battle, and 4 with 30 Seeds sew or mend a Feather cape at the Kiln.",
+          "shelf": "parbuckle-feather-recipe-build"
+        },
+        {
+          "kind": "new",
+          "text": "Read your saved Fight Tapes any time, from the Archive in town.",
+          "shelf": "parbuckle-fight-tapes-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Notice Board now posts wanted heads. Beat, persuade or seal one and the Bingo Book pays, more if you take them alive.",
+          "shelf": "parbuckle-interaction-perks-s2b-build"
+        },
+        {
+          "kind": "changed",
+          "text": "A Warrant now hurts: an Outlaw who attacks or uses a technique takes 3 plus its breaches, 10 at most, once a turn.",
+          "shelf": "parbuckle-magistrate-mj1-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Conditions on a fighter's card now show at a glance whether they harm, limit, protect, strengthen or heal.",
+          "shelf": "parbuckle-status-glyphs-build"
+        },
+        {
+          "kind": "new",
+          "text": "A new Secret Warrior is waiting on the front page.",
+          "shelf": "secret-warrior-landing"
+        }
+      ],
+      "behindTheScenes": 4
+    },
+    {
       "version": "1.3.598",
       "date": "2026-12-13",
       "items": [
@@ -142,43 +224,6 @@
           "kind": "new",
           "text": "The Lobster burrow on the dive map is guarded. Fight for it: you surface first with your finds banked, and a win reads the site.",
           "shelf": "cursor-sunken-r5-build"
-        }
-      ],
-      "behindTheScenes": 3
-    },
-    {
-      "version": "1.3.596",
-      "date": "2026-12-13",
-      "items": [
-        {
-          "kind": "new",
-          "text": "Beating the Oil Billionaire or the Tech Billionaire pays a bounty of 30 Seeds each, and the result screen names it.",
-          "shelf": "claude-billionaire-bounty-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Swap, Recover, lens changes, jumps, fishing and Insight actions are no longer free when you are slimed or held and short of AP.",
-          "shelf": "claude-free-actions-build"
-        },
-        {
-          "kind": "new",
-          "text": "The Scholar's Veena, a rare instrument whose arts teach your side what a foe is like.",
-          "shelf": "claude-heirlooms-hw2-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Shadow Shackles and Chain Ambush now hold a foe 2 or 3 tiles away. Resonance on the holder breaks every hold by chain, shadow or grip.",
-          "shelf": "claude-hold-reach-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Nursery Hand's extra LF now stays on a young mangrove after it grows.",
-          "shelf": "claude-nursery-growth-build"
-        },
-        {
-          "kind": "new",
-          "text": "The Dark Elf Warrior joins the roster, and a new scenario, Out of the Shadow, shows how to fight her smoke and chains.",
-          "shelf": "codex-dark-elf-de2-build"
         }
       ],
       "behindTheScenes": 3

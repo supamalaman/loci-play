@@ -26,6 +26,7 @@
 //   foes: { fixed: [], unbound: summonId, at: [[x, y]] }           a tandem's Trial (Tandem T2c): the only foe is that tandem, unbound; without `at` it arrives where a called summon would, within 2 tiles of the player; never rolled (chainOnly), begun from the Tandem wing
 //   plants: [{ type, at: [x, y] }...]                   a vegetation species or object made on that tile by the game's own maker, replacing any object
 //                                                      there; a tile off the map, in wall or water, or under a unit drops the scenario (no silent substitute; Šammu nikitti SN1a)
+//   kaipo: { lf? }                                     Kaipo is here although the duel is quiet (engine/kaipo.js); `lf` starts him tired (Welcome Home)
 //   chainOnly: true                                    never drawn by the Random Encounter roll (scenarios.js candidates)
 //   objective.exact: true                              the deadline is not moved by the tier; objective.hero: true (survive) loses the moment the hero is down
 //   lendTenant: exileId                                 the exile lodges with the player at Guest for this battle only, borrowed: it settles nothing (Exile T0a: Aziza)
@@ -1005,6 +1006,17 @@
         mid: { when: { round: 3 }, text: "Watch where they can reach, not just where they can walk." },
         result: { player: "Nobody is above you now.", enemy: "They came over the edge, and you were counting on the edge.",
           none: "The wall is still there, and so is everyone else." } } },
+    // Welcome Home (KA1, muse-kaipo-spec; R-20261213-72, -73). Kaipo, and what he does: curl up beside whoever rests, nibble a plant, fall asleep. Foes never pick him, so he starts tired
+    // and the foe's attacks cover ground. Appended last so the other records keep their index order; shard n holds it.
+    welcomeHome: { id: "welcomeHome", name: "Welcome Home", minTier: 1, weight: 1,
+      arenas: ["terraceGarden"], phase: "day", weather: "sunny", quiet: true, kaipo: { lf: 5 },
+      foes: { fixed: ["oil_billionaire", "student"] }, companion: { character: "archivist" },
+      objective: { kind: "classic" },
+      text: {
+        open: "Kaipo is here, and he is a little tired. Rest within two tiles of him, with Recover or Meditate, and he comes over and curls up beside you, and you mend a little, once a round. He does the same for a friend.",
+        mid: { when: { round: 3 }, text: "When he is hurt he finds a plant to nibble. Nobody here picks on him, but a wide blast can still catch him. If he runs out of strength he only curls up and sleeps." },
+        result: { player: "The garden is quiet. Kaipo stretches, and comes to find you.", enemy: "They hold the garden. Kaipo stays beside you. Next time, rest while he is close.",
+          none: "The rounds run out, and Kaipo is still beside you." } } },
   };
 
   return { SCENARIOS, LAW };

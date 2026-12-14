@@ -18,7 +18,9 @@
 //   settle(s)               → battle-end rest + per-character records for the account
 //   moveBudget(s, a, base, flies) → legs through the move floor (wounded −1 to min 0; maimed 0; a flier ignores it; the installed half passes flies itself)
 //   observeNotes(s, a, t)   → free wound details, newly-changed only
-// Installed half (needs H): wound, overflow, bleedTick, downgrade, stabilize.
+//   aimHeld(s, t)           → true while no aimed hit may injure t again (R-20261213-48, -50): the round and t's own turn must both have passed
+//   aimHeldText(t)          → the line that refuses an aimed Strike or shot, shared by the engine and the Strike menu
+// Installed half (needs H): wound, overflow, bleedTick, downgrade, ease, stabilize.
 (function (root) {
   const ZONES = ["head", "arms", "legs"];
   const NAMES = { head: "head", arms: "arms", legs: "legs" };
@@ -76,7 +78,10 @@
     seen[t.id] = sig;
     return zones.map((z) => `${t.name} is ${SIGNS[z][gradeOf(t, z) - 1]}.`);
   }
-  const pure = { ZONES, fresh, begin, gradeOf, woundedZones, maimedCount, bleedOf, settle, moveBudget, observeNotes };
+  // One aimed wound a round, in any zone and from anyone, and the wounded unit gets a turn before the next.
+  const aimHeld = (s, t) => { const w = t?.aimedWound; return !!w && !(s.round > w.round && (t.ownerTurns || 0) > w.turns); };
+  const aimHeldText = (t) => `Not yet: ${t.name} was just hurt. One aimed wound a round, and they get a turn first.`;
+  const pure = { aimHeld, aimHeldText, ZONES, fresh, begin, gradeOf, woundedZones, maimedCount, bleedOf, settle, moveBudget, observeNotes };
   function install(H) {
     return (function () {
       const ensure = (a) => (a.injuries || (a.injuries = FRESH()));
@@ -85,8 +90,10 @@
         if (!tgt || tgt.defeated || !s.actors[tgt.id] || tgt.wild || tgt.awakened) return null;   // a woken structure has no body to wound (tsukumogami contact)
         const w = ensure(tgt)[zone];
         if (!w) return null;
+        if (cause === "called" && aimHeld(s, tgt)) return null;   // an intercept can move an aimed hit onto a unit that was just hurt: the blow lands, the injury does not
         if (w.g >= 2) { H.log(s, { kind: "injury", actor: src?.id || null, target: tgt.id, text: `${src?.name || "The blow"} finds ${tgt.name}'s ${NAMES[zone]} already ruined: nothing new to break.`, why: ["A maimed zone holds no worse injury."] }); return null; }
         w.g += 1; w.s = false; w.c = 0;
+        if (cause === "called") tgt.aimedWound = { round: s.round, turns: tgt.ownerTurns || 0 };
         if (zone === "head" && tgt.focus) { tgt.focus = null; H.log(s, { kind: "injury", actor: src?.id || null, target: tgt.id, text: `${tgt.name}'s concentration shatters with the blow to the head: held Focus drops.` }); }
         H.log(s, { kind: "injury", actor: src?.id || null, target: tgt.id, text: `${src?.name || "The blow"} ${w.g === 2 ? "maims" : "wounds"} ${tgt.name}'s ${NAMES[zone]} (${cause === "called" ? "a called shot" : "overflow violence"}): ${gradeName(w.g)}.`, why: [`${tgt.name}'s ${NAMES[zone]} is ${gradeName(w.g)}${w.g === 2 ? " — the options there are gone" : ""}. MEND downgrades, TEND steadies the bleeding.`] });
         return w.g;
@@ -116,10 +123,23 @@
         return false;
       }
       const TIEBREAK = { legs: 0, arms: 1, head: 2 };
+      const worst = (t) => woundedZones(t).sort((p, q) => gradeOf(t, q) - gradeOf(t, p) || TIEBREAK[p] - TIEBREAK[q])[0] || null;
+      // Anything that clears a debuff clears an injury (Mala, R-20261213-45). A clear of one thing calls this when it found no status to
+      // remove: the worst injury eases one step. A clear of everything passes `all`: every zone is whole. Returns the zones it eased.
+      function ease(s, by, t, all = false) {
+        if (!t || t.defeated) return [];
+        const zones = all ? woundedZones(t) : [worst(t)].filter(Boolean);
+        for (const z of zones) {
+          const w = t.injuries[z]; w.g = all ? 0 : w.g - 1;
+          if (w.g <= 0) t.injuries[z] = { g: 0, s: false, c: 0 };
+          H.log(s, { kind: "heal", actor: by?.id || null, target: t.id, text: `${t.name}'s ${NAMES[z]} eases: ${w.g > 0 ? gradeName(w.g) : "healed"}.` });
+        }
+        return zones;
+      }
       function downgrade(s, a, t, zone) {
         const zones = woundedZones(t);
         if (!zones.length) return null;
-        const pick = (zone && zones.includes(zone)) ? zone : zones.slice().sort((p, q) => gradeOf(t, q) - gradeOf(t, p) || TIEBREAK[p] - TIEBREAK[q])[0];
+        const pick = (zone && zones.includes(zone)) ? zone : worst(t);
         const w = ensure(t)[pick];
         w.g -= 1;
         if (w.g <= 0) { t.injuries[pick] = { g: 0, s: false, c: 0 }; H.log(s, { kind: "heal", actor: a.id, target: t.id, text: `${t.name}'s ${NAMES[pick]} knits whole under ${a.name}'s care.` }); return { zone: pick, grade: 0 }; }
@@ -145,7 +165,7 @@
       }
       const dodgeReach = (s, d) => dodgeReachBase(s, d) + (H.speedReach?.(s, d) || 0);   // True Super Speed SS2: a blurred unit dodges 2 tiles farther
       const dodgeCost = (s, d, cost) => (!flier(d) && gradeOf(d, "legs") === 2 ? cost * (R(s).legsMaimedDodgeMult ?? 2) : cost);
-      return { Injury: { ...pure, moveBudget: legsMove, dodgeReach, dodgeCost, wound, overflow, bleedTick, downgrade, stabilize } };
+      return { Injury: { ...pure, moveBudget: legsMove, dodgeReach, dodgeCost, wound, overflow, bleedTick, downgrade, ease, stabilize } };
     })();
   }
   if (typeof module === "object" && module.exports) { module.exports = install; module.exports.pure = pure; }

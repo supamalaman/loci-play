@@ -1,0 +1,287 @@
+{
+  "size_class": "large",
+  "minimum_pixel_size_px": 144,
+  "person_reference_px": 96,
+  "warden_idle_opaque_px": 435,
+  "idle_opaque_px": 249,
+  "idle_draw_px": 55,
+  "ultimate_draw_px": 54,
+  "world_height": 1.9,
+  "footprint_tiles": [
+    1,
+    1
+  ],
+  "note": "A walking rock, fungus and isopod. Classed large. Native idle draws at 55px beside the Warden. The large floor is 144. The sheet cell is the same height band as a person cell, so the measured draw sits under that floor. Footprint one tile at the measured scale. world_height set to 1.9 (class large, top of the band) by Mala, R-20261121-08; was 0.572 measured from the sheet's pixels.",
+  "poses": {
+    "block.png": {
+      "pixel_size": [
+        282,
+        236
+      ],
+      "opaque_box": [
+        4,
+        4,
+        278,
+        232
+      ],
+      "opaque_h": 228,
+      "foot": [
+        141.0,
+        232
+      ],
+      "sha256": "eab800876a6984a04abcde68ebaea0b9b739f7b204d951e69eae4bebc6626748"
+    },
+    "cast-off.png": {
+      "pixel_size": [
+        294,
+        231
+      ],
+      "opaque_box": [
+        4,
+        4,
+        290,
+        227
+      ],
+      "opaque_h": 223,
+      "foot": [
+        147.0,
+        227
+      ],
+      "sha256": "12b58a0aa367dec0642f7aa64275c24474201e51785610541c4644645f52f6b8"
+    },
+    "cast.png": {
+      "pixel_size": [
+        293,
+        220
+      ],
+      "opaque_box": [
+        4,
+        4,
+        289,
+        216
+      ],
+      "opaque_h": 212,
+      "foot": [
+        146.5,
+        216
+      ],
+      "sha256": "b8596cc8fd597b770e8337493de7cc99756ced6c7bf52dc4297c3446b555e6ce"
+    },
+    "dodge.png": {
+      "pixel_size": [
+        287,
+        238
+      ],
+      "opaque_box": [
+        4,
+        4,
+        283,
+        234
+      ],
+      "opaque_h": 230,
+      "foot": [
+        143.5,
+        234
+      ],
+      "sha256": "f4569722914594eb56707e6eb6f960fd52d8a74d07216f8131599a004f858abc"
+    },
+    "idle.png": {
+      "pixel_size": [
+        274,
+        257
+      ],
+      "opaque_box": [
+        4,
+        4,
+        270,
+        253
+      ],
+      "opaque_h": 249,
+      "foot": [
+        137.0,
+        253
+      ],
+      "sha256": "7dd05a0627d1819be58bfc05d69c59116c39a3bdc8529d698fb01453b6107d23"
+    },
+    "knockback.png": {
+      "pixel_size": [
+        273,
+        244
+      ],
+      "opaque_box": [
+        4,
+        4,
+        269,
+        240
+      ],
+      "opaque_h": 236,
+      "foot": [
+        136.5,
+        240
+      ],
+      "sha256": "d3e65cf680b073002d898abd4576741f3605bfbd681ebb4565deaee317b2537b"
+    },
+    "knocked-out.png": {
+      "pixel_size": [
+        295,
+        164
+      ],
+      "opaque_box": [
+        4,
+        4,
+        291,
+        160
+      ],
+      "opaque_h": 156,
+      "foot": [
+        147.5,
+        160
+      ],
+      "sha256": "fa22458bebf4103e8c4babb0bf9bf8cba711eb2c5d78befa4338c51a05a40523"
+    },
+    "portrait-angry.png": {
+      "pixel_size": [
+        291,
+        307
+      ],
+      "opaque_box": [
+        0,
+        0,
+        291,
+        307
+      ],
+      "opaque_h": 307,
+      "foot": [
+        145.5,
+        307
+      ],
+      "sha256": "1f714a376d1c5f16fbdb5ff3e1446a1e1a5acf91e04e559b01a0b5fedb115e60"
+    },
+    "portrait-happy.png": {
+      "pixel_size": [
+        291,
+        307
+      ],
+      "opaque_box": [
+        0,
+        0,
+        291,
+        307
+      ],
+      "opaque_h": 307,
+      "foot": [
+        145.5,
+        307
+      ],
+      "sha256": "56b93daaea5353b8b2e3a116deb99f5ddd8dade791ea4eea8709095a2f3d1c7e"
+    },
+    "portrait-neutral.png": {
+      "pixel_size": [
+        295,
+        307
+      ],
+      "opaque_box": [
+        0,
+        0,
+        295,
+        307
+      ],
+      "opaque_h": 307,
+      "foot": [
+        147.5,
+        307
+      ],
+      "sha256": "07c161c8ebdcb47d52d38860ae092f145fb7a72df12fbfd4b820800dab62b638"
+    },
+    "portrait-sad.png": {
+      "pixel_size": [
+        290,
+        307
+      ],
+      "opaque_box": [
+        0,
+        0,
+        290,
+        307
+      ],
+      "opaque_h": 307,
+      "foot": [
+        145.0,
+        307
+      ],
+      "sha256": "3707671b0d220800192f9c50890831ecb325110d8678795a88230a3a39891e45"
+    },
+    "portrait-surprised.png": {
+      "pixel_size": [
+        293,
+        307
+      ],
+      "opaque_box": [
+        0,
+        0,
+        293,
+        307
+      ],
+      "opaque_h": 307,
+      "foot": [
+        146.5,
+        307
+      ],
+      "sha256": "c3a22ac26a698fbd98bcbd3a93a677f24e2bef4577a9c415f3b1c8de14293b1c"
+    },
+    "punch.png": {
+      "pixel_size": [
+        274,
+        247
+      ],
+      "opaque_box": [
+        4,
+        4,
+        270,
+        243
+      ],
+      "opaque_h": 239,
+      "foot": [
+        137.0,
+        243
+      ],
+      "sha256": "16c5ddfb07cc47880c6c103225a6d1b4fdce7862d504ddaeb8d11961b1738536"
+    },
+    "ultimate.png": {
+      "pixel_size": [
+        298,
+        253
+      ],
+      "opaque_box": [
+        4,
+        4,
+        294,
+        249
+      ],
+      "opaque_h": 245,
+      "foot": [
+        149.0,
+        249
+      ],
+      "sha256": "26186ca9d71b19df233f3cd9aef4e1bb74743815073ac32b29731a1c55598277"
+    },
+    "walk.png": {
+      "pixel_size": [
+        260,
+        253
+      ],
+      "opaque_box": [
+        4,
+        4,
+        256,
+        249
+      ],
+      "opaque_h": 245,
+      "foot": [
+        130.0,
+        249
+      ],
+      "sha256": "9f97b2e3dfdd23713d7f68cfc45c0ade3412a6f89d122c7f3939b38cfa3269f2"
+    }
+  }
+}

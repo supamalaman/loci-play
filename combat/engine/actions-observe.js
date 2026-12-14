@@ -390,6 +390,14 @@
         if (!H.Observation.eligible(a)) return "This unit cannot study a structure.";
         const book = H.Observation.structureBook(s, a, true);
         const obj = (s.arena.objects || []).find(o => o.id === act.object && o.kind === "object" && o.hp > 0);
+        const encounterText = s.encounterRuntime && obj && H.EncounterRuntime?.describeSource?.(s, obj.id);
+        if (encounterText) {
+          if (dist(s, a.x, a.y, obj.x, obj.y) > Tsukumogami.rules.observeRange) return "Move closer to study that structure.";
+          if (dist(s, a.x, a.y, obj.x, obj.y) > 1 && !hasSight(s, a.x, a.y, obj.x, obj.y)) return "You need a clear line of sight to study that structure.";
+          const spend = spendTempo(s, a, Tsukumogami.rules.observeStep, "Study a structure"); if (spend) return spend;
+          log(s, { kind: "observeStructure", actor: a.id, encounterSource: obj.id, tiles: [[obj.x, obj.y]], text: encounterText });
+          return;
+        }
         const prof = obj && Tsukumogami.profile(obj.type);
         if (!prof) return "Choose a standing structure to study.";
         if (dist(s, a.x, a.y, obj.x, obj.y) > Tsukumogami.rules.observeRange) return `Move within ${Tsukumogami.rules.observeRange} tiles to study the ${prof.common}.`;
@@ -609,9 +617,13 @@
           });
       } },
       observeStructure: { type: "observeStructure", drawer: "observe", options(s, a, extra = {}) {
-        if (!Tsukumogami || !s.tsukumogami || !(a.traits || []).some((t) => (t.id || t) === "animist") || !Tsukumogami.rules.released) return [];
+        if (!Tsukumogami) return [];
         const R = Tsukumogami.rules, book = H.Observation.structureBook(s, a), spend = studySpend(R, extra.invest ?? R.observeStep);
-        return structuresNear(s, a, R)
+        const encounter = s.encounterRuntime ? (s.arena.objects || []).filter(o => o.hp > 0 && H.EncounterRuntime?.describeSource?.(s, o.id)).map(o =>
+          judge(s, { type: "observeStructure", actor: a.id, object: o.id }, extra,
+            "Secret Warrior · structure", R.observeStep, H.EncounterRuntime.describeSource(s, o.id))) : [];
+        if (!s.tsukumogami || !(a.traits || []).some((t) => (t.id || t) === "animist") || !R.released) return encounter;
+        return [...encounter, ...structuresNear(s, a, R)
           .filter((o) => (book.familiarity[wreckKey(o)] || 0) < Tsukumogami.profile(o.type).need).map((o) => {
             const pr = Tsukumogami.profile(o.type), fam = book.familiarity[wreckKey(o)] || 0;
             const sees = dist(s, a.x, a.y, o.x, o.y) <= 1 || hasSight(s, a.x, a.y, o.x, o.y);
@@ -619,7 +631,7 @@
             return judge(s, { type: "observeStructure", actor: a.id, object: o.id, invest: spend }, extra,
               `${pr.common} · structure · ${fam}/${pr.need} known · ${spend} AP${sees ? "" : " · unseen"}`, spend,
               `Know a structure well enough and it will answer you. As an ally: ${pr.name}, ${Math.max(1, o.hp * 2)} LF. It stands for 4 rounds, then settles back.${matDef ? ` Material: ${matDef.text}` : ""}`);
-          });
+          })];
       } },
       observeSummon: { type: "observeSummon", drawer: "observe", options(s, a, extra = {}) {
         if (!summonRules) return [];

@@ -80,7 +80,7 @@
 
   function occupied(s, x, y) {
     if (Object.values(s.actors || {}).some((u) => !u.defeated && u.x === x && u.y === y)) return true;
-    if ((s.wild || []).some((w) => w.form === "unit" && !w.defeated && w.x === x && w.y === y)) return true;
+    if ((s.wild || []).some((w) => w.form === "unit" && !w.defeated && x >= w.x && x < w.x + (w.size?.w || 1) && y >= w.y && y < w.y + (w.size?.h || 1))) return true;
     return (s.arena?.objects || []).some((o) => o.x === x && o.y === y && ((o.hp ?? 0) > 0 || o.blocksMove));
   }
   function passableTile(s, x, y) {

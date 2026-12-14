@@ -711,7 +711,7 @@
   const hunterObserved = (s, a, t) => { if (!s?.preview && isHunter(a) && t && !t.defeated && t.side !== a.side && !hunterQuarryOf(s, a)) a.hunterQuarry = { id: t.id }; };
   // How much of her side's catalogue names this foe: the count Cross Reference itself uses (resolve.js archivistReference).
   const hunterKnownCount = (s, a, u) => {
-    const viewer = a.side === "player" ? "player" : a.id;
+    const viewer = a.side === "player" && !s.rules?.evenSides ? "player" : a.id;
     return s.insight?.knowledge?.[viewer]?.[u.id]?.revealed?.length || s.insight?.decks?.[u.id]?.cards.filter((c) => c.open).length || 0;
   };
   // Blood Trail (spec 5): Cross Reference on the Quarry bars ITS Conceal until her next turn. The mark sits on the
@@ -938,7 +938,7 @@
   function centerSiteError(s, x, y, H) {
     const surface = H.C?.tiles?.[H.surfaceAt(s, x, y)] || {};
     if (surface.blocksMove || (surface.tags || []).includes("water")) return "A data center needs dry, open ground: not water, not a wall.";
-    if (H.actorAt(s, x, y) || (s.wild || []).some((m) => m.form === "unit" && m.x === x && m.y === y && !m.defeated)) return "Someone is standing there.";
+    if (H.actorAt(s, x, y) || (s.wild || []).some((m) => m.form === "unit" && H.coversTile(m, x, y) && !m.defeated)) return "Someone is standing there.";
     if (H.barrierAt(s, x, y)) return "A barrier is in the way.";
     const fixed = (s.arena.objects || []).find((o) => o.x === x && o.y === y && (o.protected || o.indestructible || o.type === "dataCenter"));
     return fixed ? `${fixed.name || "What stands there"} cannot be cleared for a foundation.` : null;
@@ -1105,7 +1105,7 @@
   const ailment = (u) => DOCTOR.clears.find((k) => u.status?.[k]) || null;
   // Triage: the most hurt of his side within range (himself included), never the one he stabilized last.
   function triage(s, a, H) {
-    return live(s).filter((u) => u.side === a.side && !u.notArrived && H.dist(s, a.x, a.y, u.x, u.y) <= DOCTOR.range && u.id !== st(a).lastPatient && !u.status?.recovery && (u.lf < u.maxLF || ailment(u)))
+    return live(s).filter((u) => u.side === a.side && !u.notArrived && H.dist(s, a.x, a.y, u.x, u.y) <= DOCTOR.range && u.id !== st(a).lastPatient && !u.status?.recovery && (u.lf < u.maxLF || ailment(u) || H.Injury?.woundedZones(u).length))
       .sort((p, q) => share(p) - share(q) || (p.id < q.id ? -1 : 1))[0] || null;
   }
   // Bedside read: treating a patient tells him what ails it. A free diagnosis, not yet confirmed.
@@ -1117,7 +1117,7 @@
     let heal = table[r.stage] || 0;
     if (heal && d?.confirmed) { heal = Math.round(heal * DOCTOR.confirmMul); d.confirmed = false; did.push(`a confirmed diagnosis ×${DOCTOR.confirmMul}`); }
     const got = Math.min(heal, u.maxLF - u.lf); if (heal) { u.lf += got; did.unshift(`+${got} LF`); }
-    if (r.stage >= 3) { const k = d?.cause && u.status[d.cause] ? d.cause : ailment(u); if (k) { u.status[k] = null; did.push(`${k} cleared`); } }
+    if (r.stage >= 3) { const k = d?.cause && u.status[d.cause] ? d.cause : ailment(u); if (k) { u.status[k] = null; did.push(`${k} cleared`); } else for (const z of H.Injury?.ease(s, s.actors[r.by], u) || []) did.push(`the ${z} injury eased`); }
     const doc = s.actors[r.by]; if (doc && !doc.defeated) readPatient(s, doc, u);
     return did.join(", ") || "holding steady";
   }
@@ -1567,7 +1567,7 @@
     if (st(a).overpressure && !w?.relief) return `${a.name}'s boiler is overpressure: vent it (Blow-off) before anything else, or it overheats.`;
     if (w?.kind === "culturalMoment" && a.hype?.momentUsed) return "A Cultural Moment happens once per battle.";
     if (w?.kind === "paperRoute" && st(a).paperBurn) return "Paper Route is sealed for the battle (burned).";
-    if (w?.needs && !widenSkips(m, w)) { const r = needsMet(s, a, w, H); if (r !== true) return r; }
+    if (w?.needs && !(m.ledgerTiming && m.id === "rewind") && !widenSkips(m, w)) { const r = needsMet(s, a, w, H); if (r !== true) return r; }
     const law = st(a).contract;
     if (active(law, a) && !active(st(a).exempt, a)) {
       const breach = (law.terms === "noUltimate" && m.tier === "ultimate") || (law.terms === "noLine" && m.delivery === "line");
@@ -3079,7 +3079,7 @@
       case "chainAmbush": {   // Dark Elf Warrior DE1: conceal, then chain the nearest foe within 3 (one move hold, 1 turn; replaced, never stacked)
         st(a).concealed = { until: a.ownerTurns + 1 };
         say(`${a.name} vanishes: one chain, one quarry.`);
-        const foe = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 3)).sort((p, q) => H.dist(s, a.x, a.y, p.x, p.y) - H.dist(s, a.x, a.y, q.x, q.y))[0];
+        const foe = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && u.companion?.key !== "kaipo" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 3)).sort((p, q) => H.dist(s, a.x, a.y, p.x, p.y) - H.dist(s, a.x, a.y, q.x, q.y))[0];
         if (foe) { st(foe).held = { by: a.id, freedoms: ["move"], until: foe.ownerTurns + 1, heldSince: foe.ownerTurns, reach: w.radius || 3 }; say(`${a.name}'s Chain Ambush catches ${foe.name}: no movement for one turn.`, ["One chain at reach 3; Shadow Shackles is the ring at 2. Break holds with Resonance."]); }
         else say(`${a.name}'s Chain Ambush finds no foe within 3.`); break; }
       case "compare": case "check": case "facts": if (tgt) inferenceAct(s, a, tgt, w.kind, H, say); break;

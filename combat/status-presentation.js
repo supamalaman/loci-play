@@ -28,7 +28,7 @@
     slimed: { name: "Slimed", help: "Slimed: movement halved; every action costs half again as much." }, grounded: { name: "Grounded", help: "Wet wings: a grounded flyer walks until dry." }, held: { name: "Held", help: "No listed freedoms while the hold lasts. Get out of its reach (or a gaze's sight), hit a clinch or chain holder with Resonance, or wait it out." },
     takeRoot: { name: "Rooted", help: "Roots down: forced movement refused while it holds." }, counterHold: { name: "Counter Hold", help: "Holding the clinch: the first dodged contact attack is answered." }, hometown: { name: "Hometown Decision", help: "The town answers: every enemy that damages it is answered." },
     scramble: { name: "Scrambling", help: "Hurt and running: +2 movement and swing-free steps until your next turn." },
-    moveAdd: { name: "Movement boosted", help: "Stride lengthened: movement increased while it lasts." }, rangeBuff: { name: "Range enhanced", help: "Eyes up: line techniques reach farther." }, lockMove: { name: "Movement locked", help: "Pinned: no movement until your next turn." },
+    moveAdd: { name: "Movement boosted", help: "Stride lengthened: movement increased while it lasts." }, rangeBuff: { name: "Range enhanced", help: "Eyes up: line techniques reach farther." }, hyphalNet: { name: "Netted", help: "Caught in a Hyphal Net: it cannot walk on its next turn. Jumps and pushes still move it." }, lockMove: { name: "Movement locked", help: "Pinned: no movement until your next turn." },
     sharedBurden: { name: "Shared burden", help: "Incoming damage is shared with other protected group members." },
     lawsProtection: { name: "The King's Law", help: "Reduces incoming damage while the protection holds." },
     rememberedThreats: { name: "Remembered threats", help: "Resists damage channels already used in this encounter." },
@@ -78,12 +78,14 @@
     disheartened: { name: "Disheartened", text: "↓", color: "#9aa0ae", help: "After a failed trial: ΦF recovery is hindered by 10% for this battle." },
     whatIf: { name: "What If", help: "The kit is a draft: every basic may be played as another known basic." },
     commandment: { name: "Commandment", help: "Techniques of this delivery inside the ring cost +15 AP and go on the ledger." },
-    outlaw: { name: "Outlaw", help: "Marked by the law: the marker's Statutes follow this unit everywhere; under a Warrant, every technique it casts costs +15 AP; Judgment counts it guilty." }
+    outlaw: { name: "Outlaw", help: "Marked by the law: the marker's Statutes follow this unit everywhere; under a Warrant, every technique it casts costs +15 AP; Judgment counts it guilty." },
+    contempt: { name: "In Contempt", help: "Slowed 1, and a Warrant's next justice deals 3 more. It ends with the Outlaw mark." }
   };
   const finite = (n) => typeof n === "number" && Number.isFinite(n);
   const plural = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
   // Heirlooms II HW1 (R-20261203-47): a held song shows as "Playing". Read through workshop/instruments.js holding(),
   // which never sweeps or writes; callers that have the battle state pass it as `state`.
+  const lawRules = () => (typeof module === "object" && module.exports ? require("./law/law.js") : (typeof self !== "undefined" ? self : globalThis).ConceptCombatLaw) || null;
   const instruments = () => (typeof module === "object" && module.exports ? (() => { try { return require("./workshop/instruments.js"); } catch { return null; } })() : (typeof self !== "undefined" ? self : globalThis).ConceptCombatWorkshopInstruments) || null;
   function rows(a, { showParry = false, showAmbush = false, actors = null, content = null, state = null } = {}) {
     const out = [];
@@ -95,6 +97,7 @@
       if (key === "commandment" && !value.borne && (!a.aura || a.aura.effect !== "commandment")) continue;
       if (key === "commandment" && value.borne && finite(value.until) && value.until < a.ownerTurns) continue;
       if (key === "outlaw" && finite(value.until) && value.until < (a.ownerTurns || 0)) continue;
+      if (key === "contempt" && !lawRules()?.contemptOn(a)) continue;
       const row = { key, ...def, detail: "", help: def.help || "", count: null };
       if (key === "poison") {
         if (finite(value.turnsLeft)) { row.count = value.turnsLeft; row.detail = plural(value.turnsLeft, "turn") + " left"; }
@@ -113,7 +116,7 @@
       if (key === "recovery" && finite(value.stage)) row.detail = `Stage ${value.stage}${value.held ? " · held through one disturbance" : ""}`;
       if (key === "scramble") row.detail = `+${value.amount} move`;
       if (["moveAdd", "rangeBuff", "routeBudget"].includes(key) && finite(value.amount)) row.detail = value.amount < 0 ? `−${-value.amount} move` : `+${value.amount}`;
-      if (key === "moveAdd" && finite(value.amount) && value.amount < 0) { row.name = "Movement slowed"; row.help = "Heavy steps: movement reduced while it lasts."; }
+      if (key === "moveAdd" && finite(value.amount) && value.amount < 0) { row.name = "Movement slowed"; row.help = "Heavy steps: movement reduced while it lasts."; row.kind = "limit"; }
       if (key === "held" && value.gaze) row.help = "No listed freedoms while the gaze holds. Break the sight line (berm, wall, smoke, a reflection) or wait it out.";
       if (key === "entangled" && finite(value.lostMove)) row.detail = `−${value.lostMove} move`;
       if (key === "silenced" && value.channel) row.detail = String(value.channel);
@@ -154,9 +157,11 @@
           row.detail = left > 0 ? plural(left, "turn") + " left" : "this turn";
         }
       }
-      if (key === "outlaw") {
+      if (key === "contempt" && !value.justiceAdd) row.help = "Slowed 1. It ends with the Outlaw mark.";   // the +3 is spent
+      if (key === "outlaw" && value.justice) row.help += ` Each turn it uses a technique or attacks, justice deals 3 plus its breaches, up to ${lawRules()?.LAW.warrant.justiceCap ?? 10}.`;
+      if (key === "outlaw" || key === "contempt") {
         const byName = who(value.by) || value.by;
-        if (byName) row.name = `Outlaw · by ${byName}`;
+        if (byName && key === "outlaw") row.name = `Outlaw · by ${byName}`;
         if (finite(value.until)) {
           const left = Math.max(0, value.until - (a.ownerTurns || 0));
           row.count = left;
@@ -208,6 +213,7 @@
     const T = globalThis.ConceptCombatCommunion?.ingredients?.totems || (typeof module === "object" && module.exports ? (() => { try { return require("./terrain/communion.js").ingredients.totems; } catch { return null; } })() : null);
     if (a?.totem && !a.defeated) out.push({ key: "totem", name: a.totem.name, text: null, color: null, icon: null, count: a.totem.turnsLeft,
       detail: `${a.totem.turnsLeft} of the host's turns left`, help: `${T?.[a.totem.kind]?.text || "A woken ingredient buffs allies within 2."} It stands beside its host; it cannot attack or be attacked.` });
+    for (const row of out) row.kind ||= kindOf(row);
     return out;
   }
   function marks(a, { showParry = false, wardAsNumber = false, actors = null } = {}) {   // actors: lets a held creature show its "Held" mark
@@ -218,9 +224,31 @@
     });
   }
   const escape = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  // What kind of thing a condition does to its carrier: one shape and one colour each, shown on the card beside the name, so the
+  // kind reads without colour. Card rows only: the board keeps its few marks (marks() below), since a mark for every condition would crowd it.
+  const KINDS = {
+    harm: { glyph: "▼", color: "#f08c83", label: "Harms" },           // loses LF, is hit harder, or does less
+    limit: { glyph: "⊘", color: "#f4a261", label: "Limits" },         // movement or actions taken away
+    protect: { glyph: "◆", color: "#9ad1ff", label: "Protects" },     // less harm, or cannot be shoved
+    strengthen: { glyph: "▲", color: "#a6d85c", label: "Strengthens" },   // more harm, reach or movement
+    heal: { glyph: "✚", color: "#7cd9b4", label: "Heals" },
+    ready: { glyph: "◈", color: "#e9c46a", label: "Ready" },          // waiting for its moment
+    pact: { glyph: "§", color: "#c9b3e8", label: "Agreement" },       // terms someone is held to
+  };
+  const KIND_KEYS = {
+    harm: "poison burning infected seedLodge inebriated tippingPoint bleed drowning exposed quarry dread marked soaked woozy disheartened outlaw contempt hospitalityRejected entranced",
+    limit: "stun wrapped soothed asleep entangled rooted stagger silenced choked nigariSlow sampleTray slowStart slimed grounded held hyphalNet lockMove grappled constrained prone foldedAway afraid trapped detained crownEntranced petrified commandment friction",
+    protect: "guard ward membrane takeRoot sharedBurden lawsProtection rememberedThreats immovable anchor tauntProtection guestRight malnote cushion domeHarmonic establishedGuard inputFilter intercept maidProtected",
+    strengthen: "scramble moveAdd rangeBuff routeBudget catharsis attention cornerAdvice stillStance bloodyHands cyphPocket imaginedRehearsal onePossession order whatIf blur totem",
+    heal: "recovery hands fullChord hymn heldTones",
+    ready: "propagule parry counterHold hometown ambush overwatch warpRun fulcrum verse playing chant",
+    pact: "standDown truce oath tenant",
+  };
+  const KIND_OF = Object.fromEntries(Object.entries(KIND_KEYS).flatMap(([kind, keys]) => keys.split(" ").map((key) => [key, kind])));
+  const kindOf = (row) => (String(row.key).startsWith("wound-") ? "harm" : KIND_OF[row.key]) || null;
   function html(list, esc = escape, unit = "") {
     if (!list?.length) return "";
-    return `<div class="cc-status-list" data-status-unit="${esc(unit)}" aria-label="Conditions">${list.map(r => `<details class="cc-status" data-status="${esc(r.key)}"><summary>${r.icon ? `<img src="combat/sprites/fx/status/${esc(r.icon)}.png" alt="" aria-hidden="true" onerror="this.hidden=true">` : ""}<span>${esc(r.name)}</span>${r.detail ? `<small>${esc(r.detail)}</small>` : ""}</summary><div class="cc-status-help">${esc(r.help || "An active condition. No further duration or effect is recorded here.")}</div></details>`).join("")}</div>`;
+    return `<div class="cc-status-list" data-status-unit="${esc(unit)}" aria-label="Conditions">${list.map(r => `<details class="cc-status" data-status="${esc(r.key)}"><summary>${r.icon ? `<img src="combat/sprites/fx/status/${esc(r.icon)}.png" alt="" aria-hidden="true" onerror="this.hidden=true">` : KINDS[r.kind] ? `<b class="cc-status-kind" style="color:${KINDS[r.kind].color}" title="${KINDS[r.kind].label}" aria-hidden="true">${KINDS[r.kind].glyph}</b>` : ""}<span>${esc(r.name)}</span>${r.detail ? `<small>${esc(r.detail)}</small>` : ""}</summary><div class="cc-status-help">${KINDS[r.kind] ? `<b style="color:${KINDS[r.kind].color}">${KINDS[r.kind].glyph} ${KINDS[r.kind].label}.</b> ` : ""}${esc(r.help || "An active condition. No further duration or effect is recorded here.")}</div></details>`).join("")}</div>`;
   }
   // Redraws during effect waits must not close the explanation or steal its keyboard focus.
   function replace(panel, markup) {
@@ -235,5 +263,5 @@
     }
   }
   const artUses = () => Object.values(DEFINITIONS).filter(r => r.icon).map(r => ({ icon: r.icon, name: r.name }));
-  return { rows, marks, html, replace, artUses };
+  return { rows, marks, html, replace, artUses, KINDS };
 });

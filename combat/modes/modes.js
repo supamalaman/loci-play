@@ -157,9 +157,9 @@
 
   // snapshot = { round, units: [{ id, side, x, y, defeated }], wild: [monsters] }
   function outcome(setup, snap) {
-    const alive = (u) => u && !u.defeated && (u.lf == null || u.lf > 0);
+    const alive = (u) => u && !u.defeated && (u.lf == null || u.lf > 0) && u.kind !== "asset";   // Investor IV1: a ledger never holds a fight open (T13)
     // Civilians and bystanders (the Tourist, side "bystander") are nobody's crew: they never hold a battle open or lose it.
-    const neutral = (u) => u.side === "civilian" || u.side === "bystander";
+    const neutral = (u) => u.side === "civilian" || u.side === "bystander" || u.kind === "asset";
     // Nonlethal victory (NONLETHAL.md N3): a unit incapacitated with at least one own turn still to come is out of the fight for a side's elimination
     // (not `standing`: engine/instinct.js already defines that name). It is read for side elimination only, never for a marked target.
     const subdued = (u) => !!u && alive(u) && (u.states?.incapacitated?.count ?? 0) >= 1;

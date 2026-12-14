@@ -253,7 +253,7 @@
   const SPIRITS = {
     forest: { name: "Forest spirit", text: "Allies within 2 take 2 less from each hit, never below 1, for 1 round when she uses a technique, twice a turn." },
     blossom: { name: "Blossom spirit", text: "Allies within 2 heal 2 LF when she uses a technique, twice a turn." },
-    water: { name: "Water spirit", text: "Allies within 2 are freed of one of these when she uses a technique, twice a turn: bleeding, poison, burning, entangled, stagger, dread, soaked, woozy, drunk, wrapped or a lodged seed. Stuns and grapples hold." },
+    water: { name: "Water spirit", text: "Allies within 2 are freed of one of these when she uses a technique, twice a turn: bleeding, poison, burning, entangled, stagger, dread, soaked, woozy, drunk, wrapped or a lodged seed; with none of them, an injury eases. Stuns and grapples hold." },
     flower: { name: "Flower spirit", text: "Allies within 2 recover 1 ΦF when she uses a technique, twice a turn." },
     moss: { name: "Moss spirit", text: "Foes within 2 deal ×0.85 damage for 1 round when she uses a technique, twice a turn." },
     moon: { name: "Moon spirit", text: "Foes within 2 take ×1.1 damage for 1 round when she uses a technique, twice a turn." },
@@ -313,7 +313,7 @@
       for (const u of allies) {
         if (t.cleansed.includes(u.id)) continue;
         const k = list.find((key) => u.status?.[key]);
-        if (!k) continue;
+        if (!k) { if (H.Injury?.ease(s, a, u).length) t.cleansed.push(u.id); continue; }
         u.status[k] = null; t.cleansed.push(u.id);
         H.log(s, { kind: "effect", actor: a.id, target: u.id, text: `The ${t.name} eases ${u.name}: ${k} ends.` });
       }

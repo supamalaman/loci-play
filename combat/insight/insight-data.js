@@ -250,11 +250,13 @@
     // Interaction perks S1b (claude-interaction-perks-RTB PERKS.md 2b, Lab valuations): two Lab feats on the weather. Biology, so nobody imitates them; not in biologySpawn (Lab only).
     skyReader:     { name: "Sky-Reader", category: "biology", text: "Reads the sky at a glance: at the start of each of its turns it sees the next two rounds' weather (the log shows it when the forecast changes), for no action points.", open: true },
     squallWalker:  { name: "Squall Walker", category: "biology", text: "Rain and squalls never weaken its abilities: in rain or a squall, the weather's multiplier on its hits is at least 1.", open: true },
-    // Interaction perks S2 Lab feats (PERKS.md 2b): Moon Blood, Gentle Hands, Marrow Bank, Binder's Patience.
+    // Interaction perks S2 Lab feats (PERKS.md 2b): Moon Blood, Gentle Hands, Marrow Bank, Binder's Patience, Bounty Scent.
     moonBlood:     { name: "Moon Blood", category: "biology", text: "Mends under the moon: +2 LF each turn at night. By day, the sun's heat takes 1 more LF.", open: true },
     gentleHands:   { name: "Gentle Hands", category: "biology", text: "Gentle with the hurt: MEND heals 4 more, up to 14; MEND and TEND cost 5 AP less, down to 15; TEND costs 2 less ΦF.", open: true },
     marrowBank:    { name: "Marrow Bank", category: "biology", text: "What you raise stays up: a TENDed ally rises at 25% of its maximum LF.", open: true },
     bindersPatience: { name: "Binder's Patience", category: "biology", text: "Sealing costs 3 less ΦF; the capture chance for a held or broken foe starts at 10% instead of 5%.", open: true },
+    bountyScent:   { name: "Bounty Scent", category: "biology", text: "Smells a price on a head: the Bingo Book's price shows on a wanted unit.", open: true },
+    fairDealer:    { name: "Fair Dealer", category: "values", difficulty: 3, text: "Pays and expects a fair price for a living head: persuading or sealing a wanted foe pays 0.05 more on the Bingo Book's rate.", planned: "AI prefers Talk or sealing over a kill on a Bingo-listed head (I-02 / TV5)." },
     fleetFooted:   { name: "Fleet-Footed", text: "Quick on its feet, short of super speed: +1 movement.", open: true, combat: { extra: { moveBudgetAdd: 1 } } },
     // Cavalry and Heavy Armor (Mala, 2026-10-13): the Knight's body. Biology, so nobody imitates them.
     // Cavalry is the first owner turn only. Heavy Armor is a ward replaced each round. Wired in turns.js.
@@ -418,7 +420,7 @@
     biology: ["packStrong", "gills", "breathHolder", "theDeep", "superStrength", "superSpeed", "superDurability", "superHealing", "instantRegeneration", "weakToNigredo", "weakToAlbedo", "weakToCitrinitas", "weakToRubedo", "sinksLikeAStone",
       "dreamFragile", "supernaturalWeakness", "immortal", "divine", "animatedBody", "catNap", "touchedByMagic",
       "survivalInstincts", "keenSenses", "twentyTwentyVision", "thinVeil", "nightSighted", "hardy", "fleetFooted", "cavalry", "heavyArmor", /* the Arctic Guardian, AG1 */ "coldBorn", "plantKin", "ironStomach", "frail", "resonantVoice", "dreamTouched", "reach", "strongGrip", "skyReader", "squallWalker",
-      /* Interaction perks S2 Lab */ "moonBlood", "gentleHands", "marrowBank", "bindersPatience",
+      /* Interaction perks S2 Lab */ "moonBlood", "gentleHands", "marrowBank", "bindersPatience", "bountyScent",
       "telepathy", "telekinetic", "denseMuscle", "vegetativePropagation", "highTolerance", "robot", "ceaselessAdaptation", "insaneReflexes", "cybernetic", "distributedIntelligence", "stickyFingers", "visage", "godlyAgility", "theLook", "perfectConcentration", "adhd", "fireblooded", "territorial", "quenchable", "spiritSight", "ruleOfTheThreshold", "purified", "exoskeleton", "broodmind", "molting", "faceless", "unbearable", "hollow", "rootbound", "greenblood", "woundedLand", "takeoff", "overheat", "platform", "goldenParachute", "burnRate"   /* form traits (learned forms, 2026-10-17; formOnly) */, "aerodynamic", "lightFrame", "ascended",
       /* anime theorycraft batch, 2026-10-26 */ "ironJaw", "poisonAffinity", "crushingHands", "typedSoul", "gyoEyes", "heavyBones", "copyEye", "oneBlindSpot", "treeWalker", "vesselBody", "soulLayers", "looseFit", "vatGrown", "shockEater", "pluggedEye", "oldBlood", "deepWells", "redSliver", "automailLimb", "softSoles", "filterLungs", "openVessel", "atlasBones",
       /* feats batch, 2026-10-27 */ "packMule", "fourArms",
@@ -438,7 +440,7 @@
     values: ["citesPrecedent", "hardPlace", "believer", "devoutBeliever", "fullBeliever", "convertedDevout", "convertedBeliever", "nonBeliever", "loyal",
       "robotSympathizer", "robotHater", "courageous", "brave", "neverGiveUp", "merciful", "zealous", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting", "awardWinningDirector", "humanExperience", "homestead", "markedGround", "byTheBook", "reckless", "protective",
       /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "gentleHand", /* the Treasure Hunter, TH1 */ "findersKeepers", /* the Fox Strategist, FS1 */ "sparesThePieces", /* Florence F2, 2026-11-15 */ "doNoHarm",
-      /* Eldritch Intruder F6 */ "noMasters", /* Interaction perks S1c TV6 */ "loyalCustomer"],
+      /* Eldritch Intruder F6 */ "noMasters", /* Interaction perks S1c TV6 */ "loyalCustomer", /* Interaction perks S2 TV5 */ "fairDealer"],
     state: ["complex", "unexplainedEvent"],
     spiritual: ["astralPresence"],   // soul traits (Mala, 2026-10-24): invisible unless the observer is a seer (seesSpirits, planned); rolled like anything else but far rarer for the average person
   };
@@ -482,6 +484,7 @@
     cardBattler: { counters: ["scattered"], synergies: ["gambler", "believer"] },   // the Anime Duelist (AD1a): a deep, rehearsed deck
     honorable: { counters: ["greedy", "fool"], synergies: ["proud", "loyal", "honest", "courageous"] },
     loyalCustomer: { counters: ["greedy"], synergies: ["loyal", "thrifty"] },   // Interaction perks S1c TV6: a regular pays fair and keeps coming back
+    fairDealer: { counters: ["greedy"], synergies: ["honest", "merciful"] },   // Interaction perks S2 TV5: takes a listed head alive
     dutiful: { counters: ["impatient", "curious"], synergies: ["loyal", "stubborn", "traditionalist"] },
     byTheBook: { counters: ["fool", "impatient"], synergies: ["dutiful", "honest"] },
     homestead: { counters: ["restless", "impatient"], synergies: ["loyal", "stubborn", "traditionalist", "dutiful"] },
@@ -534,7 +537,7 @@
   const imitateDifficulty = (id) => { const t = traits[id]; return !t || t.category === "biology" || t.category === "state" || t.category === "spiritual" ? null : Math.min(5, (t.difficulty || 1) + (t.category === "values" ? 1 : 0)); };
   // One value and one bodily quirk can be rolled at spawn, each as a single draw; a profile that already states one
   // from the same list does not roll. Rates are Claude's: about one character in four carries a value, one in six a quirk.
-  const valueSpawn = ["courageous", "merciful", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting"].map((t) => [t, t === "pacifist" ? 0.01 : 0.025]);   // dreamer: Mala, 2026-10-13
+  const valueSpawn = ["courageous", "merciful", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting", "fairDealer"].map((t) => [t, t === "pacifist" ? 0.01 : t === "fairDealer" ? 0.02 : 0.025]);   // dreamer: Mala, 2026-10-13; fairDealer S2 TV5
   const biologySpawn = [["fleetFooted", 0.03], ["frail", 0.03], ["hardy", 0.03], ["keenSenses", 0.03], ["plantKin", 0.02], ["ironStomach", 0.02], ["survivalInstincts", 0.02], ["nightSighted", 0.01], ["dreamTouched", 0.01], ["twentyTwentyVision", 0.03], ["packMule", 0.02], ["fourArms", 0.01], ["trepanation", 0.01], ["prehensileTail", 0.02], ["moonBlood", 0.01]];   // prehensileTail: R-20261111-56; moonBlood S2 Lab (passive night heal)
 
   // Traits anyone can spawn with (Mala, 2026-10-10): rolled per character per battle, on top of the authored profile.
@@ -769,6 +772,15 @@
       { kind: "tell", id: "seam", text: "A root seam brightens toward what she means to defend; her crown contracts the turn before something big.", difficulty: 1 },
       { kind: "realization", id: "threatened", text: "Something here is broken that she is guarding. Mend it and she has nothing to defend against you.", difficulty: 2 },
       { kind: "realization", id: "notAFoe", text: "She isn't your enemy unless you make her one.", difficulty: 3 } ] },
+    // Cryptobiosphere CB2: Observe card — no numbers; counter is stop wounding (Text table).
+    cryptobiosphere: { traits: ["complex"], obs: [
+      { kind: "teaching", id: "crust", text: "It is the living skin of the ground: cyanobacteria, lichen, moss, fungus and the isopods under them. Broken ground recovers slowly.", difficulty: 1 },
+      { kind: "state", id: "hunts", text: "It rises when the fight scars the dirt and hunts whoever hurt the ground most.", difficulty: 1 },
+      { kind: "realization", id: "counter", text: "Stop wounding the land and it settles back into the soil.", difficulty: 2 } ] },
+    "boss-cryptobiosphere": { traits: ["complex"], obs: [
+      { kind: "teaching", id: "crust", text: "It is the living skin of the ground: cyanobacteria, lichen, moss, fungus and the isopods under them. Broken ground recovers slowly.", difficulty: 1 },
+      { kind: "state", id: "hunts", text: "It rises when the fight scars the dirt and hunts whoever hurt the ground most.", difficulty: 1 },
+      { kind: "realization", id: "counter", text: "Stop wounding the land and it settles back into the soil.", difficulty: 2 } ] },
     // enemies
     pathfinder: { traits: ["curious", "impatient", "rivalrous", "scout"], chanceTraits: [["talkative", 0.3], ["annoying", 0.4]], obs: [
       { kind: "weakness", channel: "albedo", text: "Filters and fine cuts slow it down more than walls do.", difficulty: 2 },

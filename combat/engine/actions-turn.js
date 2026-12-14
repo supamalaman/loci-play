@@ -67,6 +67,7 @@
         log(s, { kind: "charge", actor: a.id, meditate: true, text: `${a.name} meditates: +${a.ultimateCharge - before} ultimate charge (${a.ultimateCharge}/${s.rules.ultimateChargeMax}).`,
           why: ["No Guard in a turn spent meditating; every turn may hold one stillness.", ...(contemplative ? ["Contemplative: a deeper stillness (+35)."] : restless ? ["Restless: cannot settle (+15)."] : [])] });
         hermitCharge(s, a, "meditate");   // Sleep Plenty: bonus on top of the normal gain
+        H.Kaipo?.rested(s, a);
       },
       recoverWater(s,a) {
         const option=H.waterRecovery(s,a);
@@ -116,6 +117,7 @@
         const before = a.pf; a.pf = Math.min(a.maxPF, a.pf + s.rules.recover.amount);
         log(s, { kind: "act", actor: a.id, text: `${a.name} recovers ${a.pf - before} ΦF (${a.pf}/${a.maxPF}). Not again next turn.` });
         const snap = H.snapBack(s, a); if (snap) log(s, { kind: "heal", actor: a.id, target: a.id, text: snap.text, why: ["Animated Body: once a battle, a Recover straightens one injury grade (worst first, then legs, arms, head)."] });
+        H.Kaipo?.rested(s, a);
       },
     };
     for (const type of Object.keys(family)) if (Object.prototype.hasOwnProperty.call(K.handlers, type)) throw new Error(`action type ${type} is installed twice (actions-turn.js)`);

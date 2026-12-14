@@ -6,9 +6,9 @@
 // applies (trial.js precedent). Store is account-safe: account.bingo.
 // Fraud marks use the karmic mark shape so the astral audit reads them.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("../account/mint.js"));
-  else root.ConceptCombatBingo = factory(root.ConceptCombatMint);
-})(typeof self !== "undefined" ? self : this, function (Mint) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("../account/mint.js"), () => require("../account/imitation.js"));
+  else root.ConceptCombatBingo = factory(root.ConceptCombatMint, () => root.ConceptCombatImitation);   // lazy: imitation.js loads later on the page
+})(typeof self !== "undefined" ? self : this, function (Mint, Imitation) {
   const BOOK = { fee: 0.10, floor: 5,
     tiers: { defeated: 1.0, submitted: 1.25, captured: 1.5 },
     coldCasePer: 10, coldCaseRate: 0.05 };
@@ -24,9 +24,19 @@
     return { ok: true, escrow: { from: poster, seeds: amount } };
   }
 
+  // Interaction perks S2: A05 Mercy Ledger (+0.05 submitted/rank), A06 Binder's Contract (+0.10 captured/rank),
+  // TV5 Fair Dealer (+0.05 submitted and captured). Boosts ride the caller; the BOOK table stays the base.
+  function tierMul(result, boosts = {}) {
+    let t = BOOK.tiers[result];
+    if (t == null) return null;
+    const mercy = Math.max(0, boosts.mercy || 0), binder = Math.max(0, boosts.binder || 0), fair = Math.max(0, boosts.fair || 0);
+    if (result === "submitted") t += 0.05 * mercy + 0.05 * fair;
+    if (result === "captured") t += 0.10 * binder + 0.05 * fair;
+    return t;
+  }
   // Claim: proof = battle record + head's mark. Tiered mercy gradient;
   // cold cases appreciate +5% per 10 battles. Collected = delisted.
-  function claim(store, { head, hunter, proof, battle = 0 }) {
+  function claim(store, { head, hunter, proof, battle = 0, boosts = null } = {}) {
     const b = store.bounties[head];
     if (!b) {
       if (store.collected.some((c) => c.head === head))
@@ -47,7 +57,7 @@
     const res = proof.result;
     if (typeof res !== "string" || !Object.hasOwn(BOOK.tiers, res))
       return { error: `proof must be defeated, submitted, or captured (got ${res})` };
-    const tier = BOOK.tiers[res];
+    const tier = tierMul(res, boosts || {});
     const age = Math.max(0, battle - b.postedBattle);
     const raw = Math.round(b.amount * tier * (1 + BOOK.coldCaseRate * Math.floor(age / BOOK.coldCasePer)));
     // Hardening (relay-1000): escrow returns whole — the poster's own Seeds,
@@ -90,5 +100,39 @@
 
   const list = (store) => Object.values(store.bounties);
 
-  return { BOOK, createStore, post, claim, retract, flagFraud, list };
+  // What the player's ranks and traits add to the rates. A Fair Dealer copied from someone else counts while it is carried.
+  const boostsOf = (account) => ({ mercy: account?.perks?.mercyLedger || 0, binder: account?.perks?.bindersContract || 0,
+    fair: (account?.self?.traits || []).some((t) => (t.id || t) === "fairDealer") || Imitation()?.carried(account).includes("fairDealer") ? 1 : 0 });
+  const WORDS = { defeated: "beaten", submitted: "persuaded", captured: "sealed" };
+  // The three prices a hunter reads, with the same sum claim() pays.
+  const pays = (amount, tier) => { const prem = Math.max(0, Math.round(amount * tier) - amount); return amount + (Mint?.capped ? Mint.capped("bingo", prem).seeds : 0); };
+  const quote = (amount, boosts = {}) => Object.keys(WORDS).map((r, i) => `${pays(amount, tierMul(r, boosts))}${i ? "" : " Seeds"} ${WORDS[r]}`).join(", ");
+
+  // Turn battle outcomes into claim proofs; a summoned or copied fighter is not its original head. Bosses, the Boss Rush
+  // and the secret-warrior fights pay no head (PERKS.md Decision 6). Of two fighters with one head, the better result claims.
+  function headsFromBattle(state) {
+    const actors = state?.actors || {}, mine = id => actors[id]?.side === "player";
+    if (Object.values(actors).some((a) => a.boss) || /^(secretWarrior|bossRush)/.test(state?.encounter || "")) return [];
+    return Object.values(actors).filter(a => a.side === "enemy" && !a.clone && !a.summon && !a.mirrorOf && !a.soulOf && !a.noXp && !a.settledBack)
+      .flatMap(a => {
+        const captured = a.status?.sealedBeast && mine(a.status.sealedBeast.by);
+        const submitted = a.persuaded && mine(a.persuaded.with);
+        const defeated = a.defeated && (!a.defeatCreditBy || a.defeatCreditSide === "player");
+        const result = captured ? "captured" : submitted ? "submitted" : defeated ? "defeated" : null;
+        return result ? [{ head: a.character || a.kind || a.id, result, name: a.name }] : [];
+      }).sort((x, y) => BOOK.tiers[y.result] - BOOK.tiers[x.result]);
+  }
+  // I-02 foe Bingo payouts at settle: for each listed head beaten/persuaded/sealed this battle, claim once.
+  // result: sealed → captured, persuaded → submitted, else defeated. Boosts from S2 perks/traits.
+  function settleClaims(store, { heads = [], hunter = "player", battle = 0, boosts = null } = {}) {
+    const lines = [], paid = [];
+    for (const h of heads) {
+      if (!h || !h.head || !h.result) continue;
+      if (!store.bounties[h.head]) continue;
+      const r = claim(store, { head: h.head, hunter, proof: { result: h.result }, battle, boosts });
+      if (r.ok) { paid.push(r); lines.push(`Bingo Book: ${h.name || h.head} ${WORDS[h.result]}, ${r.payout.seeds} Seeds.`); }
+    }
+    return { ok: true, paid, lines };
+  }
+  return { BOOK, createStore, post, claim, retract, flagFraud, list, tierMul, boostsOf, quote, settleClaims, headsFromBattle };
 });

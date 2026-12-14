@@ -62,6 +62,13 @@
         if (ab(act.ability)?.readings && H.Prophecy?.openFor(s, a.id)) return "You already hold an open prophecy: one at a time.";   // Prophecy S2: Augury's seals, refused before any cost
         const m = manifest(s, a, act.ability, act);
         if (act.widen) { const no = widenRefusal(s, a, m, act); if (no) return no; }   // widening vows WV1: Broad Reading, only when the plain cast is idle
+        { const L = (typeof module === "object" && module.exports ? (() => { try { return require("../investor/ledger.js"); } catch { return null; } })() : globalThis.ConceptCombatInvestorLedger);
+          if (L && ["seedCapital", "liquidation", "criticalMass"].includes(act.ability)) { const no = L.refuse(s, a, act); if (no) return no;
+            if (act.ability === "seedCapital" && act.vow?.boon && Vows) {   // refused before anything is paid, like a role vow
+              const bad = Vows.validate("investment", act.vow, a, s.rules.inspiration, s); if (bad) return bad;
+              if ((a.vows || []).some((v) => v.on === "investment")) return "One actor cannot hold two unbroken investment vows.";
+            }
+          } }
         { const no = holdFireRefusal(s, a, m.target === "enemy"); if (no) return no; }
         // Resonant Heirlooms JI1: Tune the Strings validates its source/turn rules here (the target gate
         // runs them again, but the tempo gate below must see the free first Tune before it charges).
@@ -107,7 +114,7 @@
         if (act.ability === "masterwork" && !(a.practice?.stacks > 0)) return "Masterwork needs practice behind it: hone a technique and use it first.";
         { const no = H.Tally?.creditRefuses?.(s, a, act); if (no) return no; }   // Credit (five concepts K1): one loan per lender; the ultimate needs a debt in reach
         if (a.promise?.surrender === act.ability) return `Your Public Promise has surrendered ${ab(act.ability).name} until it resolves.`;
-        if (ClassRuntime && !s.preview) { const ce = ClassRuntime.beforeAbility(s, a, { ...m, id: act.ability }, classH()); if (ce) return ce; }
+        if (ClassRuntime && !s.preview) { const ce = ClassRuntime.beforeAbility(s, a, { ...m, id: act.ability, ledgerTiming: ["tick", "rewind"].includes(act.ability) && actorAt(s, ...(act.target || [-1, -1]))?.kind === "asset" && actorAt(s, ...(act.target || [-1, -1]))?.ledgerOwner && actorAt(s, ...(act.target || [-1, -1]))?.side === a.side }, classH()); if (ce) return ce; }
         if (presidentEffects.has(m.effect)) {
           if (!presidentRules) return "President rules are unavailable.";
           if (m.effect === "presidentDirection" && !presidentRules.officeValid(presidentUnits(s).find(u=>u.id===a.id))) return "Executive Direction needs a valid office.";
@@ -138,7 +145,9 @@
         // A self-cast needs no tile: the UI sends none (targeting() marks it selfCast), and class-runtime and Perform self
         // checks compare the tile with the caster's. Without this every self technique of theirs was refused (Mala, 2026-10-14).
         const aim = act.target || (m.target === "self" ? [a.x, a.y] : null);
-        const t = target(s, src, m, aim?.[0], aim?.[1], act);
+        const investment = ["liquidation", "criticalMass"].includes(act.ability) ? s.actors[a.activeLedgerId] : null;   // both are measured from the ledger, not the caster (INVESTOR.md section 3)
+        const targetSource = investment && !investment.defeated ? { ...src, x: investment.x, y: investment.y } : src;
+        const t = target(s, targetSource, m, aim?.[0], aim?.[1], act);
         if (!t.ok) return t.error;
         { const no = H.trayRefusal(s, a, m, t); if (no) return no; }   // SA4b2 Sample Tray: a bound attack must include the Yokai, refused before any cost
         if (t.borrowSource) { const price = H.C.abilities.placeFill.grading.borrow; m.cost += price.phi; m.tempoCost += price.ap; }
@@ -251,11 +260,12 @@
         const announcedTiles = deception ? rangeEnvelope(s, a, claimedRange) : t.tiles;
         const aimed = t.aim || act.target;
         const civilianTarget = a.id === "player" && Array.isArray(aimed) ? actorAt(s, ...aimed) : null;
-        const inst = { ...m, ...(act.ability === "drown" ? { phiPaid: internal?.prepaid ? (internal.phiPaid ?? 0) : (!freeFirst && !inspired ? m.cost : 0) } : {}), gap:act.gap||"north", ignoreCover:act.ability==="longView", owner: a.id, origin:[src.x,src.y], sourceHeight: heightAt(s, src.x, src.y), mult, tiles: t.tiles, announcedTiles, deception, claimedRange, part: act.part || "foliage",
+        const inst = { ...m, ...(t.lane ? { lane: t.lane } : {}), ...(act.ability === "drown" ? { phiPaid: internal?.prepaid ? (internal.phiPaid ?? 0) : (!freeFirst && !inspired ? m.cost : 0) } : {}), gap:act.gap||"north", ignoreCover:act.ability==="longView", owner: a.id, origin:[src.x,src.y], sourceHeight: heightAt(s, src.x, src.y), mult, tiles: t.tiles, announcedTiles, deception, claimedRange, part: act.part || "foliage",
           section: t.section || null, sourceTile: t.source || null, projectionProperty: t.property || null, projectionAxis: t.axis || null, projectionStoppedAt: t.stoppedAt || null, fragment: t.fragment || null, fragmentId: act.fragmentId || null,
-          route: t.route || null, borrowSource: t.borrowSource || null, dustFill: !!t.dustFill, cureChoice: t.cureChoice, targets: t.targets || [], ...(civilianTarget?.side === "civilian" ? { courtTarget: civilianTarget.id } : {}), aim: t.aim || act.target || null, maidFilth: !!t.maidFilth, objective:act.objective||t.objective||null, surrender:act.surrender||null, stake:act.stake||null, method:act.method||null, force:act.force||null, gear:act.gear||null,
+          route: t.route || null, borrowSource: t.borrowSource || null, dustFill: !!t.dustFill, cureChoice: t.cureChoice, targets: act.targets || t.targets || [], ...(civilianTarget?.side === "civilian" ? { courtTarget: civilianTarget.id } : {}), aim: t.aim || act.target || null, maidFilth: !!t.maidFilth, objective:act.objective||t.objective||null, surrender:act.surrender||null, stake:act.stake||null, method:act.method||null, force:act.force||null, gear:act.gear||null,
           misePlan: act.stations || null, miseOrder: act.order || null, rule:act.rule||null, namedChannel: act.channel || act.namedChannel || null, participants:act.participants||null, restriction:act.restriction||null, orderAbility:act.orderAbility||null, orderTarget:act.orderTarget||null,
-          announced: !!act.announce, revelation: act.announce ? Math.max(1, Math.min(3, Math.round(+act.revelation || 1))) : 0, quickened, role: act.role || null, directHit: !!(hasTrait(a, "drunkenMonkey") || m.directHit) };   // direct-hit: the style grants it to every attack; techniques may carry it; role: the Actor's audition pick
+          announced: !!act.announce, revelation: act.announce ? Math.max(1, Math.min(3, Math.round(+act.revelation || 1))) : 0, quickened, role: act.role || null, directHit: !!(hasTrait(a, "drunkenMonkey") || m.directHit),
+          vow: act.vow || null };   // Investor IV1: Compound Interest vows ride Seed Capital; Critical Mass may name up to two targets
         if (dreamUltimate) {
           inst.dreamFinisher = `dream-ultimate-${++s.seq}`;
           s.dreamSpace.ultimateCommit = inst.dreamFinisher;

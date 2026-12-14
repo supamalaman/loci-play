@@ -39,18 +39,28 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return (h >>> 0) / 4294967296;
   }
   const living = (w) => w.units.filter((u) => !u.defeated && u.lf > 0);
-  const isGaia = (u) => !!u?.gaia;   // boss Gaia, tagged by wildSnapshot (Mala, 2026-10-18: wilds never attack her)
+  const isGaia = (u) => !!u?.gaia || u?.id === "companion-kaipo";   // Kaipo (engine/kaipo.js): no animal hunts him either. Boss Gaia, tagged by wildSnapshot (Mala, 2026-10-18: wilds never attack her)
   const prey = (w) => living(w).filter((u) => !isGaia(u));   // candidate victims: Gaia is never one (bead beasts are actors, not wilds, so the bead exception is automatic)
   const biteAt = (w, x, y) => { const u = unitAt(w, x, y); return u && !isGaia(u) ? u : null; };   // strikes skip her tile; movement blocking still uses unitAt
-  const unitAt = (w, x, y) => living(w).find((u) => u.x === x && u.y === y) || null;
-  const wildAt = (w, x, y) => w.wild.find((m) => m.form === "unit" && m.x === x && m.y === y) || null;
+  // A body may be wider than one tile (the Kraken, two by two): (x, y) is its corner. For a body of one tile each of these is the plain tile test.
+  const covers = (u, x, y) => x >= u.x && x < u.x + (u.size?.w || 1) && y >= u.y && y < u.y + (u.size?.h || 1);
+  const nearest = (u, x, y) => [Math.max(u.x, Math.min(x, u.x + (u.size?.w || 1) - 1)), Math.max(u.y, Math.min(y, u.y + (u.size?.h || 1) - 1))];
+  const apart = (a, b) => { const span = (p, pw, q, qw) => Math.max(0, q - (p + pw - 1), p - (q + qw - 1));   // steps between two bodies, edge to edge
+    return span(a.x, a.size?.w || 1, b.x, b.size?.w || 1) + span(a.y, a.size?.h || 1, b.y, b.size?.h || 1); };
+  const big = (u) => (u?.size?.w || 1) > 1 || (u?.size?.h || 1) > 1;
+  const body = (u, x = u.x, y = u.y) => { const out = []; for (let dy = 0; dy < (u.size?.h || 1); dy++) for (let dx = 0; dx < (u.size?.w || 1); dx++) out.push([x + dx, y + dy]); return out; };
+  const ringOf = (m) => big(m) ? body(m).flatMap(([x, y]) => DIRS.map(([dx, dy]) => [x + dx, y + dy])).filter(([x, y]) => !covers(m, x, y)) : DIRS.map(([dx, dy]) => [m.x + dx, m.y + dy]);   // every tile a body touches
+  const unitAt = (w, x, y) => living(w).find((u) => covers(u, x, y)) || null;
+  const wildAt = (w, x, y) => w.wild.find((m) => m.form === "unit" && covers(m, x, y)) || null;
+  // Can a big water body lie with its corner at (x, y)? Every tile wet, and nobody else on any of them.
+  const lies = (w, m, x, y, wet = (px, py) => ["w", "~"].includes(w.arena.map[py]?.[px])) => body(m, x, y).every(([px, py]) => { const o = unitAt(w, px, py) || wildAt(w, px, py); return wet(px, py) && (!o || o.id === m.id); });
   const objAt = (w, x, y) => (w.arena.objects || []).find((o) => o.x === x && o.y === y) || null;
   const walkable = (w, x, y) => inside(w.arena, x, y) && !D.terrain[w.arena.map[y][x]].blocksMove && !(objAt(w, x, y) || {}).blocksMove;
 
   // Cheapest walking route for a monster (terrain step costs; units and other monsters block).
   // deepWater (kraken, 2026-11-05): pools ("~") are unwalkable ground to everything else, but a deep
   // swimmer treats them as water at the shallow cost.
-  function route(w, from, isGoal, budget = 99, onlyWater = false, deepWater = false) {
+  function route(w, from, isGoal, budget = 99, onlyWater = false, deepWater = false, mover = null) {   // mover: passed for a big body, which must lie whole at every step
     const wet = (x, y) => ["w", "~"].includes(w.arena.map[y]?.[x]);
     const dist = new Map([[K(...from), 0]]), prev = new Map(), done = new Set();
     for (;;) {
@@ -63,8 +73,9 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       for (const [dx, dy] of DIRS) {
         const nx = x + dx, ny = y + dy, nk = K(nx, ny);
         const goal = isGoal(nx, ny);
+        if (big(mover) && !lies(w, mover, nx, ny)) continue;
         if (onlyWater && !wet(nx, ny)) continue;   // the porgy never beaches: water tiles only
-        if (!goal && (unitAt(w, nx, ny) || wildAt(w, nx, ny))) continue;
+        if (!goal && !big(mover) && (unitAt(w, nx, ny) || wildAt(w, nx, ny))) continue;
         const c = goal && (unitAt(w, nx, ny) || objAt(w, nx, ny)) ? 1 : deepWater && w.arena.map[ny]?.[nx] === "~" ? 2 : G.stepCost(w.arena, x, y, nx, ny);
         if (c == null || d + c > budget) continue;
         if (!dist.has(nk) || d + c < dist.get(nk)) { dist.set(nk, d + c); prev.set(nk, k); }
@@ -86,7 +97,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   }
   function underwaterSpawnTiles(w, kind) {
     const open = (x, y) => !unitAt(w, x, y) && !wildAt(w, x, y);
-    const pools = [], shallows = [];
+    const pools = [], shallows = [];   // the Kraken's list is corner tiles, not pool tiles
     w.arena.map.forEach((r, y) => [...r].forEach((c, x) => {
       if (!open(x, y)) return;
       if (c === "~") pools.push([x, y]);
@@ -95,7 +106,10 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     for (const [x, y] of diveDeepTiles(w)) {
       if (open(x, y) && !pools.some(([px, py]) => px === x && py === y)) pools.push([x, y]);
     }
-    if (kind === "kraken") return pools;
+    if (kind === "kraken") {   // a big body rises where all of it lies in water and some of it over a pool; water too small for that has no Kraken
+      const seen = new Set();
+      return pools.flatMap(([x, y]) => body(W.monsters[kind], 0, 0).map(([dx, dy]) => [x - dx, y - dy])).filter(([x, y]) => !seen.has(K(x, y)) && seen.add(K(x, y)) && lies(w, W.monsters[kind], x, y, (px, py) => wetCell(w, px, py)));
+    }
     const edge = pools.filter(([x, y]) => DIRS.some(([dx, dy]) => w.arena.map[y + dy]?.[x + dx] === "w"));
     if (edge.length) return edge;
     return shallows;
@@ -105,7 +119,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     const serial = (w.spawnCounts[kind] || 0) + 1; w.spawnCounts[kind] = serial;
     const id = `wild-${kind}-${w.round}-${serial}`;
     const m = { id, kind, form: def.form, name: def.name, reason, born: w.round, ...metadata };
-    if (def.form === "unit") Object.assign(m, { x: at[0], y: at[1], lf: def.lf, maxLF: def.lf, status: {}, ...(def.sprite ? { sprite: def.sprite } : {}) });
+    if (def.form === "unit") Object.assign(m, { x: at[0], y: at[1], lf: def.lf, maxLF: def.lf, status: {}, ...(def.sprite ? { sprite: def.sprite } : {}), ...(def.size ? { size: { ...def.size } } : {}), ...(def.massive ? { massive: true } : {}) });
     if (kind === "gaia") { m.target = w.gaiaProvokedBy || null; w.gaiaInvoked = true; w.gaiaAwakeningPending = false; }
     if (kind === "moa") m.nest = at.slice();   // it marks its nest where it appears
     if (kind === "sasquatch") { m.home = at.slice(); m.traits = (def.traits || []).slice(); }   // its ground, and its genius
@@ -120,7 +134,11 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     if (!def || def.form !== "unit") return { world: w, events: [], error: "Only unit-form monsters can be summoned." };
     if (!canAppear(w, kind)) return { world: w, events: [], error: "That monster is already present or the wild side is full." };
     const occupied = !Array.isArray(at) || unitAt(w, at[0], at[1]) || wildAt(w, at[0], at[1]);
-    if (def.waterOnly) {
+    if (def.size) {   // a big body called onto a tile lies whichever way fits over it
+      const room = Array.isArray(at) && body(def, 0, 0).map(([dx, dy]) => [at[0] - dx, at[1] - dy]).find(([x, y]) => lies(w, def, x, y, (px, py) => wetCell(w, px, py)));
+      if (!room) return { world: w, events: [], error: `The ${def.name.toLowerCase()} must be called into water, with open water two tiles by two.` };
+      at = room;
+    } else if (def.waterOnly) {
       if (occupied || !wetCell(w, at[0], at[1]))
         return { world: w, events: [], error: `The ${def.name.toLowerCase()} must be called into water.` };
     } else if (occupied || !walkable(w, at[0], at[1])) {
@@ -218,16 +236,16 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   const preyName = (kind) => W.monsters[kind].name.toLowerCase();
   const strikeOf = (def) => def.pounce ?? def.bite ?? def.peck ?? def.slam ?? def.ram ?? def.kick ?? def.nip ?? def.strike ?? def.sting ?? 0;
   const threatsTo = (w, m) => { const mine = W.monsters[m.kind]; return wildLive(w).filter((h) => h !== m && !eating(w, h)
-    && (W.monsters[h.kind].eats?.[m.kind] || (mine.fears || []).includes(h.kind)) && man(h.x, h.y, m.x, m.y) <= (HUNT().fearRange ?? 4)); };
+    && (W.monsters[h.kind].eats?.[m.kind] || (mine.fears || []).includes(h.kind)) && apart(h, m) <= (HUNT().fearRange ?? 4)); };
   function huntFor(w, m) {
     const def = W.monsters[m.kind]; if (!def.eats || eating(w, m)) return null;
     const reach = def.seekPrey ?? def.seekUnits ?? HUNT().seekRange ?? 6,   // seekPrey (W2): a kind that hunts farther than it bothers people (the flock)
-      d = (p) => man(p.x, p.y, m.x, m.y);
+      d = (p) => apart(p, m);
     const meals = wildLive(w).filter((p) => p !== m && def.eats[p.kind] && d(p) <= reach)
       .sort((a, b) => def.eats[b.kind] / d(b) - def.eats[a.kind] / d(a) || (a.id < b.id ? -1 : 1));
     for (const p of meals) {
       if (d(p) === 1) return { wild: p.id, tile: [m.x, m.y], at: [p.x, p.y], why: `the ${preyName(p.kind)}` };   // at: where the named thing is (the telegraph prints it); tile: where the hunter stops
-      const r = route(w, [m.x, m.y], (x, y) => man(x, y, p.x, p.y) === 1 && !unitAt(w, x, y) && !wildAt(w, x, y), 99, !!def.waterOnly, !!def.deepWater);
+      const r = route(w, [m.x, m.y], (x, y) => apart({ x, y, size: m.size }, p) === 1 && (big(m) || (!unitAt(w, x, y) && !wildAt(w, x, y))), 99, !!def.waterOnly, !!def.deepWater, m);
       if (r) return { wild: p.id, tile: r.path[r.path.length - 1], at: [p.x, p.y], why: `the ${preyName(p.kind)}` };
     }
     return null;
@@ -309,15 +327,14 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       const drift = waterTiles(w).filter(([x, y]) => !(x === m.x && y === m.y) && open([x, y]) && man(x, y, m.x, m.y) <= def.move * 3).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
       return drift ? { tile: drift, why: "open water" } : null;
     }
-    if (m.kind === "kraken") {   // the porgy's hunt at kraken scale: nearest body it can swim to, else drift the deep
-      const wet = (x, y) => ["w", "~"].includes(w.arena.map[y]?.[x]);
-      const open = ([x, y]) => inside(w.arena, x, y) && !unitAt(w, x, y) && !wildAt(w, x, y);
-      for (const u of prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1))) {
-        if (wet(u.x, u.y)) return { unit: u.id, tile: [u.x, u.y], why: "the nearest body" };
-        const shore = DIRS.map(([dx, dy]) => [u.x + dx, u.y + dy]).filter(([x, y]) => wet(x, y) && open([x, y])).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
-        if (shore) return { unit: u.id, tile: shore, at: [u.x, u.y], why: "the nearest body" };
+    if (m.kind === "kraken") {   // the porgy's hunt at kraken scale: the nearest body it can lie beside, else drift the deep
+      const d = (u) => apart(u, m);
+      for (const u of prey(w).filter((u) => d(u) <= def.seekUnits).sort((a, b) => d(a) - d(b) || (a.id < b.id ? -1 : 1))) {
+        if (d(u) === 1) return { unit: u.id, tile: [m.x, m.y], at: [u.x, u.y], why: "the nearest body" };   // already beside it: it stays and slams
+        const r = route(w, [m.x, m.y], (x, y) => apart({ x, y, size: m.size }, u) === 1, 99, true, true, m);
+        if (r) return { unit: u.id, tile: r.path[r.path.length - 1], at: [u.x, u.y], why: "the nearest body" };
       }
-      const drift = waterTiles(w).filter(([x, y]) => !(x === m.x && y === m.y) && open([x, y]) && man(x, y, m.x, m.y) <= def.move * 3).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
+      const drift = waterTiles(w).filter(([x, y]) => !(x === m.x && y === m.y) && lies(w, m, x, y) && man(x, y, m.x, m.y) <= def.move * 3).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
       return drift ? { tile: drift, why: "the deep water" } : null;
     }
     if (m.kind === "chicken") {   // W2: no pest in reach (huntFor above), it pecks at a body that comes close; else it scratches about
@@ -386,8 +403,9 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       const dx = Math.sign(u.x - from[0]), dy = Math.sign(u.y - from[1]);
       const [sx, sy] = Math.abs(u.x - from[0]) >= Math.abs(u.y - from[1]) ? [dx, 0] : [0, dy];
       const nx = u.x + sx * push, ny = u.y + sy * push;
-      if (walkable(w, nx, ny) && !unitAt(w, nx, ny) && !wildAt(w, nx, ny)) {
-        if (u.awakened && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1) && !footFits(w, u, nx, ny)) text = `${text} ${u.id} braces: its whole body would not fit at (${nx},${ny}).`;
+      const there = unitAt(w, nx, ny);
+      if ((walkable(w, nx, ny) || u.waterOnly) && (!there || (big(u) && there.id === u.id)) && !wildAt(w, nx, ny)) {
+        if (big(u) && !(u.waterOnly ? lies(w, u, nx, ny) : footFits(w, u, nx, ny))) text = `${text} ${u.id} braces: its whole body would not fit at (${nx},${ny}).`;
         else { u.x = nx; u.y = ny; pushTo = [nx, ny]; }
       }
     }
@@ -397,11 +415,11 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   // Prey within fear range of something that eats it moves away, as far as its move allows; cornered (no step farther away), it acts as usual.
   function scatter(w, m, events) {
     const def = W.monsters[m.kind], threats = threatsTo(w, m); if (!threats.length || m.curled) return false;
-    const gap = (x, y) => Math.min(...threats.map((h) => man(h.x, h.y, x, y)));
+    const gap = (x, y) => Math.min(...threats.map((h) => apart(h, { x, y, size: m.size })));
     const wet = (x, y) => ["w", "~"].includes(w.arena.map[y]?.[x]);
     const from = [m.x, m.y]; let budget = def.move, moved = false;
     for (;;) {
-      const opts = DIRS.map(([dx, dy]) => [m.x + dx, m.y + dy]).filter(([x, y]) => inside(w.arena, x, y) && !unitAt(w, x, y) && !wildAt(w, x, y)
+      const opts = DIRS.map(([dx, dy]) => [m.x + dx, m.y + dy]).filter(([x, y]) => inside(w.arena, x, y) && (big(m) ? lies(w, m, x, y) : !unitAt(w, x, y) && !wildAt(w, x, y))
         && (def.waterOnly ? wet(x, y) : walkable(w, x, y)) && gap(x, y) > gap(m.x, m.y))
         .map(([x, y]) => ({ x, y, c: def.deepWater && w.arena.map[y]?.[x] === "~" ? 2 : G.stepCost(w.arena, m.x, m.y, x, y) }))
         .filter((o) => o.c != null && o.c <= budget).sort((a, b) => gap(b.x, b.y) - gap(a.x, a.y) || (K(a.x, a.y) < K(b.x, b.y) ? -1 : 1));
@@ -448,12 +466,12 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     }
     if (!t) return;
     const goal = (x, y) => x === t.tile[0] && y === t.tile[1];
-    const r = leapt ? null : route(w, [m.x, m.y], goal, 99, !!def.waterOnly, !!def.deepWater);
+    const r = leapt ? null : route(w, [m.x, m.y], goal, 99, !!def.waterOnly, !!def.deepWater, m);
     if (r) {
       const from = [m.x, m.y];
       let budget = def.move, steps = 0;
       for (const [x, y] of r.path.slice(1)) {
-        if (goal(x, y) && (unitAt(w, x, y) || objAt(w, x, y)?.blocksMove)) break;    // stop adjacent to a body or solid wood
+        if (goal(x, y) && !big(m) && (unitAt(w, x, y) || objAt(w, x, y)?.blocksMove)) break;    // stop adjacent to a body or solid wood
         const c = def.deepWater && w.arena.map[y]?.[x] === "~" ? 2 : G.stepCost(w.arena, m.x, m.y, x, y) ?? 99; if (c > budget) break;
         budget -= c; m.x = x; m.y = y; steps++;
         if (m.kind === "feralPig" && def.rootsTo[w.arena.map[y][x]]) {
@@ -467,7 +485,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     }
     if (t.wild) {   // the hunt: one blow at the prey beside it (its own attack × preyMul), and a kill means a meal
       const p = w.wild.find((x) => x.id === t.wild && !x.done && x.lf > 0);
-      if (p && man(p.x, p.y, m.x, m.y) === 1) {
+      if (p && apart(p, m) === 1) {
         const amount = Math.round(strikeOf(def) * (HUNT().preyMul ?? 2) * amb);
         events.push({ kind: "wildHunt", id: m.id, target: p.id, tiles: [[p.x, p.y]], text: `${def.name} goes for the ${preyName(p.kind)}.` });
         hurtIn(w, p, amount, null, events);
@@ -519,8 +537,8 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       if (victim) damageUnit(w, victim, Math.round(def.pounce * amb), def.channel, [m.x, m.y], events, 0, leapt ? (amb > 1 ? `The tiger pounces from cover (ambush ×${amb}):` : "The tiger pounces:") : "The tiger bites:", m.kind, m.id);
     }
     if (m.kind === "kraken") {
-      const victim = DIRS.map(([dx, dy]) => biteAt(w, m.x + dx, m.y + dy)).filter(Boolean).sort((a, b) => (a.id === t.unit ? -1 : b.id === t.unit ? 1 : a.id < b.id ? -1 : 1))[0];
-      if (victim) damageUnit(w, victim, def.slam, def.channel, [m.x, m.y], events, def.knockback, "The kraken slams:", m.kind, m.id);
+      const victim = ringOf(m).map(([x, y]) => biteAt(w, x, y)).filter(Boolean).sort((a, b) => (a.id === t.unit ? -1 : b.id === t.unit ? 1 : a.id < b.id ? -1 : 1))[0];   // anyone beside any of its tiles
+      if (victim) damageUnit(w, victim, def.slam, def.channel, nearest(m, victim.x, victim.y), events, def.knockback, "The kraken slams:", m.kind, m.id);
     }
     if (m.kind === "gaia") {
       const victim = unitAt(w, ...t.tile);

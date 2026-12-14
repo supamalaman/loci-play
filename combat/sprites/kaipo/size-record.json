@@ -1,0 +1,289 @@
+{
+ "poses": {
+  "block.png": {
+   "canvas": [
+    253,
+    156
+   ],
+   "alpha_size_px": [
+    241,
+    144
+   ],
+   "bbox": [
+    6,
+    6,
+    247,
+    150
+   ],
+   "sha256": "653ff539ff690d48eb91b54aa55aa143e481034970c39e5ddfc4212b2271d628"
+  },
+  "cast-def.png": {
+   "canvas": [
+    227,
+    196
+   ],
+   "alpha_size_px": [
+    215,
+    184
+   ],
+   "bbox": [
+    6,
+    6,
+    221,
+    190
+   ],
+   "sha256": "6613632679aae7dfbbccc454733f5926198fc1cd797de4704b63347798c2b222"
+  },
+  "cast-off.png": {
+   "canvas": [
+    246,
+    195
+   ],
+   "alpha_size_px": [
+    234,
+    183
+   ],
+   "bbox": [
+    6,
+    6,
+    240,
+    189
+   ],
+   "sha256": "0a4b44319d1e617140c95bae30464dabd2686f6ded1b547347d2381d0ee819c6"
+  },
+  "cast.png": {
+   "canvas": [
+    246,
+    195
+   ],
+   "alpha_size_px": [
+    234,
+    183
+   ],
+   "bbox": [
+    6,
+    6,
+    240,
+    189
+   ],
+   "sha256": "0a4b44319d1e617140c95bae30464dabd2686f6ded1b547347d2381d0ee819c6"
+  },
+  "dodge.png": {
+   "canvas": [
+    247,
+    181
+   ],
+   "alpha_size_px": [
+    235,
+    169
+   ],
+   "bbox": [
+    6,
+    6,
+    241,
+    175
+   ],
+   "sha256": "d8eeb857fec3b157d6ac29850a8bea7a07444029759db15f06c24807ea2bcd1c"
+  },
+  "idle.png": {
+   "canvas": [
+    215,
+    212
+   ],
+   "alpha_size_px": [
+    203,
+    200
+   ],
+   "bbox": [
+    6,
+    6,
+    209,
+    206
+   ],
+   "sha256": "45ae4b0eff34e294f2cf763bd326d6abe28d04578272b662ee7b8ce2ebb7aa10"
+  },
+  "knockback.png": {
+   "canvas": [
+    231,
+    172
+   ],
+   "alpha_size_px": [
+    219,
+    160
+   ],
+   "bbox": [
+    6,
+    6,
+    225,
+    166
+   ],
+   "sha256": "be6efa22cbd36d3d460e2347ea6792b4dba89d1e5ffdda1d13f09475b04c264d"
+  },
+  "knocked-out.png": {
+   "canvas": [
+    236,
+    151
+   ],
+   "alpha_size_px": [
+    224,
+    139
+   ],
+   "bbox": [
+    6,
+    6,
+    230,
+    145
+   ],
+   "sha256": "d97d8453420efb2897dd37358b86e6c2bc9a2feed7ff3a808128d37a9eaa4d44"
+  },
+  "portrait-angry.png": {
+   "canvas": [
+    211,
+    224
+   ],
+   "alpha_size_px": [
+    211,
+    220
+   ],
+   "bbox": [
+    0,
+    4,
+    211,
+    224
+   ],
+   "sha256": "3ab395a5ef7962941759e784b5364b12c07c9224d7467d6386ce8a8531f58419"
+  },
+  "portrait-happy.png": {
+   "canvas": [
+    186,
+    218
+   ],
+   "alpha_size_px": [
+    186,
+    214
+   ],
+   "bbox": [
+    0,
+    4,
+    186,
+    218
+   ],
+   "sha256": "bc714cdf7d638cdcab3e2feb386fb7dcd5ce5380460547b835a7cb8ff851721f"
+  },
+  "portrait-neutral.png": {
+   "canvas": [
+    202,
+    222
+   ],
+   "alpha_size_px": [
+    202,
+    218
+   ],
+   "bbox": [
+    0,
+    4,
+    202,
+    222
+   ],
+   "sha256": "38be8ddf48439338298ca95bd89e2d0209f512fe2b8ec5e78ba4cd1aa1631679"
+  },
+  "portrait-sad.png": {
+   "canvas": [
+    202,
+    201
+   ],
+   "alpha_size_px": [
+    202,
+    197
+   ],
+   "bbox": [
+    0,
+    4,
+    202,
+    201
+   ],
+   "sha256": "1b5f295528dfe635fc745da16be43314e579912e142b15a63328d4f06bd55ece"
+  },
+  "portrait-surprised.png": {
+   "canvas": [
+    221,
+    232
+   ],
+   "alpha_size_px": [
+    221,
+    228
+   ],
+   "bbox": [
+    0,
+    4,
+    221,
+    232
+   ],
+   "sha256": "b2f4dab35e7514fd7e6c507203f4bf65e99080b60e0dfab2483be75855fb27b4"
+  },
+  "punch.png": {
+   "canvas": [
+    271,
+    157
+   ],
+   "alpha_size_px": [
+    259,
+    145
+   ],
+   "bbox": [
+    6,
+    6,
+    265,
+    151
+   ],
+   "sha256": "bce61da6a1d507bc08e970ac01f133c8da5f5403d0006c2e344ed83832dec4e4"
+  },
+  "ultimate.png": {
+   "canvas": [
+    308,
+    186
+   ],
+   "alpha_size_px": [
+    296,
+    174
+   ],
+   "bbox": [
+    6,
+    6,
+    302,
+    180
+   ],
+   "sha256": "73e9decc2dbcfc63ca0ecc7f9b1ebed6e5358f859763f4ac616ddecc4e09850d"
+  },
+  "walk.png": {
+   "canvas": [
+    267,
+    173
+   ],
+   "alpha_size_px": [
+    255,
+    161
+   ],
+   "bbox": [
+    6,
+    6,
+    261,
+    167
+   ],
+   "sha256": "126f4141634a6067b3d2cad44ce990012e135258610aff61006cd348064862ee"
+  }
+ },
+ "size_class": "small",
+ "source": "source/Kaipo's Pixel Art Pose Sheet.png",
+ "world_height": 0.6,
+ "minimum_pixel_size_px": 48,
+ "idle_alpha_size_px": [
+  203,
+  200
+ ],
+ "foot_point": [
+  107,
+  206
+ ],
+ "note": "measured from each file"
+}

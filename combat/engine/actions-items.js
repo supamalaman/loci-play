@@ -134,7 +134,8 @@
         if (!wildRules || !pickupRules) return "Items are unavailable.";
         const wildKey = accountItem?.effect?.wild || item;
         const itemRange = wildRules.data.items[wildKey]?.range;
-        if (itemRange == null || !inside(s, at[0], at[1]) || dist(s, a.x, a.y, at[0], at[1]) > itemRange) return `Choose a tile within ${itemRange ?? 0} spaces.`;
+        if (itemRange == null) return `${accountItem?.name || pickupRules.sources?.[item]?.name || item}: no use in a fight.`;   // feathers are a crafting material (loop 1a222d1b1a1)
+        if (!inside(s, at[0], at[1]) || dist(s, a.x, a.y, at[0], at[1]) > itemRange) return `Choose a tile within ${itemRange} spaces.`;
         const spendError = spendTempo(s, a, s.rules.actionCosts.utility, "Use item"); if (spendError) return spendError;
         a.inventory.splice(a.inventory.indexOf(item), 1);
         const result = wildRules.useItem(wildSnapshot(s), item, at); saveWildWorld(s, result.world);

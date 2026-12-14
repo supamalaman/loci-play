@@ -30,7 +30,7 @@
     const anyVessel = (s, a) => [...Object.values(s.actors).filter((u) => u.beast?.owner === a.id && u.beast.tamed && !u.defeated), ...(s.arena.objects || []).filter((o) => o.effigy?.owner === a.id && (o.hp ?? 0) > 0)]
       .sort((p, q) => Math.max(Math.abs(p.x - a.x), Math.abs(p.y - a.y)) - Math.max(Math.abs(q.x - a.x), Math.abs(q.y - a.y)) || (p.id < q.id ? -1 : 1));
     const longOn = (s, a) => a.longMigration && a.longMigration.until >= s.round;
-    const adjacent = (a, u) => Math.max(Math.abs(a.x - u.x), Math.abs(a.y - u.y)) === 1;
+    const adjacent = (a, u) => { const [x, y] = H.nearTile(u, a.x, a.y); return Math.max(Math.abs(a.x - x), Math.abs(a.y - y)) === 1; };
     const wildUnit = (s, id) => (s.wild || []).find((m) => m.id === id && m.form === "unit" && m.lf > 0);
 
     // The chance a beast answers: easier the more it is hurt; harder if it is coming for him.
@@ -177,7 +177,7 @@
       const pool = packPool(s); if (!pool.length) return "There are no wild animals to call.";
       const open = []; for (let rr = 1; rr <= 3 && open.length < r.pack.count; rr++) for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) {
         const x = a.x + dx, y = a.y + dy; if (Math.max(Math.abs(dx), Math.abs(dy)) !== rr || !H.inside(s, x, y) || H.tileAt(s, x, y).blocksMove || H.actorAt(s, x, y)) continue;
-        if ((s.wild || []).some((m) => m.form === "unit" && m.x === x && m.y === y) || (s.arena.objects || []).some((o) => o.x === x && o.y === y && o.blocksMove) || open.some(([p, q]) => p === x && q === y)) continue;
+        if ((s.wild || []).some((m) => m.form === "unit" && H.coversTile(m, x, y)) || (s.arena.objects || []).some((o) => o.x === x && o.y === y && o.blocksMove) || open.some(([p, q]) => p === x && q === y)) continue;
         if (open.length < r.pack.count) open.push([x, y]); }
       if (!open.length) return "There is no open ground beside him.";
       const spend = H.spendTempo(s, a, r.pack.ap, "Call the Pack"); if (spend) return spend;
@@ -188,16 +188,23 @@
       const r = R(s); if (!r) return; pool ||= packPool(s); if (!pool.length) return;
       if (!open) { open = []; for (let rr = 1; rr <= 3 && open.length < r.pack.count; rr++) for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) {
         const x = a.x + dx, y = a.y + dy; if (Math.max(Math.abs(dx), Math.abs(dy)) !== rr || !H.inside(s, x, y) || H.tileAt(s, x, y).blocksMove || H.actorAt(s, x, y)) continue;
-        if ((s.wild || []).some((m) => m.form === "unit" && m.x === x && m.y === y) || (s.arena.objects || []).some((o) => o.x === x && o.y === y && o.blocksMove) || open.some(([p, q]) => p === x && q === y)) continue;
+        if ((s.wild || []).some((m) => m.form === "unit" && H.coversTile(m, x, y)) || (s.arena.objects || []).some((o) => o.x === x && o.y === y && o.blocksMove) || open.some(([p, q]) => p === x && q === y)) continue;
         if (open.length < r.pack.count) open.push([x, y]); } }
       s.packN = (s.packN || 0) + 1;
+      const M = H.wildRules.data.monsters;
+      // A big beast needs its own water beside him (the Kraken: two tiles by two, within the pack's three tiles); with none, the same roll picks from the rest.
+      const pond = (kind) => { for (let rr = 1; rr <= 3; rr++) for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== rr || !H.inside(s, a.x + dx, a.y + dy)) continue;
+        const room = H.bigBeastRoom(s, kind, a.x + dx, a.y + dy); if (room && !open.some(([x, y]) => H.coversTile({ x: room[0], y: room[1], size: M[kind].size }, x, y))) return room; } return null; };
       const called = open.map((at, i) => {
-        const kind = pool[Math.floor(H.seededChance(`${s.seed}:pack:${s.packN}:${i}`) * pool.length)], def = H.wildRules.data.monsters[kind];
-        const b = H.beadBeast(s, a, { kind, name: def.name, maxLF: def.lf }, at);
+        const pick = (from) => from[Math.floor(H.seededChance(`${s.seed}:pack:${s.packN}:${i}`) * from.length)];
+        let kind = pick(pool), spot = M[kind].size ? pond(kind) : at;
+        if (!spot) { const rest = pool.filter((k) => !M[k].size); if (!rest.length) return null; kind = pick(rest); spot = at; }
+        const def = M[kind], b = H.beadBeast(s, a, { kind, name: def.name, maxLF: def.lf }, spot);
         b.lf = def.lf; b.maxLF = def.lf; b.beast.tamed = true; b.beast.turnsLeft = null; b.beast.called = true; b.tamed = { owner: a.id, round: s.round };
         if (a.side === "player") b.permanentAlly = true;
         return b;
-      });
+      }).filter(Boolean);
       H.log(s, { kind: "callPack", actor: a.id, tiles: called.map((b) => [b.x, b.y]), text: `${a.name} calls the pack: ${called.map((b) => b.name.toLowerCase()).join(" and ")} answer${called.length === 1 ? "s" : ""}, his for the rest of the battle.`,
         why: ["His ultimate: the whole bar. Called beasts stay until they fall, and any of them can be marked as his vessel."] });
     }
@@ -280,7 +287,7 @@
         if (plan.done || plan.round !== s.round) continue;
         plan.done = true;
         const hero = s.actors[s.modeSetup?.hero || "player"]; if (!hero || hero.defeated || hero.side !== "player") continue;
-        const free = (x, y) => H.inside(s, x, y) && !H.tileAt(s, x, y).blocksMove && !H.actorAt(s, x, y) && !(s.wild || []).some((w) => w.x === x && w.y === y && w.lf > 0);
+        const free = (x, y) => H.inside(s, x, y) && !H.tileAt(s, x, y).blocksMove && !H.actorAt(s, x, y) && !(s.wild || []).some((w) => H.coversTile(w, x, y) && w.lf > 0);
         const edge = [];
         for (let x = 0; x < s.arena.w; x++) for (const y of [0, s.arena.h - 1]) if (free(x, y)) edge.push([x, y]);
         for (let y = 1; y < s.arena.h - 1; y++) for (const x of [0, s.arena.w - 1]) if (free(x, y)) edge.push([x, y]);

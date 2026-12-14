@@ -197,7 +197,7 @@
       if (H.States?.refusesKind(s, s.actors[id], "move")) return [];   // States: a gate holds movement
       const a = s.actors[id];
       if (grappled(s, a) || a.status?.wrapped?.forTurn === a.ownerTurns) return [];   // Grapple: held; Binding Wraps: wrapped
-      if (H.digLocked(s, a)) return [];   // Q2 Dig in Backpack: the rest of this owner turn's movement is given up
+      if (H.digLocked(s, a) || H.Cryptobiosphere?.netted(a)) return [];   // Q2 Dig in Backpack: the rest of this owner turn's movement is given up; CB2: a netted unit cannot walk
       const budget = H.Injury.moveBudget(s, a, moveBudgetFor(s, a)), P = H.movePaths(s, a, budget); const out = [];   // Injury: wounded legs −1 (min 0), maimed legs 0
       for (const [k, n] of P.dist) if (n > 0) { const [x, y] = k.split(",").map(Number), path = P.pathTo(x,y), tempoCost = movementTempoCost(s,a,path); if (tempoCost <= a.tempo && !H.wetEnd(s, a, x, y)) out.push({ to: [x, y], path, cost: n, tempoCost }); }
       if (isMonster(a)) { const ctx = monsterCtx(s); return out.filter(o => EM.canEndAt(a, o.to, ctx).ok); }   // shade to shade, inside its haunt, never beside fire
@@ -208,7 +208,7 @@
       const a = s.actors[id]; if (a.tempo < H.jumpCost(s, a) || grappled(s, a) || H.relocationHold(s, a) || H.States?.refusesKind(s, a, "move") || (H.Injury?.gradeOf(a, "legs") || 0) === 2) return [];
       const kraken = a.kind === "kraken" || a.beast?.kind === "kraken";
       return DIRS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => inside(s, x, y) && dreamSame(s,a.x,a.y,x,y)
-        && heightAt(s, a.x, a.y) - heightAt(s, x, y) >= 2 && !tileAt(s, x, y).blocksMove && (!barrierAt(s, x, y) || barrierAt(s, x, y).passable) && !unitAt(s, x, y) && (!H.sized(a) || H.footOpen(s, a, x, y, "move")) && (!kraken || tileAt(s, x, y).tags?.includes("water")))   // TS-01: offer only landings the whole body fits; krakens only wet ones
+        && heightAt(s, a.x, a.y) - heightAt(s, x, y) >= 2 && !tileAt(s, x, y).blocksMove && (!barrierAt(s, x, y) || barrierAt(s, x, y).passable) && !unitAt(s, x, y) && (!H.sized(a) || H.footOpen(s, a, x, y, "move")) && (!kraken || H.bodyWet(s, a, x, y)))   // TS-01: offer only landings the whole body fits; krakens only wet ones
         .filter((to) => !H.summonRules?.Tandem?.of(a) || H.summonRules.Tandem.moveAllowed(s, a, to, dist))   // Tandem T1: the leash
         .map((to) => ({ to, drop: heightAt(s, a.x, a.y) - heightAt(s, to[0], to[1]), damage: (heightAt(s, a.x, a.y) - heightAt(s, to[0], to[1]) - 1) * s.rules.fallDamagePerLevel / 2 }));
     }
@@ -217,24 +217,26 @@
       const kraken = a.kind === "kraken" || a.beast?.kind === "kraken";
       return DIRS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => inside(s, x, y) && dreamSame(s,a.x,a.y,x,y)
         && heightAt(s, x, y) - heightAt(s, a.x, a.y) >= 2 && !usableRamp(s, a.x, a.y, x, y)
-        && !tileAt(s, x, y).blocksMove && (!barrierAt(s, x, y) || barrierAt(s, x, y).passable) && !unitAt(s, x, y) && (!H.sized(a) || H.footOpen(s, a, x, y, "move")) && (!kraken || tileAt(s, x, y).tags?.includes("water")))
+        && !tileAt(s, x, y).blocksMove && (!barrierAt(s, x, y) || barrierAt(s, x, y).passable) && !unitAt(s, x, y) && (!H.sized(a) || H.footOpen(s, a, x, y, "move")) && (!kraken || H.bodyWet(s, a, x, y)))
         .filter((to) => !H.summonRules?.Tandem?.of(a) || H.summonRules.Tandem.moveAllowed(s, a, to, dist))   // Tandem T1: the leash
         .map((to) => ({ to, rise: heightAt(s, to[0], to[1]) - heightAt(s, a.x, a.y) }));
     }
     // For the UI: every tile's legality for an ability, plus area/route for legal tiles.
     function targeting(s, id, abilityId, options = {}) {
       const a = s.actors[id]; const m = manifest(s, a, abilityId, options);
+      const ledger = ["liquidation", "criticalMass"].includes(abilityId) ? s.actors[a.activeLedgerId] : null;
+      const origin = ledger && !ledger.defeated ? { ...a, x: ledger.x, y: ledger.y } : a;
       const range = []; const legal = [];
       if (m.target === "self" && m.effect !== "barrier") {
         const t = target(s, a, m, a.x, a.y, options); return t.ok ? { m, selfCast: true, range: t.tiles, legal: [{ at: [a.x, a.y], tiles: t.tiles }] } : { m, selfCast: true, range: [], legal: [], error: t.error };
       }
       const relayFirst = m.potency > 0 ? ClassRuntime?.relayOrigins?.(s, a) || [] : [];
       for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
-        const reach = effectiveRange(s, a, m, x, y);
-        if (dist(s, a.x, a.y, x, y) <= reach && !(x === a.x && y === a.y && m.range !== 0)) range.push([x, y]);
+        const reach = effectiveRange(s, origin, m, x, y);
+        if (dist(s, origin.x, origin.y, x, y) <= reach && !(x === origin.x && y === origin.y && m.range !== 0)) range.push([x, y]);
         const at = actorAt(s, x, y);
         if (Parley && at && (Parley.blocks(s, a, at) || Parley.reluctant?.(s, a, at))) continue;   // Parley: terms, talked down, distracted; Chef W4 AI reluctance (player units never filtered)
-        const t = target(s, a, m, x, y, options); if (t.ok) legal.push({ at: [x, y], tiles: t.tiles, route: t.route || null, section: t.section || null, borrowSource: t.borrowSource || null, dustFill: !!t.dustFill });
+        const t = target(s, origin, m, x, y, options); if (t.ok) legal.push({ at: [x, y], tiles: t.tiles, route: t.route || null, section: t.section || null, borrowSource: t.borrowSource || null, dustFill: !!t.dustFill });
       }
       // Distributed Intelligence: a damaging technique can also be aimed from any of his towers (class-runtime relayFor).
       const origins = m.potency > 0 ? ClassRuntime?.relayOrigins?.(s, a) || [] : [];
@@ -244,7 +246,7 @@
             if (t.ok) { seen.add(`${x},${y}`); legal.push({ at: [x, y], tiles: t.tiles, route: t.route || null, section: t.section || null, relay: [ox, oy] }); } } } }
         finally { a.x = home[0]; a.y = home[1]; } }
       const only=ab(abilityId)?.contract?.cast?.onlyType;
-      if(only&&only!=="none")for(let i=legal.length-1;i>=0;i--){const [x,y]=legal[i].at,t=actorAt(s,x,y)||s.wild?.find(t=>t.x===x&&t.y===y);if(!t||!H.Contracts.matches(s,t,only))legal.splice(i,1);}
+      if(only&&only!=="none")for(let i=legal.length-1;i>=0;i--){const [x,y]=legal[i].at,t=actorAt(s,x,y)||s.wild?.find(t=>H.coversTile(t, x, y));if(!t||!H.Contracts.matches(s,t,only))legal.splice(i,1);}
       return { m, range, legal };
     }
     // Dry-run an action on a copy: who loses what, and the explanation lines.
@@ -327,9 +329,9 @@
     function beliefSummonCandidate(s, a) {
       if (a.boss === "kaiju") return H.broodCandidate(s, a);   // the Insect Kaiju calls its brood, nothing else (true-forms.js)
       if (a.boss === "frogan") return H.featherRiftCandidate(s, a);   // boss Frogan: Featherfall Rift on a full bar (true-forms.js; IR4)
-      if (EnemySummons?.qualifies(a)) return EnemySummons.candidate(s, a, { ...H, seededChance });
+      if (EnemySummons?.qualifies(a, s)) return EnemySummons.candidate(s, a, { ...H, seededChance });
       const strength = a.beliefStrength || 1;
-      if (a.side !== "enemy" || !a.passives.rareMonsterSummon || a.beliefSummonUsed
+      if ((a.side !== "enemy" && !s.rules.evenSides) || !a.passives.rareMonsterSummon || a.beliefSummonUsed
         || a.tempo < 50 || a.pf < 6 || seededChance(`${s.seed}:${s.round}:${a.id}:belief`) >= (a.passives.uncontrolledDreamSummons ? 0.25 : 0.12)) return null;
       const dreamPool = strength >= 2 ? dreamSpaceRules?.enemyMonsterPool?.(strength) || {} : {};
       const dreamKeys = Object.keys(dreamPool).filter(key => !Object.values(s.actors).some(t=>!t.defeated&&t.dream?.key===key));
@@ -348,7 +350,7 @@
       const radius = dreamOnly ? 4 : 1, minimum = dreamOnly ? 2 : 1;
       for(let y=0;y<s.arena.h;y++) for(let x=0;x<s.arena.w;x++) {
         const d=dist(s,a.x,a.y,x,y);
-        if(d<minimum||d>radius||actorAt(s,x,y)||s.wild.some(m=>m.form==="unit"&&m.x===x&&m.y===y)
+        if(d<minimum||d>radius||actorAt(s,x,y)||s.wild.some(m=>m.form==="unit"&&H.coversTile(m, x, y))
           ||tileAt(s,x,y).blocksMove||(barrierAt(s,x,y)&&!barrierAt(s,x,y).passable)) continue;
         candidates.push([x,y]);
       }
@@ -380,6 +382,7 @@
       else { a.form = null; a.formCooldownUntil = 0; for (const k of ["priorSprite", "priorSide", "priorName", "aura", "vows", "focus", "contractActive", "formsEntered", "formVowSpent", "heartScroll", "learnedForms", "embodied"]) delete a[k]; }
       Object.assign(a, { summon: null, beads: [], ritual: null, dream: null, rite: null, rites: null, riteAugment: null, dance: null, inspiration: 0, audition: null, husk: false, pendingSwap: null, knockedOut: false, escaped: false, hunterQuarry: null });   // H2: a fresh body starts with no Quarry (lifecycle table); Fire Dance D1: dance never clones
       for (const k of ["soul", "maxSoul", "soulKind", "fruit", "beastSummons", "stateOffers", "orbitKit", "styleConcept"]) delete a[k];   // setup carries too: the Sinkerfruit kit and carried creatures are the player's
+      delete a.aimedWound;   // a copy has not been hurt yet
       delete a.aiPlan;   // AI Sight I1: a clone or summon never inherits the plan (lifecycle: not copied)
       Object.assign(a, { beliefStrength: 0, level: 1, xp: 0, proficiency: 1, status: Object.fromEntries(Object.keys(a.status || {}).map((k) => [k, null])) });   // sites set their own after   // ensureSoul (damage.js) rebuilds the soul from the body's own character   // not in the summon reset; a spawned body starts without them
       if (H.Injury) a.injuries = H.Injury.fresh();   // clones arrive at all-zero

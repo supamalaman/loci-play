@@ -84,7 +84,7 @@
     if (!forTable && last != null && s.round - last < RULES.cooldown) return `Welcome is once per ${RULES.cooldown} rounds: the next table can be set in round ${last + RULES.cooldown}.`;
     if (!guest || !live(guest)) return "Choose a guest: a foe within 3 that you can see.";
     if (guest.id === host.id || guest.side === host.side) return "A guest sits across the table, not on your side of it.";
-    if (guest.side === "bystander") return `${guest.name} is a bystander: no seat at the table.`;
+    if (guest.side === "bystander" || guest.companion?.key === "kaipo") return `${guest.name} is a bystander: no seat at the table.`;
     if (guest.side === "civilian") return `${guest.name} is a civilian: never seated.`;
     if (guest.wild || guest.side === "wild") return "A wild creature does not sit at a table.";
     if (guest.boss) return `${guest.name} is a boss: no table is set for a boss.`;

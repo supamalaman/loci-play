@@ -251,7 +251,7 @@
     if (roll(s.seed, `cameo:${a.id}:${a.ownerTurns}`) >= rules.cameoProc) return;
     const C = H.C, ch = C.characters.actor, cfg = ch.configs[0];
     const open = ([x, y]) => H.inside(s, x, y) && !H.tileAt(s, x, y).blocksMove && !H.actorAt(s, x, y)
-      && !(H.barrierAt && H.barrierAt(s, x, y)) && !(s.wild || []).some((m) => m.form === "unit" && m.x === x && m.y === y);
+      && !(H.barrierAt && H.barrierAt(s, x, y)) && !(s.wild || []).some((m) => m.form === "unit" && H.coversTile(m, x, y));
     const at = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [a.x + dx, a.y + dy]).find(open);
     if (!at) return;   // no room beside him this turn: the Actor tries again on his next
     const lf = Math.max(1, Math.round((s.rules.maxLF || 38) * detailMul(a)));

@@ -88,7 +88,9 @@
     return {
       get recording() { return recording && !blocked; },
       prepare(state, content) {
-        try { return blocked ? null : {before:codec.encode(state),content:codec.encode(content)}; }
+        // The codec refuses hidden (non-enumerable) entries. A mode may hide its own rows in a content table; its script puts them back in the replay frame.
+        const listed = Object.fromEntries(Object.entries(content).map(([k, t]) => [k, t && typeof t === 'object' && !Array.isArray(t) && Object.getOwnPropertyNames(t).length > Object.keys(t).length ? {...t} : t]));
+        try { return blocked ? null : {before:codec.encode(state),content:codec.encode(listed)}; }
         catch { return null; } // Unsupported snapshots never interfere with the real decision.
       },
       add(result, meta, draft, afterDecision) {

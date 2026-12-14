@@ -333,6 +333,33 @@
       },
       enragedUnlocks: {},
     },
+    // Cryptobiosphere CB2 (claude-cryptobiosphere-spec): the land's first answer. Wild, Greedigut-shaped.
+    // Numbers PROVISIONAL (LF 80, kit potency). Concepts Succession + Inertia (free pair; both already playable).
+    cryptobiosphere: {
+      name: "Cryptobiosphere", kind: "cryptobiosphere", omega: false, rush: false, size: { w: 1, h: 1 }, lf: 80, concepts: ["succession", "inertia"],
+      look: "A walking rock of crystals, fungus and an isopod: the living skin of the ground.",
+      teaches: "Broken ground recovers slowly. Stop wounding the land, or the land answers.",
+      worldHeight: 1.9,   // R-20261121-08
+      immune: ["poison"],   // soil crust, not flesh; T-CB10
+      abilities: {
+        crustSlam: A({ name: "Crust Slam", delivery: "contact", area: { shape: "single" }, range: 1, potency: 10, channel: "nigredo", knockback: 1, cost: 0, tempoCost: 25,
+          mechanism: "The rock body slams a neighbour and knocks it back one tile.",
+          counter: "Stand off a tile, or take the shove onto safer ground." }),
+        sporeVeil: A({ name: "Spore Veil", delivery: "field", area: { shape: "square", radius: 1 }, range: 3, potency: 0, channel: null, cost: 0, tempoCost: 30,
+          mechanism: "A 3x3 spore patch for 2 rounds. A fighter that starts its turn inside loses 10 AP.",
+          counter: "Step off the patch before your turn, or spend the turn elsewhere." }),
+        hyphalNet: A({ name: "Hyphal Net", delivery: "line", area: { shape: "line", length: 4 }, range: 4, potency: 0, channel: "albedo", cost: 0, tempoCost: 30,
+          mechanism: "A line of hyphae. The first fighter hit cannot walk on its next turn (jumps and pushes still move it).",
+          counter: "Jump, get pushed, or do not stand on the line." }),
+        conglobate: A({ name: "Conglobate", delivery: "self", target: "self", area: { shape: "single" }, range: 0, potency: 0, channel: null, cost: 0, tempoCost: 20,
+          mechanism: "The isopod curls: half damage taken until its next turn.",
+          counter: "Wait it out, or hit hard enough that half still hurts." }),
+        slowAges: A({ name: "Slow Ages", delivery: "self", target: "self", area: { shape: "radius", radius: 3 }, range: 0, potency: 0, channel: "citrinitas", cost: 16, tempoCost: 50, announce: "The ground remembers.",
+          mechanism: "Every wounded tile within 3 knits back (−1 land wound each, but never below the level that stirs the land). Each foe in that radius with land wounds takes 4 per wound it caused, capped at 16.",
+          counter: "Keep wounds below the stir line, or stand outside the radius." }),
+      },
+      enragedUnlocks: {},
+    },
   };
 
   // Orbs: one-time transformations into a humanoid version of the boss (Mala). Form lasts 3 of your turns.
@@ -579,7 +606,7 @@
       hovering: "Ignores terrain: no move costs from height or surface, no falls, no hazards, no forced movement.",
       featureless: "No features to read: enemies can't Observe you and their exploits against your traits can't land; you have no tells.",
       golden: "Incorruptible: immune to fear, taunt, stun, mockery and entanglement; all damage taken ×0.6.",
-      radiance: "Allies within 3 heal 10 each turn and shed one negative status.",
+      radiance: "Allies within 3 heal 10 each turn and shed one negative status (or, with none, ease an injury).",
       whole: "Every ability you use costs 1 less ΦF and has ×1.25 potency.",
     },
     price: "While golden you have no need of the dream: you can't open a Dream Space, summon, or use a boss orb.",

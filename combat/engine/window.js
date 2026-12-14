@@ -386,7 +386,7 @@
       const p = s.pending;
       while (p && p.responded.length < p.defenders.length) {
         const id = p.defenders[p.responded.length]; const d = s.actors[id];
-        if (responseOptions(s,d,p.inst).length && (d.reaction > 0 || d.freeReactionVs === p.inst.owner) && !d.defeated && (H.Injury?.gradeOf(d, "head") || 0) !== 2) return;
+        if (!H.Kaipo?.is(d) && responseOptions(s,d,p.inst).length && (d.reaction > 0 || d.freeReactionVs === p.inst.owner) && !d.defeated && (H.Injury?.gradeOf(d, "head") || 0) !== 2) return;
         p.responded.push(id);
       }
       if (p) closeResponseWindow(s);
@@ -460,6 +460,7 @@
     }
     // MCR-01: the turn advances only when no window is open and none waits; otherwise the attacker owes the turn end, settled when the stack drains.
     function maybeEndTurn(s, a) {
+      H.Law()?.settleJustice(s, H);   // Magistrate MJ1: the Outlaw's act has resolved, and the turn may end below
       if (s.outcome || s.preview || !a || a.tempo > 0 || currentId(s) !== a.id) return;
       if (s.pending || (s.pendingStack || []).length) { s.turnEndOwed = a.id; return; }
       endTurn(s);

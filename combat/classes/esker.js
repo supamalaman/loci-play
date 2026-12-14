@@ -89,10 +89,13 @@
       const notes = [];
       for (const u of wardsOf(s, a)) {
         if (H.dist(s, a.x, a.y, u.x, u.y) > RULES.between.reach) { notes.push(`${u.name} is out of reach`); continue; }
-        const k = RULES.debuffs.find((d) => u.status?.[d]);
+        const k = RULES.debuffs.find((d) => u.status?.[d]); let eased;
         if (k && burden(a) < RULES.burden.max) {
           u.status[k] = null; const b = (st(a).eskerBurden ||= { stacks: 0 }); b.stacks = Math.min(RULES.burden.max, b.stacks + 1);
           notes.push(`takes ${u.name}'s ${k}`);
+        } else if (!k && burden(a) < RULES.burden.max && (eased = H.Injury?.ease(s, a, u)[0])) {
+          const b = (st(a).eskerBurden ||= { stacks: 0 }); b.stacks = Math.min(RULES.burden.max, b.stacks + 1);
+          notes.push(`takes on ${u.name}'s hurt ${eased}`);
         } else {
           if ((u.status?.ward?.protection || 0) < RULES.carryWard) st(u).ward = { label: "Carried", owner: a.id, protection: RULES.carryWard, expiresAt: u.ownerTurns + 1 };
           notes.push(`steadies ${u.name} (ward ${RULES.carryWard})`);

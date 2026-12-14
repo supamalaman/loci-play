@@ -212,7 +212,7 @@
     // Statute and Warrant are the law's; Departure Clause and Arrival Gate are Threshold's. Rules: law/law.js.
     magistrate: B(["statute", "warrant", "departureClause", "arrivalGate", "exilesGate"], { primaryBasic: "statute", primaryRefined: "warrant", secondaryBasic: "departureClause", secondaryRefined: "arrivalGate" }, {
       jurisdiction: { trigger: "an enemy casts its first technique of the round inside her Statute", effect: { pfAdd: 3 }, bound: "once per enemy per round; her own Statute only", counter: "Step out of the zone before casting, or wait it out." },
-      contempt: { trigger: "an Outlaw damages the Magistrate", effect: { slow: 1 }, bound: "once per round", counter: "Outlast the mark before you strike her." },
+      contempt: { trigger: "an Outlaw damages the Magistrate", effect: { slow: 1, justiceAdd: 3, turns: 2 }, bound: "once per round", counter: "Outlast the mark before you strike her." },
       bench: { trigger: "she Convenes the Court against a standing opponent with a count, within 5 tiles and sight", effect: { convene: true, apCost: 20 }, bound: "one docket per battle, shared with the rite and the arrest trial; the charged opponent must have a count", counter: "Dodge the summons out of sight or range, or give her no count to try." },   // M2a: rules in engine/actions-parley.js convene + law/courtroom.js
     }, "magistrate"),
     // Thief (Mala, 2026-10-14): the stealing half of Stealth. Ninja kills from cover; Thief robs from cover — loot and time. Rules: class-runtime.js (STEALTH wire) + stealth/stealth.js.

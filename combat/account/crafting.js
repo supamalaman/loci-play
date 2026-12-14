@@ -7,6 +7,7 @@
 //   RECIPES                   → { shard/bead/orb: { parts, fee } }
 //   craftable(account, v)     → { max, short } (how many of v the ledger can fire now)
 //   craft(account, vessel, n, { flux }) → { ok, account, fluxed } | { ok: false, short }   flux: 1 orgonite waives one firing's fee
+//   CAPE / capable(account) / sewCape(account) → 4 feathers + 30 Seeds sew one Feather cape, or mend the worn one you own (loot.js sewFeatherCape)
 //   ORGONITE / refinable(account) / refine(account, n) → orgonite: 5 common + 10 Seeds → 1 (codex-orgonite spec §10.1)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -24,6 +25,9 @@
   const ORGONITE = { parts: { common: 5 }, fee: 10 };
   // Orgonite charm (ORGONITE.md §10.3): 3 pucks + 10 Seeds → one worn charm. One owned piece, never a stack.
   const CHARM = { orgonite: 3, fee: 10, id: "orgoniteCharm" };
+  // Feather cape (loop 1a222d1b1a1): what a fallen bird's feathers are for. The fee stays above the cape's resale (an uncommon
+  // sells for 28), so sewing capes to sell never mints Seeds.
+  const CAPE = { feathers: 4, fee: 30, id: "featherCape" };
   const partsOf = (a) => a?.parts || {};
   const vesselsOf = (a) => a?.vessels || { shard: 0, bead: 0, orb: 0 };
   function craftable(account, vessel, { flux = false } = {}) {
@@ -77,5 +81,15 @@
     if (!got.max) return { ok: false, short: got.short };
     return { ok: true, account: { ...account, seeds: account.seeds - CHARM.fee, orgonite: account.orgonite - CHARM.orgonite } };
   }
-  return { RULES, RECIPES, ORGONITE, CHARM, craftable, craft, refinable, refine, charmable, castCharm };
+  function capable(account) {
+    if ((account?.feathers || 0) < CAPE.feathers) return { max: 0, short: "feathers" };
+    if ((account?.seeds || 0) < CAPE.fee) return { max: 0, short: "seeds" };
+    return { max: 1, short: null };
+  }
+  function sewCape(account) {
+    const got = capable(account);
+    if (!got.max) return { ok: false, short: got.short };
+    return { ok: true, account: { ...account, seeds: account.seeds - CAPE.fee, feathers: account.feathers - CAPE.feathers } };
+  }
+  return { RULES, RECIPES, ORGONITE, CHARM, CAPE, capable, sewCape, craftable, craft, refinable, refine, charmable, castCharm };
 });

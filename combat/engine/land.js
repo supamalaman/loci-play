@@ -71,6 +71,7 @@
       st.wounds = round1(st.wounds + w);
       st.ledger[a.id] = round1((st.ledger[a.id] || 0) + w);
       st.sides[a.side] = round1((st.sides[a.side] || 0) + w);
+      if (tiles && s.rules?.land?.cryptobiosphere === true) for (const at of tiles) if (!(st.scars ||= []).some(([x, y]) => x === at[0] && y === at[1])) st.scars.push([at[0], at[1]]);   // CB2: the broken tiles Slow Ages knits
       const tp = temper(s, R);
       if (!st.warned && !st.gaia && st.wounds >= tp.warnAt) {
         st.warned = true;
@@ -121,7 +122,8 @@
     // Round start: living ground forgives first, then from warnAt the chance climbs linearly to certain
     // at emergeAt. She comes once per battle.
     function landRound(s) {
-      const R = L(), st = s.land; if (!R || !st || st.gaia || s.outcome || s.bossRush || s.vignette) return;
+      const R = L(), st = s.land; if (st?.gaia && !s.outcome) H.Cryptobiosphere?.tick?.(s);   // CB2: with Gaia out nothing below runs, but the creature still hunts, tires and leaves with her
+      if (!R || !st || st.gaia || s.outcome || s.bossRush || s.vignette) return;
       if (s.dreamSpace?.region && !s.heartCourt) return;   // a heart court keeps its budget inside a dream
       if ((s.heartCourt?.heart?.hp ?? 1) <= 0 || s.heartCourt?.ascended) return;   // the broken heart rises as the World Goddess, not a second Gaia
       const tp = temper(s, R);
@@ -155,8 +157,12 @@
             why: [`The land has taken ${st.wounds} wounds this battle; at ${tp.warnAt} Gaia may notice.`] });
         }
         const q = Math.min(1, (st.wounds - tp.stirAt) / Math.max(1, tp.warnAt - tp.stirAt));
-        if (q >= 1 || H.seededChance(`${s.seed}:cryptobiosphere-stirs:${s.round}`) < q) st.called = true;
+        if (q >= 1 || H.seededChance(`${s.seed}:cryptobiosphere-stirs:${s.round}`) < q) {
+          st.called = true;
+          H.Cryptobiosphere?.arrive?.(s);   // CB2: the call summons the creature
+        }
       }
+      H.Cryptobiosphere?.tick?.(s);   // CB2: calm / six-round leave and retarget
     }
     function nearestOpen(s, u) {
       const open = (x, y) => H.inside(s, x, y) && !H.tileAt(s, x, y).blocksMove && !H.actorAt(s, x, y) && !H.barrierAt(s, x, y) && !(s.arena.objects || []).some((o) => o.x === x && o.y === y);
@@ -189,6 +195,7 @@
       const tp = temper(s, R);
       H.log(s, { kind: "gaiaSummon", actor: id, target: sinner.id, tiles: [at], text: `Gaia, the Living Accord, ${tp.voice.rise || "rises beside"} ${sinner.name}. She fights for the ${allySide === "player" ? "player's" : "enemy's"} side.`,
         why: [`The land took ${st.wounds} wounds; ${sinner.name} dealt the most (${st.ledger[sinner.id]}).`, `${R.enrageAfter} more wounds turn her into the Wounded Ground, hostile to everyone.`] });
+      H.Cryptobiosphere?.onGaia?.(s, g);   // CB2: if the Cryptobiosphere stands, it changes side to hers
     }
 
     // DT4: the AI values a ground-targeting hit that cracks or drops a breakable floor under a foe,

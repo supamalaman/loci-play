@@ -17,7 +17,29 @@
   const RITE_ACTS = new Set(["ritual", "riteStep", "riteComplete", "forYou"]);
   const CALL_ACTS = new Set(["summon", "callPact", "callPack", "callBeast", "callDream", "monsterSummon", "attend", "treeant", "bead", "wakeDream", "focusDream", "dreamSpace", "nameDream", "tameBeast"]);
   const FORBID_TEXT = { rites: (label) => `Rites are closed to you: ${label}.`, summons: (label) => `No summons answer: ${label}.`, ultimates: (label) => `Ultimates are sealed: ${label}.` };
-  const FORBID_LOST = { rites: "no rites", summons: "no new summons (those on the field stay)", ultimates: "no ultimates" };
+  const DREAM_ACTS = new Set(["wakeDream", "focusDream", "dreamSpace", "nameDream"]);   // refused with the calls, but they call nothing: the refusal says so
+  const callText = (t, def, label) => (t === "tameBeast" ? `No beast will be tamed: ${label}.` : DREAM_ACTS.has(t) || def?.effect === "dreamSpace" ? `The dream is closed to you: ${label}.` : FORBID_TEXT.summons(label));
+  // What the bound side is told it lost, true in every case: Death's Door (the player's hero only) and an ultimate already ordered are not asked by refuses.
+  const FORBID_LOST = {
+    rites: () => "no rites",
+    summons: (bound) => `no new summons, no taming and no dream acts (summons on the field stay${bound === "player" ? ", and Death's Door can still answer" : ""})`,
+    ultimates: () => "no new ultimates (one already ordered still fires)",
+  };
+  // How the bound side can still win when its hits leave the others at 1 LF: what modes.js outcome and objectives.js really end on. A foe who
+  // comes to terms is out of a classic battle, a Sumo bout and most scenarios, and still holds every other mode open.
+  const MERCY_WAYS = {
+    classic: "win by talk or subdue",
+    sumo: "win by talk, subdue or ring-out",
+    escape: "win by the exit, or subdue every foe; one who comes to terms still counts",
+    survive: "win by lasting the rounds; a subdued foe does not end it",
+    assassinate: "neither talk nor subduing wins this; the mark must still fall",
+  };
+  function mercyWays(s) {
+    if (s.mode !== "scenario") return MERCY_WAYS[s.mode || "classic"] || "subdue every foe to win; one who comes to terms still counts";
+    const o = s.rules?.scenario?.objective || {};
+    if (o.kind === "bounty") return "win by talk, or take the mark alive";
+    return `win by ${o.kind === "survive" && !o.clear ? "" : "talk or by "}the objective; a subdued foe still counts as standing`;
+  }
   const opposing = (side) => (side === "player" ? "enemy" : side === "enemy" ? "player" : null);
 
   const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
@@ -348,9 +370,9 @@
         const key = c.kind === "forbid" ? c.what : "mercy";
         if (!binds[key]) binds[key] = { aim: aim.id, holder: aim.holder, side: aim.side, label: aim.label };   // the first bind of a kind stands; a second aim of the same kind adds nothing
       }
-      detail = c.kind === "forbid"
-        ? `the ${bound || "other"} side has ${FORBID_LOST[c.what] || "lost a power"} for the rest of the battle; win without it`
-        : `beaten, not broken: the ${bound || "other"} side's hits leave ${aim.side} units at 1 LF; win by talk, subdue or ring-out`;
+      detail = !bound ? `nothing is lost, because ${name} stands with neither side`   // a third side opposes no one side, so nothing was bound above
+        : c.kind === "forbid" ? `the ${bound} side has ${FORBID_LOST[c.what]?.(bound) || "lost a power"} for the rest of the battle; win without it`
+        : `beaten, not broken: the ${bound} side's hits leave ${aim.side} units at 1 LF; ${mercyWays(s)}`;
     } else {
       detail = `${c.kind} registered; counter: ${aim.counter}`;
     }
@@ -368,7 +390,7 @@
     const binds = { rites: forbidden(s, a, "rites"), summons: forbidden(s, a, "summons"), ultimates: forbidden(s, a, "ultimates") };
     const t = action.type, def = abilityDef || null;
     if (binds.rites && RITE_ACTS.has(t)) return FORBID_TEXT.rites(binds.rites.label);
-    if (binds.summons && (CALL_ACTS.has(t) || (def && ["summon", "dreamSpace"].includes(def.effect)) || (t === "playCard" && action.cardKind === "summon"))) return FORBID_TEXT.summons(binds.summons.label);
+    if (binds.summons && (CALL_ACTS.has(t) || (def && ["summon", "dreamSpace"].includes(def.effect)) || (t === "playCard" && action.cardKind === "summon"))) return callText(t, def, binds.summons.label);
     if (binds.ultimates && (def?.tier === "ultimate" || t === "orderSummonUltimate")) return FORBID_TEXT.ultimates(binds.ultimates.label);
     return null;
   }

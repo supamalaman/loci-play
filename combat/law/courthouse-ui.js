@@ -22,6 +22,7 @@
     const nOpen = Object.keys(cases.open || {}).length, nClosed = (cases.closed || []).length, nConv = Object.keys(cases.convicted || {}).length;
     return `<p>A Statute taxes one named delivery inside its zone (radius ${nat(st.radius)}): +${nat(st.apAdd)} AP for ${nat(st.turns)} turns. `
       + `A Warrant makes one enemy an Outlaw the law follows everywhere (range ${nat(wa.range)}): +${nat(wa.apAdd)} AP for ${nat(wa.turns)} turns. `
+      + `Each turn that Outlaw attacks or uses a technique, justice deals ${nat(wa.justice)} plus their breaches, up to ${nat(wa.justiceCap)}. A court's own mark does not. `
       + `Judgment of the Gods sentences each breach: base ${nat(ju.base)}, +${nat(ju.perBreach)} a breach (cap ${nat(ju.breachCap)}).</p>`
       + `<p>Evidence comes in grades: ${grades().map(esc).join(", ")}. The Ordeal of the River tries what the court cannot: trial ${nat(od.trial)}, a false accuser pays ${nat(od.falseAccuser)}.</p>`
       + `<p>Your record: ${nOpen} open, ${nClosed} closed, ${nConv} conviction${nConv === 1 ? "" : "s"} on file.</p>`;

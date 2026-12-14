@@ -132,7 +132,7 @@
         if (H.seededChance(`${s.seed}:herald:${u.id}`) < (h.chance ?? 1)) callKin(s, u, h.character, { delay: h.delay ?? 1, why: h.why || null }); }
     }
     function openNear(s, a) {
-      const free = ([x, y]) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !actorAt(s, x, y) && !barrierAt(s, x, y) && !(s.wild || []).some((m) => m.form === "unit" && m.x === x && m.y === y);
+      const free = ([x, y]) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !actorAt(s, x, y) && !barrierAt(s, x, y) && !(s.wild || []).some((m) => m.form === "unit" && H.coversTile(m, x, y));
       for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && free([a.x + dx, a.y + dy])) return [a.x + dx, a.y + dy];
       return null;
     }

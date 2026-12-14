@@ -37,7 +37,7 @@
   const MATTERS = { boss: "a boss fight", trial: "a Trial" };
 
   const CardsData = () => (typeof module === "object" && module.exports ? require("../cards/cards-data.js") : (typeof self !== "undefined" ? self.ConceptCombatCardsData : null)) || null;
-  const cardName = (id) => { const c = CardsData()?.cards.find((x) => x.id === id); return c ? c.name : id; };   // Tandem T5c: the card's own name, not the tandem's form name
+  const cardName = (id) => { const c = CardsData()?.cards.find((x) => x.id === id) || CardsData()?.sealed?.[id]; return c ? c.name : id; };   // Tandem T5c: the card's own name, not the tandem's form name
   const writeLog = (s, ev, log) => { if (typeof log === "function") log(s, ev); else if (Array.isArray(s?.log)) s.log.push(ev); };
   const blockOf = (t) => (t && t.summon && t.summon.tandem && t.summon.tandem.answer) || null;
   const standing = (u) => !!u && !u.defeated && !u.escaped && !u.notArrived;

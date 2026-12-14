@@ -56,7 +56,7 @@
   // The notice-board chain (spec section 6, D2, D3): an accepted posting whose condition has a chain scenario. Work the job builds it
   // every time (ctx.forceChain); the ordinary Random Encounter button builds it on CHAIN_ODDS. The survive chain (SC02/06/08) is not
   // built (R-20261121-03): the Work the job button shows only for a posting chainFor answers.
-  const CHAIN_MAP = { assassinate: "bountyHunt", escape: "backDoor" };
+  const CHAIN_MAP = { assassinate: "bountyHunt", bingoBounty: "bountyHunt", escape: "backDoor" };
   const CHAIN_ODDS = 0.35;                 // PROVISIONAL, D3
   const chainFor = (posting) => (posting && CHAIN_MAP[posting.condition]) || null;
 
@@ -393,6 +393,7 @@
     let out = warfare ? { ...base } : { ...base, participants: [others[0], ...foes, ...others.slice(1)] };   // the player first, the foes, then the ally and event arrivals (the engine's order)
     if (S.quiet && !warfare) out = { ...out, participants: (out.participants || []).filter((p) => !p.eventActor && p.id !== "random-ally-1"), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => e.type === "weather"), scenario: { ...(out.scenario || {}), ally: null } };   // teaching: a quiet duel — no ally, no event arrivals; weather stands
     if (S.companion && !warfare) out = { ...out, participants: [...out.participants, { id: "random-ally-1", character: S.companion.character, side: "player", startingLF: S.companion.lf, ...(S.companion.at ? { pinnedAt: S.companion.at.slice() } : {}) }] };   // C3t (Across the Field): `at` puts the companion on a named tile, not beside the player   // Tandem T5a: the frail companion of the Instar's Trial, beside the player (place puts the ally there); it starts at `lf`, below its usual maximum (a class passive that lowers the maximum cannot drive it under 0)
+    if (S.kaipo || S.quiet || S.dohyo) out = { ...out, kaipo: S.kaipo ? { ...S.kaipo } : false };   // Kaipo (engine/kaipo.js): a quiet lesson or a single bout leaves him waiting, unless the record asks for him
     if (groups) {   // a melee: events that bring in other opponents are dropped with their arrivals (the Powers That Be rule, themed-battles.js KEEP_EVENTS)
       const keep = (e) => e.type === "weather" || e.type === "ally", gone = new Set((out.randomEventSchedule || []).filter((e) => !keep(e)).flatMap((e) => e.actorIds || []));
       out = { ...out, participants: out.participants.filter((p) => !gone.has(p.id)), randomEventSchedule: (out.randomEventSchedule || []).filter(keep) };

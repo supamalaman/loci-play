@@ -637,7 +637,7 @@
       if (s.preview) return;
       const made = (s.corpseMade ||= {});
       for (const a of Object.values(s.actors)) {
-        if (!a.defeated || made[a.id] || a.escaped || a.notArrived || a.knockedOut || a.summon || a.summonBinding || a.clone || a.dream || a.companion || a.communed) continue;
+        if (!a.defeated || a.kind === "asset" || made[a.id] || a.escaped || a.notArrived || a.knockedOut || a.summon || a.summonBinding || a.clone || a.dream || a.companion || a.communed) continue;
         if (!["player", "enemy", "civilian", "posthuman"].includes(a.side) && !a.beast) continue;
         made[a.id] = true;
         (s.corpses ||= []).push({ id: `corpse-${a.id}`, of: a.id, name: a.name, x: a.x, y: a.y, side: a.side, boss: !!a.boss, named: !!(C.characters?.[a.character] && !a.beast && !a.monster), round: s.round,
@@ -793,7 +793,7 @@
       const def = wildRules?.data?.monsters?.[bead.kind] || {}, lf = Math.max(1, Math.ceil((bead.maxLF || 20) * RITUAL.beadLfMul));
       s.beadSeq = (s.beadSeq || 0) + 1;
       const beast = { id: `bead-${bead.kind}-${s.round}-${s.beadSeq}`, name: bead.name || def.name || "Beast", side: a.side, controller: "ai", ai: "ally", character: `bead-${bead.kind}`, sprite: def.sprite || (bead.kind === "feralPig" ? "feral-pig" : bead.kind),
-        primary: C.concepts[def.concept]?.abilities?.length ? def.concept : "inertia", secondary: null, maxLF: lf, lf, x: at[0], y: at[1], beast: { owner: a.id, kind: bead.kind, turnsLeft: RITUAL.beadTurns },
+        primary: C.concepts[def.concept]?.abilities?.length ? def.concept : "inertia", secondary: null, maxLF: lf, lf, x: at[0], y: at[1], ...(def.size ? { size: { ...def.size } } : {}), ...(def.massive ? { massive: true } : {}), beast: { owner: a.id, kind: bead.kind, turnsLeft: RITUAL.beadTurns },
         pf: s.rules.maxPF, maxPF: s.rules.maxPF, ultimateCharge: 0, level: a.level || 1, xp: 0, proficiency: a.proficiency || 1, reserve: [], reserveSlots: 0, pendingSwap: null, lens: {},
         reaction: s.rules.reactionsPerRound, moved: false, acted: false, tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0, guardUsedThisTurn: false,
         ownerTurns: 0, lastRecoverTurn: -99, status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null }, inventory: [], inventoryCapacity: 0,
@@ -820,7 +820,7 @@
           text: `${def.name}: "${def.missLine}"`, why: [`The ${Math.round(chance * 100)}% call failed. He will not be called again this battle.`] });
         return null;
       }
-      const open = ([x, y]) => H.inside(s, x, y) && !H.tileAt(s, x, y).blocksMove && !H.actorAt(s, x, y) && !H.barrierAt(s, x, y) && !(s.wild || []).some(m => m.form === "unit" && m.x === x && m.y === y);
+      const open = ([x, y]) => H.inside(s, x, y) && !H.tileAt(s, x, y).blocksMove && !H.actorAt(s, x, y) && !H.barrierAt(s, x, y) && !(s.wild || []).some(m => m.form === "unit" && H.coversTile(m, x, y));
       const at = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [a.x + dx, a.y + dy]).find(open);
       if (!at) return null;   // no room beside her this turn: he tries again on her next
       s.companionsCalled[a.id] = s.round;
@@ -865,6 +865,7 @@
     const adviceMul = (a) => a.status?.cornerAdvice && a.status.cornerAdvice.expiresAt >= a.ownerTurns ? a.status.cornerAdvice.mul : 1;
     function companionTick(s, a) {   // called as its turn ends
       if (!a.companion || a.defeated) return;
+      if (H.Kaipo?.is(a)) return H.Kaipo.turnEnd(s, a);
       if (a.companion.turnsLeft == null) return;   // turns: null in the def: no clock (the Tech Billionaire's AGI)
       a.companion.turnsLeft -= 1; if (a.companion.turnsLeft > 0) return;
       const cdef = s.rules.companions?.[a.companion.key];
@@ -910,6 +911,8 @@
     // drops its floor to 0 for any positive cut, so a cut meeting the pre-cut budget pins the budget at 0
     // instead of 1; with no cut the ordinary floor of 1 stands. Writers keep expiresAt = victimTurns + 1.
     const tangleCut = (a) => { const ent = a.status?.entangled; return typeof ent === "number" ? ent : (ent?.expiresAt >= a.ownerTurns ? ent.lostMove || 0 : 0); };   // entangled { lostMove, expiresAt } slows the move budget (creepers, roots, Arcane Mastery)
+    const Law = () => (typeof module === "object" && module.exports ? require("../law/law.js") : globalThis.ConceptCombatLaw);
+    const slowCut = (a) => (a.status?.nigariSlow?.expiresAt > a.ownerTurns ? a.status.nigariSlow.amount : 0) + (Law()?.contemptSlow(a) || 0);   // named slows that moveBudgetFor takes off: Nigari Sets, In Contempt
     const moveFloor = (a) => (tangleCut(a) > 0 ? 0 : 1);   // a positive entangled cut drops the movement floor to 0, so a cut meeting the budget pins it there (moved out of engine.js for its size cap)
     // One refusal for every relocation verb the unit takes on its own feet (Move, Jump, Climb and their option lists):
     // a root, a position lock (Long View, Drawing, Digging) or a full entangled hold (budget pinned at 0) denies all three.
@@ -1124,7 +1127,7 @@
     // them; fear and being the last one left push them. Summons, communed plants and permanent allies never run.
     function heroFell(s, hero) {
       if (s.heroFellChecked?.[hero.id]) return; (s.heroFellChecked ||= {})[hero.id] = true;
-      const allies = Object.values(s.actors).filter(u => u.side === hero.side && u.id !== hero.id && !u.defeated && !u.notArrived);
+      const allies = Object.values(s.actors).filter(u => u.side === hero.side && u.id !== hero.id && !u.defeated && !u.notArrived && !H.Kaipo?.is(u));   // Kaipo neither runs nor fights on alone: he stays
       const mortal = allies.filter(u => !u.summon && !u.communed && !u.beast && !u.permanentAlly && !u.boss && !u.routed && !u.dream && u.controller !== "player"
         && !(u.companion && s.rules.companions?.[u.companion.key]?.fearless) && agiNerve(s, u) == null && !neverFlees(u) && !u.filmCostar);   // a companion whose def says so (the escaped AGI) does not run; the cast is under contract
       const minds = allies.filter(u => agiNerve(s, u) != null && !u.filmCostar);   // an AGI on his side: its own flat chance, not the formula (unless under contract)
@@ -1415,7 +1418,7 @@
       const out = new Set();
       for (const u of Object.values(s.actors)) if (!u.defeated) for (const [x, y] of H.footprint(u)) out.add(`${x},${y}`);
       for (const b of s.barriers || []) if (!b.passable && !b.passiveGround) out.add(`${b.x},${b.y}`);
-      for (const w of s.wild || []) if (w.form === "unit" && !w.defeated) out.add(`${w.x},${w.y}`);
+      for (const w of s.wild || []) if (w.form === "unit" && !w.defeated) for (const [x, y] of H.footprint(w)) out.add(`${x},${y}`);
       for (const o of s.arena.objects || []) if (o.blocksMove && o.hp !== 0) out.add(`${o.x},${o.y}`);
       return out;
     }
@@ -1429,6 +1432,7 @@
       if (a.status?.slowStart?.expiresAt > a.ownerTurns) return "a slow start";
       if (a.status?.stagger) return "a stagger";
       if (a.status?.nigariSlow?.expiresAt > a.ownerTurns) return "a nigari slow";   // Tofu Archer SA4b1
+      if (slowCut(a) > 0) return "contempt of court";   // Magistrate MJ1
       if (H.tangleCut(a) > 0) return "a tangle";
       if (a.status?.moveAdd?.expiresAt > a.ownerTurns && a.status.moveAdd.amount < 0) return "slowed steps";
       if ((H.Injury?.gradeOf(a, "legs") || 0) >= 1) return "a hurt leg";
@@ -1697,7 +1701,7 @@
       return { gun: { item: p.gun.name, shots: cap, cap, range: p.gun.range } };
     };
     const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; return frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
-    return { gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, digLocked, DIG_LOCK_TEXT, entangle,
+    return { Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, digLocked, DIG_LOCK_TEXT, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

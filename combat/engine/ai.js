@@ -399,6 +399,8 @@
         return traceAiReturn("aiDecide:L211", ({ type: "resolveSummonUltimate", actor: a.id }));
       if (dc.kind === "turn" && a.status?.detained && (a.status.detained.until == null || a.status.detained.until >= a.ownerTurns)) return traceAiReturn("aiDecide:L212", ({ type: "end", actor: a.id }));   // Detained: beforeAbility, Strike and Move all refuse (previews skip those checks), but end/stall stay open — bank it and wait (end auto-stalls when tempo remains)
       if (dc.kind === "turn" && H.States?.blocksAll(s, a)) return traceAiReturn("aiDecide:states", ({ type: "end", actor: a.id }));   // States: shut out of everything but ending the turn
+      const privateChoice = dc.kind === "turn" && s.encounterRuntime && H.EncounterRuntime?.choose?.(s, H, t => seen(s, t.id) && killFoe(s, a, t));
+      if (privateChoice) return privateChoice;
       if (dc.kind === "turn" && a.dance?.form === "flame" && a.dance.role === "keeper" && a.dance.sustainedRound !== s.round && H.FireDance?.isHolder(a) && apply(s, { type: "flameSustain", actor: a.id }, { preview: true }).ok) return traceAiReturn("aiDecide:flameSustain", ({ type: "flameSustain", actor: a.id }));   // Fire Dance D1 (T9): holder AI sustains an active Flame Dance
       // RIK R1, the exchange's promise (the RIK spec; R-20261105-04, R-20261105-05, R-20261110-31): after a reveal that "seizes the
       // exchange", the setter's next decides this turn commit to the cheap finisher, never the ultimate, ahead of every optional branch below
@@ -565,7 +567,7 @@
         if (cat && a.id !== cat.id && !hasTrait(a, "animalHater") && !cat.kaiba?.shunned?.[a.id]) {
           if (dist(s, a.x, a.y, cat.x, cat.y) <= 1) {
             if (apply(s, { type: "pet", actor: a.id, target: cat.id }, { preview: true }).ok) return traceAiReturn("aiDecide:L323", ({ type: "pet", actor: a.id, target: cat.id }));
-          } else if (hasTrait(a, "animalLover") && a.side === "enemy" && !a.boss && !Object.values(s.actors).some((u) => !u.defeated && u.id !== cat.id && u.id !== a.id && dist(s, a.x, a.y, u.x, u.y) <= 1 && H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u) && (H.Visitors?.atWar(s, a, u) ?? true) && H.Factions.atWar(s, a, u))) {
+          } else if (hasTrait(a, "animalLover") && (a.side === "enemy" || s.rules.evenSides) && !a.boss && !Object.values(s.actors).some((u) => !u.defeated && u.id !== cat.id && u.id !== a.id && dist(s, a.x, a.y, u.x, u.y) <= 1 && H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u) && (H.Visitors?.atWar(s, a, u) ?? true) && H.Factions.atWar(s, a, u))) {
             const near = (at) => Math.abs(at[0] - cat.x) + Math.abs(at[1] - cat.y);
             const step = moveOptions(s, a.id).filter((o) => near(o.to) < near([a.x, a.y])).sort((p, q) => near(p.to) - near(q.to) || p.tempoCost - q.tempoCost);
             for (const o of step.slice(0, 4)) if (apply(s, { type: "move", actor: a.id, to: o.to }, { preview: true }).ok) return traceAiReturn("aiDecide:L327", ({ type: "move", actor: a.id, to: o.to }));
@@ -582,9 +584,9 @@
           }
         }
         if (a.tempo >= RITUAL.ap) {
-          const weak = (s.wild || []).find(m => m.form === "unit" && m.lf < m.maxLF * RITUAL.weakBelow && !chanted(s, m.id) && dist(s, a.x, a.y, m.x, m.y) <= RITUAL.range);
+          const weak = (s.wild || []).find(m => m.form === "unit" && m.lf < m.maxLF * RITUAL.weakBelow && !chanted(s, m.id) && dist(s, a.x, a.y, ...H.nearTile(m, a.x, a.y)) <= RITUAL.range);
           const focusMul = Object.entries(ledgerOn(s, a, "traitActs")?.ritualStart || {}).reduce((m, [k, v]) => hasTrait(a, k) ? m * v : m, 1);   // trait acts: the focused chant more readily, the scattered less
-          if (weak && (sightKeen(s, a, { type: "ritual" }) > 0 || seededChance(`${s.seed}:${a.id}:rit:${s.round}`) < RITUAL.aiStart * focusMul) && apply(s, { type: "ritual", actor: a.id, at: [weak.x, weak.y] }, { preview: true }).ok && !sightBlind(s, a, { type: "ritual" })) return traceAiReturn("aiDecide:L343", ({ type: "ritual", actor: a.id, at: [weak.x, weak.y] }));
+          if (weak && (sightKeen(s, a, { type: "ritual" }) > 0 || seededChance(`${s.seed}:${a.id}:rit:${s.round}`) < RITUAL.aiStart * focusMul) && apply(s, { type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }, { preview: true }).ok && !sightBlind(s, a, { type: "ritual" })) return traceAiReturn("aiDecide:L343", ({ type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }));
         }
       }
       // C9/C14: set a trap where foes are coming (seeded, 40%); disarm a spotted one alongside (40%, Tinkerer 70%).
@@ -614,7 +616,7 @@
       if (Bonds) { const bl = Bonds.blessingAction(s, a, classH()); if (bl) return traceAiReturn("aiDecide:L370", (bl)); }   // Bonds: Arantxa renews the Blessing of Malnote first
       if (dc.kind === "turn" && ClassRuntime?.mise) { const mr = ClassRuntime.mise.aiRenew(s, a, classH()) || ClassRuntime.mise.aiPrepare(s, a, classH()); if (mr && apply(s, mr, { preview: true }).ok) return traceAiReturn("aiDecide:mise", (mr)); }   // Mise en Place: a holder keeps a fading station fresh, bounded (mise/mise.js aiRenew)
       if (dc.kind === "turn" && ClassRuntime?.homology) { const ha = ClassRuntime.homology.aiAct(s, a, classH()); if (ha && apply(s, ha, { preview: true }).ok) return traceAiReturn("aiDecide:homology", (ha)); }   // Homology: a fighter with the comparative trait compares what it has witnessed, then prepares an ally (graph/homology-rules.js aiAct)
-      { const t = H.Greedigut?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a)); if (t) return traceAiReturn("aiDecide:L371", (t)); }   // Exile G1 / the ledger boss chooses its offers and calls itself (engine/tally.js)
+      { const t = H.Greedigut?.aiAction(s, a) || H.Cryptobiosphere?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a)); if (t) return traceAiReturn("aiDecide:L371", (t)); }   // Exile G1 / the ledger boss chooses its offers and calls itself (engine/tally.js)
       if (Parley && !a.persuaded) {   // Parley: talkative NPCs still obey sealed membranes and action costs.
         const preach = (ledgerOn(s, a, "traitActs")?.preach || []).some((t) => hasTrait(a, t));   // trait acts: a believer speaks up for the faith even if not talkative
         const talkTo = Parley.npcTalkTarget(s, a, dist, preach), talk = talkTo && { type: "parley", actor: a.id, target: talkTo.id };
@@ -715,7 +717,7 @@
       const fordDistance = (at) => Math.min(...MS.zone.map(([x, y]) => Math.abs(at[0] - x) + Math.abs(at[1] - y)));
       const fordHold = atFord && !liveAllies.some(u => u.id !== a.id && fordDistance([u.x, u.y]) === 0)
         ? s.rules.waterAi.fordClaim : 0;
-      const waterHere = waterRisk(s, a, [a.x, a.y]), gunCoverHere = gunCover(s, a, [a.x, a.y]);
+      const waterHere = waterRisk(s, a, [a.x, a.y]), markedHere = H.Cards?.openRisk(s, a, [a.x, a.y]) || 0, gunCoverHere = gunCover(s, a, [a.x, a.y]);
       const moveValue = (to) => {
         let v = weatherAt(to) - weatherHere;
         if (summonRules?.Tandem?.moveValue) v += summonRules.Tandem.moveValue(s, a, to, { dist });
@@ -767,6 +769,7 @@
         if (aimTile) v += (Math.abs(a.x - aimTile[0]) + Math.abs(a.y - aimTile[1]) - Math.abs(to[0] - aimTile[0]) - Math.abs(to[1] - aimTile[1])) * T1.objectivePerStep;
         v += rivalStandBonus(s, a, to);
         v += waterHere - waterRisk(s, a, to);
+        v += markedHere - (H.Cards?.openRisk(s, a, to) || 0);   // a foe's open set (engine/cards.js): the marked tiles are public, so leaving them is worth the blow
         if (atFord) {
           const here = fordDistance([a.x, a.y]), there = fordDistance(to);
           v += (here - there) * s.rules.waterAi.fordProgress + (Number(there === 0) - Number(here === 0)) * fordHold;
@@ -1067,7 +1070,7 @@
       // Honest announces (Mala, 2026-10-17; battle seed 2122468325): no foe or wild on the tiles, no announce.
       // Telegraphing empty dirt gains the mult on nothing, and neither does announcing friendly fire.
       const tileSet = new Set(tiles.map(([tx, ty]) => tx + "," + ty));
-      if (!foes.some((f) => tileSet.has(f.x + "," + f.y)) && !(s.wild || []).some((m) => m.form === "unit" && tileSet.has(m.x + "," + m.y))) return false;
+      if (!foes.some((f) => tileSet.has(f.x + "," + f.y)) && !(s.wild || []).some((m) => m.form === "unit" && H.footprint(m).some(([x, y]) => tileSet.has(x + "," + y)))) return false;
       const holders = foes.filter((f) => tiles.some(([tx, ty]) => f.x === tx && f.y === ty) && (f.reaction > 0 || f.freeReactionVs === a.id));
       if (!holders.length) return true;
       return !!(heldUlt && a.tempo - x.m.tempoCost >= heldUlt.tempoCost && a.pf - x.m.cost >= heldUlt.cost);
@@ -1112,7 +1115,7 @@
       // Drone towers (docs/agent-swarm.md): an opposing tower's anchor in Strike range is something to break.
       if (!a.status?.soothed && !a.wild && a.tempo >= s.rules.actionCosts.strikeMin) for (const o of anchorsOf(s, a)) if (dist(s, a.x, a.y, o.x, o.y) <= H.strikeRange(s, a))
         out.push({ type: "strike", actor: id, target: [o.x, o.y], effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });
-      if(a.status?.verse?.id&&a.status.verse.freeAp){const t=targeting(s,id,a.status.verse.id);if(t.legal.length)return t.legal.map(q=>({type:"ability",actor:id,ability:a.status.verse.id,target:q.at}));return [{type:"discardVerse",actor:id}];}
+      if(a.status?.verse?.id&&a.status.verse.freeAp){const t=targeting(s,id,a.status.verse.id);{const verses=t.legal.map(q=>({type:"ability",actor:id,ability:a.status.verse.id,target:q.at})).filter(c=>!H.spared(s,c));if(verses.length)return verses;}return [{type:"discardVerse",actor:id}];}
       let foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && H.Factions.atWar(s, a, t) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t))));
       if (a.status.onePossession?.expiresAt > a.ownerTurns && a.status.onePossession.targetId) foes = foes.filter(t => t.id === a.status.onePossession.targetId);
       if (a.forceTarget && a.forceTargetUntil >= s.round && foes.some((t) => t.id === a.forceTarget)) foes = foes.filter((t) => t.id === a.forceTarget);
@@ -1144,6 +1147,12 @@
           const effort = Math.min(s.rules.actionCosts.strikeMax, a.tempo);
           out.push({ type: "strike", actor: id, target: [o.x, o.y], effort });
         }
+      }
+      // A beast wider than one tile (the Kraken) strikes from, and is struck on, its nearest tile. The lists below measure corner to corner, so only what they miss is added here.
+      if (!a.status?.soothed && a.tempo >= s.rules.actionCosts.strikeMin) for (const f of [...foes, ...(s.wild || []).filter((w) => provokersOf(s, a).has(w.id))]) {
+        if (!(a.beast && H.sized(a)) && !((f.beast || f.form === "unit") && H.sized(f))) continue;
+        const reach = H.strikeRange(s, a), at = H.nearTile(f, ...H.nearTile(a, f.x, f.y));
+        if (dist(s, a.x, a.y, f.x, f.y) > reach && dist(s, ...H.nearTile(a, ...at), ...at) <= reach && !ClassRuntime?.bowBlocked?.(s, a, f, classH())) out.push({ type: "strike", actor: id, target: at, effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });
       }
       out.push(...(H.courtCandidates?.(s, a) || []));   // Heart Court: the heart is a strike, when the tile is empty
       const relays = ClassRuntime?.relayOrigins?.(s, a) || [];   // Distributed Intelligence: a Strike can be made from any of his towers
@@ -1341,7 +1350,7 @@
         const t = actorAt(s, ...(c.target || [])), f = t && H.fruitOf(t);
         if (f && (f.id === "coil" || f.id === "mist") && !H.damped(s, t) && a.tempo >= (c.effort || s.rules.actionCosts.strike) + H.fruitRules.steelWillAP) c.steelWill = true;
       }
-      return out.filter((c) => !sightBlind(s, a, c));   // Sight arms (H1): a blind side never generates a family action
+      return out.filter((c) => !sightBlind(s, a, c) && !H.spared(s, c));   // Sight arms (H1): a blind side never generates a family action
     }
     // Reactive defense (rules.reactiveDefense.ai): play each reactive answer out on a copy, everyone after answering
     // nothing, and price it: LF saved + LF it returns to the attacker - action points x apWeight - ΦF x pfWeight. The
@@ -1932,7 +1941,7 @@
     const freshCatalogueTargetHere = (s, a, _arg, cand) => {
       const u = foeAtTarget(s, a, cand); if (!u) return false;
       const deck = s.insight?.decks?.[u.id]; if (!deck) return false;
-      const viewer = a.side === "player" ? "player" : a.id;
+      const viewer = a.side === "player" && !s.rules.evenSides ? "player" : a.id;
       const revealed = s.insight?.knowledge?.[viewer]?.[u.id]?.revealed || [];
       if (!deck.cards.some((c) => !revealed.includes(c.id))) return false;   // nothing left to reveal: no bonus for a blank page
       const q = ClassRuntime?.hunterQuarryOf?.(s, a);
@@ -2367,7 +2376,7 @@
       if (cand.type === "ability" && ab(cand.ability)?.effect === "craftCare") return 0;   // the AI does not plan two-step turns; care is left to the player
       if(cand.type==="ability" && ab(cand.ability)?.effect?.startsWith("archivist")) {
         const m=manifest(s,a,cand.ability),target=cand.target && actorAt(s,...cand.target);
-        const knowledge=s.insight.knowledge[a.side==="player" ? "player" : a.id] || {};
+        const knowledge=s.insight.knowledge[a.side==="player" && !s.rules.evenSides ? "player" : a.id] || {};
         const hidden=u=>s.insight.decks[u.id]?.cards.some(c=>!c.open&&!knowledge[u.id]?.revealed?.includes(c.id));
         if(m.effect==="archivistIndex")return target&&hidden(target)?5:0;
         if(m.effect==="archivistArchive"){const R=ab(cand.ability)?.area?.radius??3,give=ab(cand.ability)?.allyCharge||0,max=s.rules.ultimateChargeMax||100;
@@ -2854,7 +2863,8 @@
       // furthest along that route; with no walking route at all, fall back to the straight line.
       const pool = safe.length ? safe : options;
       const prior = s.arena.waterAgenda ? steppedThisTurn(s, a) : null;
-      const forward = prior ? pool.filter(o => !prior.has(H.key(...o.to))) : pool;
+      const marked = (to) => H.Cards?.openRisk(s, a, to) || 0, markedHere = marked([a.x, a.y]);   // a foe's open set: closing in waits rather than walk onto marked tiles
+      const forward = pool.filter(o => !prior?.has(H.key(...o.to)) && marked(o.to) <= markedHere);
       // Hazard-aware routing (muse, 2026-10-18, seed 3962880737): closing in bends around entry
       // hazards instead of through them. A step of progress weighs the same as 1 LF of avoided
       // bleeding (the engine's smallest harm unit); off-route sidesteps compete on closing
