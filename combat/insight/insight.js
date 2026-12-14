@@ -66,6 +66,7 @@
   }
   function profileFor(subject, seed = 0) {
     if (subject.kind === "summon") return ID.profiles["summon:*"];
+    if (subject.fixed) return ID.profiles[subject.key] || { traits: [], obs: [] };   // a fixed identity (engine.js create) rolls nothing, so nobody can notice a trait it does not hold
     let profile = ID.profiles[subject.key] || { traits: [], obs: [] };
     if (profile.superVariants) profile = { ...profile, traits: [...profile.traits, ...superDraw(subject.key, seed)] };
     // Traits anyone can spawn with (insight-data.js spawnTraits): rolled per character key and battle seed.

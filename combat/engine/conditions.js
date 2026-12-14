@@ -671,6 +671,15 @@
         why.push(`An honor burial: every living ally +${B.honorUlt} ultimate charge.`);
       }
       if (c.boss || c.named) { H.Inspiration?.gain?.(s, a, B.stateInspiration, c.boss ? "a state funeral" : "a named burial"); why.push(`A ${c.boss ? "state funeral" : "named burial"}: +${B.stateInspiration} Inspiration.`); }
+      // Reputation R2a (muse-ledger-sockets-spec): burial feeds standing gain for the buried unit's crew. addRep logs
+      // "{faction} notes your respect."; a test or practice battle never seeds or writes crewRep back (R1b), so the
+      // account keeps nothing even though the battle copy and log move here.
+      if (!s.preview) {
+        const buried = s.actors?.[c.of];
+        const crew = buried?.character && C.characters?.[buried.character]?.subfaction;
+        const gain = B.standingGain ?? s.rules?.crewStanding?.honorsDelta ?? 1;
+        if (crew && Number.isFinite(gain) && gain !== 0) H.Rep?.addRep?.(s, crew, gain, `Last rites over ${c.name}.`);
+      }
       log(s, { kind: "ritual", actor: a.id, target: c.of, tiles: [[c.x, c.y]], text: `${a.name} performs the last rites over ${c.name}${fast ? ", quickly, as the desert demands" : ": a whole turn of digging"}.`, why });
       return null;
     }

@@ -91,7 +91,7 @@
   }
   // The body a communed plant leaves where it fell: the plant it was, as terrain, and dead.
   function corpseObject(ally) {
-    const o = ally.communed.object;
+    const { tower, ...o } = ally.communed.object;   // a drone tower dies with its anchor (TA4): the body must not carry one back, still firing
     return { ...o, x: ally.x, y: ally.y, hp: Math.max(1, o.hp || 1), status: {}, trait: null, dead: true, corpseOf: ally.id };
   }
 

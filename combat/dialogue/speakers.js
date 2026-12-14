@@ -814,6 +814,14 @@
       rules: { ds_line: ["Down here, everything is heavy."], ds_hurt: ["The deep remembers that."] },
       events: { encounter: ["You came down too far."], attack: ["Release."], hurt: ["The deep remembers that."], rethink: ["The current turns. So do I."], defeat: ["Back... to the trench..."] },
       faces: { encounter: "neutral", attack: "angry", hurt: "sad", rethink: "surprised", defeat: "sad" } },
+    mech_jellyfish: { name: "Mech Jellyfish", voice: "Soft pulses through metal; each word arrives a beat late, like a signal through water.",   // R5: dive guardian; roster voice invariant (dialogue.test)
+      rules: { mj_line: ["Pulse. Hold. Pulse."], mj_hurt: ["Hull flexed. Still sealed."] },
+      events: { encounter: ["This depth is claimed."], attack: ["Discharge."], hurt: ["Hull flexed. Still sealed."], rethink: ["Retune the pulse."], defeat: ["Signal... fades..."] },
+      faces: { encounter: "neutral", attack: "angry", hurt: "sad", rethink: "surprised", defeat: "sad" } },
+    kraken: { name: "Kraken", voice: "A pressure that becomes words; slow, absolute, older than the shore.",   // R5: band-3 dive guardian when ready
+      rules: { kr_line: ["The deep does not negotiate."], kr_hurt: ["A scratch on the abyss."] },
+      events: { encounter: ["You woke what the trench keeps."], attack: ["Drown."], hurt: ["A scratch on the abyss."], rethink: ["Deeper."], defeat: ["The trench... waits..."] },
+      faces: { encounter: "neutral", attack: "angry", hurt: "sad", rethink: "surprised", defeat: "sad" } },
     black_armor: { name: "Black Armor", voice: "Few words. The armor says the rest.",
       rules: { bk_line: ["I do not stop."], bk_hurt: ["Dented. Not stopped."] },
       events: { encounter: ["Move, or be moved."], attack: ["Through."], hurt: ["Dented. Not stopped."], rethink: ["Another way through."], defeat: ["The armor... rests..."] },

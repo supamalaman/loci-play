@@ -13,6 +13,7 @@
 //   collect(account, session, siteId)  carry an offered find (already-read sites after a blackout or a regrow)
 //   diveLog(account, diveSeed)       read sites with their cards, ordered by band
 //   surface(account, session)        back up the rope: banks carried finds on surface only; blackout drops them (Decision 2)
+//   belowMarks(s)                    a battle's Below board: the rope and the ruins, each { id, name, sprite, x, y, how } (ui.js draws them and names them on hover)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./dive-data.js"));
   else root.ConceptCombatDive = factory(root.ConceptCombatDiveData);
@@ -27,7 +28,8 @@
     const read = {}, taken = {};
     for (const [k, v] of Object.entries(obj(r.read))) if (v === true) read[k] = true;
     for (const [k, v] of Object.entries(obj(r.taken))) if (Number.isFinite(v)) taken[k] = v;
-    return { read, taken, dives: nat(r.dives), band: opened.includes(r.band) ? r.band : 1, opened };
+    const pending = typeof r.pendingGuardian === "string" && r.pendingGuardian ? r.pendingGuardian : "";
+    return { read, taken, dives: nat(r.dives), band: opened.includes(r.band) ? r.band : 1, opened, ...(pending ? { pendingGuardian: pending } : {}) };
   }
 
   // The Warden swims when his own card holds Swimmer (account.self.traits, the list Loot.traitBonus reads) or he carries a
@@ -42,9 +44,10 @@
     return Math.floor(R.breathMax * (swims(account) ? R.swimmerMul : 1)) + turns * R.perBreathTurn;
   }
 
-  function begin(account, passives, band = 1, seed) {
-    const L = D.band(band) || D.band(1), max = breathMax(account, passives);
+  function begin(account, passives, band, seed) {
     const dive = normalize(account && account.dive);
+    const chosen = band == null ? dive.band : band;
+    const L = D.band(chosen) || D.band(1), max = breathMax(account, passives);
     const dives = dive.dives + 1;
     const next = { ...(account || {}), dive: { ...dive, dives } };
     const diveSeed = Number.isFinite(seed) ? Math.floor(seed) : ((dives * 2654435761) >>> 0);
@@ -132,6 +135,7 @@
     if (!session || session.over) return { ok: false, right: false, alreadyRead: false, discovered: false, account, session, text: "", find: null };
     const site = D.siteById(siteId);
     if (!site) return { ok: false, right: false, alreadyRead: false, discovered: false, account, session, text: "Nothing here to read.", find: null };
+    if (site.guardian && !isRead(account, siteId)) return { ok: false, right: false, alreadyRead: false, discovered: false, account, session, site, text: "This site is held.", find: null };
     const q = questionFor(site, session.seed);
     if (isRead(account, siteId)) {
       return { ok: true, right: true, alreadyRead: true, discovered: false, account, session, site, question: q, text: q ? q.explain : "Already read.", find: null };
@@ -198,5 +202,53 @@
     return { account: { ...(account || {}), parts, vessels, dive: { ...dive, taken } }, how, banked: n, text };
   }
 
-  return { normalize, breathMax, begin, move, bell, questionFor, isRead, answer, findStatus, collect, diveLog, surface, swims };
+  function encounterFor(site, krakenReady) {
+    const g = site && site.guardian;
+    if (!g || typeof g.encounter !== "string") return null;
+    if (g.encounter === "diveGuardianShore" && krakenReady) return "diveGuardianShoreKraken";
+    return g.encounter;
+  }
+
+  // Fight surfaces the Warden and banks carried finds first (4.5). The site stays unread until guardianWin.
+  function fight(account, session, siteId, krakenReady) {
+    const site = D.siteById(siteId);
+    const empty = { ok: false, account, session, encounter: null, banked: 0 };
+    if (!site || !site.guardian || !session || session.over) return empty;
+    if (isRead(account, siteId)) return empty;
+    const banked = surface(account, session);
+    const dive = { ...normalize(banked.account && banked.account.dive), pendingGuardian: siteId };
+    return { ok: true, account: { ...banked.account, dive }, session, encounter: encounterFor(site, krakenReady), banked: banked.banked };
+  }
+
+  function guardianWin(account, siteId) {
+    const site = D.siteById(siteId);
+    const dive = normalize(account && account.dive);
+    if (!site || !site.guardian) return { ok: false, discovered: false, account };
+    if (dive.read[siteId]) return { ok: true, discovered: false, account: { ...(account || {}), dive } };
+    const discoveries = nat(account && account.discoveries) + (nat(R.readPays) || 1);
+    const band = D.band(site.band) ? site.band : dive.band;
+    const nextDive = { ...dive, band, read: { ...dive.read, [siteId]: true } };
+    delete nextDive.pendingGuardian;
+    return { ok: true, discovered: true, account: { ...(account || {}), discoveries, dive: nextDive } };
+  }
+
+  // What stands on a battle's Below board (engine/astral.js openPocket and placeRuins put it there). `how` says what the
+  // place still offers the player, by the same read and find rules the Rituals rows use. Reads only; never writes the battle.
+  function belowMarks(s) {
+    const deep = s && s.pockets && s.pockets.deep;
+    if (!deep || !deep.ready) return [];
+    const marks = [{ id: "rope", name: "The rope", sprite: "dive/rope", x: deep.rope[0], y: deep.rope[1], how: "stand on it to Surface (Rituals)" }];
+    const acct = normalize(s.ruinsAcct), ruins = obj(s.ruins), taken = obj(ruins.taken);
+    for (const t of ruins.sites || []) {
+      const site = D.siteById(t.siteId); if (!site) continue;
+      const read = !!acct.read[t.siteId] || (ruins.read || []).includes(t.siteId);
+      const st = findStatus({ dive: acct }, { over: false, carriedThisDive: Object.keys(taken).map((siteId) => ({ siteId })) }, t.siteId);
+      const find = !!(st && st.offered);
+      marks.push({ id: t.siteId, name: site.name, sprite: site.sprite, x: t.x, y: t.y,
+        how: !read ? `stand beside it to read it${find ? " or take its find" : ""} (Rituals)` : find ? "read; stand beside it to take its find (Rituals)" : "read; nothing to take" });
+    }
+    return marks;
+  }
+
+  return { normalize, breathMax, begin, move, bell, questionFor, isRead, answer, findStatus, collect, diveLog, surface, swims, encounterFor, fight, guardianWin, belowMarks };
 });

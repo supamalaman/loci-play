@@ -2117,6 +2117,8 @@
     fbi_agent: npc("FBI Agent", "inference", ["legitimacy"], ["legitimacy"], "fbi_agent"),
     telekinetic_hero: npc("Telekinetic Hero", "focus", ["leverage"], ["leverage"], "telekinetic_hero"),
     deepsea_warrior: npc("Deep-Sea Warrior", "stealth", ["elasticity"], ["elasticity"], "deepsea_warrior"),
+    mech_jellyfish: npc("Mech Jellyfish", "swale", ["elasticity"], ["elasticity"], "mech-jellyfish"),
+    kraken: { ...npc("Kraken", "swale", ["tension"], ["tension"], "kraken"), sprite: "kraken" },
     black_armor: npc("Black Armor", "inertia", ["constraint"], ["constraint"], "black_armor"),
     oni_yokozuna: npc("Oni Yokozuna", "tension", ["inertia"], ["inertia"], "oni_yokozuna"),
     black_swan_warrior: npc("Black Swan Warrior", "discovery", ["adaptation"], ["adaptation"], "black_swan_warrior"),
@@ -2489,7 +2491,7 @@
     anime_protagonist: "cosmic", arantxa: "cosmic", astronaut: "cosmic", starfarer: "cosmic", teleporter: "cosmic", visitor_grey: "cosmic", visitor_scientist: "cosmic", visitor_ship: "cosmic",
     oil_billionaire: "money", student: "money", tech_billionaire: "money",
     super_hero: "masks", super_heroine: "masks", super_villain: "masks", telekinetic_hero: "masks",
-    deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", teal_eel: "wake", remora_adventurer: "wake",
+    deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", teal_eel: "wake", remora_adventurer: "wake", mech_jellyfish: "wake", kraken: "wake",   // R5: dive-only guardians; wake with the other sea bodies
     hanuman: "ayodhya", jambavan: "ayodhya", rama: "ayodhya", lakshmana: "ayodhya", sita: "ayodhya", jatayu: "ayodhya", ravana: "lanka", maricha: "lanka", kumbhakarna: "lanka", indrajit: "lanka", mandodari: "lanka", surpanakha: "lanka",
     hot_pot_berserker: "interdimensional",
     arctic_guardian: "wilds",   // AG1: "A beast, or a person whose partner in the fight is a living thing outside the city": her partner is the frost wolf
@@ -2679,6 +2681,45 @@
         rubric: { correctness: "Identifies a crossing opposing line as negated", boundary: "Does not generalize the wall to every delivery" },
       },
     },
+    diveGuardianShallows: {
+      name: "Held shoal",
+      arena: "canalGarden",
+      actors: [
+        { id: "player", character: "warden", at: [1, 2] },
+        { id: "sailor", character: "sailor", side: "enemy", at: [7, 2] },
+        { id: "pearl", character: "pearl_diver", side: "enemy", at: [8, 4] },
+      ],
+      initiative: ["player", "sailor", "pearl"],
+    },
+    diveGuardianRiver: {
+      name: "Held river",
+      arena: "rillGarden",
+      actors: [
+        { id: "player", character: "warden", at: [1, 2] },
+        { id: "warrior", character: "deepsea_warrior", side: "enemy", at: [7, 2] },
+        { id: "jelly", character: "mech_jellyfish", side: "enemy", at: [8, 4] },
+      ],
+      initiative: ["player", "warrior", "jelly"],
+    },
+    diveGuardianShore: {
+      name: "Held shore",
+      arena: "bioswaleCourt",
+      actors: [
+        { id: "player", character: "warden", at: [1, 2] },
+        { id: "warrior", character: "deepsea_warrior", side: "enemy", at: [7, 2] },
+        { id: "jelly", character: "mech_jellyfish", side: "enemy", at: [8, 4] },
+      ],
+      initiative: ["player", "warrior", "jelly"],
+    },
+    diveGuardianShoreKraken: {
+      name: "Held shore",
+      arena: "bioswaleCourt",
+      actors: [
+        { id: "player", character: "warden", at: [1, 2] },
+        { id: "kraken", character: "kraken", side: "enemy", at: [7, 2] },
+      ],
+      initiative: ["player", "kraken"],
+    },
   };
 
   // The graph file is the source of truth for the new concepts' directed edges. At the point
@@ -2767,6 +2808,7 @@
         configs: [{ id: `${cls}-1`, label: `${concepts[p].name} + ${concepts[sec].name}`, primary: p, secondary: sec, reserve: [], lens: {} }],
         primary: p, secondary: sec, reserve: [], lens: { [p]: "balanced", [sec]: "balanced" } };
     }
+    if (characters.anime_duelist) characters.anime_duelist.fullDeck = true;   // a master duelist (Mala, R-20261204-56, -60): as a foe he builds to the 30-point ceiling at any level (engine/cards.js buildEnemyDeck); every other foe keeps 0.6x
     // The Snail Knight (muse-snail-knight-spec K1-K2, R-20261201-44/-45/-46, R-20261204-36: Inertia + Interposition): a Cartoon, never on the setup roster or any picker (randomEventOnly); he reaches
     // battle only by the rare random-foe roll (engine/factions.js cartoonFoe, called from engine.js randomEncounterOptions; rules.cartoons.rareFoe) or as a staged unit.
     // The Arctic Guardian (AG1, claude-arctic-guardian-spec 2b/2e): Cold-Born, Protective, Loyal; wheelhouse Preservation (the blend Interposition + Preservation holds
@@ -2789,6 +2831,11 @@
     if (characters.fox_strategist) Object.assign(characters.fox_strategist, { randomEventOnly: true, traits: ["keenSenses", "ambitious", "sparesThePieces"], wheelhouse: "pathway", wheelhouseEnabled: true, reserve: ["pathway"],
       conceptPool: ["delegation", "deception", "pathway"] });
     if (characters.fox_strategist) delete characters.fox_strategist.configs;   // until FS2 wires her sheet: a character with configs must have one (combat.test six-pose sprite check); she fights on her class pair (primary/secondary), and the wheelhouse swap gives the Pathway blend
+    // R5 dive guardians: named encounter only. randomEventOnly keeps them off random raids (AI battle GUARD); delete configs so the 65-roster cast-sheet pin stays put (sheets exist under sprites/mech-jellyfish and sprites/kraken).
+    if (characters.mech_jellyfish) Object.assign(characters.mech_jellyfish, { randomEventOnly: true, primary: "swale", secondary: "elasticity", conceptPool: ["swale", "elasticity"] });
+    if (characters.mech_jellyfish) delete characters.mech_jellyfish.configs;
+    if (characters.kraken) Object.assign(characters.kraken, { randomEventOnly: true, primary: "swale", secondary: "tension", conceptPool: ["swale", "tension"] });
+    if (characters.kraken) delete characters.kraken.configs;
     if (characters.auditor_goblin) Object.assign(characters.auditor_goblin,{traits:["twentyTwentyVision","attentionToDetail","citesPrecedent"],wheelhouse:"indexing",wheelhouseEnabled:true,reserve:["indexing"],conceptPool:["laws_of_gods_of_men","discovery","indexing"],configs:[{id:"auditor-main",label:"Law + Discovery",primary:"laws_of_gods_of_men",secondary:"discovery",reserve:["indexing"],lens:{}},{id:"auditor-ledger",label:"Law + Indexing",primary:"laws_of_gods_of_men",secondary:"indexing",reserve:["discovery"],lens:{}}]});
     if (characters.magenta_trickster) Object.assign(characters.magenta_trickster,{traits:["competitive","playfulness","looseWrist"],wheelhouse:"sightline",wheelhouseEnabled:true,reserve:["sightline"],conceptPool:["deception","elasticity","sightline"],configs:[{id:"magenta-main",label:"Deception + Elasticity",primary:"deception",secondary:"elasticity",reserve:["sightline"],lens:{}}]});
     if (characters.clown) Object.assign(characters.clown,{traits:["fool","playfulness"],wheelhouse:"deception",wheelhouseEnabled:true,reserve:["deception"],conceptPool:["folding","collage","deception"],configs:[{id:"clown-main",label:"Folding + Collage",primary:"folding",secondary:"collage",reserve:["deception"],lens:{}},{id:"clown-box",label:"Folding + Deception",primary:"folding",secondary:"deception",reserve:["collage"],lens:{}}]});

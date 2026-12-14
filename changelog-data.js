@@ -3,6 +3,73 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.597",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "The Big Game Hunter's hair is whole again, and the dark patch between her legs is gone.",
+          "shelf": "claude-big-game-hunter-recut-cut"
+        },
+        {
+          "kind": "changed",
+          "text": "An enemy Anime Duelist now brings a full deck, up to 30 points, at any level.",
+          "shelf": "claude-control-v2-cv1-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The battle dive now shows the rope and both ruins on the Below board, and hovering names each one.",
+          "shelf": "claude-dive-below-marks-build"
+        },
+        {
+          "kind": "new",
+          "text": "Point at a tile with a drone tower to see whose it is and how many of their towers still stand.",
+          "shelf": "claude-drone-tower-ta4-build"
+        },
+        {
+          "kind": "new",
+          "text": "Towers on the Garden, a new random battle, shows how to fight the Agent Swarm's drone towers.",
+          "shelf": "claude-drone-tower-ta4t-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Kraken's head is whole again, and the dark patches between its tentacles are gone.",
+          "shelf": "claude-kraken-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Warden's casting and dodging poses have their outline and beard back.",
+          "shelf": "claude-neo-warden-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "The question after the Secret Warrior fight can now be answered.",
+          "shelf": "claude-results-question-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Battles load the art they need instead of every character's, and a fighter whose art is still loading appears in a puff of smoke.",
+          "shelf": "claude-sprite-loading-sl1-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Familiar collection text follows the Large and Largest text settings, like the rest of combat.",
+          "shelf": "cursor-familiar-picker-rem-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Burying a foe now raises that crew's standing and logs their respect.",
+          "shelf": "cursor-ledger-r2a-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Lobster burrow on the dive map is guarded. Fight for it: you surface first with your finds banked, and a win reads the site.",
+          "shelf": "cursor-sunken-r5-build"
+        }
+      ],
+      "behindTheScenes": 3
+    },
+    {
       "version": "1.3.596",
       "date": "2026-12-13",
       "items": [
@@ -85,23 +152,6 @@
         }
       ],
       "behindTheScenes": 10
-    },
-    {
-      "version": "1.3.594",
-      "date": "2026-12-11",
-      "items": [
-        {
-          "kind": "new",
-          "text": "Meet the red mangrove and explore its plant facts.",
-          "shelf": "gemini-vivipary-vv1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Crews gain standing through actions in battle.",
-          "shelf": "gemini-crew-standing-cs2-build"
-        }
-      ],
-      "behindTheScenes": 0
     }
   ]
 };

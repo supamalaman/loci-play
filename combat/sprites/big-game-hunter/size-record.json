@@ -1,0 +1,119 @@
+{
+ "poses": {
+  "block.png": {
+   "sha256": "00170c03bdc3f1fc313050a5d7d6b6229f5282db89692357673a25bb97004880",
+   "canvas": [
+    393,
+    387
+   ],
+   "alpha_size_px": [
+    385,
+    379
+   ],
+   "bbox": [
+    4,
+    4,
+    389,
+    383
+   ]
+  },
+  "cast.png": {
+   "sha256": "b5c72b3e3aed1bea5fece9dad40c1dd879456f919c1b1b248ccc01b997880b2c",
+   "canvas": [
+    532,
+    497
+   ],
+   "alpha_size_px": [
+    524,
+    489
+   ],
+   "bbox": [
+    4,
+    4,
+    528,
+    493
+   ]
+  },
+  "idle.png": {
+   "sha256": "9e0d34dd939e77a2f2e489b374f6abfb43f49be720770024c9f5c61bda098d2c",
+   "canvas": [
+    378,
+    469
+   ],
+   "alpha_size_px": [
+    370,
+    461
+   ],
+   "bbox": [
+    4,
+    4,
+    374,
+    465
+   ]
+  },
+  "knocked-out.png": {
+   "sha256": "e7653ab6d7eb1f7dee37243d3063fe9393db9ce91ff7df2b0370232c8ea48a76",
+   "canvas": [
+    418,
+    262
+   ],
+   "alpha_size_px": [
+    410,
+    254
+   ],
+   "bbox": [
+    4,
+    4,
+    414,
+    258
+   ]
+  },
+  "punch.png": {
+   "sha256": "613bef61ed94fa08ce8c2888682658579dc8e7489120df0c93dfee74b5c49c67",
+   "canvas": [
+    649,
+    407
+   ],
+   "alpha_size_px": [
+    641,
+    399
+   ],
+   "bbox": [
+    4,
+    4,
+    645,
+    403
+   ]
+  },
+  "walk.png": {
+   "sha256": "70d899731d8af9785069c349993e5f132f14a628558eabb94e42b6e422d624a1",
+   "canvas": [
+    350,
+    453
+   ],
+   "alpha_size_px": [
+    342,
+    445
+   ],
+   "bbox": [
+    4,
+    4,
+    346,
+    449
+   ]
+  }
+ },
+ "size_class": "person",
+ "source": "source/Pixel Hunter Warrior Sprite Sheet.png",
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  370,
+  461
+ ],
+ "foot_point": [
+  189,
+  465
+ ],
+ "note": "measured from each file"
+}

@@ -702,7 +702,8 @@
     }
     function buildEnemyDeck(a, ctx = {}) {
       const L = lib(), R = dat().rules, seed = ctx.seed ?? 0, level = a.level || 1;
-      const { cap, maxCards } = L.limitsFor({ cap: Math.max(1, Math.floor((R.enemyCapMul ?? 0.6) * L.capFor({ level }))), traits: traitIds(a) });   // Card Battler (AD1a): +4 after the 0.6x, +2 cards
+      const base = H.C?.characters?.[a.character]?.fullDeck ? R.cap.ceiling : Math.max(1, Math.floor((R.enemyCapMul ?? 0.6) * L.capFor({ level })));   // fullDeck (the Anime Duelist, R-20261204-60): a foe who builds to the 30-point ceiling at any level
+      const { cap, maxCards } = L.limitsFor({ cap: base, traits: traitIds(a) });   // Card Battler (AD1a): +4 after the 0.6x, +2 cards
       const kinds = R.ai?.kinds || ["instant"], pool = L.liveCards().filter((c) => kinds.includes(c.kind) && (c.rarity === "common" || c.rarity === "uncommon" || (level >= (R.enemyRareLevel ?? 10) && c.rarity === "rare")));
       const TW = H.Workflow?.TRAITS || {};
       const scored = pool.map((c) => {
@@ -862,7 +863,7 @@
       }
       if (dat().rules.enemyDecks && !opts?.noEnemyDecks && !SECRET_ENCOUNTERS.includes(s.encounter)) {   // `opts.noEnemyDecks`: a staged scenario (tests/helpers/battle.mjs duel) keeps its enemies deck-free unless it asks for decks
         for (const a of Object.values(s.actors)) {
-          if (by[a.id] || !deckEligible(a)) continue;
+          if (by[a.id] || a.fixedIdentity || !deckEligible(a)) continue;   // a fixed identity (Control v2) carries no seeded deck
           const built = buildEnemyDeck(a, { seed: s.seed ?? 0 });
           if (built.deck.length) by[a.id] = freshBook(built.deck, built.maxCards);
         }

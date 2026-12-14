@@ -1,5 +1,5 @@
 "use strict";
-// Drone tower art (claude-drone-tower-art-spec TA1–TA3; Mala, 2026-11-16).
+// Drone tower art (claude-drone-tower-art-spec TA1–TA4; Mala, 2026-11-16).
 // TA3: one attack-drone sortie per logged tower shot — out along the beam tiles, back to the bay;
 // tower shows launch outbound and recall inbound. Drawn only; never holds a turn (T6b).
 (function (root, factory) {
@@ -136,6 +136,13 @@
     return "idle";
   }
 
+  // TA4: the tile tooltip's line, "Drone tower (Agent Swarm), 2 of 3". The count is the engine's own (class-runtime.js towersOf, passed in).
+  function infoLine(o, s, towersOf) {
+    const owner = o?.tower && !o.dead && (o.hp ?? 0) > 0 ? s?.actors?.[o.tower.owner] : null, R = s?.rules?.droneTowers;
+    if (!owner || !R || typeof towersOf !== "function") return null;
+    return `Drone tower (${owner.name}), ${towersOf(s, owner).length} of ${R.max}`;
+  }
+
   const src = (id) => `combat/sprites/${FOLDER}/${id}.png`;
   const images = new Map();
   function image(id, redraw) {
@@ -204,7 +211,7 @@
 
   return {
     FOLDER, FIT, FOOT, OUT_MS, BACK_MS, STAGGER_MS, DRONE_FIT,
-    spriteFor, damaged, overclocked, alert, src, place, drawOver,
+    spriteFor, damaged, overclocked, alert, infoLine, src, place, drawOver,
     noteShot, noteLog, clearSorties, towerFlight, phaseAt, pointAlong, drawSorties, fxNorm,
   };
 });

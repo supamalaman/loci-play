@@ -5,12 +5,12 @@
 // the rope surfaces, E at an air bell refills breath once per dive, and E at a site opens its Read question. R3: a picked-clean
 // site shows the spec line; Surface and blackout use the spec banked/forfeit texts.
 //
-//   mount(host, ctx)  ctx = { account(), setAccount(a), passives(account), Town, back() }
+//   mount(host, ctx)  ctx = { account(), setAccount(a), passives(account), Town, start(o), back() }
 //   current()         the open dive's { town, session }, or null (the page test drives it)
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./dive-data.js"), require("./dive.js"));
-  else root.ConceptCombatDiveUI = factory(root.ConceptCombatDiveData, root.ConceptCombatDive);
-})(typeof self !== "undefined" ? self : this, function (DD, Dive) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./dive-data.js"), require("./dive.js"), typeof globalThis !== "undefined" ? globalThis : {});
+  else root.ConceptCombatDiveUI = factory(root.ConceptCombatDiveData, root.ConceptCombatDive, root);
+})(typeof self !== "undefined" ? self : this, function (DD, Dive, root) {
   const esc = (s) => String(s ?? "").replace(/[&<>\x22]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\x22": "&quot;" }[c]));
   let open = null;   // one dive at a time: a new mount closes the last one
 
@@ -65,6 +65,35 @@
       if (ended) return;
       const site = DD.siteById(siteId);
       if (!site) return;
+      if (site.guardian && !Dive.isRead(ctx.account(), siteId)) {
+        closeRead();
+        readModal = document.createElement("div");
+        readModal.className = "cc-card cc-dive-read";
+        readModal.setAttribute("data-site", site.id);
+        readModal.style.cssText = "position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:20;max-width:460px;width:90%;padding:16px";
+        const waiting = (site.guardian.foes || []).join(" and ");
+        readModal.innerHTML = `<h3 style="margin:0 0 6px">${esc(site.name)}</h3><p>This site is held.${waiting ? ` Waiting: ${esc(waiting)}.` : ""} If you fight, you surface first and your finds are banked.</p><button type="button" id="ccDiveFight">Fight</button><button type="button" id="ccDiveReadClose" style="margin-top:6px">Leave</button>`;
+        inner.appendChild(readModal);
+        readModal.querySelector("#ccDiveReadClose").onclick = () => closeRead();
+        readModal.querySelector("#ccDiveFight").onclick = () => {
+          if (ended) return;
+          let ready = !!(root.ConceptCombatWildData && root.ConceptCombatWildData.monsters && root.ConceptCombatWildData.monsters.kraken && root.ConceptCombatWildData.monsters.kraken.ready);
+          if (typeof module === "object" && module.exports) {
+            try { const W = require("../wild/monsters-data.js"); ready = !!(W.monsters && W.monsters.kraken && W.monsters.kraken.ready); } catch (e) { ready = false; }
+          }
+          const r = Dive.fight(ctx.account(), session, site.id, ready);
+          if (!r.ok) return;
+          ctx.setAccount(r.account);
+          closeRead();
+          ended = true;
+          town.destroy(); open = null;
+          // Fight ends the dive (spec 4.5) and hands the authored water-arena encounter to startSafely.
+          host.classList?.remove("cc-town-host");   // the battle's own windows scroll; the town look does not
+          if (typeof ctx.start === "function") ctx.start({ encounter: r.encounter, opener: "player" });
+          else ctx.back();
+        };
+        return;
+      }
       if (Dive.isRead(ctx.account(), siteId)) {
         const st = Dive.findStatus(ctx.account(), session, siteId);
         if (st.pickedClean) { say(DD.TEXTS.pickedClean(st.k)); return; }

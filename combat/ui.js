@@ -9,6 +9,7 @@
   const C = root.ConceptCombatContent;
   const FX = root.ConceptCombatFX;
   const FXS = root.ConceptCombatFXSprites;
+  const SPRITE_STORE = root.ConceptCombatSpriteStore;   // pose sheets load when a battle first reads a character (sprite-store.js; R-20261202-28)
   const SMOKE = root.ConceptCombatSmoke;   // smoke art for fog and smoke barriers (smoke-fx.js)
   const TEACH = root.ConceptCombatTeach;   // Teach mode: Wisdom and Inquiry cards (teach/teach.js)
   const SG = root.ConceptCombatSage;   // Hatsu Sage casting (castings/sage.js; AP-01 wired: demo bout + declarations)
@@ -1079,12 +1080,13 @@
       plantFiles: (s) => [...new Set((s.arena?.objects || []).filter((o) => o.kind === "plant" && V?.data?.species?.[o.type]?.sheet).flatMap((o) => [1, 2, 3].map((n) => `${o.type}-${n}`)))],
       objectIds: (s) => [...new Set((s.arena?.objects || []).filter((o) => !(o.kind === "plant" && V?.data?.species?.[o.type]?.sheet)).map(objectSpriteId).filter(Boolean))],
     };
-    const poseSprites = Object.fromEntries(Object.entries({ ...SPRITE_DIR, "gaia-form": "gaia-form" }).map(([character, folder]) => [character,
-      Object.fromEntries((SPRITE_POSES[folder] || PLAYER_POSES).map((pose) => {
-        const img = new Image(); img.src = new URL(`combat/sprites/${folder}/${pose}.png`, document.baseURI).href;
-        img.onload = () => { if (U.s) draw(); };
-        return [pose, img];
-      }))]));
+    // Pose sheets (R-20261202-28): a character's poses, and the popup-only special art its package lists (Paladin Holy Arts), load
+    // the first time the battle reads it (sprite-store.js), not every character's at page open (about 1,846 images; claude-fw2-build).
+    const POSE_STORE = SPRITE_STORE.create({ entries: { ...SPRITE_DIR, "gaia-form": "gaia-form" }, posesOf: (folder) => SPRITE_POSES[folder] || PLAYER_POSES,
+      extrasOf: (folder) => (SPRITE_EXTRAS[folder] || []).filter((f) => POSES?.SPECIAL?.includes(f)),
+      makeImage: (url) => { const img = new Image(); img.src = new URL(url, document.baseURI).href; return img; }, onLoad: () => { if (U.s) draw(); } });
+    const poseSprites = POSE_STORE.poses;
+    if (SMOKE) smokeImage("large-puff");   // the manifesting puff is ready before the first unit needs it
     // A package outside the fixed list (a communed plant's form), loaded the first time it is needed. A folder that
     // does not exist leaves the unit on its token: the six images simply never complete.
     // Packages loaded at play time (communed forms) never had a facing registered, so all were drawn as right-facing.
@@ -1118,19 +1120,8 @@
     // the file falls down the slot's chain, and while an optional file is still loading the fallback art is shown.
     const POSES = root.ConceptCombatPoses;
     const SPRITE_EXTRAS = root.ConceptCombatSpriteManifest?.extras || {};
-    // Popup-only special art (Paladin Holy Arts): packages whose manifest lists a
-    // special slot load it with the required poses, so the first special scene does
-    // not flash the fallback while the file loads.
-    for (const [character, set] of Object.entries(poseSprites)) {
-      const folder = SPRITE_DIR[character];
-      for (const pose of (SPRITE_EXTRAS[folder] || []).filter((f) => POSES?.SPECIAL?.includes(f))) {
-        if (!set[pose]) {
-          const img = new Image(); img.src = new URL(`combat/sprites/${folder}/${pose}.png`, document.baseURI).href;
-          img.onload = () => { if (U.s) draw(); };
-          set[pose] = img;
-        }
-      }
-    }
+    // Popup-only special art (Paladin Holy Arts) loads with its character's poses (POSE_STORE extrasOf above), so the first special
+    // scene does not flash the fallback while the file loads.
     // A communed plant is drawn as commune-<species>; every species with a communion profile ships art except A'ali'i
     // (communable, shrub form, but no commune-aalii folder), which has no commune- or treeant- folder and falls back to
     // the shared treant art (RETURN-2 T-1).
@@ -1511,7 +1502,7 @@
       if (id === "board") return showBoard();
       if (id === "codex") return showCodex();
       if (id === "courthouse") return showCourthouse();   // Investigate I5b: the Courthouse door (claude-investigate-spec 12.1)
-      if (id === "dive") return showDive("town");   // Sunken ruins R1: the Pond dive (claude-sunken-ruins-spec 4.1)
+      if (id === "dive") return showDive("town", startSafely);   // Sunken ruins R1: the Pond dive (claude-sunken-ruins-spec 4.1). R5 passes startSafely as the one new argument.
       if (id === "palace") return showPalace("town");   // Mind Palace MP1: visit the summons where they live
       U.menuView = "classic";
       U.setupPanels = { deck: U.setupPanels.deck, scenarios: id === "scenarios", character: id === "character", index: id === "index", threat: id === "threat" };
@@ -1626,11 +1617,11 @@
       ov.classList.add("cc-town-host");
       UI.mount(ov, { account: () => U.account, Town: TOWN, back: () => { U.mode = "setup"; ov.classList.remove("cc-town-host"); if (from === "town") return showTown(); if (from === "sheet") return showSheet(U.sheetReturnMode || "setup"); return showSetup(); } });
     }   // Mind Palace MP1: walk the hall, talk to the residents, leave by the gate (codex-mind-palace-visit-spec)
-    function showDive(from = "town") {
+    function showDive(from = "town", start) {
       const ov = $("ccOverlay"), UI = root.ConceptCombatDiveUI; U.mode = "town"; stopAi(); ov.hidden = false;
       if (!UI || !TOWN) { U.mode = "setup"; ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>The Pond</h2><p>The water is too dark to dive today.</p><button type="button" id="ccDiveBack">← Back to town</button></div>`; $("ccDiveBack").onclick = () => showSetup(); return; }
       ov.classList.add("cc-town-host");
-      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, passives: (a) => Loot.passives(a), Town: TOWN, back: () => { U.mode = "setup"; ov.classList.remove("cc-town-host"); return from === "town" ? showTown() : showSetup(); } });
+      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, passives: (a) => Loot.passives(a), Town: TOWN, start: typeof start === "function" ? start : null, back: () => { U.mode = "setup"; ov.classList.remove("cc-town-host"); return from === "town" ? showTown() : showSetup(); } });
     }
     function showMuseum(note = "", scene = false) {
       U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
@@ -3176,13 +3167,16 @@
       if (rush && !o?.rushContinue) U.rushAlly = ov.querySelector("#ccRushAlly")?.value ?? U.rushAlly ?? "";   // the ally is chosen once per run
       if (rush) { U.rush = o?.rushContinue && U.rush && U.rush.index < U.rush.ids.length ? U.rush : BR.begin((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0, { ally: U.rushAlly || null }); U.rushOutcome = null; }
       const seed = sealed ? sealed.seed : rush ? BR.battleOptions(U.rush).seed : rosterMode || encounter === "warfare" || escape || (o && o.randomEncounter) ? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) : 0;
-      const terrainChoice = (ov.querySelector("#ccTerrain") || {}).value || "random";
+      const terrainPicker = ov.querySelector("#ccTerrain");
+      const terrainChoice = (terrainPicker || {}).value || "random";
       const practice = !!o?.setupOpts?.focusedDreamTest;
       const preBattle = A.serialize(U.account);   // a test battle restores this (it is only known to be one once its options are set below)
       const packed = practice ? {ok:true,account:U.account,carried:[]} : Loot.packForBattle(U.account, U.packSelection);
       if (!packed.ok) throw new Error(packed.reason);
       if(!practice) { U.account = packed.account; U.packSelection = []; }   // saved below, once the battle is known not to be a test
-      const arenaData = escape && G ? G.designed("shipInterior") : (encounter === "warfare" || rush || sealed) && G ? G.designed(sealed ? (encounter === "secretWarriorNext" ? SN.ARENA : SW.ARENA) : rush ? BR.ARENA : "warfareField") : !(o && o.randomEncounter) && D && G ? (terrainChoice === "random" ? G.generate({ seed: (seed + 0x9e3779b9) >>> 0 }) : G.designed(terrainChoice)) : null;
+      // Sunken ruins R5: Dive replaces the setup card, so #ccTerrain is gone — only diveGuardian* use the encounter's authored water arena (canalGarden / rillGarden / bioswaleCourt). Forum gapCourt and other set encounters must not call G.designed for a map it does not know.
+      const authoredArena = String(encounter || "").startsWith("diveGuardian") && C.encounters?.[encounter]?.arena;
+      const arenaData = escape && G ? G.designed("shipInterior") : (encounter === "warfare" || rush || sealed) && G ? G.designed(sealed ? (encounter === "secretWarriorNext" ? SN.ARENA : SW.ARENA) : rush ? BR.ARENA : "warfareField") : authoredArena && G && !terrainPicker ? G.designed(authoredArena) : !(o && o.randomEncounter) && D && G ? (terrainChoice === "random" ? G.generate({ seed: (seed + 0x9e3779b9) >>> 0 }) : G.designed(terrainChoice)) : null;
       const resolvedArena = escape ? arenaData : arenaData && V ? V.populate(arenaData, { seed }) : arenaData;   // the ship grows nothing
       const warfareWild = encounter === "warfare" ? [["feralPig", [7, 3]], ["termites", [7, 5]]].map(([kind, at], i) => {
         const def = W.data.monsters[kind]; return { id: `warfare-wild-${i+1}`, kind, form: def.form, name: def.name, reason: "the three-faction clash", born: 1, x: at[0], y: at[1], lf: def.lf, maxLF: def.lf, status: {} };
@@ -4258,6 +4252,7 @@
     const deepShown = () => (U.s?.pockets?.deep?.ready && U.s.pockets.deep.seenBy?.player && !isoOn() ? U.s.pockets.deep : null);
     const landWidth = () => U.s ? (U.s.arena.landW ?? U.s.astral?.landW ?? U.s.pockets?.deep?.landW ?? U.s.arena.w) : 9;
     const turnKey = () => `${U.s.round}:${U.s.turnIndex}:${U.s.phase}`;
+    const belowMarks = () => (deepShown() && root.ConceptCombatDive?.belowMarks ? root.ConceptCombatDive.belowMarks(U.s) : []);   // the rope and the ruins of a battle dive (dive/dive.js)
     function boardRegion() {
       const A = astralShown(), D = deepShown();
       if (!A && !D) return "land";
@@ -4452,7 +4447,7 @@
     function draw() {
       if (!U.s) return;
       let cam = isoSync(); if (!!cam !== !!geo.iso) { layout(); cam = isoCam; syncZoomBar(); }
-      isoQueue = cam ? { ground: [], bills: [] } : null; spritesDrawn = [];
+      isoQueue = cam ? { ground: [], bills: [] } : null; spritesDrawn = []; U.manifesting = new Set();
       const groundSet = MAPD ? MAPD.groundSet(U.s.arena) : U.s.arena?.visual?.groundTiles;   // every isometric map draws a tile set now (map-dressing.js; Mala, 2026-10-26)
       if (isoQueue && GROUND_TILES[groundSet]) groundTiles(U.s, GROUND_TILES[groundSet]);
       const s = U.s, { tw, th, lip } = geo; g.clearRect(0, 0, geo.W, geo.H);
@@ -4586,6 +4581,7 @@
         upright(object.x, object.y, () => { const [px, py] = tileXY(object.x, object.y), ch = s.arena.map[object.y][object.x], palette = groundStyle(ch);
           return drawMapObject(object, px, py, tw, th, palette); }, { w: 1, up: 2.2, cover: true });
       }
+      if (boardRegion() === "deep") for (const m of belowMarks()) drawBelowMark(m, tw, th, groundStyle(s.arena.map[m.y][m.x]));
       drawTraps(tw, th);
       for (const p of (s.arena.pickups || [])) {
         if (unseen(p.x, p.y)) continue;
@@ -4979,6 +4975,17 @@
           drawFxMarks(a,cx,cy,tw,th);
           return;
         }
+        // Manifesting (R-20261202-29): a unit whose sheets are still loading shows a puff of smoke (the smoke-fx.js art), not its
+        // token, until its art arrives; the puff churns while animation is Full and holds one frame otherwise. No puff art yet: the token.
+        const puff = SMOKE && !a.defeated && POSE_STORE.isLoading(actorKey) ? smokeImage("large-puff") : null;
+        if (puff) {
+          const animate = U.fullAnimation && !params.fast, box = SMOKE.STRIPS["large-puff"].frames[animate ? Math.floor(performance.now() / 150) % 4 : 2];
+          const sw = box[2] - box[0], sh = box[3] - box[1], dw = tw * .9 * Math.max(fw, fh), dh = dw * sh / sw;
+          g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = .92; g.drawImage(puff, box[0], box[1], sw, sh, cx - dw / 2, cy + th * .12 - dh, dw, dh); g.restore();
+          U.manifesting.add(a.id); if (animate) U.manifestAt = performance.now();
+          drawActorOverlays(a, active, cx, cy, h, tw, th);
+          return;
+        }
       }
       // body: cloak + head + concept glyph (original primitives)
       // FX3 F4: squeeze the body width while the slabs meet; rings, wards, status and the LF bar stay unsqueezed.
@@ -5241,6 +5248,13 @@
           why: `${Math.round((R.disarm.base + (p.traits || []).some((x) => (x.id || x) === R.disarm.trait) * R.disarm.tinkererAdd) * 100)}% to disarm. Needs ${R.disarm.minAp} action points in hand; what it costs beyond what you have becomes debt.` });
       return out;
     }
+    function drawBelowMark(m, tw, th, palette) {   // the Below board is always flat (a pocket makes the map too wide for the isometric view)
+      const [x, y] = tileXY(m.x, m.y), [folder, id] = m.sprite.split("/");
+      if (folder === "objects") return drawLivingObject({ id: m.id, type: id, x: m.x, y: m.y }, x, y, tw, th, palette);
+      const img = transformImage(folder, id); if (!img) return;
+      const b = artBox(img), h = tw * .95, w = b.w * h / b.h;   // 1.67 times a standing Warden, whom drawActor draws tw * .568 tall (sprites/dive/size.json world_height), so it shows over whoever stands on it
+      g.save(); g.imageSmoothingEnabled = false; g.drawImage(img, b.x, b.y, b.w, b.h, x + (tw - w) / 2, y + th * .6 - h, w, h); g.restore(); spriteLog(folder, id, m);
+    }
     function drawTraps(tw, th) {
       const s = U.s, p = controlledFighter(s); if (!TRP || !p) return;
       for (const t of (s.traps || []).filter((t) => !t.spent && (t.ownerSide === p.side || TRP.known(p, t)))) {
@@ -5355,7 +5369,7 @@
         const now = performance.now(), posing = Object.values(U.poseUntil).some((x) => x.until > now), actionCueActive = Object.values(U.actionCues).some((x) => x.until > now);
         const transforming = Object.values(U.transformAnimations).some(x => x && now - x.started < x.sequence.reduce((n, f) => n + f.ms, 0));
         const gaiaVeilActive = !!(U.s && GF?.veil(U.s));
-        if (U.closeup || (U.fxFrame&&!U.fxFrame.done) || U.bubbles.some((b) => b.until > now) || (U.s && (U.s.pending || U.s.dreamSpace)) || gaiaVeilActive || posing || actionCueActive || transforming) U.raf = requestAnimationFrame(loop);
+        if (U.closeup || (U.manifestAt && performance.now() - U.manifestAt < 250) || (U.fxFrame&&!U.fxFrame.done) || U.bubbles.some((b) => b.until > now) || (U.s && (U.s.pending || U.s.dreamSpace)) || gaiaVeilActive || posing || actionCueActive || transforming) U.raf = requestAnimationFrame(loop);
         // Smoke and fog breathe at about 8 frames a second while animation is Full (Fast and reduced motion draw them still); the same slow timer as weather.
         else if (U.s && !U.s.outcome && U.mode !== "setup" && U.fullAnimation && !params.fast && SMOKE && SMOKE.any(U.s)) { clearTimeout(U.weatherTimer); U.weatherTimer = setTimeout(() => { U.raf = requestAnimationFrame(loop); }, 120); }
         // Weather with an overlay keeps moving, but at about 8 frames a second: a full redraw every frame for rain alone is waste.
@@ -7147,6 +7161,20 @@
           receiptId: U.s.receiptId || `battle-${U.s.seed}-${U.s.round}-${Date.now()}`, petDogs: (!testBattle() && !U.practiceBattle && A.petDogsFrom) ? A.petDogsFrom(U.s) : [] },   // PD2: surviving pet recruits settle by receipt + wild id (account.js awardBattle)
           { seed: U.s.seed, biome: U.s.arena?.biome || null, stakes: U.s.stakes?.state === "agreed" ? { ...U.s.stakes, held: U.stakeHeld } : null });
         U.account = { ...result.account, stakeEscrow: null }; U.reward = result; U.stakeHeld = null;   // the escrow is settled by finishBattle
+        if (root.ConceptCombatDive && U.account.dive && U.account.dive.pendingGuardian) {   // Sunken ruins R5: only the guardian fight settles the hold; an unrelated win must not read the site
+          const siteId = U.account.dive.pendingGuardian;
+          const guardianFight = String(U.s.encounter || "").startsWith("diveGuardian");
+          if (guardianFight && U.s.outcome && U.s.outcome.winner === "player") {
+            const paid = root.ConceptCombatDive.guardianWin(U.account, siteId);
+            U.account = paid.account;
+            if (paid.discovered) U.reward.lines.push("The held site is read. (+1 discovery)");
+          }
+          if (U.account.dive && U.account.dive.pendingGuardian) {
+            const dive = { ...U.account.dive };
+            delete dive.pendingGuardian;   // guardian loss, or any later non-guardian finish after abandoning Fight
+            U.account = { ...U.account, dive };
+          }
+        }
         if (CardsLoot && Cardbook && !testBattle()) {   // Battle Cards (C6a): a battle can leave a card; a constrained board job pays its card in kind (test battles: neither)
           const cs = CardsLoot.settleCard(U.account, { winner: U.s.outcome.winner, foes: defeated.filter((a) => !a.mirrorOf && !a.soulOf && !a.clone && !a.summon).map((a) => a.character).filter(Boolean), persuaded: Object.values(U.s.actors).filter((a) => a.persuaded && a.side !== "player" && a.character).map((a) => ({ character: a.character, name: a.name })) }, { seed: U.s.seed });
           for (const id of [cs.card, cs.relic, boardCard, ...(cs.gifts || [])]) if (id) U.account = Cardbook.grant(U.account, id, 1);
@@ -7279,8 +7307,10 @@
       if (!s.abduction || s.abduction.victim !== "player" || s.encounter === "escapeShip") return null;
       return `<button type="button" class="cc-item" data-cmd="escapeShip">Wake in the brig · escape the ship →</button>`;
     }
+    // The question the results screen asks, read once for the drawing and the click: a mode-built battle (secretWarrior, bossRush) has no encounters entry.
+    const transferOf = () => U.campaignResult?.transfer || C.encounters[U.s.encounter]?.transfer || (U.s.encounter === SN?.ENCOUNTER ? SN.transfer : null);
     function reportHtml() {
-      const r = U.report, tr = U.campaignResult?.transfer || C.encounters[U.s.encounter]?.transfer || (U.s.encounter === SN?.ENCOUNTER ? SN.transfer : null); if (!r) return "";   // a mode-built battle (secretWarrior, bossRush) has no encounters entry
+      const r = U.report, tr = transferOf(); if (!r) return "";
       const title = r.outcome.winner === "player" ? "Victory" : r.outcome.winner === "wild" ? "Wild victory" : r.outcome.winner === "enemy" ? "Enemy victory" : "Draw";
       const sealedEnd = U.s.encounter === SN?.ENCOUNTER ? SN.ending?.(U.s) : "";
       const nextSceneTitle = ({ courtyard: "The Hearing", lastVerdict: "The Last Verdict" })[U.campaignResult?.nextScene];
@@ -7315,7 +7345,7 @@
       }));
       el.querySelector("#ccCampaignContinue")?.addEventListener("click", () => opts.onCampaignContinue?.());
       el.querySelectorAll("[data-ans]").forEach((b) => b.onclick = () => {
-        const r = E.answerTransfer(U.s, b.dataset.ans, U.campaignResult?.transfer || null); if (!r.ok) return;
+        const r = E.answerTransfer(U.s, b.dataset.ans, transferOf()); if (!r.ok) return;
         U.s = r.state; U.answered = r.record;
         if (!U.s.focusedDreamTest && !U.wasTestBattle && r.record.correct && !U.reward?.learningPaid) {   // a test battle pays no learning either
           const learned = A.awardLearning(U.account, 1); U.account = learned.account;
@@ -7406,6 +7436,7 @@
       if (unseen(t[0], t[1])) return "Unseen";
       const a = E.geometry.actorAt(s, ...t), b = E.geometry.barrierAt(s, ...t), tile = E.geometry.tileAt(s, ...t);
       const parts = [`(${t[0]},${t[1]}) ${tile.name}${tile.blocksMove ? " · blocks movement" : ""}${tile.blocksSightAtHeight >= 3 && tile.cover >= 1 ? " · full line cover" : tile.blocksSightAtHeight ? ` · sight profile ${tile.blocksSightAtHeight}` : " · sight passes"}`];
+      const below = belowMarks().find((m) => m.x === t[0] && m.y === t[1]); if (below) parts.push(`${below.name} · ${below.how}`);
       const siteLayer = s.site?.stacks?.[t.join(",")]?.[0]; if (siteLayer) parts.push(`Site: ${siteLayer.name}`);
       if (U.mode === "target" && U.sel?.tg) { const legal = U.sel.tg.legal.find(row => row.at[0] === t[0] && row.at[1] === t[1]); if (legal?.borrowSource) parts.push(`Borrow soil from (${legal.borrowSource.join(",")}) · +2 ΦF · +10 AP.`); if (legal?.dustFill) parts.push("Dust to Soil: form this fill from airborne dust."); }
       if (a?.status?.buried) { const names={m:"mulch",",":"turf",w:"mud","~":"mud","^":"thorn mat","*":"rubble"}, b=a.status.buried, n=s.rules.grading.burial.damage[b.material] || 4; parts.push(`Buried under ${names[b.material] || b.material}: ${n} LF a turn; free in ${Math.max(0,b.freeAt-a.ownerTurns)} turns.`); }
@@ -7423,6 +7454,7 @@
         const cliff = S?.cliffInfo?.(s.arena, t[0], t[1]);
         if (cliff) parts.push(`Soil probe: cliff integrity ${Math.max(0, cliff.integrity - cliff.damage)}/${cliff.integrity} · fall ${cliff.drop} · direction ${cliff.dir.join(",")}`);
       }
+      const towerLine = root.ConceptCombatDroneTowerArt?.infoLine?.((s.arena.objects || []).find((o) => o.tower && o.hp > 0 && o.x === t[0] && o.y === t[1]), s, root.ConceptCombatClassRuntime?.towersOf); if (towerLine) parts.push(towerLine);   // TA4: whose tower, and how many of theirs stand
       const barrierOwner = b ? (s.actors[b.owner]?.name || "Someone") : "";   // a fled owner stays in actors; a deleted one must not throw here
       if (b?.coverFraction > 0) parts.push(`${barrierOwner}'s Berm · partial cover (${Math.round(b.coverFraction * 100)}% line-damage reduction)`);
       else if (b && SMOKE?.isSmoke(b)) parts.push(`${barrierOwner}'s ${b.concept === "fog" ? "Fog" : "Smoke"} · blocks sight${!b.permanent && s.actors[b.owner] ? ` · ${Math.max(0, b.expiresAt - s.actors[b.owner].ownerTurns)} owner turns left` : ""}`);
@@ -7607,6 +7639,12 @@
         if (U.mode === "town") return false;   // the town is Concept Combat's main menu: from here the app goes home
         if (closeCard()) return true;   // a battle card is open: close it, stay in the fight
         if (U.mode === "setup") { if (U.townOn && U.menuView !== "town") { U.menuView = "town"; showSetup(); return true; } return false; }
+        if (U.s && !U.s.outcome && U.account?.dive?.pendingGuardian) {   // Sunken ruins R5: leaving the guardian fight unread drops the hold (a later Quick Battle must not read it)
+          const dive = { ...U.account.dive };
+          delete dive.pendingGuardian;
+          U.account = { ...U.account, dive };
+          saveAccount();
+        }
         showSetup(); return true;   // a battle, a result, the Field Kit, the studio or the bestiary: back to the menu it came from
       },
       // Play duel scenes directly (attack or dodge), for checking the cutscene without staging a battle around it.
@@ -7626,7 +7664,7 @@
       followAction: (a, before, logFrom) => followAction(a, before, logFrom),   // tests (tests/unit-follow.test.mjs): feeds a staged walk through the real Follow camera
       act: (a) => act(a),   // tests (Q1 pack preference): the same action dispatch the command menu calls, so a pack can be used, cooked or dropped without a menu walk
       ritualRows: () => ritualMenu(),   // the Rituals rows as the player would see them (tests: tests/gaia-capture-browser.test.mjs)
-      get board() { return { iso: !!isoCam, cam: U.cam ? { ...U.cam } : null, mode: U.mode, zoneTiles: U.zoneTilesShown || 0, tile: geo.tw, zoom: U.zoom, pan: [U.panX, U.panY], centre: (x, y) => centre(x, y), tileAt: (mx, my) => tileFromPoint(mx, my), sprites: spritesDrawn.slice(), dressing: dressingDrawn, shelfTexture, groundTiles: groundDrawn, astralFloors: astralFloorsDrawn, groundSet: MAPD && U.s ? MAPD.groundSet(U.s.arena) : null, sceneKinds: isoCam ? [...new Set(isoCam.faces.map((f) => f.kind))] : [] }; },
+      get board() { return { iso: !!isoCam, cam: U.cam ? { ...U.cam } : null, mode: U.mode, zoneTiles: U.zoneTilesShown || 0, tile: geo.tw, zoom: U.zoom, pan: [U.panX, U.panY], centre: (x, y) => centre(x, y), tileAt: (mx, my) => tileFromPoint(mx, my), sprites: spritesDrawn.slice(), manifesting: [...(U.manifesting || [])], poseSheets: Object.keys(poseSprites), dressing: dressingDrawn, shelfTexture, groundTiles: groundDrawn, astralFloors: astralFloorsDrawn, groundSet: MAPD && U.s ? MAPD.groundSet(U.s.arena) : null, sceneKinds: isoCam ? [...new Set(isoCam.faces.map((f) => f.kind))] : [] }; },
 
     };
   }

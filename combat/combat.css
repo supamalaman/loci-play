@@ -1315,16 +1315,17 @@ button.cc-gold:focus-visible { outline: 2px solid #fff6d8; outline-offset: 2px; 
 }
 
 /* The familiar collection uses the same dialog in the game and on the Random Battle page. */
+/* Access AC1 / loop 1a24f3ea76a: familiar-picker rem → token wraps so Large/Largest grows the dialog. */
 .cc-familiar-picker {
   box-sizing: border-box; width: min(990px, calc(100vw - 24px)); max-height: 90dvh;
   padding: clamp(16px, 3vw, 28px); overflow: auto; border: 1px solid #605573; border-radius: 16px;
-  color: #f4ecf9; background: #231e2b; font: 1rem/1.45 system-ui, sans-serif;
+  color: #f4ecf9; background: #231e2b; font: max(var(--pn-text-floor), calc(16px * var(--pn-text-step)))/1.45 system-ui, sans-serif;
 }
 .cc-familiar-picker::backdrop { background: #0e0b15c9; }
 .cc-familiar-picker > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cc-familiar-picker h2, .cc-familiar-picker h3 { margin: 0; line-height: 1.2; }
-.cc-familiar-picker h3 { font-size: 1.03rem; }
-.cc-familiar-picker #cc-familiar-dreams-heading { font-size: 1.2rem; }
+.cc-familiar-picker h3 { font-size: max(var(--pn-text-floor), calc(16.5px * var(--pn-text-step))); }
+.cc-familiar-picker #cc-familiar-dreams-heading { font-size: max(var(--pn-text-floor), calc(19.2px * var(--pn-text-step))); }
 .cc-familiar-picker [data-familiar-dreams] { margin-top: 24px; }
 .cc-familiar-card .cc-familiar-drawback b { color: #f2d39b; }
 .cc-familiar-picker p { margin: .45em 0; }
@@ -1339,7 +1340,7 @@ button.cc-gold:focus-visible { outline: 2px solid #fff6d8; outline-offset: 2px; 
 .cc-familiar-picker [data-familiar-grid] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
 .cc-familiar-card {
   display: grid; grid-template-rows: auto auto auto 1fr auto auto; align-items: start;
-  padding: 12px; border-radius: 10px; border: 1px solid #564b65; background: #30283b; font-size: .9rem;
+  padding: 12px; border-radius: 10px; border: 1px solid #564b65; background: #30283b; font-size: max(var(--pn-text-floor), calc(14.4px * var(--pn-text-step)));
 }
 .cc-familiar-card[data-state="met"] { border-color: #9b8459; }
 .cc-familiar-card[data-state="choose"] { border-color: #799ed0; }
@@ -1364,7 +1365,7 @@ button.cc-gold:focus-visible { outline: 2px solid #fff6d8; outline-offset: 2px; 
 .cc-familiar-slots li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 8px; }
 .cc-familiar-slots li[data-slot="full"] { border: 2px solid #f2d39b; background: #3a3040; }
 .cc-familiar-slots li[data-slot="empty"] { border: 1px dashed #746987; color: #b9adc6; }
-.cc-familiar-picker .cc-familiar-loadout-note { color: #d8cadf; font-size: .9rem; }
+.cc-familiar-picker .cc-familiar-loadout-note { color: #d8cadf; font-size: max(var(--pn-text-floor), calc(14.4px * var(--pn-text-step))); }
 .cc-familiar-picker [data-familiar-loadout] { margin-top: 12px; }
 @media (max-width: 680px) {
   .cc-familiar-picker [data-familiar-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

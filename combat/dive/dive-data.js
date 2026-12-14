@@ -39,7 +39,7 @@
     { id: "b1_midden", name: "Shell midden", kind: "midden", band: 1, sprite: "objects/cairn", at: [13, 16], size: 1, opens: "site:b1_midden", verb: "Read", teaching: true, find: { pay: "parts", tier: "common" } },
     { id: "b1_canoe", name: "Dugout canoe", kind: "canoe", band: 1, sprite: "objects/log", at: [5, 13], size: 1, opens: "site:b1_canoe", verb: "Read", find: { pay: "vessels", kind: "shard" } },
     { id: "b1_hearth", name: "Drowned hearth", kind: "hearth", band: 1, sprite: "objects/campfire", at: [14, 11], size: 1, opens: "site:b1_hearth", verb: "Read", find: { pay: "parts", tier: "uncommon" } },
-    { id: "b1_burrow", name: "Lobster burrow", kind: "burrow", band: 1, sprite: "objects/boulder", at: [3, 9], size: 1, opens: "site:b1_burrow", verb: "Read", find: { pay: "parts", tier: "common" } },
+    { id: "b1_burrow", name: "Lobster burrow", kind: "burrow", band: 1, sprite: "objects/boulder", at: [3, 9], size: 1, opens: "site:b1_burrow", verb: "Read", find: { pay: "parts", tier: "common" }, guardian: { encounter: "diveGuardianShallows", arena: "canalGarden", foes: ["a sailor", "a pearl diver"] } },
     { id: "b1_wall", name: "Stone drive wall", kind: "wall", band: 1, sprite: "objects/pillarAncientBroken", at: [9, 7], size: 1, opens: "site:b1_wall", verb: "Read", find: { pay: "vessels", kind: "bead" } },
     { id: "b1_story", name: "Sea Country mark", kind: "story", band: 1, sprite: "objects/monument", at: [16, 12], size: 1, opens: "site:b1_story", verb: "Read" },
     { id: "b1_wreck", name: "Liner hull", kind: "wreck", band: 1, sprite: "objects/cruiseShipWreck", at: [10, 4], size: 1, opens: "site:b1_wreck", verb: "Read", find: { pay: "parts", tier: "rare" } },

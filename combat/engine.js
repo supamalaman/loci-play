@@ -431,10 +431,11 @@
         const level = ch.level || 1;
         const basePassives = a.id === "player" && !opts.storyKit ? clone(ch.passives || {}) : H.relicPassives(a.id === "player" ? clone(ch.passives || {}) : {}, a.character, a.id === "player" ? opts.equippedGear : null);
         // The player's belief is their own (the account's self traits), so a belief rolled for their class is dropped.
-        const authoredTraits = (insightRules?.profileTraitIds?.(a.character, s.seed) || []).filter(t => a.id !== "player" || !(insightRules.data?.beliefTraits || []).includes(t));
-        const characterTraits = a.id === "player" ? s.self.traits : [...new Set([...authoredTraits, ...(a.traits || []).map(t => typeof t === "string" ? t : t?.id).filter(Boolean)])];   // a granted trait (scenario foes.traits, an event) folds like the draw, once (R-20261115-38, -59)
-        const runtimeTraits = [...new Set([...(ch.traits || []), ...(a.traits || []), ...authoredTraits, ...(a.id === "player" ? (opts.imitatedTraits || []).filter(t => insightRules?.imitable?.(t)) : []),   // C11: copies carried in from the account
-          ...(a.id === "player" ? (s.self.traits || []).map(t => typeof t === "string" ? t : t?.id).filter(Boolean) : [])])];
+        const fixed = !!a.fixedIdentity, ownSelf = a.id === "player" && !fixed;
+        const ids = (list) => (list || []).map(t => typeof t === "string" ? t : t?.id).filter(Boolean);
+        const authoredTraits = fixed ? [] : (insightRules?.profileTraitIds?.(a.character, s.seed) || []).filter(t => a.id !== "player" || !(insightRules.data?.beliefTraits || []).includes(t));
+        const characterTraits = ownSelf ? s.self.traits : [...new Set([...authoredTraits, ...ids(a.traits)])];   // a granted trait (scenario foes.traits, an event) folds like the draw, once (R-20261115-38, -59)
+        const runtimeTraits = [...new Set([...(ch.traits || []), ...(a.traits || []), ...authoredTraits, ...(ownSelf ? [...(opts.imitatedTraits || []).filter(t => insightRules?.imitable?.(t)), ...ids(s.self.traits)] : [])])];   // C11: copies carried in from the account
         const traitMods = insightRules?.combatModsForTraits?.(characterTraits, { seed: s.seed, characterKey: a.character }) || { abilityDamageMul: 1, ultimateChargeMul: 1 };
         const passives = { ...basePassives };
         if (traitMods.abilityDamageMul !== 1 || basePassives.abilityDamageMul != null)
@@ -451,7 +452,7 @@
         const maxLF = (a.maxLF || rules.maxLF) + (passives.maxLFAdd || 0) + (a.id === "player" ? opts.perkMods?.maxLFAdd || 0 : 0);   // W3.6: vitality rides the account in
         const soulMax = H.soulMaxFor(rules, ch.soulKind, a.character, runtimeTraits);
         s.actors[a.id] = {
-          id: a.id, character: a.character, permanentAlly:!!ch.permanentAlly, name: a.name || ch.name, side: a.side || ch.side, sprite: a.sprite || ((a.side || ch.side) === "player" && typeof opts.spritePackages?.[a.character] === "string" && (ch.variants || [ch.sprite]).includes(opts.spritePackages[a.character]) ? opts.spritePackages[a.character] : null) || H.actorLook(s, a, ch, opts.seed) || allyLook(a, ch, opts.seed) || ch.sprite, ai: ch.ai || null,
+          id: a.id, character: a.character, ...(fixed ? { fixedIdentity: true } : {}), permanentAlly:!!ch.permanentAlly, name: a.name || ch.name, side: a.side || ch.side, sprite: a.sprite || ((a.side || ch.side) === "player" && typeof opts.spritePackages?.[a.character] === "string" && (ch.variants || [ch.sprite]).includes(opts.spritePackages[a.character]) ? opts.spritePackages[a.character] : null) || H.actorLook(s, a, ch, opts.seed) || allyLook(a, ch, opts.seed) || ch.sprite, ai: ch.ai || null,
           posture: ch.posture || Workflow?.postureFor(runtimeTraits) || "aggressive", selectedConfig, traits: runtimeTraits,
           boss: a.boss || null, size: a.size || null, massive: !!a.boss, conditions: a.boss ? {} : undefined, titles: (a.titles || ch.titles || []).slice(), ...(a.orbit ? { orbit: a.orbit } : {}),   // W9.5: authored holders carry their titles in
           abilities: a.boss ? Object.keys(bossRules?.data?.bosses?.[a.boss]?.abilities || {}) : [],
@@ -479,7 +480,7 @@
         if (a.holdTurns > 0) s.actors[a.id].status.lockMove = { label: "Holding the post", owner: a.id, expiresAt: a.holdTurns };   // SC22/SC23 (scenarios.js foes.holdTurns): holds its tile for holdTurns turns
         s.observedAbilities[a.id] = [];
         s.disclosures[a.id] = {};
-        if (insightRules) { const deck = insightRules.buildDeck({ key: a.character, kind: "character" }, { seed: s.seed }); s.insight.decks[a.id] = deck; s.insight.knowledge[a.id] = insightRules.spawnKnowledge(deck); }
+        if (insightRules) { const deck = insightRules.buildDeck({ key: a.character, kind: "character", fixed }, { seed: s.seed }); s.insight.decks[a.id] = deck; s.insight.knowledge[a.id] = insightRules.spawnKnowledge(deck); }
       }
       if (Climate && s.weatherState && insightRules) {
         const deck = Climate.placeDeck(moduleArena(s.arena), s.weatherState, { seed: s.seed });

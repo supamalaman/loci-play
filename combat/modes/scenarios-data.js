@@ -605,7 +605,7 @@
       quiet: true,
       objective: { kind: "classic" },
       text: {
-        open: "One Anime Duelist, and a deeper deck than anyone you have met: Card Battler gives him 4 more deck points and 2 more cards. The first direct damage, healing or ward of 5 or more on each instant or set card he plays lands 20% harder, at most +3; his familiars, zones and gear do not.",
+        open: "One Anime Duelist, and a deeper deck than anyone you have met: he builds with up to 30 deck points at any level, and Card Battler raises his limit to 14 cards, 2 more than usual. The first direct damage, healing or ward of 5 or more on each instant or set card he plays lands 20% harder, at most +3; his familiars, zones and gear do not.",
         mid: { when: { round: 3 }, text: "Every card he plays is gone for the battle. Vary your answer to his Feint, and do not chase his retreat: let the deck run down." },
         result: { player: "The Anime Duelist is down, his deck spent.", enemy: "The Anime Duelist wins the duel. Next time refuse the chase and let his cards run out.",
           none: "The rounds run out with cards still in his hand." } } },
@@ -967,6 +967,19 @@
         open: "The Dark Elf Warrior waits in the foggy ruins with a soldier. She fights up close and hides in her own smoke, where an aimed shot cannot find her. Resonance is lent to you for this battle: go in close and use Resonant Pulse.",
         mid: { when: { round: 3 }, text: "Resonant Pulse hits every foe beside you, seen or hidden, and shoves back any with room to move. If her chains hold you beside her, a pulse that lands breaks the hold." },
         result: { player: "The fog is only fog again. Smoke hides her from an aimed shot, not from a pulse beside her.", enemy: "The Dark Elf Warrior holds the ruins. Next time, when she is beside you, hidden or holding you, use Resonant Pulse.", none: "The rounds run out with the ruins still contested." } } },
+    // Towers on the Garden (TA4t, claude-drone-tower-art-spec T9; R-20261213-01). Teaching the Agent Swarm's drone towers: the player and the Tofu Archer against the Swarm, a Soldier and a Student
+    // in a garden full of things to anchor to. The Swarm is held two turns, so it builds before it walks: the AI raised a tower in 24 of 24 battles and all three in 19, so the text promises no number.
+    // Appended last so the other records keep their index order; shard n holds it (termination-shards.mjs).
+    towersOnTheGarden: { id: "towersOnTheGarden", name: "Towers on the Garden", minTier: 2, weight: 1,
+      arenas: ["terraceGarden"], phase: "day", weather: "sunny", quiet: true,
+      foes: { fixed: ["agent_swarm", "soldier", "student"], at: [[8, 4], [8, 6], [8, 2]], holdTurns: 2 },
+      companion: { character: "tofu_archer" },
+      objective: { kind: "classic" },
+      text: {
+        open: "The Agent Swarm has come to wire the garden. It anchors drone towers on whatever grows or stands here. A tower fires at a foe it can see within three tiles: once when the Swarm's turn starts, and once a round when someone ends a move that close. Look where the towers stand before you walk in.",
+        mid: { when: { round: 3 }, text: "A tower has no life of its own. Strike what it stands on until that breaks, and the tower falls with it. A small shrub gives way far sooner than stone. Point at a towered tile to see whose it is and how many still stand." },
+        result: { player: "The garden is quiet again. With the Swarm down, nothing is left to give its towers orders.", enemy: "The Swarm's side holds the garden. Next time break what a tower stands on, or keep more than three tiles away, before you close in.",
+          none: "The rounds run out with the garden still contested." } } },
   };
 
   return { SCENARIOS, LAW };

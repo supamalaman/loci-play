@@ -837,6 +837,7 @@
     fbi_agent: { traits: ["dutiful", "attentionToDetail"], obs: [{ kind: "tell", text: "Taps her earpiece before naming a suspect; the mark lands on whoever she was just looking at.", difficulty: 1 }] },
     telekinetic_hero: { traits: ["telekinetic", "guarded"], obs: [{ kind: "tell", text: "Pinches the bridge of his nose before lifting; whatever he stares at moves next.", difficulty: 1 }] },
     deepsea_warrior: { traits: ["hardy", "stubborn"], obs: [{ kind: "tell", text: "Her fins flare and settle before she strikes; the pressure releases along the trident's line.", difficulty: 1 }] },
+    kraken: { traits: ["hardy", "stubborn"], obs: [{ kind: "tell", text: "The water thickens along its reach before it strikes; pressure becomes motion.", difficulty: 1 }] },   // R5: dive-only guardian; insight.test roster pin
     black_armor: { traits: ["heavyArmor", "stubborn"], obs: [{ kind: "tell", text: "Plants his back foot before every step; what he walks toward, he does not stop for.", difficulty: 1 }] },
     oni_yokozuna: { traits: ["proud", "courageous"], obs: [{ kind: "tell", text: "Stamps twice and lowers into the crouch before the charge; the clash comes on the second stamp.", difficulty: 1 },
       { kind: "realization", text: "A boss walks the astral plane in his true form, kit and all: that is Astral Presence, and he needs no trait for it — being a boss is the whole of it.", difficulty: 2 }] },   // loop#1a251f83fc9: boss true forms (R-20261207-17)
