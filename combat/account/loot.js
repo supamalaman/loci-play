@@ -243,10 +243,30 @@
     const jk = JK ? JK.check(logged.account, id) : { account: logged.account, events: [] };
     const crossed = stateCrossed(id, before, after, maxDurability(id, logged.account));
     const it = I.equipment[id];
+    // S2 A14: each care session is a deed toward Keeper of Heirlooms.
+    let account = jk.account;
+    if (A?.noteDeed) account = A.noteDeed(account, "careSessions", 1).account;
+    // I-14: care rite on every care write; ascension rite when Jinki promotes.
+    const Ceremony = (typeof module === "object" && module.exports)
+      ? (() => { try { return require("../ceremony/ceremony.js"); } catch { return null; } })()
+      : (typeof self !== "undefined" ? self : globalThis).ConceptCombatCeremony;
+    const jkCues = JK?.cues?.(jk.events, a.trackMixes) || [];
+    const riteCues = [];
+    if (Ceremony?.rite) {
+      const careRite = Ceremony.rite("care", { name: it?.name || id });
+      if (careRite) riteCues.push(...(careRite.cues || []));
+      for (const ev of jk.events || []) {
+        if (ev.type === "promote") {
+          const ar = Ceremony.rite("ascension", { name: it?.name || id, kind: ev.kind });
+          // JK already sounds ascension-crescendo; keep ceremony beats for the rite, skip a duplicate cue slot.
+          if (ar) for (const c of (ar.cues || [])) if (!jkCues.some((j) => j.slot === c.slot)) riteCues.push(c);
+        }
+      }
+    }
     const reached = [...logged.reached.map((m) => `${it.name} is ${m} now.`), ...(logged.animist ? [logged.animist] : []), ...jk.events.map((e) => e.saga), ...(crossed ? [crossed] : [])];
-    const animistVoice = logged.animist ? soulSays(jk.account, id, "animist") : null;   // the awakened item's own voice says the grant, when it has one
-    const momentVoice = voiceMoment ? soulSays(jk.account, id, voiceMoment) : null;
-    return { account: jk.account, reached, crossed, voice: [momentVoice, animistVoice].filter(Boolean).join(" ") || null, cues: JK?.cues?.(jk.events, a.trackMixes) || [] };   // the moment speaks first, then the realization (composes, never replaces)
+    const animistVoice = logged.animist ? soulSays(account, id, "animist") : null;   // the awakened item's own voice says the grant, when it has one
+    const momentVoice = voiceMoment ? soulSays(account, id, voiceMoment) : null;
+    return { account, reached, crossed, voice: [momentVoice, animistVoice].filter(Boolean).join(" ") || null, cues: [...jkCues, ...riteCues] };   // the moment speaks first, then the realization (composes, never replaces)
   }
   // What the Gear card shows: the score, the next milestone, the biography sentence.
   function careOf(account, id) {

@@ -1671,10 +1671,10 @@
     // Story relics (Mala, 2026-10-27): a story character fights carrying every relic whose carriedBy names it (the same items
     // it can drop). The player playing that character brings their own equipped kit instead, unless the battle sets
     // storyKit (sims and ratings do: "the player will never face a Ram without his kit, so that's who the sim should test"). Stacks like gear: numbers add, *Mul multiplies, objects merge per key. skip: relics the player already wears.
-    function relicPassives(base, character, skip = null) {
+    function relicPassives(base, character, skip = null, tool = null) {   // tool (Gun system GU3): one worn item id, from a scenario foe or a class card, folded the same way
       const eq = H.accountItems?.equipment || {}, out = { ...base };
       for (const [id, it] of Object.entries(eq)) {
-        if (!character || !(it.carriedBy || []).includes(character) || (skip || []).includes(id)) continue;
+        if ((skip || []).includes(id) || (id !== tool && !(character && (it.carriedBy || []).includes(character)))) continue;
         for (const [k, v] of Object.entries(it.passive || {})) {
           if (typeof v === "number") out[k] = typeof out[k] === "number" ? (/Mul$/.test(k) ? out[k] * v : out[k] + v) : v;
           else if (v && typeof v === "object" && !Array.isArray(v)) { const o = { ...(out[k] || {}) }; for (const [kk, vv] of Object.entries(v)) o[kk] = typeof vv === "number" && typeof o[kk] === "number" ? (/Mul$/.test(k) ? o[kk] * vv : o[kk] + vv) : vv; out[k] = o; }

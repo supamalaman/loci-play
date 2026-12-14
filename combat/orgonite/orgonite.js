@@ -18,7 +18,7 @@
     perSide: 1,
     damageMul: 1.25,
     extraSummonTicks: 1,
-    sprite: "fence",
+    sprite: "orgonite-tower",
     name: "Orgonite tower",
   };
   // Worn charm (ORGONITE.md §10.3). The kiln recipe (3 orgonite + 10 Seeds) lives in crafting.js.

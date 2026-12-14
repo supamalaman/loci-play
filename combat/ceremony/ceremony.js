@@ -11,8 +11,8 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatCeremony = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const RITES = ["claim", "mint", "naming", "rewrite", "inscribe", "margin", "eat", "tea"];   // tea: a rite sealed with tea ceremony (Tea refinement T1)   // inscribe and margin: the scribing desk (SCRIBING_DESK.md, slice C4a)
-  const STUBS = ["care", "ascension", "gold"];
+  const RITES = ["claim", "mint", "naming", "rewrite", "inscribe", "margin", "eat", "tea", "care", "ascension"];   // I-14 / S2: care + ascension live from Jinki events (gold still waits)
+  const STUBS = ["gold"];
   const TASTE = {   // one line per fruit (original)
     coil: "It tastes of a wound spring: sweet, then tight.",
     hide: "It tastes of rain on fur: musk, then iron.",
@@ -47,6 +47,12 @@
       }
       case "tea":   // Tea refinement T1: the battle speaks these when a rite seals with tea
         return { beats: ["The bowl is poured; the room goes quiet.", "Sealed — the meal will be remembered."], cues: [{ slot: "seal-thump", opts: {} }] };
+      case "care":   // I-14: fired from loot.js care events (tend/cherish)
+        return { beats: [`${ctx.name || "The belonging"} takes the care.`, "Loved — the care is sealed in its biography."],
+          cues: [{ slot: "claim-chime", opts: {} }] };
+      case "ascension":   // I-14: fired from jinki promote events
+        return { beats: [`${ctx.name || "The belonging"} rises.`, "Ascended — the soul's climb is sealed."],
+          cues: [{ slot: "ascension-crescendo", opts: { kind: ctx.kind || null } }] };
       default: return null;   // stubs + unknowns: no rite, no sound
     }
   }

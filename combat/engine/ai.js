@@ -141,6 +141,30 @@
       s.regretLog = keep; snap.regretLog = [];
       keep.push({ round: s.round, actor: act.actor, winner: act, alt: alt.cand, state: snap });
     };
+    // Guns in AI hands (Gun system GU4, claude-gun-system-spec): weights in rules.aiLedger.gun.
+    const isBlow = (cand) => cand.type === "strike" || cand.type === "gunShot";   // a Shoot is weighed wherever a Strike is
+    // Foes this unit's gun can reach from where it stands; the preview still judges each shot.
+    const gunTargets = (s, a) => {
+      if (!(a.gun?.shots > 0) || a.status?.soothed || a.tempo < s.rules.actionCosts.strike || !ledgerOn(s, a, "gun")) return [];
+      const reach = H.gunRange(s, a);
+      return Object.values(s.actors).filter((t) => { const d = dist(s, a.x, a.y, t.x, t.y);
+        return !t.defeated && !t.notArrived && t.side !== a.side && t.side !== "bystander" && !H.Tourist?.is(t) && d >= 2 && d <= reach && H.hasSight(s, a.x, a.y, t.x, t.y); });
+    };
+    // A reload is worth a full magazine (aiLedger.gun.reload) and the best shot it opens this turn. Offered only when empty with no foe beside (candidates).
+    const reloadValue = (s, id, cand) => {
+      const r = apply(s, cand, { preview: true }); if (!r.ok) return -1;
+      return s.rules.aiLedger.gun.reload + Math.max(0, ...gunTargets(r.state, r.state.actors[id]).map((t) => rawScore(r.state, id, { type: "gunShot", actor: id, target: [t.x, t.y] })));
+    };
+    const foeBeside = (s, a) => Object.values(s.actors).some((t) => !t.defeated && !t.notArrived && t.side !== a.side && t.side !== "bystander" && !H.Tourist?.is(t) && !H.Instinct.hidden(a, t) && dist(s, a.x, a.y, t.x, t.y) <= 1);   // a hidden foe is not known to be there
+    // How well a tile answers the foes' guns, 0 to 1, averaged over the guns in view: the cover on each line, or 1 beside the
+    // shooter, who cannot Shoot there. A tile out of range or out of sight scores 0, so hiding or running never pays and the
+    // fight still closes. The shots left are not read: a foe's magazine is not the AI's to know.
+    const gunCover = (s, a, at) => {
+      const guns = Object.values(s.actors).filter((t) => t.gun && !t.defeated && !t.notArrived && t.side !== a.side && t.side !== "bystander" && !H.Instinct.hidden(a, t));
+      if (!guns.length) return 0;
+      return guns.reduce((n, t) => { const d = dist(s, t.x, t.y, at[0], at[1]);
+        return n + (d <= 1 ? 1 : d <= H.gunRange(s, t) && H.hasSight(s, t.x, t.y, at[0], at[1]) ? Math.min(1, ClassRuntime?.coverOnLine?.(s, [t.x, t.y], at, classH()) || 0) : 0); }, 0) / guns.length;
+    };
     function aiAction(s) {
       aiTraceDepth++;
       try {
@@ -254,7 +278,7 @@
     // No standing term (R-20261129-21: only standing that survives the answers and the option's own score has not counted).
     // A technique or strike already reads it after the answers settle (rawScore: previewAnswered, then standingValue);
     // an item, summon or aura prices itself and returns before standingValue, but none of them leaves a standing status.
-    const LOOKAHEAD_TYPES = new Set(["ability", "strike", "useItem", "summon", "aura"]);
+    const LOOKAHEAD_TYPES = new Set(["ability", "strike", "gunShot", "useItem", "summon", "aura"]);
     const lookaheadValue = (st, a, cand) => {
       lookaheadFollow = null;
       if (!LOOKAHEAD_TYPES.has(cand.type)) return 0;
@@ -271,7 +295,7 @@
       if (decider(s2)?.actor !== a.id || (s2.actors[a.id]?.tempo ?? 0) <= 0) return terminal;
       let fu = 0;
       for (const f of candidates(s2, a.id, false, false)) {
-        if (f.type !== "ability" && f.type !== "strike") continue;
+        if (f.type !== "ability" && !isBlow(f)) continue;
         const v = score(s2, a.id, f); if (v > fu) lookaheadFollow = f;   // AI Sight I2: the follow-up it sets up (an ally's reason line names it)
         fu = Math.max(fu, v);
       }
@@ -644,7 +668,8 @@
       const hunt = H.tamedTigerHunt(s, a, (to) => !faithfulRetreat(s, a, to) && !routeCrossesKnownTrap(s, a, to)
         && !steppedThisTurn(s, a).has(to.join(",")));
       if (hunt && !sightBlind(s, a, hunt)) return traceAiReturn("aiDecide:tamedTigerHunt", hunt);
-      const stays = [null, ...moveOptions(s, a.id).map((o) => o.to)].filter((to) => !to || !faithfulRetreat(s, a, to));   // Faithful: while its oath holds, no step that ends farther from the nearest foe than it stood at its last turn start (the oath's retreat term)
+      const ledges = new Map(ledgeSteps(s, a).map((o) => [o.to.join(","), o.via])), viaOf = (to) => (to && ledges.get(to.join(","))) || null;   // ledge steps stand last, so the walks are priced before them
+      const stays = [null, ...moveOptions(s, a.id).map((o) => o.to), ...[...ledges.keys()].map((k) => k.split(",").map(Number))].filter((to) => !to || !faithfulRetreat(s, a, to));   // Faithful: while its oath holds, no step that ends farther from the nearest foe than it stood at its last turn start (the oath's retreat term)
       const LA = switchOn(s, a, "lookahead"), scored = [];
       let plainBest = null;   // AI Sight I2: the plain argmax, before any override (a reason line explains only a scored pick)
       let hitHere = 0;
@@ -690,7 +715,7 @@
       const fordDistance = (at) => Math.min(...MS.zone.map(([x, y]) => Math.abs(at[0] - x) + Math.abs(at[1] - y)));
       const fordHold = atFord && !liveAllies.some(u => u.id !== a.id && fordDistance([u.x, u.y]) === 0)
         ? s.rules.waterAi.fordClaim : 0;
-      const waterHere = waterRisk(s, a, [a.x, a.y]);
+      const waterHere = waterRisk(s, a, [a.x, a.y]), gunCoverHere = gunCover(s, a, [a.x, a.y]);
       const moveValue = (to) => {
         let v = weatherAt(to) - weatherHere;
         if (summonRules?.Tandem?.moveValue) v += summonRules.Tandem.moveValue(s, a, to, { dist });
@@ -747,6 +772,7 @@
           v += (here - there) * s.rules.waterAi.fordProgress + (Number(there === 0) - Number(here === 0)) * fordHold;
         }
         v += Spirit()?.spacingValue(s, a, to, H) || 0;   // group spirit: no two allies adjacent at turn end
+        { const GL = ledgerOn(s, a, "gun"); if (GL) v += (gunCover(s, a, to) - gunCoverHere) * GL.cover; }   // Gun system GU4: under a foe's gun, cover on the line is worth a step
         v -= H.crackedStand?.(s, to) || 0;   // DT4: do not end a turn on a cracked breakable floor
         return v;   // C27: known-trap routing is filtered before scoring (stays loop), not priced here
       };
@@ -768,11 +794,14 @@
       const kept0 = guardOf(s, a), kept = kept0 && (ClassRuntime?.centers?.(s) || []).find((c) => c.o.id === kept0.id)?.agi ? kept0 : null, keepR = s.rules.dataCenter?.guard?.radius;
       const hold = H.Exposure.holds(s, a) || (kept && dist(s, a.x, a.y, kept.x, kept.y) <= keepR ? (to) => dist(s, to[0], to[1], kept.x, kept.y) <= keepR : null); let held = null;
       const stepped = steppedThisTurn(s, a), lessons = lessonsOf(s, a);
+      const isHit = (cand) => cand.type === "strike" || cand.type === "grapple" || (cand.type === "ability" && ["damage", "prototype", "recombine"].includes(ab(cand.ability)?.effect));
+      const ledgeWorth = ledges.size ? apWorth(s, a) : 0, reach = new Map(), walkAp = new Map();   // ledges only: the fewest points a walk this turn spends to hit each target, and the walk to its side
       for (const to of stays) {
+        const via = viaOf(to);
         if (to && routeCrossesKnownTrap(s, a, to)) { if (aiTrace) traceAiEvent("pruned", { stage: "route", to, reason: "known-trap" }); continue; }   // C27: the scorer never routes through a known trap; the fallback crosses only with no safe path
         if (to && stepped.has(`${to[0]},${to[1]}`)) { if (aiTrace) traceAiEvent("pruned", { stage: "route", to, reason: "already-stepped-this-turn" }); continue; }   // no stepping back onto this turn's own path with nothing done since
         let st = s;
-        if (to) { const r = apply(s, { type: "move", actor: a.id, to }, { preview: true }); if (!r.ok) { if (aiTrace) traceAiEvent("rejected", { stage: "move-preview", to, error: r.error }); continue; } st = r.state;
+        if (to) { const r = apply(s, stepAct(a, to, via), { preview: true }); if (!r.ok) { if (aiTrace) traceAiEvent("rejected", { stage: "move-preview", to, error: r.error }); continue; } st = r.state;
           if (!st.actors[a.id] || st.actors[a.id].defeated) { if (aiTrace) traceAiEvent("pruned", { stage: "route", to, reason: "mover-defeated" }); continue; } }   // a move that kills you is not a move to plan from (suicide previews advanced the round and crashed platform targeting)
         // Hazard-aware routing (muse, 2026-10-18, seed 3962880737): the move preview already walks the
         // route, entry hazards included — price what it costs the mover's own body, so rubble is walked
@@ -798,10 +827,20 @@
         const studyTraits = new Set((a.traits || []).map((t) => (typeof t === "string" ? t : t?.id)));
         const studies = studyTraits.has("discernment") && !(studyTraits.has("goldFever") && !a.states?.relicGold && (s.arena?.pickups || []).length);
         for (const cand of candidates(st, a.id, true, !to)) {
+          if (to && cand.type === "reloadGun") continue;   // Gun system GU4: a reload works from anywhere, so it never justifies a step
           if (to && cand.type === "setIntent") continue;   // Mystery S1: a set works from anywhere, so it must not justify a step — paired scoring would pace (ai-pacing seed 7). Stays score it; observation pairs out the same way (!to above).
+          if (via && !isHit(cand)) continue;   // a ledge step is taken for an attack, never to guard or look around
           if (aiTrace) traceAiEvent("candidate", { to, action: cand });
           const predicted = apply(st, cand, { preview: true }); if (!predicted.ok) { if (aiTrace) traceAiEvent("rejected", { stage: "action-preview", to, action: cand, error: predicted.error }); continue; }
-          const harm = standoff && (cand.type === "strike" || cand.type === "grapple" || Object.values(predicted.state.actors).some((t) => t.side !== a.side && st.actors[t.id] && t.lf < st.actors[t.id].lf));
+          if (ledges.size && isHit(cand)) {   // the step's whole price in action points, its fall counted in: a ledge has to beat the walk to the same target
+            const key = targetKey(cand), price = to ? Math.max(0, a.tempo - (st.actors[a.id]?.tempo ?? a.tempo)) + moveHarm / Math.max(0.05, ledgeWorth) : 0;
+            if (!via) { if (!(reach.get(key) <= price)) reach.set(key, price); }
+            else {
+              if (!walkAp.has(key)) walkAp.set(key, cand.target ? walkApTo(s, a, actorAt(s, ...cand.target)) : Infinity);
+              if (Math.min(reach.get(key) ?? Infinity, walkAp.get(key)) <= price) { if (aiTrace) traceAiEvent("pruned", { stage: "ledge", to, action: cand, reason: "a-walk-is-cheaper" }); continue; }
+            }
+          }
+          const harm = standoff && (isBlow(cand) || cand.type === "grapple" || Object.values(predicted.state.actors).some((t) => t.side !== a.side && st.actors[t.id] && t.lf < st.actors[t.id].lf));
       const def = cand.type === "ability" ? ab(cand.ability) : null;
           const reliability = s.aiMinds?.[a.id]?.reliability?.[cand.ability || cand.type] ?? 1;
           // rules.hype: a believer in a Cultural Moment values everything but a look at the truth a little less.
@@ -816,8 +855,8 @@
           // used to: a proud President cast Public Promise three times a turn on an action that scored below zero.)
           const landCost = H.landCost(st, st.actors[a.id], cand) * (H.bossRules?.data?.land?.aiWoundCost || 0);   // plant-based people spare the land they don't know yet (engine/land.js)
           const mv = motivesOf(st, a), care = (cand.type === "guard" || cand.type === "recover") ? (mv.selfHealth ?? 1) : ["observe", "observePlace", "observePlant", "insight"].includes(cand.type) || (cand.type === "investigate" && studies) ? (mv.knowledge ?? 1) : 1;
-          const hits = cand.type === "strike" || cand.type === "grapple" || ["damage", "prototype", "recombine"].includes(def?.effect);   // Innovation's copies and fusions are attacks too (as window.js judges them)
-          const walk = to && amMove && hits && hitHere > 0 ? Math.max(0, a.tempo - (st.actors[a.id]?.tempo ?? a.tempo)) * amMove : 0;   // walk cost (rules.aiLedger.walkCost): walking to a better attack, when one is open from here, pays for the walk. Closing in from out of range, and walking to talk, film, raise an aura or set up, are priced as before
+          const hits = isBlow(cand) || cand.type === "grapple" || ["damage", "prototype", "recombine"].includes(def?.effect);   // Innovation's copies and fusions are attacks too (as window.js judges them)
+          const walk = via ? Math.max(0, a.tempo - (st.actors[a.id]?.tempo ?? a.tempo)) * ledgeWorth * (ledgerOn(s, a, "ledges").weight ?? 0.5) : to && amMove && hits && hitHere > 0 ? Math.max(0, a.tempo - (st.actors[a.id]?.tempo ?? a.tempo)) * amMove : 0;   // walk cost (rules.aiLedger.walkCost): walking to a better attack, when one is open from here, pays for the walk. Closing in from out of range, and walking to talk, film, raise an aura or set up, are priced as before
           const coach = coachTerm(s, st, a.id, cand, to, lessons);
           const idKind = hits ? "offense" : (cand.type === "guard" || cand.type === "recover") ? "defense" : null;
           const idTerm = (idSide && idReadings && idKind && tactical > 0 && H.UtilityAI?.innerDelta)
@@ -854,7 +893,7 @@
         // action is no better after the walk than before it, and the destination isn't clearly
         // better either, the move was drift on a mirage (R10's shuffle). Drop it and decide from
         // here instead; approach/guard/stall below handle the nothing-to-do case honestly.
-        const mv = apply(s, { type: "move", actor: a.id, to: best.to }, { preview: true });
+        const mv = apply(s, stepAct(a, best.to, viaOf(best.to)), { preview: true });
         const stAfter = mv.ok ? mv.state : null;
         const vDef = best.cand.type === "ability" ? ab(best.cand.ability) : null;
         const legalHere = apply(s, best.cand, { preview: true }).ok;
@@ -913,8 +952,8 @@
       // would buff instead of detouring to food). Costs one preview per walk-half decision.
       const rival = best === plainBest ? [...byTarget].filter(([k]) => k !== targetKey(best.cand)).reduce((m, [, r]) => !m || r.sc > m.sc ? r : m, null) : null;   // the best act on any other target
       const reason = reasonLine(s, a, best, rival, laPick?.rec === best ? laPick : null, best === plainBest ? walkRival : null);   // AI Sight I2
-      if (best.to && ledgerOn(s, a, "onePlan") && !apply(s, best.cand, { preview: true }).ok) return traceAiReturn("aiDecide:L574", ({ type: "move", actor: a.id, to: best.to, plan: reason ? { ...structuredClone(best.cand), reason } : structuredClone(best.cand) }));
-      return traceAiReturn("aiDecide:L574", (best.to ? { type: "move", actor: a.id, to: best.to } : reason ? { ...best.cand, reason } : best.cand));
+      if (best.to && ledgerOn(s, a, "onePlan") && !apply(s, best.cand, { preview: true }).ok) return traceAiReturn("aiDecide:L574", ({ ...stepAct(a, best.to, viaOf(best.to)), plan: reason ? { ...structuredClone(best.cand), reason } : structuredClone(best.cand) }));
+      return traceAiReturn("aiDecide:L574", (best.to ? stepAct(a, best.to, viaOf(best.to)) : reason ? { ...best.cand, reason } : best.cand));
     }
     // Observation options are costly to build (path searches for plant routes) and were rebuilt for every candidate that
     // was scored, which tripled sim time. The decision loop builds them once per previewed state and scores from that.
@@ -1059,7 +1098,7 @@
       if (foes.length > friends.length) return "outnumbered";
       if (units.some((u) => u.side === a.side && !u.defeated && !u.notArrived && u.maxLF > 0 && u.lf < u.maxLF * 0.5)) return "hurt";
       const foeAt = (t) => Array.isArray(t) && units.some((u) => u.side !== a.side && u.side !== "bystander" && H.Instinct.standing(u) && u.x === t[0] && u.y === t[1]);
-      if (!out.some((c) => (c.type === "strike" || c.type === "ability") && foeAt(c.target))) return "noAttack";
+      if (!out.some((c) => (isBlow(c) || c.type === "ability") && foeAt(c.target))) return "noAttack";
       return null;
     }
     function candidates(s, id, keepObservation = false, withObservation = true) {
@@ -1111,6 +1150,8 @@
       for (const m of (s.wild || []).filter((w) => provokersOf(s, a).has(w.id))) if (!a.status?.soothed && dist(s, a.x, a.y, m.x, m.y) <= H.strikeRange(s, a) && a.tempo >= s.rules.actionCosts.strikeMin)
         out.push({ type: "strike", actor: id, target: [m.x, m.y], effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });   // a communed plant strikes back at what hit it or its owner
       for (const f of foes) if (!a.status?.soothed && (dist(s, a.x, a.y, f.x, f.y) <= H.strikeRange(s, a) || relays.some(([x, y]) => dist(s, x, y, f.x, f.y) <= H.strikeRange(s, a))) && !ClassRuntime?.bowBlocked?.(s, a, f, classH()) && a.tempo >= s.rules.actionCosts.strikeMin) out.push({ type: "strike", actor: id, target: [f.x, f.y], effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });
+      for (const f of gunTargets(s, a)) out.push({ type: "gunShot", actor: id, target: [f.x, f.y] });   // Gun system GU4: Shoot, beside Strike
+      if (a.gun && !(a.gun.shots > 0) && ledgerOn(s, a, "gun") && !foeBeside(s, a)) out.push({ type: "reloadGun", actor: id });   // empty, and nobody close enough to punish it
       // Grapple (content.js rules.grapple): an adjacent, holdable opponent that is not already held.
       { const G = s.rules.grapple; if (G && !a.status?.soothed && a.tempo >= H.grappleCost(s, a)) for (const f of foes) if (dist(s, a.x, a.y, f.x, f.y) <= G.range && !f.massive && !f.boss && !H.grappled(s, f) && !(f.regripImmuneUntil >= s.round)) out.push({ type: "grapple", actor: id, target: [f.x, f.y] }); }
       if (H.grappled(s, a) && !a.status.submission && a.tempo >= H.breakCost(s, a)) out.push({ type: "breakGrapple", actor: id });
@@ -1450,7 +1491,7 @@
       if (!me || !v || v.defeated || decider(s)?.actor !== a.id || !(me.tempo > 0)) return null;
       let best = null;
       for (const f of candidates(s, a.id, false, false)) {
-        if (f.type !== "strike" && f.type !== "ability") continue;
+        if (!isBlow(f) && f.type !== "ability") continue;
         if (f.type === "ability" && manifest(s, me, f.ability)?.tier === "ultimate") continue;
         const p = apply(s, f, { preview: true }); if (!p.ok) continue;
         const st = settleNone(p.state);
@@ -1500,6 +1541,7 @@
       const memo = attackMemo.get(s); if (memo && memo.id === a.id && memo.tempo === a.tempo) return memo.can;
       const foeOn = ([x, y]) => { const t = actorAt(s, x, y); return t && !t.defeated && t.side !== a.side && !H.Tourist?.is(t); };
       const can = (a.tempo >= s.rules.actionCosts.strike && Object.values(s.actors).some((t) => foeOn([t.x, t.y]) && dist(s, a.x, a.y, t.x, t.y) <= H.strikeRange(s, a)))
+        || gunTargets(s, a).length > 0
         || availableAbilities(s, a.id).some((x) => x.affordable && x.m.effect === "damage" && x.m.tier !== "ultimate" && targeting(s, a.id, x.id).legal.some((l) => foeOn(l.at)));
       attackMemo.set(s, { id: a.id, tempo: a.tempo, can }); return can;
     }
@@ -2114,6 +2156,7 @@
       if (hit === undefined) {
         const R = st.rules.actionCosts || {};
         hit = a.tempo >= R.strikeMin && Object.values(st.actors).some((t) => !t.defeated && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander" && H.PostHuman.atWar(st, a, t) && H.Civilian.atWar(st, a, t) && (H.Visitors?.atWar(st, a, t) ?? true) && H.Factions.atWar(st, a, t) && dist(st, a.x, a.y, t.x, t.y) <= H.strikeRange(st, a) && apply(st, { type: "strike", actor: a.id, target: [t.x, t.y], effort: Math.min(R.strike, R.strikeMax, a.tempo) }, { preview: true }).ok);
+        hit ||= gunTargets(st, a).length > 0;
         gradeStrikeMemo.set(st, hit);
       }
       return hit;
@@ -2181,6 +2224,7 @@
       return v;
     }
     function rawScore(s, id, cand) {
+      if (cand.type === "reloadGun") return reloadValue(s, id, cand);
       if(cand.type==="recoverWater")return H.waterRecovery(s,s.actors[id])?.allowed ? 18 : -1;
       if (cand.type === "surface") {
         const u = s.actors[id], D = s.pockets?.deep;
@@ -2548,7 +2592,7 @@
       const killBonus = killBeatsAll(s, a, pv, (d, t) => robotMul(t) * (answering?.has(d.id) && (t.reaction > 0 || t.freeReactionVs === a.id || t.status?.guard) ? 0.5 : 1) * (1 - (pv.hidden?.[d.id] || 0)));
       if (tgt && tgt.status.parry && !s.disclosures[tgt.id].rebound) {
         // the AI can't see the parry; score as if it weren't there
-        const m = cand.type === "strike" ? { potency: s.rules.strike.potency } : manifest(s, a, cand.ability, cand);
+        const m = isBlow(cand) ? { potency: s.rules.strike.potency } : manifest(s, a, cand.ability, cand);
         dmg = Math.max(dmg, m.potency); self = 0;
       }
       const cMan = cand.type === "ability" ? manifest(s, a, cand.ability, cand) : null, inspiredUlt = !!cMan && !!H.inspiredPay?.(s, a, cMan);
@@ -2556,12 +2600,12 @@
       if (cand.type === "ability") { const bp = breachPrice(s, a, manifest(s, a, cand.ability, cand)); if (bp?.lf) self += bp.lf; }   // Declared Terms (helper above): the breach penalty LF lands on the breacher, unseen by previews
       // C6 retaliation (muse sandbox batch 5): a fresh attacker (hit me within 2 rounds) is worth extra to a grudge-holder.
       let spite = 0;
-      if (tgt && a.lastHit?.by === tgt.id && s.round - (a.lastHit.round ?? -99) <= 2 && (dmg > 0 || cand.type === "strike")) {
+      if (tgt && a.lastHit?.by === tgt.id && s.round - (a.lastHit.round ?? -99) <= 2 && (dmg > 0 || isBlow(cand))) {
         const ids = new Set((a.traits || []).map(t => typeof t === "string" ? t : t?.id));
         spite = ids.has("vengeful") ? 3 : ids.has("rivalrous") ? 1.5 : ids.has("competitive") ? 1 : 0;
       }
-      const playful = (dmg > 0 || cand.type === "strike") ? playfulTarget(s, a, cand) : 0;
-      const heed = (dmg > 0 || cand.type === "strike") ? (H.States?.holdBack?.(s, a) || 0) : 0;   // advice (states.js holdBack): a valued adviser's warning weighs on attacking
+      const playful = (dmg > 0 || isBlow(cand)) ? playfulTarget(s, a, cand) : 0;
+      const heed = (dmg > 0 || isBlow(cand)) ? (H.States?.holdBack?.(s, a) || 0) : 0;   // advice (states.js holdBack): a valued adviser's warning weighs on attacking
       const def = cand.type === "ability" ? ab(cand.ability) : null;
       const foeNear = Object.values(s.actors).some((t) => !t.defeated && !H.Tourist?.is(t) && t.side !== a.side && dist(s, a.x, a.y, t.x, t.y) <= (s.rules.aiLedger?.threatRangeSelf ?? 6));
       let develop = def && !a.communed && foeNear && ["nurseLog", "successionPatch"].includes(def.effect) && !(s.successionPatches || []).some((p) => p.owner === a.id)
@@ -2662,11 +2706,14 @@
     // buys nothing (Mala's Survive log, 2026-10-14). Read from the log back to the turn's start; any entry of this unit that
     // is not part of moving ends the scan, so an unknown kind only makes the rule looser, never stricter.
     const MOVE_KINDS = new Set(["move", "tempo", "traitShown", "climb", "drop", "fall", "terrain", "turn-end"]);
+    // With ledges on, a climb and a jump are moving too: their tiles count, and neither the points they spend nor a landing's hurt ends the scan.
     const steppedThisTurn = (s, a) => {
-      const out = new Set();
+      const out = new Set(), led = !!ledgerOn(s, a, "ledges");
       for (let i = s.log.length - 1; i >= 0; i--) {
         const e = s.log[i]; if (e.actor !== a.id) continue;
         if (e.kind === "turn") break;
+        if (led && ((e.kind === "tempo" && / on (Climb|Jump)\b/.test(e.text || "")) || (e.kind === "damage" && e.target === a.id))) continue;
+        if (led && (e.kind === "climb" || e.kind === "jump")) { for (const [x, y] of e.path || []) out.add(`${x},${y}`); continue; }
         if (!MOVE_KINDS.has(e.kind) || (e.kind === "tempo" && !/ on Move /.test(e.text || "") && !/action points\.$/.test(e.text || ""))) break;
         if (e.kind === "move" && !e.forced) for (const [x, y] of e.path || []) out.add(`${x},${y}`);
       }
@@ -2724,6 +2771,66 @@
       }
       return value * W.displacement;
     }
+    // Ledges (claude-ai-climb-jump-spec CJ1; Mala, R-20261213-14: "it should be considered a normal move in their mind"): a climb or a
+    // jump is a step with a price. rules.aiLedger.ledges is the switch. A unit afraid of falling takes neither by choice; the hero's own
+    // self-traits are copied onto the hero unit, so that fear is read for everyone else (R-20261213-25).
+    const ledgesFor = (s, a) => (a.id !== "player" && hasTrait(a, "afraidOfFalling") ? null : ledgerOn(s, a, "ledges"));
+    const stepAct = (a, to, via) => ({ type: via || "move", actor: a.id, to });
+    const ledgeAp = (s, a, via) => Math.round((via === "climb" ? H.climbCost(s, a) : H.jumpCost(s, a)) * H.costMul(s, a));   // what spendTempo charges; the offers ignore the hold's and slime's share
+    const ledgeLandingOk = (s, a, x, y, ctx) => (!ctx || H.EM.canEndAt(a, [x, y], ctx).ok) && (desperate(a) || !knownTrapOn(s, a, x, y));   // the two checks a walk has and the offers do not
+    function ledgeSteps(s, a) {
+      if (!ledgesFor(s, a)) return [];
+      const offers = [...H.climbOptions(s, a.id).map((o) => ({ to: o.to, via: "climb" })), ...H.jumpOptions(s, a.id).map((o) => ({ to: o.to, via: "jump" }))];
+      if (!offers.length) return [];
+      const walk = new Set(moveOptions(s, a.id).map((o) => o.to.join(","))), ctx = isMonster(a) ? monsterCtx(s) : null;
+      return offers.filter((o) => !walk.has(o.to.join(",")) && ledgeLandingOk(s, a, ...o.to, ctx));
+    }
+    // LF a controlled jump of this height costs the jumper (applyFall, halved by the Jump).
+    const jumpHarm = (s, a, drop) => (a.form?.golden || (a.passives?.humbleGift || 0) > (a.humbleFallsNegated || 0) || ClassRuntime?.aeroForce?.(a) === "weight" || hasTrait(a, "atlasBones") ? 0
+      : Math.max(0, drop - 1) * s.rules.fallDamagePerLevel / 2 * (a.passives?.fallDamageMul || 1));
+    // The cheapest way to a goal in action points, ledges counted: a climb costs its price, a jump its price plus the fall at what an
+    // action point is worth. null when there is no way, or the map has no ledge. A ledge dearer than a full turn is a wall, so nobody
+    // waits at the foot of one it can never pay for; a fall that would defeat the unit is no way down.
+    function ledgeRoute(s, a, goal) {
+      if (!ledgerOn(s, a, "ledges") || (H.Injury?.gradeOf(a, "legs") || 0) === 2 || ClassRuntime?.flies(a) || a.awakened) return null;
+      const takes = !!ledgesFor(s, a);   // a unit afraid of falling still plans its walk: the long way round is all it has
+      const { heightAt, inside, unitAt, barrierAt, dreamSame } = H, A = s.arena;
+      const steep = (x, y, nx, ny) => Math.abs(heightAt(s, nx, ny) - heightAt(s, x, y)) >= 2 && !H.usableRamp(s, x, y, nx, ny);
+      let any = false; for (let y = 0; y < A.h && !any; y++) for (let x = 0; x < A.w && !any; x++) any = (x + 1 < A.w && steep(x, y, x + 1, y)) || (y + 1 < A.h && steep(x, y, x, y + 1));
+      if (!any) return null;
+      const full = s.rules.actionPointsPerTurn, up = ledgeAp(s, a, "climb"), down = ledgeAp(s, a, "jump"), worth = Math.max(0.05, apWorth(s, a)), ctx = isMonster(a) ? monsterCtx(s) : null;
+      const at = (x, y) => `${x},${y}`, goalKey = at(goal.x, goal.y), cost = new Map([[at(a.x, a.y), 0]]), from = new Map(), queue = [[a.x, a.y, 0]];
+      while (queue.length) {
+        queue.sort((m, n) => m[2] - n[2]); const [x, y, c] = queue.shift();
+        if (c > cost.get(at(x, y))) continue;
+        if (at(x, y) === goalKey) break;
+        for (const [dx, dy] of H.DIRS) {
+          const nx = x + dx, ny = y + dy, k = at(nx, ny), end = k === goalKey;
+          if (!inside(s, nx, ny) || !dreamSame(s, x, y, nx, ny)) continue;
+          const occ = unitAt(s, nx, ny), wall = barrierAt(s, nx, ny), other = occ && occ.id !== a.id;
+          if (!end && (other || (wall && !wall.passable) || (tileAt(s, nx, ny).blocksMove && !(H.waterAt(s, nx, ny) && !H.cannotSwim(a))))) continue;
+          if (H.sized(a) && !H.footOpen(s, a, nx, ny, "move", [goal.x, goal.y])) continue;
+          let step, via = null;
+          if (steep(x, y, nx, ny)) {
+            const rise = heightAt(s, nx, ny) - heightAt(s, x, y);
+            if (!takes || other || tileAt(s, nx, ny).blocksMove || !ledgeLandingOk(s, a, nx, ny, ctx)) continue;   // nobody climbs onto a held tile: beside the goal at another height is not there yet
+            if (rise > 0) { via = "climb"; step = up; if (up > full) continue; }
+            else { const harm = jumpHarm(s, a, -rise); via = "jump"; step = down + harm / worth; if (down > full || harm >= a.lf) continue; }
+          } else if (end) step = 0;   // beside it on ground it can reach over
+          else { step = H.movementTempoCost(s, a, [[x, y], [nx, ny]]); if (!Number.isFinite(step)) continue; }
+          if (c + step < (cost.get(k) ?? Infinity)) { cost.set(k, c + step); from.set(k, [x, y, via]); queue.push([nx, ny, c + step]); }
+        }
+      }
+      if (!from.has(goalKey)) return null;
+      const steps = []; for (let k = goalKey; from.has(k);) { const [x, y, via] = from.get(k); steps.unshift({ to: k.split(",").map(Number), via }); k = at(x, y); }
+      const first = steps.findIndex((q) => q.via);
+      return { steps, first };   // first -1: the cheapest way is all walking
+    }
+    // Action points the plain walk to a unit's side costs, or Infinity with no way round.
+    function walkApTo(s, a, u) {
+      const way = u && paths(s, a.x, a.y, 99, "move", [u.x, u.y]).pathTo(u.x, u.y);
+      return way ? H.movementTempoCost(s, a, way.slice(0, -1)) : Infinity;
+    }
     function approach(s, a, toward = null) {
       if (!toward && canPursueDeep(s, a)) {   // BD2: Swimmer/water-breathing pursuer walks to nearest water tile to dive
         const landFoe = Object.values(s.actors).some((f) => H.Instinct.standing(f) && !H.Tourist?.is(f) && f.side !== a.side && f.side !== "bystander" && H.astralSameRegion(s, a.x, a.y, f.x, f.y));
@@ -2757,6 +2864,19 @@
       const bleed = (to) => (P.pathTo(to[0], to[1]) || []).slice(1).reduce((n, [x, y]) => n + (tileAt(s, x, y).hazard || 0), 0);
       const route = paths(s, a.x, a.y, 99, "move", [foe.x, foe.y]).pathTo(foe.x, foe.y);
       const hereD = dist(s, a.x, a.y, foe.x, foe.y), waterHere = waterRisk(s, a, [a.x, a.y]);
+      const over = ledgeRoute(s, a, foe);
+      if (over?.first >= 0) {   // the cheapest way crosses a ledge: take it here, or walk to its foot
+        const { to, via } = over.steps[over.first];
+        if (over.first === 0) {
+          if (a.tempo < ledgeAp(s, a, via)) return null;   // at the foot, short of points: next turn pays for it
+          const r = steppedThisTurn(s, a).has(H.key(...to)) ? null : apply(s, stepAct(a, to, via), { preview: true });
+          if (r?.ok && !r.state.actors[a.id]?.defeated) return stepAct(a, to, via);
+        } else {
+          const along = new Map(over.steps.slice(0, over.first).map((q, i) => [H.key(...q.to), i])); let foot = null;
+          for (const o of forward) { const i = along.get(H.key(...o.to)); if (i != null && (!foot || i > foot.i)) foot = { i, to: o.to }; }
+          if (foot) return stepAct(a, foot.to);
+        }
+      }
       if (route && route.length > 1) {
         const step = new Map(route.map(([x, y], i) => [H.key(x, y), i]));
         let along = null;
@@ -2765,6 +2885,13 @@
           const progress = i > 0 ? i : hereD - dist(s, o.to[0], o.to[1], foe.x, foe.y);
           const v = progress - bleed(o.to) + waterHere - waterRisk(s, a, o.to);
           if ((i > 0 || progress > 0) && (!prior || v > 0) && (!along || v > along.v)) along = { v, to: o.to };
+        }
+        if (along && over && !step.has(H.key(...along.to))) {   // under a ledge the tile nearest the goal can be farther on foot: off the route, only a shorter walk is progress (else it paces beneath it)
+          const r = apply(s, stepAct(a, along.to), { preview: true });
+          if (!r.ok || !(walkApTo(r.state, r.state.actors[a.id], foe) < walkApTo(s, a, foe))) {
+            let on = null; for (const o of forward) { const i = step.get(H.key(...o.to)); if (i > 0 && (!on || i > on.i)) on = { i, to: o.to }; }
+            if (on) along = on;
+          }
         }
         if (along) return { type: "move", actor: a.id, to: along.to };
       }

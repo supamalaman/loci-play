@@ -79,6 +79,21 @@
       // Vivipary VVp (muse-vivipary-spec; R-20261206-19): read in terrain/propagule.js land() via owner.perkMods.ranks.nurseryHand; matureYoung keeps the bonus (VVq, R-20261212-07).
       nurseryHand: { name: "Nursery Hand", cap: 2, requiresDeed: { id: "communed", n: 3 },
         text: "Young mangroves your communed mangrove drops root with +3 LF per rank, and keep it when they grow." },
+      // Interaction perks S2 (claude-interaction-perks-RTB): Board/night/verbs/cook/care. Ranks ride a.perkMods.ranks. The Bingo Book perks wait for S2b (R-20261213-64).
+      huntersLicense: { name: "Hunter's License", cap: 1, requiresDeed: { id: "boardJobs", n: 3 },
+        text: "The Notice Board keeps a fourth posting for you." },
+      bindersContract: { name: "Binder's Contract", cap: 3, requiresDeed: { id: "sealed", n: 1 },
+        text: "The capture chance for a held or broken foe starts 2% higher per rank." },
+      nightShift: { name: "Night Shift", cap: 2, requiresDeed: { id: "nightWins", n: 3 },
+        text: "Night is yours: concealment you cast lasts 1 more turn per rank at night." },
+      fieldMedicsHabit: { name: "Field Medic's Habit", cap: 2, requiresDeed: { id: "mended", n: 4 },
+        text: "MEND heals 2 more per rank, up to 14; MEND and TEND cost 3 AP less per rank, down to 15." },
+      hearthCook: { name: "Hearth Cook", cap: 2, requiresDeed: { id: "cooked", n: 4 },
+        text: "Cooking in a fight costs 5 AP less per rank, down to 10 (Chef Knives go lower); at rank 2 rain does not spoil your fire." },
+      keeperOfHeirlooms: { name: "Keeper of Heirlooms", cap: 2, requiresDeed: { id: "careSessions", n: 6 },
+        text: "Your belongings wake sooner: they stir after 9 care at rank 1, 8 at rank 2." },
+      wardOfTheWild: { name: "Ward of the Wild", cap: 2, requiresDeed: { id: "communed", n: 5 },
+        text: "Plants answer you more warmly: +1 Gaia regard per plant communed per rank." },
     },
     titles: [{ level: 5, name: "Blooded" }, { level: 10, name: "Veteran" }, { level: 20, name: "Paragon" }, { level: 40, name: "Mythic" }],
   };
@@ -135,6 +150,8 @@
   const BankRules = () => (typeof module === "object" && module.exports ? require("./bank.js") : (typeof self !== "undefined" ? self.ConceptCombatBank : null)) || null;   // Seed Bank SB1
   // Sunken ruins R1 (claude-sunken-ruins-spec 4.1): the dive's record, normalised by dive/dive.js, looked up when used.
   const DiveRules = () => (typeof module === "object" && module.exports ? require("../dive/dive.js") : (typeof self !== "undefined" ? self.ConceptCombatDive : null)) || null;
+  // Story door ST1 (claude-malaman-story-spec): the campaigns' bookmarks, normalised by story/story.js.
+  const StoryRules = () => (typeof module === "object" && module.exports ? require("../story/story.js") : (typeof self !== "undefined" ? self.ConceptCombatStory : null)) || null;
   function createAccount({ name = "Warden", unlockOrder = "benefit", seed = 0, created = null, choose = false } = {}) {
     let order = benefitOrder.map((b) => b.id);
     if (unlockOrder === "random") order = [...order.filter((id) => !benefitOrder.find((b) => b.id === id)?.starter).sort((a, b) => hash(`${seed}:${a}`) - hash(`${seed}:${b}`)), ...order.filter((id) => benefitOrder.find((b) => b.id === id)?.starter)];   // a starter has no level slot: it stays last, outside the shuffle (Raven K2)
@@ -143,6 +160,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     account.sageDream = { battles: 0, pvWins: 0 };   // W5.3: the Sage's dream ladder persists across demonstrations
     account.cases = Casebook() ? Casebook().normalize() : { open: {}, closed: [], convicted: {} };   // Investigate I5a: open cases against enemy classes (account/casebook.js)
     account.dive = DiveRules() ? DiveRules().normalize() : { read: {}, taken: {}, dives: 0, band: 1, opened: [1] };   // Sunken ruins R1: the Pond dive's record (dive/dive.js)
+    { const ST = StoryRules(); if (ST) account.story = ST.normalize(); }   // Story door ST1: every campaign at its first scene
     account.exiles = {}; account.crewRep = {};   // Exile T0a: housed exiles by id, and the per-subfaction standing (empty until T1 moves it)
     { const BK = BankRules(); if (BK) account.bank = BK.normalizeBank(); }   // Seed Bank SB1 (merge fix 1.3.587): a new account starts with the empty bank deserialize gives, so a save round-trips
     if (choose || rules.familiarTokens) account.familiars = { tokens: tokensEarnedAt(1), picks: [], lastPick: null, done: false };   // a new account chooses its first familiar (S2 draws the scene)
@@ -406,7 +424,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   // deed against a character pays 1, the second 0.5, the third and later 0 (fractions count toward gates; shown floored).
   const DEED_TEXT = { persuaded: "foes persuaded", sealed: "foes sealed", storm: "wins in rain or squall", sun: "wins under clear sun or heat",
     nightWins: "wins at night", mended: "MENDs", salvaged: "SALVAGEs", cooked: "meals cooked", communed: "plants communed", boardJobs: "Board jobs done",
-    busks: "busks", hires: "Hall hires", debtsCleared: "debts cleared in full" };
+    busks: "busks", hires: "Hall hires", debtsCleared: "debts cleared in full", careSessions: "care sessions on gear" };
   // Single-deed writer for town actions (S1a: busk success, Hall hire buy). Real play only; never spent.
   function noteDeed(account, id, n = 1, { test = false } = {}) {
     if (test || !account || !id || !(n > 0)) return { account, gained: 0 };
@@ -675,6 +693,7 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     { const BL = BondLedger(); d.bonds = BL ? BL.normalize(a.bonds) : (a.bonds && typeof a.bonds === "object" && !Array.isArray(a.bonds) ? a.bonds : {}); }   // Bonds B1: an old save has none and loads with {}
     { const BK = BankRules(); if (BK) d.bank = BK.normalizeBank(a.bank); }   // Seed Bank SB1: an old save has no bank and loads an empty one
     { const DR = DiveRules(); d.dive = DR ? DR.normalize(a.dive) : { read: {}, taken: {}, dives: 0, band: 1, opened: [1] }; }   // Sunken ruins R1: an old save has no dive record and loads an empty one
+    { const ST = StoryRules(); if (ST) d.story = ST.normalize(a.story); }   // Story door ST1: an old save starts every campaign at its first scene; a broken part loads as its default
     d.cases = Casebook() ? Casebook().normalize(a.cases) : (a.cases && typeof a.cases === "object" ? a.cases : { open: {}, closed: [], convicted: {} });   // Investigate I5a: an old save has none and loads empty
     return d;
   }

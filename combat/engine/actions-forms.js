@@ -27,7 +27,8 @@
           const plant = here.find((o) => o.kind === "plant" && o.hp > 0);
           // Invasive creeper (Mala, 2026-10-25: "burn plant is saying no plant is next to me even though creepers are coming up"):
           // fire clears the vine from that tile and banks the burn step, but an invasive leaves no ashes worth calling back.
-          const fk = !plant && H.clearKindAt(s, x, y);
+          const fk = !plant && H.clearKindAt(s, x, y, true), wet = !plant && !fk && H.clearKindAt(s, x, y);
+          if (wet) return `${H.fieldLabel(wet)} is too wet to burn. Strikes wear it down while nobody stands on it.`;   // refused before the AP and the rite step
           if (fk) {
             const spend = spendTempo(s, a, R.burnAp, "Burn"); if (spend) return spend;
             H.clearFootprint(s, a, [[x, y]], { fire: true, amount: 1 });

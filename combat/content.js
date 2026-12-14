@@ -409,7 +409,7 @@
     // was priced at 0.01, so any small gain justified walking three tiles); reserve charges `value` for spending below one's cheapest reactive
     // answer with a shooter in range; traitActs lets beliefs and focus act (robot harm multipliers, believers preach,
     // ritual start odds by focus trait, ADHD's taste for variety (variety)). Each takes `sides` for a one-sided sim arm.
-    aiLedger: { wallLine: false, curiosity: false, lookahead: false, answerModel: { on: true, prior: 0.15, announcedPrior: 0.5, costWeight: 1 }, walkCost: { on: true, weight: 0.5 }, reserve: { on: false, value: 3, range: 6 }, onePlan: { on: true },
+    aiLedger: { wallLine: false, curiosity: false, lookahead: false, answerModel: { on: true, prior: 0.15, announcedPrior: 0.5, costWeight: 1 }, walkCost: { on: true, weight: 0.5 }, reserve: { on: false, value: 3, range: 6 }, onePlan: { on: true }, gun: { on: true, reload: 6, cover: 4 }, ledges: { on: true, weight: 0.5 },
       // AI inner dialogue (claude-ai-inner-dialogue-spec ID1): temperament × body at decision time. Ships off; The Wound Speaks turns it on. Weights provisional (ID2 sims).
       innerDialogue: { on: false, cap: 4, w: {
         press: { hurt: { offense: 3, defense: -2 }, shaken: { offense: 2, defense: -1 }, strained: { offense: 2, defense: -2 } },

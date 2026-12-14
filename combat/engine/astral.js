@@ -172,9 +172,9 @@
     function placeRuins(s) {
       const DD = DiveData(); if (!DD) return null;
       const D = s.pockets?.deep; if (!D?.ready) return null;
-      const sites = (DD.sites ? DD.sites(1) : []).filter((b) => b && b.id);
-      if (!sites.length) return null;
       const acct = ruinsAcct(s);
+      const sites = (DD.sites ? DD.sites(1) : []).filter((b) => b && b.id && (!b.guardian || acct.read[b.id]));   // a held site is read by beating its guardian (R5), never from a battle
+      if (!sites.length) return null;
       const ordered = [...sites.filter((b) => !acct.read[b.id]), ...sites.filter((b) => acct.read[b.id])].slice(0, 2);
       const h = s.arena.map?.length || 1;
       const offs = [[-2, 3], [2, 5]];

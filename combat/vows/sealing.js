@@ -110,13 +110,23 @@
     if ((foe.willpower ?? foe.maxWillpower ?? 1) <= 0) return "broken";
     return null;
   }
-  function catchChance(s, foe) {
+  function catchChance(s, foe, sealer = null) {
     if (gateOf(s, foe) === "willing") return 1;
     const max = foe?.maxLF || 1, missing = Math.max(0, 1 - (foe?.lf ?? max) / max);
-    return Math.min(RULES.capChance, RULES.baseChance + Math.floor(missing / RULES.missingStep + 1e-9) * RULES.missingBonus);
+    // A06 Binder's Contract: +2% per rank for a held or broken foe. TB6 Binder's Patience: base starts at 10% (not 5%).
+    const who = sealer || Object.values(s?.actors || {}).find((u) => u?.side === "player") || null;
+    const binderRank = Math.max(0, who?.perkMods?.ranks?.bindersContract || who?.perks?.bindersContract || 0);
+    const patience = !!(who && ((who.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === "bindersPatience") || who.traitIds?.includes?.("bindersPatience")));
+    const base = (patience ? 0.10 : RULES.baseChance) + 0.02 * binderRank;
+    return Math.min(RULES.capChance, base + Math.floor(missing / RULES.missingStep + 1e-9) * RULES.missingBonus);
+  }
+  function offeringPhiFor(sealer) {
+    // TB6 Binder's Patience: sealing offering costs 7 ΦF, not 10.
+    const patience = !!(sealer && ((sealer.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === "bindersPatience") || sealer.traitIds?.includes?.("bindersPatience")));
+    return patience ? 7 : RULES.offeringPhi;
   }
   function spendOffering(s, sealer) {
-    sealer.pf = Math.max(0, (sealer.pf ?? 0) - RULES.offeringPhi);
+    sealer.pf = Math.max(0, (sealer.pf ?? 0) - offeringPhiFor(sealer));
   }
   // Spend one vessel from the pouch. The apprentice shard (pouch.free) goes first when a shard is spent: its catch is
   // practice, kept for bead progress but never sold (Mala, 2026-10-27: "free shard can't be sold").
@@ -150,9 +160,10 @@
     if (!gate) return { ok: false, error: `${foe.name} must be held, will-broken, or willing first.` };
     const need = vesselFor(foe), vessel = smallestOwned(s, need);
     if (!vessel) return { ok: false, error: `No vessel in the pouch can hold ${foe.name} (needs ${VESSEL_NAME[need]} or better).` };
-    if ((sealer.pf ?? 0) < RULES.offeringPhi) return { ok: false, error: `The offering is ${RULES.offeringPhi} ΦF. The beast eats first.` };
+    const offer = offeringPhiFor(sealer);
+    if ((sealer.pf ?? 0) < offer) return { ok: false, error: `The offering is ${offer} ΦF. The beast eats first.` };
     spendOffering(s, sealer);
-    const chance = catchChance(s, foe);
+    const chance = catchChance(s, foe, sealer);
     const roll = chance >= 1 ? true : typeof s.chance === "function" ? s.chance(chance) : Math.random() < chance;
     if (!roll) return { ok: false, kept: true, chance, text: `${foe.name} refuses the ${vessel} (${Math.round(chance * 100)}%). The vessel is unspent; the offering is eaten.` };
     bind(s, sealer, foe, vessel, spendVessel(s, vessel));
@@ -193,7 +204,8 @@
     if (!gate && !foe.status?.sealedBeast) return { ok: false, error: `${foe.name} must be held, will-broken, or willing first.` };
     const need = vesselFor(foe), vessel = smallestOwned(s, need);
     if (!vessel) return { ok: false, error: `No vessel in the pouch can hold ${foe.name}.` };
-    if ((sealer.pf ?? 0) < RULES.offeringPhi) return { ok: false, error: `The offering is ${RULES.offeringPhi} ΦF. The beast eats first.` };
+    const offer = offeringPhiFor(sealer);
+    if ((sealer.pf ?? 0) < offer) return { ok: false, error: `The offering is ${offer} ΦF. The beast eats first.` };
     spendOffering(s, sealer);
     bind(s, sealer, foe, vessel, spendVessel(s, vessel));
     foe.caughtByReaper = true;   // death-powered: no bind to drop, caught outright at battle end
@@ -237,5 +249,5 @@
     return out;
   }
   function finishDebt(s) { return s.inheritanceDebt || 0; }
-  return { RULES, VESSELS, VESSEL_NAME, pouch, takePack, returnPouch, vesselFor, gateOf, catchChance, seal, unseal, grant, declare, declarationOf, reaper, roundHook, smashHook, onSealerDown, finishCaught, finishDebt };
+  return { RULES, VESSELS, VESSEL_NAME, pouch, takePack, returnPouch, vesselFor, gateOf, catchChance, offeringPhiFor, seal, unseal, grant, declare, declarationOf, reaper, roundHook, smashHook, onSealerDown, finishCaught, finishDebt };
 });

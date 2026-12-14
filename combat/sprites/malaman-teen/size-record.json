@@ -1,0 +1,289 @@
+{
+ "poses": {
+  "block.png": {
+   "canvas": [
+    235,
+    244
+   ],
+   "alpha_size_px": [
+    223,
+    232
+   ],
+   "bbox": [
+    6,
+    6,
+    229,
+    238
+   ],
+   "sha256": "32db00322044e3beda7072d84dc90b331d1cbe7559b978cadab79d4b47e40cf4"
+  },
+  "cast-def.png": {
+   "canvas": [
+    201,
+    274
+   ],
+   "alpha_size_px": [
+    189,
+    262
+   ],
+   "bbox": [
+    6,
+    6,
+    195,
+    268
+   ],
+   "sha256": "507517c5471fc86cf7ec493b161a8ea8eacb2b414890186fa9a431424d2184f8"
+  },
+  "cast-off.png": {
+   "canvas": [
+    241,
+    264
+   ],
+   "alpha_size_px": [
+    229,
+    252
+   ],
+   "bbox": [
+    6,
+    6,
+    235,
+    258
+   ],
+   "sha256": "10a9b6b2b0a1af9e231da12ffa77160c4b7852ba72896052d024734bd44c5dae"
+  },
+  "cast.png": {
+   "canvas": [
+    241,
+    264
+   ],
+   "alpha_size_px": [
+    229,
+    252
+   ],
+   "bbox": [
+    6,
+    6,
+    235,
+    258
+   ],
+   "sha256": "10a9b6b2b0a1af9e231da12ffa77160c4b7852ba72896052d024734bd44c5dae"
+  },
+  "dodge.png": {
+   "canvas": [
+    240,
+    255
+   ],
+   "alpha_size_px": [
+    228,
+    243
+   ],
+   "bbox": [
+    6,
+    6,
+    234,
+    249
+   ],
+   "sha256": "c8f4aa8b9d1e9b5b45cd0596e012f91229a802d29f50d4302bcdea8a089b1e3b"
+  },
+  "idle.png": {
+   "canvas": [
+    232,
+    271
+   ],
+   "alpha_size_px": [
+    220,
+    259
+   ],
+   "bbox": [
+    6,
+    6,
+    226,
+    265
+   ],
+   "sha256": "341457e16d431f309bc9163999e0185470e55168d1f0e4359e5fb95f9e67e6a5"
+  },
+  "knockback.png": {
+   "canvas": [
+    231,
+    252
+   ],
+   "alpha_size_px": [
+    219,
+    240
+   ],
+   "bbox": [
+    6,
+    6,
+    225,
+    246
+   ],
+   "sha256": "0b9d51bd83f761d8db64739bce72f63ed72d3bf5d1761169d5b1ab2364e19544"
+  },
+  "knocked-out.png": {
+   "canvas": [
+    255,
+    154
+   ],
+   "alpha_size_px": [
+    243,
+    142
+   ],
+   "bbox": [
+    6,
+    6,
+    249,
+    148
+   ],
+   "sha256": "ba1247d5572cb4451bfe508d397167809f852d4865912be06918016051ac1b1d"
+  },
+  "portrait-angry.png": {
+   "canvas": [
+    234,
+    273
+   ],
+   "alpha_size_px": [
+    234,
+    269
+   ],
+   "bbox": [
+    0,
+    4,
+    234,
+    273
+   ],
+   "sha256": "b2d0fb1bbd1265765fb0e59687cc22d82996a313c24488f3bb241a99ca1eb17e"
+  },
+  "portrait-happy.png": {
+   "canvas": [
+    238,
+    275
+   ],
+   "alpha_size_px": [
+    238,
+    271
+   ],
+   "bbox": [
+    0,
+    4,
+    238,
+    275
+   ],
+   "sha256": "62ec74b43019f86ea874ea3754e9a422394ec21a544d48a4166c07d45fb57047"
+  },
+  "portrait-neutral.png": {
+   "canvas": [
+    229,
+    272
+   ],
+   "alpha_size_px": [
+    229,
+    268
+   ],
+   "bbox": [
+    0,
+    4,
+    229,
+    272
+   ],
+   "sha256": "5ee3df0b8590521833b5a7317204eb726a99284b9408f169f5369b4227cf9a15"
+  },
+  "portrait-sad.png": {
+   "canvas": [
+    235,
+    271
+   ],
+   "alpha_size_px": [
+    235,
+    267
+   ],
+   "bbox": [
+    0,
+    4,
+    235,
+    271
+   ],
+   "sha256": "57042de4d0138fa0a66eaac31950c55e4f5e8b59d16b0496f49a49fa770de1ee"
+  },
+  "portrait-surprised.png": {
+   "canvas": [
+    242,
+    276
+   ],
+   "alpha_size_px": [
+    242,
+    272
+   ],
+   "bbox": [
+    0,
+    4,
+    242,
+    276
+   ],
+   "sha256": "1a0e90004ad5575e54cc466b26310ed0695642a8d9a51a616b3130098d1bdb92"
+  },
+  "punch.png": {
+   "canvas": [
+    286,
+    248
+   ],
+   "alpha_size_px": [
+    274,
+    236
+   ],
+   "bbox": [
+    6,
+    6,
+    280,
+    242
+   ],
+   "sha256": "e97ed1b921a611b61977470d8281944180bc71068c2cbd6b0286136ae7531eed"
+  },
+  "ultimate.png": {
+   "canvas": [
+    228,
+    278
+   ],
+   "alpha_size_px": [
+    216,
+    266
+   ],
+   "bbox": [
+    6,
+    6,
+    222,
+    272
+   ],
+   "sha256": "3aa00a920b0c4669c281b41c41675606f1f2859931000273bc151066f367c1ea"
+  },
+  "walk.png": {
+   "canvas": [
+    219,
+    271
+   ],
+   "alpha_size_px": [
+    207,
+    259
+   ],
+   "bbox": [
+    6,
+    6,
+    213,
+    265
+   ],
+   "sha256": "92820693518d9b96fb1e658e65e5ae35884adbacb0a2c778580b3eaf8bb30ae5"
+  }
+ },
+ "size_class": "person",
+ "source": "source/Malaman Teen RPG Sprite Sheet.png",
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  220,
+  259
+ ],
+ "foot_point": [
+  116,
+  265
+ ],
+ "note": "measured from each file"
+}

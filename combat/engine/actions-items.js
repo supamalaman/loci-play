@@ -10,7 +10,7 @@
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).actionsItems = install;
 })(typeof self !== "undefined" ? self : this, function install(H, K) {
   return (function () {
-    const { C, ClassRuntime, accountItems, actorAt, barrierAt, checkOutcome, dist, hasSight, inside, log, pickupRules, saveWildWorld, spendTempo, tileAt, wildRules,
+    const { C, ClassRuntime, Climate, accountItems, actorAt, barrierAt, checkOutcome, dist, hasSight, inside, log, pickupRules, saveWildWorld, spendTempo, tileAt, wildRules,
       wildSnapshot } = H;
     // NOTE: no `const { Injury } = H` here. The injury part installs after the actions part
     // (ENGINE_PARTS order in queries.js), so an install-time destructure would freeze undefined;
@@ -65,7 +65,14 @@
         if (held(a.status?.cuffed) || held(a.status?.detained)) return "Cuffed hands can't cook.";
         const isCook = K.isCook(a), r = K.cook(a.inventory || [], act.recipe, { inBattle: true, cook: isCook });
         if (!r.ok) return r.reason;
-        const ap = a.passives?.cookApOverride ?? K.rules.cookAp[r.recipe.field ? "field" : "full"];   // Chef Knives: cooking costs 5 AP for the wearer
+        // I-11 / A13: wet tile +10 AP (fire struggles); Hearth Cook −5 AP/rank and at rank 2 drops the wet penalty.
+        // Floor 10 is for the ordinary cook table; Chef Knives cookApOverride (5) must stay below that floor.
+        let wet = false;
+        if (Climate && s.weatherState && s.arena?.map) {
+          try { wet = !!Climate.microclimate(s.arena, Climate.sky?.(s) || s.weatherState)?.at?.(a.x, a.y)?.wet; }
+          catch { wet = false; }
+        }
+        const ap = K.battleCookAp(a, r.recipe, wet);
         const spendError = spendTempo(s, a, ap, `Cook ${r.recipe.name}`); if (spendError) return spendError;
         const nameOf = (id) => accountItems?.consumables?.[id]?.name || id, used = r.used.map((k) => a.inventory[k]);
         a.inventory = [...r.rest, r.out];

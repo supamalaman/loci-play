@@ -5,7 +5,7 @@
   else root.ConceptCombatObservation=factory();
 })(typeof self!=="undefined"?self:this,function(){
   const has=(a,id)=>(a.traits||[]).some(t=>(t.id||t)===id);
-  const nature=a=>["hiker","botanist","horticultureExpertise","steward","plantKin"].some(id=>has(a,id));
+  const nature=a=>["hiker","botanist","horticultureExpertise","steward","plantKin","greenThumb","understandingGaia"].some(id=>has(a,id));
   const botanist=a=>has(a,"botanist")||has(a,"horticultureExpertise");
   function knowledge(s,a,write=false){
     const all=s.insight?.knowledge||{};
@@ -191,7 +191,7 @@
   const DANGER_MUL=0.25;
   function plantPlan(s,a,h){
     if(!h.Communion||!eligible(a))return [];
-    if(!nature(a)&&a.side!=="player")return [];   // your side studies plants the way you do (Mala, 2026-10-20); foes need a nature trait
+    if(!nature(a))return [];   // an interest in plants is a trait, on either side (R-20261213-81; was: everyone on the player's side, 2026-10-20)
     const book=plantBook(s,a),active=Object.values(s.actors).filter(u=>u.communed?.owner===a.id&&!u.defeated).length;
     if(active>=h.Communion.rules.maxActive)return [];
     const reachable=h.paths(s,a.x,a.y,999,"move"),out=[];

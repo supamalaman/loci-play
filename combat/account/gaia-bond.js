@@ -54,9 +54,11 @@
     const t = tiers[index], next = tiers[index + 1] || null;
     return { index, id: t.id, name: t.name, at: t.at, line: t.line, next: next ? next.name : null, toNext: next ? next.at - standing : 0 };
   }
-  function battleDelta(ev = {}) {
+  function battleDelta(ev = {}, { wardRank = 0 } = {}) {
     const n = (k) => Math.max(0, ev[k] || 0), lines = [];
-    const gain = Math.min(rules.maxGainPerBattle, n("communed") * rules.gain.communed + n("studied") * rules.gain.studied);
+    // A17 Ward of the Wild: +1 Gaia regard per communed plant per rank (4 → 5 → 6).
+    const perPlant = rules.gain.communed + Math.max(0, wardRank | 0);
+    const gain = Math.min(rules.maxGainPerBattle, n("communed") * perPlant + n("studied") * rules.gain.studied);
     const loss = Math.min(rules.maxLossPerBattle, n("warnings") * rules.loss.warning + n("summons") * rules.loss.summon + n("plantsFelled") * rules.loss.plantFelled + n("failed") * rules.loss.failed + n("communedLost") * rules.loss.communedLost);
     if (n("communed")) lines.push(`${n("communed")} plant${n("communed") === 1 ? "" : "s"} answered you`);
     if (n("studied")) lines.push(`${n("studied")} plant${n("studied") === 1 ? "" : "s"} studied closely`);
@@ -67,7 +69,8 @@
     return { delta: gain - loss, gain, loss, lines };
   }
   function settle(account, ev = {}) {
-    const g = of(account), d = battleDelta(ev), before = g.standing, after = clamp(before + d.delta);
+    const wardRank = Math.max(0, account?.perks?.wardOfTheWild || 0);
+    const g = of(account), d = battleDelta(ev, { wardRank }), before = g.standing, after = clamp(before + d.delta);
     const a = tierOf(before), b = tierOf(after);
     const next = { ...g, standing: after, communed: g.communed + Math.max(0, ev.communed || 0), battles: g.battles + 1, last: { delta: after - before, lines: d.lines } };
     const lines = after !== before ? [`Gaia's regard ${after > before ? "+" : "−"}${Math.abs(after - before)} (${after}/${rules.max}): ${d.lines.join("; ")}`] : [];

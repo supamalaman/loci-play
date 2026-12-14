@@ -458,11 +458,19 @@
 
   // Which slot the attacker shows in a duel scene. A Strike's damage events carry ability: "strike", so the action type
   // alone can't decide it (that made punch unreachable); poses.js routes it, and splits techniques into Cast Off / Def.
-  function scenePose(action, event = {}) {
+  // `shot`: this hit is a worn gun's, whose damage events also say "strike" (shotBy).
+  function scenePose(action, event = {}, shot = false) {
     const P = root.ConceptCombatPoses, ability = event.ability || action.ability || null;
     if (ability === "overwatch") return "punch";
+    if (shot && P) return P.route({ type: "gunShot" });
     if (!P) return action.type === "strike" || ability === "strike" ? "punch" : "cast";
     return P.route({ type: action.type === "strike" || ability === "strike" ? "strike" : "ability", ability, def: C.abilities[ability] });
+  }
+
+  // Who is firing a worn gun in this action: the one who Shoots, or the attacker whose announced shot is being answered.
+  function shotBy(before, action) {
+    if (action?.type === "gunShot") return action.actor;
+    return action?.type === "respond" && before?.pending?.inst?.gunShot ? before.pending.attacker : null;
   }
 
   // A dodge is a scene too (Mala's spec via Muse, 2026-10-10). The order is the point: the dodger VACATES the attacked
@@ -509,7 +517,7 @@
     if (tiles.some(([x, y]) => x === landed.x && y === landed.y)) return null;
     const ability = pending.inst.ability || null;
     return { kind: "dodge", source: { ...source }, ability, name: pending.inst.name || C.abilities[ability]?.name || "Attack",
-      pose: scenePose({ type: ability === "strike" || /^strike$/i.test(pending.inst.name || "") ? "strike" : "ability", ability }),
+      pose: scenePose({ type: ability === "strike" || /^strike$/i.test(pending.inst.name || "") ? "strike" : "ability", ability }, {}, !!pending.inst.gunShot),
       dodger: { before: { ...dodger }, after: { ...landed } }, from: [dodger.x, dodger.y], to: [landed.x, landed.y], targets: [],
       melee: Math.abs(source.x - dodger.x) + Math.abs(source.y - dodger.y) <= 1, timeline: DODGE_TIMELINE,
       steps: [{ at: DODGE_TIMELINE.vacate, step: "vacate", tile: [dodger.x, dodger.y] }, { at: DODGE_TIMELINE.attack, step: "attack" },
@@ -809,15 +817,16 @@
   function closeupScenes(before, after, action, events = []) {
     const unit = (state,id) => state?.actors?.[id] || state?.wild?.find(u=>u.id===id);
     const dodge = dodgeScene(before, after, action);
-    const groups = new Map();
+    const groups = new Map(), shooter = shotBy(before, action);
     for (const event of events) {
       if (event.kind !== "damage" || !event.actor || !event.target || event.actor===event.target) continue;
       const source=unit(before,event.actor),target=unit(before,event.target)||unit(after,event.target);
       if(!source||!target)continue;
       const key=event.actor+":"+(event.ability||action.ability||action.type);
       const ability=event.ability||action.ability;
-      const name=ability==="overwatch"?"Overwatch Triggered":ability==="opportunity"?"Opportunity attack":C.abilities[ability]?.name || (action.type==="strike"?"Strike":"Attack");
-      if(!groups.has(key))groups.set(key,{source:{...source},ability,name,targets:[],pose:scenePose(action,event)});
+      const shot=event.actor===shooter&&ability==="strike";
+      const name=shot?"Shoot":ability==="overwatch"?"Overwatch Triggered":ability==="opportunity"?"Opportunity attack":C.abilities[ability]?.name || (action.type==="strike"?"Strike":"Attack");
+      if(!groups.has(key))groups.set(key,{source:{...source},ability,name,targets:[],pose:scenePose(action,event,shot)});
       const scene=groups.get(key),existing=scene.targets.find(t=>t.before.id===target.id);
       if(existing){existing.amount+=event.amount||0;existing.warded+=event.warded||0;existing.wardBroke||=!!event.wardBroke;}
       else scene.targets.push({before:{...target},after:{...(unit(after,event.target)||target)},amount:event.amount||0,warded:event.warded||0,wardBroke:!!event.wardBroke});
@@ -1115,6 +1124,25 @@
         };
         return [pose, img];
       }));
+    }
+    // The likely cast, loaded ahead (SL2; R-20261202-28): asked again when a round turns or somebody joins or leaves, one character at a
+    // time, and only once the units on the board have their art and the loading screen is gone.
+    const castData = {
+      summons: SM?.data?.summons, orbs: BOSS?.data?.orbs, companions: Object.values(C.rules?.companions || {}),
+      studyForms: { student: Object.keys(SPRITE_DIR).filter((k) => k.startsWith("student-")) },
+      canCommune: (o) => !o.dead && !(o.hp <= 0) && !!CM?.profile?.(o.type),
+      callable: (u) => { if (!SM?.familiarSet) return []; const used = SM.usedBy(U.s.summonUsed || [], u.id); return SM.familiarSet(u, u.id === "player" ? summonUnlocks() : []).filter((id) => !used.includes(id)); },
+    };
+    function castAhead() {
+      const s = U.s; if (!s || U.mode === "setup") return;
+      const mark = `${s.receiptId || s.seed}:${s.round}:${Object.values(s.actors).filter((a) => !a.defeated).length}`; if (U.castMark === mark) return;
+      U.castMark = mark; U.castStop?.(); U.cast = [...new Set(SPRITE_STORE.castOf(s, castData).map((k) => tsukumogamiArt(communeArt(k))))];
+      U.castStop = SPRITE_STORE.loadAhead(U.cast, { busy: () => !!U.loadingUI || !!U.manifesting?.size,
+        load: (key) => {
+          if (U.destroyed || POSE_STORE.has(key)) return null;
+          if (!SPRITE_DIR[key] && key !== "gaia-form" && SPRITE_FOLDERS.has(key)) loadSpritePackage(key);   // a communed plant's own art, or the shared treant
+          return poseSprites[key] || null;
+        } });
     }
     // Optional pose slots (poses.js: cast-off, cast-def, dodge, ultimate). They are tried lazily: a package that lacks
     // the file falls down the slot's chain, and while an optional file is still loading the fallback art is shown.
@@ -1629,6 +1657,10 @@
       if (!UI) { ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>The Museum</h2><p>The doors are shut.</p><button type="button" id="ccMuseumBack">← Back to town</button></div>`; $("ccMuseumBack").onclick = () => showSetup(); return; }
       UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, flash: flashTip, back: () => showSetup(), mountKeeper: (host, id) => mountKeeper(host, id), note, scene });
     }
+    function showStory() {   // Story door ST1 (claude-malaman-story-spec): the scenes live in story/story-ui.js; it comes back to the panel it was opened from
+      U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
+      root.ConceptCombatStoryUI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, back: () => showSetup() });
+    }
     // The Magistrate's Codex (Mala, 2026-10-20; legacy/legacy.js + legacy-battle.js): your traditions, your journal, the
     // Magistrate's books, the techniques you hold in memory, and the scribing table where held techniques are taken apart
     // into parts and built back into your own. Boss arts scribe only with a legendary tradition (strength 6+).
@@ -1922,6 +1954,7 @@
       ov.innerHTML = `<div class="cc-card cc-setup">
         <h2>Concept Combat</h2>
         <details class="cc-menu-section" id="ccScenariosPanel" ${U.setupPanels.scenarios?"open":""}><summary><span aria-hidden="true">▦</span> Scenarios <small>${esc({firstWall:"First Wall",gapCourt:"The Gap Court",rosterScrimmage:"Build a scenario",warfare:"Warfare",bossRush:"Boss Rush"}[encounter]||encounter)}</small></summary><div class="cc-menu-body">
+        ${root.ConceptCombatStoryUI?.door(U.account) || ""}
         <label>Encounter <select id="ccEncounter">
           <option value="firstWall" ${encounter === "firstWall" ? "selected" : ""}>First Wall · practice · 1 vs 1</option>
           <option value="gapCourt" ${encounter === "gapCourt" ? "selected" : ""}>The Gap Court · challenge · 1 vs 2</option>
@@ -2012,6 +2045,7 @@
         const KEEPER_DOOR = { scenarios: "townHall", character: "home", index: "archive", threat: "threatBoard" }[U.focusPanel];   // Rama (S0), Sita and Jatayu (S1), Ravana (S2)
         if (KEEPER_DOOR) mountKeeper(ov, KEEPER_DOOR, KEEPER_DOOR === "threatBoard" ? { threatRank: TB ? ((TB.top(15).find((r) => r.kind === "main") || {}).rank || 0) : 0 } : {});
       }
+      if ($("ccStoryMalaman")) $("ccStoryMalaman").onclick = () => showStory();
       if (!U.focusPanel) mountKeeper(ov, "classicMenu");   // Arantxa (S4b): the unfocused menu is hers; a door's keeper keeps its own panel
       ov.querySelectorAll("[data-challenge-encounter]").forEach((b) => { b.onclick = () => { const sel = $("ccEncounter"); if (sel) { sel.value = b.dataset.challengeEncounter; sel.onchange?.({ target: sel }); } startSafely({ encounter: b.dataset.challengeEncounter, opener: "player" }); }; });   // a boss row opens its own fight
       ov.querySelectorAll("[data-challenge]").forEach((b) => { b.onclick = () => { U.setupFoe = b.dataset.challenge; U.setupAlly = npcRoster.find(n => n.id !== U.setupFoe)?.id; U.bringAlly = false; const ally = ov.querySelector("#ccWithAlly"); if (ally) ally.checked = false; const sel = $("ccEncounter"); if (sel) { sel.value = "rosterScrimmage"; sel.onchange?.({ target: sel }); } startSafely({ encounter: "rosterScrimmage", opener: "player" }); }; });
@@ -3641,7 +3675,7 @@
       showDialogueFrom(logFrom);
       const actionName = FX?.actionLabel?.(a, fxManifest || C.abilities[a.ability], r.events, PK?.sources?.[a.item]?.name || SM?.data?.summons?.[a.summon]?.name);
       if (actionName) U.actionCues[a.actor] = { text: actionName, until: performance.now() + 1250 };
-      const pose = ["move", "jump", "climb", "ability", "strike", "grapple", "throw", "guard", "dreamSpace"].includes(a.type) || (a.type === "respond" && ["reposition", "guard"].includes(a.response))
+      const pose = ["move", "jump", "climb", "ability", "strike", "gunShot", "grapple", "throw", "guard", "dreamSpace"].includes(a.type) || (a.type === "respond" && ["reposition", "guard"].includes(a.response))
         ? (POSES ? POSES.route({ type: a.type, response: a.response, ability: a.ability, def: C.abilities[a.ability] }) : null) : null;
       if (pose) U.poseUntil[a.actor] = { pose, until: performance.now() + 800 };
       store.set(LAST_KEY, { setup: U.setupOpts, actions: U.actions });
@@ -3650,16 +3684,16 @@
         const now=performance.now(),responseCue=FX.cueFromAbility({name:a.response==="guard"?"Guard":"Reposition",type:"respond",delivery:"contact"},{actor:a.actor,origin:fxOrigin,aim:a.to||fxOrigin,tiles:[],positions:fxPositions,response:a.response});
         U.fxPlayer.push(FX.script(responseCue,[],fxTiming),now);
         const caster=fxBefore.actors[fxPending.owner],origin=fxPending.origin|| (caster?[caster.x,caster.y]:null),aim=fxPending.aim||null,tiles=fxPending.route||fxPending.tiles||[];
-        const attackCue=FX.cueFromAbility(fxPending,{actor:fxPending.owner,origin,aim,tiles,positions:fxPositions,color:C.concepts[fxPending.concept]?.color,damageType:fxPending.damageType||C.conceptDamageTypes[fxPending.concept],...fxDetails(fxBefore,fxPending.ability,fxPending.owner,aim,tiles,r.events)});
+        const attackCue=FX.cueFromAbility(fxPending,{actor:fxPending.owner,origin,aim,tiles,positions:fxPositions,color:C.concepts[fxPending.concept]?.color,damageType:fxPending.damageType||C.conceptDamageTypes[fxPending.concept],...(fxPending.gunShot?{pose:"shoot"}:{}),...fxDetails(fxBefore,fxPending.ability,fxPending.owner,aim,tiles,r.events)});
         U.fxPlayer.push(FX.script(attackCue,r.events||[],fxTiming),now);
       }else if(FX&&U.fxPlayer&&animated.has(a.type)){
         const fxEvents=r.events||[],cue=FX.cueFromAbility(fxManifest||{name:a.type,type:a.type,delivery:a.type==="strike"?"contact":undefined},{actor:a.actor,origin:fxOrigin,aim:fxAim,tiles:fxTiles||[],positions:fxPositions,response:a.response,type:a.type,color:fxManifest?.concept?C.concepts[fxManifest.concept]?.color:null,damageType:fxManifest?.damageType||(fxManifest?.concept?C.conceptDamageTypes[fxManifest.concept]:null),...fxDetails(fxBefore,a.ability,a.actor,fxAim,fxTiles||[],fxEvents)});
         U.fxPlayer.push(FX.script(cue,fxEvents,fxTiming),performance.now());
       }else if(FX&&U.fxPlayer&&(r.events||[]).some(e=>e.kind==="damage")){
-        const now=performance.now(),used=new Set();
+        const now=performance.now(),used=new Set(),shooter=shotBy(fxBefore,a);
         for(const e of r.events.filter(q=>q.kind==="damage")){const sched=fxBefore.scheduled?.find((q,i)=>!used.has(i)&&q.inst?.ability===e.ability);let cue;
           if(sched){const i=fxBefore.scheduled.indexOf(sched);used.add(i);const m=sched.inst,source=fxBefore.actors[m.owner],origin=m.origin||(source?[source.x,source.y]:null);cue=FX.cueFromAbility(m,{actor:m.owner,origin,aim:m.aim,tiles:m.route||m.tiles||[],positions:fxPositions,color:C.concepts[m.concept]?.color,damageType:m.damageType||C.conceptDamageTypes[m.concept]});}
-          else {const def=C.abilities[e.ability]||{};cue=FX.cueFromAbility(def,{actor:e.actor,origin:fxPositions[e.actor]||e.at,aim:e.at,tiles:e.at?[e.at]:[],positions:fxPositions,damageType:e.damageType});}
+          else {const def=C.abilities[e.ability]||{};cue=FX.cueFromAbility(def,{actor:e.actor,origin:fxPositions[e.actor]||e.at,aim:e.at,tiles:e.at?[e.at]:[],positions:fxPositions,damageType:e.damageType,...(e.actor===shooter&&e.ability==="strike"?{pose:"shoot"}:{})});}
           U.fxPlayer.push(FX.script(cue,[e],fxTiming),now);
         }
       }
@@ -4446,6 +4480,7 @@
     }
     function draw() {
       if (!U.s) return;
+      castAhead();
       let cam = isoSync(); if (!!cam !== !!geo.iso) { layout(); cam = isoCam; syncZoomBar(); }
       isoQueue = cam ? { ground: [], bills: [] } : null; spritesDrawn = []; U.manifesting = new Set();
       const groundSet = MAPD ? MAPD.groundSet(U.s.arena) : U.s.arena?.visual?.groundTiles;   // every isometric map draws a tile set now (map-dressing.js; Mala, 2026-10-26)
@@ -5754,22 +5789,28 @@
         ...(PR ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => ({ id: `deathVision:${u.id}`, label: `Death-vision ▸ ${u.name} · heavy WP + dread`, off: p.tempo < PR.RULES.deathVisionAp || (p.pf || 0) < PR.RULES.deathVisionPf, why: "Heavy willpower + dread; zero LF. The far stronger are immune." })) : []),
         ...(VT ? Object.values(s.actors).filter((u) => !u.defeated && u.side === p.side && ((u.lf ?? 0) < (u.maxLF ?? 0) || ["head", "arms", "legs"].some((z) => (u.injuries?.[z]?.g || 0) > 0))).flatMap((u) => {
           const zones = ["head", "arms", "legs"].filter((z) => (u.injuries?.[z]?.g || 0) > 0), hurt = (u.lf ?? 0) < (u.maxLF ?? 0);
-          const base = { off: p.tempo < VT.RULES.mendAp || (p.pf || 0) < VT.RULES.mendPhi || tooFar(u), why: tooFar(u) ? `${u.name} is too far to reach: MEND is contact care, so stand beside them.` : `Contact care for the living (${VT.RULES.mendAp} tempo + ${VT.RULES.mendPhi} ΦF). Downgrades one injury.` };
-          if (!zones.length) return [{ id: `mend:${u.id}`, label: `MEND ▸ ${u.name} · +${VT.RULES.mendHeal} LF`, ...base }];
-          return zones.map((z) => ({ id: `mend:${u.id}:${z}`, label: `MEND ▸ ${u.name} · ${z} ${(u.injuries[z].g === 2 ? "maimed" : "wounded")}${hurt ? ` · +${VT.RULES.mendHeal} LF` : ""}`, ...base }));
+          const mendAp = VT.mendApFor(p), heal = VT.mendHealFor(p);
+          const base = { ap: mendAp, off: (p.pf || 0) < VT.RULES.mendPhi || tooFar(u), why: tooFar(u) ? `${u.name} is too far to reach: MEND is contact care, so stand beside them.` : `Contact care for the living (${mendAp} tempo + ${VT.RULES.mendPhi} ΦF). Downgrades one injury.` };
+          if (!zones.length) return [{ id: `mend:${u.id}`, label: `MEND ▸ ${u.name} · +${heal} LF · ${mendAp} AP`, ...base }];
+          return zones.map((z) => ({ id: `mend:${u.id}:${z}`, label: `MEND ▸ ${u.name} · ${z} ${(u.injuries[z].g === 2 ? "maimed" : "wounded")}${hurt ? ` · +${heal} LF` : ""} · ${mendAp} AP`, ...base }));
         }) : []),
-        ...(VT ? Object.values(s.actors).filter((u) => u.defeated && u.side === p.side && u.id !== p.id && !u.escaped && !u.notArrived && !u.knockedOut && !u.summon && !u.summonBinding && !u.clone && !u.dream && !u.companion && !u.communed && !(s.tendRaised || {})[u.id]).map((u) => ({ id: `tend:${u.id}`, label: `TEND ▸ ${u.name} · raise at 1 LF`, off: p.tempo < VT.RULES.tendAp || (p.pf || 0) < VT.RULES.tendPhi || tooFar(u), why: tooFar(u) ? `${u.name} is too far to reach: TEND is contact care, so stand beside them.` : `Raise a downed ally, once each (${VT.RULES.tendAp} tempo + ${VT.RULES.tendPhi} ΦF).` })) : []),
-        ...(VT ? Object.values(s.actors).filter((u) => !u.defeated && u.side === p.side && u.id !== p.id && !(s.tendRaised || {})[u.id] && ["head", "arms", "legs"].some((z) => (u.injuries?.[z]?.g || 0) > 0 && !u.injuries[z].s)).map((u) => ({ id: `tend:${u.id}`, label: `TEND ▸ ${u.name} · steady the bleeding`, off: p.tempo < VT.RULES.tendAp || (p.pf || 0) < VT.RULES.tendPhi || tooFar(u), why: tooFar(u) ? `${u.name} is too far to reach: TEND is contact care, so stand beside them.` : `Stop all bleeding (the wounds stay), once each (${VT.RULES.tendAp} tempo + ${VT.RULES.tendPhi} ΦF).` })) : []),
+        ...(VT ? Object.values(s.actors).filter((u) => u.defeated && u.side === p.side && u.id !== p.id && !u.escaped && !u.notArrived && !u.knockedOut && !u.summon && !u.summonBinding && !u.clone && !u.dream && !u.companion && !u.communed && !(s.tendRaised || {})[u.id]).map((u) => ({ id: `tend:${u.id}`, label: `TEND ▸ ${u.name} · raise at ${VT.tendRaiseLf(p, u)} LF · ${VT.tendApFor(p)} AP`, ap: VT.tendApFor(p), off: (p.pf || 0) < VT.tendPhiFor(p) || tooFar(u), why: tooFar(u) ? `${u.name} is too far to reach: TEND is contact care, so stand beside them.` : `Raise a downed ally, once each (${VT.tendApFor(p)} tempo + ${VT.tendPhiFor(p)} ΦF).` })) : []),
+        ...(VT ? Object.values(s.actors).filter((u) => !u.defeated && u.side === p.side && u.id !== p.id && !(s.tendRaised || {})[u.id] && ["head", "arms", "legs"].some((z) => (u.injuries?.[z]?.g || 0) > 0 && !u.injuries[z].s)).map((u) => ({ id: `tend:${u.id}`, label: `TEND ▸ ${u.name} · steady the bleeding · ${VT.tendApFor(p)} AP`, ap: VT.tendApFor(p), off: (p.pf || 0) < VT.tendPhiFor(p) || tooFar(u), why: tooFar(u) ? `${u.name} is too far to reach: TEND is contact care, so stand beside them.` : `Stop all bleeding (the wounds stay), once each (${VT.tendApFor(p)} tempo + ${VT.tendPhiFor(p)} ΦF).` })) : []),
         ...(VT ? (s.corpses || []).filter((c) => Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y)) <= 1).map((c) => ({ id: `salv:${c.id}`, label: `SALVAGE ▸ ${c.name || "the fallen"} · +${VT.RULES.salvageSeeds} Seeds`, off: p.tempo < VT.RULES.salvageAp, why: `Strip an adjacent corpse (${VT.RULES.salvageAp} tempo). The body is spent; no burial after.` })) : []),
-        ...(SL ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => { const gate = SL.gateOf(s, u), need = SL.vesselFor(u), pouch = s.vessels || SL.RULES.vesselKit; return { id: `seal:${u.id}`, label: `Seal ▸ ${u.name} · ${gate || "no gate"} · ${SL.VESSEL_NAME[need]}`, off: !gate || p.tempo < SL.RULES.sealAp || (p.pf || 0) < SL.RULES.offeringPhi, why: gate ? `Pouch: ${SL.VESSELS.map((v) => `${pouch[v] || 0} ${v}`).join(" · ")} · ${Math.round(SL.catchChance(s, u) * 100)}% to hold · 10 ΦF offering · smallest fitting vessel` : "Gate first: hold them (grapple), break them (willpower 0), or persuade them willing." }; }) : []),
-        ...(SL ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => ({ id: `reaper:${u.id}`, label: `Reaper's Seal ▸ ${u.name} · you die`, off: !SL.gateOf(s, u) || !SL.declarationOf(s, p) || p.tempo < SL.RULES.reaperAp || (p.pf || 0) < SL.RULES.offeringPhi, why: (!SL.declarationOf(s, p) ? "Name a precious ward first (Rituals ▸ Declare): the Reaper opens only to protect something precious. " : "") + "The mutual seal: caught outright, no bind to drop. You die with the knot tied." })) : []),
+        ...(SL ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => { const gate = SL.gateOf(s, u), need = SL.vesselFor(u), pouch = s.vessels || SL.RULES.vesselKit; return { id: `seal:${u.id}`, label: `Seal ▸ ${u.name} · ${gate || "no gate"} · ${SL.VESSEL_NAME[need]}`, off: !gate || p.tempo < SL.RULES.sealAp || (p.pf || 0) < SL.offeringPhiFor(p), why: gate ? `Pouch: ${SL.VESSELS.map((v) => `${pouch[v] || 0} ${v}`).join(" · ")} · ${Math.round(SL.catchChance(s, u, p) * 100)}% to hold · ${SL.offeringPhiFor(p)} ΦF offering · smallest fitting vessel` : "Gate first: hold them (grapple), break them (willpower 0), or persuade them willing." }; }) : []),
+        ...(SL ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => ({ id: `reaper:${u.id}`, label: `Reaper's Seal ▸ ${u.name} · you die`, off: !SL.gateOf(s, u) || !SL.declarationOf(s, p) || p.tempo < SL.RULES.reaperAp || (p.pf || 0) < SL.offeringPhiFor(p), why: (!SL.declarationOf(s, p) ? "Name a precious ward first (Rituals ▸ Declare): the Reaper opens only to protect something precious. " : "") + "The mutual seal: caught outright, no bind to drop. You die with the knot tied." })) : []),
         ...(SL ? Object.values(s.actors).filter((u) => u.side === p.side && u.id !== p.id && !u.defeated).flatMap((u) => E.availableAbilities(s, controlledId(s)).map((x) => ({ id: `grant:${u.id}:${x.id}`, label: `Grant ${x.m.name} → ${u.name} · this battle`, off: p.tempo < SL.RULES.grantAp || (u.learned || []).includes(x.id), why: "For this battle: the ally keeps the technique until the fight ends. No level is charged." }))) : []),
         ...(root.ConceptCombatVows ? [oathRow(s, p)] : [])]);   // technique stances ride here too (Muse-2, 2026-10-21)
       if (U.menu === "items") return (p.inventory || []).map((id, i) => { const ap = itemAp(id), cost = itemCost(id), self = selfItem(id), H = itemHelpFor(id, p.tempo);
         return { id: `${id}:${i}`, item: id, heading: H.name, help: H.text, helpEffect: H.effect, helpDetail: H.detail, label: `${Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id} · ${ap} AP${Loot.data.consumables[id]?.effect?.observe ? " · then Observe" : self ? "" : " · choose a tile"}`, off: p.tempo < cost }; });
       if (U.menu === "attend") return Object.keys(GST?.SPIRITS || {}).map((kind) => ({ id: `attend:${kind}`, kind, label: GST.SPIRITS[kind].name, why: GST.SPIRITS[kind].text }));
-      if (U.menu === "cook") return Cook.available(p.inventory || [], { inBattle: true, cook: Cook.isCook(p) }).map((rid) => { const r = Cook.recipes[rid], ap = p.passives?.cookApOverride ?? Cook.rules.cookAp[r.field ? "field" : "full"];
-        return { id: `cook:${rid}`, recipe: rid, label: `${r.name} → ${Loot.data.consumables[r.out]?.name || r.out} · ${ap} AP`, why: r.teach, off: p.tempo < ap }; });
+      if (U.menu === "cook") return Cook.available(p.inventory || [], { inBattle: true, cook: Cook.isCook(p) }).map((rid) => {
+        const r = Cook.recipes[rid]; let wet = false;
+        if (Climate && s.weatherState && s.arena?.map) {
+          try { wet = !!Climate.microclimate(s.arena, Climate.sky?.(s) || s.weatherState)?.at?.(p.x, p.y)?.wet; } catch { wet = false; }
+        }
+        const ap = Cook.battleCookAp(p, r, wet);
+        return { id: `cook:${rid}`, recipe: rid, ap, label: `${r.name} → ${Loot.data.consumables[r.out]?.name || r.out} · ${ap} AP`, why: r.teach, off: false }; });
       if (U.menu === "dig") return digRows(s, p);
       if (U.menu === "drop") return (p.inventory || []).map((id, i) => ({ id: `drop:${id}:${i}`, drop: id, label: `Drop ${Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id}`, why: `Set ${Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id} down and leave it behind. Costs no AP.` }));
       if (U.menu === "summons") return groupSummonCalls([...SM.available({ unlocked: SM.familiarSet(p, summonUnlocks()) }).filter(x => x.unlocked && SM.callsPalace(p)).map(x => {   // K1 O2: the caller's own set
@@ -5802,9 +5843,9 @@
             why: can.ok ? `${C.concepts[def.concept]?.name || def.concept} · ${def.drawback?.text || ""} Answers once a battle.` : can.reason, off: !can.ok };
         }).filter(Boolean) : []),
         ...(PC && SM && s.pactActive && !s.actors[s.pactActive.summonId]?.defeated ? [{ id: "dismissPact", label: `Dismiss ${SM.data.summons[s.pactActive.line]?.name || "summon"} · free`, off: controlledId(s) !== s.pactActive.owner, why: controlledId(s) !== s.pactActive.owner ? "Only the caller dismisses the call." : "Send them home cleanly: builds standing toward the rate. Free, and keeps your turn." }] : [])]);
-      if (U.menu === "strike") return [...(p.gun ? [{ id: "gunShot", shoot: true, off: !(p.gun.shots > 0), label: `Shoot · ${s.rules.actionCosts.strike} AP · ${p.gun.item} ${p.gun.shots}/${p.gun.cap}`, why: p.gun.shots > 0 ? `Shoot (${s.rules.actionCosts.strike} AP): ${p.gun.range} tiles, needs sight; cover on the line cuts it; passes the ward.` : "Out of shots: reload first." }, { id: "reloadGun", reload: true, ap: s.rules.actionCosts.utility - 5 * (p.perkMods?.ranks?.quickHands || 0), off: p.gun.shots >= p.gun.cap, label: `Reload · ${s.rules.actionCosts.utility - 5 * (p.perkMods?.ranks?.quickHands || 0)} AP · ${p.gun.item} ${p.gun.shots}/${p.gun.cap}`, why: p.gun.shots >= p.gun.cap ? "The magazine is full." : `Reload (${s.rules.actionCosts.utility - 5 * (p.perkMods?.ranks?.quickHands || 0)} AP): fill the ${p.gun.item} to ${p.gun.cap}.` }] : []),   // Gun system GU1/GU2/GU2p: only a gun wearer sees Shoot and Reload; Quick Hands −5 AP per rank
-        ...["head", "arms", "legs"].map((z) => ({ id: `aim:${z}`, aim: z, label: `Aim ▸ ${z} (+${s.rules.injury.aimAp} AP, −${Math.round(s.rules.injury.aimMiss * 100)}%)${U.strikeAim === z ? " · SET" : ""}`, why: "A called shot: a landed blow wounds that zone whatever the damage. Pick an effort below to throw it." })),
-        { id: "aim:none", aimClear: true, label: `Aim ▸ none${!U.strikeAim ? " · SET" : ""}`, why: "Strike without a called shot: no extra AP and no added miss chance." },
+      if (U.menu === "strike") return [...(p.gun ? [{ id: "gunShot", shoot: true, off: !(p.gun.shots > 0), label: `Shoot · ${shotAp(s)} AP${U.strikeAim ? ` · aimed ${U.strikeAim}, ${aimHit(s)}% to hit` : ""} · ${p.gun.item} ${p.gun.shots}/${p.gun.cap}`, why: p.gun.shots > 0 ? `Shoot (${shotAp(s)} AP): ${p.gun.range} tiles, needs sight; cover on the line cuts it; passes the ward.${U.strikeAim ? ` Aimed at the ${U.strikeAim}: a hit wounds it, and a miss still spends the shot.` : ""}` : "Out of shots: reload first." }, { id: "reloadGun", reload: true, ap: s.rules.actionCosts.utility - 5 * (p.perkMods?.ranks?.quickHands || 0), off: p.gun.shots >= p.gun.cap, label: `Reload · ${s.rules.actionCosts.utility - 5 * (p.perkMods?.ranks?.quickHands || 0)} AP · ${p.gun.item} ${p.gun.shots}/${p.gun.cap}`, why: p.gun.shots >= p.gun.cap ? "The magazine is full." : `Reload (${s.rules.actionCosts.utility - 5 * (p.perkMods?.ranks?.quickHands || 0)} AP): fill the ${p.gun.item} to ${p.gun.cap}.` }] : []),   // Gun system GU1/GU2/GU2p: only a gun wearer sees Shoot and Reload; Quick Hands −5 AP per rank
+        ...["head", "arms", "legs"].map((z) => ({ id: `aim:${z}`, aim: z, label: `Aim ▸ ${z} (+${s.rules.injury.aimAp} AP, −${Math.round(s.rules.injury.aimMiss * 100)}%)${U.strikeAim === z ? " · SET" : ""}`, why: `A called shot: a landed blow wounds that zone whatever the damage. Pick an effort below to throw it${p.gun ? ", or Shoot" : ""}.` })),
+        { id: "aim:none", aimClear: true, label: `Aim ▸ none${!U.strikeAim ? " · SET" : ""}`, why: `Strike${p.gun ? " or Shoot" : ""} without a called shot: no extra AP and no added miss chance.` },
         ...[10, 25, 40, 50, 75, 100, 125, 150].filter(points => points <= (E.mindset(s, controlledId(s))?.noOverclock ? Math.min(p.tempo, s.rules.actionCosts.strikeMax) : Math.min(p.tempo + s.rules.maxTempoDebt, s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction))).map(points => ({ id: String(points), effort: points, why: `A blow worth ${Math.round(s.rules.strike.potency * points / s.rules.actionCosts.strike)} potency for ${points} AP, no ΦF. You pick its target next. ${points > p.tempo ? `Tempo debt: ${points - p.tempo} AP, repaid from your next turn's budget.` : "No tempo debt."}`, label: `${points > s.rules.actionCosts.strikeMax ? "Overclocked strike" : points === 10 ? "Quick jab" : points === 50 ? "Committed strike" : points === 25 ? "Balanced strike" : "Heavy strike"} · ${points} AP · ${Math.max(0,points-p.tempo)} debt · ${Math.round(s.rules.strike.potency * points / s.rules.actionCosts.strike)} potency` })),
         ...(E.emergentIdeas(s, controlledId(s)).some((x) => x.id === "fulcrumThrow") ? (() => { const T = s.rules.emergentIdeas.fulcrumThrow, can = throwPickTargeting().legal.length > 0;
           return [{ id: "throw", throwPick: true, off: p.tempo < T.ap || !can, label: `Fulcrum Throw · ${T.ap} AP · lift, then throw up to ${T.range} tiles`,
@@ -6332,7 +6373,7 @@
       }
       if (U.menu === "convene") return act({ type: "convene", actor: controlledId(s), target: it.id.slice(8) });
       if (U.menu === "mockTrial" && it.id.startsWith("accuse:")) return act({ type: "invokeTrial", actor: "player", target: it.id.slice(7) });
-      if (U.menu === "strike" && it.shoot) { U.menu = "root"; U.mode = "target"; U.sel = { strike: true, shoot: true, tg: (({ range, legal }) => ({ range, legal: legal.filter((l) => E.preview(U.s, { type: "gunShot", actor: p.id, target: l.at }).ok) }))(strikeTargeting(p.gun.range)) }; U.cursor = [p.x, p.y]; return render(); }   // Gun system GU1
+      if (U.menu === "strike" && it.shoot) { poseFile(p.sprite, "shoot"); U.menu = "root"; U.mode = "target"; U.sel = { strike: true, shoot: true, tg: (({ range, legal }) => ({ range, legal: legal.filter((l) => E.preview(U.s, { type: "gunShot", actor: p.id, target: l.at, ...(U.strikeAim ? { aim: U.strikeAim } : {}) }).ok) }))(strikeTargeting(p.gun.range)) }; U.cursor = [p.x, p.y]; return render(); }   // Gun system GU1. The gun pose loads while the player aims, so the first shot does not flash the punch
       if (U.menu === "strike" && it.reload) { U.menu = "root"; return act({ type: "reloadGun", actor: "player" }); }   // Gun system GU2: Reload needs no target
       if (U.menu === "strike" && it.throwPick) { U.menu = "root"; U.mode = "target"; U.sel = { strike: true, throwPick: true, tg: throwPickTargeting() }; U.cursor = [p.x, p.y]; return render(); }
       if (U.menu === "strike" && it.submitOn) { const t = U.s.actors[it.submitOn]; U.menu = "root"; return act({ type: "pressSubmission", actor: "player", target: [t.x, t.y], pay: it.pay === "inspiration" ? "inspiration" : null, commit: !!it.finish }); }
@@ -6759,6 +6800,9 @@
       for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const at = [p.x + dx, p.y + dy]; if ((dx || dy) && E.geometry.dist(s, p.x, p.y, at[0], at[1]) <= R && !(at[0] === pick[0] && at[1] === pick[1]) && at[0] >= 0 && at[1] >= 0 && at[0] < s.arena.w && at[1] < s.arena.h) range.push(at); }
       return { range, legal: range.map((at) => ({ at, tiles: [at] })) };
     }
+    // An aimed shot costs and misses what an aimed Strike does (R-20261213-22): the Aim rows set one aim for both.
+    const shotAp = (s) => s.rules.actionCosts.strike + (U.strikeAim ? s.rules.injury.aimAp : 0);
+    const aimHit = (s) => Math.round((1 - s.rules.injury.aimMiss) * 100);
     function strikeTargeting(reach = E.strikeRange(U.s, controlledId(U.s))) {
       const s = U.s, p = controlledFighter(s), ox = p.x, oy = p.y;
       const hostile = a => s.mode === "warfare" ? a.side !== p.side : s.mode === "melee" ? a.side !== p.side && a.side !== "civilian" && a.side !== "bystander" : a.side === "enemy";   // melee (SC05 Three Crews): every other crew is a target, as in warfare
@@ -6793,7 +6837,7 @@
 
         if (U.sel.palingenesis) return act({ type: "palingenesis", actor: "player", at, burn: !!U.sel.burn });
         if (U.sel.plantOrgonite) return act({ type: "plantOrgonite", actor: "player", at });
-        if (U.sel.shoot) { U.strikeAim = null; return act({ type: "gunShot", actor: "player", target: at }); }   // Gun system GU1: Shoot from the Strike group
+        if (U.sel.shoot) { const aim = U.strikeAim; U.strikeAim = null; return act({ type: "gunShot", actor: "player", target: at, ...(aim ? { aim } : {}) }); }   // Gun system GU1: Shoot from the Strike group
         if (U.sel.strike) { const aim = U.strikeAim; U.strikeAim = null; return act({ type: "strike", actor: "player", target: at, effort: U.sel.effort, ...(aim ? { aim } : {}) }); }
         if (U.sel.item) return act({ type: "useItem", actor: "player", item: U.sel.item, target: at });
         if (U.sel.card != null) return act({ type: "playCard", actor: "player", card: U.sel.card, target: at });   // Battle Cards (C1)
@@ -6870,6 +6914,7 @@
       if (U.mode === "target" && U.sel && U.sel.ability) id = U.sel.ability;
       else if (U.menu === "tech") { it = foldRows(subItems())[U.menuIndex]; if (it?.fold) { el.innerHTML = `<div class="cc-title">${esc(it.group)}</div><p>${esc(menuHelp(it))}</p>`; return; } id = it && it.id; if (it && !it.x && !it.contractAction && menuHelp(it)) { el.innerHTML = `<div class="cc-title">${esc(it.label)}</div><p>${esc(menuHelp(it))}</p>`; return; } }
       if(it?.contractAction){el.innerHTML=`<div class="cc-title">${esc(it.label)}</div><p>${it.contractAction==="contractSpeak"?"Only the current ordered invocation counts. Speaking costs 10 AP; words spoken before their step do not count retroactively.":it.contractAction==="contractPrepare"?"Prepare for 20 AP and hold this tile until your next owner turn. Moving invalidates preparation.":"Release the maintained effect now. Its protection and future pulses end; paid costs are not refunded."}</p>`;return;}
+      if (U.mode === "target" && U.sel?.shoot && p.gun) { el.innerHTML = `<div class="cc-title">Shoot · ${shotAp(s)} AP${U.strikeAim ? ` · aimed ${U.strikeAim}` : ""} · ${esc(p.gun.item)} ${p.gun.shots}/${p.gun.cap}</div><p class="cc-muted">2 to ${p.gun.range} tiles, needs sight. Cover on the line cuts it; it passes the ward.${U.strikeAim ? ` ${aimHit(s)}% to hit. A hit wounds the ${U.strikeAim}; a miss still spends the shot.` : ""}</p>`; return; }   // a shot has no effort to show
       if (U.mode === "target" && U.sel && U.sel.strike) { const potency = s.rules.strike.potency * U.sel.effort / s.rules.actionCosts.strike; el.innerHTML = `<div class="cc-title">Strike · ${U.sel.effort} AP${U.strikeAim ? ` · aimed ${U.strikeAim}` : ""}</div><p class="cc-muted">Contact, adjacent only, ${Math.round(potency)} potency, no ΦF. Tempo debt: ${Math.max(0, U.sel.effort-p.tempo)} AP, repaid from your next turn's budget.${U.strikeAim ? ` Called shot: +${s.rules.injury.aimAp} AP, −${Math.round(s.rules.injury.aimMiss * 100)}% to land.` : ""}</p>`; return; }
       if (U.mode === "target" && U.sel?.summonUltimateOrder) { const summon = s.actors[U.sel.summonUltimateOrder], ult = SM.activeUltimate(summon); el.innerHTML = `<div class="cc-title">Commit target · ${esc(ult.name)}</div><p class="cc-muted">Choose the opponent who will be at the centre of ${esc(summon.name)}'s ultimate. The centre and area are locked now; the target can defend before it fires on ${esc(summon.name)}'s next turn. Ordering costs 20 AP and your full ULT bar.</p>`; return; }
       if (U.mode === "target" && U.sel?.summon) { el.innerHTML = `<div class="cc-title">Place ${esc(SM.data.summons[U.sel.summon]?.name || "summon")}</div><p class="cc-muted">Choose an open, walkable tile within ${SM.data.rules.appearsWithin} tiles of you. The ringed tiles are valid arrival points. Escape cancels placement.</p>`; return; }
@@ -7636,6 +7681,7 @@
       fightSecretWarrior() { if (!SN) return false; startSafely({ encounter: "secretWarriorNext", opener: "player" }); return true; },   // the home page's Fight Secret Warrior (Mala, 2026-10-28)
       backOut() {
         if (liveCourt?.open) { liveCourt.close(); return true; }
+        if (root.ConceptCombatStoryUI?.leave()) return true;   // an open story: back to the Scenarios panel it was opened from
         if (U.mode === "town") return false;   // the town is Concept Combat's main menu: from here the app goes home
         if (closeCard()) return true;   // a battle card is open: close it, stay in the fight
         if (U.mode === "setup") { if (U.townOn && U.menuView !== "town") { U.menuView = "town"; showSetup(); return true; } return false; }
@@ -7649,7 +7695,7 @@
       },
       // Play duel scenes directly (attack or dodge), for checking the cutscene without staging a battle around it.
       previewCloseup(scenes) { if (U.s && scenes?.length) { openAttackPopup(scenes); animate(); } return !!U.closeup; },
-      destroy() { decisionInspector?.destroy(); U.destroyed = true; clearTimeout(U.readTimer); clearTimeout(U.weatherTimer); cancelAnimationFrame(U.camRaf); clearTimeout(U.followHoldT); U.reading = null; ++U.llmEpoch; clearInterval(U.agentStatusTimer); clearTimeout(U.ultWatchTimer); U.narrationHold = false; root.ConceptCombatNarrator?.close(); stopAi(); Promise.resolve(opts.llmBridge?.stop?.()).catch(() => {}); U.llmConnection = null; cancelAnimationFrame(U.raf); ro.disconnect(); document.removeEventListener("keydown", onKey); document.removeEventListener("mouseup", endPan); host.innerHTML = ""; },
+      destroy() { decisionInspector?.destroy(); U.destroyed = true; U.castStop?.(); clearTimeout(U.readTimer); clearTimeout(U.weatherTimer); cancelAnimationFrame(U.camRaf); clearTimeout(U.followHoldT); U.reading = null; ++U.llmEpoch; clearInterval(U.agentStatusTimer); clearTimeout(U.ultWatchTimer); U.narrationHold = false; root.ConceptCombatNarrator?.close(); stopAi(); Promise.resolve(opts.llmBridge?.stop?.()).catch(() => {}); U.llmConnection = null; cancelAnimationFrame(U.raf); ro.disconnect(); document.removeEventListener("keydown", onKey); document.removeEventListener("mouseup", endPan); host.innerHTML = ""; },
       useSocketAI(connection) {
         if (!U.s || U.s.outcome || !connection?.url || !connection?.token ||
             (connection.actorId && U.s.actors[connection.actorId]?.side !== "enemy")) return false;
@@ -7664,7 +7710,7 @@
       followAction: (a, before, logFrom) => followAction(a, before, logFrom),   // tests (tests/unit-follow.test.mjs): feeds a staged walk through the real Follow camera
       act: (a) => act(a),   // tests (Q1 pack preference): the same action dispatch the command menu calls, so a pack can be used, cooked or dropped without a menu walk
       ritualRows: () => ritualMenu(),   // the Rituals rows as the player would see them (tests: tests/gaia-capture-browser.test.mjs)
-      get board() { return { iso: !!isoCam, cam: U.cam ? { ...U.cam } : null, mode: U.mode, zoneTiles: U.zoneTilesShown || 0, tile: geo.tw, zoom: U.zoom, pan: [U.panX, U.panY], centre: (x, y) => centre(x, y), tileAt: (mx, my) => tileFromPoint(mx, my), sprites: spritesDrawn.slice(), manifesting: [...(U.manifesting || [])], poseSheets: Object.keys(poseSprites), dressing: dressingDrawn, shelfTexture, groundTiles: groundDrawn, astralFloors: astralFloorsDrawn, groundSet: MAPD && U.s ? MAPD.groundSet(U.s.arena) : null, sceneKinds: isoCam ? [...new Set(isoCam.faces.map((f) => f.kind))] : [] }; },
+      get board() { return { iso: !!isoCam, cam: U.cam ? { ...U.cam } : null, mode: U.mode, zoneTiles: U.zoneTilesShown || 0, tile: geo.tw, zoom: U.zoom, pan: [U.panX, U.panY], centre: (x, y) => centre(x, y), tileAt: (mx, my) => tileFromPoint(mx, my), sprites: spritesDrawn.slice(), manifesting: [...(U.manifesting || [])], poseSheets: Object.keys(poseSprites), cast: (U.cast || []).slice(), dressing: dressingDrawn, shelfTexture, groundTiles: groundDrawn, astralFloors: astralFloorsDrawn, groundSet: MAPD && U.s ? MAPD.groundSet(U.s.arena) : null, sceneKinds: isoCam ? [...new Set(isoCam.faces.map((f) => f.kind))] : [] }; },
 
     };
   }

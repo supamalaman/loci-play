@@ -302,6 +302,10 @@
         const sky = (i) => Climate.data.weather[ahead[i]?.weather]?.name || ahead[i]?.weather, read = ahead.length ? `Sky-Reader: next round ${sky(0)}${ahead[1] ? `, the round after ${sky(1)}` : ""}.` : "";
         if (read && read !== a.skyRead) { a.skyRead = read; log(s, { kind: "observePlace", actor: a.id, text: read }); }
       }
+      if (!s.preview && !s.film && !a.defeated && hasTrait(a, "moonBlood") && H.isNight?.(s)) {   // TB1 Moon Blood (S2): +2 LF at turn start at night
+        const before = a.lf; a.lf = Math.min(a.maxLF, a.lf + 2);
+        if (a.lf > before) log(s, { kind: "heal", actor: a.id, target: a.id, text: `${a.name} mends under the moon: +${a.lf - before} LF (Moon Blood).` });
+      }
       tendPlants(s, a);   // Horticulture Expertise (true-forms.js)
       if (a.communed && !a.defeated && a.lf < a.maxLF) {   // Vegetative Propagation: the holder's plants regrow.
         const owner = s.actors[a.communed.owner];
@@ -737,7 +741,13 @@
       if (Climate && s.weatherState && !a.defeated && !s.film) {   // the set has no weather
         const sky = Climate.sky(s), micro = Climate.microclimate(moduleArena(s.arena), sky);
         const sunRank = Math.min(2, a.perkMods?.ranks?.sunDiscipline || 0), hardy = hasTrait(a, "hardy");   // interaction perks S1b: LH1 Hardy halves heat stress, A09 Sun Discipline takes 1 LF off per rank (R-20261206-25)
-        const climateEnd = Climate.endOfTurn(a, sky, micro, hardy || sunRank ? { mul: hardy ? 0.5 : 1, less: sunRank, names: [...(hardy ? ["Hardy ×0.5, rounded down"] : []), ...(sunRank ? [`Sun Discipline ${sunRank}: −${sunRank} LF`] : [])] } : null);
+        const moonDay = hasTrait(a, "moonBlood") && !H.isNight?.(s);   // TB1: by day, +1 LF whenever the heat reaches it (only a heat sky burns, climate-data.js)
+        const heatMul = hardy ? 0.5 : 1;
+        const climateEnd = Climate.endOfTurn(a, sky, micro, hardy || sunRank || moonDay ? { mul: heatMul, less: sunRank, names: [...(hardy ? ["Hardy ×0.5, rounded down"] : []), ...(moonDay ? ["Moon Blood: sun's heat +1 LF"] : []), ...(sunRank ? [`Sun Discipline ${sunRank}: −${sunRank} LF`] : [])] } : null);
+        if (moonDay && climateEnd.events.length) {   // R-20261213-62: after every other heat modifier
+          climateEnd.lfLoss += 1;
+          for (const ev of climateEnd.events) ev.text = ev.text.replace(/(?:−\d+ LF|no LF lost)/, `−${climateEnd.lfLoss} LF`);
+        }
         for (const ev of climateEnd.events) { log(s, ev); if (climateEnd.lfLoss) hit(s, { id: "weather", name: "Heat stress", side: "wild" }, a, null, climateEnd.lfLoss, [ev.text], { label: "Heat stress", damageType: "nigredo" }); }
       }
       if (!a.defeated && hasTrait(a, "plantKin")) {   // LH3 Plant-Kin: +2 LF at turn end on soil, mulch or a growth patch, capped at max LF

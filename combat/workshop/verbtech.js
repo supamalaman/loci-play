@@ -24,7 +24,27 @@
     mendAp: 25, mendPhi: 4, mendHeal: 8,       // MEND (verb 10): contact care for the living
     tendAp: 40, tendPhi: 8,                    // TEND (verb 9): raise a downed ally at 1 LF, once each
     salvageAp: 30, salvageSeeds: 6,            // SALVAGE (verb 14): strip an adjacent corpse (Seeds until parts land)
+    apFloor: 15, mendHealCap: 14,              // I-06 / S2: Field Medic + Gentle Hands share the floor and heal cap
   };
+  const has = (a, id) => !!(a && ((a.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === id) || a.traitIds?.includes?.(id)));
+  const rank = (a, id) => Math.max(0, a?.perkMods?.ranks?.[id] || a?.perks?.[id] || 0);
+  // I-06 / S2: heal and AP from perks + biology. Field Medic +2 LF and −3 AP per rank; Gentle Hands +4 LF and −5 AP; Marrow Bank raises at 25%.
+  function mendHealFor(a) {
+    return Math.min(RULES.mendHealCap, RULES.mendHeal + 2 * rank(a, "fieldMedicsHabit") + (has(a, "gentleHands") ? 4 : 0));
+  }
+  function mendApFor(a) {
+    return Math.max(RULES.apFloor, RULES.mendAp - 3 * rank(a, "fieldMedicsHabit") - (has(a, "gentleHands") ? 5 : 0));
+  }
+  function tendApFor(a) {
+    return Math.max(RULES.apFloor, RULES.tendAp - 3 * rank(a, "fieldMedicsHabit") - (has(a, "gentleHands") ? 5 : 0));
+  }
+  function tendPhiFor(a) {
+    return Math.max(1, RULES.tendPhi - (has(a, "gentleHands") ? 2 : 0));
+  }
+  function tendRaiseLf(a, t) {
+    if (has(a, "marrowBank")) return Math.max(1, Math.floor((t.maxLF || 1) * 0.25));
+    return 1;
+  }
   const beside = (s, a, x, y) => Math.max(Math.abs(x - a.x), Math.abs(y - a.y)) <= 1;
   function mend(s, a, t, skipWhole = false) {
     if (!t || t.defeated) return { ok: false, error: "MEND needs a standing ally (the downed need TEND)." };
@@ -32,7 +52,8 @@
     if (t.id !== a.id && !beside(s, a, t.x, t.y)) return { ok: false, error: `${t.name} is too far to reach.` };
     const whole = (t.lf ?? 0) >= (t.maxLF ?? 0);
     if (whole && !skipWhole) return { ok: false, error: `${t.name} is already whole.` };
-    const healed = whole ? 0 : Math.min(RULES.mendHeal, t.maxLF - t.lf);
+    const heal = mendHealFor(a);
+    const healed = whole ? 0 : Math.min(heal, t.maxLF - t.lf);
     t.lf += healed;
     return whole
       ? { ok: true, healed, text: `${a.name} works over ${t.id === a.id ? "their own wounds" : t.name} (already at full LF).` }
@@ -48,9 +69,10 @@
     s.tendRaised ||= {};
     if (s.tendRaised[t.id]) return { ok: false, error: `${t.name} has been raised once already — death keeps the receipt.` };
     s.tendRaised[t.id] = 1;
-    t.defeated = false; t.spent = false; t.lf = 1;
+    const raised = tendRaiseLf(a, t);
+    t.defeated = false; t.spent = false; t.lf = raised;
     s.corpses = (s.corpses || []).filter((c) => c.of !== t.id);   // raised: no body left to bury or salvage (conversion.js revive)
-    return { ok: true, text: `${a.name} tends ${t.name}, who sits back up at 1 LF. No body left behind. Once is mercy; twice is bookkeeping.` };
+    return { ok: true, text: `${a.name} tends ${t.name}, who sits back up at ${raised} LF. No body left behind. Once is mercy; twice is bookkeeping.` };
   }
   function salvage(s, a, id) {
     const corpses = s.corpses || [];
@@ -63,5 +85,5 @@
   }
   function finishHaul(s) { return s.salvageHaul || 0; }
   function settleHaul(s, pv) { const haul = finishHaul(s); if (haul > 0) { pv.seeds += haul; pv.lines.push(`SALVAGE haul: +${haul} Seeds of usable remains.`); } return haul; }
-  return { BODIED, RULES, mend, tend, salvage, finishHaul, settleHaul };
+  return { BODIED, RULES, mend, tend, salvage, finishHaul, settleHaul, mendHealFor, mendApFor, tendApFor, tendPhiFor, tendRaiseLf };
 });

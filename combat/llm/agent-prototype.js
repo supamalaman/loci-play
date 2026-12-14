@@ -11,9 +11,9 @@
   const C = globalThis.ConceptCombatContent;
   const foeName = () => C?.characters?.[q("opponent").value]?.name || "the agent's fighter";
 
-  // Fighters: the Warden and the playable roster (every character with a build), by name. Arenas: the Gap Court and the authored maps.
+  // Fighters: the Warden and the playable roster (every character with a build, except those that only arrive in an event), by name. Arenas: the Gap Court and the authored maps.
   function fillPickers() {
-    const roster = Object.entries(C.characters).filter(([id, c]) => (c.configs || id === "warden") && !c.permanentAlly && !c.boss)
+    const roster = Object.entries(C.characters).filter(([id, c]) => (c.configs || id === "warden") && !c.permanentAlly && !c.boss && !c.randomEventOnly)
       .sort(([, a], [, b]) => a.name.localeCompare(b.name));
     for (const [sel, pick] of [["human", "warden"], ["opponent", "pathfinder"]])
       q(sel).innerHTML = roster.map(([id, c]) => `<option value="${id}"${id === pick ? " selected" : ""}>${c.name}</option>`).join("");

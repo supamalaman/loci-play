@@ -85,10 +85,11 @@
           if (teleporter) H.Inspiration.cash(s, a, O.COPY.groundedLeap);
         }
       },
-      mendVerb(s, a, act) {   // verb 10 MEND: contact care for the living (+8 LF, downgrades one injury)
+      mendVerb(s, a, act) {   // verb 10 MEND: contact care for the living (+8 LF, downgrades one injury); S2 Field Medic / Gentle Hands via mendApFor/mendHealFor
         const VT = VerbTech(); if (!VT) return "No verbs today.";
         const t = s.actors[act.target];
-        const ap = Math.round(VT.RULES.mendAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        const baseAp = VT.mendApFor ? VT.mendApFor(a) : VT.RULES.mendAp;
+        const ap = Math.round(baseAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
         if ((a.tempo || 0) < ap || (a.pf || 0) < VT.RULES.mendPhi) return `MEND needs ${ap} tempo + ${VT.RULES.mendPhi} ΦF.`;
         const zones = t && !t.defeated ? H.Injury?.woundedZones(t) || [] : [];
         if (act.zone && (!["head", "arms", "legs"].includes(act.zone) || !zones.includes(act.zone))) return "MEND that zone? It holds no wound.";
@@ -100,13 +101,15 @@
         if (low && !s.preview) Orders()?.onSave(s, a.id, H);   // admiration: a save (MEND landing under 25%)
         if (zones.length) H.Injury?.downgrade(s, a, t, act.zone);
       },
-      tendVerb(s, a, act) {   // verb 9 TEND: raise a downed ally at 1 LF, or steady a standing one's bleeding — once each
+      tendVerb(s, a, act) {   // verb 9 TEND: raise a downed ally at 1 LF (or Marrow Bank 25%), or steady bleeding — once each
         const VT = VerbTech(); if (!VT) return "No verbs today.";
         const t = s.actors[act.target];
-        const ap = Math.round(VT.RULES.tendAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
-        if ((a.tempo || 0) < ap || (a.pf || 0) < VT.RULES.tendPhi) return `TEND needs ${ap} tempo + ${VT.RULES.tendPhi} ΦF.`;
-        a.tempo -= ap; a.pf -= VT.RULES.tendPhi;
-        const fail = (error) => { a.tempo += ap; a.pf += VT.RULES.tendPhi; return error; };
+        const baseAp = VT.tendApFor ? VT.tendApFor(a) : VT.RULES.tendAp;
+        const phi = VT.tendPhiFor ? VT.tendPhiFor(a) : VT.RULES.tendPhi;
+        const ap = Math.round(baseAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        if ((a.tempo || 0) < ap || (a.pf || 0) < phi) return `TEND needs ${ap} tempo + ${phi} ΦF.`;
+        a.tempo -= ap; a.pf -= phi;
+        const fail = (error) => { a.tempo += ap; a.pf += phi; return error; };
         const r = VT.tend(s, a, t);
         if (r.ok) { log(s, { kind: "verb", verb: 9, actor: a.id, target: t.id, text: r.text }); if (!s.preview) Orders()?.onSave(s, a.id, H); checkOutcome(s); return; }   // admiration: a raise is a save
         if (t && !t.defeated && t.side === a.side && t.id !== a.id) {   // stabilize-the-standing

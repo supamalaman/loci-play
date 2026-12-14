@@ -1,0 +1,289 @@
+{
+ "poses": {
+  "block.png": {
+   "canvas": [
+    224,
+    253
+   ],
+   "alpha_size_px": [
+    212,
+    241
+   ],
+   "bbox": [
+    6,
+    6,
+    218,
+    247
+   ],
+   "sha256": "c2d11b744c28b74438e474ddbc96af2627d0440185add8dbc3340adf568c3fc6"
+  },
+  "cast-def.png": {
+   "canvas": [
+    130,
+    274
+   ],
+   "alpha_size_px": [
+    118,
+    262
+   ],
+   "bbox": [
+    6,
+    6,
+    124,
+    268
+   ],
+   "sha256": "c6b3f3785a90114b23a8a5ad02b58b855d6f2af360cc42cb2780e7e31ba55c09"
+  },
+  "cast-off.png": {
+   "canvas": [
+    277,
+    250
+   ],
+   "alpha_size_px": [
+    265,
+    238
+   ],
+   "bbox": [
+    6,
+    6,
+    271,
+    244
+   ],
+   "sha256": "f2778cfe0945fc43e928ab30ea018eec20723a0ccb3d704fc1418db23744af54"
+  },
+  "cast.png": {
+   "canvas": [
+    277,
+    250
+   ],
+   "alpha_size_px": [
+    265,
+    238
+   ],
+   "bbox": [
+    6,
+    6,
+    271,
+    244
+   ],
+   "sha256": "f2778cfe0945fc43e928ab30ea018eec20723a0ccb3d704fc1418db23744af54"
+  },
+  "dodge.png": {
+   "canvas": [
+    210,
+    263
+   ],
+   "alpha_size_px": [
+    198,
+    251
+   ],
+   "bbox": [
+    6,
+    6,
+    204,
+    257
+   ],
+   "sha256": "fe12ee4d48b6061d22aa81ace674edb02749c482f84de3deda049d0668d8dcc4"
+  },
+  "idle.png": {
+   "canvas": [
+    145,
+    282
+   ],
+   "alpha_size_px": [
+    133,
+    270
+   ],
+   "bbox": [
+    6,
+    6,
+    139,
+    276
+   ],
+   "sha256": "90c7094e2487f7fe82f2662aa3eca428d7b849271657370dcd54c631a40cb708"
+  },
+  "knockback.png": {
+   "canvas": [
+    160,
+    265
+   ],
+   "alpha_size_px": [
+    148,
+    253
+   ],
+   "bbox": [
+    6,
+    6,
+    154,
+    259
+   ],
+   "sha256": "932c23433fba15bcb88193319dbc82762eca1683a1831cc9e9fc091da4c203c2"
+  },
+  "knocked-out.png": {
+   "canvas": [
+    243,
+    160
+   ],
+   "alpha_size_px": [
+    231,
+    148
+   ],
+   "bbox": [
+    6,
+    6,
+    237,
+    154
+   ],
+   "sha256": "54e5bbf8ce1e6f9b0ac7d33f10662d4e655925ca6954f4a4ab197d9cd1394b40"
+  },
+  "portrait-angry.png": {
+   "canvas": [
+    240,
+    290
+   ],
+   "alpha_size_px": [
+    240,
+    286
+   ],
+   "bbox": [
+    0,
+    4,
+    240,
+    290
+   ],
+   "sha256": "7b7eccada57390787a8ea98841884b75a00d19fd7d3beb5480741538e6d02015"
+  },
+  "portrait-happy.png": {
+   "canvas": [
+    229,
+    291
+   ],
+   "alpha_size_px": [
+    229,
+    287
+   ],
+   "bbox": [
+    0,
+    4,
+    229,
+    291
+   ],
+   "sha256": "02b37330901ad4f0783582ff0f80381d34598e6d3b83b1dbb16ee196fae3d4c3"
+  },
+  "portrait-neutral.png": {
+   "canvas": [
+    240,
+    291
+   ],
+   "alpha_size_px": [
+    240,
+    287
+   ],
+   "bbox": [
+    0,
+    4,
+    240,
+    291
+   ],
+   "sha256": "90ae2285e46fae50f156adae568cf5a3664e3a943515af0c8df35982269411bf"
+  },
+  "portrait-sad.png": {
+   "canvas": [
+    235,
+    290
+   ],
+   "alpha_size_px": [
+    235,
+    286
+   ],
+   "bbox": [
+    0,
+    4,
+    235,
+    290
+   ],
+   "sha256": "72072a5cb0aaf9a264e5c17b132b82080728211453a718523aa569ec60d2fe24"
+  },
+  "portrait-surprised.png": {
+   "canvas": [
+    238,
+    292
+   ],
+   "alpha_size_px": [
+    238,
+    288
+   ],
+   "bbox": [
+    0,
+    4,
+    238,
+    292
+   ],
+   "sha256": "61c23d7bb1bdbde77e775a0978967c659a7aa02aec10667f659f84caa8f86aaa"
+  },
+  "punch.png": {
+   "canvas": [
+    309,
+    263
+   ],
+   "alpha_size_px": [
+    297,
+    251
+   ],
+   "bbox": [
+    6,
+    6,
+    303,
+    257
+   ],
+   "sha256": "83d76627f141533e7ee8f2b165abbf22c1bae31cc26e0b9291f7b73e3427bec6"
+  },
+  "ultimate.png": {
+   "canvas": [
+    291,
+    267
+   ],
+   "alpha_size_px": [
+    279,
+    255
+   ],
+   "bbox": [
+    6,
+    6,
+    285,
+    261
+   ],
+   "sha256": "e0c690e73922827478a25be97315a14bee236613dcfdff68df1168a1b0b6d960"
+  },
+  "walk.png": {
+   "canvas": [
+    166,
+    280
+   ],
+   "alpha_size_px": [
+    154,
+    268
+   ],
+   "bbox": [
+    6,
+    6,
+    160,
+    274
+   ],
+   "sha256": "1377f73bca7c690d976e5a58df12ce4900d9c94db1db0e31777bcbd7609cff4b"
+  }
+ },
+ "size_class": "person",
+ "source": "source/Mitsuko\u2019s 16-Bit Combat Sprite Sheet.png",
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  133,
+  270
+ ],
+ "foot_point": [
+  72,
+  276
+ ],
+ "note": "Mitsuko's normal summon form (replacement, R-20261212-01); person class, world_height 1.0"
+}

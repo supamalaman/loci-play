@@ -141,7 +141,7 @@
     if (c.w < (r.complyBar ?? 3) - (r.nearMiss ?? 1.5)) return 0;
     const mult = (c.w >= (r.complyBar ?? 3) ? 1 : 0.5) * (a.order.partial ? 0.5 : 1) * (r.roleBonus ?? 4);
     const tid = targetId(s, cand, H), t = tid ? s.actors?.[tid] : null;
-    const hitsFoe = t && t.side !== a.side && (cand.type === "strike" || cand.type === "ability");
+    const hitsFoe = t && t.side !== a.side && (cand.type === "strike" || cand.type === "gunShot" || cand.type === "ability");
     switch (a.order.role) {
       case "strike":
       case "focus": return a.order.focus ? (tid === a.order.focus && hitsFoe ? mult : 0) : (hitsFoe ? mult * 0.5 : 0);

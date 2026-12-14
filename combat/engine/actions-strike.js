@@ -138,7 +138,7 @@
         if (armG === 1) potency *= (s.rules.injury?.armsWoundedMult ?? 0.8);
         const inst = { name: shot ? shot.item : blade?.name || "Strike", ability: "strike", ...(t.side === "civilian" ? { courtTarget: t.id } : {}), concept: null, delivery: (shot || bowLine) ? "line" : "contact", damageType: shot ? "nigredo" : blade?.damageType || "nigredo",
           ...(shot ? { gunShot: true, piercing: true, range: shot.range } : {}) };   // Gun system GU1: a line shot that passes the ward (Decisions 2, 3). GU5: bow at 2+ tiles is line too.
-        if (act.aim) { inst.aimZone = act.aim; log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} aims the strike at the ${act.aim} (+${aimAp} AP).` }); }
+        if (act.aim) { inst.aimZone = act.aim; log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} aims the ${shot ? "shot" : "strike"} at the ${act.aim} (+${aimAp} AP).` }); }
         if (hasTrait(a, "drunkenMonkey")) inst.directHit = true;   // Drunken Monkey Style: every attack lands direct
         if (steel) inst.carriesWill = true;
         if (!inst.restrained && potency > 0 && (Vows?.restraintMul?.(s, a) ?? 1) !== 1) { const before = potency; potency = Vows.restrainPotency(potency); inst.restrained = true; inst.restrainedNote = `Restrained Force: harmful potency ×0.4 (${roundFn(s)(before)} → ${roundFn(s)(potency)}).`; }

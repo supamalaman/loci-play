@@ -363,7 +363,7 @@
         if (frac < 1) { potency *= frac; why = (why || []).concat([`A thinning soul weakens the blow (×${frac.toFixed(2)}).`]); }
       }
       const possession = src?.status?.onePossession;
-      if (possession?.expiresAt > src.ownerTurns && (!possession.targetId || possession.targetId === tgt.id)) { potency *= possession.multiplier || 1; why = why.concat([`One Possession focuses this target: ×${possession.multiplier}.`]); }
+      if (possession && possession.expiresAt > src.ownerTurns && (!possession.targetId || possession.targetId === tgt.id)) { potency *= possession.multiplier || 1; why = why.concat([`One Possession focuses this target: ×${possession.multiplier}.`]); }
       if (src?.status?.catharsis && src.status.catharsis.expiresAt > src.ownerTurns) {
         potency *= src.status.catharsis.potencyMul || 1;
         why = why.concat([`Catharsis strengthens the technique ×${src.status.catharsis.potencyMul || 1}.`]);
@@ -1199,10 +1199,10 @@
       for (const kind of Object.keys(rows)) if ((rows[kind].clear || {}).hp !== undefined) n += clearField(s, a, tiles, kind, info);
       return n;
     }
-    // L2 (bryophyte): the attack-clearable kind with a tile at (x, y), if any (creeper or moss).
-    function clearKindAt(s, x, y) {
+    // L2 (bryophyte): the attack-clearable kind with a tile at (x, y), if any (creeper or moss). With `fire`, only a kind fire clears.
+    function clearKindAt(s, x, y, fire = false) {
       const rows = (wildRules?.data?.fields || {});
-      return Object.keys(rows).find((k) => ((rows[k].clear || {}).hp !== undefined) && fieldAt(s, x, y, k)) || null;
+      return Object.keys(rows).find((k) => ((rows[k].clear || {}).hp !== undefined) && !(fire && rows[k].clear.fire === false) && fieldAt(s, x, y, k)) || null;
     }
     function fieldLabel(kind) {
       return (((wildRules?.data?.fields || {})[kind] || {}).label) || kind;

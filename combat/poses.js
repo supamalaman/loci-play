@@ -8,6 +8,7 @@
 //   ultimate   an ultimate attack
 //   knockback  the flinch when a hit lands on someone who is not guarding
 //   dream-open opening a Dream Space
+//   shoot      firing a worn gun; falls back to punch
 //   knee       kneeling (deference, trial claims); falls back to idle
 //   hurt       bloodied idle (under 40% LF); falls back to idle
 //   infatuated charmed idle (the Love mechanic's slot); falls back to idle
@@ -27,7 +28,7 @@
   else root.ConceptCombatPoses = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const REQUIRED = ["idle", "walk", "cast", "block", "punch", "knocked-out"];
-  const OPTIONAL = ["cast-off", "cast-def", "dodge", "ultimate", "knockback", "dream-open", "knee", "hurt", "infatuated", "aura", "rest", "form-change", "clash", "stance"];
+  const OPTIONAL = ["cast-off", "cast-def", "dodge", "ultimate", "knockback", "dream-open", "knee", "hurt", "infatuated", "aura", "rest", "form-change", "clash", "stance", "shoot"];
   const FALLBACK = {
     "cast-off": ["cast"],            // single-art packages: the same cast art serves both
     "cast-def": ["cast"],
@@ -40,11 +41,12 @@
     rest: [],                        // EM1: no rest art, plain idle
     "form-change": ["ultimate", "cast"],   // EM1
     clash: ["punch"],                // EM1: no beam-clash art, the punch
+    shoot: ["punch"],                // no gun art: the Strike's punch (R-20261213-54)
     stance: [],                      // EM1: no stance art, plain idle (idle-2 alternates ride variant())
   };
   const LABEL = { idle: "Idle", walk: "Walk", cast: "Cast", "cast-off": "Cast Off", "cast-def": "Cast Def", dodge: "Dodge", ultimate: "Ultimate", knockback: "Knockback", "dream-open": "Dream Open",
     block: "Block", punch: "Punch", "knocked-out": "Knocked out", enraged: "Enraged", knee: "Knee", hurt: "Hurt", infatuated: "Infatuated", aura: "Aura",
-    rest: "Rest", "form-change": "Form Change", clash: "Clash", stance: "Stance" };
+    rest: "Rest", "form-change": "Form Change", clash: "Clash", stance: "Stance", shoot: "Shoot" };
 
   function chain(slot) {
     const out = [slot, ...(FALLBACK[slot] || []), "idle"];
@@ -98,6 +100,7 @@
     if (src.type === "respond" && src.response === "reposition" || src.dodge) return "dodge";
     if (["move", "jump", "climb"].includes(src.type) || src.effect === "move") return "walk";
     if (src.type === "grapple" || src.type === "throw") return "punch";                      // a Grapple reaches with the same arm
+    if (src.type === "gunShot") return "shoot";                      // a worn gun fires: asked before Strike, because its hits carry ability: "strike" too
     if (isStrike(src)) return "punch";                               // a Strike is a punch even though its damage events carry ability: "strike"
     if (isHelpful(def, src)) return "cast-def";
     return (def.tier || src.tier) === "ultimate" ? "ultimate" : "cast-off";
@@ -121,5 +124,5 @@
   const SPECIAL = ["smite", "pray", "hymn", "solfeggio"];
   const SPECIAL_BY_ABILITY = { smite: "smite", swear: "pray", keepFaith: "pray", hymnOfTheOath: "hymn" };
   function special(ability) { return SPECIAL_BY_ABILITY[ability] || null; }
-  return { REQUIRED, OPTIONAL, FALLBACK, LABEL, SPECIAL, SPECIAL_BY_ABILITY, special, ALL: ["idle", "walk", "cast", "cast-off", "cast-def", "dodge", "ultimate", "dream-open", "block", "punch", "knockback", "knocked-out", "knee", "hurt", "infatuated", "aura"], chain, resolve, route, isHelpful, isStrike, hitPose, idleFor, variant, variantCount };
+  return { REQUIRED, OPTIONAL, FALLBACK, LABEL, SPECIAL, SPECIAL_BY_ABILITY, special, ALL: ["idle", "walk", "cast", "cast-off", "cast-def", "dodge", "ultimate", "dream-open", "block", "punch", "shoot", "knockback", "knocked-out", "knee", "hurt", "infatuated", "aura"], chain, resolve, route, isHelpful, isStrike, hitPose, idleFor, variant, variantCount };
 });

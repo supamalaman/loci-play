@@ -51,7 +51,7 @@
 
   // ── what a candidate is: a cheap opener, a heavy blow, or neither ──
   function read(s, a, cand, ctx) {
-    if (cand.type !== "strike" && cand.type !== "ability") return null;
+    if (cand.type !== "strike" && cand.type !== "gunShot" && cand.type !== "ability") return null;
     let def = null, m = null;
     if (cand.type === "ability") { def = ctx.ab(cand.ability); if (!def) return null; try { m = ctx.manifest(s, a, cand.ability); } catch { return null; } if (!m || m.effect !== "damage" || !(m.potency > 0)) return null; }
     else m = { potency: 0, cost: 0, tempoCost: s.rules?.actionCosts?.strike ?? 25, effect: "damage", strike: true };

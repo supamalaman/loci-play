@@ -116,6 +116,14 @@
     if (!used) return { ok: false, reason: `Missing ingredients for ${r.name}.` };
     return { ok: true, out: r.out, used, rest: items.filter((_, k) => !used.includes(k)), recipe: r };
   }
+  // Shared by battle resolution and the menu; held/slimed multipliers apply at spendTempo.
+  function battleCookAp(actor, recipe, wet = false) {
+    const hearth = Math.max(0, actor?.perkMods?.ranks?.hearthCook || 0);
+    const override = actor?.passives?.cookApOverride;
+    let ap = Math.max(override != null ? 1 : 10, (override ?? rules.cookAp[recipe.field ? "field" : "full"]) - 5 * hearth);
+    if (wet && hearth < 2) ap += 10;
+    return ap;
+  }
   // Between battles: cook from the stash (the ids in the pot), output goes to the stash.
   // The tea reserve sunsets on the tea refinement's gateway flag (docs/cooking-alchemy.md "Food expansion" #3:
   // "gated on the gateway flag; sunsets after unlock"). The flag is `account.refinements.hospitality.unlocked`, written
@@ -131,5 +139,5 @@
     back[r.out] = (back[r.out] || 0) + 1;
     return { ok: true, account: { ...account, stash: back }, out: r.out, used: r.used.map((k) => potIds[k]) };
   }
-  return { FOOD, rules, recipes, tagsOf, prepOf, isFood, useCost, isCook, match, available, cook, cookAtCamp, mush, PLANT_TAGS, teaReserveOn };
+  return { FOOD, rules, recipes, battleCookAp, tagsOf, prepOf, isFood, useCost, isCook, match, available, cook, cookAtCamp, mush, PLANT_TAGS, teaReserveOn };
 });

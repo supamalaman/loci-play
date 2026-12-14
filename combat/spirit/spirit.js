@@ -226,9 +226,9 @@
     const role = c.roles?.[a.id];
     const fw = t.roleFocus?.[role] ?? 1, pw = t.roleProtect?.[role] ?? 1;
     const tid = targetId(s, cand, H);
-    if (tid && tid === c.signals.focus && (cand.type === "strike" || (cand.type === "ability" && def && def.target === "enemy"))) out.focus += t.focusBonus * fw;
+    if (tid && tid === c.signals.focus && (cand.type === "strike" || cand.type === "gunShot" || (cand.type === "ability" && def && def.target === "enemy"))) out.focus += t.focusBonus * fw;
     if (tid && tid === c.signals.protect && cand.type === "ability" && def && PROTECTIVE.includes(def.effect)) out.protect += t.protectBonus * pw;
-    if (tid && c.signals.protect && (cand.type === "strike" || (cand.type === "ability" && def && def.target === "enemy"))) {
+    if (tid && c.signals.protect && (cand.type === "strike" || cand.type === "gunShot" || (cand.type === "ability" && def && def.target === "enemy"))) {
       const p = s.actors[c.signals.protect], f = s.actors[tid];
       if (p && f && f.side !== a.side && dist(s, p.x, p.y, f.x, f.y) <= 2) out.protect += t.protectBonus * pw;
     }

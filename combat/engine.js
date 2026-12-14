@@ -429,8 +429,8 @@
         if(ch.permanentAlly)a.side="player";
         const at = (opts.positions || {})[a.id] || a.at;
         const level = ch.level || 1;
-        const basePassives = a.id === "player" && !opts.storyKit ? clone(ch.passives || {}) : H.relicPassives(a.id === "player" ? clone(ch.passives || {}) : {}, a.character, a.id === "player" ? opts.equippedGear : null);
-        // The player's belief is their own (the account's self traits), so a belief rolled for their class is dropped.
+        const basePassives = a.id === "player" && !opts.storyKit ? clone(ch.passives || {}) : H.relicPassives(a.id === "player" ? clone(ch.passives || {}) : {}, a.character, a.id === "player" ? opts.equippedGear : null, a.tool || ch.tool);
+        // The player's belief is their own, so a belief rolled for their class is dropped.
         const fixed = !!a.fixedIdentity, ownSelf = a.id === "player" && !fixed;
         const ids = (list) => (list || []).map(t => typeof t === "string" ? t : t?.id).filter(Boolean);
         const authoredTraits = fixed ? [] : (insightRules?.profileTraitIds?.(a.character, s.seed) || []).filter(t => a.id !== "player" || !(insightRules.data?.beliefTraits || []).includes(t));

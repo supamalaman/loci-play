@@ -16,6 +16,11 @@
   const LADDER = ["common", "uncommon", "rare", "legendary"];
   const KINDS = { common: "humble", uncommon: "steadfast", rare: "noble", legendary: "mythic", mythic: "mythic" };
   const AWAKEN_AT = 10, PROMOTE_AT = [20, 50];
+  // A14 Keeper of Heirlooms: stir at care 9 (rank 1) or 8 (rank 2) instead of 10.
+  function awakenAt(account) {
+    const r = Math.max(0, account?.perks?.keeperOfHeirlooms || 0);
+    return r >= 2 ? 8 : r >= 1 ? 9 : AWAKEN_AT;
+  }
   // Soul gifts (J5; chains J6): the beloved object doesn't hit harder —
   // it teaches. Each kind grants three beats: a trick at I (automatic),
   // a verb at II (free, once a turn), a technique at III (free, once a
@@ -149,7 +154,7 @@
 
   function awaken(account, id, record) {
     const r = record || account?.gear?.care?.[id];
-    if (!r || r.soul || scoreOf(r) < AWAKEN_AT) return { account, event: null };
+    if (!r || r.soul || scoreOf(r) < awakenAt(account)) return { account, event: null };
     const kind = kindOf(r), it = baseOf(id);
     const soul = { kind, at: scoreOf(r), line: lineFor(it, kind) };   // JG1: the line follows what the object is, once
     const a = { ...account, gear: { ...account.gear, care: { ...account.gear.care, [id]: { ...r, soul } } } };
@@ -204,5 +209,5 @@
     }
     return { account: a, events };
   }
-  return { LADDER, KINDS, AWAKEN_AT, PROMOTE_AT, GIFTS, WORN_GIFTS, WORN_SLOTS, lineFor, giftOf, artKey, fromArtKey, wornArtRole, tierOf, giftsFor, giftLine, activeGifts, restingReason, giftName, artIds, scoreOf, stepOf, kindOf, ensureOrigin, rarityOf, awaken, promote, check, cues };
+  return { LADDER, KINDS, AWAKEN_AT, PROMOTE_AT, GIFTS, WORN_GIFTS, WORN_SLOTS, lineFor, giftOf, artKey, fromArtKey, wornArtRole, tierOf, giftsFor, giftLine, activeGifts, restingReason, giftName, artIds, scoreOf, stepOf, kindOf, ensureOrigin, rarityOf, awakenAt, awaken, promote, check, cues };
 });

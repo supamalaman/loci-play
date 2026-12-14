@@ -3,8 +3,85 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.598",
+      "date": "2026-12-13",
+      "items": [
+        {
+          "kind": "changed",
+          "text": "foes and allies climb and jump down ledges when that is the cheapest way to a target. The Student, afraid of falling, does not.",
+          "shelf": "claude-ai-climb-jump-cj1-build"
+        },
+        {
+          "kind": "new",
+          "text": "aim a gun at the head, arms or legs, for the same extra cost as an aimed Strike.",
+          "shelf": "claude-aimed-shots-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "a ruin held by a guardian no longer turns up in a battle dive before you have beaten the guardian.",
+          "shelf": "claude-dive-held-ruins-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Foes with guns now shoot, reload when nobody is beside them, and use cover against your gun.",
+          "shelf": "claude-gun-gu4-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The agent duel page no longer offers fighters who only arrive in events.",
+          "shelf": "claude-live-agent-picker-build"
+        },
+        {
+          "kind": "new",
+          "text": "Story, at the top of Scenarios. Malaman's first chapter is five scenes to read, and the game keeps your place.",
+          "shelf": "claude-malaman-story-st1-build"
+        },
+        {
+          "kind": "art",
+          "text": "Mitsuko has a new look, in a long dark green coat with a jade hairpin, for every battle pose and all five faces.",
+          "shelf": "claude-mitsuko-cut"
+        },
+        {
+          "kind": "art",
+          "text": "the Orgonite tower has its own look, and no longer shows as a fence.",
+          "shelf": "claude-orgonite-tower-cut"
+        },
+        {
+          "kind": "changed",
+          "text": "Allies now stop to study plants only if they have a trait that cares for them.",
+          "shelf": "claude-plant-study-trait-build"
+        },
+        {
+          "kind": "changed",
+          "text": "characters who join a fight, transform or are summoned now usually appear at once, without the puff of smoke.",
+          "shelf": "claude-sprite-loading-sl2-build"
+        },
+        {
+          "kind": "changed",
+          "text": "the Warden draws a pistol and fires when he Shoots, on the map and in the close-up.",
+          "shelf": "claude-warden-shoot-pose-build"
+        },
+        {
+          "kind": "new",
+          "text": "Powder and Cover, a scenario against two soldiers with flintlocks. Use cover on the way in, then stand right beside them.",
+          "shelf": "cursor-gun-gu3-build"
+        },
+        {
+          "kind": "new",
+          "text": "Seven Field Kit perks and four Lab traits. For everyone: hiding lasts 1 more turn at night, and cooking on a wet tile costs 10 more AP.",
+          "shelf": "cursor-interaction-perks-s2-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Battles in the Heart Court no longer stop with an error when the ground closes on a fighter.",
+          "shelf": "parbuckle-heart-court-crash-build"
+        }
+      ],
+      "behindTheScenes": 4
+    },
+    {
       "version": "1.3.597",
-      "date": "2026-12-14",
+      "date": "2026-12-13",
       "items": [
         {
           "kind": "fixed",
@@ -90,7 +167,7 @@
         },
         {
           "kind": "fixed",
-          "text": "Shadow Shackles and Chain Ambush now really hold a foe 2 or 3 tiles away. Hitting the holder with Resonance frees everyone they hold.",
+          "text": "Shadow Shackles and Chain Ambush now hold a foe 2 or 3 tiles away. Resonance on the holder breaks every hold by chain, shadow or grip.",
           "shelf": "claude-hold-reach-build"
         },
         {
@@ -105,53 +182,6 @@
         }
       ],
       "behindTheScenes": 3
-    },
-    {
-      "version": "1.3.595",
-      "date": "2026-12-12",
-      "items": [
-        {
-          "kind": "new",
-          "text": "The Arctic Guardian joins the roster, and a new scenario, Hold the Line, shows how her two-tile guard works.",
-          "shelf": "claude-arctic-guardian-ag2-build"
-        },
-        {
-          "kind": "art",
-          "text": "A textile-block house can stand in battles that have a house, and Desert Dunes gains matching planters, rocks and a pool.",
-          "shelf": "cursor-block-house-vb1-build"
-        },
-        {
-          "kind": "changed",
-          "text": "What's New updates itself when Loci ships, and the home keeps the last three releases.",
-          "shelf": "cursor-loci-changelog-cl2-build"
-        },
-        {
-          "kind": "art",
-          "text": "The red mangrove has its own art, from sapling to grown tree, and its own look and voice when you commune with it.",
-          "shelf": "cursor-vivipary-vv1a-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Cards that call a stationary outpost now say it stays put and how far it reaches, and foes choose better moments to play them.",
-          "shelf": "gemini-card-outposts-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Display, Death-vision and the courtroom plays now always need the full AP they cost while you are slimed or held.",
-          "shelf": "gemini-costmul-fix-build"
-        },
-        {
-          "kind": "new",
-          "text": "Young mangroves in shallow water grow up after three rounds, and Old Growth matures your young mangroves at once.",
-          "shelf": "gemini-vivipary-vv2-build"
-        },
-        {
-          "kind": "new",
-          "text": "A new perk, Nursery Hand: young mangroves your communed mangrove drops root with +3 LF per rank.",
-          "shelf": "gemini-vivipary-vvp-build"
-        }
-      ],
-      "behindTheScenes": 10
     }
   ]
 };

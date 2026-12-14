@@ -12,6 +12,7 @@
 //   foes: "roll" | { crews: [crewId...], exclude: [classId...], count: [min, max] } | { fixed: [characterId...] }   "roll" keeps the foes the engine rolled, cut to `count[1]` (top-level count)
 //   fixed: exact characters in order (teaching scenarios, SC22+); no draw, no tier trim. Exclusive with groups (groups wins if both).
 //     With fixed: at: [[x, y]...] puts each fixed foe on its tile (when walkable and free), and holdTurns: n makes each keep its tile for its first n turns.
+//   startAt: [x, y]                                     the player starts on this tile, not the map's spawn (when walkable and free; The Short Way Down)
 //   force: { <checkpointId>: { type, ...fields } }      authored event at that checkpoint (random-events.js create force); wild: [{ kind: "brushfire" }]  a field form at the start
 //                                                      one crew is drawn, then `count` of its classes (tier trims the count)
 //   foes.lead: classId                                  one fixed foe, always drawn first and counted in `count` (the crew fills the rest)
@@ -19,6 +20,7 @@
 //   foes.look: { classId: { name?, sprite? } }         the drawn foe's name and sprite folder for this scenario (The Vocation: the maid's Vocational form, R-20261115-63)
 //   foes.lf: { classId: n }                           that drawn foe's maximum LF in place of the shared share (LF_BY_COUNT); the others keep the share (Big Game: the giant, R-20261123-43)
 //   foes.build: { classId: configId }                  that drawn foe fights in the named config of its class: no config roll, no wheelhouse swap (Out of the Shadow: her chains are the lesson)
+//   foes.tool: itemId | { classId: itemId }            Gun system GU3: that foe wears the tool item (its passives fold in at battle start, conditions.js relicPassives); a string arms every foe the scenario names or draws (not foes kept from the random roll)
 //   companion: { character, lf?, at? }                one AI ally beside the player (random-ally-1), placed by the scenario; `lf` starts it below its maximum (Tandem T5a); without `lf` it starts full (Big Game); `at: [x, y]` puts it on that tile instead (Across the Field, C3t)
 //   houses: "always"                                    rules.houses.chance becomes { default: 1 } for this battle
 //   foes: { fixed: [], unbound: summonId, at: [[x, y]] }           a tandem's Trial (Tandem T2c): the only foe is that tandem, unbound; without `at` it arrives where a called summon would, within 2 tiles of the player; never rolled (chainOnly), begun from the Tandem wing
@@ -980,6 +982,29 @@
         mid: { when: { round: 3 }, text: "A tower has no life of its own. Strike what it stands on until that breaks, and the tower falls with it. A small shrub gives way far sooner than stone. Point at a towered tile to see whose it is and how many still stand." },
         result: { player: "The garden is quiet again. With the Swarm down, nothing is left to give its towers orders.", enemy: "The Swarm's side holds the garden. Next time break what a tower stands on, or keep more than three tiles away, before you close in.",
           none: "The rounds run out with the garden still contested." } } },
+    // Powder and Cover (GU3, claude-gun-system-spec section 6). Two pistol foes ~5 tiles out; hedge / planter (berm) / roots (rubble) on the approach.
+    // Appended last; shard n holds it (m fills with DE2 / outOfTheShadow on the 1.3.596 tree).
+    powderAndCover: { id: "powderAndCover", name: "Powder and Cover", minTier: 1, weight: 1,
+      arenas: ["punchbowlRim"], quiet: true,
+      foes: { fixed: ["soldier", "soldier"], at: [[5, 2], [5, 4]], tool: "flintlockPistol" },
+      plants: [{ type: "mockOrange", at: [2, 3] }, { type: "planter", at: [3, 3] }, { type: "roots", at: [4, 1] }],
+      objective: { kind: "classic" },
+      text: {
+        open: "Two soldiers hold the crater with flintlocks. A shot reaches up to 4 tiles and passes a ward, but it needs a clear line, and a hedge, a planter or roots on that line take some of it. Come in behind them, then stand right beside a shooter: a gun can't fire at someone that close.",
+        mid: { when: { round: 2 }, text: "Each flintlock holds 3 shots. They don't stop to reload with someone in plain sight right beside them, so stay close once you get there." },
+        result: { player: "Both shooters are down. Cover takes some of a shot, and a gun is no use against someone right beside it.", enemy: "The flintlocks keep the crater. Next time come in behind the hedge, the planter or the roots, and stay beside a shooter once you reach one.",
+          none: "The rounds run out with powder still in the air." } } },
+    // The Short Way Down (CJ1, claude-ai-climb-jump-spec; R-20261213-14, -25). Teaching that the AI climbs and jumps: the Kickboxer starts on top of
+    // the quarry's 3-level wall and comes straight off it. The Student below is there to be observed (Afraid of falling on its card). Appended last; shard n holds it.
+    shortWayDown: { id: "shortWayDown", name: "The Short Way Down", minTier: 1, weight: 1,
+      arenas: ["quarryLedge"], quiet: true,
+      foes: { fixed: ["kickboxer", "student"], at: [[4, 1], [9, 5]] }, startAt: [5, 5],
+      objective: { kind: "classic" },
+      text: {
+        open: "The kickboxer up there will not bother with the stairs. Standing above someone, or below them, is no longer the same as being out of reach.",
+        mid: { when: { round: 3 }, text: "Watch where they can reach, not just where they can walk." },
+        result: { player: "Nobody is above you now.", enemy: "They came over the edge, and you were counting on the edge.",
+          none: "The wall is still there, and so is everyone else." } } },
   };
 
   return { SCENARIOS, LAW };

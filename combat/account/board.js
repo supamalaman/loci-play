@@ -55,10 +55,12 @@
     if (m.constraints.length) m.card = CL()?.rollCard(null, { seed, tag: `board:card:${i}`, level }) || null;   // Battle Cards (C6a): a constrained job pays a card in kind (never legendary, never staged), its rarity rolled at the player's level like a battle drop
     return m;
   }
-  function generate({ seed = 1, battles = 0, lastIds = [], roster = [], fame = 0, level = 1 } = {}) {
-    const out = [];
+  // A04 Hunter's License: one extra posting per rank (cap 1 → 4 postings). Mindless roster still draws only LIVE jobs.
+  function postingCap(account) { return RULES.postings + Math.max(0, account?.perks?.huntersLicense || 0); }
+  function generate({ seed = 1, battles = 0, lastIds = [], roster = [], fame = 0, level = 1, postings = RULES.postings } = {}) {
+    const out = [], want = Math.max(1, postings | 0);
     let guard = 0;
-    while (out.length < RULES.postings && guard++ < 30) {
+    while (out.length < want && guard++ < 40) {
       const m = draft(`${seed}:${guard}`, out.length, battles, roster, fame, level);
       if (lastIds.includes(m.id) || out.some((o) => o.id === m.id)) continue;
       out.push(m);
@@ -67,12 +69,12 @@
   }
   function state(a) { return (a.board ||= { postings: [], accepted: null, lastIds: [], done: 0 }); }
   function refresh(account, { seed = 1, roster = [], fame = 0 } = {}) {
-    const b = state(account), battles = account.battles || 0;
+    const b = state(account), battles = account.battles || 0, cap = postingCap(account);
     b.lastIds = b.postings.map((p) => p.id);
     const kept = b.postings.find((p) => p.id === b.accepted && p.expiresAt > battles);
     if (b.accepted && !kept) b.accepted = null;   // the accepted job rotted off the board (no back-pay, no penalty)
-    const fresh = generate({ seed: `${seed}:b${battles}`, battles, lastIds: b.lastIds, roster, fame, level: account.level || 1 })
-      .filter((p) => p.id !== b.accepted).slice(0, RULES.postings - (kept ? 1 : 0));
+    const fresh = generate({ seed: `${seed}:b${battles}`, battles, lastIds: b.lastIds, roster, fame, level: account.level || 1, postings: cap })
+      .filter((p) => p.id !== b.accepted).slice(0, cap - (kept ? 1 : 0));
     b.postings = [...(kept ? [kept] : []), ...fresh];
     return account;
   }
@@ -137,5 +139,5 @@
     const card = m.card ? CL()?.cardName?.(m.card) || null : null;
     return `${bits[m.condition] || m.condition}${(m.constraints || []).length ? ` (${m.constraints.join(", ")})` : ""} — ${m.payout} Seeds${card ? ` + ${card}` : ""}`;
   }
-  return { RULES, LIVE, FAME_LIVE, FAME_MIN, STUBS, generate, refresh, accept, abandon, verify, settle, describe };
+  return { RULES, LIVE, FAME_LIVE, FAME_MIN, STUBS, postingCap, generate, refresh, accept, abandon, verify, settle, describe };
 });
