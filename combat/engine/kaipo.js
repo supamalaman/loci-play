@@ -44,6 +44,17 @@
     return k;
   }
 
+  // Nobody's way is blocked by him or by the Tourist (R-20261214-08): engine.js paths() walks any unit through their tile at the normal
+  // price, and noStops then takes out each tile where the walker's body would end on one of them. Blows, shots and route techniques ask nothing here.
+  const lets = (u) => is(u) || !!H.Tourist?.is(u);
+  function noStops(s, mover, dist, goal) {
+    const w = mover?.size?.w || 1, h = mover?.size?.h || 1;
+    for (const u of Object.values(s.actors)) if (u !== mover && !u.defeated && lets(u))
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) if (!(goal && goal[0] === u.x - dx && goal[1] === u.y - dy)) dist.delete(H.key(u.x - dx, u.y - dy));
+  }
+  // The move action's reason for a tile one of them stands on.
+  const stopRefusal = (s, a, x, y) => { const u = H.actorAt(s, x, y); return u && u !== a && lets(u) ? `${u.name} is there. You can walk past, but not stop on that tile.` : null; };
+
   // Battle start (engine.js create): the pets. opts.kaipo: true or { lf } asks for him; false means he waits; absent (every sim) leaves him out.
   function petsArrive(s, opts) {
     if (opts.kaiba || (opts.randomizeNPCs && opts.kaiba !== false && H.seededChance(`${s.seed}:kaiba:arrives`) < 0.15))
@@ -53,6 +64,8 @@
     if (apart || !stand(s, typeof opts.kaipo === "object" ? opts.kaipo : {})) s.kaipo = { waits: true };
   }
 
+  // What his curl mends: 2 more for each rank of Good Company his own person holds (KAp).
+  const curlOf = (s, k) => rules(s).curl + rules(s).curlPerRank * (s.actors[k.companion.owner]?.perkMods?.ranks?.goodCompany || 0);
   // Somebody on his side rested (recover, meditate, take a knee): he steps over if he is close and curls up beside them. Once a round.
   function rested(s, a) {
     const k = of(s), def = rules(s); if (!k || k.defeated || a === k || a.defeated || a.side !== k.side || s.kaipo.curled === s.round) return;
@@ -63,8 +76,8 @@
       [k.x, k.y] = at;
     }
     s.kaipo.curled = s.round;
-    const gain = Math.max(0, Math.min(def.curl, a.maxLF - a.lf)); a.lf += gain;
-    H.log(s, { kind: "heal", actor: k.id, target: a.id, kaipo: "curl", amount: gain, tiles: [[a.x, a.y]], text: line(gain ? def.curls : def.curlsWell, { name: a.name, n: gain }), why: [line(def.curlWhy, { n: def.curl, r: def.curlWithin })] });
+    const curl = curlOf(s, k), gain = Math.max(0, Math.min(curl, a.maxLF - a.lf)); a.lf += gain;
+    H.log(s, { kind: "heal", actor: k.id, target: a.id, kaipo: "curl", amount: gain, tiles: [[a.x, a.y]], text: line(gain ? def.curls : def.curlsWell, { name: a.name, n: gain }), why: [line(def.curlWhy, { n: curl, r: def.curlWithin })] });
   }
 
   // His own turn ends: hurt, and beside a living plant he has not tried yet, he has a nibble. The plant is not harmed.
@@ -138,5 +151,5 @@
     const side = k.side, Tourist = H.Tourist; k.side = "bystander"; H.Tourist = { ...Tourist, is: (u) => is(u) || !!Tourist?.is(u) };
     try { return gentle(s, who); } finally { k.side = side; H.Tourist = Tourist; }
   }
-  return { petsArrive, aiAction, spared, Kaipo: { is, of, nudge, rested, turnEnd, settle, decide, JOINS } };
+  return { petsArrive, aiAction, spared, lets, noStops, stopRefusal, Kaipo: { is, of, nudge, rested, turnEnd, settle, decide, JOINS } };
 });

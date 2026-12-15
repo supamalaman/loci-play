@@ -20,7 +20,8 @@
 // W3 adds Accept's studies and warmth: two free studies each way through H.observeFree ("the meal teaches", 0 AP,
 // R-20261125-19) and ordered directional s.valenceBonus writes (section 3e, R-20261103-07: guest>host +3, guest>seated
 // host allies +2, host and seated host allies>guest +1; plain JSON, not stashed so warmth persists after collapse).
-// W2 casts it: Welcome (classes/chef.js) opens the room for one AI-controlled foe (R-20261121-34: the seat for a player is W5),
+// W2 casts it: Welcome (classes/chef.js) opens the room for one foe; since W5 that may be the player, who answers through
+// banquet-panel.js (R-20261121-34),
 // after welcomeRefusal (section 5a eligibility, sight, the cooldown of 3 rounds, Hospitality rejected, no room or film open).
 // The AI guest chooses by section 3c/3g(d) (guestLean: need, trait biases, warmth, whether it can win, whether it would stand down).
 (function (root, factory) {
@@ -72,8 +73,7 @@
   }
   const ledger = (s, hostId) => ((s.chef ||= {})[hostId] ||= { fed: {}, hostFed: 0 });
   const fedAlready = (s, host, guest) => !!s.chef?.[host.id]?.fed?.[guest.id];
-  const playerControlled = (u) => !!u && (u.id === "player" || u.controller === "player");
-  // Casting Welcome (W2): section 5a's eligibility, the AI-guests-only limit (R-20261121-34), sight and reach, the cooldown.
+  // Casting Welcome (W2): section 5a's eligibility, sight and reach, the cooldown.
   // H: inside, dist, hasSight (the class-runtime host). The same refusal serves the target check and the AI's candidates.
   // forTable skips the Hospitality-rejected and cooldown gates: the Table ignores both (section 6).
   function welcomeRefusal(s, host, guest, H, forTable) {
@@ -93,7 +93,6 @@
     if (guest.truce && guest.truce.until >= s.round) return `${guest.name} is already under a truce.`;
     if ((guest.status?.hpBank?.n || 0) > 0) return `${guest.name} banks Antifragility: the growing refuse shelter.`;
     if (fedAlready(s, host, guest)) return `${guest.name} has already broken bread at this table.`;
-    if (playerControlled(guest)) return `The seat for a player comes later: Welcome seats only a foe the game plays.`;
     if (H?.dist && H.dist(s, host.x, host.y, guest.x, guest.y) > RULES.range) return `Out of reach: a guest must be within ${RULES.range}.`;
     if (H?.hasSight && !H.hasSight(s, host.x, host.y, guest.x, guest.y)) return `${host.name} cannot see ${guest.name}.`;
     return null;
@@ -253,11 +252,17 @@
   // that fed a guest, at most twice a battle; each side studies the other twice for free ("the meal teaches") and ordered
   // directional meal warmth is recorded in s.valenceBonus (plain JSON, not stashed so it persists after collapse); the accepted
   // guest has nothing left to do, so her turn in the pass is skipped.
+  // mealFor and hostEats also word the player's prompt (banquet-panel.js), so what it promises is what feed and serve give.
+  function mealFor(u) {
+    return { lf: Math.min(u.maxLF, u.lf + Math.round(u.maxLF * RULES.heal)) - u.lf, pf: u.maxPF != null ? Math.min(u.maxPF, (u.pf || 0) + RULES.phi) - (u.pf || 0) : 0 };
+  }
+  function hostEats(s) {
+    const f = s.film; return !!(sealed(s) && s.actors[f.hostId] && !f.hostFedHere && (s.chef?.[f.hostId]?.hostFed || 0) < RULES.hostFedCap);
+  }
   function feed(s, u, H, why) {
-    const lf0 = u.lf, pf0 = u.pf || 0;
-    u.lf = Math.min(u.maxLF, u.lf + Math.round(u.maxLF * RULES.heal));
-    if (u.maxPF != null) u.pf = Math.min(u.maxPF, pf0 + RULES.phi);
-    H.log(s, { kind: "banquet", actor: u.id, text: `${u.name} eats ${why}: +${u.lf - lf0} LF, +${(u.pf || 0) - pf0} ΦF.` });
+    const m = mealFor(u);
+    u.lf += m.lf; if (u.maxPF != null) u.pf = (u.pf || 0) + m.pf;
+    H.log(s, { kind: "banquet", actor: u.id, text: `${u.name} eats ${why}: +${m.lf} LF, +${m.pf} ΦF.` });
   }
   function study(s, host, guest, H) {
     if (!host || !guest || typeof H?.observeFree !== "function") return;
@@ -285,7 +290,7 @@
     H.log(s, { kind: "banquet", actor: guest.id, target: f.hostId, choice: "accept", text: `${guest.name} accepts the meal.` });
     book.fed[guest.id] = true;
     feed(s, guest, H, "at the Chef's table");
-    if (host && !f.hostFedHere && book.hostFed < RULES.hostFedCap) { book.hostFed += 1; f.hostFedHere = true; feed(s, host, H, "with the guest"); }
+    if (hostEats(s)) { book.hostFed += 1; f.hostFedHere = true; feed(s, host, H, "with the guest"); }
     else if (host && !f.hostFedHere) H.log(s, { kind: "banquet", actor: host.id, text: `${host.name} has eaten twice this battle: he serves, but does not eat.` });
     if (first) {
       study(s, host, guest, H);
@@ -387,5 +392,5 @@
     if (r && s.round > r.until) delete a.status.hospitalityRejected;
   }
 
-  return { RULES, sealed, rejected, isGuest, principal, pairHolds, pairBlocks, truceHolds, fedAlready, roomArena, roomArenaTable, canOpen, welcomeRefusal, tableGuests, tableAllies, tableRefusal, markWelcome, open, openTable, chooser, choose, guestLean, aiChoice, refuses, resolveCheck, wrap, collapse, turnStart };
+  return { RULES, sealed, rejected, isGuest, principal, pairHolds, pairBlocks, truceHolds, fedAlready, roomArena, roomArenaTable, canOpen, welcomeRefusal, tableGuests, tableAllies, tableRefusal, markWelcome, open, openTable, chooser, choose, mealFor, hostEats, guestLean, aiChoice, refuses, resolveCheck, wrap, collapse, turnStart };
 });

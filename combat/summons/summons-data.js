@@ -34,7 +34,7 @@
     // guarding. A Gambler (insight trait) qualifies with half of that (40) and is twice as likely.
     deathDoor: { baseChance: 0.10, perTurnOfAp: 0.10, maxChance: 0.20, oncePerBattle: true, spendsRemainingAp: true, requiresSummonCost: true,
       gambler: { trait: "gambler", chanceMul: 2, costMul: 0.5, bankBelowLf: 0.35 } },
-    palaceWalk: "mind-palace",    // the walk whose rooms hold the summons (to be built in the Explainer Library)
+    palaceWalk: "mind-palace",    // the walk whose rooms hold the summons: the Mind Palace, walked in combat (ui.js showPalace, MP1)
     // Ordering a summon's ultimate (Mala, 2026-10-07): when the player's ultimate charge is FULL, the
     // player may spend all of it (a 20 AP command) to order the summon to fire its ultimate at the start
     // of its next turn. Novas are announced at order time (area fixed, the summon holds position,
@@ -332,10 +332,10 @@
         text: "The colony wakes: a 12-potency spore burst on hostiles within 2, and allies inside it heal 10 LF." } },
       identity: "Distributed survival exchanges concentrated strength for network dependence." },
 
-    // The Raven (RAVEN.md rev 2 section 2; R1 data): Odin's Huginn and Muninn, thought and memory. No true-form
-    // art yet: it plays the base sprite until an alternate sheet exists (R-20261103-10). chanceTraits rides with the Messenger
+    // The Raven (RAVEN.md rev 2 section 2; R1 data): Odin's Huginn and Muninn, thought and memory. `looks` (R5): it comes
+    // walking or flying, picked at each call, and keeps that look in its true form (R-20261103-10, R-20261110-48: art only). chanceTraits rides with the Messenger
     // trait in R2 (Keel R7), not here.
-    raven: { name: "The Raven",
+    raven: { name: "The Raven", looks: ["raven", "raven-flying"],
       trueForm: { name: "The Raven · Huginn and Muninn", sprite: "raven", provisional: true,
         maxLFMul: 1.25, potencyMul: 1.15, pfRegenAdd: 1,
         traits: [{ id: "bothBirds", name: "Two Birds, One Mind",
@@ -372,7 +372,7 @@
         counters: ["Stay more than 3 tiles from where it lands", "Keep a body between", "Strike before the Exposed mark is used"] },
       ultimate: { name: "Silent Swoop", status: "stub",
         play: { type: "nova", centre: "playerTarget", radius: 1, potency: 12, channel: "nigredo",
-          text: "A silent dive on the player's current target: a 12-potency strike in radius 1 around it." } },
+          text: "A silent dive on the player's current target: a strike in radius 1 around it. The base is 12 potency: ×1.4 for the announced dive, and more after a right summon answer or a pact call." } },
       pact: { call: { pf: 4, seeds: 30 }, duration: 3 },
       identity: "Half cat, half owl: patient in the dark, and nothing hides from it for long." },
     magical_slug: { name: "Magical Slug", sprite: "magical-slug", tokenOnly: true,
@@ -385,7 +385,7 @@
         constraint: "The call's pool once per call (up to five tiles; off-board and blocked tiles take none); the trail only on foot; slime lasts 3 rounds and taxes its own side too.",
         counters: ["Step around the shine", "Act at range instead of moving", "Fly: slime only taxes feet"] },
       ultimate: { name: "Soothing Slime", status: "stub",
-        play: { type: "heal", radius: 2, heal: 10, text: "Heals allies within 2 for 10 LF." } },
+        play: { type: "heal", radius: 2, heal: 10, text: "Heals allies within 2. The base heal is 10 LF, 12 after a right summon answer or a pact call." } },
       pact: { call: { pf: 4, seeds: 30 }, duration: 3 },
       identity: "Slow, shining and kind: where it has been, things go gently." },
     monkey_companion: { name: "Monkey", sprite: "monkey-companion", tokenOnly: true,

@@ -157,6 +157,8 @@
       const withheld = new Set(p.withholds || []);   // a guise arrival holds back the startStates its chain names until the guise's breaker grants them (Ravana's mendicant: heads, boon)
       if (p.kind === "kin") for (const id of ch.startStates || []) if (!withheld.has(id)) H.States?.grant(s, u, id);   // kin arrive as themselves (Hanuman: Forgotten)
       for (const id of p.states || []) H.States?.grant(s, u, id);   // a flee chain's lure arrives in its shape (Maricha: the golden deer; Ravana: the mendicant)
+      const looks = (p.states || []).map((id) => u.states?.[id] && C.states?.[id]?.looks).find(Boolean);   // a shape with several drawings: one per arrival, the same in a replay
+      if (looks) u.sprite = looks[Math.floor(H.seededChance(`${s.seed}:look:${u.id}:${s.round}`) * looks.length)];
       const guise = p.arrival || null;
       log(s, { kind: "hire", actor: u.id, target: owner.id, arrived: true, hire: p.kind, tiles: [at],
         text: p.fled ? `${u.name} steps out where ${p.fled} fled${u.states?.marichaDeer ? ", in the shape of a golden deer" : ""}.` : guise ? `${u.name} arrives ${guise}.` : p.kind === "kin" ? `${u.name} answers ${owner.name}'s call and takes the field.` : p.kind === "merc" ? `${u.name} arrives on contract to fight beside ${owner.name}.` : p.kind === "flowerMediator" ? `${u.name} arrives with flowers to talk for ${owner.name}.` : `${u.name} arrives under a letter of safe conduct to talk for ${owner.name}.` });

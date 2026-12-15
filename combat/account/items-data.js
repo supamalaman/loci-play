@@ -144,6 +144,22 @@
     noodles: { name: "Noodles", rarity: "common", biomes: ["terrace"], dropWeight: 0.4, effect: { heal: 4 }, text: "Heal 4 LF. A bundle of dry noodles; long ones, for long life." },
     beefSlices: { name: "Sliced beef", rarity: "common", biomes: ["terrace"], dropWeight: 0.4, effect: { heal: 3 }, text: "Heal 3 LF raw. Thin slices for the pot." },
     chiliPepper: { name: "Chili pepper", rarity: "common", biomes: ["terrace"], dropWeight: 0.4, effect: { phiForce: 3 }, text: "Restore 3 ΦF. The heat clears your head." },
+    // Herbalist items (2026-12-14; art: Lanyard CU's herbalist cut). Ten raw foods for the pot, then what the herbalist makes of them.
+    carrot: { name: "Carrot", rarity: "common", biomes: ["terrace"], dropWeight: 0.4, effect: { heal: 6 }, text: "Heal 6 LF. A carrot with its greens on." },
+    tomato: { name: "Tomato", rarity: "common", biomes: ["terrace"], dropWeight: 0.4, effect: { heal: 6 }, text: "Heal 6 LF. A ripe tomato." },
+    onion: { name: "Onion", rarity: "common", biomes: ["terrace"], dropWeight: 0.4, effect: { heal: 4 }, text: "Heal 4 LF. An onion; better cooked." },
+    stripedPumpkin: { name: "Striped pumpkin", rarity: "uncommon", biomes: ["terrace"], dropWeight: 0.4, effect: { heal: 12 }, text: "Heal 12 LF. A striped pumpkin, big enough for two." },
+    garlicBulb: { name: "Garlic bulb", rarity: "common", biomes: ["terrace"], dropWeight: 0.4, effect: { phiForce: 3 }, text: "Restore 3 ΦF. Raw garlic wakes anyone up." },
+    spiceFlakes: { name: "Spice flakes", rarity: "common", biomes: ["terrace"], dropWeight: 0.4, effect: { phiForce: 3 }, text: "Restore 3 ΦF. A pinch of red and gold flakes." },
+    brownMushrooms: { name: "Brown mushrooms", rarity: "common", biomes: ["grove"], dropWeight: 0.4, effect: { heal: 4 }, text: "Heal 4 LF. A handful of brown mushrooms." },
+    whiteMushroom: { name: "White mushroom", rarity: "common", biomes: ["grove"], dropWeight: 0.4, effect: { heal: 4 }, text: "Heal 4 LF. One plump white mushroom." },
+    roundLeaf: { name: "Round leaf", rarity: "common", biomes: ["grove"], dropWeight: 0.4, effect: { heal: 6 }, text: "Heal 6 LF. A broad round leaf, good for tea." },
+    berrySprig: { name: "Berry sprig", rarity: "common", biomes: ["grove"], dropWeight: 0.4, effect: { heal: 6 }, text: "Heal 6 LF. A sprig with two red berries, good for tea." },
+    driedBerries: { name: "Dried berries", rarity: "common", biomes: ["grove"], dropWeight: 0.4, effect: { heal: 8 }, text: "Heal 8 LF. Dried berries for the road." },
+    herbMortar: { name: "Herbalist's mortar", rarity: "uncommon", biomes: ["grove"], dropWeight: 0.4, effect: { heal: 16 }, text: "Heal 16 LF. Herbs ground fresh." },
+    earthenwareJar: { name: "Earthenware jar", rarity: "uncommon", biomes: ["grove", "terrace"], dropWeight: 0.4, effect: { heal: 6, healAdjacentAllies: 6 }, text: "Heal 6 LF, and 6 LF to each ally beside you. A jar of balm to pass around." },
+    bluePotion: { name: "Blue potion", rarity: "uncommon", biomes: ["wetland"], dropWeight: 0.4, effect: { phiForce: 10 }, text: "Restore 10 ΦF. Clear and cold." },
+    crystalPotion: { name: "Crystal potion", rarity: "uncommon", biomes: ["quarry"], dropWeight: 0.4, effect: { ultCharge: 15 }, text: "+15 ultimate charge. Violet crystals in glass." },
     // A ballpark novelty (Mala, 2026-10-30, from a photo): a Bloody Mary glass piled with a burger stack, a hot dog, an onion ring
     // and a brownie on a pick. Rare, so it can drop and ride the field shop (never dropOnly); not cooked (no recipe, no new ingredients).
     stadiumBloodyMary: { name: "Stadium Bloody Mary", rarity: "rare", biomes: [], dropWeight: 0.4, effect: { heal: 30, phiForce: 10 }, text: "Heal 30 LF and restore 10 ΦF. A tall Bloody Mary piled with a burger stack, a hot dog, an onion ring and a brownie on a pick: a whole ballpark meal and a drink in one glass." },

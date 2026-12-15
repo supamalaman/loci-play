@@ -5,6 +5,7 @@
   else root.ConceptCombatStatus = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const DEFINITIONS = {
+    stance: { name: "Stance", text: "S", color: "#cfe3ff", help: "Halves attacks on the one line it covers, until it is changed or lost." },
     guard: { name: "Guarding", text: "G", color: "#9ad1ff", help: "Reduces incoming LF damage until the guard expires." },
     ward: { name: "Warded", help: "Stored protection absorbs incoming damage; hits spend it." },
     stun: { name: "Stunned", text: "S", color: "#f08c83", icon: "stun", help: "Removes action points at the next turn start, then clears. It does not skip the whole turn." },
@@ -112,6 +113,7 @@
       else if (key === "stun" && finite(value.points)) row.detail = `${value.points} AP at next turn start`;
       else if (key === "seedLodge" && finite(value.count)) { row.count = value.count; row.detail = plural(value.count, "seed"); if (finite(value.damage)) row.help += ` ${value.damage} damage per seed.`; }
       else if (key === "ward" && finite(value.protection)) row.detail = `${value.protection} protection`;
+      else if (key === "stance" && value.line) row.detail = `${value.label}, the ${value.line} guard`;
       else if (key === "guard" && finite(value.multiplier)) row.detail = `${Math.round((1 - value.multiplier) * 100)}% LF reduction`;
       if (key === "recovery" && finite(value.stage)) row.detail = `Stage ${value.stage}${value.held ? " · held through one disturbance" : ""}`;
       if (key === "scramble") row.detail = `+${value.amount} move`;
@@ -238,7 +240,7 @@
   const KIND_KEYS = {
     harm: "poison burning infected seedLodge inebriated tippingPoint bleed drowning exposed quarry dread marked soaked woozy disheartened outlaw contempt hospitalityRejected entranced",
     limit: "stun wrapped soothed asleep entangled rooted stagger silenced choked nigariSlow sampleTray slowStart slimed grounded held hyphalNet lockMove grappled constrained prone foldedAway afraid trapped detained crownEntranced petrified commandment friction",
-    protect: "guard ward membrane takeRoot sharedBurden lawsProtection rememberedThreats immovable anchor tauntProtection guestRight malnote cushion domeHarmonic establishedGuard inputFilter intercept maidProtected",
+    protect: "guard stance ward membrane takeRoot sharedBurden lawsProtection rememberedThreats immovable anchor tauntProtection guestRight malnote cushion domeHarmonic establishedGuard inputFilter intercept maidProtected",
     strengthen: "scramble moveAdd rangeBuff routeBudget catharsis attention cornerAdvice stillStance bloodyHands cyphPocket imaginedRehearsal onePossession order whatIf blur totem",
     heal: "recovery hands fullChord hymn heldTones",
     ready: "propagule parry counterHold hometown ambush overwatch warpRun fulcrum verse playing chant",

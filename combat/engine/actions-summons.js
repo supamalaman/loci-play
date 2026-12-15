@@ -84,7 +84,7 @@
         if (cost.freeCall) summonRules.Trial?.spendFree(s, a, act.summon, log);
         if (s.summonQuestionBoost > 0) { score.correct = true; score.bond = 2; score.durationBonus = 1; score.potencyMul = 1.2; s.summonQuestionBoost--; }
         if (score.correct) s.summonCorrectAnswers++;
-        const raw = summonRules.makeSummonActor(act.summon, { owner: a.id, at, bond: score.bond, potencyMul: score.potencyMul, durationAdd: a.passives?.summonDurationAdd || 0, program: act.program, form: s.tandemForms?.[act.summon], coherence: can.coherence });   // Tandem form and tenant Coherence come from battle state, not the action.
+        const raw = summonRules.makeSummonActor(act.summon, { owner: a.id, at, bond: score.bond, potencyMul: score.potencyMul, durationAdd: a.passives?.summonDurationAdd || 0, program: act.program, form: s.tandemForms?.[act.summon], coherence: can.coherence, spawn: s });   // Tandem form and tenant Coherence come from battle state, not the action.
         const summon = liveSummon(s,a,raw);
         if (can.coherence != null) summon.passives.damageDealtMul = summonRules.data.azizaStage(can.coherence).potency;
         summonRules.Tandem?.noteGrowth(s, summon, {}); summonRules.Tandem?.applyRung?.(s, summon, log);   // Tandem T6: it arrives at its ladder rung   // Tandem T4: it was out this battle (the account reads it at the end)
@@ -121,7 +121,7 @@
         if (!dreamSame(s,a.x,a.y,at[0],at[1])) return "Summons cannot cross the sealed Dream Space.";
         const spend = spendTempo(s, a, cost.apCost + summonTax, `Call ${def.name}`); if (spend) return spend;
         a.pf -= pf; s.seeds -= seeds;   // the purse pays: act() copies s.seeds back to the account
-        const raw = summonRules.makeSummonActor(act.line, { owner: a.id, at, bond: 2, potencyMul: 1.2, durationAdd: a.passives?.summonDurationAdd || 0, form: s.tandemForms?.[act.line] });
+        const raw = summonRules.makeSummonActor(act.line, { owner: a.id, at, bond: 2, potencyMul: 1.2, durationAdd: a.passives?.summonDurationAdd || 0, form: s.tandemForms?.[act.line], spawn: s });
         const summon = liveSummon(s,a,raw);
         summonRules.Tandem?.noteGrowth(s, summon, {}); summonRules.Tandem?.applyRung?.(s, summon, log);   // Tandem T6: it arrives at its ladder rung   // Tandem T4: it was out this battle (the account reads it at the end)
         summon.summon.turnsLeft = terms.duration + (summonRules.data.rules.bondBonusDuration || 0) + (a.passives?.summonDurationAdd || 0); summon.summon.pact = { line: act.line, owner: a.id };   // full bond: the correct-answer package (potency 1.2, bond 2, duration bonus) on the pact's own terms
@@ -281,7 +281,10 @@
         const holdTurns = Math.ceil((a.ultimateCharge ?? 0) / holdDrain);
         const holdWord = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][holdTurns] || String(holdTurns);
         log(s, { kind: "dreamSpace", actor: a.id, text: `The space holds for ${holdWord} of your turns. You gain ×${mods.potencyMul} potency, +${mods.pfRegenAdd} ΦF regen, and +${mods.apPerTurnAdd} AP each turn; the ultimate bar is its clock.${knowledge.placeFamiliarity ? ` Place familiarity lowers its required charge and drain (${opened.field.drain}% per turn).` : ""}` });
-        OG()?.groundTheDream?.(s, a, { hasSight: H.hasSight, log, contains: (x, y) => dreamSpaceRules.contains(s.dreamSpace, x, y) });   // Orgonite reactions S1: a drilled foe in sight grounds it before the reveal pass
+        const grounded = OG()?.groundTheDream?.(s, a, { hasSight: H.hasSight, log, contains: (x, y) => dreamSpaceRules.contains(s.dreamSpace, x, y) });   // Orgonite reactions S1: a drilled foe in sight grounds it before the reveal pass
+        if (!grounded) OG()?.lanceTheDream?.(s, a, { hasSight: H.hasSight, log, abilities: (u) => H.abilitiesOf(u), def: (id) => C.abilities[id],   // S2: no tower could drop, so the Orgonite Lance answers
+          apCost: (d) => d.tempoCost || s.rules.actionCosts.ability[d.tier], commanded: (u) => (u.id === "player" && u.controller !== "ai") || u.controller === "player",
+          cast: (u, ability, target) => H.handlers.ability(s, u, { type: "ability", actor: u.id, ability, target }, { prepaid: true }), ultimateFired: (u) => { u.flowOn = false; if (u.status.ward?.flow) u.status.ward = null; H.Inspiration.ultimateFired(s, u); } });
       },
       bead(s, a, act) {   // C18: release a bead on an adjacent open tile
         const beads = a.beads || [], bead = beads[act.index ?? 0]; if (!bead) return "You have no bead to release.";

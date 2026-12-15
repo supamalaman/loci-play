@@ -188,6 +188,10 @@
         const B = typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet;
         const g = B?.chooser(s); if (g) return { actor: g, kind: "banquet" };
       }
+      if (s.film?.kind === "cardDuel" && s.film.phase === "choice") {   // Card Game CG1: challenged answers before duel turns start
+        const CG = typeof module === "object" && module.exports ? require("../cardgame/cardgame.js") : globalThis.ConceptCombatCardGame;
+        const g = CG?.chooser(s); if (g) return { actor: g, kind: "cardDuel" };
+      }
       return { actor: currentId(s), kind: "turn" };
     }
     function moveOptions(s, id) {

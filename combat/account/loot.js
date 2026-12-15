@@ -22,6 +22,8 @@
 })(typeof self !== "undefined" ? self : this, function (I, A, AN, TR, MINT, MK, JK, JS, JV, FAME) {
   // S7: lazy — loot.js loads before the keeper scripts in the page; Node tests require it here.
   const perksNode = () => require("./keeper-perks.js");   // `=> require(` marks it lazy for the engine-parts walk (merge fix, Bulwark IN)
+  const bankNode = () => require("./bank.js");   // S3b credit; lazy like keeper-perks
+  const bank = () => (typeof module === "object" && module.exports) ? bankNode() : (typeof self !== "undefined" ? self : globalThis).ConceptCombatBank;
   const instrumentsNode = () => require("../workshop/instruments.js");   // JI1 (Resonant Heirlooms): leaf-pure helper; lazy like keeper-perks
   const INS = () => (typeof module === "object" && module.exports) ? instrumentsNode()
     : (typeof self !== "undefined" ? self : globalThis).ConceptCombatWorkshopInstruments;
@@ -199,6 +201,14 @@
     const total = Object.values(a.stash).reduce((x, y) => x + y, 0);
     if (total + n > stashLimit(a)) return { a, added: false };
     return { a: { ...a, stash: { ...a.stash, [id]: (a.stash[id] || 0) + n } }, added: true };
+  }
+
+  // Carried copies go home: they were the stash's own, so they return even past the stash limit (R-20261203-08: nothing is lost).
+  // The limit stops only what is new: a find, a purchase.
+  function unpack(a, carried = a.carried) {
+    if (!carried.length) return a;
+    const stash = { ...a.stash }; for (const id of carried) stash[id] = (stash[id] || 0) + 1;
+    return { ...a, stash, carried: [] };
   }
 
   // Authored case rewards are guaranteed story outcomes rather than random drops.
@@ -396,10 +406,9 @@
       const r = AN.applyResolution(a, stakes, result.winner, A.stripLevels);
       a = r.account; stakeLines = r.lines;
     }
-    let pvLines = [];   // W4.4: kept vows on a win pay the stipend and bonus credits (the base discovery is W6.1's grant below); broken ones mark the ledger. XP rode in on the award above.
+    const pvLines = result.pvLines || [];   // always shown: a salvage haul, a carried debt or a penned catch has a line and no Seeds (S3a).   W4.4: kept vows on a win pay the stipend and bonus credits (the base discovery is W6.1's grant below); broken ones mark the ledger. XP rode in on the award above.
     if (result.pvSeeds || result.pvCredits || result.pvMarks?.length) {
       a = { ...a, seeds: a.seeds + (result.pvSeeds || 0), discoveries: (a.discoveries || 0) + (result.pvCredits || 0), marks: [...(a.marks || []), ...(result.pvMarks || [])].slice(-50) };
-      pvLines = result.pvLines || [];
     }
     let ruinsLines = [];   // Sunken Ruins BD3 (R-20261124-02, 6.6): reads pay a discovery win or lose (Decision 13);
     if (result.ruins && (result.ruins.read?.length || result.ruins.finds?.length)) {   // finds join the wallets on a win only; taken is written on a win, never on a loss
@@ -448,7 +457,7 @@
     const board = MINT ? MINT.capped("board", result.boardSeeds || 0) : { seeds: 0, flag: null };   // W4.2 faucet (W4.1 cap): missions pay through the mint
     const scenario = MINT ? MINT.capped("scenario", result.scenarioBonusSeeds || 0) : { seeds: 0, flag: null };   // S7 faucet (R-20261103-03 D8): scenario bonuses pay through the mint
     const seeds = seedsFor(account, result) + (result.winner === "player" ? result.jackpotSeeds || 0 : 0) + board.seeds + scenario.seeds;   // W5.3: the table's pot pays the winner only
-    a = { ...a, seeds: a.seeds + seeds, carried: [] };                 // unused carried items return to the stash below
+    a = unpack({ ...a, seeds: a.seeds + seeds }, withBags(account).carried);   // unused carried items go home
     let bingoLines = [];   // I-02 / S2: foe Bingo payouts when the battle result names heads.
     if (result.winner === "player" && Array.isArray(result.bingoHeads) && result.bingoHeads.length && a.bingo) {
       const BingoMod = Bingo();
@@ -461,7 +470,6 @@
         bingoLines = sc.lines || [];
       }
     }
-    for (const id of withBags(account).carried) a = addToStash(a, id).a;
     // wear: every equipped piece loses durability for the battle it was worn in
     const durability = { ...a.gear.durability }, wearLines = [];
     const cameBroken = new Set(Object.values(a.gear.equipped).filter((id) => (durability[id] ?? 1) <= 0));   // broken before the battle
@@ -566,7 +574,13 @@
     if (KP && keeper && (keeper === "pioneer" || (keeper === "jambavan" && I.consumables[offer.id]?.hallOnly && I.consumables[offer.id]?.effect?.hire))) {
       const q = KP.apply(a, keeper, price); a = withBags(q.account); price = q.price; perkSaved = q.saved;
     }
-    if (a.seeds < price) return { ok: false, account: a, reason: `Not enough Seeds (${a.seeds}/${price}).` };
+    // S3b: the Hall gives credit when asked. The credit fills the purse to the price, so every line below charges as it always has.
+    const asked = a; let owed = 0;
+    if (a.seeds < price) {
+      const c = opts.credit && I.consumables[offer.id]?.hallOnly ? bank()?.credit(a, price) : null;
+      if (!c?.ok) return { ok: false, account: a, reason: c?.reason || `Not enough Seeds (${a.seeds}/${price}).` };
+      a = { ...c.account, seeds: price }; owed = c.owed;
+    }
     if (offer.kind === "vessel") { const vessels = { shard: 0, bead: 0, orb: 0, ...(a.vessels || {}) }; vessels[offer.id]++; return { ok: true, account: { ...a, seeds: a.seeds - price, vessels }, price, perkSaved }; }   // vessel economy: own ledger, not the stash
     if (offer.kind === "part") { const parts = { common: 0, uncommon: 0, rare: 0, ...(a.parts || {}) }; parts[offer.id]++; return { ok: true, account: { ...a, seeds: a.seeds - price, parts }, price, perkSaved }; }
     if (offer.kind === "equipment") {
@@ -574,13 +588,13 @@
       a = { ...a, seeds: a.seeds - price, gear: { ...a.gear, owned: [...a.gear.owned, offer.id], durability: { ...a.gear.durability, [offer.id]: maxDurability(offer.id, a) } } };
     } else {
       const r = addToStash({ ...a, seeds: a.seeds - price }, offer.id);
-      if (!r.added) return { ok: false, account: a, reason: `Your stash is full (${stashLimit(a)}).` };
+      if (!r.added) return { ok: false, account: asked, reason: `Your stash is full (${stashLimit(a)}).` };
       a = r.a;
     }
     // Perks S1a: a real Hall hire purchase is a `hires` deed (merc / letter of safe conduct).
     if (offer.kind === "consumable" && I.consumables[offer.id]?.hallOnly && I.consumables[offer.id]?.effect?.hire && A.noteDeed)
       a = A.noteDeed(a, "hires", 1).account;
-    return { ok: true, account: a, price, perkSaved };
+    return { ok: true, account: a, price, perkSaved, owed };
   }
   function sell(account, kind, id) {
     let a = withBags(account); const it = catalog(kind)[id];
@@ -698,9 +712,8 @@
   function packForBattle(account, ids) {
     const was = withBags(account);
     // R-20261203-08: copies still carried can only come from a battle that never finished (nothing resumes one), so they go
-    // back to the stash first, once, instead of being overwritten; they were the stash's own copies, so they return even past the
-    // stash limit (nothing is lost). A refused pack returns the account untouched.
-    let a = was; if (a.carried.length) { const stash = { ...a.stash }; for (const id of was.carried) stash[id] = (stash[id] || 0) + 1; a = { ...a, stash, carried: [] }; }
+    // back to the stash first, once, instead of being overwritten (unpack). A refused pack returns the account untouched.
+    const a = unpack(was);
     if (ids.length > battleSlots(a)) return { ok: false, account: was, reason: `You can carry ${battleSlots(a)} items into battle.` };
     const stash = { ...a.stash };
     for (const id of ids) {

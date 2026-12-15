@@ -87,6 +87,7 @@
       },
       mendVerb(s, a, act) {   // verb 10 MEND: contact care for the living (+8 LF, downgrades one injury); S2 Field Medic / Gentle Hands via mendApFor/mendHealFor
         const VT = VerbTech(); if (!VT) return "No verbs today.";
+        const spent = VT.spentText(a); if (spent) return spent;   // D12: four a battle, refused before the price
         const t = s.actors[act.target];
         const baseAp = VT.mendApFor ? VT.mendApFor(a) : VT.RULES.mendAp;
         const ap = Math.round(baseAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
@@ -97,12 +98,14 @@
         const low = !!t && (t.lf ?? 0) < (t.maxLF || 100) * 0.25;
         const r = VT.mend(s, a, t, zones.length > 0);
         if (!r.ok) { a.tempo += ap; a.pf += VT.RULES.mendPhi; return r.error; }
+        VT.noteUse(a);
         log(s, { kind: "verb", verb: 10, actor: a.id, target: t.id, text: r.text });
         if (low && !s.preview) Orders()?.onSave(s, a.id, H);   // admiration: a save (MEND landing under 25%)
         if (zones.length) H.Injury?.downgrade(s, a, t, act.zone);
       },
       tendVerb(s, a, act) {   // verb 9 TEND: raise a downed ally at 1 LF (or Marrow Bank 25%), or steady bleeding — once each
         const VT = VerbTech(); if (!VT) return "No verbs today.";
+        const spent = VT.spentText(a); if (spent) return spent;   // D12: four a battle, refused before the price
         const t = s.actors[act.target];
         const baseAp = VT.tendApFor ? VT.tendApFor(a) : VT.RULES.tendAp;
         const phi = VT.tendPhiFor ? VT.tendPhiFor(a) : VT.RULES.tendPhi;
@@ -111,25 +114,27 @@
         a.tempo -= ap; a.pf -= phi;
         const fail = (error) => { a.tempo += ap; a.pf += phi; return error; };
         const r = VT.tend(s, a, t);
-        if (r.ok) { log(s, { kind: "verb", verb: 9, actor: a.id, target: t.id, text: r.text }); if (!s.preview) Orders()?.onSave(s, a.id, H); checkOutcome(s); return; }   // admiration: a raise is a save
+        if (r.ok) { VT.noteUse(a); log(s, { kind: "verb", verb: 9, actor: a.id, target: t.id, text: r.text }); if (!s.preview) Orders()?.onSave(s, a.id, H); checkOutcome(s); return; }   // admiration: a raise is a save
         if (t && !t.defeated && t.side === a.side && t.id !== a.id) {   // stabilize-the-standing
           const zones = H.Injury?.woundedZones(t) || [];
           if (!zones.length) return fail(r.error);
           if ((s.tendRaised || {})[t.id]) return fail(`${t.name} has been tended once already this battle.`);
           if (Math.max(Math.abs(t.x - a.x), Math.abs(t.y - a.y)) > 1) return fail(`${t.name} is too far to reach.`);
           if (!zones.some((z) => !t.injuries[z].s)) return fail(`${t.name}'s wounds are already steady.`);
-          H.Injury?.stabilize(s, a, t);
+          VT.noteUse(a); H.Injury?.stabilize(s, a, t);
           return;
         }
         return fail(r.error);
       },
-      salvageVerb(s, a, act) {   // verb 14 SALVAGE: strip an adjacent corpse (+6 Seeds; parts when the vessel economy lands — loop:1a17ce1c4d1)
+      salvageVerb(s, a, act) {   // verb 14 SALVAGE: strip a corpse in reach for kiln parts (R-20261214-01); Salvager's Eye / Scavenger's Gut via salvageApFor
         const VT = VerbTech(); if (!VT) return "No verbs today.";
-        const ap = Math.round(VT.RULES.salvageAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
+        const spent = VT.spentText(a); if (spent) return spent;   // D12: four a battle, refused before the price
+        const ap = Math.round(VT.salvageApFor(a) * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
         if ((a.tempo || 0) < ap) return `SALVAGE needs ${ap} tempo.`;
         a.tempo -= ap;
         const r = VT.salvage(s, a, act.target);
         if (!r.ok) { a.tempo += ap; return r.error; }
+        VT.noteUse(a);
         log(s, { kind: "verb", verb: 14, actor: a.id, target: r.corpse, text: r.text });
       },
       chooseVerse(s,a,act){return Performers.choose(s,a,act.ability);},

@@ -125,7 +125,7 @@
       if (!t.ok) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `Chef's Table fizzles: ${t.reason}` }); return true; }
       seatTable(s, a, t.seated, H);
       s.film.lean = {};
-      for (const gid of t.guests) s.film.lean[gid] = Bm.guestLean(s.actors[gid], a, tables(H)).choice;
+      for (const gid of t.guests) s.film.lean[gid] = Bm.guestLean(s, s.actors[gid], a, tables(H)).choice;
       return true;
     }
     if (inst.ability === "guestRight") {
@@ -177,7 +177,7 @@
     const weakest = alliesIn.length ? Math.min(...alliesIn.map((u) => u.maxLF)) : null;
     let v = hurt.length * R.hurtValue;
     for (const foe of foes) {
-      const lean = B.guestLean(foe, a, C);
+      const lean = B.guestLean(s, foe, a, C);
       if (lean.choice === "accept") {
         const winsOver = !!Parley()?.reasonable?.(s, foe) && lean.surrenders === 1;
         v += T.feedValue + (winsOver ? T.winOverValue : 0);

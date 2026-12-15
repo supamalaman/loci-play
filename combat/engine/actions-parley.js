@@ -101,6 +101,7 @@
       parley(s, a, act) {   // Parley: a talkative NPC talks at someone
         if (!Parley) return "Parley is unavailable.";
         if (a.awakened) return "A woken structure does not talk.";
+        { const no = H.Vows?.refuses(s, a, "parley"); if (no) return no; }   // Anonymous Benefactor (Charity)
         const t = s.actors[act.target];
         if (!t || t.defeated || H.Instinct.hidden(a, t)) return "There's no one to talk to.";
         const spend = spendTempo(s, a, talkCost(a, "talk", Parley.rules.npcTalkCost), "Talk"); if (spend) return spend;

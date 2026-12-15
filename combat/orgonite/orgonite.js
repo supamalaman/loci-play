@@ -6,7 +6,7 @@
 //   liveTowers(objects) / inField(objects, x, y) / extraTicks(objects, x, y)
 //   dreamDamageMul(attacker, target, objects)   1.25 only inside a live tower field (R-20261110-41)
 //   plantError(s, a, at) / plantSites(s, a) / makeTower(s, a, x, y)
-//   Orgonite reactions S1 (claude-orgonite-reactions-spec, R-20261122-03/-04): drilled(a), armDrilled(s), groundTheDream(s, owner, h)
+//   Orgonite reactions S1 (claude-orgonite-reactions-spec, R-20261122-03/-04): drilled(a), armDrilled(s), groundTheDream(s, owner, h), lanceTheDream(s, owner, h) (S2)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatOrgonite = factory();
@@ -28,7 +28,7 @@
     summonPhiAdd: 2,
     dreamDrainAdd: 10,
   };
-  const REACT = { trait: "orgoniteDrilled", puck: 1, debt: 20 };   // Ground the Dream (S1, below)
+  const REACT = { trait: "orgoniteDrilled", puck: 1, debt: 20, lance: "orgoniteLance" };   // Ground the Dream (S1) and the Lance that answers when no tower can drop (S2), below
   const COPY = {
     plant: "Plant orgonite",
     refusal: "Orgonite grounds the dream here.",
@@ -39,6 +39,7 @@
     charm: "Orgonite charm",
     groundWhy: `Orgonite Drilled: a reaction, ${REACT.puck} puck, ${REACT.debt} AP owed next turn.`,
     groundField: `Inside its field the dream has no grip: its boosts pause, Channel MAX is refused, summons lose an extra turn. Break the tower (${RULES.hp} HP) or step out.`,
+    lanceWhy: (ap, pf) => `Orgonite Drilled: no tower could drop, so the Orgonite Lance answers the dream. Paid: the reaction, the full ultimate bar, ${pf} ΦF, and ${ap} AP owed next turn. The shot cannot be answered.`,
     maxRefusal: "Orgonite grounds the dream here: MAX cannot drink it.",
     charmHelp: "Dream monsters hit you ×0.8. A wrong name does not feed the dream. Summons and pact calls cost +2 ΦF. A called dream keeps its own price. Your Dream Space drains +10 more per turn.",
   };
@@ -171,17 +172,19 @@
     }
     return best;
   }
-  function canGround(s, u, owner, h) {
+  const initiative = (s) => [...(s.order || []), ...Object.keys(s.actors || {})].filter((id, i, all) => all.indexOf(id) === i);
+  function canReact(s, u, owner, h) {   // what both answers need: a drilled foe of the dreamer, free to act, with a reaction and sight
     if (!u || u.defeated || u.notArrived || u.escaped || (u.lf ?? 1) <= 0 || u.side === owner.side) return false;
-    if (u.status?.stun || (u.reaction ?? 0) < 1 || (u.orgonite ?? 0) < 1 || !drilled(u)) return false;
-    if (liveTowers(s.arena?.objects).some((o) => o.side === u.side)) return false;
+    if (u.status?.stun || (u.reaction ?? 0) < 1 || !drilled(u)) return false;
     return !!h.hasSight(s, u.x, u.y, owner.x, owner.y);
+  }
+  function canGround(s, u, owner, h) {
+    return canReact(s, u, owner, h) && (u.orgonite ?? 0) >= 1 && !liveTowers(s.arena?.objects).some((o) => o.side === u.side);
   }
   // h: { hasSight, log, contains(x, y) }. Returns the tower raised, or null.
   function groundTheDream(s, owner, h) {
     if (!owner || !s?.arena) return null;
-    const order = [...(s.order || []), ...Object.keys(s.actors || {})].filter((id, i, all) => all.indexOf(id) === i);
-    for (const id of order) {
+    for (const id of initiative(s)) {
       const u = s.actors[id];
       if (!canGround(s, u, owner, h)) continue;
       const at = groundSite(s, owner, { contains: h.contains });
@@ -200,5 +203,30 @@
     return null;
   }
 
-  return { RULES, CHARM, COPY, REACT, drilled, armDrilled, groundTheDream, liveTowers, inField, teleportBlocked, relocatedHitMul, extraTicks, dreamDamageMul, charmDamageMul, charmChoice, plantError, plantSites, makeTower };
+  // Slice S2: the dream opened and no tower dropped (one stands already, no open tile, or no puck). The first drilled unit in
+  // initiative order that can pay for the Orgonite Lance fires it at the dreamer, unannounced: its full bar and ΦF now, its AP as
+  // next-turn debt. One answer to a dream. The Lance's own rules decide the rest (range, the woven workstation). Like a silent
+  // Lance on its own turn, the shot gives its target no answer (engine/window.js openReactionWindow). A unit the player commands is never made to spend its bar unasked.
+  // h: { hasSight, log, abilities(u), def(id), apCost(def), commanded(u), cast(u, ability, at), ultimateFired(u) }. Returns the unit that fired, or null.
+  function lanceTheDream(s, owner, h) {
+    if (!owner || !s?.arena) return null;
+    const id = REACT.lance, def = h.def(id), bar = s.rules.ultimateChargeMax ?? 100;
+    if (!def) return null;
+    const ap = h.apCost(def), pf = def.cost || 0;
+    for (const uid of initiative(s)) {
+      const u = s.actors[uid];
+      if (!canReact(s, u, owner, h) || h.commanded(u) || !h.abilities(u).includes(id)) continue;
+      if ((u.ultimateCharge || 0) < bar || (u.pf || 0) < pf || (u.tempoDebt || 0) + ap > (s.rules.maxTempoDebt ?? 100)) continue;
+      const paid = { reaction: u.reaction, ultimateCharge: u.ultimateCharge, pf: u.pf, tempoDebt: u.tempoDebt || 0 }, at = s.log.length;
+      u.reaction -= 1; u.ultimateCharge -= bar; u.pf -= pf; u.tempoDebt = paid.tempoDebt + ap;   // paid first, so whatever the shot sets off reads the purse as it now stands
+      h.log(s, { kind: "orgoniteLance", actor: u.id, target: owner.id, tiles: [[owner.x, owner.y]],
+        text: `${u.name} recognises the dream at once and answers with the Orgonite Lance.`, why: [COPY.lanceWhy(ap, pf)] });
+      if (h.cast(u, id, [owner.x, owner.y])) { Object.assign(u, paid); s.log.length = at; continue; }   // refused (out of range, no workstation): nothing is spent or said
+      h.ultimateFired(u);
+      return u;
+    }
+    return null;
+  }
+
+  return { RULES, CHARM, COPY, REACT, drilled, armDrilled, groundTheDream, lanceTheDream, liveTowers, inField, teleportBlocked, relocatedHitMul, extraTicks, dreamDamageMul, charmDamageMul, charmChoice, plantError, plantSites, makeTower };
 });

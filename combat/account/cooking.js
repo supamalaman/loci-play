@@ -25,6 +25,9 @@
     tofu: { prep: "raw", tags: ["tofu"] }, shiitake: { prep: "raw", tags: ["fungus"] }, bokChoy: { prep: "raw", tags: ["greens"] },
     beefSlices: { prep: "raw", tags: ["meat"] }, chiliPepper: { prep: "raw", tags: ["spice"] },
     veganShrimp: { prep: "raw", tags: ["sea"] }, napaCabbage: { prep: "raw", tags: ["greens"] }, noodles: { prep: "raw", tags: ["grain"] },   // ingredient totems T2
+    carrot: { prep: "raw", tags: ["greens"] }, tomato: { prep: "raw", tags: ["greens"] }, onion: { prep: "raw", tags: ["greens"] }, stripedPumpkin: { prep: "raw", tags: ["greens"] },   // the herbalist's shelf
+    garlicBulb: { prep: "raw", tags: ["spice"] }, spiceFlakes: { prep: "raw", tags: ["spice"] }, brownMushrooms: { prep: "raw", tags: ["fungus"] }, whiteMushroom: { prep: "raw", tags: ["fungus"] },
+    roundLeaf: { prep: "raw", tags: ["herb"] }, berrySprig: { prep: "raw", tags: ["herb"] }, driedBerries: { prep: "ready", tags: ["fruit"] },
     cornSkewer: { prep: "ready", tags: ["grain"] }, fishFillet: { prep: "ready", tags: ["fish"] }, seaweedWrap: { prep: "ready", tags: ["sea", "greens"] },
     chipBag: { prep: "ready", tags: ["grain"] }, trailMix: { prep: "ready", tags: ["sweet"] }, jellyCup: { prep: "ready", tags: ["sweet"] },
     herbCup: { prep: "ready", tags: [] }, bobaTea: { prep: "ready", tags: ["sweet"] }, sodaCan: { prep: "ready", tags: ["sweet"] },

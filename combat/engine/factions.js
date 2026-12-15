@@ -140,6 +140,8 @@
     }
     // Perks S1a / Chef W4: Parley.valenceAdd reads Factions.valence (natural + meal valenceBonus; opts.noMeal excludes meal share in secret fights, R-20261125-11).
     if (H.Parley?.useValence) H.Parley.useValence((s, a, b, opts) => Factions.valence(s, a, b, opts));
+    // Reputation R3 (R-20261122-21): terms read the listener's crew and how it thinks of the player.
+    if (H.Parley?.useStanding) H.Parley.useStanding((s, u) => { const id = Factions.crewOf(u), crew = id && H.C.subfactions?.[id]; return crew && H.Rep ? { crew: crew.name, standing: H.Rep.repOf(s, id) } : null; });
     // Scenario afterCreate (SCENARIOS.md slice 5): place authored customers before the first turn (Market Day, Hostage Hall), then the scenario's own hook. Moved here from engine.js at merge (engine cap).
     function scenarioCivilians(s, opts) {
       if (s.mirror) s.mirror.salvagePicked = 0;   // SC17 salvage count starts at zero (slice 4; moved from engine.js at merge, engine cap)

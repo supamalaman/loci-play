@@ -3,9 +3,9 @@
 // summon slot, capped at two seats (Spirit Table). Precedent: monkey/monkey.js hair clones.
 // Guests count as summons for holy/Smite (summoned: true) and do not hold a side open.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.ConceptCombatGuests = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("../stealth/stealth.js"));
+  else root.ConceptCombatGuests = factory(root.ConceptCombatStealth);
+})(typeof self !== "undefined" ? self : this, function (Stealth) {
   const IDS = new Set(["spiritRaven", "ancestralFox", "spiritTotem"]);
   const KEY_OF = { spiritRaven: "spirit_raven", ancestralFox: "ancestral_fox", spiritTotem: "spirit_totem" };
   const SEATS = 2;
@@ -108,7 +108,7 @@
         if (!H.inside(s, x, y)) break;
         const u = H.actorAt(s, x, y);
         if (!u || u.defeated || u.notArrived || u.side === raven.side) continue;
-        if (concealed(u)) { delete u.status.concealed; seen.push(u); }
+        if (concealed(u)) { Stealth.noteReveal(s, raven, u, "spiritRaven"); delete u.status.concealed; seen.push(u); }
         if (!notFoe(raven, u)) onLine.push({ u, d: i });
       }
     }
@@ -337,6 +337,7 @@
     for (const u of Object.values(s.actors)) {
       if (!u || u.defeated || u.id === a.id || !concealed(u)) continue;
       if (H.dist(s, a.x, a.y, u.x, u.y) > 2) continue;
+      Stealth.noteReveal(s, a, u, "thinVeil");
       delete u.status.concealed;
       seen.push(u);
     }

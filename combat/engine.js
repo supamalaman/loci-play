@@ -186,9 +186,9 @@
         const beside = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([dx, dy]) => [px + dx, py + dy]).find(onMap) || [px, Math.max(0, py - 1)];
         participants.push({ id: "random-ally-1", character: scenario.ally, side: "player", at: ps[1] || beside });
       }
-      const allyPool = (eventContext.foughtBeside || ["arantxa"]).filter((id) => C.characters[id]);   // defense in depth: old accounts may hold plant-* or boss ids (undefined-ally fix)
+      const met = RandomEvents?.knownAllies(C, eventContext, participants);   // S3c: people you fought beside or talked down
       const reinforcements = roster.filter((id) => !participants.slice(1).some((p) => p.character === id) && (!H.Factions || H.Factions.fits(C.rules, id, participants.filter((p) => p.side === "enemy").map((p) => p.character))));   // feud: never beside a feuding crew
-      const [favored, foeFavored] = RandomEvents?.favorsBySide?.(C, eventContext.mainCharacter, participants) || [[], []], eventSchedule = RandomEvents?.create(seed, { allies: [...allyPool, ...favored.filter((id) => !allyPool.includes(id))].filter((id) => !H.Factions || H.Factions.fits(C.rules, id, [eventContext.mainCharacter, ...participants.filter((p) => p.side === "player").map((p) => p.character)])), favored, foeFavored, opponents: participants.slice(1).map(p => p.character), fits: (id, side) => !H.Factions || H.Factions.fits(C.rules, id, side), roster: reinforcements, archivistStart: eventContext.mainCharacter === "archivist" || participants.some(p => p.character === "archivist" && p.side === "player") })?.filter(e=>e.type!=="ally"||e.character!==eventContext.mainCharacter) || [];   // The Errand (random-events.js)
+      const [favored, foeFavored] = RandomEvents?.favorsBySide?.(C, eventContext.mainCharacter, participants) || [[], []], eventSchedule = RandomEvents?.create(seed, { allies: [...met.allies, ...favored].filter((id) => !H.Factions || H.Factions.fits(C.rules, id, [eventContext.mainCharacter, ...participants.filter((p) => p.side === "player").map((p) => p.character)])), favored, known: met.known, foeFavored, opponents: participants.slice(1).map(p => p.character), fits: (id, side) => !H.Factions || H.Factions.fits(C.rules, id, side), roster: reinforcements, archivistStart: eventContext.mainCharacter === "archivist" || participants.some(p => p.character === "archivist" && p.side === "player") })?.filter(e=>e.type!=="ally"||e.character!==eventContext.mainCharacter) || [];   // The Errand (random-events.js)
       participants.push(...eventParticipantsFor(eventSchedule, participants, arenaData));
       const startPhase = roll(100) < 50 ? "night" : "day";   // rules.time: a random encounter rolls where the clock starts
       const out = { encounter: "randomEncounter", startPhase, ...(C.characters[eventContext.mainCharacter] ? {mainCharacter:eventContext.mainCharacter} : {}), seed: seed >>> 0, randomizeNPCs: true, randomEventSchedule: eventSchedule,
@@ -245,7 +245,8 @@
       const base = clone(C.encounters.warfare.actors), arenaData = terrainData?.arenas?.[C.encounters.warfare.arena] || C.arenas?.[C.encounters.warfare.arena] || null;
       const taken = new Set(base.map(p => p.character));
       const roster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== eventContext.mainCharacter && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs) && ch.configs.length && !taken.has(id)).map(([id]) => id);
-      const schedule = RandomEvents?.create(seed, { mode: "warfare", allies: (eventContext.foughtBeside || ["arantxa"]).filter((id) => C.characters[id]).filter((id) => !H.Factions || H.Factions.fits(C.rules, id, base.filter(p => p.side === "player").map(p => p.character))), opponents: base.filter(p => p.side === "enemy").map(p => p.character), fits: (id, side) => !H.Factions || H.Factions.fits(C.rules, id, side), roster,
+      const met = RandomEvents?.knownAllies(C, eventContext, base);
+      const schedule = RandomEvents?.create(seed, { mode: "warfare", known: met.known, allies: met.allies.filter((id) => !H.Factions || H.Factions.fits(C.rules, id, base.filter(p => p.side === "player").map(p => p.character))), opponents: base.filter(p => p.side === "enemy").map(p => p.character), fits: (id, side) => !H.Factions || H.Factions.fits(C.rules, id, side), roster,
         archivistStart: eventContext.mainCharacter === "archivist" })?.filter(e => e.type !== "ally" || (e.character !== eventContext.mainCharacter && !taken.has(e.character))) || [];
       return { randomEventSchedule: schedule, participants: [...base, ...eventParticipantsFor(schedule, base, arenaData)] };
     }
@@ -494,7 +495,7 @@
       else s.order = enc.initiative.slice();
       for(const spec of opts.initialSummons || []) {
         if(!summonRules || !s.actors[spec.owner]) throw new Error("Initial summon needs its owner and summon rules.");
-        const raw=summonRules.makeSummonActor(spec.key,{owner:spec.owner,at:spec.at});
+        const raw=summonRules.makeSummonActor(spec.key,{owner:spec.owner,at:spec.at,spawn:s});
         const summon=liveSummon(s,s.actors[spec.owner],raw);s.actors[summon.id]=summon;s.order.splice(1,0,summon.id);
         s.disclosures[summon.id]={};s.summonUsed.push(summonRules.usedKey(spec.owner,spec.key));s.observedAbilities[summon.id]=[];
         if(insightRules) {const deck=insightRules.buildDeck({key:"summon:*",kind:"summon"},{seed:s.seed});s.insight.decks[summon.id]=deck;s.insight.knowledge[summon.id]=insightRules.spawnKnowledge(deck);}
@@ -828,8 +829,8 @@
           const obstacle = barrierAt(s, nx, ny);
           if (kind !== "route-open" && obstacle && !obstacle.passable) continue;
           const occ = unitAt(s, nx, ny);
-          if (occ && occ.id !== mover?.id && !(goal && goal[0] === nx && goal[1] === ny)) continue;
-          if (big && !H.footOpen(s, mover, nx, ny, kind, goal)) continue;   // a big body (woken or a sized summon) fits its whole footprint through
+          if (occ && occ.id !== mover?.id && !(kind === "move" && H.lets(occ)) && !(goal && goal[0] === nx && goal[1] === ny)) continue;
+          if (big && !H.footOpen(s, mover, nx, ny, kind, goal, H.lets)) continue;   // a big body (woken or a sized summon) fits its whole footprint through
           const garden=(s.terrainEffects||[]).some(e=>e.kind==="rainGarden"&&e.tiles.includes(k)&&s.actors[e.owner]?.ownerTurns<e.expiresAt);
           const dam=(s.terrainEffects||[]).some(e=>e.kind==="checkDam"&&e.x===nx&&e.y===ny&&s.actors[e.owner]?.ownerTurns<e.expiresAt);
           const thornTax=kind==="route"&&(s.terrainEffects||[]).some(e=>e.kind==="thorn"&&e.tiles?.some(([tx,ty])=>tx===nx&&ty===ny)&&s.actors[e.owner]?.ownerTurns<e.expiresAt&&s.actors[e.owner]?.side!==actorAt(s,fromX,fromY)?.side);
@@ -838,6 +839,7 @@
           d.set(k, dd + cost); prev.set(k, [x, y]); if (!(kind === "move" && H.gateStop?.has(k))) q.push({ at: [nx, ny], cost: dd + cost });   // SA4b2 Gate Stands (conditions.js movePaths)
         }
       }
+      if (kind === "move") H.noStops(s, mover, d, goal);
       return { dist: d, prev, pathTo(x, y) {
         if (!d.has(key(x, y))) return null; const out = []; let cur = [x, y];
         while (cur) { out.unshift(cur); cur = prev.get(key(cur[0], cur[1])); } return out;
@@ -1307,7 +1309,7 @@
       moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, aiLastWorkflow, shownTrait,
       aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, approach, retreat, lessonsOf, lessonMul, cannotDodge
     } = H;
-    return { cards: H.Cards, rep: H.Rep, warfareEventOptions, eventParticipantsFor, create, apply, preview, targeting, moveOptions, jumpOptions, climbOptions, movementBudget: (s, id) => moveBudgetFor(s, s.actors[id]), movementStepCost: (...a) => H.stepCost(...a), maxRoomFor: (...a) => H.maxRoomFor(...a), availableAbilities, actionOptions, randomEncounterOptions, manifest: (s, id, abId) => manifest(s, s.actors[id], abId),
+    return { cards: H.Cards, rep: H.Rep, lines: H.lines, warfareEventOptions, eventParticipantsFor, create, apply, preview, targeting, moveOptions, jumpOptions, climbOptions, movementBudget: (s, id) => moveBudgetFor(s, s.actors[id]), movementStepCost: (...a) => H.stepCost(...a), maxRoomFor: (...a) => H.maxRoomFor(...a), availableAbilities, actionOptions, randomEncounterOptions, manifest: (s, id, abId) => manifest(s, s.actors[id], abId),
       conveneOptions: (s, id) => Courtroom?.hasBench(s.actors[id], H) ? {
         cost: Courtroom.conveneCost(s, H, s.actors[id]),
         targets: Object.values(s.actors).filter((target) => !Courtroom.canConvene(s, H, id, target.id)).map((target) => target.id),

@@ -63,14 +63,20 @@
         text: "The Hall knows you: Merc contracts and Letters of safe conduct cost 10% less per rank (never under 70% of list)." },
       crowdWork: { name: "Crowd Work", cap: 2, requiresDeed: { id: "persuaded", n: 2 },
         text: "Talking to a crowd works better: each ally still fighting beside them weakens your Talk less." },
+      // Interaction perks S3c: read in random-events.js knownAllies, from the account the battle is built for.
+      familiarFaces: { name: "Familiar Faces", cap: 2, requiresDeed: { id: "persuaded", n: 3 },
+        text: "When a random event sends you an ally, it is more often someone you have stood beside or talked down: +10 to each one's odds per rank (the odds start at 1 to 8)." },
       // Interaction perks S1b (claude-interaction-perks-RTB): weather. Read in battle through a.perkMods.ranks (engine/turns.js heat stress).
       weatherwise: { name: "Weatherwise", cap: 2, requiresDeed: { id: "storm", n: 2 },
         text: "You read the sky for free: one place survey per rank each battle costs no action points (there must be weather to read)." },
       sunDiscipline: { name: "Sun Discipline", cap: 2, requiresDeed: { id: "sun", n: 2 },
         text: "Heat stress costs you 1 LF less per rank (3 to 2 to 1; never below 0)." },
-      // Interaction perks S1c (claude-interaction-perks-RTB; R-20261206-33 keeps the 25%-with-floor skim): skim half only; the credit-markup half is slice 3.
+      // Interaction perks S1c and S3b (claude-interaction-perks-RTB; R-20261206-33 keeps the 25%-with-floor skim): the skim is read in vows/debt.js, the credit markup in account/bank.js creditPct.
       cleanBooks: { name: "Clean Books", cap: 2, requiresDeed: { id: "debtsCleared", n: 1 },
-        text: "The creditor takes 5% less of your pay per rank." },
+        text: "The creditor takes 5% less of your pay per rank, and buying on credit adds less: 1.35 times what you are short at rank 1, 1.2 at rank 2." },
+      // Interaction perks S3b: read in account/surgery.js removalPrice and woozyFor.
+      surgeonsRapport: { name: "Surgeon's Rapport", cap: 2, requiresDeed: { id: "labVisits", n: 2 },
+        text: "The Lab hurries for you. Rank 1: Woozy lasts 1 turn, not 2. Rank 2: taking out a trait costs 1.5 times its graft price, not twice (never under 180 Seeds; a weakness still costs 450)." },
       // Gun system GU2p (R-20261206-19): default perk cost, no deed. Reload and magazine readers use perkMods.ranks.
       quickHands: { name: "Quick Hands", cap: 2, text: "Reload costs 5 less action points per rank." },
       extendedMagazine: { name: "Extended Magazine", cap: 2, text: "Your guns hold 1 more shot per rank." },
@@ -78,6 +84,10 @@
       cornerWork: { name: "Corner Work", cap: 2, text: "+1 potency while standing on your Settle In claim, per point." },
       // Climb and Jump CJp (claude-ai-climb-jump-spec; R-20261206-19): default perk cost, no deed. Read in engine/actions.js climbCost.
       handholds: { name: "Handholds", cap: 2, text: "Climbing a ledge costs you 5 less action points per rank." },
+      // The Investor IV2: read by the Charity transfer (classes/charity.js) through perkMods.ranks. It raises what may be given, never what it costs.
+      cheerfulGiver: { name: "Cheerful Giver", cap: 2, text: "Your basic gift can give 1 more Life Force per rank; you still pay every point given." },
+      // Kaipo KAp (muse-kaipo-spec; R-20261213-73): read in engine/kaipo.js curlOf.
+      goodCompany: { name: "Good Company", cap: 2, text: "When Kaipo curls up beside someone who rests, he mends 2 more LF per rank." },
       // Vivipary VVp (muse-vivipary-spec; R-20261206-19): read in terrain/propagule.js land() via owner.perkMods.ranks.nurseryHand; matureYoung keeps the bonus (VVq, R-20261212-07).
       nurseryHand: { name: "Nursery Hand", cap: 2, requiresDeed: { id: "communed", n: 3 },
         text: "Young mangroves your communed mangrove drops root with +3 LF per rank, and keep it when they grow." },
@@ -96,6 +106,11 @@
         text: "Cooking in a fight costs 5 AP less per rank, down to 10 (Chef Knives go lower); at rank 2 rain does not spoil your fire." },
       keeperOfHeirlooms: { name: "Keeper of Heirlooms", cap: 2, requiresDeed: { id: "careSessions", n: 6 },
         text: "Your belongings wake sooner: they stir after 9 care at rank 1, 8 at rank 2." },
+      // Interaction perks S3a: salvage and the kiln.
+      salvagersEye: { name: "Salvager's Eye", cap: 2, requiresDeed: { id: "salvaged", n: 3 },   // workshop/verbtech.js salvageApFor and salvageExtra
+        text: "SALVAGE costs 5 AP less per rank, down to 15, and finds 1 more common part per rank (at most 10 parts a battle)." },
+      kilnHands: { name: "Kiln Hands", cap: 2, requiresDeed: { id: "crafted", n: 3 },   // read in account/crafting.js feeFor and batchFor
+        text: "Firing a shard, bead or orb costs 15% fewer Seeds per rank, rounded down; at rank 2 you can fire 6 at once." },
       wardOfTheWild: { name: "Ward of the Wild", cap: 2, requiresDeed: { id: "communed", n: 5 },
         text: "Plants answer you more warmly: +1 Gaia regard per plant communed per rank." },
       // The Investor IV1: a deed is recorded when a ledger reaches maturity.
@@ -162,7 +177,7 @@
   function createAccount({ name = "Warden", unlockOrder = "benefit", seed = 0, created = null, choose = false } = {}) {
     let order = benefitOrder.map((b) => b.id);
     if (unlockOrder === "random") order = [...order.filter((id) => !benefitOrder.find((b) => b.id === id)?.starter).sort((a, b) => hash(`${seed}:${a}`) - hash(`${seed}:${b}`)), ...order.filter((id) => benefitOrder.find((b) => b.id === id)?.starter)];   // a starter has no level slot: it stays last, outside the shuffle (Raven K2)
-const account = { version: VERSION, name, created, record: CourtRecord.normalize(), xp: 0, level: 1, unlockOrder, order, unlocked: [], tandems: {}, battles: 0, wins: 0, history: [], foughtBeside: [], forms: [], perks: {}, perkPoints: 0, perkStack: [], titles: [], perkLog: [], discoveries: 0, beadSwallows: {}, stakeEscrow: null, beastSummons: [], pendingDogs: [], ownedNodes: [], affinityChits: 0, namedMerges: {}, mergeLedger: [], tutorCycle: { cycle: -1, drills: 0, paid: 0 }, fame: 0, fameXp: 0, fameBy: {}, fameSeen: {}, fameIntro: false, buskCycle: { cycle: -1, busked: 0 }, marks: [], nodeStyles: {}, rewriteLog: [], schoolKeys: [], deaths: [], graduations: [], teachRights: [], declines: {}, gaps: [], rematch: {}, stillSeals: 0, sealed: null, stars: [], heirloom: null, gatelessCount: 0, doses: [], burn: 0, dopedBouts: [], headlineOwned: false, inspiration: 0, sagas: { active: null, past: [] } , tolls: [], debts: [], parts: { common: 0, uncommon: 0, rare: 0 }, orgonite: 0, feathers: 0, vessels: { shard: 0, bead: 0, orb: 0 }, pens: [], market: null, deeds: {}, deedMemory: {}, contracts: { pacts: {}, active: null, blacklist: {}, standing: {}, log: [] } , seenSystems: {}, fruitStudyNotes: { plant: {}, structure: {} }, bonds: {}, refinements: { hospitality: { tech: 0, ult: 0, capstone: false, unlocked: false } } };   // W6.1: Workshop wallet + tree   // Observe teaches O3: first-look system notes, one per kind   // Perfect Recall S6c: Locusfruit study notes by type   // vessel economy: kiln/stall ledgers (market normalizes on read)
+const account = { version: VERSION, name, created, record: CourtRecord.normalize(), xp: 0, level: 1, unlockOrder, order, unlocked: [], tandems: {}, battles: 0, wins: 0, history: [], foughtBeside: [], talkedDown: [], forms: [], perks: {}, perkPoints: 0, perkStack: [], titles: [], perkLog: [], discoveries: 0, beadSwallows: {}, stakeEscrow: null, beastSummons: [], pendingDogs: [], ownedNodes: [], affinityChits: 0, namedMerges: {}, mergeLedger: [], tutorCycle: { cycle: -1, drills: 0, paid: 0 }, fame: 0, fameXp: 0, fameBy: {}, fameSeen: {}, fameIntro: false, buskCycle: { cycle: -1, busked: 0 }, marks: [], nodeStyles: {}, rewriteLog: [], schoolKeys: [], deaths: [], graduations: [], teachRights: [], declines: {}, gaps: [], rematch: {}, stillSeals: 0, sealed: null, stars: [], heirloom: null, gatelessCount: 0, doses: [], burn: 0, dopedBouts: [], headlineOwned: false, inspiration: 0, sagas: { active: null, past: [] } , tolls: [], debts: [], parts: { common: 0, uncommon: 0, rare: 0 }, orgonite: 0, feathers: 0, vessels: { shard: 0, bead: 0, orb: 0 }, pens: [], market: null, deeds: {}, deedMemory: {}, contracts: { pacts: {}, active: null, blacklist: {}, standing: {}, log: [] } , seenSystems: {}, fruitStudyNotes: { plant: {}, structure: {} }, bonds: {}, refinements: { hospitality: { tech: 0, ult: 0, capstone: false, unlocked: false } } };   // W6.1: Workshop wallet + tree   // Observe teaches O3: first-look system notes, one per kind   // Perfect Recall S6c: Locusfruit study notes by type   // vessel economy: kiln/stall ledgers (market normalizes on read)
     account.stakesLedger = []; account.stakeCooldowns = {}; account.justWon = {};   // W1.5: ante ledger + cooldowns, beside the account core
     account.sageDream = { battles: 0, pvWins: 0 };   // W5.3: the Sage's dream ladder persists across demonstrations
     account.cases = Casebook() ? Casebook().normalize() : { open: {}, closed: [], convicted: {} };   // Investigate I5a: open cases against enemy classes (account/casebook.js)
@@ -431,7 +446,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   // deed against a character pays 1, the second 0.5, the third and later 0 (fractions count toward gates; shown floored).
   const DEED_TEXT = { persuaded: "foes persuaded", sealed: "foes sealed", storm: "wins in rain or squall", sun: "wins under clear sun or heat",
     nightWins: "wins at night", mended: "MENDs", salvaged: "SALVAGEs", cooked: "meals cooked", communed: "plants communed", boardJobs: "Board jobs done",
-    busks: "busks", hires: "Hall hires", debtsCleared: "debts cleared in full", careSessions: "care sessions on gear", matureLedgers: "ledgers matured" };
+    busks: "busks", hires: "Hall hires", debtsCleared: "debts cleared in full", careSessions: "care sessions on gear", matureLedgers: "ledgers matured", crafted: "vessels fired", labVisits: "operations at the Lab" };
   // Single-deed writer for town actions (S1a: busk success, Hall hire buy). Real play only; never spent.
   function noteDeed(account, id, n = 1, { test = false } = {}) {
     if (test || !account || !id || !(n > 0)) return { account, gained: 0 };
@@ -462,7 +477,8 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     for (const id of ["storm", "sun", "nightWins"]) if (rec[id]) add(id, 1);
     for (const id of ["mended", "salvaged", "cooked", "communed", "boardJobs", "matureLedgers"]) add(id, Math.max(0, Math.floor(rec[id] || 0)));
     const lines = Object.keys(gained).length ? [`Deeds: ${Object.entries(gained).map(([id, n]) => `+${n} ${DEED_TEXT[id] || id}`).join(", ")}.`] : [];
-    return { account: { ...account, deeds, deedMemory: memory }, gained, lines };
+    const talkedDown = [...new Set([...(account.talkedDown || []), ...(rec.persuaded || [])])];   // S3c: they may turn up as allies
+    return { account: { ...account, deeds, deedMemory: memory, talkedDown }, gained, lines };
   }
   function deedGate(account, line) {   // null when the next rank's deed is met (or the line has no deed), else { id, need, have, text }
     const menu = rules.perkMenu[line], d = menu?.requiresDeed; if (!d) return null;
@@ -541,7 +557,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const stoodDown = new Set(state.outcome.surrendered || []);
     const foeSide = (a) => ["enemy", "posthuman"].includes(a.side) || (state.mode === "melee" && a.side !== "player" && a.side !== "civilian" && a.side !== "bystander");   // melee: every rival crew counts
     return Object.values(state.actors || {}).filter((a) => foeSide(a) && characters[a.character]
-      && !a.summon && !a.summonBinding && !a.companion && !a.beast && !a.monster && !a.dream && !a.wild && !a.communed && !a.escaped && !a.notArrived
+      && !a.summon && !a.summonBinding && !a.companion && !a.beast && !a.monster && !a.dream && !a.wild && !a.communed && (!a.escaped || a.persuaded) && !a.notArrived
       && (a.defeated || a.knockedOut || a.persuaded || stoodDown.has(a.id)))
       .map((a) => { const cfg = (characters[a.character].configs || []).find((c) => c.primary === a.primary && c.secondary === a.secondary);
         return { classId: a.character, name: characters[a.character].name || a.name, config: cfg?.id || null, primary: a.primary || null, secondary: a.secondary || null,
@@ -629,11 +645,13 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const have = new Set(learnedFormsOf(account, character)), fresh = ids.filter((id) => id && !have.has(id));
     return fresh.length ? { ...account, learnedForms: { ...(account.learnedForms || {}), [character]: [...have, ...fresh] } } : account;
   }
+  // Beaten, for a reward that pays for beating someone. Whoever came to terms left the field alive (R-20261122-79): never beaten.
+  const beaten = (u) => !!u?.defeated && !u.persuaded;
   // The forms a finished battle teaches the player's character: one for each Omega threat that fell, on a win.
   function formsTaughtIn(state, teach = {}, orbs = {}) {
     if (state?.outcome?.winner !== "player") return [];
     const out = [];
-    for (const u of Object.values(state.actors || {})) if (u.defeated && u.side !== "player") {
+    for (const u of Object.values(state.actors || {})) if (beaten(u) && u.side !== "player") {
       const orb = teach[u.boss] || teach[u.character]; const formId = orb && orbs[orb]?.formId;
       if (formId && !out.includes(formId)) out.push(formId);
     }
@@ -689,7 +707,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const legacy = { order, perks: a.perks || {}, seatPick: a.seatPick, tandems };
     const familiars = a.familiars && typeof a.familiars === "object" ? cleanFamiliars(a.familiars)
       : rules.familiarTokens ? migrateFamiliars(legacy, levelFor(a.xp)) : null;
-    const d = { ...a, ...(a.familiarLoadout && typeof a.familiarLoadout === "object" ? { familiarLoadout: { ids: Array.isArray(a.familiarLoadout.ids) ? [...new Set(a.familiarLoadout.ids.filter(loadoutCapped))] : null } } : {}), order, tandems, level: levelFor(a.xp), unlocked: unlocksUpTo({ ...legacy, ...(familiars ? { familiars } : {}) }, levelFor(a.xp)), ...(familiars ? { familiars } : {}), foughtBeside: Array.isArray(a.foughtBeside) ? a.foughtBeside : [], forms: formsOf(a),
+    const d = { ...a, ...(a.familiarLoadout && typeof a.familiarLoadout === "object" ? { familiarLoadout: { ids: Array.isArray(a.familiarLoadout.ids) ? [...new Set(a.familiarLoadout.ids.filter(loadoutCapped))] : null } } : {}), order, tandems, level: levelFor(a.xp), unlocked: unlocksUpTo({ ...legacy, ...(familiars ? { familiars } : {}) }, levelFor(a.xp)), ...(familiars ? { familiars } : {}), foughtBeside: Array.isArray(a.foughtBeside) ? a.foughtBeside : [], talkedDown: Array.isArray(a.talkedDown) ? a.talkedDown.filter((id) => typeof id === "string") : [], forms: formsOf(a),
       record: CourtRecord.normalize(a.record), perks: a.perks || {}, perkPoints: a.perkPoints || 0, perkStack: Array.isArray(a.perkStack) ? a.perkStack : [], titles: Array.isArray(a.titles) ? a.titles : [], perkLog: Array.isArray(a.perkLog) ? a.perkLog : [],
 stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldowns: a.stakeCooldowns || {}, justWon: a.justWon || {}, discoveries: a.discoveries || 0, beadSwallows: a.beadSwallows && typeof a.beadSwallows === "object" ? a.beadSwallows : {}, stakeEscrow: a.stakeEscrow && Array.isArray(a.stakeEscrow.vessels) ? a.stakeEscrow : null, beastSummons: Array.isArray(a.beastSummons) ? a.beastSummons : [], pendingDogs: Array.isArray(a.pendingDogs) ? a.pendingDogs.filter((d, i, all) => d && typeof d.key === "string" && typeof d.wildId === "string" && all.findIndex((x) => x && x.key === d.key) === i) : [], ownedNodes: Array.isArray(a.ownedNodes) ? a.ownedNodes : [], affinityChits: a.affinityChits || 0, namedMerges: a.namedMerges || {}, mergeLedger: Array.isArray(a.mergeLedger) ? a.mergeLedger : [], tutorCycle: a.tutorCycle || { cycle: -1, drills: 0, paid: 0 }, ...fameKeys(a), buskCycle: a.buskCycle || { cycle: -1, busked: 0 }, marks: Array.isArray(a.marks) ? a.marks : [], nodeStyles: a.nodeStyles || {}, rewriteLog: Array.isArray(a.rewriteLog) ? a.rewriteLog : [], schoolKeys: Array.isArray(a.schoolKeys) ? a.schoolKeys : [], deaths: Array.isArray(a.deaths) ? a.deaths : [], graduations: Array.isArray(a.graduations) ? a.graduations : [], teachRights: Array.isArray(a.teachRights) ? a.teachRights : [], declines: a.declines || {}, gaps: Array.isArray(a.gaps) ? a.gaps : [], rematch: a.rematch || {}, stillSeals: a.stillSeals || 0, sealed: a.sealed || null, stars: Array.isArray(a.stars) ? a.stars : [], heirloom: a.heirloom ?? null, gatelessCount: a.gatelessCount || 0, doses: Array.isArray(a.doses) ? a.doses : [], burn: a.burn || 0, dopedBouts: Array.isArray(a.dopedBouts) ? a.dopedBouts : [], headlineOwned: !!a.headlineOwned, inspiration: a.inspiration || 0, sagas: a.sagas && Array.isArray(a.sagas.past) ? a.sagas : { active: null, past: [] }, tolls: Array.isArray(a.tolls) ? a.tolls : [], debts: Array.isArray(a.debts) ? a.debts : [], parts: { common: 0, uncommon: 0, rare: 0, ...(a.parts || {}) }, orgonite: Math.max(0, Math.floor(a.orgonite) || 0), feathers: Math.max(0, Math.floor(a.feathers) || 0), vessels: a.vessels && typeof a.vessels === "object" ? { shard: 0, bead: 0, orb: 0, ...a.vessels } : { shard: 2, bead: 2, orb: 1 }, pens: Array.isArray(a.pens) ? a.pens : [], market: a.market && typeof a.market === "object" ? a.market : null, deeds: a.deeds && typeof a.deeds === "object" ? a.deeds : {}, deedMemory: a.deedMemory && typeof a.deedMemory === "object" ? a.deedMemory : {}, contracts: a.contracts && typeof a.contracts === "object" ? { pacts: a.contracts.pacts || {}, active: a.contracts.active || null, blacklist: a.contracts.blacklist || {}, standing: a.contracts.standing || {}, log: Array.isArray(a.contracts.log) ? a.contracts.log : [] } : { pacts: {}, active: null, blacklist: {}, standing: {}, log: [] }, seenSystems: a.seenSystems && typeof a.seenSystems === "object" && !Array.isArray(a.seenSystems) ? a.seenSystems : {}, fruitStudyNotes: (() => { const n = a.fruitStudyNotes; if (!n || typeof n !== "object" || Array.isArray(n)) return { plant: {}, structure: {} }; const side = (k) => { const s = n[k]; if (!s || typeof s !== "object" || Array.isArray(s)) return {}; return Object.fromEntries(Object.entries(s).filter(([, c]) => typeof c === "string" && c)); }; return { plant: side("plant"), structure: side("structure") }; })(), refinements: normalizeRefinements(a.refinements) };   // W6.1: old saves start the journey empty   // O3: old saves normalize to {}   // Perfect Recall S6c: old saves normalize to empty plant/structure maps
     // vessel economy ruling 1: a save with no vessels key predates the economy and gets one 2/2/1 deposit, once.
@@ -719,5 +737,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { migratePaladinPair, friendsOf, friendsMadeIn, addFriends, learnedFormsOf, learnForms, formsTaughtIn, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, recordTea, teaSealsIn };
+  return { migratePaladinPair, friendsOf, friendsMadeIn, addFriends, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, recordTea, teaSealsIn };
 });

@@ -474,6 +474,7 @@
           log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name} cannot use items for ${e.turns} turn${e.turns === 1 ? "" : "s"}.` });
         } else if (e.key === "reveal") {
           if (!t || t.defeated) continue;
+          H.Stealth?.noteReveal(s, a, t, "card");
           delete t.status.concealed;
           log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name} is no longer concealed.` });
         } else if (e.key === "ward") {

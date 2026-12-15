@@ -66,6 +66,7 @@
   // The Archivist is a bright, well-organised ally, and the other side notices her. From the checkpoint after she
   // arrives (or from the opening, if she starts beside the player), "Enemy reinforcements" is weighted up (16 → 40).
   const ARCHIVIST_REINFORCEMENT_WEIGHT = 40;
+  const KNOWN_PER_RANK = 10;   // Familiar Faces
   const weightsFor = (archivistHere, profile = null) => {
     const base = profile?.weights ? table.map((row) => ({ ...row, weight: profile.weights[row.id] ?? row.weight })) : table;
     return archivistHere
@@ -87,12 +88,21 @@
     const pool = [...startingAllies, ...fav.flatMap((id) => Array(Math.max(1, startingAllies.length)).fill(id))];
     return pool[roll(pool.length)];
   }
+  // Who the ally event may draw from your own history (interaction perks S3c, I-13): people you fought beside, as always, and now foes you
+  // talked down (create() drops a name given twice). `known` is whom Familiar Faces weights up: both lists, less anyone already in this battle, whose event would be dropped.
+  // Event-only characters and bodies with no kit never join through a talk-down.
+  function knownAllies(C, ctx, present = []) {
+    const here = new Set([ctx.mainCharacter, ...present.map((p) => p.character)]), real = (id) => !!C.characters[id];
+    const beside = (ctx.foughtBeside || []).filter(real);   // defense in depth: old accounts may hold plant-* or boss ids (undefined-ally fix)
+    const talked = (ctx.talkedDown || []).filter((id) => real(id) && !here.has(id) && !beside.includes(id) && !C.characters[id].randomEventOnly && C.characters[id].configs?.length);
+    return { allies: [...(ctx.foughtBeside ? beside : ["arantxa"].filter(real)), ...talked], known: { ids: [...beside, ...talked].filter((id) => !here.has(id)), add: KNOWN_PER_RANK * Math.max(0, Math.floor(ctx.familiarFaces || 0)) } };
+  }
   // Authored schedules (random scenarios, SCENARIOS.md 3.4): `checkpoints` replaces the checkpoint list for this call, and `force` maps a
   // checkpoint id to an event spec, { type, ...fields }. A forced checkpoint skips the weighted pick, is filled the way a rolled one of that
   // type is (same hash tags), then the spec's own fields win (a fixed duration, monster count or weatherId). With neither option the
   // function is the one it always was (tests/random-events.test.mjs and the seeded GUARDs pin that).
   const AUTHORED_KEEP = ["id", "round", "label", "resolved", "type"];
-  function create(seed, { allies = ["arantxa"], opponents = [], roster = [], archivistStart = false, mode = null, favored = [], foeFavored = [], fits = null, force = null, checkpoints: authored = null } = {}) {
+  function create(seed, { allies = ["arantxa"], opponents = [], roster = [], archivistStart = false, mode = null, favored = [], known = null, foeFavored = [], fits = null, force = null, checkpoints: authored = null } = {}) {
     let archivistHere = !!archivistStart;   // she can only ever arrive once
     const arrived = [];   // every earlier wave stands on the enemy side too, so fits() sees them (seed 6: Kumbhakarna, then Rama a wave later)
     const profile = profileFor(mode);
@@ -106,7 +116,7 @@
       if (type === "reinforcements" && raised) event.archivistRaisedOdds = true;
       if (type === "ally") {
         const allyPool = [...new Set(["arantxa", "archivist", ...allies].filter(Boolean))].filter((id) => !(id === "archivist" && archivistHere));
-        const weightedAllies = allyPool.map((id) => ({ id, weight: favored.includes(id) ? 8 : ["arantxa","archivist"].includes(id) ? 4 : 1 }));   // favored: the main character's allyFavors (Jambavan for Hanuman)
+        const weightedAllies = allyPool.map((id) => ({ id, weight: (favored.includes(id) ? 8 : ["arantxa","archivist"].includes(id) ? 4 : 1) + (known?.ids.includes(id) ? known.add : 0) }));   // favored: the main character's allyFavors (Jambavan for Hanuman)
         event.character = pick(hash(seed, `ally:${point.id}`), weightedAllies).id;
         if (event.character === "archivist") archivistHere = true;
       } else if (type === "reinforcements") {
@@ -157,5 +167,5 @@
   const labels = Object.fromEntries(table.map((e) => [e.id, e.label]));
   const labelFor = (e) => (e.type === "reinforcements" && e.aggressive && profiles[e.profile]?.labels?.reinforcements) || labels[e.type];
   const forecast = (schedule) => `Mission event forecast: ${schedule.map((e) => `${e.label} · ${labelFor(e)}`).join("; ")}. Later events occur only if the encounter is still active.`;
-  return { checkpoints, table, profiles, profileFor, create, favorsBySide, favoredAlly, ARCHIVIST_REINFORCEMENT_WEIGHT, forecast, labels, hash };
+  return { checkpoints, table, profiles, profileFor, create, favorsBySide, favoredAlly, knownAllies, ARCHIVIST_REINFORCEMENT_WEIGHT, forecast, labels, hash };
 });

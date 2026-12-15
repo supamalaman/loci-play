@@ -498,6 +498,14 @@
         if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L263", ({ type: "guard", actor: a.id }));
         return traceAiReturn("aiDecide:L264", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id }));
       }
+      // Insight for information enemies (claude-ai-insight-spec IN1): before anything else, mark the nearest foe in sight whose weakness it
+      // learned (or a report told it) and can press. Free, once per foe; the mark counts from its next turn. Never the hero on autoplay.
+      if (a.id !== "player" && a.controller !== "player" && !a.routed && !a._entrFlip && ledgerOn(s, a, "exploit")) {
+        const weak = Object.values(s.actors).filter((t) => killFoe(s, a, t) && !t.notArrived && !t.insightMarks?.[a.id] && !H.Instinct.hidden(a, t) && H.hasSight(s, a.x, a.y, t.x, t.y) && H.InsightMarks.markable(s, a, t))
+          .sort((p, q) => dist(s, a.x, a.y, p.x, p.y) - dist(s, a.x, a.y, q.x, q.y))[0];
+        const mark = weak && { type: "insight", actor: a.id, action: "exploitWeakness", target: weak.id };
+        if (mark && !sightBlind(s, a, mark) && apply(s, mark, { preview: true }).ok) return traceAiReturn("aiDecide:insightMark", mark);
+      }
       // Scout return (Muse's design docs/scout-trait.md): three observations in, not yet reported, crew alive: go home
       // and report. A held or routed scout never gets here, which is how you stop one.
       if (hasTrait(a, "scout") && !a.routed && !a.scoutReported && !a.scoutStoodDown && a.controller !== "player" && insightRules?.data?.actions?.report
@@ -797,7 +805,7 @@
       const kept0 = guardOf(s, a), kept = kept0 && (ClassRuntime?.centers?.(s) || []).find((c) => c.o.id === kept0.id)?.agi ? kept0 : null, keepR = s.rules.dataCenter?.guard?.radius;
       const hold = H.Exposure.holds(s, a) || (kept && dist(s, a.x, a.y, kept.x, kept.y) <= keepR ? (to) => dist(s, to[0], to[1], kept.x, kept.y) <= keepR : null); let held = null;
       const stepped = steppedThisTurn(s, a), lessons = lessonsOf(s, a);
-      const isHit = (cand) => cand.type === "strike" || cand.type === "grapple" || (cand.type === "ability" && ["damage", "prototype", "recombine"].includes(ab(cand.ability)?.effect));
+      const isHit = (cand) => isBlow(cand) || cand.type === "grapple" || (cand.type === "ability" && ["damage", "prototype", "recombine"].includes(ab(cand.ability)?.effect));
       const ledgeWorth = ledges.size ? apWorth(s, a) : 0, reach = new Map(), walkAp = new Map();   // ledges only: the fewest points a walk this turn spends to hit each target, and the walk to its side
       for (const to of stays) {
         const via = viaOf(to);
@@ -2601,7 +2609,7 @@
       const killBonus = killBeatsAll(s, a, pv, (d, t) => robotMul(t) * (answering?.has(d.id) && (t.reaction > 0 || t.freeReactionVs === a.id || t.status?.guard) ? 0.5 : 1) * (1 - (pv.hidden?.[d.id] || 0)));
       if (tgt && tgt.status.parry && !s.disclosures[tgt.id].rebound) {
         // the AI can't see the parry; score as if it weren't there
-        const m = isBlow(cand) ? { potency: s.rules.strike.potency } : manifest(s, a, cand.ability, cand);
+        const m = isBlow(cand) ? { potency: s.rules.strike.potency + (a.passives?.strikePotencyAdd || 0) } : manifest(s, a, cand.ability, cand);
         dmg = Math.max(dmg, m.potency); self = 0;
       }
       const cMan = cand.type === "ability" ? manifest(s, a, cand.ability, cand) : null, inspiredUlt = !!cMan && !!H.inspiredPay?.(s, a, cMan);
@@ -2808,6 +2816,7 @@
       let any = false; for (let y = 0; y < A.h && !any; y++) for (let x = 0; x < A.w && !any; x++) any = (x + 1 < A.w && steep(x, y, x + 1, y)) || (y + 1 < A.h && steep(x, y, x, y + 1));
       if (!any) return null;
       const full = s.rules.actionPointsPerTurn, up = ledgeAp(s, a, "climb"), down = ledgeAp(s, a, "jump"), worth = Math.max(0.05, apWorth(s, a)), ctx = isMonster(a) ? monsterCtx(s) : null;
+      const standsIn = (x, y) => H.footprint({ x, y, size: a.size }).some(([tx, ty]) => { const u = unitAt(s, tx, ty); return u && u.id !== a.id && H.lets(u); });   // walked through, never stood on: no climb or jump starts there
       const at = (x, y) => `${x},${y}`, goalKey = at(goal.x, goal.y), cost = new Map([[at(a.x, a.y), 0]]), from = new Map(), queue = [[a.x, a.y, 0]];
       while (queue.length) {
         queue.sort((m, n) => m[2] - n[2]); const [x, y, c] = queue.shift();
@@ -2817,12 +2826,12 @@
           const nx = x + dx, ny = y + dy, k = at(nx, ny), end = k === goalKey;
           if (!inside(s, nx, ny) || !dreamSame(s, x, y, nx, ny)) continue;
           const occ = unitAt(s, nx, ny), wall = barrierAt(s, nx, ny), other = occ && occ.id !== a.id;
-          if (!end && (other || (wall && !wall.passable) || (tileAt(s, nx, ny).blocksMove && !(H.waterAt(s, nx, ny) && !H.cannotSwim(a))))) continue;
-          if (H.sized(a) && !H.footOpen(s, a, nx, ny, "move", [goal.x, goal.y])) continue;
+          if (!end && ((other && !H.lets(occ)) || (wall && !wall.passable) || (tileAt(s, nx, ny).blocksMove && !(H.waterAt(s, nx, ny) && !H.cannotSwim(a))))) continue;
+          if (H.sized(a) && !H.footOpen(s, a, nx, ny, "move", [goal.x, goal.y], H.lets)) continue;
           let step, via = null;
           if (steep(x, y, nx, ny)) {
             const rise = heightAt(s, nx, ny) - heightAt(s, x, y);
-            if (!takes || other || tileAt(s, nx, ny).blocksMove || !ledgeLandingOk(s, a, nx, ny, ctx)) continue;   // nobody climbs onto a held tile: beside the goal at another height is not there yet
+            if (!takes || other || standsIn(x, y) || tileAt(s, nx, ny).blocksMove || !ledgeLandingOk(s, a, nx, ny, ctx)) continue;   // nobody climbs onto a held tile: beside the goal at another height is not there yet
             if (rise > 0) { via = "climb"; step = up; if (up > full) continue; }
             else { const harm = jumpHarm(s, a, -rise); via = "jump"; step = down + harm / worth; if (down > full || harm >= a.lf) continue; }
           } else if (end) step = 0;   // beside it on ground it can reach over

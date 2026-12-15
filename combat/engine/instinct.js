@@ -71,7 +71,9 @@
       if (!hidden(a, t)) return;
       const L = R(s).lie, points = Math.floor(invest / 10) + (s.scoutShare?.[a.id]?.[t.id] || 0);
       const rank = t.noDeceptionUntil >= s.round ? 0 : (t.primary === "deception" ? 2 : 0) + (t.secondary === "deception" ? 1 : 0);
-      if (points >= L.discoverPoints + L.discoverPerRank * rank) rise(s, t, `${t.name} rises (${a.name} sees through it).`);
+      if (points < L.discoverPoints + L.discoverPerRank * rank) return;
+      H.Stealth?.noteReveal(s, a, t, "lie");
+      rise(s, t, `${t.name} rises (${a.name} sees through it).`);
     }
     // can running work: an open tile within the budget (with the Scramble bonus) outside every threatening foe's reach next turn
     function threats(s, a) {

@@ -24,6 +24,7 @@
     holdRounds: 2,              // a successful NPC talk: no hostile moves against them for 2 of your turns
     offerRounds: 2,
     distractRounds: 1, distractRoundsAnnoying: 2, annoyingApTax: 10,
+    standingMost: 0.15,         // a crew at standing 100 adds this to the chance of terms, one at 0 takes it away (R-20261122-21)
   };
   // Class/role characters built for this play (ids that don't exist yet are harmless).
   const PERSUADERS = { actor: 0.15, president: 0.15, pharaoh: 0.1, lawyer: 0.15, politician: 0.15, leader: 0.1, general: 0.1, super_villain: 0.1, detective: 0.05 };
@@ -142,6 +143,13 @@
     const cap = 0.25 + 0.04 * rank;
     return Math.min(cap, v * (0.04 + 0.02 * rank));
   }
+  // Reputation R3 (muse-ledger-sockets-spec T6, R-20261122-21): how the listener's crew thinks of you tips a close parley.
+  // engine/factions.js registers the reader: (s, listener) => { crew, standing 0 to 100 }, or null for someone with no crew.
+  // The standing is the player's own, so it speaks only for the player's side.
+  let standingFn = null;
+  const useStanding = (fn) => { standingFn = typeof fn === "function" ? fn : null; };
+  const standingOf = (s, speaker, subject) => (standingFn && speaker?.side === "player" && subject ? standingFn(s, subject) : null);
+  const standingAdd = (s, speaker, subject) => { const r = standingOf(s, speaker, subject); return r ? (r.standing - 50) / 50 * rules.standingMost : 0; };
   const mealBonus = (s, a, b) => { const n = s?.valenceBonus?.[`${a?.id}>${b?.id}`]; return Number.isFinite(n) ? n : 0; };
   const isPlayerUnit = (u) => !!u && (u.id === "player" || u.controller === "player");
   function isHostSide(s, u) {
@@ -244,10 +252,15 @@
   }
 
   // Come to terms: the player (or anyone) with someone standing down.
-  function termsChance(s, a, t) {
+  function termsChance(s, a, t, crew = standingAdd(s, a, t)) {   // crew: what standing adds; standingNote passes 0 to see the chance without it
     if (language(a, t)) return 0;
     const w = willingness(s, t, a); if (w.unforgiving) return 0;
-    return withListening(s, a, t, clamp(0.35 + persuasion(a) + lean(t, 0.3, 0.25) + w.add + valenceAdd(s, a, t)) * companyMul(s, t, a) * stanceMul(s, t));
+    return withListening(s, a, t, clamp(0.35 + persuasion(a) + lean(t, 0.3, 0.25) + w.add + valenceAdd(s, a, t) + crew) * companyMul(s, t, a) * stanceMul(s, t));
+  }
+  // What standing changes in this chance, after the crowd and the limits have had their say: "Standing with Court: +8".
+  function standingNote(s, a, t) {
+    const n = Math.round(termsChance(s, a, t) * 100) - Math.round(termsChance(s, a, t, 0) * 100);
+    return n ? `Standing with ${standingOf(s, a, t).crew}: ${n > 0 ? "+" : "−"}${Math.abs(n)}` : "";
   }
   function canTerms(s, a, t) {
     if (!t || t.defeated || t.side === a.side) return "There's no one to come to terms with.";
@@ -263,21 +276,23 @@
     u.persuaded = { with: other.id, round: s.round }; u.standDownUntil = 0; u.forceTarget = null;
     if (s.parley) { delete s.parley.offers[u.id]; for (const k of Object.keys(s.parley.holds)) if (k.endsWith(`>${u.id}`)) delete s.parley.holds[k]; }
   }
+  // What agreeing does (R-20261214-02): they leave when the turn ends; the last of a side ends the battle there and then.
+  const outNow = (s, u) => `${name(u)} is out of the fight${Object.values(s.actors || {}).some((o) => o.side === u.side && !o.persuaded && !o.defeated && !o.notArrived) ? ", and leaves at the end of this turn" : ""}.`;
   function comeToTerms(s, a, t, H) {
     const p = termsChance(s, a, t), w = willingness(s, t, a), ok = roll(s.seed, `terms:${a.id}>${t.id}:${s.round}`) < p;
-    const ear = listeningAdd(s, a, t) ? ` Listening: +${Math.round(listeningAdd(s, a, t) * 100)}.` : "";
+    const ear = listeningAdd(s, a, t) ? ` Listening: +${Math.round(listeningAdd(s, a, t) * 100)}.` : "", crew = standingNote(s, a, t) ? ` ${standingNote(s, a, t)}.` : "";
     if (ok) {
       persuade(s, t, a);
-      H.log(s, { kind: "parley", actor: a.id, target: t.id, text: `${name(a)} and ${name(t)} come to terms. ${name(t)} is out of the fight.`,
-        why: [`Chance ${Math.round(p * 100)}%: persuasion, ${name(t)}'s temperament${has(t, "stubborn") ? " (stubborn)" : has(t, "agreeable") ? " (agreeable)" : ""}${w.note ? `; ${w.note}` : ""}.${ear}`] });
+      H.log(s, { kind: "parley", actor: a.id, target: t.id, text: `${name(a)} and ${name(t)} come to terms. ${outNow(s, t)}`,
+        why: [`Chance ${Math.round(p * 100)}%: persuasion, ${name(t)}'s temperament${has(t, "stubborn") ? " (stubborn)" : has(t, "agreeable") ? " (agreeable)" : ""}${w.note ? `; ${w.note}` : ""}.${ear}${crew}`] });
     } else if (t.status?.oliveBranch) {
       delete t.status.oliveBranch; t.standDownUntil = 0;
       H.log(s, { kind: "parley", actor: a.id, target: t.id, text: `${name(t)} won't come to terms, and the olive branch keeps the talk open.`,
-        why: [`Chance was ${Math.round(p * 100)}%. The next failure does not close talk.${ear}`] });
+        why: [`Chance was ${Math.round(p * 100)}%. The next failure does not close talk.${ear}${crew}`] });
     } else {
       lock(s, a.id, t.id); t.standDownUntil = 0;
       H.log(s, { kind: "parley", actor: a.id, target: t.id, text: `${name(t)} won't come to terms: "Then we have to fight." Talk is closed between ${name(a)} and ${name(t)} for the rest of the battle.`,
-        why: [`Chance was ${Math.round(p * 100)}%.${w.note ? ` ${w.note[0].toUpperCase()}${w.note.slice(1)}.` : ""}${ear}`] });
+        why: [`Chance was ${Math.round(p * 100)}%.${w.note ? ` ${w.note[0].toUpperCase()}${w.note.slice(1)}.` : ""}${ear}${crew}`] });
     }
     return ok;
   }
@@ -330,7 +345,7 @@
     if (!offer || offer.to !== a.id || offer.until < s.round) return "There's no offer to answer.";
     if (accept) {
       persuade(s, npc, a);
-      H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} accepts. ${name(a)} and ${name(npc)} come to terms; ${name(npc)} is out of the fight.` });
+      H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} accepts. ${name(a)} and ${name(npc)} come to terms. ${outNow(s, npc)}` });
     } else {
       lock(s, a.id, npc.id);
       H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} declines ${name(npc)}'s terms. Talk is closed between them for the rest of the battle.` });
@@ -365,7 +380,7 @@
       if (has(t, "noMasters")) continue;   // No Masters (Eldritch F6): no terms row is ever offered her
       if (standingDown(s, t) && !t.persuaded && !locked(s, a.id, t.id) && !language(a, t)) {
         const w = willingness(s, t, a), add = listeningAdd(s, a, t);
-        const note = [w.note, add ? `Listening: +${Math.round(add * 100)}` : ""].filter(Boolean).join("; ");
+        const note = [w.note, add ? `Listening: +${Math.round(add * 100)}` : "", standingNote(s, a, t)].filter(Boolean).join("; ");
         out.terms.push({ target: t.id, name: name(t), chance: termsChance(s, a, t), cost: rules.termsCost, off: a.tempo < rules.termsCost || w.unforgiving, note });
       }
       const o = s.parley?.offers?.[t.id];
@@ -381,6 +396,6 @@
 
   // Immortal: still knocked out like anyone, but never dies (no kill for Assassinate; the win is non-lethal).
   const isImmortal = (u) => has(u, "immortal") || IMMORTALS.has(u?.character);
-  return { rules, COMPANY, COMPANY_BY_RANK, stillFighting, companyMul, useValence, valenceOf, valenceAdd, SECRET_ENCOUNTERS, UNREASONABLE_TRAITS, WIN_OVER_THRESHOLD, reasonable, reluctant, winOver, fondHint, PERSUADERS, DUTY, IMMORTALS, isImmortal, speech, language, cannotTalk, willingness, fallenAllies, persuasion, persuasionBreakdown, traitsOf, talkChance, resolveTalk, termsChance, canTerms, comeToTerms, npcTalkTarget, npcTalkOdds, npcTalk,
+  return { rules, COMPANY, COMPANY_BY_RANK, stillFighting, companyMul, useValence, valenceOf, valenceAdd, useStanding, standingAdd, SECRET_ENCOUNTERS, UNREASONABLE_TRAITS, WIN_OVER_THRESHOLD, reasonable, reluctant, winOver, fondHint, PERSUADERS, DUTY, IMMORTALS, isImmortal, speech, language, cannotTalk, willingness, fallenAllies, persuasion, persuasionBreakdown, traitsOf, talkChance, resolveTalk, termsChance, canTerms, comeToTerms, npcTalkTarget, npcTalkOdds, npcTalk,
     answerOffer, blocks, options, locked, lock, allPersuaded, standingDown };
 });

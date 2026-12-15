@@ -48,7 +48,7 @@
     };
     // The podium is modelled, including both visible retaining-wall directions.
     for(let y=0;y<a.map.length;y++)for(let x=0;x<a.map[0].length;x++){
-      const ch=a.map[y][x],z=levelAt(a,x,y),color=ch===','||ch==='h'?palette.turf:ch==='T'||ch==='m'?palette.soil:ch==='w'||ch==='~'?palette.water:ch==='*'?'#8b7863':ch==='^'?'#7a8055':palette.stone;
+      const ch=a.map[y][x],z=levelAt(a,x,y),color=ch===','||ch==='h'?palette.turf:ch==='T'||ch==='m'?palette.soil:ch==='w'||ch==='~'?palette.water:ch==='*'?'#8b7863':ch==='^'?'#7a8055':ch==='d'?'#6d4f33':palette.stone;
       const corners=[[x,y,z],[x+1,y,z],[x+1,y+1,z],[x,y+1,z]];
       // The sculpted deck replaces these top faces; drawing coplanar tile tops
       // through its small segments would produce false gaps in painter ordering.
@@ -122,6 +122,7 @@
       if(ch==='#'&&a.interior){box(x,y,z,1,1,.5,palette.bulkhead||'#8f97a3','wall');continue;}   // an interior's bulkheads: a low full-tile wall, so a fighter behind one stays in view (Lantern, 2026-10-18)
       if(ch==='#'&&!features.some(f=>f.type==='canopy'&&!f.columns.some(([px,py])=>a.map[Math.floor(py)]?.[Math.floor(px)]!=='#')&&f.columns.some(([px,py])=>Math.floor(px)===x&&Math.floor(py)===y)))box(x+.28,y+.28,z,.44,.44,1.25,'#b9afa0','column');
       if(ch==='b')for(let k=0;k<6;k++)box(x+.05,y+k/6,z+.01,.9,.12,.05,'#a6885e','bridge');
+      if(ch==='d')for(let k=0;k<5;k++)box(x+.01,y+k/5+.01,z+.005,.98,.17,.03,k%2?'#b08656':'#a67c4d','bridge');   // a wooden deck is laid in planks, not paving
       if(ch==='*'||ch==='^')for(let k=0;k<4;k++)ellipsoid(x+.15+noise(x,y,k)*.7,y+.15+noise(y,x,k)*.7,z+.07,.08,.08,.12,'#736744','hazard');
       if(ch==='h'){box(x+.11,y+.12,z,.78,.72,.13,'#b8aa88','planter');ellipsoid(cx,cy,z+.30,.39,.34,.20,'#708457');}
     }

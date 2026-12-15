@@ -246,6 +246,7 @@
       if (o.trait === "pioneer") events.push({ kind: "regrow", at: [o.x, o.y], type: o.type, afterRounds: 3, text: "ʻAʻaliʻi will regrow in 3 rounds." });
     } else {
       const def = V.objects[o.type] || {};
+      if (V.objects[o.leaves]) objects.push(makeObject(o.leaves, o.x, o.y, ++n));   // an authored building may leave its wreckage standing
       if (def.becomes === "w" && arena.waterAgenda) {
         const wet = [[o.x, o.y], ...(def.flood ? DIRS.map(([dx, dy]) => [o.x + dx, o.y + dy]) : [])];
         events.push({ kind: "waterSurge", tiles: wet, volume: 2, text: "The burst " + label(o).toLowerCase() });

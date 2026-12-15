@@ -32,7 +32,7 @@
       const hero = s.actors[s.modeSetup?.hero || "player"]; if (!hero) return;
       const coherence = Math.max(1, Math.min(T().max, Math.floor(+t.coherence || 1))), rung = acc.rungOf(coherence);
       hero.tenant = { id: t.id, coherence, hostId: hero.id, power: row.power, rung: rung.id, label: rung.label, efficacy: rung.efficacy, lent: rung.lends,
-        uses: row.uses, usesMax: row.uses, rentDue: !!(rung.lends && row.rent), heldBack: false, ...(t.last ? { last: t.last } : {}), ...(t.borrowed ? { borrowed: true } : {}) };
+        uses: row.uses, usesMax: row.uses, rentDue: !!(rung.lends && row.rent), heldBack: false, ...(t.last ? { last: t.last } : {}), ...(t.borrowed ? { borrowed: true } : {}), ...(t.lendFamiliar ? { lendFamiliar: true } : {}) };
       s.tenancy = { host: hero.id };
       log(s, { kind: "effect", actor: hero.id, text: `${nameOf(t.id)} lodges with ${hero.name}: ${acc.trackerLine(coherence)}.`, why: ["Housing lends its power from Guest up (Coherence 20). A Familiar call is separate from the lent power."] });
     }

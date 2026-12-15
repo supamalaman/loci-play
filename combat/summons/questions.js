@@ -129,7 +129,7 @@
       { id: "slug-trail", prompt: "Who pays extra to step on the Slug's slime?", choices: ["Every walker but the Slug, allies too", "Only foes", "Nobody once it leaves"], answer: 0,
         explain: "Slime does not know sides: your own allies pay the 2 AP too. Flyers and Gaia step free, and the Slug walks its own slime for nothing." },
       { id: "slug-ult", prompt: "What does Soothing Slime do?", choices: ["Heals allies within 2 for 10 LF", "Deals damage", "Grants a Guard"], answer: 0,
-        explain: "It is a heal: 10 LF to allies within 2." },
+        explain: "It is a heal for allies within 2: 10 LF, or 12 after a right answer like this one." },
     ],
     monkey_companion: [
       { id: "monkey-arrive", prompt: "What does the Monkey do the moment you call it?", choices: ["Snatches the nearest item within 2 for you, or else Staggers the nearest foe", "Heals you", "Calls a second monkey"], answer: 0,

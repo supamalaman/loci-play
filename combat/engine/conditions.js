@@ -1202,7 +1202,7 @@
         else g.at = [[v.x, v.y], hat];   // an exempt actor's own move re-records
       }
     }
-    const grappleChance = (s, t) => { const G = s.rules.grapple; return Math.max(0.05, Math.min(0.95, G.base - (t.status?.guard ? G.guardPenalty : 0) + (t.status?.stun ? G.stunnedBonus : 0))); };
+    const grappleChance = (s, t) => { const G = s.rules.grapple; return Math.max(0.05, Math.min(0.95, G.base - (t.status?.guard || t.status?.stance ? G.guardPenalty : 0) + (t.status?.stun ? G.stunnedBonus : 0))); };
     // Submission (Muse W1.2, docs/submission.md; rules.submission). Every struggle ends: ±meter, `tieSlip` ties in a row, or
     // `maxRounds`; a submitted foe is out for good, and a foe that slipped free gets the regrip round like any broken hold.
     const subR = (s) => s.rules.submission;
@@ -1329,6 +1329,16 @@
         text: a.hired.kind === "merc" ? `${a.name} breaks the contract and runs.` : `${a.name} abandons the letter and runs.` });
       H.Hires?.fleeChain?.(s, a);   // Surpanakha's flight sends Maricha as the golden deer (engine/hires.js fleeChain)
       checkOutcome(s);
+    }
+    // Terms means fleeing (Mala, R-20261122-79): whoever came to terms leaves the field, alive, when the turn under way ends. Until then they may still
+    // walk into a vessel (vows/sealing.js: the willing); a sealed unit stays in it. `side`: that side is all talked out, so it leaves at once.
+    // a.persuaded stays, and the credit for it (fame, cards, account); noXp: they were not beaten.
+    function termsLeave(s, side) {
+      for (const a of Object.values(s.actors)) {
+        if (!a.persuaded || a.defeated || a.notArrived || a.status?.sealedBeast || (side && a.side !== side)) continue;
+        a.defeated = true; a.escaped = true; a.noXp = true; a.leaveReason = "came to terms"; a.tempo = 0; H.pactLeave(s, a); spiritGone(s, a);
+        log(s, { kind: "flee", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} leaves the battle: they came to terms.`, why: ["Out of the fight, alive. They hold no ground and take no more turns."] });
+      }
     }
     const isMonster = (a) => !!(EM && a?.monster && a.dream && EM.data.monsters[a.monster]);
     function monsterCtx(s) {
@@ -1562,7 +1572,7 @@
       if (!door.ok) return;
       const at = summonRules.placeSummon(moduleArena(s.arena), [owner.x, owner.y], arrivalBlocked(s));
       if (!at) { log(s, { kind: "deathDoor", actor: owner.id, text: "A summon answers, but there is no open ground beside the fallen." }); return; }
-      const raw = summonRules.makeSummonActor(door.id, { owner: owner.id, at, durationAdd: owner.passives?.summonDurationAdd || 0, form: s.tandemForms?.[door.id] });   // Tandem T4: the form it has reached
+      const raw = summonRules.makeSummonActor(door.id, { owner: owner.id, at, durationAdd: owner.passives?.summonDurationAdd || 0, form: s.tandemForms?.[door.id], spawn: s });   // Tandem T4: the form it has reached
       const summon = liveSummon(s, owner, raw);
       summonRules.Tandem?.noteGrowth(s, summon, {}); summonRules.Tandem?.applyRung?.(s, summon, log);   // Tandem T6: it arrives at its ladder rung   // Tandem T4: it was out this battle
       summon.defeated = false; summon.knockedOut = false; summon.lf = raw.lf; summon.maxLF = raw.maxLF; summon.deathDoor = null; summon.focus = null;
@@ -1635,7 +1645,7 @@
         burning: (x, y) => (s.wild || []).some((m) => m.kind === "brushfire" && !m.done && m.tiles && `${x},${y}` in m.tiles),
         wet: (x, y) => !!Climate?.data?.weather?.[s.weatherState?.id]?.rain || [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inside(s, x + dx, y + dy) && (tileAt(s, x + dx, y + dy).tags || []).includes("water")),   // rain, or water at or beside the tile
         ignite: (x, y) => { if (!H.wildRules?.useItem || !inside(s, x, y)) return; const r = H.wildRules.useItem(H.wildSnapshot(s), "flare", [x, y]); if (r.events.some((e) => e.kind !== "item" && !/Nothing there will burn/.test(e.text || ""))) { H.saveWildWorld(s, r.world); for (const ev of r.events.filter((e) => e.kind !== "item")) log(s, { ...ev, kind: ev.kind || "terrain", actor: a.id }); } },
-        unveilNear: (u, r) => Object.values(s.actors).filter((v) => !v.defeated && v.side !== u.side && v.status?.concealed && Math.max(Math.abs(v.x - u.x), Math.abs(v.y - u.y)) <= r).map((v) => { delete v.status.concealed; return v; }),
+        unveilNear: (u, r) => Object.values(s.actors).filter((v) => !v.defeated && v.side !== u.side && v.status?.concealed && Math.max(Math.abs(v.x - u.x), Math.abs(v.y - u.y)) <= r).map((v) => { H.Stealth?.noteReveal(s, u, v, "spiritSight"); delete v.status.concealed; return v; }),
         plantsNear: (x, y) => (s.arena.objects || []).filter((o) => Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) === 1 && /tree|shrub|plant|hedge|groundcover/i.test(`${o.kind || ""} ${o.type || ""} ${o.role || ""}`)).length };
     }
     // Broodmind's larva: a three-turn companion beside the Chitin Knight (content.js rules.companions.brood_larva).
@@ -1706,6 +1716,6 @@
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,
       placeMarker, markersLive, markersAt, removeMarker, removeMarkers, markerBlocked, validSignalOrigin,
-      prepaidLive, prepaidDestOpen, prepaidEscape };
+      prepaidLive, prepaidDestOpen, prepaidEscape, termsLeave };
   })();
 });

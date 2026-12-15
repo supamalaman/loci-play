@@ -16,6 +16,31 @@
     const { Cooking, Spirit, aiAction, deepLook, demonstratedTraits, moduleArena, observeTail, observedFx, report, score, scoutNoted, seededChance,
       talkCost, talkedTooFast } = K;
     const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
+    // Insight for information enemies (claude-ai-insight-spec IN1): an AI-run unit's Exploit is a mark of its own on the target,
+    // `target.insightMarks[markerId]`, so it never touches the player's one `exploited` slot. INFO: the traits that live by what they learn.
+    const INFO = ["scout", "discernment", "truthSeeker"];
+    // The weakness card `a` may mark on `t`: one it knows by its own look if it holds an INFO trait, else one it was told in a
+    // report; and only in a channel it can deal with a technique it has or with its Strike. Null when there is none.
+    function markableWeakness(s, a, t) {
+      const deck = s.insight?.decks?.[t?.id]; if (!deck) return null;
+      const informed = INFO.some((id) => hasTrait(a, id)), seen = s.insight.knowledge?.[a.id]?.[t.id]?.revealed || [], told = s.findings?.holders?.[a.id] || {};
+      const cards = deck.cards.filter((c) => c.kind === "weakness" && c.channel && (informed ? seen.includes(c.id) : told[`card:${t.id}:${c.id}`]?.method === "report"));
+      if (!cards.length) return null;
+      const deals = new Set([a.form?.strike?.damageType || "nigredo", ...H.availableAbilities(s, a.id).filter((x) => x.m.potency > 0).map((x) => x.m.damageType)]);
+      return cards.find((c) => deals.has(c.channel)) || null;
+    }
+    // Does `src`'s mark on `tgt` count now? From the marker's next own turn, and only once the target has had a turn since it was set.
+    const liveMark = (src, tgt) => { const m = src && tgt.insightMarks?.[src.id]; return m && src.side !== tgt.side && src.ownerTurns >= m.from && tgt.ownerTurns > m.targetTurns ? m : null; };
+    function setMark(s, a, t) {
+      if (!t || t.defeated || t.side === a.side) return "Mark a foe.";
+      if (t.insightMarks?.[a.id]) return `${a.name} has already marked ${t.name}.`;
+      const weak = markableWeakness(s, a, t); if (!weak) return "Only the player can use that Insight.";
+      const multiplier = insightRules.data.actions.exploitWeakness.effect.nextChannelHitMul;
+      (t.insightMarks ||= {})[a.id] = { damageType: weak.channel, multiplier, from: a.ownerTurns + 1, targetTurns: t.ownerTurns };
+      log(s, { kind: "insight", actor: a.id, target: t.id, action: "exploitWeakness", text: `${a.name} knows where ${t.name} is weak, and will press it from next turn.`,
+        why: [`From then on its next ${C.damageTypes[weak.channel]?.name || weak.channel} hit on ${t.name} deals ×${multiplier}. The mark stays until that hit lands.`] });
+    }
+    H.InsightMarks = { markable: markableWeakness, live: liveMark };
     // Rigs RG1 (claude-rigs-spec 2.2): the one intent forecast. Observe's Ask and a rig's Forecast both call it, so the two cannot
     // drift: the target takes its turn on a clone of the board with full AP, and its AI's first choice is the intent (or none).
     function forecastIntent(s, target) {
@@ -28,7 +53,7 @@
         intent = aiAction(forecast);
       }
       const aim = (x) => Array.isArray(x) ? ` toward (${x.join(",")})` : typeof x === "string" ? ` at ${s.actors[x]?.name || x}` : "";   // a tile, or a unit's id (an Observe or a Talk names its target by id; .join threw on it)
-      target.revealedIntent = intent ? `${intent.type}${intent.ability ? `: ${ab(intent.ability).name}` : ""}${intent.target ? aim(intent.target) : Array.isArray(intent.to) ? ` to (${intent.to.join(",")})` : ""}` : "No hostile action is forecast from the current board";
+      target.revealedIntent = intent ? `${intent.type === "insight" ? insightRules?.data?.actions?.[intent.action]?.name || intent.type : intent.type}${intent.ability ? `: ${ab(intent.ability).name}` : ""}${intent.target ? aim(intent.target) : Array.isArray(intent.to) ? ` to (${intent.to.join(",")})` : ""}` : "No hostile action is forecast from the current board";
       return target.revealedIntent;
     }
     // A rig's compute (its gear passive, computeAdd) is the battle's Forecasts; a Hardware holder gets one more, with a rig only.
@@ -477,10 +502,10 @@
       },
       insight(s, a, act) {
         if (act.action === "report") return report(s, a);   // Scout: not aimed at a target, open to any unit with the trait
-        if (a.id !== "player") return "Only the player can use Insight for now.";
+        if (a.id !== "player") return act.action === "exploitWeakness" && a.controller !== "player" ? setMark(s, a, s.actors[act.target]) : "Only the player can use that Insight.";
         const t = s.actors[act.target], deck = s.insight.decks[act.target], know = s.insight.knowledge.player?.[act.target];
         if (!t || t.defeated || !deck || !know) return "Observe the target first.";
-        if (Parley && act.action === "talk") { const no = Parley.cannotTalk(s, a, t); if (no) return no; }   // Parley: language, closed talk, grudges
+        if (Parley && act.action === "talk") { const no = Parley.cannotTalk(s, a, t) || H.Vows?.gate(s, a, "parley", null, act, { log }); if (no) return no; }   // Parley: language, closed talk, grudges
         const snapshot = { round: s.round, units: Object.values(s.actors), wild: s.wild, playerSeeds: s.seeds || 0,
           alliesOf: Object.fromEntries(Object.values(s.actors).map((u) => [u.id, Object.values(s.actors).filter((v) => v.side === u.side && v.id !== u.id && !v.defeated)])),
           fire: s.arena.map.some((row) => row.includes("f")) };

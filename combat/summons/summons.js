@@ -73,9 +73,16 @@
     return options[0] || null;
   }
 
+  // A summon with several `looks` (the Raven walks or flies, R-20261103-10) wears one of them for its stay. Pictures only. The pick is a
+  // hash of the battle's seed, the round and the caller (spawn: { seed, round }), so it replays and spends no roll. No spawn: the usual look.
+  function lookFor(id, spawn, owner) {
+    const looks = SD.summons[id]?.looks;
+    return looks?.length && spawn ? looks[Math.floor(roll(spawn.seed ?? 0, `look:${id}:${spawn.round ?? 0}:${owner}`) * looks.length)] : null;
+  }
+
   // bond 2 / potencyMul come from the summon question (questions.scoreAnswer) or the palace recall.
-  function makeSummonActor(id, { owner = "player", at, bond = 1, potencyMul = 1, durationAdd = 0, program = null, form = null, coherence = null } = {}) {
-    const s = SD.summons[id];
+  function makeSummonActor(id, { owner = "player", at, bond = 1, potencyMul = 1, durationAdd = 0, program = null, form = null, coherence = null, spawn = null } = {}) {
+    const s = SD.summons[id], look = lookFor(id, spawn, owner);
     const stage = s.tenantOnly && coherence != null ? SD.azizaStage(coherence) : null;
     const untimed = stage?.duration === null;
     const turnsLeft = untimed ? null : Math.max(1, (stage?.duration ?? R.baseDuration) + (bond === 2 ? R.bondBonusDuration : 0) + durationAdd);
@@ -88,7 +95,7 @@
     if (tandemBlock && Array.isArray(tandemBlock.forms) && tandemBlock.forms.length)   // Tandem T4: a molting tandem arrives in the form it has reached (the battle's tandemForms, from the account; else Form 1)
       shape = Tandem.applyForm(tandemBlock, Math.min(tandemBlock.forms.length, 3, Math.max(1, Math.floor(form) || 1)));
     return {
-      id: `summon-${id}`, name: shape.name, ...(shape.winged ? { winged: true } : {}), side: "player", controller: "ai", character: id, ...(shape.sprite || s.sprite ? { sprite: shape.sprite || s.sprite } : {}),   // a summon drawn from another body's art (Gaia); a molting tandem's form sheet (T5a)
+      id: `summon-${id}`, name: shape.name, ...(shape.winged ? { winged: true } : {}), side: "player", controller: "ai", character: id, ...(shape.sprite || look || s.sprite ? { sprite: shape.sprite || look || s.sprite } : {}),   // a summon drawn from another body's art (Gaia); a molting tandem's form sheet (T5a)
       summon: { key: id, owner, turnsLeft, bond, potencyMul: potencyMul * (stage?.potency ?? 1), ...(stage ? { coherence, untimed } : {}), ...(tandemBlock ? { tandem: tandemBlock } : {}) },
       attitude: s.attitude, weights: SD.attitudes[s.attitude].weights,
       primary: s.standIn.primary, secondary: s.standIn.secondary,
@@ -151,7 +158,7 @@
     if(Object.keys(channels).length) passives.channelDamageMul=channels;
     const summon={...actor.summon,trueForm:true,trueFormPotencyMul:form.potencyMul};
     if(form.technique) summon.technique={id:form.technique.id,cooldown:0,uses:0};   // unlocked by the reveal; ready on its next turn
-    const out={...actor,name:form.name,sprite:form.sprite || actor.sprite,maxLF,
+    const out={...actor,name:form.name,sprite:SD.summons[actor.summon.key].looks?.includes(actor.sprite) ? actor.sprite : form.sprite || actor.sprite,maxLF,
       lf:Math.max(1,Math.round(maxLF*actor.lf/actor.maxLF)),passives,summon};
     if(form.traits) out.trueFormTraits=form.traits.map(t=>t.id);
     return {changed:true,actor:out,text:form.text};
@@ -477,7 +484,7 @@
   // so a keeper's set stays empty until the Raven lands (K2). No dream key ever reaches a non-player caller.
   function azizaCoherence(actor) {
     const tenant = actor?.tenant;
-    return actor?.id === "player" && tenant?.id === "aziza" && tenant.hostId === actor.id && !tenant.borrowed ? tenant.coherence : null;
+    return actor?.id === "player" && tenant?.id === "aziza" && tenant.hostId === actor.id && (!tenant.borrowed || tenant.lendFamiliar) ? tenant.coherence : null;
   }
   function familiarSet(actor, accountList = []) {
     if (!callsPalace(actor)) return [];
@@ -526,10 +533,11 @@
     const foes = Object.values(s.actors).filter((u) => u && !u.defeated && !u.notArrived && u.side !== summon.side && u.side !== "bystander" && u.side !== "civilian" && !u.civilian && near(u) <= fx.range);
     const hidden = (u) => { const c = u.status?.concealed; return !!c && (c.until == null || c.until >= (u.ownerTurns || 0)); };
     const seen = fx.kind === "reveal" ? foes.filter(hidden) : [];
-    for (const u of seen) delete u.status.concealed;
+    for (const u of seen) { H.Stealth?.noteReveal(s, summon, u, "familiarCall"); delete u.status.concealed; }
     const t = foes.filter((u) => !hidden(u)).sort((p, q) => near(p) - near(q) || (p.id < q.id ? -1 : 1))[0] || null;
     let text = null;
-    if (t && fx.kind === "reveal") { t.status.exposed = { owner: summon.id, expiresAt: (t.ownerTurns || 0) + 1, why: `${summon.name} watches it: incoming damage ×1.25 from anyone but the ${summon.name}.` }; text = `${summon.name} leaves ${t.name} Exposed${seen.length ? ` and reveals ${seen.map((u) => u.name).join(", ")}` : ""}.`; }
+    if (t && fx.kind === "reveal") { t.status.exposed = { owner: t.id, by: summon.id, expiresAt: (t.ownerTurns || 0) + 1,   // on the foe's clock, so it lasts until that foe's next turn as the text says; `by` is whom it spares (damage.js)
+       why: `${summon.name} watches it: incoming damage ×1.25 from anyone but the ${summon.name}.` }; text = `${summon.name} leaves ${t.name} Exposed${seen.length ? ` and reveals ${seen.map((u) => u.name).join(", ")}` : ""}.`; }
     else if (t && fx.kind === "disrupt" && !H.eatShock?.(s, t, "stagger")) { t.status.stagger = { label: "Stagger", owner: t.id, expiresAt: (t.ownerTurns || 0) + (H.hasTrait?.(t, "ironJaw") || H.hasTrait?.(t, "vatGrown") ? 1 : 2) }; text = `${summon.name} bowls into ${t.name}: Staggered.`; }
     else if (seen.length) text = `${summon.name} reveals ${seen.map((u) => u.name).join(", ")}.`;
     if (text) H.log(s, { kind: "effect", actor: summon.id, target: t?.id || null, text, why: [fx.text] });

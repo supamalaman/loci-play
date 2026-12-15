@@ -61,6 +61,8 @@
         if (ab(act.ability)?.readings && !(a.controller === "player" || a.id === "player")) return "Only the player's own units seal a prophecy.";   // Prophecy S2 (spec T8): the AI never seals
         if (ab(act.ability)?.readings && H.Prophecy?.openFor(s, a.id)) return "You already hold an open prophecy: one at a time.";   // Prophecy S2: Augury's seals, refused before any cost
         const m = manifest(s, a, act.ability, act);
+        if (act.ability === "universalBeneficence" && act.people != null) m.people = act.people;   // Charity: who the player picked to help
+        if (act.ability === "directedGiving") m.given = act.amount;   // Charity: the ΦF to give, checked with the target and paid apart from the fee
         if (act.widen) { const no = widenRefusal(s, a, m, act); if (no) return no; }   // widening vows WV1: Broad Reading, only when the plain cast is idle
         { const L = (typeof module === "object" && module.exports ? (() => { try { return require("../investor/ledger.js"); } catch { return null; } })() : globalThis.ConceptCombatInvestorLedger);
           if (L && ["seedCapital", "liquidation", "criticalMass"].includes(act.ability)) { const no = L.refuse(s, a, act); if (no) return no;

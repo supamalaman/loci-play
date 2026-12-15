@@ -42,6 +42,9 @@
     dazingBlow:   { for: ["technique"], name: "Dazing Blow", price: 2, text: "Your first qualifying hit attempts 30 AP of Stun. Requires Restrained Force; Inspiration cannot replace this price.", effect: { stunAttempt: 30, stanceTurns: 1 }, requires: "restrainedForce" },
     neverPour: { for: ["technique"], name: "Never Pour", price: 1, text: "The plain cup: +2 potency on the first technique that draws your rite ink this battle.", effect: { plainCup: 2 }, binding: "noTea" },
     fullObservance: { for: ["technique"], name: "Full Observance", price: 1, text: "A rite whose last step is tea gains 1 charge while you keep this vow.", effect: { observanceCharge: 1 }, binding: "sealTea" },
+    // Charity IV2 (claude-the-investor-spec): read by classes/charity.js. Only someone who holds Charity can swear them (needsConcept).
+    anonymousBenefactor: { for: ["technique"], name: "Anonymous Benefactor", price: 1, text: "Directed Giving reaches 6 tiles instead of 4 while you keep this vow.", effect: { giftRange: 6 }, binding: "noParley", needsConcept: "charity" },
+    giveUntilItMatters: { for: ["technique"], name: "Give Until It Matters", price: 1, text: "Helping Hand can give up to 10 Life Force instead of 6. You still pay every point.", effect: { handCap: 10 }, binding: "noGuard", needsConcept: "charity" },
     // Rama's word (Mala, 2026-10-24; docs/rama-build.md): sworn once a battle by a character who keeps one (swearsWord), and it
     // holds the whole battle. Forced to break it, he loses the boon, the usual AP and every point of ultimate charge.
     steadyAim:    { for: ["word"], name: "Steady Aim", price: 1, text: "Your techniques reach 1 farther for the whole battle.", effect: { rangeAdd: 1 } },
@@ -58,6 +61,8 @@
     noTea:   { name: "Swear off ceremony", worth: 1, text: "Banking a tea step breaks this vow. It lasts for the battle.", lasts: "battle", boundOnly: true },
     sealTea: { name: "Always seal", worth: 1, text: "Seal each tea step you bank before battle ends. Losing unsealed tea breaks this vow.", lasts: "battle", boundOnly: true },
     holdUntilMature: { name: "Hold until mature", worth: 1, text: "Voluntary capital expenditure is forbidden until three accrual opportunities have elapsed.", lasts: "battle", boundOnly: true },
+    noParley: { name: "No thanks asked", worth: 1, text: "Starting a Talk breaks this vow. It lasts for the battle.", lasts: "battle", boundOnly: true },
+    noGuard:  { name: "Open hands", worth: 1, text: "Guarding breaks this vow. It lasts for the battle.", lasts: "battle", boundOnly: true },
     rooted:        { name: "Rooted", worth: 2, text: "You can't move, jump or climb while it lasts. Being forced off your spot breaks the vow.", lasts: "while" },
     singleMind:    { name: "Single Mind", worth: 1, text: "Only techniques of your primary concept while it lasts.", lasts: "while" },
     openGuard:     { name: "Open Guard", worth: 1, text: "You can't Guard while it lasts.", lasts: "while" },
@@ -68,8 +73,9 @@
   };
   const MAX_RESTRICTIONS = 2, BREACH_AP = 25;
 
-  const options = (target) => ({
-    boons: Object.entries(BOONS).filter(([, b]) => b.for.includes(target)).map(([id, b]) => ({ id, ...b })),
+  const mayHold = (b, a) => !b.needsConcept || (!!a && (a.primary === b.needsConcept || a.secondary === b.needsConcept));   // a concept's own vows are offered only to its holder
+  const options = (target, a = null) => ({
+    boons: Object.entries(BOONS).filter(([, b]) => b.for.includes(target) && mayHold(b, a)).map(([id, b]) => ({ id, ...b })),
     restrictions: Object.entries(RESTRICTIONS).filter(([, r]) => !r.boundOnly && (target === "technique" || !r.techniqueOnly)).map(([id, r]) => ({ id, ...r })),
   });
   const restrictionsOf = (vow) => {
@@ -85,6 +91,7 @@
     if (!vow || !vow.boon) return null;   // no vow is always fine
     const b = BOONS[vow.boon];
     if (!b || !b.for.includes(target)) return "That boon can't be sworn on this.";
+    if (a && !mayHold(b, a)) return `${b.name} is sworn by someone who holds Charity.`;
     const price = Math.max(1, b.price - (S?.dreamSpace ? 1 : 0));   // dreams ease oaths (Muse-2: the dream seam)
     const rs = (vow.restrictions || []).filter(Boolean);
     if (rs.length > MAX_RESTRICTIONS) return `At most ${MAX_RESTRICTIONS} restrictions.`;
@@ -148,6 +155,8 @@
     if (!a) return null;
     if (kind === "teaStepBanked" && holds(s, a, "noTea")) return "Banking tea breaks Never Pour.";
     if (kind === "teaStepAbandoned" && live(s, a).some((v) => v.teaPending)) return "Abandoning unsealed tea breaks Full Observance.";
+    if (kind === "parley" && holds(s, a, "noParley")) return "Starting a Talk breaks Anonymous Benefactor.";
+    if (kind === "guard" && holds(s, a, "noGuard")) return "Guarding breaks Give Until It Matters.";
     if (kind === "move" && holds(s, a, "rooted")) return "You swore Rooted: you can't move while the vow lasts.";
     if (kind === "guard" && holds(s, a, "openGuard")) return "You swore Open Guard: no Guard while the vow lasts.";
     if (kind === "ability" && ability) {
@@ -201,8 +210,9 @@
   function vowForKind(s, a, kind, ability) {
     if (kind === "teaStepBanked") return live(s, a).find((v) => v.restrictions.includes("noTea"));
     if (kind === "teaStepAbandoned") return live(s, a).find((v) => v.teaPending);
+    if (kind === "parley") return live(s, a).find((v) => v.restrictions.includes("noParley")) || null;
     if (kind === "move") return live(s, a).find((v) => v.restrictions.includes("rooted")) || null;
-    if (kind === "guard") return live(s, a).find((v) => v.restrictions.includes("openGuard")) || null;
+    if (kind === "guard") return live(s, a).find((v) => v.restrictions.includes("openGuard") || v.restrictions.includes("noGuard")) || null;
     if (kind === "ability" && ability) {
       if (a.burnedBridge && ability.tier === "ultimate") return live(s, a).find((x) => x.restrictions.includes("burnedBridge")) || null;
       if (holds(s, a, "singleMind") && !(ability.concepts || []).includes(a.primary)) return live(s, a).find((x) => x.restrictions.includes("singleMind")) || null;

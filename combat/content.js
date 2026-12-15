@@ -230,7 +230,7 @@
       arrival: "rises beside {owner} for 4 rounds", leave: "sinks back through the door" },
     // kaipo (muse-kaipo-spec KA1; R-20261213-72, -73): Mala's friend. Every player has him; engine/kaipo.js plays him. Nothing here may say that he died.
     kaipo: { name: "Kaipo", of: "everyone", sprite: "kaipo", primary: null, secondary: null, manual: true, fearless: true,
-      lf: 40, turns: null, wordless: true, nudge: 2, curl: 4, curlWithin: 2, nibble: 2, roam: 4,
+      lf: 40, turns: null, wordless: true, nudge: 2, curl: 4, curlPerRank: 2, curlWithin: 2, nibble: 2, roam: 4,
       hello: "Kaipo is glad to see you.", curls: "Kaipo curls up beside {name}. (+{n} LF)", curlsWell: "Kaipo curls up beside {name}.",
       curlWhy: "Rest within {r} tiles of Kaipo and he comes over: +{n} LF, once a round.", nibbles: "Kaipo nibbles the {plant}. (+{n} LF; the plant is fine.)",
       sleeps: "Kaipo curls up and falls asleep.", wakes: "Kaipo is awake again, and glad to see you.", waits: "Kaipo is glad to see you." },
@@ -298,6 +298,7 @@
       // A bonus, not the flow of the battle (Mala, 2026-10-15): only units within `notice` tiles care about the house.
       ai: { horizon: 4, apValue: 0.3, site: 3, pull: 0.3, notice: 3, strikeMul: 0.5, breakMul: 1 } },
     triangle: { of: "triumvirate_hero", radius: 2 },   // the triangle (hot builds trio T3a, R-20261122-72): an ally ending its Common Ground step within 2 of him joins his links (class-runtime.js triangleJoin)
+    designBuild: { reviseAp: 10 },   // Design-Build DB1: what a lost drafted wall takes off its Architect's next Live Draft (R-20261204-32)
     dataCenter: { of: "tech_billionaire", inspiration: 1, range: 3, hp: 36, cover: 0.5, sightHeight: 1,
       creditPerTurn: 1,                      // extra takeoff credit each AGI turn (so 2 a turn instead of 1)
       spawn: { lf: 140, credit: 2 },         // the AGI's body if the center was up when it got out
@@ -416,7 +417,7 @@
     // was priced at 0.01, so any small gain justified walking three tiles); reserve charges `value` for spending below one's cheapest reactive
     // answer with a shooter in range; traitActs lets beliefs and focus act (robot harm multipliers, believers preach,
     // ritual start odds by focus trait, ADHD's taste for variety (variety)). Each takes `sides` for a one-sided sim arm.
-    aiLedger: { wallLine: false, curiosity: false, lookahead: false, answerModel: { on: true, prior: 0.15, announcedPrior: 0.5, costWeight: 1 }, walkCost: { on: true, weight: 0.5 }, reserve: { on: false, value: 3, range: 6 }, onePlan: { on: true }, gun: { on: true, reload: 6, cover: 4 }, ledges: { on: true, weight: 0.5 },
+    aiLedger: { wallLine: false, curiosity: false, lookahead: false, answerModel: { on: true, prior: 0.15, announcedPrior: 0.5, costWeight: 1 }, walkCost: { on: true, weight: 0.5 }, reserve: { on: false, value: 3, range: 6 }, onePlan: { on: true }, gun: { on: true, reload: 6, cover: 4 }, ledges: { on: true, weight: 0.5 }, exploit: { on: true },   // exploit: units that live by information mark a weakness they learned (claude-ai-insight-spec IN1)
       // AI inner dialogue (claude-ai-inner-dialogue-spec ID1): temperament × body at decision time. Ships off; The Wound Speaks turns it on. Weights provisional (ID2 sims).
       innerDialogue: { on: false, cap: 4, w: {
         press: { hurt: { offense: 3, defense: -2 }, shaken: { offense: 2, defense: -1 }, strained: { offense: 2, defense: -2 } },
@@ -580,6 +581,13 @@
     submission: { pressAp: 20, ripenCap: 3, ultDrain: 20, meter: 2, tieSlip: 3, maxRounds: 6, finishBreakAp: 40,
       skill: { grappler: 2, strongGrip: 2 }, strength: { denseMuscle: 2, superStrength: 3, strongBack: 1 }, ai: { pressPerLf: 0.25, finishPerLf: 0.5 } },   // ai: a submission takes the foe out, so its worth grows with the life it saves you spending
     guardMultiplier: 0.5,                        // incoming LF damage while guarding
+    // The three guards of close fighting (Mala, R-20261213-114, -117; lines and price R-20261213-124, provisional): one stance, taken on your own
+    // turn, covers one line by itself. A covered hit takes guardMultiplier, once (R-20261213-125). leaps: techniques that come down on their target.
+    // on: switched off until K5 teaches the AI to aim at the open line (R-20261214-04): until then one guard would halve most attacks.
+    stance: { on: false, ap: 10, names: { high: "Jodan", middle: "Chudan", low: "Gedan" }, aims: { head: "high", arms: "middle", legs: "low" }, leaps: ["bastetPounce"] },
+    water: { enabled: true, recoveryAP: 20 },    // drowning (engine/conditions.js): off stops surprise immersion; the AP to Surface or Regain footing
+    moveMoney: { floor: 10 },                    // the cheapest a step can be made by discounts (engine/conditions.js); it never raises the base
+    enemyLoci: true, foeNames: true,             // random encounters: foes carry generated loci, and take names from C.namePools (engine/conditions.js)
     recover: { amount: 8, cooldownTurns: 1 },    // +ΦF; not on consecutive owner turns
     fish: { catchAp: 20, ultCharge: 20, tilesPerFish: 5, max: 3, spawnChance: 0.35 },   // dream fish (Mala, 2026-10-20): engine/conditions.js fishRound
     overwatch: { ap: 10, range: 4, potency: 8, owed: 25, aiValue: 4 },   // Overwatch (Muse-2 interactions batch): set cost, watch range, snapshot potency, AP owed on trigger, AI value
@@ -843,7 +851,7 @@
       reveal: "Earth Berm raises a passable tile by one level for 2 owner turns. It affects movement and line range; a direct line to an adjacent target beyond it deals half damage. It does not block routes or sight.",
       prompt: "Which part of the board does this berm actually close?",
     },
-    architectDesignWall: { name: "Live Draft: Raise / Lower", tier: "refined", concepts: ["berm", "boundary"], delivery: "placed", target: "tile", area: { shape: "line", length: 4 }, mechanism: "Draw a straight defensive screen up to four clear tiles long, or aim at your own screen to lower one segment instantly (10 AP, 0 ΦF). The screen is permanent for this battle and blocks movement, routes and sight.", cost: 5, range: 4, potency: 0, tempoCost: 35, effect: "architectDesign", reveal: "The Architect sketches a line, then builds it in place. Aim the Wall at your own screen to erase one segment and reopen that space; blockers and occupied tiles invalidate a raise.", prompt: "Which routes does this cut separate, and where can an opponent go around its ends?" },
+    architectDesignWall: { name: "Live Draft: Raise / Lower", tier: "refined", concepts: ["berm", "boundary"], delivery: "placed", target: "tile", area: { shape: "line", length: 4 }, mechanism: "Draw a straight defensive screen up to four clear tiles long, or aim at your own screen to lower one segment instantly (10 AP, 0 ΦF). The screen is permanent for this battle and blocks movement, routes and sight. With an Engineer on your side, it raises drafted walls that can be broken and braced.", cost: 5, range: 4, potency: 0, tempoCost: 35, effect: "architectDesign", reveal: "The Architect sketches a line, then builds it in place. Aim the Wall at your own screen to erase one segment and reopen that space; blockers and occupied tiles invalidate a raise.", prompt: "Which routes does this cut separate, and where can an opponent go around its ends?" },
     clearShot: {
       name: "Clear Shot", tier: "basic", concepts: ["sightline"], delivery: "line", target: "enemy",
       area: { shape: "single" }, mechanism: "Send a precise strike only along a clear, straight view.",
@@ -2056,7 +2064,7 @@
         { id: "tofu_warden-mass", label: "Inertia + Boundary", primary: "inertia", secondary: "boundary", reserve: [], lens: {} },
       ] },
     // Maricha (Surpanakha flee chain S1; R-20261108-06: story-only, thin, until a later hot-build). Arrives only through her flee chain.
-    maricha: { name: "Maricha", side: "enemy", sprite: "mutant-boar", level: 1, xp: 0, randomEventOnly: true,   // stand-in until the golden deer sheet is cut (sprite request on the board)
+    maricha: { name: "Maricha", side: "enemy", sprite: "golden-stag", level: 1, xp: 0, randomEventOnly: true,   // in battle his deer is one of two looks (the marichaDeer state's `looks`)
       primary: "deception", secondary: "plasticity", reserve: [],
       lens: { deception: "balanced", plasticity: "balanced" }, traits: ["fearful", "dutiful"],
       conceptPool: ["deception", "plasticity", "glamour"], configs: [
@@ -2241,6 +2249,7 @@
     // comes in the shape of a golden deer. A lure, not a fighter (illusory: no hostile moves); the first blow ends the illusion and he runs.
     marichaDeer: { name: "Golden deer", text: "Maricha in the shape of a golden deer: a lure, it makes no hostile moves. The first blow ends the illusion and he flees.",
       why: "Valmiki, Aranya Kanda: at Ravana's order Maricha becomes a golden deer to lure Rama away from Sita.",
+      looks: ["golden-stag", "maricha-deer"],   // one picked at random, evenly, each time he arrives (R-20261128-27; engine/hires.js spawn)
       body: { traits: ["illusory"] },   // illusory: Parley.blocks refuses its strikes, grapples and shoves (R-20261109-09)
       gate: { blocks: ["ability", "ultimate", "overwatch"], reason: "a deer casts no techniques and keeps no watch" },
       breakers: [{ hurt: 1, do: [{ scene: { title: "The Illusion Ends", line: "The golden deer's shape tears away: a rakshasa, running." } }, { leave: true, reason: "Maricha drops the deer's shape and flees the battle, alive." }] }] },
@@ -2753,7 +2762,7 @@
         if (!concepts.periodicity.abilities.includes(id)) concepts.periodicity.abilities.push(id);
       }
     }
-    for (const c of ["mise_en_place", "homology", "ma", "credit", "cooperative_principle", "substitution", "paradox", "augury", "compound_interest"]) if (!concepts[c] && Kits.stagedConcepts[c]) {   // playable (Mala, 2026-10-28): whoever equips it gets its kit; Rack and Label and Parallel Prep carry no class pair (the Chef, 2026-10-30, holds it but leaves them open) Cooperative Principle (five-concepts P1, 2026-11-11) joins that list. Investor IV1: Compound Interest becomes playable (ledger + Seed Capital / Liquidation / Critical Mass).
+    for (const c of ["mise_en_place", "homology", "ma", "credit", "cooperative_principle", "substitution", "paradox", "augury", "compound_interest", "charity"]) if (!concepts[c] && Kits.stagedConcepts[c]) {   // playable (Mala, 2026-10-28): whoever equips it gets its kit; Rack and Label and Parallel Prep carry no class pair (the Chef, 2026-10-30, holds it but leaves them open) Cooperative Principle (five-concepts P1, 2026-11-11) joins that list. Investor IV1: Compound Interest becomes playable (ledger + Seed Capital / Liquidation / Critical Mass).
       const { channel, ...def } = Kits.stagedConcepts[c];
       concepts[c] = { ...def, abilities: [] }; conceptDamageTypes[c] = channel;
       for (const id of def.abilities || []) if (abilities[id] && !concepts[c].abilities.includes(id)) concepts[c].abilities.push(id);   // Paradox FR1a: kit abilities authored in Kits.abilities (no staged ultimate yet) join the list here, after the playableKits merge
@@ -2771,6 +2780,14 @@
       live("seedCapital", "seedCapital", { target: "tile", domains: ["ideas", "action"] });
       live("liquidation", "liquidation", { target: "enemy", domains: ["ideas", "action", "others"] });
       live("criticalMass", "criticalMass", { target: "enemy", timing: "announced", announce: "The years have done their work.", domains: ["ideas", "action", "others"] });
+    }
+    // The Investor IV2: Charity's three gifts. The rows' text is the staged kit's; the rules are classes/charity.js.
+    if (concepts.charity) for (const id of ["helpingHand", "directedGiving", "universalBeneficence"]) {
+      const st = Kits.staged[id]; if (!st || abilities[id]) continue;
+      abilities[id] = { name: st.name, concepts: st.concepts, tier: st.tier, delivery: st.delivery, target: st.tier === "ultimate" ? "self" : "ally", area: st.area, cost: st.cost, tempoCost: { basic: 25, refined: 35, ultimate: 50 }[st.tier],
+        range: st.range, potency: 0, damageType: "albedo", effect: "classEffect", effectCategory: "constructive", domains: ["action", "others"], announce: st.announce || null, classKind: null, ...(st.timing ? { timing: st.timing } : {}),
+        mechanism: st.mechanism, reveal: st.reveal, price: st.price, counter: st.counter, teaches: st.teaches };
+      concepts.charity.abilities.push(id);
     }
     // Prophecy S2 (muse-prophecy-spec; R-20261124-20): Augury's two techniques are castable rows here, riding prophecy/prophecy.js (S1).
     // Written Before, its ultimate, stays a staged kit row (not castable in S2). The readings are the resolver's: moves | acts.

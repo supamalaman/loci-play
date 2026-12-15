@@ -26,6 +26,36 @@
       const momentum = T && H.blur?.(s, a) ? Math.min(T.momentumCap, Math.floor(walked / T.momentumPer)) : 0;
       return momentum > lance ? { add: momentum, kind: "momentum" } : { add: lance, kind: lance ? "lance" : null };
     };
+    // The second half of a grab: it lands or misses. Kenjutsu K2: a target who dodged out of reach in the window is gone.
+    function landGrab(s, a, t) {
+      const G = s.rules.grapple, tx = t.x, ty = t.y;
+      if (t.defeated || a.defeated) return;
+      if (dist(s, a.x, a.y, tx, ty) > G.range) { log(s, { kind: "grapple", actor: a.id, target: t.id, held: false, tiles: [[tx, ty]], text: `${a.name} grabs at empty air: ${t.name} is out of reach.` }); return; }
+    const grip = strongGrip(s, a), denseG = hasTrait(a, "denseMuscle"), CYg = s.rules.cybernetic && H.hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.grapple : 0, luckG = (H.luckBonus && !grip?.autoSucceed) ? H.luckBonus(s, a) : 0;   // W5.1 rhythm (Strong Grip needs no luck)
+    let chance = grip?.autoSucceed ? 1 : Math.min(0.95, grappleChance(s, t) * (denseG ? 2 : 1) + CYg + luckG + (hasTrait(a, "fourArms") ? 0.25 : 0));   // Cybernetic: +0.25; Dense Muscle: the hold lands twice as often; Four Arms: +0.25 (more hands, surer grip)
+    const armWeak = (H.Injury?.gradeOf(a, "arms") || 0) === 1 && !grip?.autoSucceed;
+    if (armWeak) chance *= (s.rules.injury?.armsWoundedMult ?? 0.8);
+    if (luckG) chance = Math.min(0.95, Math.max(0.05, chance));
+    s.grappleN = (s.grappleN || 0) + 1;
+    const won = !!grip?.autoSucceed || seededChance(`${s.seed}:grapple:${a.id}:${t.id}:${s.grappleN}`) < chance, why = grip?.autoSucceed ? ["Strong Grip: the hold always lands, whatever the defence."] : [`Grapple: ${Math.round(chance * 100)}% (${Math.round(G.base * 100)}% base${t.status.guard || t.status.stance ? `, −${Math.round(G.guardPenalty * 100)}% against a guard` : ""}${t.status.stun ? `, +${Math.round(G.stunnedBonus * 100)}% on a stunned target` : ""}${denseG ? ", ×2 Dense Muscle" : ""}${hasTrait(a, "fourArms") ? ", +25% Four Arms" : ""}${luckG ? `, luck ${luckG > 0 ? "+" : ""}${Math.round(luckG * 100)}%` : ""}${armWeak ? ", ×0.8 wounded arms" : ""}).`];
+    if (H.noteLuck && !grip?.autoSucceed) H.noteLuck(s, a, won);   // a Strong Grip hold is not a lucky success: it never rolled
+    if (!won) { log(s, { kind: "grapple", actor: a.id, target: t.id, held: false, tiles: [[tx, ty]], text: `${a.name} reaches for ${t.name} and misses the hold.`, why }); return; }
+    t.status.grappled = { label: "Grappled", owner: a.id, untilRound: s.round + G.rounds, at: [[t.x, t.y], [a.x, a.y]] };   // at: where both stood, so a forced move of either breaks it (conditions.js settleHolds)
+    if (a.character === "police_officer" && seededChance(`${s.seed}:copsubdue:${a.id}:${t.id}:${s.grappleN}`) < 0.10) {
+      t.status.detained = { until: t.ownerTurns + 2, by: a.id };
+      if (t.id === a.hunting && !t.claimTrial) s.copBust = { offender: t.id, side: t.side, name: t.name };
+      log(s, { kind: "grapple", actor: a.id, target: t.id, held: true, tiles: [[tx, ty]], text: `${a.name}'s hold locks in: ${t.name} is subdued on the spot.` });
+    }
+    const cut = G.apCut * (denseG ? 2 : 1);   // Dense Muscle: the hold takes twice the breath
+    log(s, { kind: "grapple", actor: a.id, target: t.id, held: true, tiles: [[tx, ty]], text: `${a.name} gets hold of ${t.name}: no movement or dodging until the end of round ${s.round + G.rounds}, and ${cut} action points lost.`, why });
+    const book = G.byTheBook, held = t.status?.cuffed && (t.status.cuffed.until == null || t.status.cuffed.until >= t.ownerTurns);   // cuffed as police.js reads it
+    if (book && held && !t.defeated && hasTrait(a, book.trait)) {   // By the Book: the hold on a cuffed mark pays the fast track now
+      const before = a.ultimateCharge || 0; a.ultimateCharge = Math.min(s.rules.ultimateChargeMax, before + book.cuffedCharge);
+      log(s, { kind: "grapple", actor: a.id, target: t.id, held: true, text: `${a.name} works by the book: the hold on cuffed ${t.name} pays +${a.ultimateCharge - before} ultimate charge.` });
+    }
+    addStun(s, a, t, cut);
+    }
+    H.landGrab = landGrab;
     const family = {
       fullCourtPress(s,a,act) {
         const unit=s.actors[act.unit];if(!unit || unit.side!==a.side || !unit.fullCourtPress)return "Choose an ally with an unused Full Court Press relocation.";
@@ -187,29 +217,8 @@
         if (grappled(s, t)) return `${t.name} is already held.`;
         if (t.regripImmuneUntil >= s.round) return `${t.name} is still slipping free.`;   // one clear round after breaking a hold
         const spendError = spendTempo(s, a, grappleCost(s, a), "Grapple", true); if (spendError) return spendError;
-        const grip = strongGrip(s, a), denseG = hasTrait(a, "denseMuscle"), CYg = s.rules.cybernetic && H.hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.grapple : 0, luckG = (H.luckBonus && !grip?.autoSucceed) ? H.luckBonus(s, a) : 0;   // W5.1 rhythm (Strong Grip needs no luck)
-        let chance = grip?.autoSucceed ? 1 : Math.min(0.95, grappleChance(s, t) * (denseG ? 2 : 1) + CYg + luckG + (hasTrait(a, "fourArms") ? 0.25 : 0));   // Cybernetic: +0.25; Dense Muscle: the hold lands twice as often; Four Arms: +0.25 (more hands, surer grip)
-        const armWeak = (H.Injury?.gradeOf(a, "arms") || 0) === 1 && !grip?.autoSucceed;
-        if (armWeak) chance *= (s.rules.injury?.armsWoundedMult ?? 0.8);
-        if (luckG) chance = Math.min(0.95, Math.max(0.05, chance));
-        s.grappleN = (s.grappleN || 0) + 1;
-        const won = !!grip?.autoSucceed || seededChance(`${s.seed}:grapple:${a.id}:${t.id}:${s.grappleN}`) < chance, why = grip?.autoSucceed ? ["Strong Grip: the hold always lands, whatever the defence."] : [`Grapple: ${Math.round(chance * 100)}% (${Math.round(G.base * 100)}% base${t.status.guard ? `, −${Math.round(G.guardPenalty * 100)}% against a guard` : ""}${t.status.stun ? `, +${Math.round(G.stunnedBonus * 100)}% on a stunned target` : ""}${denseG ? ", ×2 Dense Muscle" : ""}${hasTrait(a, "fourArms") ? ", +25% Four Arms" : ""}${luckG ? `, luck ${luckG > 0 ? "+" : ""}${Math.round(luckG * 100)}%` : ""}${armWeak ? ", ×0.8 wounded arms" : ""}).`];
-        if (H.noteLuck && !grip?.autoSucceed) H.noteLuck(s, a, won);   // a Strong Grip hold is not a lucky success: it never rolled
-        if (!won) { log(s, { kind: "grapple", actor: a.id, target: t.id, held: false, tiles: [[tx, ty]], text: `${a.name} reaches for ${t.name} and misses the hold.`, why }); return; }
-        t.status.grappled = { label: "Grappled", owner: a.id, untilRound: s.round + G.rounds, at: [[t.x, t.y], [a.x, a.y]] };   // at: where both stood, so a forced move of either breaks it (conditions.js settleHolds)
-        if (a.character === "police_officer" && seededChance(`${s.seed}:copsubdue:${a.id}:${t.id}:${s.grappleN}`) < 0.10) {
-          t.status.detained = { until: t.ownerTurns + 2, by: a.id };
-          if (t.id === a.hunting && !t.claimTrial) s.copBust = { offender: t.id, side: t.side, name: t.name };
-          log(s, { kind: "grapple", actor: a.id, target: t.id, held: true, tiles: [[tx, ty]], text: `${a.name}'s hold locks in: ${t.name} is subdued on the spot.` });
-        }
-        const cut = G.apCut * (denseG ? 2 : 1);   // Dense Muscle: the hold takes twice the breath
-        log(s, { kind: "grapple", actor: a.id, target: t.id, held: true, tiles: [[tx, ty]], text: `${a.name} gets hold of ${t.name}: no movement or dodging until the end of round ${s.round + G.rounds}, and ${cut} action points lost.`, why });
-        const book = G.byTheBook, held = t.status?.cuffed && (t.status.cuffed.until == null || t.status.cuffed.until >= t.ownerTurns);   // cuffed as police.js reads it
-        if (book && held && !t.defeated && hasTrait(a, book.trait)) {   // By the Book: the hold on a cuffed mark pays the fast track now
-          const before = a.ultimateCharge || 0; a.ultimateCharge = Math.min(s.rules.ultimateChargeMax, before + book.cuffedCharge);
-          log(s, { kind: "grapple", actor: a.id, target: t.id, held: true, text: `${a.name} works by the book: the hold on cuffed ${t.name} pays +${a.ultimateCharge - before} ultimate charge.` });
-        }
-        addStun(s, a, t, cut);
+        if (H.openGrabWindow(s, a, t)) return;   // Kenjutsu K2: the game stops for a grab; landGrab runs once it is answered (window.js)
+        landGrab(s, a, t);
       },
       // Fulcrum Throw (emergent-ideas.js; rules.emergentIdeas.fulcrumThrow): lift what is on an adjacent tile and throw it.
       throw(s, a, act) {

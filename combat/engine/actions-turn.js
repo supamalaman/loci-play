@@ -1,5 +1,5 @@
 "use strict";
-// Actions, the turn family: end, stall, kneel, meditate, recoverWater, guard, overwatch, cower, recover.
+// Actions, the turn family: end, stall, kneel, meditate, recoverWater, guard, stance, overwatch, cower, recover.
 // Split out of actions.js on 2026-11-11 (tools/split-actions.mjs, action seams A2; the map is tools/action-families.json,
 // the lookup docs/action-families.md). Not a module in its own right and not in engine.js's ENGINE_PARTS: actions.js
 // installs it with the host object H and K, the names actions.js has in its own scope (K.handlers is the action table).
@@ -92,6 +92,20 @@
         if (Bonds) Bonds.afterGuard(s, a, classH());   // Bonds: Always by Your Side
         hermitCharge(s, a, "guard");   // Blocking
       },
+      // Kenjutsu K1 (Mala, R-20261213-114, -117): take Jodan, Chudan or Gedan on your own turn. It holds, free, until you change it or lose it
+      // (damage.js settleStances). Whatever forbids a Guard forbids a stance; the watch and the stance do not share a pair of eyes.
+      stance(s, a, act) {
+        const St = s.rules.stance; if (!St?.on) return "Stances are not in use yet.";
+        const name = Object.hasOwn(St.names, act.line || "") ? St.names[act.line] : null; if (!name) return "Choose the high, middle or low guard.";
+        if (a.status.stance?.line === act.line) return `${a.name} already holds ${name}.`;
+        if (H.grappled(s, a) || a.status.held) return "You cannot take a stance while someone holds you.";
+        if (a.meditateNoGuard === a.ownerTurns) return "You cannot take a stance in a turn spent meditating.";
+        if (Vows) { const no = Vows.gate(s, a, "guard", null, act, { log }); if (no) return no; }
+        const spendError = spendTempo(s, a, St.ap, name); if (spendError) return spendError;
+        a.status.stance = { label: name, owner: a.id, line: act.line, sinceRound: s.round, at: [a.x, a.y] };
+        if (a.status.overwatch) { a.status.overwatch = null; log(s, { kind: "effect", actor: a.id, text: `${a.name} drops the watch to take a stance.` }); }
+        log(s, { kind: "act", actor: a.id, ability: "stance", tiles: [[a.x, a.y]], text: `${a.name} takes ${name}, the ${act.line} guard.`, why: [`Attacks that come in ${act.line} do half damage for as long as the stance lasts. Being grabbed, thrown or routed ends it.`] });
+      },
       overwatch(s, a) {   // Overwatch (Muse-2): spend the reaction on your turn; the first foe to enter range before your next turn eats a snapshot. No Guard or dodge while watching.
         if ((a.reaction ?? 0) <= 0) return `${a.name} has no reaction left to spend on Overwatch.`;
         if (a.status.overwatch?.expiresAt > a.ownerTurns) return `${a.name} is already watching.`;
@@ -99,6 +113,7 @@
         const spendError = spendTempo(s, a, OW.ap, "Overwatch"); if (spendError) return spendError;
         a.reaction -= 1;
         if (a.status.guard) { a.status.guard = null; log(s, { kind: "effect", actor: a.id, text: `${a.name} drops the guard to watch.` }); }
+        if (a.status.stance) { log(s, { kind: "effect", actor: a.id, text: `${a.name} drops ${a.status.stance.label} to keep watch.` }); a.status.stance = null; }
         a.status.overwatch = { label: "Overwatch", owner: a.id, range: OW.range, potency: OW.potency, owed: OW.owed, expiresAt: a.ownerTurns + 1 };
         log(s, { kind: "act", actor: a.id, text: `${a.name} takes Overwatch (range ${OW.range}): the first foe to step inside before their next turn eats a snapshot. No Guard or dodge while watching.` });
       },
@@ -134,6 +149,10 @@
       .filter((c) => c.type === type)
       .map((c) => { const { vowGain, ...act } = c; return act; });
     const cards = {
+      stance: { type: "stance", drawer: "act", options(s, a, extra = {}) {   // Kenjutsu K1: one row for each guard not already held
+        const St = s.rules.stance; return Object.keys(St?.on ? St.names : {}).filter((guard) => a.status.stance?.line !== guard).map((guard) =>
+          judge(s, { type: "stance", actor: a.id, line: guard }, extra, `${St.names[guard]}, the ${guard} guard · ${St.ap} AP`, St.ap, `Halve attacks that come in ${guard}.`));
+      } },
       recover: { type: "recover", drawer: "act", options(s, a, extra = {}) {
         const cost = s.rules.actionCosts.utility;
         const label = `Recover · ${cost} AP`;

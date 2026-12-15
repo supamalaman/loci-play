@@ -18,7 +18,7 @@
     elasticity: "air", tension: "air", leverage: "air", lyricism: "air", folding: "air", ma: "air",   // Ma (five concepts M1): empty space; assigned at the 1.3.564 merge (Bitt IN)
     selectivity: "ice", preservation: "ice", fault_tolerance: "ice", constraint: "ice",
     cybernetic_ecology: "nature",   // the Agent Swarm's living circuit (2026-10-13)
-    sightline: "holy", focus: "holy", legitimacy: "holy", complementarity: "holy", delegation: "holy", harmony: "holy", cooperative_principle: "holy",   // Cooperative Principle (five concepts P1/P2): working together, like Harmony; assigned at the 1.3.565 merge (Stanchion IN)
+    sightline: "holy", focus: "holy", legitimacy: "holy", complementarity: "holy", delegation: "holy", harmony: "holy", cooperative_principle: "holy", charity: "holy",   // Cooperative Principle (five concepts P1/P2): working together, like Harmony; assigned at the 1.3.565 merge (Stanchion IN)
     threshold: "electric", resonance: "electric", timing: "electric", pipeline: "electric", hardware: "electric", mise_en_place: "electric", enhancement: "electric",
     adaptation: "water", swale: "water", plasticity: "water", periodicity: "water",
     deception: "shadow", reversal: "shadow", stealth: "shadow", mesmerism: "shadow", paradox: "shadow", augury: "shadow",   // Mesmerism (Cure S2): a hidden order left without the subject's memory, beside Deception, which enhances it. Paradox FR1a: with its kin (builder's call; disclosed in the shelf NOTE)

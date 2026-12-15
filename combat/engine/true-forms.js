@@ -13,6 +13,7 @@
       mirrorRules, modeRules, presidentRules, presidentUnits, recordBattleMirrorOutcome, startTurn, summonRules, summonSnapshot, tileAt, Tsukumogami, footprint, vegetation } = H;
     const Banquet = () => (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet) || null;   // the Chef's banquet room (a kind of s.film)
     const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
+    const CardGame = () => (typeof module === "object" && module.exports ? require("../cardgame/cardgame.js") : globalThis.ConceptCombatCardGame) || null;   // Card Game room (CG1)
     // defined by parts installed after this one: reached through H when called
     const hit = (...args) => H.hit(...args);
     const apply = (...args) => H.apply(...args);
@@ -424,7 +425,7 @@
         s.turnIndex += 1;
         if (s.turnIndex >= s.order.length) {
           if (s.film && Director) {
-            s.turnIndex = 0; if (s.film.kind === "banquet") Banquet()?.wrap(s, H); else Director.filmWrap(s, H);   // a banquet is one pass: its wrap collapses the room
+            s.turnIndex = 0; if (s.film.kind === "banquet") Banquet()?.wrap(s, H); else if (s.film.kind === "cardDuel") CardGame()?.wrap(s, H); else Director.filmWrap(s, H);   // banquet collapses on wrap; cardDuel has no take cap; Director wraps takes
             if (!s.film) { checkOutcome(s); if (s.outcome) return; continue; }   // a max-takes wrap collapsed the film: collapse restored the outside turn index, so keep advancing from there
             if (s.outcome) return;
           }
@@ -666,6 +667,8 @@
       }
       const stoodDown = (a) => !!a.standDownUntil && a.standDownUntil >= s.round;
       if (modeRules && s.modeSetup) {
+        for (const side of new Set(Object.values(s.actors).filter((u) => u.persuaded && !u.defeated && !u.notArrived).map((u) => u.side)))   // a side with nobody left who fights on: the talk ends it now, as in a classic battle
+          if (!Object.values(s.actors).some((u) => u.side === side && !u.defeated && !u.notArrived && !u.persuaded)) H.termsLeave(s, side);
         for (const u of modeRules.steppedOut?.(s.modeSetup, Object.values(s.actors), s.arena?.landW) || []) log(s, { kind: "ringOut", tiles: [[u.x, u.y]], text: modeRules.markRingOut(u, null, u.id !== H.currentId?.(s)) });   // Sumo S1: off the clay after an action is out (forced unless it is the acting unit)
         const result = modeRules.outcome(s.modeSetup, { round: s.round, units: fighters, wild: s.wild, arena: s.arena, rules: s.rules, mirror: s.mirror, binds: s.rivalBinds });   // arena, rules, mirror: the scenario objective (modes/objectives.js); salvage reads mirror.salvagePicked
         if (result && !s.outcome) { s.outcome = { ...result, round: s.round }; s.phase = "over"; log(s, { kind: "outcome", text: result.reason }); }
@@ -710,7 +713,7 @@
       const sides = { player: 0, enemy: 0 };
       const surrendered = [];
       for (const a of Object.values(s.actors)) {
-        if (a.side === "enemy" && a.persuaded && !a.defeated && !a.notArrived) surrendered.push(a);   // Parley (Mala, 2026-10-08): standing down opens "Come to terms"; only terms end it non-lethally
+        if (a.side === "enemy" && a.persuaded && (!a.defeated || a.leaveReason === "came to terms") && !a.notArrived) surrendered.push(a);   // Parley (Mala, 2026-10-08): standing down opens "Come to terms"; only terms end it non-lethally
         if (holdsOpen(s, a)) sides[sideKey(a)] += 1;
       }
       { const playerSide = fighters.filter((a) => a.side === "player" && !a.defeated && !a.notArrived);   // Mind duel mirror: talked down on every side, the day is lost (never the lives)

@@ -25,6 +25,16 @@
   s.arena.objects=(s.arena.objects||[]).filter(o=>!(o.role==='decoy'&&o.owner===a.id));
   s.arena.objects.push({id:"decoy"+(++s.seq),role:"decoy",label:`${a.name}'s decoy`,owner:a.id,x:a.x,y:a.y,hp:1,maxHp:1,until:a.ownerTurns+1,roundEaten:-1});
  }
+ // The reveal record (CO1, claude-cat-owl-unlock-spec; Mala, R-20261205-85): s.reveals keeps each time a unit brought a hidden foe into the open, for the account's deeds.
+ // Call it just BEFORE the hiding ends. how is "lie" for a foe playing dead (engine/instinct.js discover); any other value names the place that ends Concealed. It writes only
+ // when that hiding is in force and it is the only one, the sides differ, and the target is no bystander. A preview records nothing. Sides are kept because a unit can leave s.actors.
+ // Every place that ends Concealed is listed in tests/reveal-record.test.mjs: a unit breaking its own cover is not a reveal.
+ function noteReveal(s,by,t,how){
+  if(s.preview||!by||!t||t.defeated||by.side===t.side||t.side==='bystander'||t.side==='civilian'||t.civilian)return;
+  const lies=!!t.status?.playingDead,veiled=concealed(t);
+  if(how==='lie'?!lies||veiled:!veiled||lies)return;
+  (s.reveals||=[]).push({by:by.id,bySide:by.side,target:t.id,targetSide:t.side,how,round:s.round,night:!!s.rules?.time&&s.time?.phase==='night'});
+ }
  function breakConceal(s,H,a,why){if(a.status?.concealed){delete a.status.concealed;say(s,H,a,`${a.name} is revealed${why?`: ${why}`:""}.`);}}
  // ── theft: best consumable by rarity; tempo moves as debt-to-bank; ghost hands never break cover ──
  const RARITY_RANK={common:0,uncommon:1,rare:2,legendary:3};
@@ -282,5 +292,5 @@
    return take>=need?9:5+4*(take/need);}
   return null;
  }
- return {IDS,concealed,entranced,isNinja,hasTrait,seesThroughBarrier,beforeAbility,target,resolve,beforeStrike,afterHit,redirect,turnStart,endTurn,aiValue,decoysOf,liveDecoy,markerEats,bloodTrailRefusal};
+ return {IDS,concealed,noteReveal,entranced,isNinja,hasTrait,seesThroughBarrier,beforeAbility,target,resolve,beforeStrike,afterHit,redirect,turnStart,endTurn,aiValue,decoysOf,liveDecoy,markerEats,bloodTrailRefusal};
 });

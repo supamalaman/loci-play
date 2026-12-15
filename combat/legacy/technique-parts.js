@@ -3426,6 +3426,10 @@
     seedCapital: {riders:["class:investorLedger"]},
     liquidation: {riders:["class:investorLedger"]},
     criticalMass: {riders:["class:investorLedger","announced"]},
+    // The Investor IV2: Charity's three gifts (classes/charity.js).
+    helpingHand: {riders:["class:charity"]},
+    directedGiving: {riders:["class:charity"]},
+    universalBeneficence: {riders:["class:charity","announced"]},
     // Greek Hero GH1 (cursor-stoicism-greek-hero-spec): the five wired abilities; the staged hegemonikon gets its row with GH2
     amorFati: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
     innerCitadel: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},

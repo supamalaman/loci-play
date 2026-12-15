@@ -113,7 +113,7 @@
   function headsFromBattle(state) {
     const actors = state?.actors || {}, mine = id => actors[id]?.side === "player";
     if (Object.values(actors).some((a) => a.boss) || /^(secretWarrior|bossRush)/.test(state?.encounter || "")) return [];
-    return Object.values(actors).filter(a => a.side === "enemy" && !a.clone && !a.summon && !a.mirrorOf && !a.soulOf && !a.noXp && !a.settledBack)
+    return Object.values(actors).filter(a => a.side === "enemy" && !a.clone && !a.summon && !a.mirrorOf && !a.soulOf && (!a.noXp || (a.persuaded && a.leaveReason === "came to terms")) && !a.settledBack)   // leaving by terms still pays the persuaded rate
       .flatMap(a => {
         const captured = a.status?.sealedBeast && mine(a.status.sealedBeast.by);
         const submitted = a.persuaded && mine(a.persuaded.with);

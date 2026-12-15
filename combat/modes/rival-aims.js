@@ -26,16 +26,16 @@
     ultimates: () => "no new ultimates (one already ordered still fires)",
   };
   // How the bound side can still win when its hits leave the others at 1 LF: what modes.js outcome and objectives.js really end on. A foe who
-  // comes to terms is out of a classic battle, a Sumo bout and most scenarios, and still holds every other mode open.
+  // comes to terms leaves the field (R-20261122-79), so talk ends every mode but Survive, which runs out its rounds.
   const MERCY_WAYS = {
     classic: "win by talk or subdue",
     sumo: "win by talk, subdue or ring-out",
-    escape: "win by the exit, or subdue every foe; one who comes to terms still counts",
+    escape: "win by the exit, by talk or subdue",
     survive: "win by lasting the rounds; a subdued foe does not end it",
-    assassinate: "neither talk nor subduing wins this; the mark must still fall",
+    assassinate: "win by talk with the mark, or the mark must fall; subduing them does not win it",
   };
   function mercyWays(s) {
-    if (s.mode !== "scenario") return MERCY_WAYS[s.mode || "classic"] || "subdue every foe to win; one who comes to terms still counts";
+    if (s.mode !== "scenario") return MERCY_WAYS[s.mode || "classic"] || "win by talk or subdue";
     const o = s.rules?.scenario?.objective || {};
     if (o.kind === "bounty") return "win by talk, or take the mark alive";
     return `win by ${o.kind === "survive" && !o.clear ? "" : "talk or by "}the objective; a subdued foe still counts as standing`;

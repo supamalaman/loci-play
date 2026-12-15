@@ -34,6 +34,7 @@
     const Dream = () => (typeof module === "object" && module.exports ? require("../dream/dream.js") : globalThis.ConceptCombatDream) || null;   // O2b: naming the dream from Rituals
     const OG = () => (typeof module === "object" && module.exports ? (() => { try { return require("../orgonite/orgonite.js"); } catch { return null; } })() : globalThis.ConceptCombatOrgonite) || null;
     const Banquet = () => (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet) || null;   // the Chef's banquet room (a kind of s.film)
+    const CardGame = () => (typeof module === "object" && module.exports ? require("../cardgame/cardgame.js") : globalThis.ConceptCombatCardGame) || null;   // Card Game room (CG1)
     // defined by parts installed after this one: reached through H when called
     const aiAction = (...args) => H.aiAction(...args);
     const candidates = (...args) => H.candidates(...args);
@@ -134,7 +135,7 @@
       return summonRules?.maxRoom ? summonRules.maxRoom(t, open) : [t.x, t.y];
     }
     // Tsukumogami: every non-anchor tile of a big awakened body's footprint must be open at the new anchor.
-    function footOpen(s, mover, nx, ny, kind, goal) {
+    function footOpen(s, mover, nx, ny, kind, goal, lets = null) {   // lets: only a walk passes it (engine.js paths): who may be walked past
       const w = mover.size?.w || 1, h = mover.size?.h || 1, kraken = isKraken(mover);
       if (kraken && !bodyWet(s, mover, nx, ny)) return false;   // the whole Kraken stays in the water: the sand is the wall
       for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
@@ -146,7 +147,7 @@
         const ob = barrierAt(s, tx, ty);
         if (kind !== "route-open" && ob && !ob.passable) return false;
         const oc = unitAt(s, tx, ty);
-        if (oc && oc.id !== mover.id && !(goal && goal[0] === tx && goal[1] === ty)) return false;
+        if (oc && oc.id !== mover.id && !lets?.(oc) && !(goal && goal[0] === tx && goal[1] === ty)) return false;
       }
       return true;
     }
@@ -262,6 +263,11 @@
         if (action.type !== "banquetChoose") return err("Choose: accept the meal or reject hospitality.");
         const a = s.actors[action.actor], B = Banquet(); if (!a || !B) return err("There is no meal to choose.");
         const r = B.choose(s, a, action, { log, observeFree: H.observeFree }); if (r) return err(r);
+      } else if (s.film?.kind === "cardDuel" && s.film.phase === "choice" && CardGame()?.chooser(s)) {   // Card Game CG1: challenged chooses Accept or Decline before anyone acts
+        if (action.type !== "cardDuelChoose") return err("Choose: accept or decline the Card Game.");
+        const a = s.actors[action.actor], CG = CardGame(); if (!a || !CG) return err("There is no Card Game challenge to answer.");
+        const r = CG.choose(s, a, action, H); if (r) return err(r);
+        if (s.film?.kind === "cardDuel" && s.film.phase === "duel" && !opt.preview) H.startTurn(s);
       } else {
         if (action.actor !== currentId(s) && action.type !== "callCut") return err(`It is ${s.actors[currentId(s)].name}'s turn.`);
         const a = s.actors[action.actor] || (action.type === "callCut" ? s.film?.saved.actors[action.actor] : null);   // a filming Director acts from the stash
@@ -275,7 +281,8 @@
         const contractError=H.Contracts?.before(s,a,action);if(contractError)return err(contractError);
         { const stateError = H.States?.refuses(s, a, action); if (stateError) return err(stateError); }
         { const tableError = Banquet()?.refuses(s, a, action, C); if (tableError) return err(tableError); }   // the Chef's table: no summons, dreams, stations or talk inside   // States: a gate holds this act (engine/states.js)
-        if (H.Instinct.lying(a) && !["standUp", "stall", "end"].includes(action.type)) return err("Stand up first (10 AP).");   // Survival Instincts: a lying unit only stands, ends its turn, or waits (engine/instinct.js)
+        { const duelError = CardGame()?.refuses(s, a, action); if (duelError) return err(duelError); }   // Card Game CG1: only playCard or burnCard inside cardDuel
+        if (s.film?.kind !== "cardDuel" && H.Instinct.lying(a) && !["standUp", "stall", "end"].includes(action.type)) return err("Stand up first (10 AP).");   // Survival Instincts: a lying unit only stands, ends its turn, or waits (engine/instinct.js)
         const point = typeof action.target === "string" ? s.actors[action.target] : Array.isArray(action.target) ? {x:action.target[0],y:action.target[1]} : action.to ? {x:action.to[0],y:action.to[1]} : null;
         if (!["ability","fullCourtPress"].includes(action.type) && point && !dreamSame(s,a.x,a.y,point.x,point.y)) return err("The sealed Dream Space blocks that interaction.");
         // Distributed Intelligence: an attack he can only make from one of his towers is made from that tower; he does not move.
@@ -287,8 +294,8 @@
         const Law = H.Law(); Law?.actBegins(s, a, action.type);   // Magistrate MJ1: a Warranted Outlaw's act is noted before it runs
         if (relay) { const home = [a.x, a.y]; a.x = relay[0]; a.y = relay[1];
           log(s, { kind: "effect", actor: a.id, tiles: [relay], relay: true, text: `${a.name} acts through the drone tower at (${relay[0]},${relay[1]}).`, why: ["Distributed Intelligence: his range and sight run from every tower. Nothing reaches him back through one."] });
-          try { r = (handlers[action.type] || (() => "Unknown action."))(s, a, action); } finally { a.x = home[0]; a.y = home[1]; } }
-        else r = (handlers[action.type] || (() => "Unknown action."))(s, a, action);
+          try { r = (action.type === "burnCard" ? CardGame().burn(s, a, action, H) : (handlers[action.type] || (() => "Unknown action."))(s, a, action)); } finally { a.x = home[0]; a.y = home[1]; } }
+        else r = (action.type === "burnCard" ? CardGame().burn(s, a, action, H) : (handlers[action.type] || (() => "Unknown action."))(s, a, action));
         if (r && s.keepRefusal && !opt.preview) { delete s.keepRefusal; Law?.actRefused(s); return { ok: false, error: r, state: s, kept: true }; }   // contempt of court: refused, but the favor shift and log stand
         if (r) return s.vowConfirm ? { ok: false, error: r, state, confirmVow: s.vowConfirm } : err(r);
         Law?.settleJustice(s, H);   // after the act; one that opened a response window settles when it closes (window.js)
@@ -313,7 +320,8 @@
         H.formsAfterAction?.(s);   // learned forms: Hollow takes back any healing
         H.corpseSweep?.(s);   // ritual burial: the fallen leave a body (engine/conditions.js)
         checkOutcome(s);
-        if (s.phase === "action" && !s.outcome && !s.preview && a.tempo <= 0 && !["end", "stall", "playCard", "showHand"].includes(action.type) && currentId(s) === a.id) endTurn(s);   // a card or a shown hand never ends the turn
+        if (s.phase === "action" && !s.outcome && !s.preview && a.tempo <= 0 && !["end", "stall", "playCard", "burnCard", "showHand"].includes(action.type) && currentId(s) === a.id) endTurn(s);   // a card or a shown hand never ends the turn
+        else if (s.film?.kind === "cardDuel" && s.phase === "action" && !s.outcome && !s.preview && (action.type === "playCard" || action.type === "burnCard") && currentId(s) === a.id) { CardGame()?.afterTurn(s); endTurn(s); }
       }
       H.finishRitualsOnWin?.(s);   // a win completes a capture still being chanted (conditions.js)
       for (const u of Object.values(s.actors)) if (u.dug) for (const id of Object.keys(u.dug)) { const n = Math.min(u.dug[id], (u.inventory || []).filter((x) => x === id).length); if (n > 0) u.dug[id] = n; else delete u.dug[id]; if (u.dug && !Object.keys(u.dug).length) delete u.dug; }   // Q2: a dug copy leaves the pack last, so use, drop and cook take a floor copy first (R-20261203-06)
@@ -330,6 +338,7 @@
       }
       keepDreamPositions(s,state,action.type==="fullCourtPress" ? [action.unit] : []);
       H.settleHolds(s, H.OWN_MOVE_ACTIONS.includes(action.type) ? action.actor : null);   // forced movement of a holder or a held breaks the hold, however it happened (Mala, 2026-10-30)
+      H.settleStances(s, action.actor);
       ClassRuntime?.ma?.afterAction(state, s, action, start, H.OWN_MOVE_ACTIONS, log, C.abilities);   // Ma (five concepts M1): the moved stamp, shaken stances, tripped and washed Stillness
       EmergentIdeas?.syncSummonWards(s);
       revealDreamSummons(s);

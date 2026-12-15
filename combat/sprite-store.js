@@ -54,7 +54,7 @@
     for (const o of s?.arena?.objects || []) if (o.kind === "plant" && data.canCommune?.(o)) add(`commune-${o.type}`);
     for (const u of here) for (const id of data.callable?.(u) || []) {
       const def = data.summons?.[id];
-      if (def) add(def.sprite || id); else if (String(id).startsWith("enemyDream:")) add(`dream-${id.slice(11)}`);   // engine/actions-summons.js callDream
+      if (def) for (const k of def.looks || [def.sprite || id]) add(k); else if (String(id).startsWith("enemyDream:")) add(`dream-${id.slice(11)}`);   // engine/actions-summons.js callDream
     }
     if (here.some((u) => u.id === "player")) add("gold-form");
     for (const u of here) keys.delete(u.sprite);   // already drawn

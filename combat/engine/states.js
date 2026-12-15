@@ -56,7 +56,7 @@
 })(typeof self !== "undefined" ? self : this, function install(H) {
   return (function () {
     const { log } = H;
-    const KIND = { move: "move", jump: "move", climb: "move", guard: "guard", overwatch: "overwatch", ability: "ability", playCard: "card" };   // overwatch: Cure (S1), so a gate can block the Overwatch action type
+    const KIND = { move: "move", jump: "move", climb: "move", guard: "guard", stance: "guard", overwatch: "overwatch", ability: "ability", playCard: "card" };   // overwatch: Cure (S1), so a gate can block the Overwatch action type
     const defOf = (id) => { const d = H.C.states?.[id]; return d ? { ...d, id } : null; };
     const live = (u) => !!u && !u.defeated && !u.notArrived;
     const quiet = (def, inst) => !!def.hidden && (def.id === "latent" ? !inst.revealed.includes("player") : !inst.revealed.length);

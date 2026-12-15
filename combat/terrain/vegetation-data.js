@@ -150,6 +150,7 @@
   // becomes: terrain char left behind; spawns: object left behind.
   const objects = {
     planter:  { name: "Planter box", tags: ["structure"], blocksMove: true,  moveCost: 0, sightHeight: 1, cover: 0.5,  hp: 12, material: "wood",  becomes: "m", text: "Breaks into loose soil (mulch)." },
+    draftedWall: { name: "Drafted wall", tags: ["structure"], blocksMove: true, moveCost: 0, sightHeight: 3, cover: 1, hp: 14, material: "stone", becomes: "*", placedOnly: true, text: "The Architect's drawing, built. The Engineer can make it carry load." },   // Design-Build DB1: raised by Live Draft beside an Engineer (class-runtime.js DesignBuild)
     bench:    { name: "Bench", tags: ["structure"],       blocksMove: true,  moveCost: 0, sightHeight: 0, cover: 0.25, hp: 10, material: "wood",  becomes: "*", text: "Splinters into rubble." },
     bollard:  { name: "Bollard", tags: ["structure"],     blocksMove: true,  moveCost: 0, sightHeight: 0, cover: 0.25, hp: 20, material: "stone", becomes: ".", text: "Knocked flat." },
     fence:    { name: "Fence", tags: ["structure"],       blocksMove: true,  moveCost: 0, sightHeight: 0, cover: 0,    hp: 8,  material: "wood",  becomes: ",", text: "Breaking it opens a route: an edge returns to the graph." },
@@ -158,6 +159,8 @@
     cistern:  { name: "Cistern", tags: ["structure"],     blocksMove: true,  moveCost: 0, sightHeight: 2, cover: 1,    hp: 14, material: "stone", becomes: "w", flood: 1, text: "Bursts: its tile and walkable neighbours become shallow water." },
     boulder:  { name: "Boulder",     blocksMove: true,  moveCost: 0, sightHeight: 2, cover: 1,    hp: 30, material: "stone", becomes: "*", text: "Shatters into thorn-sharp rubble." },
     roots:    { name: "Prop-root tangle", blocksMove: false, moveCost: 3, sightHeight: 1, cover: 0.25, hp: 6, material: "wood", becomes: ",", text: "Left by a felled banyan: slow, partial cover." },
+    // Left by a wrecked stilt hut (an authored object names it in `leaves`), never by map scatter. Breaking it leaves the water under it.
+    floatingDebris: { name: "Floating debris", blocksMove: false, moveCost: 2, sightHeight: 0, cover: 0.2, hp: 8, material: "wood", placedOnly: true, text: "What is left of a hut on stilts: low cover, and you can wade through it." },
     log:      { name: "Fallen log",  blocksMove: true,  moveCost: 0, sightHeight: 1, cover: 0.5,  hp: 10, material: "wood",  becomes: "m", text: "Breaks down to mulch." },
     stump:    { name: "Stump",       blocksMove: false, moveCost: 2, sightHeight: 0, cover: 0,    hp: 12, material: "wood",  becomes: ",", text: "What remains of a felled tree. It can be dug out." },
     // Left by palingenesis, never by map scatter. The residue is the plant. Scatter it and the form is gone.

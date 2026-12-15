@@ -13,6 +13,7 @@
     const OG = () => (typeof module === "object" && module.exports ? (() => { try { return require("../orgonite/orgonite.js"); } catch { return null; } })() : globalThis.ConceptCombatOrgonite) || null;
     const Banquet = () => (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet) || null;   // the Chef's banquet room (a kind of s.film)
     const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
+    const CardGame = () => (typeof module === "object" && module.exports ? require("../cardgame/cardgame.js") : globalThis.ConceptCombatCardGame) || null;   // Card Game room (CG1)
     const { Auras, C, EmergentIdeas, EnemySummons, ClassRuntime, Climate, Director, EM, MaidSystems, Performers, SHADE, Stealth, Vows, actorAt, addStun, auraH, beastTick, callCompanion, companionTick, cornerAdvice, bossRules, classH, conceptName,
       currentId, dist, dreamSpaceRules, edgeUsed, hasSight, heightAt, insightRules, isMonster, key, log, monsterApply, monsterCtx, poisonTick, coilTick,
       presidentContext, presidentRules, presidentUnits, processRandomEvents, progress, refreshDrowning, ritualTick, riteTick, runWildEnvironment, settleHomeward,
@@ -257,11 +258,11 @@
           if (a.defeated || s.outcome) { H.corpseSweep?.(s); if (!s.outcome) endTurn(s); return; }
         }
       }
-      if (a?.concedeStall && !s.preview) { a.concedeStall = false; log(s, { kind: "parley", actor: a.id, text: `${a.name} sits out the turn (conceded in a battle of minds).` }); a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); return; }   // Mind duel: a forced stall skips the whole turn
-      if (a?.flattened && !a.defeated && !s.preview) { a.flattened = false; a.popped = true; log(s, { kind: "flattened", actor: a.id, text: `${a.name} peels itself off the ground and sits out the turn (flattened).`, why: ["Animated Body: the first lethal ordinary blow flattens a cartoon once a battle instead of finishing it; the next lethal blow finishes it. Orgonite or a dream lands in full."] }); a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); return; }   // Animated Body AB1a (R-20261122-44)
+      if (a?.concedeStall && !s.preview && s.film?.kind !== "cardDuel") { a.concedeStall = false; log(s, { kind: "parley", actor: a.id, text: `${a.name} sits out the turn (conceded in a battle of minds).` }); a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); return; }   // Mind duel: a forced stall skips the whole turn
+      if (a?.flattened && !a.defeated && !s.preview && s.film?.kind !== "cardDuel") { a.flattened = false; a.popped = true; log(s, { kind: "flattened", actor: a.id, text: `${a.name} peels itself off the ground and sits out the turn (flattened).`, why: ["Animated Body: the first lethal ordinary blow flattens a cartoon once a battle instead of finishing it; the next lethal blow finishes it. Orgonite or a dream lands in full."] }); a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); return; }   // Animated Body AB1a (R-20261122-44)
       if (a?.popped && !s.preview) a.popped = false;   // Animated Body: this turn is its own (a cartoon flattens once a battle, so the next lethal blow finishes it)
       if (a && s.rules.soul && a.maxSoul == null) { a.maxSoul = s.rules.soul.max; if (a.soul == null) a.soul = a.maxSoul; }
-      if (a?.husk && !a.status?.buried) { a.tempo = 0; if (!s.preview) { log(s, { kind: "ritual", actor: a.id, text: `${a.name} is an empty husk and cannot act.` }); ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }
+      if (a?.husk && !a.status?.buried && s.film?.kind !== "cardDuel") { a.tempo = 0; if (!s.preview) { log(s, { kind: "ritual", actor: a.id, text: `${a.name} is an empty husk and cannot act.` }); ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }
       if (a && !a.defeated && !s.preview && !s.film) {
         if (H.Parley?.winOver?.(s, a, H)) { a.tempo = 0; ClassRuntime?.mise?.satOut?.(s, a); checkOutcome(s); if (!s.outcome) endTurn(s); return; }   // Chef W4 (CHEF.md 3g(b)): reasonable meal-warmed AI enemy stands down
         H.Parley?.fondHint?.(s, a, H);   // Chef W4 (CHEF.md 3g(c)): hint only for player-controlled units
@@ -271,7 +272,7 @@
       if (!buriedAtStart) a.ownerTurns += 1;
       // The Investor IV1: ledger accrual/expiry after the beat return and ownerTurns tick (never on a beat).
       { const L = (typeof module === "object" && module.exports ? (() => { try { return require("../investor/ledger.js"); } catch { return null; } })() : globalThis.ConceptCombatInvestorLedger); if (L && a && !s.preview) L.ownerTurnStart(s, a, H); }
-      if (a?.husk) { a.tempo = 0; if (!s.preview) endTurn(s); return; }
+      if (a?.husk && s.film?.kind !== "cardDuel") { a.tempo = 0; if (!s.preview) endTurn(s); return; }
       H.summonRules?.Tandem?.turnStart(s, a, dist, log);   // Tandem T1: a tandem that starts its turn outside its leash strains for this turn
       H.mysteryTurnStart?.(s, a);   // Mystery (Muse W2.5): on-turn-start set plans fire
       if (a.companion?.card && !a.defeated) { H.Cards.familiarTurn(s, a); a.tempo = 0; if (!s.preview) endTurn(s); return; }   // Battle Cards C3: a card familiar strikes or wards by its card, then its turn ends (no AI, no AP)
@@ -413,8 +414,9 @@
       if (debtPaid) log(s, { kind: "tempo", actor: a.id, text: `${a.name} pays ${debtPaid} AP of tempo debt${a.tempoDebt ? ` (${a.tempoDebt} remains)` : ""}.` });
       H.Debt?.turnStart(s, a, H);   // W2.2: prison skips; earned tempo auto-pays the book
       H.restitutionDue?.(s, a);   // property rights: a restitution debtor pays its installment (engine/houses.js)
-      if (a.status?.foldedAway) { a.tempo = 0; if (!s.preview) { log(s, { kind: "effect", actor: a.id, text: `${a.name} sits out the turn inside the Clown's pocket.` }); ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }   // Clown SA4a: pocketed bodies sit out before later AP additions
+      if (a.status?.foldedAway && s.film?.kind !== "cardDuel") { a.tempo = 0; if (!s.preview) { log(s, { kind: "effect", actor: a.id, text: `${a.name} sits out the turn inside the Clown's pocket.` }); ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }   // Clown SA4a: pocketed bodies sit out before later AP additions
       if (H.chanted?.(s, a.id)) { a.tempo = 0; log(s, { kind: "ritual", actor: a.id, text: `${a.name} hangs suspended in a capture chant and cannot act.` }); }   // a dream creature being taken into a bead
+      const cardStunned = !!a.status.stun;   // Card Game CG1: remember stun before it clears, so a stunned duelist misfires once continueTurnStart runs
       if (a.status.stun) {
         const lost = Math.min(a.tempo, a.status.stun.points);
         a.tempo -= lost; a.status.stun = null;
@@ -473,10 +475,10 @@
       log(s, { kind: "turn", actor: a.id, text: `${a.name}'s turn.` });
       log(s, { kind: "tempo", actor: a.id, text: `${a.name} has ${a.tempo} action points${banked ? ` including ${banked} banked` : ""}${a.tempoDebt ? `; ${a.tempoDebt} AP debt carries forward` : ""}.` });
       Performers?.turnBudget(s,a,classH());
-      continueTurnStart(s);
+      continueTurnStart(s, cardStunned);
     }
     // Split from startTurn so a turn-start response window can pause and resume it.
-    function continueTurnStart(s) {
+    function continueTurnStart(s, cardStunned = false) {
       const a = s.actors[currentId(s)];
       if (!a) return advance(s);   // the current actor vanished mid-start (an expiring cameo forgets itself): keep advancing
       if (s.pending && !s.outcome) { s.pending.resumeTurnStart = true; return; }   // MCR-01: a turn-start card window finishes first; closeInner resumes us. No open window reaches the scheduled loop below.
@@ -578,7 +580,8 @@
         log(s, { kind: "swap", actor: a.id, text: `${a.name}'s new secondary, ${conceptName(a.secondary)}, is now usable.` });
       }
       splitBeat(s, a);   // True Super Speed SS4: half now, half in the second beat
-      if (a.tempo <= 0) { log(s, { kind: "tempo", actor: a.id, text: `${a.name} has no action points after debt and turn-start effects; the turn passes.` }); endTurn(s); }
+      if (s.film?.kind === "cardDuel" && !s.preview && CardGame()?.onDuelTurnStart(s, a, { wasStunned: cardStunned }, H)) return;
+      if (a.tempo <= 0 && s.film?.kind !== "cardDuel") { log(s, { kind: "tempo", actor: a.id, text: `${a.name} has no action points after debt and turn-start effects; the turn passes.` }); endTurn(s); }
       else refreshEncounterRuntimeInput(s);
     }
     function refreshEncounterRuntimeInput(s) {
@@ -617,6 +620,7 @@
           if (status.moveAdd) target.status.moveAdd = { label: named("New Rules"), owner: target.id, expiresAt: target.ownerTurns + ttl, amount: status.moveAdd };
           if (status.resistSeenChannels) target.status.rememberedThreats = { label: named("Remembered Threats"), owner: target.id, expiresAt: target.ownerTurns + ttl, multiplier: status.resistSeenChannels };
           if (status.damageMul || status.lockTarget) target.status.onePossession = { label: named("One Possession"), owner: summon.id, expiresAt: summon.ownerTurns + ttl, multiplier: status.damageMul || 1, targetId: status.lockTarget ? (effect.targetId || s.playerTarget || null) : null };
+          if (status.durationAdd && target.summon && !target.summon.untimed && target.summon.turnsLeft != null) { target.summon.turnsLeft += status.durationAdd; log(s, { kind: "summon", actor: target.id, text: `${target.name} stays ${status.durationAdd} more turn${status.durationAdd > 1 ? "s" : ""} on the field (${target.summon.turnsLeft} left).` }); }   // One More Possession: "+1 turn on the field"
           if (status.routeBudgetAdd) target.status.routeBudget = { label: named("Open Horizon"), owner: target.id, expiresAt: target.ownerTurns + ttl, amount: status.routeBudgetAdd };
           if (status.shareDamage) target.status.sharedBurden = { label: named("Shared Burden"), owner: target.id, expiresAt: target.ownerTurns + ttl, group: summon.summon.owner, ...(status.carry ? { carrier: summon.id } : {}) };
         } else if (effect.kind === "damage") {
@@ -703,6 +707,14 @@
           a.highlandFacadeRound = s.round;
           log(s, { kind: "effect", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} holds the terrace under a vow: +10 AP next turn (Highland Facade).` });
         }
+      }
+      // Dry Footing (OR2, overwaterResort): a turn ended on the dry deck beside a standing hut, under a live vow, mends up to 2 (+Dry Shod rank) soul, once a round.
+      if (a && !a.defeated && s.arena?.id === "overwaterResort" && !a.waterContact && H.surfaceAt(s, a.x, a.y) === "d" && Vows?.live?.(s, a)?.length
+        && a.dryFootingRound !== s.round && s.arena.objects.some((o) => o.hut && o.hp > 0 && Math.max(Math.abs(o.x - a.x), Math.abs(o.y - a.y)) === 1)) {
+        a.dryFootingRound = s.round;
+        const rank = Math.min(2, a.perkMods?.ranks?.dryShod || 0);
+        const gain = H.mendSoul(s, a, 2 + rank, "dryFooting");
+        if (gain > 0) (s.dryFootingLog ||= []).push({ actor: a.id, round: s.round, gain });
       }
       ClassRuntime?.mma?.turnEnd(s, a, log, { tileAt: H.tileAt });   // MMA Alternate SA4c2: Home Cage tops the ward by the wall
       ClassRuntime?.eldritch?.turnEnd(s, a, log);   // Eldritch F6: Amber Spine, +1 ΦF per foe ending its turn on her spine
@@ -805,6 +817,7 @@
     }
     // The end of every slot, an owner turn or a second beat: the round's environment step, the outcome, the next slot.
     function roundTail(s) {
+      if (!s.film) H.termsLeave(s);
       // The round's environment step runs after the last unit still standing in the order, not only after the last slot:
       // advance() skips defeated units, so when the unit in the last slot was down (or had not arrived yet) the step
       // never ran again and wild animals, fire and floods froze for the rest of the battle (seed 303, 2026-10-11).
@@ -831,7 +844,7 @@
       checkDreamCollapse(s);
       checkOutcome(s);
       if (s.film && Director && !s.outcome) {   // the duel resolves the film; collapse restores the outside battle for a real outcome check
-        const room = s.film.kind === "banquet" ? Banquet() : Director;   // a banquet resolves itself (banquet/banquet.js)
+        const room = s.film.kind === "banquet" ? Banquet() : s.film.kind === "cardDuel" ? CardGame() : Director;   // each room kind resolves and collapses itself
         const r = room.resolveCheck(s);
         if (r) room.collapse(s, H, r);
         checkOutcome(s);

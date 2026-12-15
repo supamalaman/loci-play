@@ -102,10 +102,11 @@
       if (m.effect === "architectDesign") {   // raise/lower modal: your own screen lowers, clear ground raises
         if (a.character !== "architect") return fail("Only the Architect can revise live battlefield designs.");
         if (tx == null || !inside(s, tx, ty) || dist(s, a.x, a.y, tx, ty) > m.range || !hasSight(s, a.x, a.y, tx, ty)) return fail("Choose a visible design point within reach.");
-        if (s.barriers.some(b => b.x === tx && b.y === ty && b.owner === a.id && b.architectDesign)) return { ok: true, tiles: [[tx, ty]], lower: true };
+        if (s.barriers.some(b => b.x === tx && b.y === ty && b.owner === a.id && b.architectDesign) || ClassRuntime?.designBuild.wallAt(s, a, tx, ty)) return { ok: true, tiles: [[tx, ty]], lower: true };
         const tiles = areaTiles(s, a, m, tx, ty);
         if (!tiles.length || tiles.length > 4) return fail("A defensive screen needs one to four line segments.");
         for (const [x,y] of tiles) if (actorAt(s,x,y) || barrierAt(s,x,y) || tileAt(s,x,y).blocksMove || s.arena.objects?.some(o => o.x === x && o.y === y && o.blocksMove)) return fail(`The design line is blocked at (${x},${y}).`);
+        const no = ClassRuntime?.designBuild.drafts(s, a) && ClassRuntime.designBuild.refusal(s, a, tiles, H); if (no) return fail(no);   // beside an Engineer: the building code
         return { ok: true, tiles };
       }
       if (m.effect === "encounter") return H.EncounterRuntime?.aim(s, a, m, action, H) || fail("That technique is not in this fight.");

@@ -472,7 +472,7 @@
       }
       if (id === "scent") {
         const seen = hidden(s, a); markFeat(s, a, "hide.scent");
-        for (const u of seen) { delete u.status.concealed; log(s, { kind: "reveal", actor: a.id, target: u.id, tiles: [[u.x, u.y]], text: `${a.name} scents ${u.name} out at (${u.x},${u.y}): revealed.`, why: ["Hidefruit, Ripe: the borrowed nose finds anyone hiding within 3 tiles."] }); }
+        for (const u of seen) { H.Stealth?.noteReveal(s, a, u, "scent"); delete u.status.concealed; log(s, { kind: "reveal", actor: a.id, target: u.id, tiles: [[u.x, u.y]], text: `${a.name} scents ${u.name} out at (${u.x},${u.y}): revealed.`, why: ["Hidefruit, Ripe: the borrowed nose finds anyone hiding within 3 tiles."] }); }
         return true;
       }
       if (id === "vapourStep") {

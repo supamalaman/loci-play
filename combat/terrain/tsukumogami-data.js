@@ -42,7 +42,7 @@
   // hardware for the built machines, preservation for what must endure. Mala may overrule any pair.
   const concepts = {
     fence: ["boundary", "barrier"], bollard: ["boundary", "barrier"], window: ["boundary", "barrier"],
-    parterreGate: ["boundary", "barrier"], bench: ["interposition", "boundary"],
+    parterreGate: ["boundary", "barrier"], bench: ["interposition", "boundary"], draftedWall: ["barrier", "load_distribution"],
     pillarAncientStone: ["load_distribution", "preservation"], pillarAncientBroken: ["load_distribution", "preservation"],
     pillarDoricLimestone: ["load_distribution", "preservation"], pillarIonicMarble: ["load_distribution", "preservation"],
     pillarCorinthianMarble: ["load_distribution", "preservation"], pillarTuscanGranite: ["load_distribution", "preservation"],

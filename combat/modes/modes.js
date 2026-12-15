@@ -165,6 +165,9 @@
     const subdued = (u) => !!u && alive(u) && (u.states?.incapacitated?.count ?? 0) >= 1;
     const unsubdued = (u) => alive(u) && !subdued(u);
     const subdueEnd = (winner, losers, reason) => ({ winner, nonLethal: true, subdued: losers.filter(subdued).map((u) => u.id), reason });
+    // Terms (Mala, R-20261122-79): whoever came to terms has left the field. A win over a side that talked its way out is non-lethal.
+    const talked = (u) => !!u.persuaded && !!u.escaped;
+    const won = (losers, reason, then) => losers.some(talked) ? { winner: "player", nonLethal: true, ...(losers.every(talked) ? { persuaded: true } : {}), reason: then } : { winner: "player", reason };
     const hero = snap.units.find((u) => u.id === setup.hero);
     const playerSide = snap.units.filter((u) => u.side === "player");
     if (setup.mode === "warfare") {
@@ -180,7 +183,7 @@
       if (standing.length === 1) {
         const winner = standing[0], name = { player: "Player", enemy: "Enemy", wild: "Wild" }[winner];
         const out = snap.units.filter((u) => u.side !== winner && !neutral(u) && subdued(u));   // a faction that was subdued, not killed, loses non-lethally
-        return out.length && winner !== "wild" ? subdueEnd(winner, out, `${name} faction is the last standing; the rest are subdued.`) : { winner, reason: `${name} faction is the last standing.` };
+        return out.length && winner !== "wild" ? subdueEnd(winner, out, `${name} faction is the last standing; the rest are subdued.`) : winner === "player" ? won(snap.units.filter((u) => u.side === "enemy"), "Player faction is the last standing.", "Player faction is the last standing; the enemy came to terms.") : { winner, reason: `${name} faction is the last standing.` };
       }
       return { winner: "none", reason: "Every faction has fallen." };
     }
@@ -212,7 +215,7 @@
       const standing = Object.keys(crews);
       const ownSub = playerSide.filter(subdued), othersSub = snap.units.filter((u) => u.side !== "player" && !neutral(u) && subdued(u));
       if (!crews.player) return ownSub.length ? subdueEnd("enemy", ownSub, "Your side is subdued in the melee.") : { winner: "enemy", reason: "Your side fell in the melee." };
-      if (standing.length === 1) return othersSub.length ? subdueEnd("player", othersSub, "Your side is the last standing; the rest are subdued.") : { winner: "player", reason: "Your side is the last standing." };
+      if (standing.length === 1) return othersSub.length ? subdueEnd("player", othersSub, "Your side is the last standing; the rest are subdued.") : won(snap.units.filter((u) => u.side !== "player" && !neutral(u)), "Your side is the last standing.", "Your side is the last standing; the rest came to terms.");
       return null;
     }
     // Death's door (summons): a downed hero whose unbidden summon still stands has not lost yet.
@@ -235,21 +238,24 @@
       case "survive":
         return snap.round > setup.rounds ? { winner: "player", reason: `Survived ${setup.rounds} rounds.` } : null;
       case "totalVictory":
-        return enemies.length && !enemies.some(unsubdued) ? (enemies.some(alive) ? subdueEnd("player", enemies, "Every enemy is subdued.") : { winner: "player", reason: "Every enemy defeated." }) : null;
+        return enemies.length && !enemies.some(unsubdued) ? (enemies.some(alive) ? subdueEnd("player", enemies, "Every enemy is subdued.") : won(enemies, "Every enemy defeated.", "Every enemy is defeated or has come to terms.")) : null;
       case "escape":
         if (setup.exits.some(([x, y]) => hero.x === x && hero.y === y)) return { winner: "player", reason: "Reached the exit." };
         // Mala, 2026-10-11: with no enemy left standing there is nobody to cut the hero off, so the escape is won.
         // Wild monsters do not hold the battle open.
-        return enemies.length && !enemies.some(unsubdued) ? (enemies.some(alive) ? subdueEnd("player", enemies, "No enemy is left to stop the escape; the rest are subdued.") : { winner: "player", reason: "No enemy is left to stop the escape." }) : null;
+        return enemies.length && !enemies.some(unsubdued) ? (enemies.some(alive) ? subdueEnd("player", enemies, "No enemy is left to stop the escape; the rest are subdued.") : won(enemies, "No enemy is left to stop the escape.", "No enemy is left to stop the escape; they came to terms.")) : null;
       case "assassinate":
         // Mala, 2026-10-08: a marked target that leaves alive is a FAILURE, however it leaves: fled in fear,
         // escaped, bribed, talked off the field. Only a target brought down counts.
         for (const id of setup.targets) {
           const u = snap.units.find((q) => q.id === id);
-          if (u && (u.escaped || u.fled || u.leaveReason))   // the engine's leaveBattle always records why
+          if (u && !talked(u) && (u.escaped || u.fled || u.leaveReason))   // the engine's leaveBattle always records why
             return { winner: "enemy", reason: `The marked target escaped alive (${u.leaveReason || "fled"}); the assassination failed.` };
         }
         if (!setup.targets.every((id) => !alive(snap.units.find((u) => u.id === id)))) return null;
+        // A mark who comes to terms is dealt with: the battle always has a way to be won (planner, loop 1a27453ce54).
+        const agreed = setup.targets.map((id) => snap.units.find((u) => u.id === id)).filter((u) => u && talked(u));
+        if (agreed.length) return { winner: "player", nonLethal: true, assassinated: false, reason: `${agreed.map((u) => u.name || u.id).join(" and ")} came to terms: no longer a target. A non-lethal victory, not an assassination.` };
         // Mala, 2026-10-08: an immortal is knocked out, never killed, so it can't be assassinated; downing it is a non-lethal win.
         const undying = setup.targets.map((id) => snap.units.find((u) => u.id === id)).filter((u) => u?.knockedOut);
         if (undying.length) return { winner: "player", nonLethal: true, assassinated: false,

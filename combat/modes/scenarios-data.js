@@ -30,6 +30,7 @@
 //   chainOnly: true                                    never drawn by the Random Encounter roll (scenarios.js candidates)
 //   objective.exact: true                              the deadline is not moved by the tier; objective.hero: true (survive) loses the moment the hero is down
 //   lendTenant: exileId                                 the exile lodges with the player at Guest for this battle only, borrowed: it settles nothing (Exile T0a: Aziza)
+//   lendTenantCoherence: n, lendTenantFamiliar: true    optional overrides on lendTenant: set starting coherence and allow Familiar call while staying borrowed (settles nothing)
 //   lend: [summonId...]                                 summons lent to the player for this battle only (Tandem T2b: the Mosaic); never an unlock
 //   lendConcept: conceptId, lendPrimary: conceptId      concepts lent as the player's secondary / primary for this battle only (Prophecy S2; Chef W2); never an unlock
 //   quiet: true                                        a quiet duel: no rolled ally, no event arrivals (participants or schedule); weather stands. Teaching duels (SC22+).
@@ -653,6 +654,16 @@
         mid: { when: { round: 3 }, text: "The low courtyard hides you; the terrace pays. Climb, keep the Vow, and look a foe in the eye." },
         result: { player: "The cholet court is yours.", enemy: "They held the terraces. Next time take the height under a Vow.",
           none: "The rounds run out on the stepped court." } } },
+    lagoonWalkways: { id: "lagoonWalkways", name: "Lagoon Walkways", minTier: 1, weight: 1,   // OR2 (gemini-overwater-resort-spec): two docks, a deck grid over a lagoon, eight huts that can be wrecked; teaches Dry Footing
+      arenas: ["overwaterResort"],
+      foes: { fixed: ["soldier", "soldier"], holdTurns: 2 },
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Piers over a lagoon. End a turn dry beside a hut, under a vow, and you mend up to 2 soul (Dry Footing).",
+        mid: { when: { round: 3 }, text: "The huts are wood. Wreck one and the view opens, and nobody stands dry beside it." },
+        result: { player: "The walkways are yours.", enemy: "They held the deck. Next time keep a hut at your side and a Vow on your lips.",
+          none: "The rounds run out over the water." } } },
     theExchange: { id: "theExchange", name: "The Exchange", minTier: 2, weight: 1,   // SC25 (R-20261110-52): teaching Mystery S3 held card + RIK R1 exchange together; tier 2 so the pinned tier-1 lists stay as they are; loop 1a1c7e9e5e6
       arenas: ["punchbowlRim"],
       foes: { fixed: ["student"], at: [[5, 4]], holdTurns: 2 },
@@ -1017,6 +1028,25 @@
         mid: { when: { round: 3 }, text: "When he is hurt he finds a plant to nibble. Nobody here picks on him, but a wide blast can still catch him. If he runs out of strength he only curls up and sleeps." },
         result: { player: "The garden is quiet. Kaipo stretches, and comes to find you.", enemy: "They hold the garden. Kaipo stays beside you. Next time, rest while he is close.",
           none: "The rounds run out, and Kaipo is still beside you." } } },
+    // Someone Is Taking Notes (claude-ai-insight-spec IN1): a Pathfinder alone studies the player, marks the weakness it finds, and goes round.
+    takingNotes: { id: "takingNotes", name: "Someone Is Taking Notes", minTier: 1, weight: 1,
+      arenas: ["tilesetCourt"], quiet: true,
+      foes: { fixed: ["pathfinder"] }, objective: { kind: "classic" },
+      text: {
+        open: "The Pathfinder is looking at you the way you would look at a hillside: where is the way through?",
+        mid: { when: { round: 3 }, text: "When the weak place is found, you will be told. You have one turn before it counts, and it will not be forgotten." },
+        result: { player: "The notebook closes. The page about you is wrong now.", enemy: "It was all in the notebook.", none: "The notes are kept for another day." } } },
+    // Aziza Familiar call teaching scenario (loop 1a2265a60f3): Aziza lodges at 50 Coherence (Steady tier: 45 base LF, 3 turns) with lendTenantFamiliar so any player can call her through Rituals -> Call a familiar without touching the account.
+    azizaFamiliarLesson: { id: "azizaFamiliarLesson", name: "The Tenant Answered", minTier: 2, weight: 1,
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["soldier", "soldier"], at: [[6, 2], [6, 4]], holdTurns: 2 },
+      lendTenant: "aziza", lendTenantCoherence: 50, lendTenantFamiliar: true, quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Aziza is lodged with you at Steady Coherence for this battle. Open Rituals and Call a familiar to bring her onto the field: her Coherence tier sets her strength and how long she stays (at Steady she fights as a standard Familiar for a few turns; at Full Coherence she is stronger and stays the whole battle). This lesson lends her for this battle only and changes nothing in your account.",
+        mid: { when: { round: 3 }, text: "Call Aziza from Rituals -> Call a familiar. Below Steady Coherence she arrives Faint; at Steady she matches a standard Familiar; at Full Coherence she stays until defeated or the battle ends." },
+        result: { player: "The soldiers are down, and the lend ends with the battle.", enemy: "They held the rim. Next time open Rituals and call Aziza to fight beside you.",
+          none: "The rounds run out." } } },
   };
 
   return { SCENARIOS, LAW };

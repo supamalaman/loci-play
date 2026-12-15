@@ -6,10 +6,11 @@
 // "Powerful, game-altering traits should be costly" (Mala, 2026-10-18): prices climb steeply by tier. A win pays about 50 Seeds.
 //
 //   catalog                     → { traitId: tier } every trait she can graft
-//   price(id) / removalPrice(id)
+//   price(id) / removalPrice(id, account)   Surgeon's Rapport rank 2: 1.5 times the graft, not twice
+//   woozyFor(account)           → the anaesthetic's { turns, apLoss, damageMul }; Surgeon's Rapport rank 1: one turn
 //   stock(account)              → three offers, rolled after every battle (seeded by account.battles); a grafted slot
 //                                 stays { sold: true } until the next battle
-//   graft(account, id, { replace })  → { ok, account, reason }   replace: a grafted trait to take out first (full slots)
+//   graft(account, id, { replace, credit })  → { ok, account, reason, owed }   credit: a shortfall joins the debt (bank.js credit); replace: a grafted trait to take out first (full slots)
 //   remove(account, id)         → { ok, account, reason }
 //   slots(account)              → { used, max }
 // Pure functions on the account; the battle reads the self card as it always has, and ui.js applies Woozy at the start.
@@ -21,6 +22,8 @@
   const perksNode = () => require("./keeper-perks.js");   // `=> require(` marks it lazy for the engine-parts walk (merge fix, Bulwark IN)
   const perks = () => (typeof module === "object" && module.exports) ? perksNode()
     : (typeof self !== "undefined" ? self : globalThis).ConceptCombatKeeperPerks;
+  const bankNode = () => require("./bank.js");
+  const bank = () => (typeof module === "object" && module.exports) ? bankNode() : (typeof self !== "undefined" ? self : globalThis).ConceptCombatBank;
   const TIERS = {
     1: { name: "Minor", price: 80 },          // flavour and small edges: about two wins
     2: { name: "Solid", price: 220 },         // a real edge in the right fight
@@ -33,7 +36,7 @@
   // instantRegeneration is not sold (Mala, 2026-11-22: "cant be bought"; reference Game-altering 1400, claude-instant-regeneration-spec).
   const catalog = {
     survivalInstincts: 1, keenSenses: 1, /* the Arctic Guardian, AG1 (graftable at tier 1 like keenSenses) */ coldBorn: 1, nightSighted: 1, hardy: 1, ironStomach: 1, highTolerance: 1, resonantVoice: 1, plantKin: 1, twentyTwentyVision: 1, thinVeil: 1, skyReader: 1, bountyScent: 1,   // skyReader/bountyScent 80; S2 Lab feats
-    fleetFooted: 2, reach: 2, cavalry: 2, vegetativePropagation: 2, stickyFingers: 2, catNap: 2, heavyArmor: 2, squallWalker: 2, moonBlood: 2, gentleHands: 2, bindersPatience: 2,
+    fleetFooted: 2, reach: 2, cavalry: 2, vegetativePropagation: 2, stickyFingers: 2, catNap: 2, heavyArmor: 2, squallWalker: 2, moonBlood: 2, gentleHands: 2, bindersPatience: 2, scavengersGut: 2,
     marrowBank: 3,
     strongGrip: 3, telekinetic: 3, telepathy: 3, insaneReflexes: 3, cybernetic: 3, superSpeed: 3, superHealing: 3,
     superStrength: 4, superDurability: 4, godlyAgility: 4, theLook: 4, perfectConcentration: 4,
@@ -53,12 +56,21 @@
   };
   const WEAKNESSES = new Set(["weakToNigredo", "weakToAlbedo", "weakToCitrinitas", "weakToRubedo", "sinksLikeAStone", "dreamFragile", "supernaturalWeakness", "frail", "oneBlindSpot"]);
   const UNREMOVABLE = new Set(["robot", "immortal", "divine", "distributedIntelligence", "visage"]);   // what you are, not a part she can take out
-  const rules = { slots: 3, offers: 3, weaknessRemoval: 450, removalMul: 2, minRemoval: 180, woozy: { turns: 2, apLoss: 25, damageMul: 0.9 } };
+  const rules = { slots: 3, offers: 3, weaknessRemoval: 450, removalMul: 2, rapportMul: 1.5, minRemoval: 180, woozy: { turns: 2, apLoss: 25, damageMul: 0.9 } };
 
   const isBiology = (id) => ID.traitCategories.biology.includes(id);
   const price = (id) => TIERS[catalog[id]]?.price ?? null;
   const tierOf = (id) => catalog[id] || null;
-  const removalPrice = (id) => WEAKNESSES.has(id) ? rules.weaknessRemoval : Math.max(rules.minRemoval, (price(id) || TIERS[2].price) * rules.removalMul);
+  const rapport = (a) => Math.floor(a?.perks?.surgeonsRapport || 0);
+  const removalPrice = (id, a) => WEAKNESSES.has(id) ? rules.weaknessRemoval : Math.max(rules.minRemoval, (price(id) || TIERS[2].price) * (rapport(a) >= 2 ? rules.rapportMul : rules.removalMul));
+  const woozyFor = (a) => ({ ...rules.woozy, turns: rapport(a) >= 1 ? 1 : rules.woozy.turns });
+  const visited = (a) => ({ ...a, deeds: { ...(a.deeds || {}), labVisits: (a.deeds?.labVisits || 0) + 1 } });   // one operation, one visit
+  // What an operation leaves in the purse: the price in Seeds, or with credit a shortfall on the ledger.
+  function pay(a, cost, credit, reason) {
+    if ((a.seeds || 0) >= cost) return { ok: true, account: { ...a, seeds: a.seeds - cost }, owed: 0 };
+    const c = credit ? bank()?.credit(a, cost) : null;
+    return c?.ok ? c : { ok: false, reason: c?.reason || reason };
+  }
   const traitsOf = (a) => a?.self?.traits || [];
   const has = (a, id) => traitsOf(a).some((t) => (t?.id || t) === id);
   const slots = (a) => ({ used: traitsOf(a).filter((t) => t?.grafted).length, max: rules.slots });
@@ -98,13 +110,15 @@
     if (!has(a, id)) return { ok: false, account: a, reason: "You don't have that trait." };
     if (!isBiology(id)) return { ok: false, account: a, reason: "She only operates on the body: that trait isn't biology." };
     if (UNREMOVABLE.has(id)) return { ok: false, account: a, reason: "That isn't a part. It's what you are." };
-    let cost = removalPrice(id), acct = a, perkSaved = 0;
-    // S7 E1 P4: a direct removal can take the perk; a graft's make-room removal never does (spec: never on a graft).
-    { const KP = perks(); if (!opts.skipPerk && KP) { const q = KP.apply(acct, "madScientist", cost); acct = q.account; cost = q.price; perkSaved = q.saved; } }
-    if ((acct.seeds || 0) < cost) return { ok: false, account: acct, reason: `Removal costs ${cost} Seeds (you have ${acct.seeds || 0}).` };
-    return { ok: true, account: { ...acct, seeds: acct.seeds - cost, woozy: true, self: { ...acct.self, traits: traitsOf(acct).filter((t) => (t?.id || t) !== id) }, labShelf: acct.labShelf?.battles === (acct.battles || 0) ? acct.labShelf : frozen(acct, shelf(acct)) }, cost, perkSaved };   // a removal never reshuffles today's table
+    let cost = removalPrice(id, a), acct = a, perkSaved = 0;
+    // S7 E1 P4: a direct removal can take the perk; a graft's make-room removal never does: graft() prices its own.
+    { const KP = perks(); if (KP) { const q = KP.apply(acct, "madScientist", cost); acct = q.account; cost = q.price; perkSaved = q.saved; } }
+    const paid = pay(acct, cost, opts.credit, `Removal costs ${cost} Seeds (you have ${acct.seeds || 0}).`);
+    if (!paid.ok) return { ok: false, account: acct, reason: paid.reason };
+    acct = paid.account;
+    return { ok: true, owed: paid.owed, account: { ...visited(acct), woozy: true, self: { ...acct.self, traits: traitsOf(acct).filter((t) => (t?.id || t) !== id) }, labShelf: acct.labShelf?.battles === (acct.battles || 0) ? acct.labShelf : frozen(acct, shelf(acct)) }, cost, perkSaved };   // a removal never reshuffles today's table
   }
-  function graft(a, id, { replace = null } = {}) {
+  function graft(a, id, { replace = null, credit = false } = {}) {
     if (!catalog[id]) return { ok: false, account: a, reason: "She can't graft that." };
     if (has(a, id)) return { ok: false, account: a, reason: "You already have it." };
     const table = shelf(a);
@@ -113,14 +127,14 @@
     if (slots(a).used >= rules.slots) {
       if (!replace) return { ok: false, account: a, reason: `All ${rules.slots} surgery slots are full: choose a graft to take out first.` };
       if (!traitsOf(a).some((t) => (t?.id || t) === replace && t.grafted)) return { ok: false, account: a, reason: "Only a grafted trait can make room." };
-      total += removalPrice(replace);
-      if ((a.seeds || 0) < total) return { ok: false, account: a, reason: `Out with the old and in with the new costs ${total} Seeds (you have ${a.seeds || 0}).` };
-      acct = remove(a, replace, { skipPerk: true }).account;
-      acct = { ...acct, seeds: acct.seeds + removalPrice(replace) };   // charged once below, with the graft
+      total += removalPrice(replace, a);
+      acct = { ...a, self: { ...a.self, traits: traitsOf(a).filter((t) => (t?.id || t) !== replace) } };   // one operation, charged once below
     }
-    if ((a.seeds || 0) < total) return { ok: false, account: a, reason: `${ID.traits[id]?.name || id} costs ${total} Seeds (you have ${a.seeds || 0}).` };
-    return { ok: true, account: { ...acct, seeds: a.seeds - total, woozy: true, self: { ...acct.self, traits: [...traitsOf(acct), entry(id)] }, labShelf: frozen(a, table.map((x) => (x === id ? null : x))) }, cost: total };
+    const paid = pay(acct, total, credit, replace && acct !== a ? `Out with the old and in with the new costs ${total} Seeds (you have ${a.seeds || 0}).` : `${ID.traits[id]?.name || id} costs ${total} Seeds (you have ${a.seeds || 0}).`);
+    if (!paid.ok) return { ok: false, account: a, reason: paid.reason };
+    acct = paid.account;
+    return { ok: true, owed: paid.owed, account: { ...visited(acct), woozy: true, self: { ...acct.self, traits: [...traitsOf(acct), entry(id)] }, labShelf: frozen(a, table.map((x) => (x === id ? null : x))) }, cost: total };
   }
 
-  return { TIERS, catalog, WEAKNESSES, rules, price, tierOf, removalPrice, stock, graft, remove, slots, isBiology };
+  return { TIERS, catalog, WEAKNESSES, rules, price, tierOf, removalPrice, woozyFor, stock, graft, remove, slots, isBiology };
 });

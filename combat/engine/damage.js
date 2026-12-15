@@ -49,6 +49,19 @@
       a.maxSoul = soulMaxFor(s.rules, a.soulKind, a.character, a.traits);
       if (a.soul == null) a.soul = a.maxSoul;
     }
+    // Spiritual renewal. Mends soul up to maxSoul; husks and projected (soulless) bodies gain 0, and 0 gain logs nothing.
+    function mendSoul(s, a, n, line) {
+      ensureSoul(s, a);
+      if (!a || a.maxSoul == null || a.husk || a.soulless) return 0;
+      const gain = Math.min(Math.max(0, roundFn(s)(n)), a.maxSoul - a.soul);
+      if (gain <= 0) return 0;
+      a.soul += gain;
+      const text = typeof line === "function" ? line(gain, a)
+        : line === "dryFooting" ? `${a.name} stands dry under a vow and mends ${gain} soul (${a.soul}/${a.maxSoul}) (Dry Footing).`
+        : (line || `${a.name} mends ${gain} soul (${a.soul}/${a.maxSoul}).`);
+      log(s, { kind: "ritual", actor: a.id, target: a.id, tiles: [[a.x, a.y]], spiritual: true, amount: gain, text, why: ["Spiritual renewal mends the soul toward its starting strength."] });
+      return gain;
+    }
     // Spiritual damage. A strike at a projection calls this instead of hit(), so the body keeps its life force.
     function woundSoul(s, src, tgt, potency) {
       ensureSoul(s, src); ensureSoul(s, tgt);
@@ -315,6 +328,29 @@
     const tofuRanged = (src, tgt, inst) => !!src && !!tgt && !!inst && inst.ability !== "strike" && inst.effect !== "strike" && inst.delivery !== "contact" && Math.abs(src.x - tgt.x) + Math.abs(src.y - tgt.y) >= 2;   // Latch Dose's "ranged" (above)
     const tofuArea = (inst) => !!inst && (inst.delivery === "field" || (!!inst.area?.shape && inst.area.shape !== "single"));   // an area technique: a field, or any shape but single (the reading at ~1099 below)
     const movedThisRound = (s, u) => u.movedRound === s.round;
+    // The one reader of an attack's line (R-20261213-124): "high", "middle", "low", or null when it has none. An aim beats height. Only an attack
+    // by somebody on one body has a line: areas, conditions, collisions, fire and the rest of the ground have none, and no stance covers them.
+    function attackLine(s, src, tgt, inst) {
+      if (!inst || !src || !tgt || src.side === tgt.side || !s.actors[src.id]) return null;
+      const ab = C.abilities[inst.ability], shape = inst.area?.shape || ab?.area?.shape;
+      if (inst.delivery === "field" || (shape && shape !== "single")) return null;
+      const St = s.rules.stance;
+      if (inst.aimZone) return St.aims[inst.aimZone] || "middle";
+      const above = (inst.sourceHeight ?? heightAt(s, src.x, src.y)) > heightAt(s, tgt.x, tgt.y);
+      return above || ab?.formRider?.leap || St.leaps.includes(inst.ability) ? "high" : "middle";
+    }
+    // A stance lasts until its holder changes it, is beaten, held, routed, or moved by someone else. One sweep at the end of every action
+    // (actions.js, beside settleHolds), so no forced move or new hold can forget it. moverId: whoever acted may walk and keep the stance.
+    function settleStances(s, moverId = null) {
+      for (const u of Object.values(s.actors)) {
+        const st = u.status?.stance; if (!st) continue;
+        const thrown = (st.at[0] !== u.x || st.at[1] !== u.y) && u.id !== moverId;
+        const why = u.defeated ? "" : H.grappled(s, u) || u.status.held ? "held fast" : thrown ? "thrown off their feet" : u.routed ? "running" : null;
+        if (why === null) { st.at = [u.x, u.y]; continue; }
+        u.status.stance = null;
+        if (why) log(s, { kind: "effect", actor: u.id, tiles: [[u.x, u.y]], text: `${u.name} loses ${s.rules.stance.names[st.line]}: ${why}.` });
+      }
+    }
     function hit(s, src, tgt, inst, potency, why, opts = {}) { const potency0 = potency;
       const sealedHit = s.film?.kind === "banquet" || opts.label === "Burial";   // the Chef's table is sealed: every landed hit inside is direct, with or without an inst (no guard, established guard, ward or godly agility)
       if (tgt && inst?.answeredBy?.includes(tgt.id)) { log(s, { kind: "negate", actor: src?.id, target: tgt.id, answered: true, text: `${inst.name} meets ${tgt.name}'s answer and is gone.` }); return 0; }   // My Answer Has Changed (window.js castAnswer)
@@ -509,6 +545,9 @@
       if (divineStore && potency > 0) divineStore[damageType] = divineHit;
       const divineMultiplier = isTakeoffUnit(tgt) ? 1 : divineHit >= 3 ? autoRules.laterHitMultiplier : divineHit === 2 ? autoRules.secondHitMultiplier : 1;
       let braceMultiplier = 1, physicallyBlocked = false;
+      // The stance covers its own line. A hit is halved once (R-20261213-125): beside a Guard the better of the two counts, never both.
+      const stance = tgt.status.stance, hitLine = stance && potency > 0 && !inst?.directHit && !sealedHit && !inst?.bypassGuard ? attackLine(s, src, tgt, inst) : null, covered = !!hitLine && hitLine === stance.line;
+      let stanceMultiplier = covered ? s.rules.guardMultiplier : 1;
       if ((inst?.directHit || sealedHit) && tgt.status.guard) notes.push(`Direct hit: ${tgt.name}'s guard cannot answer the unpredictable blow.`);
       if (inst?.bypassGuard && tgt.status.guard) notes.push(`Stored energy isn't the original hit: ${tgt.name}'s guard can't answer the release.`);
       if (tgt.status.guard && !inst?.directHit && !sealedHit && !inst?.bypassGuard) {
@@ -526,8 +565,15 @@
           { const er = ClassRuntime?.Teleology?.guardErode(s, src, tgt, guardMultiplier); if (er) { guardMultiplier = er.mult; notes.push(er.note); } }   // Nova Sovereign Guarantee: the guard slips, once
           physicallyBlocked = !!(src && src.side !== tgt.side && (inst || s.actors[src.id] || s.wild?.some(u => u.id === src.id)) && potency > 0 && mult > 0 &&
             roundFn(s)(potency * mult) > roundFn(s)(potency * mult * guardMultiplier));
+          if (covered && stanceMultiplier < guardMultiplier) guardMultiplier = stanceMultiplier; stanceMultiplier = 1;
           mult *= guardMultiplier; notes.push(`${tgt.name} is guarding: ×${guardMultiplier}.`);
         }
+        if (braceMultiplier < 1) stanceMultiplier = 1;
+      }
+      if (hitLine) {
+        const name = s.rules.stance.names[stance.line];
+        if (stanceMultiplier < 1) { physicallyBlocked = mult > 0 && roundFn(s)(potency * mult) > roundFn(s)(potency * mult * stanceMultiplier); mult *= stanceMultiplier; notes.push(`${tgt.name}'s ${name} covers the ${hitLine} line: ×${stanceMultiplier}.`); }
+        else if (!covered) notes.push(`${tgt.name}'s ${name} covers the ${stance.line} line; this comes in ${hitLine}.`);
       }
       if (autoMultiplier < 1) notes.push(`Adaptation auto-attunes to repeated ${C.damageTypes[damageType]?.name || damageType} hits this turn (hit ${hitCount}): ×${autoMultiplier}.`);
     if (divineMultiplier < 1) { mult *= Math.max(autoRules.stackingFloor, divineMultiplier); notes.push(`The Divine Emissary adapts to repeated ${C.damageTypes[damageType]?.name || damageType} hits this Trial (hit ${divineHit}): ×${divineMultiplier}.`); }
@@ -566,8 +612,9 @@
         if (tk.transcended && !tk.completed && tk.immune.length >= 4 && takeoffBonus(tgt) >= 10) { tk.completed = s.round; log(s, { kind: "effect", actor: tgt.id, text: `${tgt.name} completes its takeoff: the bonus doubles. Run.`, why: ["4 immunities and takeoff +10: the runaway bad end."] }); }
       }
       if (src && tgt.exploited?.by === src.id && tgt.exploited.damageType === damageType) { mult *= tgt.exploited.multiplier; notes.push(`Observed weakness exploited: ${C.damageTypes[damageType]?.name || damageType} damage ×${tgt.exploited.multiplier}.`); tgt.exploited = null; }
+      else { const m = potency > 0 ? H.InsightMarks?.live(src, tgt) : null; if (m && m.damageType === damageType) { mult *= m.multiplier; notes.push(`${src.name} presses the weakness it marked: ${C.damageTypes[damageType]?.name || damageType} damage ×${m.multiplier}.`); delete tgt.insightMarks[src.id]; } }   // claude-ai-insight-spec IN1
       if (src && tgt.status.tauntProtection?.source === src.id) { mult *= tgt.status.tauntProtection.multiplier; notes.push(`Taunt braces against this source: damage ×${tgt.status.tauntProtection.multiplier}.`); }
-      if(tgt.status.exposed&&src?.id!==tgt.status.exposed.owner){mult*=1.25;notes.push(tgt.status.exposed.why||"Long View leaves its caster exposed: incoming damage ×1.25 until their next turn.");}
+      if(tgt.status.exposed&&src?.id!==(tgt.status.exposed.by??tgt.status.exposed.owner)){mult*=1.25;notes.push(tgt.status.exposed.why||"Long View leaves its caster exposed: incoming damage ×1.25 until their next turn.");}
       if(tgt.status.attention&&src?.id!==tgt.status.attention.target){mult*=1.25;notes.push("Inattentional blindness: an attacker outside the attended target deals ×1.25 damage.");}
       if(tgt.status.immovable&&damageType==="nigredo"){mult*=0.8;notes.push("Immovable blunts impact damage ×0.8.");}
       // Dense Muscle (Mala, 2026-10-19): ×0.8 to everything but piercing — the Albedo channel ("· piercing")
@@ -872,7 +919,7 @@
         for (const t of Object.values(s.actors)) for (const statusKey of Object.keys(t.status)) if (t.status[statusKey]?.owner === u.id) t.status[statusKey] = null;
       }
       // Exposed detonates a mark early at half strength (Muse-2 interactions): the opening spends the threshold before it matures.
-      const exposedMark = tgt.status.exposed && src?.id !== tgt.status.exposed.owner, crossedHalf = before >= tgt.maxLF * 0.5 && tgt.lf < tgt.maxLF * 0.5;
+      const exposedMark = tgt.status.exposed && src?.id !== (tgt.status.exposed.by ?? tgt.status.exposed.owner), crossedHalf = before >= tgt.maxLF * 0.5 && tgt.lf < tgt.maxLF * 0.5;
       if(tgt.status.tippingPoint&&!tgt.defeated&&(crossedHalf||inst?.concept==="resonance"||exposedMark)){
         const mark=tgt.status.tippingPoint;tgt.status.tippingPoint=null;
         const half = exposedMark && !crossedHalf && inst?.concept !== "resonance", potency = half ? Math.max(1, Math.ceil(mark.potency / 2)) : mark.potency;
@@ -1101,7 +1148,7 @@
       if (dealt > 0 && inst?.stunTempo && !tgt.defeated) {
         addStun(s, src, tgt, inst.stunTempo);
         // Cut-free (Muse-2 interactions): a staggered, exposed fighter stumbles into their own freeze — the bleed opens free.
-        if (tgt.status.stagger?.expiresAt > tgt.ownerTurns && tgt.status.exposed && src?.id !== tgt.status.exposed.owner && !tgt.status.bleed) {
+        if (tgt.status.stagger?.expiresAt > tgt.ownerTurns && tgt.status.exposed && src?.id !== (tgt.status.exposed.by ?? tgt.status.exposed.owner) && !tgt.status.bleed) {
           tgt.status.bleed = { drain: 2, until: tgt.ownerTurns + 2, owner: src.id };
           if (src && !src.defeated) src.status.bloodyHands = { label: "Bloody Hands", owner: src.id, expiresAt: src.ownerTurns + (s.rules.rite?.bloodyHandsTurns ?? 2) };   // Rites (Muse-2): drawing blood opens the blood step
           log(s, { kind: "bleed", actor: tgt.id, text: `${tgt.name} stumbles exposed into the freeze: a cut opens free (2 LF a turn, 2 turns).`, why: ["Stagger + Exposed + Stun: the openings compound."] });
@@ -1213,7 +1260,7 @@
     function fieldLabel(kind) {
       return (((wildRules?.data?.fields || {})[kind] || {}).label) || kind;
     }
-    return { shooterCover, fieldAt, clearField, clearFootprint, clearKindAt, fieldLabel, roundFn, findOpp, hit, soulFrac, soulMaxFor, woundSoul, concentrationProfile, concentrationCheck, applyFall, applyEntryEffects, lineStop, negateAtBarrier, targetInteractions, strikeTarget, schedule, pactLeave,
+    return { lines: { attackLine }, settleStances, shooterCover, fieldAt, clearField, clearFootprint, clearKindAt, fieldLabel, roundFn, findOpp, hit, soulFrac, soulMaxFor, woundSoul, mendSoul, concentrationProfile, concentrationCheck, applyFall, applyEntryEffects, lineStop, negateAtBarrier, targetInteractions, strikeTarget, schedule, pactLeave,
       resolveScheduled, resolveDelayed, opponentsOn, unitsOn, terrainDamagingArea, areaRecipients, settleDeferredCharge, borrowedCharges };
   })();
 });

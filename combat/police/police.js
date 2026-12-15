@@ -2,9 +2,9 @@
 // Chain-of-justice: halt, cuff, seize, detain. Cuffs find the concealed;
 // the locker keeps what it takes. State is JSON-only; no randomness here.
 (function(root,factory){
- if(typeof module==='object'&&module.exports)module.exports=factory();
- else root.ConceptCombatPolice=factory();
-})(typeof self!=='undefined'?self:this,function(){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('../stealth/stealth.js'));
+ else root.ConceptCombatPolice=factory(root.ConceptCombatStealth);
+})(typeof self!=='undefined'?self:this,function(Stealth){
  const IDS=new Set(['halt','cuff','evidence','takedown','arrest']);
  const status=u=>(u.status||={});
  const active=(x,a)=>x&&(x.until==null||x.until>=a.ownerTurns);
@@ -12,7 +12,7 @@
  const courtHolds=(s,t)=>!!t&&(t.acquitted||!!(s.trial&&!s.trial.over&&s.trial.accusedId===t.id));   // in court, or freed by it: the police wait (audit 1.3.447)
  const say=(s,H,a,text,why)=>H.log(s,{kind:'police',actor:a.id,text,...(why?{why}:{})});
  function reveal(s,H,a,t){
-  if(t.status?.concealed){delete t.status.concealed;say(s,H,a,`${t.name} is found: the law doesn't need to see you coming.`);return true;}
+  if(t.status?.concealed){Stealth.noteReveal(s,a,t,'police');delete t.status.concealed;say(s,H,a,`${t.name} is found: the law doesn't need to see you coming.`);return true;}
   return false;
  }
  function cuff(s,H,a,t,rounds){

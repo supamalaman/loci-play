@@ -1,0 +1,45 @@
+{
+  "size_class": "person",
+  "world_height": 0.95,
+  "minimum_pixel_size_px": 96,
+  "runtime_consumed": false,
+  "source": "source/maricha-venice.png",
+  "poses": {
+    "idle": {
+      "canvas": [
+        287,
+        403
+      ],
+      "content_w": 279,
+      "content_h": 395,
+      "foot": [
+        143.5,
+        399
+      ]
+    },
+    "knockback": {
+      "canvas": [
+        259,
+        438
+      ],
+      "content_w": 251,
+      "content_h": 430,
+      "foot": [
+        129.5,
+        434
+      ]
+    },
+    "walk": {
+      "canvas": [
+        304,
+        389
+      ],
+      "content_w": 296,
+      "content_h": 381,
+      "foot": [
+        152.0,
+        385
+      ]
+    }
+  }
+}

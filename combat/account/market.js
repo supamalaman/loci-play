@@ -41,7 +41,7 @@
     orgoniteBase: 6,                               // codex-orgonite §2: under the 10-Seed cast fee at EV
     orgoniteMax: 9,                                // hard ceiling under the fee: standing 100 x top drift x haggle reaches the 2.0 cap (12), which would print
     charmBase: 12,                                 // orgonite charm resale; ×2 cap is 24, under the 40-Seed cost (3 pucks + 10 Seeds)
-    battleParts: { common: 1, uncommonWin: 1 },    // ruling 7: 1c+1u per win until salvage routes parts (loops 1a17c4b1310, 1a17ce1c4d1)
+    battleParts: { common: 1, uncommonWin: 1 },    // ruling 7: 1c+1u per win, kept beside what SALVAGE brings home (R-20261214-01)
     orderPool: ["thief", "rogue", "hacker", "orc", "feralPig", "vampire", "zombie", "tier:shard", "tier:bead", "tier:orb"],
   };
   const PART_NAME = { common: "Common parts", uncommon: "Uncommon parts", rare: "Rare parts" };

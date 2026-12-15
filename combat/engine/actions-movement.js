@@ -69,7 +69,7 @@
         if((a.committed?.noRetreat||a.promise?.surrender==="retreat")&&presidentRules&&!presidentRules.canMove({...presidentUnits(s).find(u=>u.id===a.id),committed:{noRetreat:true}},{x:tx,y:ty},presidentUnits(s).filter(u=>u.side!==a.side)))return "Your commitment has surrendered retreat: that move would increase your distance from the nearest enemy.";
         const baseBudget = H.Injury.moveBudget(s, a, moveBudgetFor(s, a) - (a.pathwayPromise ? 2 : 0));   // the homeward extra sits on top of the legs-adjusted base
         const budget = H.Injury.moveBudget(s, a, moveBudgetFor(s, a)), moveMap = H.movePaths(s, a, budget), route = moveMap.pathTo(tx, ty);   // Injury: the move action reads the same legs budget as moveOptions (wounded −1, maimed 0)
-        if (!route || route.length < 2) return H.gateRefusal(s, a, budget, tx, ty) || `Not reachable within ${budget} move points.`;   // SA4b2: a tile the gate cut off says so
+        if (!route || route.length < 2) return H.gateRefusal(s, a, budget, tx, ty) || H.stopRefusal(s, a, tx, ty) || `Not reachable within ${budget} move points.`;   // SA4b2: a tile the gate cut off says so
         { const wet = H.wetEnd(s, a, tx, ty); if (wet) return wet; }   // True Super Speed: a runner who cannot swim crosses deep water but does not stop on it
         const from = [a.x, a.y], spent = moveMap.dist.get(key(tx, ty)), gate = H.gateStops(s, a);   // SA4b2: the gate tiles, read before the walk
         if (a.pathwayPromise && spent > baseBudget && dist(s, tx, ty, a.pathwayPromise.x, a.pathwayPromise.y) >= dist(s, a.x, a.y, a.pathwayPromise.x, a.pathwayPromise.y)) return "The extra homeward movement is only available when this move reduces distance to the declared destination.";

@@ -55,6 +55,7 @@
     // 4th arg; announce forced T1+). Holds (stays down) when the fire path
     // refuses. Returns an error string or null (fired).
     function fireCard(s, card, targetOverride, why, ctx) {
+      if (s.outcome) return "The battle is over.";   // a sprung plan never reopens a response window once the battle is decided (1.3.600 try 2: a winning blast that also hit a third-side setter left phase "response" with no decider)
       const a = s.actors[card.unitId];
       const mine = lists(s)[card.side] || [];
       const i = mine.indexOf(card);

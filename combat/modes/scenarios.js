@@ -225,7 +225,7 @@
   function warfareBase(base, seed, ctx) {
     const WF = ctx.encounters?.warfare, mons = ctx.W?.data?.monsters;
     if (!WF || !ctx.warfareEventOptions || !ctx.G || !mons) return null;
-    const ev = ctx.warfareEventOptions(seed, { foughtBeside: ctx.foughtBeside || [], mainCharacter: ctx.mainCharacter });
+    const ev = ctx.warfareEventOptions(seed, { foughtBeside: ctx.foughtBeside || [], talkedDown: ctx.talkedDown || [], familiarFaces: ctx.familiarFaces || 0, mainCharacter: ctx.mainCharacter });
     let arena = ctx.G.designed(WF.arena); if (ctx.V) arena = ctx.V.populate(arena, { seed });
     const initialWild = [["feralPig", [7, 3]], ["termites", [7, 5]]].filter(([kind]) => mons[kind]).map(([kind, at], i) => ({ id: `warfare-wild-${i + 1}`, kind, form: mons[kind].form, name: mons[kind].name,
       reason: "the three-faction clash", born: 1, x: at[0], y: at[1], lf: mons[kind].lf, maxLF: mons[kind].lf, status: {} }));
@@ -457,7 +457,7 @@
     if (unbound) { const taken = new Set((out.participants || []).filter((p) => p.at).map((p) => K(...p.at)));
       out = { ...out, startingActor: "player", tandemTrial: { summon: unbound, at: S.foes.at?.[0] ? foeSpot(out.arenaData, ctx, taken, S.foes.at[0]) : null, rounds: S.objective.deadline } }; }
     if (boundTandem) out = { ...out, startingActor: "player", tandemTrial: { summon: boundTandem, at: null, rounds: S.objective.deadline, bound: true } };
-    if (S.lendTenant) out = { ...out, tenant: { id: S.lendTenant, coherence: ctx?.rules?.tenancy?.rungs?.[1]?.from ?? 20, borrowed: true } };   // Exile T0a: the exile lodges for this battle only (engine/tenancy.js; ui.js keeps it and settles nothing)
+    if (S.lendTenant) out = { ...out, tenant: { id: S.lendTenant, coherence: S.lendTenantCoherence ?? (ctx?.rules?.tenancy?.rungs?.[1]?.from ?? 20), borrowed: true, ...(S.lendTenantFamiliar ? { lendFamiliar: true } : {}) } };   // Exile T0a: the exile lodges for this battle only (engine/tenancy.js; ui.js keeps it and settles nothing)
     if (Array.isArray(S.lend) && S.lend.length) out = { ...out, lendSummons: S.lend.slice() };
     if (typeof S.lendConcept === "string" && S.lendConcept) {   // Prophecy S2 teaching: a concept lent as the player's secondary for this battle only; nothing is written to the account
       const P = out.loadouts?.player || {};

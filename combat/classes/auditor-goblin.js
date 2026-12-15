@@ -1,6 +1,6 @@
 "use strict";
 // Auditor Goblin W2. Trait-owned precedent travels to any bearer; records are witnessed, battle-local and JSON-only.
-(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.ConceptCombatAuditor=factory();})(typeof self!=="undefined"?self:this,function(){
+(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory(require("../stealth/stealth.js"));else root.ConceptCombatAuditor=factory(root.ConceptCombatStealth);})(typeof self!=="undefined"?self:this,function(Stealth){
   const LAW="laws_of_gods_of_men", TRAIT="citesPrecedent";
   const has=(u,t)=>(u?.traits||[]).some(x=>(typeof x==="string"?x:x.id)===t);
   const live=u=>!!u&&!u.defeated&&!u.notArrived&&!u.escaped;
@@ -70,7 +70,7 @@
       }
       let revealed=0,taxed=0;
       for(const t of Object.values(s.actors))if(hostile(s,a,t,H)&&H.dist(s,a.x,a.y,t.x,t.y)<=R.radius&&H.dreamSame(s,a.x,a.y,t.x,t.y)){
-        if(t.status?.concealed){delete t.status.concealed;revealed++;}
+        if(t.status?.concealed){Stealth.noteReveal(s,a,t,"audit");delete t.status.concealed;revealed++;}
         if(H.hasSight(s,a.x,a.y,t.x,t.y)&&zones(s,a).some(e=>(e.tiles||[]).some(([x,y])=>x===t.x&&y===t.y))){t.tempoDebt=(t.tempoDebt||0)+R.tax;taxed++;}
       }
       const restored=Math.max(0,Math.min(R.refundCap,finds*R.pfPerFind,(a.maxPF||a.pf)-a.pf));a.pf+=restored;

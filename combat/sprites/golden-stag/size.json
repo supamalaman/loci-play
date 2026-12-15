@@ -1,0 +1,45 @@
+{
+  "size_class": "person",
+  "world_height": 0.95,
+  "minimum_pixel_size_px": 96,
+  "runtime_consumed": false,
+  "source": "Golden Stag Pixel Sprite Sheet.png (cut by Shears CU, 2026-10-30; the same height as the other look of the same character)",
+  "poses": {
+    "idle": {
+      "canvas": [
+        220,
+        273
+      ],
+      "content_w": 212,
+      "content_h": 265,
+      "foot": [
+        110.0,
+        269
+      ]
+    },
+    "walk": {
+      "canvas": [
+        263,
+        273
+      ],
+      "content_w": 255,
+      "content_h": 265,
+      "foot": [
+        131.5,
+        269
+      ]
+    },
+    "knockback": {
+      "canvas": [
+        271,
+        253
+      ],
+      "content_w": 263,
+      "content_h": 245,
+      "foot": [
+        135.5,
+        249
+      ]
+    }
+  }
+}

@@ -121,7 +121,7 @@
   // The duel order wrapped: a new take, not a new round. Reactions reset; the
   // outside round, weather, wild and scheduled events stay frozen.
   function filmWrap(s, H) {
-    const f = s.film; if (!f || f.kind === "banquet") return;   // a banquet wraps itself (banquet/banquet.js)
+    const f = s.film; if (!f || (f.kind && f.kind !== "film")) return;   // non-film rooms (banquet, cardDuel) wrap themselves
     f.turn += 1;
     for (const id of s.order) if (s.actors[id]) s.actors[id].reaction = s.rules.reactionsPerRound;
     H.log(s, { kind: "film", actor: f.owner, text: `Take ${f.turn}.` });
@@ -139,7 +139,7 @@
   // After every duel turn: CUT (the mark fell), ruin (the cast fell), or
   // nothing yet. A routed mark stays: the set is enclosed (Mala, 2026-10-19).
   function resolveCheck(s) {
-    const f = s.film; if (!f || f.kind === "banquet") return null;   // a banquet has no mark: never "cut"
+    const f = s.film; if (!f || (f.kind && f.kind !== "film")) return null;   // non-film rooms (banquet, cardDuel) resolve themselves
     const { mark, costar, cameo } = duelState(s);
     if (!mark || mark.defeated) return "cut";
     const castGone = !costar || costar.defeated;
@@ -206,7 +206,7 @@
     if (s.insight?.knowledge) delete s.insight.knowledge[id];
   }
   function collapse(s, H, kind) {
-    const f = s.film; if (!f || f.kind === "banquet") return;
+    const f = s.film; if (!f || (f.kind && f.kind !== "film")) return;
     const sv = f.saved, owner = sv.actors[f.owner];
     if (kind === "cut") {
       H.log(s, { kind: "film", actor: f.owner, text: `${owner?.name || "The Director"} yells "CUT!"` });
@@ -231,7 +231,7 @@
 
   function callCut(s, a, H) {
     const f = s.film;
-    if (!f || f.kind === "banquet" || f.owner !== a.id) return "No film of yours is shooting.";   // a banquet has no Call CUT
+    if (!f || (f.kind && f.kind !== "film") || f.owner !== a.id) return "No film of yours is shooting.";   // non-film rooms have no Call CUT
     collapse(s, H, "early");
     return null;
   }

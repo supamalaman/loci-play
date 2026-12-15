@@ -81,7 +81,7 @@
       (s.pending.answers ||= []).push({ defender: d.id, ability: opt.ability });
     }
     function reactiveOptions(s, d, inst, truth = false) {
-      const R = RD(s); if (!R?.enabled || !d || d.defeated || inst.directHit || s.film?.kind === "banquet" || inst.quickened || inst.audienceOnly || !(d.reaction > 0)) return [];   // the Chef's table: no reaction inside
+      const R = RD(s); if (!R?.enabled || !d || d.defeated || inst.directHit || s.film?.kind === "banquet" || s.film?.kind === "cardDuel" || inst.quickened || inst.audienceOnly || !(d.reaction > 0)) return [];   // the Chef's table and Card Game: no reaction inside
       if (!inst.announced && !seesItComing(s, d, inst)) return [];
       const atk = s.actors[inst.owner], out = [], shown = shownDelivery(s, d, inst, truth);   // the delivery the defender believes (truth: what it would see unfooled)
       const targeted = opponentsOn(s, atk, inst.tiles, false).some((u) => u.id === d.id);
@@ -151,7 +151,7 @@
     // Opened by the ability handler (actions.js) for an unannounced attack. False when nobody can answer it. Previews skip
     // it, except the AI's answer model (s.answerPreview, engine/ai.js), which plays out the answer it expects.
     function openReactionWindow(s, a, inst, d) {
-      const R = RD(s); if (!R?.enabled || (s.preview && !s.answerPreview) || inst.announced || inst.deception || inst.audienceOnly || inst.quickened || inst.directHit || s.film?.kind === "banquet") return false;   // the Chef's table: no window opens inside
+      const R = RD(s); if (!R?.enabled || (s.preview && !s.answerPreview) || inst.announced || inst.deception || inst.audienceOnly || inst.quickened || inst.directHit || s.film?.kind === "banquet" || s.film?.kind === "cardDuel") return false;   // the Chef's table and Card Game: no window opens inside
       const eff = d.effect === "prototype" ? inst.effect : d.effect, tgt = ["prototype", "recombine"].includes(d.effect) ? inst.target : d.target;   // Innovation: judge a copy by what it became (its manifest), not the slot
       if (d.timing === "delayed" || !(inst.potency > 0) || (eff !== "damage" && d.effect !== "recombine") || !["enemy", "tile"].includes(tgt)) return false;   // an attack aimed at a unit, or at tiles you stand on
       const targets = opponentsOn(s, a, inst.tiles, false);
@@ -328,6 +328,24 @@
       if (!s.outcome) endTurn(s);
     
     }
+    // Kenjutsu K2 (R-20261213-125): the stance already does what a Guard would do to this one, and the window says so before the reaction is spent.
+    function stanceCovers(s, d, inst) {
+      const stance = d.status?.stance; if (!stance) return false;
+      return !!inst.grab || (!inst.bypassGuard && H.lines.attackLine(s, s.actors[inst.owner], d, inst) === stance.line);
+    }
+    // The game stops for a grab, as it does for an announced or a delayed attack (R-20261213-125): Guard, get clear, or let it come. A plain
+    // Strike stops for nothing. Shut with the stances until K5 (rules.stance.on). Previews skip it: the AI weighs a grab by its odds.
+    function openGrabWindow(s, a, t) {
+      if (!s.rules.stance?.on || s.preview || s.pending || t.reaction <= 0 || (H.Injury?.gradeOf(t, "head") || 0) === 2) return false;
+      const reach = s.rules.grapple.range, tiles = [];
+      for (let y = a.y - reach; y <= a.y + reach; y++) for (let x = a.x - reach; x <= a.x + reach; x++) if (H.inside(s, x, y) && dist(s, a.x, a.y, x, y) <= reach) tiles.push([x, y]);
+      const inst = { grab: true, owner: a.id, target: t.id, name: "Grapple", ability: null, delivery: "contact", tiles, announce: `${a.name} reaches for a hold.` };
+      if (!responseOptions(s, t, inst).length) return false;
+      s.phase = "response";
+      s.pending = { inst, attacker: a.id, defenders: [t.id], responded: [], lookedAway: [], announcedTiles: tiles };
+      log(s, { kind: "incoming", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${a.name} reaches for a hold on ${t.name}.`, why: [`${t.name} may spend the reaction to Guard, which makes the hold harder, or to dodge out of reach.`] });
+      return true;
+    }
     function responseOptionsAll(s, d, inst) {
       if (inst.gradeCollapse) return gradeDodgeOptions(s, d, inst);
       if (H.Instinct.lying(d)) return [];   // a lying unit has no response window
@@ -336,13 +354,13 @@
       if (inst.submissionFinish) return d.reaction > 0 && !d.soulless ? [{ kind: "breakHold", apCost: s.rules.submission.finishBreakAp }] : [];   // Submission finish: break the hold, or submit
       if((d.lastTechniqueConcept==="focus"||d.focus?.earned)&&d.focus&&d.focus.target!==inst.owner)return [];
       if(d.status.attention&&d.status.attention.target!==inst.owner)return [];
-      if (inst.directHit || s.film?.kind === "banquet") return [];   // the Chef's table, or Drunken Monkey Style: too unpredictable to answer — no guard, no dodge
+      if (inst.directHit || s.film?.kind === "banquet" || s.film?.kind === "cardDuel") return [];   // the Chef's table, Card Game, or Drunken Monkey Style: no guard, no dodge inside
       const freeRead = d.freeReactionVs === inst.owner;
-      const reactive = inst.convene ? [] : reactiveOptions(s, d, inst);
+      const reactive = inst.convene || inst.grab ? [] : reactiveOptions(s, d, inst);
       if (s.pending?.reactive && !nothingSudden(s, d, inst)) return reactive;   // unannounced: only a reactive technique answers it (a blurred speedster answers it in full: SS2)
       if (d.reaction <= 0 && !freeRead) return [];
       const watching = d.status.overwatch?.expiresAt > d.ownerTurns;   // Overwatch (Muse-2): the held reaction is spent — no guard, no dodge (reactive techniques still answer)
-      const opts = watching || inst.convene ? [] : [{ kind: "guard" }];
+      const opts = watching || inst.convene ? [] : [{ kind: "guard", ...(stanceCovers(s, d, inst) ? { covered: d.status.stance.label } : {}) }];
       if (!watching && inst.ability === "arrest" && !d.status?.kneeling && (!H.Dispatch || H.Dispatch.wantsTrial(s, d))) opts.push({ kind: "kneel" });   // answer cuffs by kneeling: claim trial (only while the docket is open; loop 1a17c856419)
       const P = paths(s, d.x, d.y, H.Injury.dodgeReach(s, d), "move");
       const area = new Set((s.pending?.announcedTiles || inst.announcedTiles || inst.tiles).map((t) => key(t[0], t[1])));
@@ -400,6 +418,7 @@
       if (p.inst.gradeCollapse && !["reposition", "none"].includes(act.response)) return "Dodge clear or take the collapse.";
       if (p.inst.convene && !["reposition", "none"].includes(act.response)) return "Answer the summons by dodging or appearing in court.";
       const freeRead = !p.inst.gradeCollapse && d.freeReactionVs === p.attacker;
+      if (p.inst.grab && !["guard", "reposition", "dodgeThrow", "none"].includes(act.response)) return "Answer a grab with Guard or a dodge, or let it come.";
       if (p.inst.submissionFinish && !['breakHold', 'none'].includes(act.response)) return 'Break the hold or tap out.';
       if (act.response === 'breakHold' && p.inst.submissionFinish) { if (d.reaction <= 0) return 'No reaction left to break the hold.'; d.reaction -= 1; d.tempoDebt = (d.tempoDebt || 0) + s.rules.submission.finishBreakAp; p.broke = true; H.slipFree(s, d, `breaks the finishing hold (${s.rules.submission.finishBreakAp} AP owed next turn)`); p.responded.push(id); skipUnable(s); return; }
       if(act.response === "lookAway"&&p.inst.audienceOnly){d.reaction-=1;p.lookedAway.push(id);log(s,{kind:"respond",actor:id,text:`${d.name} looks away from the Actor's performance (reaction spent).`});}
@@ -487,6 +506,12 @@
         maybeEndTurn(s, a);
         return;
       }
+      if (p.inst.grab) {   // Kenjutsu K2: answered, and now the hold lands or misses
+        const t = s.actors[p.inst.target]; if (t) H.landGrab(s, a, t);
+        H.checkOutcome?.(s);
+        maybeEndTurn(s, a);
+        return;
+      }
       if (p.inst.submissionFinish) {   // nobody broke it: the finish lands
         const t = s.actors[p.inst.target]; if (!p.broke && t && !t.defeated) H.submitFoe(s, a, t, `${t.name} did not break the finish.`);
         H.checkOutcome?.(s);
@@ -538,6 +563,6 @@
       else maybeEndTurn(s, a);
     }
 
-    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, openReactionWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow, lfRefuse, lfPay };   // lfRefuse/lfPay: the class hook's borrowPerform (engine.js) pays an echo's LF price through these too (Ajin L1b)
+    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, openReactionWindow, openGrabWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow, lfRefuse, lfPay };   // lfRefuse/lfPay: the class hook's borrowPerform (engine.js) pays an echo's LF price through these too (Ajin L1b)
   })();
 });

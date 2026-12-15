@@ -106,7 +106,7 @@
           if(e.recipient!=="self"&&e.recipient!=="ally"&&H.targetInteractions(s,a,t,inst,0).stop){stopped.add(t.id);continue;}   // placed support is not an attack: membrane/parry answer attacks, not gifts
           if(e.key==="push")knock(s,a,t,p.tiles,inst,"push");
           if(e.key==="stagger")addStun(s,a,t,p.ap);
-          if(e.key==="reveal")delete t.status.concealed;
+          if(e.key==="reveal"){H.Stealth?.noteReveal(s,a,t,"technique");delete t.status.concealed;}
           if(e.key==="root")t.status.rooted={scribed:true,label:inst.name,owner:t.id,expiresAt:t.ownerTurns+p.duration+1};
           if(e.key==="itemLock")t.status.scribedItemLock={label:inst.name,owner:t.id,expiresAt:t.ownerTurns+p.duration+1};
           if(e.key==="ward")t.status.ward={label:inst.name,owner:t.id,expiresAt:t.ownerTurns+p.duration,protection:p.protection};
@@ -162,12 +162,15 @@
       }
       if (inst.effect === "architectDesign") {
         const [lx, ly] = inst.tiles[0], own = s.barriers.find(b => b.x === lx && b.y === ly && b.owner === a.id && b.architectDesign);
-        if (own) {   // lower: erase one segment of your own screen (remove's old price: 10 AP, 0 ΦF)
-          s.barriers = s.barriers.filter(b => b !== own);
+        const DB = ClassRuntime?.designBuild, wall = !own && DB?.wallAt(s, a, lx, ly);
+        if (own || wall) {   // lower: erase one segment of your own screen (remove's old price: 10 AP, 0 ΦF)
+          if (own) s.barriers = s.barriers.filter(b => b !== own);
           a.tempo = Math.min(a.tempoCapacity ?? 999, a.tempo + Math.max(0, (inst.tempoCost ?? 35) - 10)); a.pf = Math.min(a.maxPF ?? 99, a.pf + (inst.cost ?? 5));
+          if (wall) return DB.lower(s, a, wall, H);
           log(s, { kind: "design", actor: a.id, tiles: [[lx,ly]], from: [a.x,a.y], text: `${a.name} erases a design segment at (${lx},${ly}); the passage opens immediately.`, why: ["Lowering edits the permanent screen directly; the rest of the line stands.", "Lowering is quick work: most of the Wall's price is refunded."] });
           return;
         }
+        if (vegetation && DB?.drafts(s, a)) return DB.raise(s, a, inst.tiles, vegetation.makeObject, H);   // Design-Build DB1: beside an Engineer, walls that can be broken
         const tiles = [];
         for (const [x,y] of inst.tiles) {
           const wall = { id: "b" + (++s.seq), owner: a.id, x, y, concept: "boundary", protection: 1000, permanent: true,
@@ -584,7 +587,7 @@
         if(!targetActor){log(s,{kind:"miss",actor:a.id,text:`${inst.name} has no living target.`});return;}
         a.caseMark={target:targetId,expiresAt:a.ownerTurns+(inst.duration||2)};
         let revealed=0;
-        for(const u of Object.values(s.actors)) if(!u.defeated&&u.side!==a.side&&u.status?.concealed&&dist(s,a.x,a.y,u.x,u.y)<=4){ delete u.status.concealed; revealed++; log(s,{kind:"reveal",actor:a.id,target:u.id,tiles:[[u.x,u.y]],text:`${u.name} is written into the case notes: revealed.`,why:["Case Notes reads every hidden foe within 4."]}); }
+        for(const u of Object.values(s.actors)) if(!u.defeated&&u.side!==a.side&&u.status?.concealed&&dist(s,a.x,a.y,u.x,u.y)<=4){ H.Stealth?.noteReveal(s,a,u,"caseNotes"); delete u.status.concealed; revealed++; log(s,{kind:"reveal",actor:a.id,target:u.id,tiles:[[u.x,u.y]],text:`${u.name} is written into the case notes: revealed.`,why:["Case Notes reads every hidden foe within 4."]}); }
         log(s,{kind:"focus",actor:a.id,target:targetId,tiles:[[targetActor.x,targetActor.y]],text:`${a.name} writes up ${targetActor.name}: marked for ${inst.duration||2} of her turns${revealed?`; ${revealed} hidden foe${revealed===1?"":"s"} revealed`:""}.`,why:["The marked foe's next caught shot banks at the primed rate, and the mark is spent."]});
         return;
       }
@@ -969,7 +972,7 @@
         const trapKnown = (u, t) => !!(u?.trapSeen?.[trapKey(t)]) || t.hidden < 0.4 || t.ownerSide === u?.side;
         const veiled = (u) => !!u && !u.defeated && u.side !== a.side && !!u.status?.concealed && (u.status.concealed.until == null || u.status.concealed.until >= u.ownerTurns);
         const learnTrap = (t) => { H.Observation.recordFact(s,a,{id:`trap:${s.traps.indexOf(t)}:${t.owner}:${t.x},${t.y}`,kind:"trap",index:s.traps.indexOf(t),owner:t.owner,at:[t.x,t.y],text:`Verified trap at (${t.x},${t.y}).`},inst.effect); for (const u of Object.values(s.actors).filter((u) => !u.defeated && u.side === a.side)) { (u.trapSeen ||= {})[trapKey(t)] = true; } };
-        const unveil = (u, why) => { H.Observation.recordFact(s,a,{id:`location:${u.id}:${u.x},${u.y}:${s.round}`,kind:"location",subject:u.id,at:[u.x,u.y],text:`${u.name} revealed at (${u.x},${u.y}).`},why); delete u.status.concealed; log(s, { kind: "reveal", actor: a.id, target: u.id, tiles: [[u.x, u.y]], text: `${u.name} is revealed: ${why}.` }); };
+        const unveil = (u, why) => { H.Observation.recordFact(s,a,{id:`location:${u.id}:${u.x},${u.y}:${s.round}`,kind:"location",subject:u.id,at:[u.x,u.y],text:`${u.name} revealed at (${u.x},${u.y}).`},why); H.Stealth?.noteReveal(s, a, u, why); delete u.status.concealed; log(s, { kind: "reveal", actor: a.id, target: u.id, tiles: [[u.x, u.y]], text: `${u.name} is revealed: ${why}.` }); };
         if (inst.effect === "survey") {
           const loot = !!H.States?.huntSurvey?.(s, a);   // Treasure Hunter (TH1b): his Survey also marks the nearest unsurveyed pickup (engine/states.js); everyone else's is unchanged
           const cands = [];
@@ -1024,7 +1027,7 @@
         const revealed = [];
         for (const t of (s.traps || []).filter((t) => !t.spent && t.ownerSide !== a.side && (inst.tiles || []).some(([x, y]) => x === t.x && y === t.y))) { H.Observation.recordFact(s, a, { id: `trap:${s.traps.indexOf(t)}:${t.owner}:${t.x},${t.y}`, kind: "trap", index: s.traps.indexOf(t), owner: t.owner, at: [t.x, t.y], text: `Screamed-out trap at (${t.x},${t.y}).` }, inst.effect); for (const u of Object.values(s.actors).filter((u) => !u.defeated && u.side === a.side)) (u.trapSeen ||= {})[`${t.x},${t.y}:${t.ownerSide || "?"}`] = true; revealed.push("a buried trap"); }
         for (const u of Object.values(s.actors || {}).filter((u) => !u.defeated && u.side !== a.side && (inst.tiles || []).some(([x, y]) => x === u.x && y === u.y))) {
-          if (u.status?.concealed) { H.Observation.recordFact(s, a, { id: `location:${u.id}:${u.x},${u.y}:${s.round}`, kind: "location", subject: u.id, at: [u.x, u.y], text: `${u.name} is revealed at (${u.x},${u.y}).` }, "voidScream"); delete u.status.concealed; log(s, { kind: "reveal", actor: a.id, target: u.id, tiles: [[u.x, u.y]], text: `${u.name} is revealed: Void Scream.` }); revealed.push(u.name); }
+          if (u.status?.concealed) { H.Observation.recordFact(s, a, { id: `location:${u.id}:${u.x},${u.y}:${s.round}`, kind: "location", subject: u.id, at: [u.x, u.y], text: `${u.name} is revealed at (${u.x},${u.y}).` }, "voidScream"); H.Stealth?.noteReveal(s, a, u, "voidScream"); delete u.status.concealed; log(s, { kind: "reveal", actor: a.id, target: u.id, tiles: [[u.x, u.y]], text: `${u.name} is revealed: Void Scream.` }); revealed.push(u.name); }
           hit(s, a, u, inst, (inst.potency || 0) * (inst.mult || 1), [`${a.name} screams ${u.name} down the cone.`]);
           if (!u.defeated) { a.cipherBreak = { foe: u.id }; revealed.push(`${u.name}, broken`); }
         }
@@ -1330,6 +1333,7 @@
         }
         if (ev.kind === "bridgeCollapse") (s.dreamRecent ||= {}).bridgeCollapse = true;   // ambient dreams hear the bridge go
         if (ev.text) log(s, { kind: "terrain", actor: source.id, tiles: ev.at ? [ev.at] : undefined, text: ev.text });
+        if (ev.kind === "destroyed" && s.draftedBy) ClassRuntime?.designBuild.fell(s, ev, H);
         if (source && ev.kind === "damage" && ev.id === "house") H.houseHarmed?.(s, source, ev);   // property rights (engine/houses.js)
         const fixture = ev.kind === "damage" ? (s.arena.objects || []).find(o => o.id === ev.id) : null;
         const grimeAt = ev.at || (fixture ? [fixture.x, fixture.y] : null);
@@ -1375,6 +1379,12 @@
             hit(s, source, unit, null, ev.damage, [ev.text || "Terrain impact."], { label: ev.kind === "slide" ? "Rockslide" : "Terrain impact", damageType: ev.channel || "nigredo",
               damageMul: fallingObject ? (unit.passives?.fallingObjectDamageMul || 1) : 1 });
             if (ev.stagger && !unit.defeated) addStun(s, source, unit, 10);
+          }
+          if (unit && !unit.defeated && ev.kind === "bridgeFall" && ev.swept) {   // the collapse text: over deep water the faller is swept to the nearest bank (structures.js damageBridge)
+            const open = ([x, y]) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !actorAt(s, x, y) && !barrierAt(s, x, y), dry = (t) => open(t) && !H.waterAt(s, t[0], t[1]);
+            let bank = ev.to && dry(ev.to) ? ev.to : null;   // a bank is dry ground; the nearest open tile only where no dry one is near
+            for (const ok of [dry, open]) for (let r = 1; !bank && r <= 3; r++) for (let dy = -r; dy <= r && !bank; dy++) for (let dx = -r; dx <= r && !bank; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && ok([ev.at[0] + dx, ev.at[1] + dy])) bank = [ev.at[0] + dx, ev.at[1] + dy];
+            if (bank) { unit.x = bank[0]; unit.y = bank[1]; log(s, { kind: "move", actor: unit.id, tiles: [bank], text: `${unit.name} is swept to the bank at (${bank[0]},${bank[1]}).` }); }
           }
         }
         if (ev.kind === "carried" && ev.from && ev.to) {

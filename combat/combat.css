@@ -94,6 +94,8 @@
 .cc-facts span { font: max(var(--pn-text-floor), calc(11.5px * var(--pn-text-step))) ui-monospace, Menlo, monospace; background: #0b1030; border: 1px solid #3c4a85; border-radius: 4px; padding: 0 6px; }
 .cc-facts .cc-multi { border-color: #ef6f6c; color: #ffb4ad; }
 .cc-edge-note { font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); color: #e9c46a; margin: 3px 0; }
+.cc-gift-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.cc-gift-pick button[aria-pressed="true"] { border-color: #8fd3a4; color: #d8f5e0; }
 .cc-edge-note a, .cc-why a, .cc-detail a { color: #e9c46a; }
 .cc-check { display: block; font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); margin-top: 6px; color: #dfe3ff; }
 .cc-check input { vertical-align: -2px; margin-right: 4px; }
@@ -855,6 +857,9 @@
 .cc-museum-scene { margin:10px 0; padding:12px 14px; border:1px solid var(--pn-accent, #e9c46a); border-radius:var(--pn-r, 14px); background:var(--pn-surface, #26232c); color:var(--pn-text, #f3eee2); }
 .cc-museum-place { list-style:none; padding:0; margin:8px 0; display:flex; flex-wrap:wrap; gap:8px; }
 .cc-hall-offer { display:flex; gap:12px; align-items:center; justify-content:space-between; padding:10px 0; border-top:1px solid #3a3550; }
+.cc-offer-buy { flex:none; display:flex; flex-direction:column; gap:6px; }   /* the price, and credit under it */
+.cc-offer-buy button { white-space:nowrap; }
+.cc-lab-offer label { flex:none; }
 .cc-hall-offer p { margin:4px 0 0; font-size:max(var(--pn-text-floor), calc(13px * var(--pn-text-step))); }
 .cc-hall-note { color:#ffe9a8; }
 .cc-lab { max-width:640px; text-align:left; }

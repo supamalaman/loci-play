@@ -26,6 +26,11 @@
 //   repayLoan(account, n)          → { ok, account, paid, line } | { ok: false, reason } (lowers account.debt; in full
 //                                    on time: lodged vessels home, standing +1)
 //   foldDebt(account, seeds)       → { account, line }: in-battle debt carried home (vows/debt.js finishOwed) joins the loan
+// Credit at the Lab and the Hall (interaction perks S3b, I-04 (b)): plain debt in account.debt, never a loan, so it has no
+// interest, no due day and no say in bank standing; claimStipend (vows/debt.js) or repayLoan clears it.
+//   CREDIT                         → { short, pct, pctPerRank, stopAt }: how far short, the markup in percent, when it stops
+//   credit(account, price)         → { ok, account, owed, short } | { ok: false, reason } (pays the price; a shortfall joins the debt)
+//   creditText(account)            → the line both counters show
 // SB3 ventures (Cuddy BD, 2026-12-05; spec 2c, T12-T14): a stake locked 5 bank days that pays by what you do meanwhile.
 //   (inside) VENTURES: kiln / board / stall, each venture's rate and cap; ventureCount(account, kind): the running count it
 //   reads now (market.fired, board.done, market.soldTotal + market.daySales); the window is that count less the count at open
@@ -57,6 +62,7 @@
     garnishMin: 5,            // ... at least 5, or the whole payout when it is smaller
   };
   const VESSELS = ["shard", "bead", "orb"];
+  const CREDIT = { short: 150, pct: 150, pctPerRank: 15, stopAt: 300 };
   const VENTURES = {
     kiln: { name: "Kiln Venture", per: 0.1, cap: 1.5 },     // 1 + 0.1 per vessel fired at the Kiln in the window
     board: { name: "Board Venture", per: 0.15, cap: 1.6 },  // 1 + 0.15 per Board contract completed in the window
@@ -179,6 +185,23 @@
     const loan = b.loan ? { ...b.loan, principal: Math.min(cap, b.loan.principal + n) } : newLoan(b, Math.min(cap, n));
     return { account: { ...a, debt: owedOf(a) + n, bank: { ...b, loan } }, line: "Debt carried home becomes a bank loan." };
   }
+  // Buying on credit. Clean Books takes 15 points a rank off the markup. A loan whose debt is already cleared closes first, so new
+  // debt cannot reopen it, and an open loan's interest stays on what was owed before the purchase.
+  const creditPct = (a) => CREDIT.pct - CREDIT.pctPerRank * Math.max(0, Math.floor(a?.perks?.cleanBooks || 0));
+  function credit(a0, price) {
+    const seeds = int(a0 && a0.seeds), cost = int(price), short = cost - seeds;
+    if (short <= 0) return { ok: true, account: { ...a0, seeds: seeds - cost }, owed: 0, short: 0 };
+    if (owedOf(a0) >= CREDIT.stopAt) return { ok: false, reason: `No more credit: you owe ${owedOf(a0)} Seeds. Owe less than ${CREDIT.stopAt} first.` };
+    if (short > CREDIT.short) return { ok: false, reason: `You are ${short} Seeds short, and credit covers at most ${CREDIT.short}.` };
+    const { a } = settled(a0), before = owedOf(a), owed = Math.ceil(short * creditPct(a) / 100), b = bankOf(a);
+    const bank = b.loan ? { bank: { ...b, loan: { ...b.loan, principal: Math.min(b.loan.principal, before) } } } : {};
+    return { ok: true, account: { ...a, ...bank, seeds: 0, debt: before + owed }, owed, short };
+  }
+  function creditText(a) {
+    const owes = owedOf(a) ? `You owe ${owedOf(a)} Seeds. ` : "";
+    if (owedOf(a) >= CREDIT.stopAt) return `${owes}No more credit until you owe less than ${CREDIT.stopAt}.`;
+    return `${owes}Up to ${CREDIT.short} Seeds short? Buy on credit: ${creditPct(a) / 100} times what you are short joins what you owe, and part of your battle pay goes to it until it is cleared.`;
+  }
   // The loan's part of the bank day (spec 2e steps 1 and 2): garnish an overdue loan, else add the day's interest.
   function loanDay(a, b, payout, lines) {
     if (!b.loan) return { a, b };
@@ -272,5 +295,5 @@
     const bank = { ...b, savings, pending: day.pending, standing, savedDays, day: b.day + 1, ventures: vd.running };
     return { account: { ...a, seeds: int(a.seeds) + fromPending + paidDividend + stakes + profit, bank }, lines, minted: fromPending + paidInterest + profit + paidDividend };
   }
-  return { RULES, bankOf, normalizeBank, deposit, withdraw, savingsInterest, dividendOf, clampDay, settleBankDay, loanCap, loanRate, takeLoan, lodgeVessel, repayLoan, foldDebt, openVenture };
+  return { RULES, bankOf, normalizeBank, deposit, withdraw, savingsInterest, dividendOf, clampDay, settleBankDay, loanCap, loanRate, takeLoan, lodgeVessel, repayLoan, foldDebt, openVenture, CREDIT, credit, creditText };
 });

@@ -1,0 +1,56 @@
+{
+ "kind": "objects",
+ "source": "source/Tropical Overwater Resort Sprite Sheet.png",
+ "runtime_consumed": false,
+ "pieces": {
+  "corner-hut.png": [
+   310,
+   238
+  ],
+  "dock-platform.png": [
+   324,
+   244
+  ],
+  "end-hut.png": [
+   294,
+   245
+  ],
+  "entry-hut.png": [
+   276,
+   267
+  ],
+  "grand-suite-hut.png": [
+   349,
+   260
+  ],
+  "hut-cluster.png": [
+   348,
+   231
+  ],
+  "pavilion-hut.png": [
+   336,
+   265
+  ],
+  "pier-corner.png": [
+   314,
+   186
+  ],
+  "pier-straight.png": [
+   313,
+   199
+  ],
+  "pier-t-junction.png": [
+   329,
+   216
+  ],
+  "single-hut.png": [
+   269,
+   249
+  ],
+  "twin-hut.png": [
+   342,
+   229
+  ]
+ },
+ "note": "Not resampled. No world sizes: no consumer names these pieces yet; the consumer slice sets them."
+}

@@ -1655,7 +1655,6 @@
       "features": []
     }
   },
-
   "neoAndeanPlaza": {
     "schemaVersion": 1,
     "id": "neoAndeanPlaza",
@@ -1797,6 +1796,311 @@
         "ramp": "#b09a7e"
       },
       "features": []
+    }
+  },
+  "overwaterResort": {
+    "schemaVersion": 1,
+    "id": "overwaterResort",
+    "name": "Lagoon Walkways",
+    "setPiece": true,
+    "archetype": "wetland",
+    "map": [
+      "~~~~wdddw~~~~",
+      "~wwwwdddwwww~",
+      "~wdddddddddw~",
+      "~wdwwwdwwwdw~",
+      "~wdwwwdwwwdw~",
+      "~wdddddddddw~",
+      "~wdwwwdwwwdw~",
+      "~wdwwwdwwwdw~",
+      "~wdddddddddw~",
+      "~wwwwdddwwww~",
+      "~~~~wdddw~~~~"
+    ],
+    "height": [
+      "0000011100000",
+      "0000011100000",
+      "0011111111100",
+      "0010001000100",
+      "0010001000100",
+      "0011111111100",
+      "0010001000100",
+      "0010001000100",
+      "0011111111100",
+      "0000011100000",
+      "0000011100000"
+    ],
+    "spawns": {
+      "player": [
+        [
+          6,
+          1
+        ]
+      ],
+      "enemy": [
+        [
+          5,
+          9
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          7,
+          9
+        ]
+      ]
+    },
+    "objects": [
+      {
+        "id": "resort-entry-hut",
+        "type": "entry-hut",
+        "sheet": "overwater-resort",
+        "name": "Entry Hut",
+        "tags": [
+          "structure"
+        ],
+        "hut": true,
+        "x": 4,
+        "y": 1,
+        "material": "wood",
+        "cover": 0.45,
+        "hp": 22,
+        "maxHp": 22,
+        "sightHeight": 2,
+        "blocksMove": true,
+        "artSize": 1.5,
+        "leaves": "floatingDebris"
+      },
+      {
+        "id": "resort-end-hut",
+        "type": "end-hut",
+        "sheet": "overwater-resort",
+        "name": "End Hut",
+        "tags": [
+          "structure"
+        ],
+        "hut": true,
+        "x": 8,
+        "y": 9,
+        "material": "wood",
+        "cover": 0.45,
+        "hp": 22,
+        "maxHp": 22,
+        "sightHeight": 2,
+        "blocksMove": true,
+        "artSize": 1.5,
+        "leaves": "floatingDebris"
+      },
+      {
+        "id": "resort-single-hut",
+        "type": "single-hut",
+        "sheet": "overwater-resort",
+        "name": "Single Hut",
+        "tags": [
+          "structure"
+        ],
+        "hut": true,
+        "x": 4,
+        "y": 3,
+        "material": "wood",
+        "cover": 0.45,
+        "hp": 20,
+        "maxHp": 20,
+        "sightHeight": 2,
+        "blocksMove": true,
+        "artSize": 1.5,
+        "leaves": "floatingDebris"
+      },
+      {
+        "id": "resort-corner-hut",
+        "type": "corner-hut",
+        "sheet": "overwater-resort",
+        "name": "Corner Hut",
+        "tags": [
+          "structure"
+        ],
+        "hut": true,
+        "x": 8,
+        "y": 7,
+        "material": "wood",
+        "cover": 0.45,
+        "hp": 20,
+        "maxHp": 20,
+        "sightHeight": 2,
+        "blocksMove": true,
+        "artSize": 1.5,
+        "leaves": "floatingDebris"
+      },
+      {
+        "id": "resort-twin-hut",
+        "type": "twin-hut",
+        "sheet": "overwater-resort",
+        "name": "Twin Hut",
+        "tags": [
+          "structure"
+        ],
+        "hut": true,
+        "x": 8,
+        "y": 4,
+        "material": "wood",
+        "cover": 0.45,
+        "hp": 26,
+        "maxHp": 26,
+        "sightHeight": 2,
+        "blocksMove": true,
+        "artSize": 1.7,
+        "leaves": "floatingDebris"
+      },
+      {
+        "id": "resort-pavilion-hut",
+        "type": "pavilion-hut",
+        "sheet": "overwater-resort",
+        "name": "Pavilion Hut",
+        "tags": [
+          "structure"
+        ],
+        "hut": true,
+        "x": 4,
+        "y": 6,
+        "material": "wood",
+        "cover": 0.45,
+        "hp": 26,
+        "maxHp": 26,
+        "sightHeight": 2,
+        "blocksMove": true,
+        "artSize": 1.7,
+        "leaves": "floatingDebris"
+      },
+      {
+        "id": "resort-hut-cluster",
+        "type": "hut-cluster",
+        "sheet": "overwater-resort",
+        "name": "Hut Cluster",
+        "tags": [
+          "structure"
+        ],
+        "hut": true,
+        "x": 11,
+        "y": 3,
+        "material": "wood",
+        "cover": 0.45,
+        "hp": 32,
+        "maxHp": 32,
+        "sightHeight": 2,
+        "blocksMove": true,
+        "artSize": 1.8,
+        "leaves": "floatingDebris"
+      },
+      {
+        "id": "resort-grand-suite-hut",
+        "type": "grand-suite-hut",
+        "sheet": "overwater-resort",
+        "name": "Grand Suite Hut",
+        "tags": [
+          "structure"
+        ],
+        "hut": true,
+        "x": 1,
+        "y": 7,
+        "material": "wood",
+        "cover": 0.45,
+        "hp": 32,
+        "maxHp": 32,
+        "sightHeight": 2,
+        "blocksMove": true,
+        "artSize": 1.8,
+        "leaves": "floatingDebris"
+      },
+      {
+        "id": "resort-pier-straight",
+        "type": "pier-straight",
+        "sheet": "overwater-resort",
+        "name": "Straight Jetty",
+        "tags": [
+          "structure"
+        ],
+        "x": 1,
+        "y": 3,
+        "material": "wood",
+        "cover": 0.2,
+        "hp": 16,
+        "maxHp": 16,
+        "sightHeight": 0,
+        "blocksMove": true,
+        "artSize": 1.4
+      },
+      {
+        "id": "resort-pier-corner",
+        "type": "pier-corner",
+        "sheet": "overwater-resort",
+        "name": "Corner Jetty",
+        "tags": [
+          "structure"
+        ],
+        "x": 11,
+        "y": 8,
+        "material": "wood",
+        "cover": 0.2,
+        "hp": 16,
+        "maxHp": 16,
+        "sightHeight": 0,
+        "blocksMove": true,
+        "artSize": 1.4
+      },
+      {
+        "id": "resort-pier-t-junction",
+        "type": "pier-t-junction",
+        "sheet": "overwater-resort",
+        "name": "Cross Jetty",
+        "tags": [
+          "structure"
+        ],
+        "x": 11,
+        "y": 5,
+        "material": "wood",
+        "cover": 0.2,
+        "hp": 16,
+        "maxHp": 16,
+        "sightHeight": 0,
+        "blocksMove": true,
+        "artSize": 1.4
+      },
+      {
+        "id": "resort-dock-platform",
+        "type": "dock-platform",
+        "sheet": "overwater-resort",
+        "name": "Dock Platform",
+        "tags": [
+          "structure"
+        ],
+        "x": 1,
+        "y": 5,
+        "material": "wood",
+        "cover": 0.2,
+        "hp": 16,
+        "maxHp": 16,
+        "sightHeight": 0,
+        "blocksMove": true,
+        "artSize": 1.4
+      }
+    ],
+    "note": "Overwater resort (OR1): two docks joined by a wooden walkway grid, two flanking lanes and a middle crossing over wadeable shallows, with deep water at the edges. Eight stilt huts break the long sight lines until they are wrecked into floating debris. Ending a turn dry beside a standing hut under a live vow cashes +1 Inspiration (Dry Footing, once a round).",
+    "visual": {
+      "style": "isometric",
+      "seed": 52,
+      "lighting": "day",
+      "palette": {
+        "stone": "#c8b48c",
+        "soil": "#8a6a48",
+        "turf": "#5f9a5a",
+        "water": "#3d8fa8",
+        "wall": "#4a3a2c",
+        "ramp": "#a9845c"
+      },
+      "features": [],
+      "shelf": "water"
     }
   }
 };});

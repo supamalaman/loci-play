@@ -21,6 +21,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory(require("./class-builds.js"),require("./esker.js"),require("../performers/performers.js"),require("../stealth/stealth.js"),require("../police/police.js"),require("../monkey/monkey.js"),require("../director/director.js"),require("../actor/actor.js"),require("../law/law.js"),require("../martial/martial.js"),require("./hot-pot.js"),require("../teleology/teleology.js"),require("../mise/mise.js"),require("../graph/homology-rules.js"),require("./posterity-suits.js"),require("../guests/guests.js"),require("./auditor-goblin.js"),require("./magenta-trickster.js"),require("./clown.js"),require("./burlesque-dancer.js"),require("./mma-fighter-alternate.js"));
   else root.ConceptCombatClassRuntime = factory(root.ConceptCombatClassBuilds,root.ConceptCombatEsker,root.ConceptCombatPerformers,root.ConceptCombatStealth,root.ConceptCombatPolice,root.ConceptCombatMonkey,root.ConceptCombatDirector,root.ConceptCombatActor,root.ConceptCombatLaw,root.ConceptCombatMartial,root.ConceptCombatHotPot,root.ConceptCombatTeleology,root.ConceptCombatMise,root.ConceptCombatHomologyRules,root.ConceptCombatPosteritySuits,root.ConceptCombatGuests,root.ConceptCombatAuditor,root.ConceptCombatMagenta,root.ConceptCombatClown,root.ConceptCombatBurlesqueDancer,root.ConceptCombatMmaFighter);
 })(typeof self !== "undefined" ? self : this, function (CBmod, Esker, Performers, Stealth, Police, Monkey, Director, Actor, Law, Martial, HotPot, Teleology, Mise, Homology, Suits, Guests, Auditor, Magenta, Clown, Dancer, Mma) {
+  const reqCharity = () => require("./charity.js"), Charity = () => (typeof module === "object" && module.exports ? reqCharity() : (typeof self !== "undefined" ? self : globalThis).ConceptCombatCharity) || null;   // Charity IV2 (classes/charity.js), read lazily
   const reqChef = () => require("./chef.js"), Chef = () => (typeof module === "object" && module.exports ? reqChef() : (typeof self !== "undefined" ? self : globalThis).ConceptCombatChef) || null;   // Chef W2 (classes/chef.js), read lazily: no new factory argument
   const CB = CBmod.builds;
   const CLASS_PAIRS = { auditor_goblin: ["laws_of_gods_of_men", "discovery"], agent_swarm: ["hardware", "cybernetic_ecology"], rapper:["lyricism","collage"], musician:["harmony","resonance"], bard:["harmony","complementarity"], jazz_musician:["lyricism","harmony"], knight: ["barrier", "interposition"], pharaoh: ["legitimacy", "boundary"], daedalus: ["berm", "section"], samurai: ["timing", "sightline"],
@@ -1834,6 +1835,7 @@
     const martialTarget=Martial.target(s,a,m,tx,ty,H); if(martialTarget)return martialTarget;
     const teleologyTarget=Teleology.target(s,a,m,tx,ty,H); if(teleologyTarget)return teleologyTarget;
     const miseTarget=Mise.target(s,a,m,tx,ty,H); if(miseTarget)return miseTarget;
+    { const e = Charity()?.target(s, a, m, tx, ty, H); if (e) return e; }   // a gift of the giver's own LF or ΦF (classes/charity.js)
     { const e = Chef()?.target(s, a, m, tx, ty, H); if (e) return e; }   // the Chef's Welcome and Guest Right (classes/chef.js)
     const directorTarget=Director.target(s,a,m,tx,ty,H); if(directorTarget)return directorTarget;
     const w = wire[m.id || m.ability]; if (!w || w.effect !== "classEffect") return null;
@@ -2438,6 +2440,7 @@
     if(Martial.resolve(s,a,inst,H))return true;
     if(Teleology.resolve(s,a,inst,H))return true;
     if(Mise.resolve(s,a,inst,H))return true;
+    if (Charity()?.resolve(s, a, inst, H)) return true;   // Charity (classes/charity.js)
     if (Chef()?.resolve(s, a, inst, H)) return true;   // the Chef's Welcome and Guest Right (classes/chef.js)
     if(Homology?.resolve(s,a,inst,H))return true;
     if(Director.resolve(s,a,inst,H))return true;
@@ -4123,8 +4126,71 @@
     }
     if (a.status?.complication && a.status.complication.round < s.round) a.status.complication = null;   // the round ended elsewhere: the schedule jams, the ultimate stays spent
   }
+  // Design-Build DB1 (claude-architect-engineer-spec sections 2.1 to 2.3): with an Engineer on the Architect's side, Live Draft raises
+  // draftedWall objects (terrain/vegetation-data.js: 14 hp, a structure) instead of permanent screens, so the Engineer's whole kit carries them and a
+  // blow can break them. Once the two have stood together the Architect is latched for the battle: losing the Engineer does not bring the screens back.
+  const DesignBuild = (() => {
+    const DRAFT = "architectDesignWall", WALL = "draftedWall", here = (u) => !!u && !u.defeated && !u.notArrived && !u.escaped;
+    const paired = (s, a) => here(a) && a.character === "architect" && Object.values(s.actors).some((u) => here(u) && u.id !== a.id && u.side === a.side && isEngineer(u));
+    const drafts = (s, a) => !!s.designBuild?.[a.id] || paired(s, a);
+    const latch = (s) => { for (const a of Object.values(s.actors)) if (paired(s, a) && !s.designBuild?.[a.id]) (s.designBuild ||= {})[a.id] = true; };
+    const wallAt = (s, a, x, y) => (s.arena.objects || []).find((o) => o.type === WALL && o.x === x && o.y === y && o.owner === a.id) || null;
+    // The walking search is the one that stops at a blocking object ("route" searches read only the ground), and it knows swimmers and flyers.
+    // A unit's way to the board's edge, over the ground alone: whoever stands in a doorway will move, a wall will not.
+    function exitOf(s, u, H) {
+      const empty = { ...s, wild: [], actors: Object.fromEntries(Object.entries(s.actors).map(([id, o]) => [id, o === u ? o : { ...o, defeated: true }])) };
+      const P = H.paths(empty, u.x, u.y, 99, "move"), w = s.arena.map[0].length - 1, h = s.arena.map.length - 1;
+      for (const k of P.dist.keys()) { const [x, y] = k.split(",").map(Number); if (x === 0 || y === 0 || x === w || y === h) return P.pathTo(x, y); }
+      return null;
+    }
+    // The single steps open to it on the board as it stands, bodies and all. Points left this turn and passing slows do not count.
+    const stepsOf = (s, u, H) => [...H.paths(s, u.x, u.y, s.rules.moveBudget, "move").dist.keys()].map((k) => k.split(",").map(Number)).filter(([x, y]) => Math.abs(x - u.x) + Math.abs(y - u.y) === 1);
+    const seen = new WeakMap();   // one aim asks about dozens of lines on the same board
+    function waysNow(s, H) {
+      const key = [s.arena.map.join(), JSON.stringify(s.arena.height), (s.arena.objects || []).map((o) => `${o.x},${o.y},${!!o.blocksMove}`).join(";"), s.barriers.map((b) => `${b.x},${b.y},${!!b.passable}`).join(";"), (s.wild || []).map((m) => `${m.x},${m.y},${m.form}`).join(";"), (s.terrainEffects || []).length,
+        Object.values(s.actors).map((u) => `${u.id},${u.x},${u.y},${here(u)}`).join(";")].join("|");
+      const had = seen.get(s); if (had?.key === key) return had.ways;
+      const ways0 = Object.values(s.actors).filter((u) => here(u) && !u.structure).map((u) => ({ u, exit: exitOf(s, u, H), steps: stepsOf(s, u, H) }));
+      seen.set(s, { key, ways: ways0 }); return ways0;
+    }
+    const built = (s, tiles) => ({ ...s, arena: { ...s.arena, objects: [...(s.arena.objects || []), ...tiles.map(([x, y]) => ({ type: WALL, x, y, hp: 1, blocksMove: true }))] } });
+    // The building code: no draft may take any unit's last way to the board's edge, or its last step. A unit that had none already does not count.
+    function keepsExits(s, H, tiles) {
+      const covers = (u, [x, y]) => H.footprint({ x, y, size: u.size }).some(([fx, fy]) => tiles.some(([tx, ty]) => tx === fx && ty === fy));
+      return waysNow(s, H).every(({ u, exit, steps }) => !(steps.length && steps.every((at) => covers(u, at))) && !(exit?.some((at) => covers(u, at)) && !exitOf(built(s, tiles), u, H)));
+    }
+    // Why this line cannot be drafted, or null. A wall must block the tile it stands on: it does not where an object already stands (two never share a tile) or on a tree's mulch.
+    function refusal(s, a, tiles, H) {
+      for (const [x, y] of tiles) if (!H.tileAt(built(s, tiles), x, y).blocksMove) return `The design line is blocked at (${x},${y}).`;
+      return keepsExits(s, H, tiles) ? null : "Code: every room keeps an exit.";
+    }
+    function raise(s, a, tiles, make, H) {
+      latch(s); delete a.draftRevised;
+      let n = Math.max(0, ...(s.arena.objects || []).map((o) => +String(o.id).slice(1) || 0));
+      for (const [x, y] of tiles) { const wall = { ...make(WALL, x, y, ++n), name: "Drafted wall", owner: a.id }; (s.arena.objects ||= []).push(wall); (s.draftedBy ||= {})[wall.id] = a.id; }
+      const hp = s.arena.objects.at(-1).hp;
+      H.log(s, { kind: "design", actor: a.id, tiles, from: [a.x, a.y], text: `${a.name} drafts a line and it is built: ${tiles.length} drafted wall${tiles.length === 1 ? "" : "s"}, ${hp} hp each.`, why: ["Beside an Engineer the drawing becomes a building: it can be broken, braced and made to share load.", "Aim the Wall at your own drafted wall to lower it."] });
+    }
+    function lower(s, a, wall, H) {
+      s.arena.objects = s.arena.objects.filter((o) => o !== wall); delete s.draftedBy?.[wall.id];
+      H.log(s, { kind: "design", actor: a.id, tiles: [[wall.x, wall.y]], from: [a.x, a.y], text: `${a.name} takes down a drafted wall at (${wall.x},${wall.y}); the passage opens immediately.`, why: ["The rest of the line stands.", "Lowering is quick work: most of the Wall's price is refunded."] });
+    }
+    // Any way a wall is destroyed (a blow, a blast, a falling trunk, a lost bridge) ends in a "destroyed" event.
+    function fell(s, ev, H) {
+      const a = s.actors[s.draftedBy?.[ev.id]]; if (ev.type !== WALL || !a) return;
+      delete s.draftedBy[ev.id]; if (a.defeated || a.draftRevised) return;
+      a.draftRevised = true;
+      H.log(s, { kind: "design", actor: a.id, tiles: ev.at ? [ev.at] : undefined, text: `${a.name} revises the drawing: the next Live Draft costs ${s.rules.designBuild.reviseAp} AP less.` });
+    }
+    function price(s, a, id, m) {
+      if (id !== DRAFT || !a.draftRevised) return;
+      m.tempoCost = Math.max(0, m.tempoCost - s.rules.designBuild.reviseAp); m.notes?.push(`Revised drawing: ${s.rules.designBuild.reviseAp} AP less.`);
+    }
+    return { drafts, latch, wallAt, keepsExits, refusal, raise, lower, fell, price };
+  })();
   function roundEnd(s, H) {   // Unchained + Grand Complication release at the round's end (turns.js endTurn)
     Austerity.roundEnd(s, H);   // Greek Hero GH1: Make Do's abstain-heal
+    DesignBuild.latch(s);
     for (const a of Object.values(s.actors)) {   // overpressure unpaid: vent or take 15 (the boiler stays overpressure)
       if (!a || a.defeated || !a.status?.overpressure) continue;
       H.hit(s, a, a, { ability: "overheat", name: "Overheat", delivery: "field", damageType: "citrinitas", tier: "basic" }, STEAM.overheat, [`${a.name} ends the round overpressure: the boiler overheats for ${STEAM.overheat}.`], { label: "Overheat", damageType: "citrinitas" });
@@ -4187,6 +4253,7 @@
     const martialValue=Martial.aiValue(s,a,cand,H);if(martialValue!=null)return martialValue;
     const teleologyValue=Teleology.aiValue(s,a,cand,H);if(teleologyValue!=null)return teleologyValue;
     const miseValue=Mise.aiValue(s,a,cand,H);if(miseValue!=null)return miseValue;
+    { const e = Charity()?.aiValue(s, a, cand, H); if (e != null) return e; }   // Charity (classes/charity.js)
     { const e = Chef()?.aiValue(s, a, cand, H); if (e != null) return e; }   // the Chef's Welcome and Guest Right (classes/chef.js)
     const directorValue=Director.aiValue(s,a,cand,H);if(directorValue!=null)return directorValue;
     { const e = Esker.aiValue(s, a, cand, wire[cand.ability], H); if (e != null) return e; }   // Esker (classes/esker.js)
@@ -4573,6 +4640,7 @@
   const aiVeto = (s, a, cand) => Esker.aiVeto(s, a, cand);
   function price(s, a, abilityId, m, options) {
     Law.price?.(s, a, abilityId, m);
+    DesignBuild.price(s, a, abilityId, m);
     Guests?.price?.(s, a, abilityId, m);
     Auditor?.price?.(s, a, abilityId, m);   // Auditor Goblin W2
     Magenta?.price?.(s, a, abilityId, m, options);
@@ -4715,5 +4783,5 @@
     },
   };
   function seesThrough(o, b) { return Stealth.seesThroughBarrier(null, o, b); }   // Night-Sighted (DE1): engine.js hasSight asks here
-  return { coverOnLine, holdReaches, seesThrough, holyOf, austerity: Austerity, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
+  return { coverOnLine, holdReaches, seesThrough, holyOf, austerity: Austerity, designBuild: DesignBuild, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
 });

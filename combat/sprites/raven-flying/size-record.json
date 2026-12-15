@@ -1,0 +1,289 @@
+{
+ "poses": {
+  "block.png": {
+   "canvas": [
+    227,
+    291
+   ],
+   "alpha_size_px": [
+    215,
+    279
+   ],
+   "bbox": [
+    6,
+    6,
+    221,
+    285
+   ],
+   "sha256": "42e9a2c31194bb5779029ac380456d888da32e9f4159bb4f89a89dbf48447508"
+  },
+  "cast-def.png": {
+   "canvas": [
+    242,
+    354
+   ],
+   "alpha_size_px": [
+    230,
+    342
+   ],
+   "bbox": [
+    6,
+    6,
+    236,
+    348
+   ],
+   "sha256": "4595b9613bb96e24fa5bbdac70e831e6df14793ea983f293c7c26716b6f243d0"
+  },
+  "cast-off.png": {
+   "canvas": [
+    275,
+    328
+   ],
+   "alpha_size_px": [
+    263,
+    316
+   ],
+   "bbox": [
+    6,
+    6,
+    269,
+    322
+   ],
+   "sha256": "b9dda15ab3234d19208c24aca1c17a65998dcda04aedc6771a0140b00185a15b"
+  },
+  "cast.png": {
+   "canvas": [
+    275,
+    328
+   ],
+   "alpha_size_px": [
+    263,
+    316
+   ],
+   "bbox": [
+    6,
+    6,
+    269,
+    322
+   ],
+   "sha256": "b9dda15ab3234d19208c24aca1c17a65998dcda04aedc6771a0140b00185a15b"
+  },
+  "dodge.png": {
+   "canvas": [
+    214,
+    359
+   ],
+   "alpha_size_px": [
+    202,
+    347
+   ],
+   "bbox": [
+    6,
+    6,
+    208,
+    353
+   ],
+   "sha256": "e2e1e764c6e16d59bfb3dd3dcf8acbdfd1d83afe3de66a11f373d7e2d64c2ee3"
+  },
+  "idle.png": {
+   "canvas": [
+    257,
+    373
+   ],
+   "alpha_size_px": [
+    245,
+    361
+   ],
+   "bbox": [
+    6,
+    6,
+    251,
+    367
+   ],
+   "sha256": "1f44a1aa71ddbfc30da9df705f9e5c6c0d3f349caed1de3a679c9c4af11eb833"
+  },
+  "knockback.png": {
+   "canvas": [
+    245,
+    313
+   ],
+   "alpha_size_px": [
+    233,
+    301
+   ],
+   "bbox": [
+    6,
+    6,
+    239,
+    307
+   ],
+   "sha256": "a40d405d8b13661f9ce93088ae8d5d26e5094d86ca886d3eb758caa781852279"
+  },
+  "knocked-out.png": {
+   "canvas": [
+    224,
+    264
+   ],
+   "alpha_size_px": [
+    212,
+    252
+   ],
+   "bbox": [
+    6,
+    6,
+    218,
+    258
+   ],
+   "sha256": "b289f12965f61a071a41c76254797193a071b99fb16f025771f07dbf05fc29f8"
+  },
+  "face-angry.png": {
+   "canvas": [
+    220,
+    213
+   ],
+   "alpha_size_px": [
+    220,
+    209
+   ],
+   "bbox": [
+    0,
+    4,
+    220,
+    213
+   ],
+   "sha256": "e912c218a0209ec3485164df2ec4bd76417407f6bf09b092623a9c15e58e5da8"
+  },
+  "face-happy.png": {
+   "canvas": [
+    227,
+    207
+   ],
+   "alpha_size_px": [
+    227,
+    203
+   ],
+   "bbox": [
+    0,
+    4,
+    227,
+    207
+   ],
+   "sha256": "9744241ef9931d4a534645e15d37e2b0051858396a6c419ff179f99c7a035fa3"
+  },
+  "face-neutral.png": {
+   "canvas": [
+    249,
+    203
+   ],
+   "alpha_size_px": [
+    249,
+    199
+   ],
+   "bbox": [
+    0,
+    4,
+    249,
+    203
+   ],
+   "sha256": "0269bbde36df74aeee40b79cec218f9643ada5c82b6047b5eaf95aab634c7ad2"
+  },
+  "face-sad.png": {
+   "canvas": [
+    219,
+    196
+   ],
+   "alpha_size_px": [
+    219,
+    192
+   ],
+   "bbox": [
+    0,
+    4,
+    219,
+    196
+   ],
+   "sha256": "9dffc33d98cd545e2b32b640630cbf2812f417064d3a1d9dd49f43c6b408bb44"
+  },
+  "face-surprised.png": {
+   "canvas": [
+    247,
+    210
+   ],
+   "alpha_size_px": [
+    247,
+    206
+   ],
+   "bbox": [
+    0,
+    4,
+    247,
+    210
+   ],
+   "sha256": "bc03d33b9f881006faee16e11cc9a3fb7a6433e0da8c9309eefd1c845c609f62"
+  },
+  "punch.png": {
+   "canvas": [
+    252,
+    359
+   ],
+   "alpha_size_px": [
+    240,
+    347
+   ],
+   "bbox": [
+    6,
+    6,
+    246,
+    353
+   ],
+   "sha256": "15544ce4013841b2c9f114f3c80efe0ba11cd224c91ac3c61f8deb2a0cc1f1c0"
+  },
+  "ultimate.png": {
+   "canvas": [
+    270,
+    365
+   ],
+   "alpha_size_px": [
+    259,
+    353
+   ],
+   "bbox": [
+    6,
+    6,
+    265,
+    359
+   ],
+   "sha256": "053d4ce28318211314b4d2210aae7b664dc5da7de4bdfcf9f719f001731b6e90"
+  },
+  "walk.png": {
+   "canvas": [
+    263,
+    311
+   ],
+   "alpha_size_px": [
+    251,
+    299
+   ],
+   "bbox": [
+    6,
+    6,
+    257,
+    305
+   ],
+   "sha256": "6fcbf36705c380ffa61306e7a0de30a675927792cc2e7f58f353624b44756ffa"
+  }
+ },
+ "size_class": "tiny",
+ "source": "source/Raven Familiar Pixel Art Sprite Sheet.png",
+ "world_height": 0.25,
+ "minimum_pixel_size_px": 24,
+ "idle_alpha_size_px": [
+  245,
+  361
+ ],
+ "foot_point": [
+  128,
+  367
+ ],
+ "note": "measured from each file"
+}

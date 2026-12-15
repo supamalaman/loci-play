@@ -57,7 +57,7 @@
     conds.push(...statusRows.map(r => `${r.name}${r.detail ? ` · ${r.detail}` : ""}${!r.icon && r.help ? ` (${r.help})` : ""}`));
     const otherConds = [];
     for (const k of Object.keys(t.conditions || {})) otherConds.push(k === "enraged" ? "ENRAGED (tougher, new moves)" : k);
-    if (t.persuaded) otherConds.push("Came to terms (out of the fight)");   // Parley
+    if (t.persuaded) otherConds.push("Came to terms (leaves at the end of this turn)");   // Parley
     else if (t.standDownUntil && t.standDownUntil >= s.round) otherConds.push("Standing down (you can try to come to terms)");
     if (t.distracted && t.distracted.until >= s.round) otherConds.push(`Distracted by ${s.actors[t.distracted.by]?.name || "someone"}`);
     if (t.gaiaForm) otherConds.push(t.gaiaForm === "restored" ? "The Living Accord (ally)" : "The Wounded Ground");
@@ -177,6 +177,11 @@
       const unlocks = [...new Set(revealed.flatMap((c) => c.unlocks || []))].map((a) => insight?.data?.actions?.[a]?.name || a);
       if (unlocks.length) add("You can", unlocks);
     }
+    // Marks other units hold on this one (claude-ai-insight-spec IN1): who, which harm, and whether it counts yet.
+    add("Marked", Object.entries(t.insightMarks || {}).filter(([id]) => s.actors?.[id] && !s.actors[id].defeated && s.actors[id].side !== t.side).map(([id, m]) => {
+      const by = s.actors[id], counts = by.ownerTurns >= m.from && t.ownerTurns > m.targetTurns;
+      return `${by.name} will press ${content?.damageTypes?.[m.damageType]?.name || m.damageType} (×${m.multiplier}, one hit)${counts ? "" : ", from its next turn"}`;
+    }));
     if (t.revealedIntent) add("Likely next", [t.revealedIntent]);
     if (t.order && s && s.round <= t.order.until) add("Under orders", [`${t.order.role[0].toUpperCase() + t.order.role.slice(1)}${t.order.focus && s.actors?.[t.order.focus] ? ` ▸ ${s.actors[t.order.focus].name}` : ""} (from ${s.actors?.[t.order.by]?.name || "the field"}, ${t.order.until - s.round + 1} rounds left)`]);
 
