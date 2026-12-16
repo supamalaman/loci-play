@@ -146,7 +146,7 @@
         pf: s.rules.maxPF, maxPF: s.rules.maxPF, ultimateCharge: Math.min(s.rules.ultimateChargeMax ?? 100, relics.startingUltimateCharge || 0), level: owner.level || 1, xp: 0, proficiency: owner.proficiency || 1, reserve: [], reserveSlots: 0, pendingSwap: null, lens: {},
         reaction: s.rules.reactionsPerRound, moved: false, acted: false, tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0, guardUsedThisTurn: false,
         ownerTurns: 0, lastRecoverTurn: -99, status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null }, inventory: [], inventoryCapacity: 0,
-        passives: relics, traits: (ch.traits || []).slice(), conditions: {}, lanyardUsed: false, bristleconeUsed: false, lastDamageType: null, defeated: false };
+        passives: relics, ...(H.gunMagazine ? H.gunMagazine(relics, `kin-${p.character}`, null, ch) : {}), traits: (ch.traits || []).slice(), conditions: {}, lanyardUsed: false, bristleconeUsed: false, lastDamageType: null, defeated: false };
       s.actors[u.id] = u; s.disclosures[u.id] = {}; s.knowledge[u.id] = {}; if (s.observedAbilities) s.observedAbilities[u.id] = [];
       if (insightRules) { const deck = insightRules.buildDeck({ key: p.character, kind: "character" }, { seed: s.seed }); s.insight.decks[u.id] = deck; s.insight.knowledge[u.id] = insightRules.spawnKnowledge(deck); }
       for (const other of Object.values(s.actors)) if (other.id !== u.id && other.side !== u.side) { (s.knowledge[other.id] ||= {})[u.id] ||= { secondary: false, lens: false, abilities: {} }; s.knowledge[u.id][other.id] = { secondary: false, lens: false, abilities: {} }; }

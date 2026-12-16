@@ -1098,6 +1098,7 @@
       if (inst.ability === "clearTheObstruction" && MaidSystems?.canClean(s, a, ...(inst.aim || []))) {
         const [x, y] = inst.aim, cleaned = MaidSystems.clean(s, a, x, y);
         if (cleaned) {
+          H.markServed();   // it cleaned: utility, not an attack that missed
           log(s, { kind: "effect", actor: a.id, tiles: [[x, y]], text: `${a.name} clears one layer of battle residue at (${x},${y}); crossing costs ${cleaned.after * 10} AP less.`, why: [cleaned.metabolized ? "Service Cycle consumes the residue directly instead of filling the service receptacle; the successful utility action restores ultimate charge." : "The residue is transferred into one slot of the three-slot service receptacle.", cleaned.maintained ? "The tile is now maintained; the Maid's next eligible operation there costs 10 fewer AP." : "Another residue layer remains; the tile is not yet maintained."] });
           return;
         }
@@ -1106,7 +1107,7 @@
         MaidSystems.invalidateMaintenance(s, inst.aim[0], inst.aim[1]);
       if (inst.effect === "tenant") { H.tenantResolve?.(s, a, inst); return; }   // Exile tenancy: a lent power (engine/tenancy.js)
       if (inst.effect === "fruit") { H.fruitResolve?.(s, a, inst); return; }   // Sinkerfruit techniques (engine/fruit.js)
-      if (ClassRuntime && inst.effect === "classEffect") { ClassRuntime.resolve(s, a, inst, {...classH(),Factions:H.Factions,Parley:H.Parley,Inspiration:H.Inspiration}); return; }   // ClassRuntime
+      if (ClassRuntime && inst.effect === "classEffect") { ClassRuntime.resolve(s, a, inst, {...classH(),Factions:H.Factions,Parley:H.Parley,Inspiration:H.Inspiration,markServed:H.markServed,chargeNow:H.chargeNow,markSpent:H.markSpent,plantName:(o)=>vegetation?.label(o)}); return; }   // ClassRuntime
       if (inst.effect === "hexScreen") {   // the Cyborg form's ward (docs/brain-chip.md): replaced, never added to
         const reach = ab(inst.ability).radius || 1, held = Object.values(s.actors).filter((u) => !u.defeated && !u.status?.buried && u.side === a.side && dist(s, a.x, a.y, u.x, u.y) <= reach);
         for (const u of held) u.status.ward = { label: "Hex Screen", owner: a.id, protection: inst.protection, expiresAt: a.ownerTurns + 1 };
@@ -1795,7 +1796,7 @@
       if (opts.after) opts.after.push(overwatch); else overwatch();   // a carrying pocket settles every landing first, so a watcher carried with her stands at her new tile when the ring is read
       return true;
     }
-    const resolveAbilityOuter = (s, a, inst) => { const r = resolveAbility(s, a, inst); if (!inst?.refused) arcaneRider(s, a, inst); return r; };   // a refused cast (contract, sealed dream) carries no rider
+    const resolveAbilityOuter = (s, a, inst) => { let r; const did = H.watchUse(a, () => { r = resolveAbility(s, a, inst); }, () => H.settleClassCharge(s, a, inst, { struck: 0, served: true })); H.settleClassCharge(s, a, inst, did); if (!inst?.refused) arcaneRider(s, a, inst); return r; };   // a refused cast (contract, sealed dream) carries no rider
     return { lodgeSeeds, sproutSeeds, resolveAbility: resolveAbilityOuter, resolveDreamAbility, moduleArena, engineArena, applyTerrainEvents, applyTerrainDamage, strikeObject, knock, carry, seedSlime, slimeAt };
   })();
 });

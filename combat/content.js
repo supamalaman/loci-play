@@ -851,7 +851,7 @@
       reveal: "Earth Berm raises a passable tile by one level for 2 owner turns. It affects movement and line range; a direct line to an adjacent target beyond it deals half damage. It does not block routes or sight.",
       prompt: "Which part of the board does this berm actually close?",
     },
-    architectDesignWall: { name: "Live Draft: Raise / Lower", tier: "refined", concepts: ["berm", "boundary"], delivery: "placed", target: "tile", area: { shape: "line", length: 4 }, mechanism: "Draw a straight defensive screen up to four clear tiles long, or aim at your own screen to lower one segment instantly (10 AP, 0 ΦF). The screen is permanent for this battle and blocks movement, routes and sight. With an Engineer on your side, it raises drafted walls that can be broken and braced.", cost: 5, range: 4, potency: 0, tempoCost: 35, effect: "architectDesign", reveal: "The Architect sketches a line, then builds it in place. Aim the Wall at your own screen to erase one segment and reopen that space; blockers and occupied tiles invalidate a raise.", prompt: "Which routes does this cut separate, and where can an opponent go around its ends?" },
+    architectDesignWall: { name: "Live Draft: Raise / Lower", tier: "refined", concepts: ["berm", "boundary"], delivery: "placed", target: "tile", area: { shape: "line", length: 4 }, mechanism: "Draw a straight defensive screen up to four clear tiles long, or aim at your own screen to lower one segment instantly (10 AP, 0 ΦF). The screen is permanent for this battle and blocks movement, routes and sight. It cannot seal anyone off from the edge. With an Engineer on your side, it raises drafted walls that can be broken and braced.", cost: 5, range: 4, potency: 0, tempoCost: 35, effect: "architectDesign", reveal: "The Architect sketches a line, then builds it in place. Aim the Wall at your own screen to erase one segment and reopen that space; blockers and occupied tiles invalidate a raise.", prompt: "Which routes does this cut separate, and where can an opponent go around its ends?" },
     clearShot: {
       name: "Clear Shot", tier: "basic", concepts: ["sightline"], delivery: "line", target: "enemy",
       area: { shape: "single" }, mechanism: "Send a precise strike only along a clear, straight view.",
@@ -2162,6 +2162,14 @@
       primary: "sightline", secondary: "barrier", reserve: [],
       lens: { sightline: "balanced", barrier: "balanced" }, ai: "sage", traits: ["brave"],
       castingOf: "control" },   // her crew (rogues) is a row of SUBFACTION_OF, like every seat
+    // Vesper Vale (muse-vesper-arrival-spec MK1, 2026-12-15): the Femme Fatale, roster-hidden until MK2 lands.
+    // Glamour + Selectivity; no configs, no conceptPool — configs-lessness keeps her out of random draws, setup
+    // pickers, boss-rush allies, the threat board, themed lineups, and the audition pool (all filter on configs).
+    // Fieldable only via explicit participants (sims, tests, dev). Looks: red dress now (variants lists the wired
+    // look); hostess red and widow black land with their cuts. Her crew (masks) is a row of SUBFACTION_OF, like every seat.
+    vesper: { name: "Vesper Vale", side: "enemy", sprite: "vesper", variants: ["vesper"], level: 1, xp: 0,
+      primary: "glamour", secondary: "selectivity", reserve: [],
+      lens: { glamour: "balanced", selectivity: "balanced" }, ai: "vesper", traits: [] },
     // Hot builds wave 2 (Mala, 2026-10-16): concept-level launches tracked in docs/hot-builds.md.
     // Shaman + Hedge Witch overrule the shelf specs' secondaries (Hospitality and Herbal Medicine
     // were not live concepts): Preservation keeps the ancestors, Succession grows the hedge.
@@ -2506,7 +2514,7 @@
     cyanotype_artist: "ink", mangaka: "ink", modern_artist: "ink", origamist: "ink",
     anime_protagonist: "cosmic", arantxa: "cosmic", astronaut: "cosmic", starfarer: "cosmic", teleporter: "cosmic", visitor_grey: "cosmic", visitor_scientist: "cosmic", visitor_ship: "cosmic",
     oil_billionaire: "money", student: "money", tech_billionaire: "money",
-    super_hero: "masks", super_heroine: "masks", super_villain: "masks", telekinetic_hero: "masks",
+    super_hero: "masks", super_heroine: "masks", super_villain: "masks", telekinetic_hero: "masks", vesper: "masks",   // Vesper Vale MK1 (muse-vesper-arrival-spec): Masks seat; T-C1 pins it
     deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", teal_eel: "wake", remora_adventurer: "wake", mech_jellyfish: "wake", kraken: "wake",   // R5: dive-only guardians; wake with the other sea bodies
     hanuman: "ayodhya", jambavan: "ayodhya", rama: "ayodhya", lakshmana: "ayodhya", sita: "ayodhya", jatayu: "ayodhya", ravana: "lanka", maricha: "lanka", kumbhakarna: "lanka", indrajit: "lanka", mandodari: "lanka", surpanakha: "lanka",
     hot_pot_berserker: "interdimensional",
@@ -3027,5 +3035,23 @@
   const SUBCREW_OF = { snail_knight: "cartoons", forest_spirit: "fae", visitor_grey: "visitors", visitor_ship: "visitors", visitor_scientist: "visitors" };
   for (const [id, sub] of Object.entries(SUBCREW_OF)) if (characters[id]) characters[id].subcrew = sub;
   rules.cartoons.members = Object.keys(characters).filter((id) => characters[id].subcrew === "cartoons");
+  // Gun system GU6 (DRAWN-GUNS-2026-12-13.md): characters whose sprite shows a gun carry it natively (no item potency bonus, free tool slot).
+  const GUN_KINDS = { pistol: { range: 4, cap: 3 }, longRifle: { range: 6, cap: 4 }, assault: { range: 5, cap: 6 } };
+  const DRAWN_GUNS = {
+    tactical_operative: { name: "Tactical carbine", kind: "assault" },
+    fbi_agent: { name: "Bureau carbine", kind: "assault" },
+    modern_artist: { name: "Studio rifle", kind: "assault" },
+    visitor_grey: { name: "Plasma rifle", kind: "assault" },
+    white_jacket_gunner: { name: "Pulse carbine", kind: "assault" },
+    pioneer: { name: "Frontier rifle", kind: "longRifle" },
+    orgonite_trooper: { name: "Orgonite rifle", kind: "longRifle" },
+    leviathan_suit: { name: "Energy long rifle", kind: "longRifle" },
+    bronze_admin: { name: "Plasma long rifle", kind: "longRifle" },
+    horned_suit: { name: "Heavy long rifle", kind: "longRifle" },
+    astronaut: { name: "Energy pistol", kind: "pistol" },
+    visitor_scientist: { name: "Ray pistol", kind: "pistol" },
+    detective: { name: "Service pistol", kind: "pistol" },   // pose sweep: punch.png and cast.png show a handgun
+  };
+  for (const [id, spec] of Object.entries(DRAWN_GUNS)) if (characters[id]) characters[id].gun = { name: spec.name, kind: spec.kind, ...GUN_KINDS[spec.kind] };
   return { namePools: NAME_POOLS, rules, progression, tiles, concepts, abilities, states, effectCategories, opposition: allOpposition, composition: allComposition, arenas, characters, subfactions, subcrews, encounters, damageTypes, conceptDamageTypes };
 });

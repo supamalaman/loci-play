@@ -199,6 +199,7 @@
       if (!s.outcome) Spirit()?.roundHook(s, H);   // group spirit: per-side assessment, cached for the round
       if (!s.outcome) Orders()?.roundHook(s, H);   // talk orders: rout deeds, then every enemy leader calls the shots
       plateHeavyArmor(s);   // before anyone acts, including the opener
+      { const last = [], rest = []; for (const id of s.order) { const u = s.actors[id]; if (u?.teaActLastRound === s.round) { delete u.teaActLastRound; last.push(id); } else rest.push(id); } if (last.length) s.order = [...rest, ...last]; }   // Tea T3: accepted guest acts last next turn
       if (!s.outcome) placeBeats(s);   // True Super Speed SS4: each speedster's second beat, half a round after their own slot
     }
     function patchAt(s, x, y) { return (s.successionPatches || []).find(p => p.x === x && p.y === y); }
@@ -560,13 +561,13 @@
         if (keep && !a.defeated && a.lf < a.maxLF) { const healed = Math.min(4, a.maxLF - a.lf); a.lf += healed; log(s, { kind: "heal", actor: keep.owner, target: a.id, tiles: [[a.x, a.y]], text: `${a.name} recovers ${healed} LF beside the Keep.` }); } }
       H.formsTurnStartFor?.(s, a);   // learned forms: curse marks fire, acquired units go home, Platform lifts allies
       if (a.form?.learned && bossRules?.holdTick) {   // learned forms: drain ΦF, then LF; molt, takeoff, rent, dread
-        const held = bossRules.holdTick(a, H.formCtx(s, a)); const hadSprite = "sprite" in held.player;
-        Object.assign(a, held.player); if (!hadSprite) delete a.sprite; if (!held.player.form) a.form = null;
+        const held = bossRules.holdTick(a, H.formCtx(s, a)); const hadSprite = "sprite" in held.player, hadGun = "gun" in held.player;
+        Object.assign(a, held.player); if (!hadSprite) delete a.sprite; if (!hadGun) delete a.gun; if (!held.player.form) a.form = null;
         for (const ev of held.events) log(s, { ...ev, tiles: [[a.x, a.y]] });
       }
       if (a.form?.golden && a.form?.held && bossRules?.goldHoldTick) {   // gold overtime: drain ΦF, then its own pool; ejection at 10%
-        const held = bossRules.goldHoldTick(a, H.formCtx(s, a)); const hadSprite = "sprite" in held.player;
-        Object.assign(a, held.player); if (!hadSprite) delete a.sprite; if (!held.player.form) a.form = null;
+        const held = bossRules.goldHoldTick(a, H.formCtx(s, a)); const hadSprite = "sprite" in held.player, hadGun = "gun" in held.player;
+        Object.assign(a, held.player); if (!hadSprite) delete a.sprite; if (!hadGun) delete a.gun; if (!held.player.form) a.form = null;
         for (const ev of held.events) log(s, { ...ev, tiles: [[a.x, a.y]] });
       }
       if (dreamMods.apPerTurnAdd) {
@@ -786,7 +787,7 @@
         if (status) { ally.status[status] = null; log(s, { kind: "heal", actor: a.id, target: ally.id, text: `${ally.name}'s ${status} clears in the golden radiance.` }); }
         else H.Injury?.ease(s, a, ally);
       }
-      if (a.form && bossRules) { const form = bossRules.endOfTurnForms(a); Object.assign(a, form.player); if (!("sprite" in form.player)) delete a.sprite; if (form.player.form === null) a.form = null; for (const ev of form.events) log(s, ev); }
+      if (a.form && bossRules) { const form = bossRules.endOfTurnForms(a); Object.assign(a, form.player); if (!("sprite" in form.player)) delete a.sprite; if (!("gun" in form.player)) delete a.gun; if (form.player.form === null) a.form = null; for (const ev of form.events) log(s, ev); }
       for(const e of s.terrainEffects||[])if(e.kind==="rainGarden"&&e.tiles.includes(key(a.x,a.y))&&s.actors[e.owner]?.side===a.side&&s.actors[e.owner]?.ownerTurns<e.expiresAt&&!a.defeated){const before=a.lf;a.lf=Math.min(a.maxLF,a.lf+4);if(a.lf>before)log(s,{kind:"heal",actor:e.owner,target:a.id,tiles:[[a.x,a.y]],text:`${a.name} rests in the Rain Garden and recovers ${a.lf-before} LF.`});}
       for(const e of (s.terrainEffects||[]).filter(e=>e.kind==="star"&&e.owner===a.id&&s.actors[e.owner]?.ownerTurns<e.expiresAt)){const [sx,sy]=e.tiles[0];const struck=Object.values(s.actors).filter(u=>!u.defeated&&u.side!==a.side&&H.dist(s,sx,sy,u.x,u.y)<=1);for(const u of struck)hit(s,a,u,{ability:"starPing",name:"Star ping",concept:"conjunction",delivery:"field",damageType:"albedo"},2,["The charted star pings."],{label:"Star ping"});if(struck.length)log(s,{kind:"effect",actor:a.id,tiles:[[sx,sy]],text:`${a.name}'s charted star at (${sx},${sy}) pings ${struck.map(u=>u.name).join(", ")} for 2.`});}
       const maturePatch = patchAt(s, a.x, a.y);
@@ -825,6 +826,14 @@
         s.roundEnvironmentProcessed = true;
         if (ClassRuntime?.roundEnd) ClassRuntime.roundEnd(s, classH());   // round-end releases (Unchained)
         H.States?.roundEnd(s);   // States: round clocks
+        for (const u of Object.values(s.actors)) {
+          const st = u?.status?.stance;
+          if (!u || u.defeated || !st || st.sinceRound == null || st.deed3Logged) continue;
+          if (s.round - st.sinceRound >= 2) {
+            st.deed3Logged = true;
+            log(s, { kind: "deed", deed: "stanceHold3", actor: u.id, text: `${u.name} holds ${st.label} for three straight rounds.` });
+          }
+        }
         H.FireDance?.roundEnd(s);   // Fire Dance D2: Lava heat +1 per full round, cap 3
         if (s.vignette && s.vignette.lastObjectiveRound < s.round) {
           s.vignette.lastObjectiveRound = s.round;
@@ -835,6 +844,7 @@
           log(s, { kind: "objective", actor: boss?.id, text: progress ? `${objective.label}: ${s.vignette.objectiveProgress}/${objective.turns} rounds.` : `${objective.label} is interrupted; its pressure does not advance.` });
         }
         H.RivalAims?.roundEnd?.(s, H);
+        H.RivalAims?.designBuildStep?.(s, H);   // DB2: the topping-out clock ticks here, beside the other rival aims
         runWildEnvironment(s);
         resolveDreamRound(s);
         resolveRandomDreamRift(s);

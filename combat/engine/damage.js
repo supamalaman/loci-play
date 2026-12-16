@@ -352,6 +352,7 @@
       }
     }
     function hit(s, src, tgt, inst, potency, why, opts = {}) { const potency0 = potency;
+      if (watched && potency > 0 && src?.id === watched.by && tgt && tgt.id !== src.id) watched.struck += 1;   // aimed and delivered: warded, guarded or refused, it counts, as an ordinary attack's target does (settleClassCharge)
       const sealedHit = s.film?.kind === "banquet" || opts.label === "Burial";   // the Chef's table is sealed: every landed hit inside is direct, with or without an inst (no guard, established guard, ward or godly agility)
       if (tgt && inst?.answeredBy?.includes(tgt.id)) { log(s, { kind: "negate", actor: src?.id, target: tgt.id, answered: true, text: `${inst.name} meets ${tgt.name}'s answer and is gone.` }); return 0; }   // My Answer Has Changed (window.js castAnswer)
       if (!opts.bleedOut && potency > 0 && ClassRuntime?.purposeSkips?.(s, src, tgt)) { log(s, { kind: "effect", actor: src?.id, target: tgt.id, text: `${src?.name || "An ally"}'s area leaves ${tgt.name} out: they share the purpose.` }); return 0; }
@@ -575,6 +576,13 @@
         if (stanceMultiplier < 1) { physicallyBlocked = mult > 0 && roundFn(s)(potency * mult) > roundFn(s)(potency * mult * stanceMultiplier); mult *= stanceMultiplier; notes.push(`${tgt.name}'s ${name} covers the ${hitLine} line: ×${stanceMultiplier}.`); }
         else if (!covered) notes.push(`${tgt.name}'s ${name} covers the ${stance.line} line; this comes in ${hitLine}.`);
       }
+      if (covered && (inst?.announce || inst?.delayed) && !s.preview) {
+        log(s, { kind: "deed", deed: "stanceHeavyAnswer", actor: tgt.id, text: `${tgt.name} answers a heavy attack from ${s.rules.stance.names[stance.line]}.` });
+        if ((tgt.perkMods?.ranks?.riposte || 0) > 0) {
+          tgt.status.riposteReady = true;
+          notes.push(`${tgt.name} is poised to Riposte (+2 potency on next Strike).`);
+        }
+      }
       if (autoMultiplier < 1) notes.push(`Adaptation auto-attunes to repeated ${C.damageTypes[damageType]?.name || damageType} hits this turn (hit ${hitCount}): ×${autoMultiplier}.`);
     if (divineMultiplier < 1) { mult *= Math.max(autoRules.stackingFloor, divineMultiplier); notes.push(`The Divine Emissary adapts to repeated ${C.damageTypes[damageType]?.name || damageType} hits this Trial (hit ${divineHit}): ×${divineMultiplier}.`); }
       // Craftsmanship [opp-adaptation-reads-the-habit]: what is done the same way every time is the easiest thing to prepare
@@ -612,9 +620,10 @@
         if (tk.transcended && !tk.completed && tk.immune.length >= 4 && takeoffBonus(tgt) >= 10) { tk.completed = s.round; log(s, { kind: "effect", actor: tgt.id, text: `${tgt.name} completes its takeoff: the bonus doubles. Run.`, why: ["4 immunities and takeoff +10: the runaway bad end."] }); }
       }
       if (src && tgt.exploited?.by === src.id && tgt.exploited.damageType === damageType) { mult *= tgt.exploited.multiplier; notes.push(`Observed weakness exploited: ${C.damageTypes[damageType]?.name || damageType} damage ×${tgt.exploited.multiplier}.`); tgt.exploited = null; }
-      else { const m = potency > 0 ? H.InsightMarks?.live(src, tgt) : null; if (m && m.damageType === damageType) { mult *= m.multiplier; notes.push(`${src.name} presses the weakness it marked: ${C.damageTypes[damageType]?.name || damageType} damage ×${m.multiplier}.`); delete tgt.insightMarks[src.id]; } }   // claude-ai-insight-spec IN1
+      else { const m = potency > 0 ? H.InsightMarks?.live(src, tgt) : null; if (m && m.damageType === damageType) { const htr = Math.min(2, tgt.perkMods?.ranks?.hardToRead || 0), mul = Math.max(1, +(m.multiplier - 0.1 * htr).toFixed(2)); mult *= mul; notes.push(`${src.name} presses the weakness it marked: ${C.damageTypes[damageType]?.name || damageType} damage ×${mul}.`); delete tgt.insightMarks[src.id]; } }   // claude-ai-insight-spec IN1/INp
       if (src && tgt.status.tauntProtection?.source === src.id) { mult *= tgt.status.tauntProtection.multiplier; notes.push(`Taunt braces against this source: damage ×${tgt.status.tauntProtection.multiplier}.`); }
       if(tgt.status.exposed&&src?.id!==(tgt.status.exposed.by??tgt.status.exposed.owner)){mult*=1.25;notes.push(tgt.status.exposed.why||"Long View leaves its caster exposed: incoming damage ×1.25 until their next turn.");}
+      if (tgt.status.teaBreach && src?.id === tgt.status.teaBreach.by && s.round <= tgt.status.teaBreach.until && inst?.ability !== "strike" && potency > 0) { potency += tgt.status.teaBreach.potencyAdd; notes.push(`Tea Breach: ${src.name}'s technique lands +${tgt.status.teaBreach.potencyAdd} potency.`); }
       if(tgt.status.attention&&src?.id!==tgt.status.attention.target){mult*=1.25;notes.push("Inattentional blindness: an attacker outside the attended target deals ×1.25 damage.");}
       if(tgt.status.immovable&&damageType==="nigredo"){mult*=0.8;notes.push("Immovable blunts impact damage ×0.8.");}
       // Dense Muscle (Mala, 2026-10-19): ×0.8 to everything but piercing — the Albedo channel ("· piercing")
@@ -685,6 +694,12 @@
       }
       const collageWard=activeTerrainEffect(s,"pastedFragment",tgt.x,tgt.y);
       if(opts.label !== "Burial" && collageWard?.fragment?.kind==="wallProtection10"&&dmg>0){const absorbed=Math.min(collageWard.fragment.value?.protection||10,dmg);dmg-=absorbed;collageWard.fragment.value.protection=(collageWard.fragment.value.protection||10)-absorbed;notes.push(`Pasted wall fragment absorbs ${absorbed} damage (${collageWard.fragment.value.protection} protection remains).`);if(collageWard.fragment.value.protection<=0)s.terrainEffects=s.terrainEffects.filter(e=>e!==collageWard);}
+      if (opts.label !== "Burial" && covered && dmg > 0 && (tgt.perkMods?.ranks?.rootedStance || 0) > 0 && s.rootedStanceUsed?.[tgt.id] !== s.round) {
+        (s.rootedStanceUsed ||= {})[tgt.id] = s.round;
+        const rank = Math.min(2, tgt.perkMods.ranks.rootedStance), cut = Math.min(dmg, rank);
+        dmg -= cut;
+        notes.push(`Rooted Stance (rank ${rank}): -${cut} LF on the first covered hit this round.`);
+      }
       if (opts.label !== "Burial" && dmg >= 6 && (tgt.passives?.wobble || tgt.character === "tofu_yokai") && s.wobbleUsed?.[tgt.id] !== s.round) {   // Wobble: soft curd absorbs the first hard hit each round (kaiba-shaped grant: no brief-passive path for enemies yet)
         (s.wobbleUsed ||= {})[tgt.id] = s.round;
         dmg = Math.max(0, dmg - 2);
@@ -812,7 +827,7 @@
       }
       // Synthetic basic-tier hits (for example an aura pulse) are not copyable techniques.
       if(inst?.tier==="basic"&&ab(inst.ability)?.tier==="basic"&&dmg>0&&tgt!==src)tgt.lastBasicHit={ability:inst.ability,source:src?.id,atOwnerTurn:tgt.ownerTurns};
-      if (parachute && tgt.form?.learned) { const r = bossRules.releaseForm(tgt, { reason: "parachute" }); const hs = "sprite" in r.player; Object.assign(tgt, r.player); if (!hs) delete tgt.sprite; tgt.form = null; for (const ev of r.events) log(s, ev);
+      if (parachute && tgt.form?.learned) { const r = bossRules.releaseForm(tgt, { reason: "parachute" }); const hs = "sprite" in r.player, hg = "gun" in r.player; Object.assign(tgt, r.player); if (!hs) delete tgt.sprite; if (!hg) delete tgt.gun; tgt.form = null; for (const ev of r.events) log(s, ev);
         const ctx = H.formCtx(s, tgt), away = src ? [Math.sign(tgt.x - src.x), Math.sign(tgt.y - src.y)] : [0, 0];   // Golden Parachute: a free 2-tile exit, away from the hit
         for (let n = 0, x = tgt.x, y = tgt.y; n < bossRules.data.learnedForms.traits.parachuteMove && (away[0] || away[1]); n++) { x += away[0]; y += away[1]; if (!ctx.free(x, y)) break; tgt.x = x; tgt.y = y; }
         log(s, { kind: "effect", actor: tgt.id, tiles: [[tgt.x, tgt.y]], text: `${tgt.name} glides clear to (${tgt.x},${tgt.y}).` }); }
@@ -1176,6 +1191,31 @@
       if (M && [...(C.concepts[M.primary]?.abilities || []), ...(C.concepts[M.secondary]?.abilities || [])].includes(m.ability)) return true;
       return (ab(m.ability)?.pairs || []).some(([p, sec]) => (p === a.primary && sec === a.secondary) || (M && p === M.primary && sec === M.secondary));
     }
+    // A class technique (effect "classEffect") resolves in its own handler, so what it was shows only in what it did
+    // (claude-log-fixes-spec F2). It struck someone: an attack, at the attack rate. It declares potency and struck no one: an
+    // empty attack. Neither, or it did its other job (markServed: the Maid's Sort and Clear): utility, at the rate read on use.
+    // SETS_UP: their potency belongs to what they leave behind (a station's finished dish, a domain's penalty, a gate, a schedule), so using them is never a miss.
+    const SETS_UP = new Set(["rackAndLabel", "parallelPrep", "everythingInItsPlace", "contractedDomain", "exilesGate", "grandComplication"]);
+    function settleClassCharge(s, a, inst, { struck, served, spent }) {
+      const dc = inst.deferredCharge; if (!dc || inst.effect !== "classEffect") return;
+      if (!struck && !served && spent && !SETS_UP.has(inst.ability)) { inst.deferredCharge = null; log(s, { kind: "charge", actor: a.id, text: `${inst.name} ${spent}: no ultimate charge.`, why: ["It struck no one and left nothing new: spending what was already there builds nothing."] }); return; }
+      if (!struck && (served || SETS_UP.has(inst.ability) || !(ab(inst.ability)?.potency > 0))) { inst.deferredCharge = null; chargeUltimate(s, a, ...dc); return; }
+      dc[3] = 1;
+      settleDeferredCharge(s, a, inst, struck);
+    }
+    // What a's technique does while fn runs: the blows it lands on someone else, and whether its handler says it did another job.
+    // Kept here, not on the inst: the sealed-dream filter and the class handlers work on copies of it.
+    let watched = null;
+    const markServed = () => { if (watched) watched.served = true; };
+    // A handler that reads the caster's own bar (Perfect Heist: charge past full becomes action points) settles the cast's charge first, as support.
+    const chargeNow = () => { markServed(); watched?.settle?.(); };
+    // It struck no one, left nothing new and helped no one, but did spend what was there (the Flare on old slick): no charge, and the log says what it did (R-20261214-20).
+    const markSpent = (what) => { if (watched) watched.spent ||= what; };
+    function watchUse(a, fn, settle) {
+      const outer = watched, mine = { by: a.id, struck: 0, served: false, spent: null, settle }; watched = mine;
+      try { fn(); } finally { watched = outer; if (outer && outer.by === mine.by) { outer.struck += mine.struck; outer.served ||= mine.served; outer.spent ||= mine.spent; } }
+      return mine;
+    }
     function settleDeferredCharge(s, a, inst, struck) {
       const dc = inst.deferredCharge; if (!dc) return;
       inst.deferredCharge = null;
@@ -1261,6 +1301,6 @@
       return (((wildRules?.data?.fields || {})[kind] || {}).label) || kind;
     }
     return { lines: { attackLine }, settleStances, shooterCover, fieldAt, clearField, clearFootprint, clearKindAt, fieldLabel, roundFn, findOpp, hit, soulFrac, soulMaxFor, woundSoul, mendSoul, concentrationProfile, concentrationCheck, applyFall, applyEntryEffects, lineStop, negateAtBarrier, targetInteractions, strikeTarget, schedule, pactLeave,
-      resolveScheduled, resolveDelayed, opponentsOn, unitsOn, terrainDamagingArea, areaRecipients, settleDeferredCharge, borrowedCharges };
+      resolveScheduled, resolveDelayed, opponentsOn, unitsOn, terrainDamagingArea, areaRecipients, settleDeferredCharge, settleClassCharge, watchUse, markServed, chargeNow, markSpent, borrowedCharges };
   })();
 });

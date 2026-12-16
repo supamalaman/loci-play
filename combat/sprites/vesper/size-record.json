@@ -1,0 +1,323 @@
+{
+ "poses": {
+  "block.png": {
+   "canvas": [
+    177,
+    274
+   ],
+   "alpha_size_px": [
+    165,
+    262
+   ],
+   "bbox": [
+    6,
+    6,
+    171,
+    268
+   ],
+   "sha256": "9d93d3c1e138d7ef90592f3058197f023c2a4d560ed9c35347d2b0945f0e10de"
+  },
+  "cast-def.png": {
+   "canvas": [
+    194,
+    279
+   ],
+   "alpha_size_px": [
+    182,
+    267
+   ],
+   "bbox": [
+    6,
+    6,
+    188,
+    273
+   ],
+   "sha256": "97e3a38929aa74ba27d302fd8c39bc6ae5aef76c1647d0f1a2eb5a9a3e939e94"
+  },
+  "cast-off.png": {
+   "canvas": [
+    252,
+    274
+   ],
+   "alpha_size_px": [
+    240,
+    262
+   ],
+   "bbox": [
+    6,
+    6,
+    246,
+    268
+   ],
+   "sha256": "a8b297eb8715c6748e81fb0419f9a84b1600f637dfa5b664fd5e7a40edd8582e"
+  },
+  "cast.png": {
+   "canvas": [
+    252,
+    274
+   ],
+   "alpha_size_px": [
+    240,
+    262
+   ],
+   "bbox": [
+    6,
+    6,
+    246,
+    268
+   ],
+   "sha256": "a8b297eb8715c6748e81fb0419f9a84b1600f637dfa5b664fd5e7a40edd8582e"
+  },
+  "dodge.png": {
+   "canvas": [
+    207,
+    256
+   ],
+   "alpha_size_px": [
+    195,
+    244
+   ],
+   "bbox": [
+    6,
+    6,
+    201,
+    250
+   ],
+   "sha256": "fa7c0715e395284f3fe50177cd899fffaf65c77b652fb686d51485beef91554b"
+  },
+  "idle.png": {
+   "canvas": [
+    124,
+    274
+   ],
+   "alpha_size_px": [
+    112,
+    262
+   ],
+   "bbox": [
+    6,
+    6,
+    118,
+    268
+   ],
+   "sha256": "10b5b769373c407f68166a82110f056b42ec5cbda154699955c58cba98a917a6"
+  },
+  "knockback.png": {
+   "canvas": [
+    123,
+    250
+   ],
+   "alpha_size_px": [
+    111,
+    238
+   ],
+   "bbox": [
+    6,
+    6,
+    117,
+    244
+   ],
+   "sha256": "d3921de9b5dd00c9d14077a47f03ee61502c6b7792baa778bcb9816c5cec651d"
+  },
+  "knocked-out.png": {
+   "canvas": [
+    303,
+    141
+   ],
+   "alpha_size_px": [
+    291,
+    129
+   ],
+   "bbox": [
+    6,
+    6,
+    297,
+    135
+   ],
+   "sha256": "0dcf47a35ec062b95b25857fc4d202a07b05e68ad5a3618669a1808b27f60eb7"
+  },
+  "portrait-angry.png": {
+   "canvas": [
+    239,
+    248
+   ],
+   "alpha_size_px": [
+    239,
+    244
+   ],
+   "bbox": [
+    0,
+    4,
+    239,
+    248
+   ],
+   "sha256": "c6c2e65d7e893e6d602ca2801f286eeaf80232cf4301a76c85aa0e6eea2bf0e9"
+  },
+  "portrait-happy.png": {
+   "canvas": [
+    237,
+    248
+   ],
+   "alpha_size_px": [
+    237,
+    244
+   ],
+   "bbox": [
+    0,
+    4,
+    237,
+    248
+   ],
+   "sha256": "661540ac4f2f5ccdd13a29b9ad0d0fb1edd14596b872dd88311ed7dcb05f1807"
+  },
+  "portrait-neutral.png": {
+   "canvas": [
+    234,
+    249
+   ],
+   "alpha_size_px": [
+    234,
+    245
+   ],
+   "bbox": [
+    0,
+    4,
+    234,
+    249
+   ],
+   "sha256": "e3f2a0638e8bfd6effbfe55d7c3a749c77c19e3d00c40c04c3ec3fde2ee4dc2c"
+  },
+  "portrait-sad.png": {
+   "canvas": [
+    234,
+    248
+   ],
+   "alpha_size_px": [
+    234,
+    244
+   ],
+   "bbox": [
+    0,
+    4,
+    234,
+    248
+   ],
+   "sha256": "d55c1ecfc8e9268425bedbfaa4a716a2fd4b21436fb9d58526e9599fcab9572f"
+  },
+  "portrait-surprised.png": {
+   "canvas": [
+    244,
+    248
+   ],
+   "alpha_size_px": [
+    244,
+    244
+   ],
+   "bbox": [
+    0,
+    4,
+    244,
+    248
+   ],
+   "sha256": "58f75a72f34680dab5dcb2414fb65c45feeaef5f3246cbfc12d59193420116ae"
+  },
+  "punch.png": {
+   "canvas": [
+    293,
+    252
+   ],
+   "alpha_size_px": [
+    281,
+    240
+   ],
+   "bbox": [
+    6,
+    6,
+    287,
+    246
+   ],
+   "sha256": "ab2dd14381b46a6a056a82e404f51cbf8f9661f065646ea5dfaa56f9afd7ef78"
+  },
+  "ultimate.png": {
+   "canvas": [
+    299,
+    278
+   ],
+   "alpha_size_px": [
+    287,
+    266
+   ],
+   "bbox": [
+    6,
+    6,
+    293,
+    272
+   ],
+   "sha256": "0516d403d30255128f3bf89b5a98fd310171b0140dda54a1e259208735bd59c5"
+  },
+  "walk-2.png": {
+   "canvas": [
+    93,
+    247
+   ],
+   "alpha_size_px": [
+    81,
+    235
+   ],
+   "bbox": [
+    6,
+    6,
+    87,
+    241
+   ],
+   "sha256": "1513168fb1f516a51c98befeb5d5302f11452df2bf238b6c9e1f4246e5f30600"
+  },
+  "walk-3.png": {
+   "canvas": [
+    118,
+    247
+   ],
+   "alpha_size_px": [
+    106,
+    235
+   ],
+   "bbox": [
+    6,
+    6,
+    112,
+    241
+   ],
+   "sha256": "5bc691bdbb0276fc7761643976455d26cc6531cd7caee7c308b9a7aa90b507d8"
+  },
+  "walk.png": {
+   "canvas": [
+    110,
+    246
+   ],
+   "alpha_size_px": [
+    98,
+    234
+   ],
+   "bbox": [
+    6,
+    6,
+    104,
+    240
+   ],
+   "sha256": "8f1fd5f6673aebfd88098117198ce292bfdd0865b3f4eba87046f7da35c6702a"
+  }
+ },
+ "size_class": "person",
+ "source": "Vesper Vale sheet (Mala, ~/Downloads, 2026-12-14)",
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  112,
+  262
+ ],
+ "foot_point": [
+  62,
+  268
+ ],
+ "note": "Vesper Vale, cut by Pelorus CU; person class"
+}

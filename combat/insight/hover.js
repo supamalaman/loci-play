@@ -65,7 +65,7 @@
     if (t.companion?.guest && t.companion.turnsLeft != null) otherConds.push(`Guest clock: ${t.companion.turnsLeft} turn${t.companion.turnsLeft === 1 ? "" : "s"} left`);
     if (t.companion?.guest && t.companion.turnsLeft == null && t.companion.roundsLeft != null) otherConds.push(`Guest clock: ${t.companion.roundsLeft} round${t.companion.roundsLeft === 1 ? "" : "s"} left`);   // SH2 Totem: rounds-based clock
     add("Condition", [vitals.join(" · "), conds.join(", "), otherConds.join(", ")]);
-    if (t.gun) add("Gun", [`${t.gun.item} ${t.gun.shots}/${t.gun.cap}`]);   // Gun system GU1: the magazine on the unit card
+    if (t.gun) add("Gun", [`${t.gun.item} ${t.gun.shots}/${t.gun.cap}`, `range ${t.gun.range}`]);   // Gun system GU1/GU6: magazine + range on the unit card
 
     // Discernment: your banked damage bonus against this target (observation.js credit()).
     const disc = s.discernment?.[viewer]?.[targetId]?.length || 0;

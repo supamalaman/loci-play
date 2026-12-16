@@ -54,6 +54,10 @@
       log(s, { kind: "grapple", actor: a.id, target: t.id, held: true, text: `${a.name} works by the book: the hold on cuffed ${t.name} pays +${a.ultimateCharge - before} ultimate charge.` });
     }
     addStun(s, a, t, cut);
+    if (t.status?.stance && !s.preview) {
+      log(s, { kind: "deed", deed: "stanceHeavyAnswer", actor: t.id, text: `${t.name} answers a grapple entry from ${t.status.stance.label}.` });
+      if ((t.perkMods?.ranks?.riposte || 0) > 0) t.status.riposteReady = true;
+    }
     }
     H.landGrab = landGrab;
     const family = {
@@ -164,6 +168,8 @@
         if (a.birdMountain?.red) { const g = a.birdMountain.red.gear; potency = Math.floor(potency * (g === 5 ? 3 : [1.5, 2, 2.5][g - 2])); }   // ʻUlaʻula: the red multiplies the whole Strike
         const coils = H.fruitRelease ? H.fruitRelease(s, a) : { potency: 0, n: 0 }; if (coils.n) potency += coils.potency;   // Coilfruit: the stored coils let go
         potency += ClassRuntime?.ma?.strike(s, a, log) || 0;   // Ma (five concepts M1): Still Stance +1, and the Strike spends all banked Stillness for +1 each
+        const riposteAdd = !shot && a.status?.riposteReady ? 2 : 0;
+        if (riposteAdd) { potency += riposteAdd; delete a.status.riposteReady; }
         if (charged) { a.lanceTurn = beatMark(a); potency += charged; log(s, CB.kind === "momentum" ? { kind: "effect", actor: a.id, target: t.id, text: `${a.name} hits at the end of a ${a.walkedThisTurn}-tile sprint: Momentum, +${charged}.`, why: ["True Super Speed: once a turn (once a beat, with a second beat), after walking 3 or more tiles, +1 for every 2 tiles walked, up to +6 (a Knight's Lance Charge is never added to it)."] } : { kind: "effect", actor: a.id, target: t.id, text: `${a.name} strikes at the end of a ${a.walkedThisTurn}-tile run: Lance Charge, +${charged}.`, why: ["Once a turn, after walking 3 or more tiles."] }); }
         const armG = H.Injury?.gradeOf(a, "arms") || 0;
         if (armG === 1) potency *= (s.rules.injury?.armsWoundedMult ?? 0.8);
@@ -177,7 +183,7 @@
         if (H.fruitDrift?.(s, a, t, inst)) { log(s, { kind: "act", actor: a.id, target: t.id, fizzled: true, text: `${a.name}'s strike passes through ${t.name}: Drift.`, why: ["Mistfruit: a strike that doesn't carry will misses 35% of the time. Steel will (+10 AP) lands through it."] }); hermitCharge(s, a, "strike"); return; }
         if (shot) log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} shoots ${t.name} (${shot.shots} shot${shot.shots === 1 ? "" : "s"} left) for ${roundFn(s)(potency)} potency.${gearBlade ? ` The gun adds +${gearBlade}.` : ""}`, why: [`${shot.item}: a line shot at up to ${shot.range} tiles that passes the ward; cover on the line cuts it.`] });
         else log(s, { kind: "act", actor: a.id, text: `${a.name} strikes ${t.name} (${bowLine ? "line" : "contact"}, no ΦF), investing ${effort}% of a turn for ${roundFn(s)(potency)} potency.${dense ? " Dense Muscle doubles it." : ""}${quad ? " Four Arms double it (×1.5 AP)." : ""}${gearBlade ? ` The weapon adds +${gearBlade}.` : ""}${autoArm ? " The automail arm adds +3." : ""}${vesselBulk ? " The vessel body adds +1." : ""}`, ...(starTax > 1 ? { why: [`Genre-Defining Performance: ×${starTax} AP to touch the star.`] } : {}) });
-        strikeTarget(s, a, t, inst, potency, [`Universal strike: no concept, no edges beyond parries. ${effort} action points invested; damage scales with tempo committed.`, ...(foundryBonus ? [`The line arms the blow: +${foundryBonus} (Foundry).`] : []), ...(autoArm ? ["Automail arm +3."] : []), ...(vesselBulk ? ["Vessel body +1."] : []), ...(armG === 1 ? ["Wounded arms: −20% potency."] : []), ...(inst.restrainedNote ? [inst.restrainedNote] : [])]);
+        strikeTarget(s, a, t, inst, potency, [`Universal strike: no concept, no edges beyond parries. ${effort} action points invested; damage scales with tempo committed.`, ...(foundryBonus ? [`The line arms the blow: +${foundryBonus} (Foundry).`] : []), ...(autoArm ? ["Automail arm +3."] : []), ...(vesselBulk ? ["Vessel body +1."] : []), ...(riposteAdd ? ["Riposte: +2 potency."] : []), ...(armG === 1 ? ["Wounded arms: −20% potency."] : []), ...(inst.restrainedNote ? [inst.restrainedNote] : [])]);
         if (coils.n && H.fruitOf?.(a)?.ripe && !t.defeated && !s.outcome) { log(s, { kind: "effect", actor: a.id, target: t.id, text: `The ripe coils let go all at once: ${t.name} is knocked back ${H.fruitPushBonus?.(s, a, t, coils.n, "push") ?? coils.n}.`, why: ["Sinkerfruit: a ripened release knocks the target back one tile per coil."] }); { const mk = s.log.length, from = [t.x, t.y]; H.knock(s, a, t, coils.n, inst, "push"); H.fruitKnocked?.(s, a, t, mk, from); } }
         hermitCharge(s, a, "strike");   // Train Hard
         if (blade?.rider && bossRules?.formRider && !s.outcome) bossRules.formRider(a, t, blade.rider, H.formCtx(s, a, t));   // learned forms: the form Strike's effect

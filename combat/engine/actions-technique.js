@@ -87,6 +87,7 @@
         { const off = ClassRuntime?.austerity?.discount(s, a, act.ability) || 0; if (off && m.cost > 1) { m.cost = Math.max(1, m.cost - off); ClassRuntime.austerity.onRation?.(s, a, H); } }   // Make Do / Lean Season (GH1/GH3); chosenFast banks AP when austerity+stoicism rations bite
         if (m.cost > 0 && ClassRuntime?.fox?.quickOrders(a, act.ability)) { m.cost = 0; m.quickOrders = true; }   // The Fox Strategist (FS1): Quick Orders, her first Assign the Task each turn costs 0 ΦF
         { const off = ClassRuntime?.ma?.discount(a) || 0; if (off && m.cost > 0) { m.cost = Math.max(0, m.cost - off); m.maDiscounted = true; } }   // Ma: The Space Between's discount on the next technique
+        if (crescendoFree) m.teaFocusUsed = false;   // Crescendo free cast does not spend Tea Focus
         if (["cure", "markTrace"].includes(m.effect) && (act.from || internal?.prepaid)) return "This technique must be delivered in person.";
         const sigFrom = act.from ? H.validSignalOrigin(s, a, m, act.from) : null;
         if (act.from && !sigFrom.ok) return sigFrom.error;
@@ -183,6 +184,7 @@
         ClassRuntime?.ma?.paid(a, m);   // Ma: a discount once used is gone
         ClassRuntime?.arctic?.paid(a, m);   // Rune Ready: stamped for this turn
         ClassRuntime?.fox?.paid(a, m);   // Quick Orders: stamped for this turn
+        if (m.teaFocusUsed && a.status?.teaFocus) delete a.status.teaFocus;
         if (inspirationPrice > 0 && !internal?.prepaid) { H.Inspiration.spend(s, a, inspirationPrice); log(s, { kind: "inspiration", actor: a.id, spent: inspirationPrice, text: `${a.name} spends ${inspirationPrice} Inspiration on ${m.name}.`, why: ["A Crescendo's price is paid on cast, beside AP and ΦF (never a perform)."] }); }
         if (m.lfPrice && !internal?.prepaid) { a.lf -= m.lfPrice; log(s, { kind: "act", actor: a.id, text: `${a.name} pays ${m.lfPrice} LF for ${m.name} (${a.lf}/${a.maxLF}).`, why: ["A technique's LF price is paid on cast, after the cast is legal and before anything resolves; it can never leave the caster below 1 LF."] }); }
         if (m.miseStation) ClassRuntime.mise.redeem(s, a, m, classH());   // Mise en Place: the prepared station is spent with the cast
@@ -308,9 +310,9 @@
           // Empty attacks charge nothing (Mala, 2026-10-17; battle seed 2122468325): damage defers its charge to
           // resolution, where settleDeferredCharge grants it only if someone was hit. Utility still charges on use.
           const chargeArgs = [inst.concept, `Using ${inst.name} as ${ownerOfConcept(a, inst.concept) || "borrowed"} concept.`, inst.compositionApplied ? s.rules.ultimateChargePairBonus : 0,
-            MaidSystems?.utilityChargeMultiplier(m) || 1, MaidSystems?.canRechargeAura(a, inst) || false, borrowedCharges(a, inst)];
-          if (m.effect === "damage" || m.effect === "paleStampede" || DEFERRED_FIELD.has(m.effect)) inst.deferredCharge = chargeArgs;   // a stampede that tramples no one charges nothing either; nor a Guzheng field that strikes no one (JI1h)
-          else chargeUltimate(s, a, ...chargeArgs, H.sealMulFor(a, act.ability));   // Tea T1: a non-damage draw (a merge) charges here, before the ink spends
+            MaidSystems?.utilityChargeMultiplier(m) || 1, MaidSystems?.canRechargeAura(a, inst) || false, borrowedCharges(a, inst), H.sealMulFor(a, act.ability), H.chargeRate(a)];   // the seal (Tea T1) and the fighter's rate are read here, before the ink spends or the technique changes either
+          if (m.effect === "classEffect" || m.effect === "damage" || m.effect === "paleStampede" || DEFERRED_FIELD.has(m.effect)) inst.deferredCharge = chargeArgs;   // a stampede that tramples no one charges nothing either; nor a Guzheng field that strikes no one (JI1h); a class technique is an attack or utility by what it did (settleClassCharge)
+          else chargeUltimate(s, a, ...chargeArgs);
         }
         H.fruitCast?.(s, a, act, inst);   // Sinkerfruit (Locusfruit): a recall costs 2 more PhiF and empties its room; a palace taxes or refunds
         if (coopOff) ClassRuntime.coopMark(s, a);
@@ -352,7 +354,7 @@
         resolveAbility(s, src, inst);
         if (inst?.delivery === "contact" && (inst.targets || []).some((id) => s.actors[id] && H.hasTrait(s.actors[id], "slimeBody")) && H.coatSlimed?.(s, a)) log(s, { kind: "status", actor: a.id, text: `${a.name} is slimed on contact with the Snail Knight: movement halved; Strikes, items and most techniques cost half again as much.` });   // Snail Knight K3: a contact technique on him coats its user
         ClassRuntime?.turnStep?.(s, a, inst, { dist, inside, tileAt, actorAt, barrierAt, DIRS, log, moveRefusal, applyEntryEffects });
-        if (src !== a) for (const k of ["pf", "tempo", "tempoDebt", "ultimateCharge"]) a[k] = src[k];   // signal origin (machine P3): resolve-side costs persist on the caster
+        if (src !== a) for (const k of ["pf", "tempo", "tempoDebt", "ultimateCharge", "lastChargeConcept"]) a[k] = src[k];   // signal origin (machine P3): resolve-side costs persist on the caster
         H.finishDreamUltimate(s, a, inst);
       },
     };

@@ -54,6 +54,7 @@
     const durability = { ...gear.durability };
     for (const id of gear.owned) if (durability[id] == null) durability[id] = maxDurability(id, a);
     return { seeds: 0, discoveries: 0, marks: [], stash: {}, trackMixes: a.trackMixes || {}, carried: [], schoolTitles: [], wornSchoolTitle: "", ...a, gear: { ...gear, durability },
+      souls: A?.normalizeSouls ? A.normalizeSouls(a.souls) : (a.souls || { weightVersion: 1, items: {}, loose: {}, nextId: 1 }),
       museum: { placed: [], plinths: MUSEUM_PLINTHS, scene: false, ...(a.museum || {}) } };   // the Museum (M1): placed = enshrined item ids (they stay in gear.owned), plinths = capacity, scene = the first-placement scene has played   // W4.4: the Monomyth wallet and the ledger live here now (old saves normalize on load)
   }
   const worn = (a, id) => (a.gear.durability[id] ?? 1) <= 0;
@@ -235,6 +236,7 @@
     const reached = [];
     for (const [at, name] of CARE.milestones) if (careScore(r) >= at && !r.milestones.includes(at) && !r.milestones.includes(name)) { r.milestones.push(at); reached.push(name); }   // Tsukumogami: name-shaped records (tests) count as reached too, or the grant fires spuriously
     let account = { ...a, gear: { ...a.gear, care: { ...a.gear.care, [id]: r } } }, animist = null;
+    if (A?.ensureItemSlotRoll) account = A.ensureItemSlotRoll(account, id);   // Item Souls IS0: roll permanent slots once at 150 Care
     // Tsukumogami slice 1 (Muse Berry BD, 2026-10-29): the first care-10 awakening grants the account-wide Animist
     // self-trait (insight-data), known so it never inflates the unknown-trait count. Test battles restore the account
     // snapshot (ui.js endTestBattle), so they can never grant it. One choke point: settle, battle carry and dupMends pass here.
@@ -303,7 +305,9 @@
     const spent = (a.gear.durability[id] ?? maxDurability(id, a)) <= 0;   // 0 durability: the Souls strip chip says Worn, so the card says worn out too, never "(resting)" (1.3.555, post-ship gremlin on 1.3.554)
     const giftBit = gift ? `${gift}${held ? "" : spent ? " (worn out)" : worn && speaker ? ` (listening: ${speaker} speaks)` : " (resting)"}` : "";   // Active Jinki J2: name who speaks (was "(dormant)")
     const voiced = card ? `${line} ${card}` : line;
+    const slotRec = A?.normalizeSouls ? A.normalizeSouls(a.souls).items[id] : a.souls?.items?.[id];
     return { score, title: done ? done[1] : null, next: nextM ? { at: nextM[0], name: nextM[1] } : null, awakened: score >= CARE.awaken,
+      slots: slotRec?.slots ?? null, weightVersion: slotRec?.weightVersion ?? null, stripped: !!slotRec?.stripped, inserted: [...(slotRec?.inserted || [])],
       rarity, soul: r.soul || null, kind: (r.soul && r.soul.kind) || (JK ? JK.kindOf(r) : "humble"), line: giftBit ? `${voiced} ${giftBit}` : voiced, record: r };
   }
   // The cheapest sufficient way to tend one item now (JC1): kits by need (a full kit only for deep damage or a break), then the

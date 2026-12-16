@@ -150,7 +150,7 @@
       },
       releaseForm(s, a) {
         if (!a.form?.learned && !a.form?.golden) return "You aren't holding a form you can let go of.";
-        const r = bossRules.releaseForm(a); Object.assign(a, r.player); if (!r.player.form) a.form = null;
+        const r = bossRules.releaseForm(a); Object.assign(a, r.player); if (!("gun" in r.player)) delete a.gun; if (!r.player.form) a.form = null;
         for (const ev of r.events) log(s, { ...ev, tiles: [[a.x, a.y]] });
       },
       becomeGolden(s, a) {

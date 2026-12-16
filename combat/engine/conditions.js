@@ -1561,6 +1561,15 @@
       return summonRules.deathDoorChance(ap, hasTrait(a, summonRules.data?.rules?.deathDoor?.gambler?.trait));
     }
     const communeDiscount = (a, kind = "plant") => (a.passives?.communePhiDiscount || 0) + (kind === "plant" && Communion?.rules.botanist && hasTrait(a, Communion.rules.botanist.trait) ? Communion.rules.botanist.phiDiscount : 0);   // Field Botany reads plants, not buildings
+    // The LF a plant answers with, ×: Deep Roots (or the looks-at-plants exposure that lends it) and Field Botany. The summon and the study hint both read it.
+    const communeHpMul = (a) => (a.passives?.communeHpMul || 1) * (Communion?.rules.botanist && hasTrait(a, Communion.rules.botanist.trait) ? Communion.rules.botanist.allyHpMul : 1);
+    // Why a plant costs this one less ΦF, or answers sturdier, than its base numbers: one line per cause, none when nothing applies.
+    const communeWhy = (a) => {
+      const BT = Communion?.rules.botanist, p = a.passives || {}, less = p.communePhiDiscount || 0, mul = p.communeHpMul || 1;
+      const part = (off, x) => [off ? `−${off} ΦF` : "", x !== 1 ? `×${x} LF` : ""].filter(Boolean).join(" and ");
+      const mine = a.exposure?.bond ? [["Looking closely at plants (one commune)", less, mul]] : [["Green Tongue", less, 1], ["Deep Roots", 0, mul]];
+      return [...(BT && hasTrait(a, BT.trait) ? [["Field Botany", BT.phiDiscount, BT.allyHpMul]] : []), ...mine].filter(([, off, x]) => off || x !== 1).map(([name, off, x]) => `${name}: ${part(off, x)}.`);
+    };
     function tryDeathDoor(s, owner) {
       if (!summonRules?.deathDoor || owner.summon || owner.dream || owner.side !== "player") return;
       if (owner.id !== (s.modeSetup?.hero || "player")) return;
@@ -1704,15 +1713,16 @@
     // owner turn (an extra turn too) clears it. Read by Move, Scramble, Jump, Climb, their option lists and apply's ability check.
     const DIG_LOCK_TEXT = "You dug in your backpack: no more moving this turn.";
     const digLocked = (s, a) => a?.digLock != null && a.digLock === a.ownerTurns && s.order?.[s.turnIndex] === a.id;
-    const gunMagazine = (p, who, perkMods) => {   // Gun system GU1: the worn gun's magazine, full at battle start (engine.js create). GU2p: Extended Magazine adds +1 cap and shot per rank for the player.
-      if (!(p.gun?.cap > 0)) return {};
+    const gunMagazine = (p, who, perkMods, ch = null) => {   // Gun system GU1/GU6: worn gun (or character's drawn gun, without item bonus potency). GU2p: Extended Magazine adds +1 cap and shot per rank for the player.
+      const g = p.gun?.cap > 0 ? p.gun : ch?.gun?.cap > 0 ? ch.gun : null;
+      if (!g) return {};
       const add = who === "player" ? Math.max(0, Math.floor(perkMods?.ranks?.extendedMagazine || 0)) : 0;
-      const cap = p.gun.cap + add;
-      return { gun: { item: p.gun.name, shots: cap, cap, range: p.gun.range } };
+      const cap = g.cap + add;
+      return { gun: { item: g.name, shots: cap, cap, range: g.range, ...(p.gun?.cap > 0 ? {} : { drawn: true }) } };
     };
     const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; return frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
     return { Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, digLocked, DIG_LOCK_TEXT, entangle,
-      edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
+      edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, communeHpMul, communeWhy, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,
       placeMarker, markersLive, markersAt, removeMarker, removeMarkers, markerBlocked, validSignalOrigin,

@@ -81,6 +81,7 @@
     if (O.aura) { form.aura = { ...O.aura }; form.bitten = []; }
     if (O.adaptation) { form.adaptation = { ...O.adaptation }; form.hits = {}; }
     if (O.sprite) { form.priorSprite = player.sprite ?? null; next.sprite = O.sprite; }
+    if (O.gun && !player.passives?.gun) { form.priorGun = player.gun ? { ...player.gun } : null; next.gun = { item: O.gun.name, shots: O.gun.cap, cap: O.gun.cap, range: O.gun.range, fromForm: true }; }
     if (O.grantedTraits) {   // only what the form itself added comes off again: a trait he already had stays
       const has = (id) => (player.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === id);
       form.grantedTraits = O.grantedTraits.filter((id) => !has(id));
@@ -113,6 +114,7 @@
     const lf = f.returnLF != null ? f.returnLF : Math.min(player.lf, maxLF);
     const back = { ...player, form: null, maxLF, lf };
     if ("priorSprite" in f) { if (f.priorSprite == null) delete back.sprite; else back.sprite = f.priorSprite; }
+    if ("priorGun" in f) { if (f.priorGun == null) delete back.gun; else back.gun = f.priorGun; }
     if (f.grantedTraits) back.traits = (player.traits || []).filter((t) => !f.grantedTraits.includes(typeof t === "string" ? t : t?.id));
     return { player: back,
       events: [{ kind: "transformEnd", actor: player.id, text: `The ${f.name} form fades; you're yourself again.` }] };
@@ -191,6 +193,7 @@
     if (vow) next.formVowSpent = [...(a.formVowSpent || []), formId];
     const sprite = O.spriteFor?.[a.character] || O.sprite;
     if (sprite) { form.priorSprite = a.sprite ?? null; next.sprite = sprite; }
+    if (O.gun && !a.passives?.gun) { form.priorGun = a.gun ? { ...a.gun } : null; next.gun = { item: O.gun.name, shots: O.gun.cap, cap: O.gun.cap, range: O.gun.range, fromForm: true }; }
     if (O.grantedTraits) { form.grantedTraits = O.grantedTraits.filter((id) => !has(a, id)); next.traits = [...(a.traits || []), ...form.grantedTraits]; }
     return { player: next, events: [{ kind: "transform", actor: a.id, form: O.form, overlay: true, learned: true, vowed: vow,
       text: vow ? `${a.name} swears a vow and borrows ${O.form} for ${LF.vowTurns} turns, free.` : `${a.name} takes ${O.form}. Holding it costs ${LF.drain} ΦF a turn, then LF.`,
@@ -203,6 +206,7 @@
     const f = a.form;
     const back = { ...a, form: null, lf: f.returnLF ?? a.lf, goldenUsed: a.goldenUsed };
     if ("priorSprite" in f) { if (f.priorSprite == null) delete back.sprite; else back.sprite = f.priorSprite; }
+    if ("priorGun" in f) { if (f.priorGun == null) delete back.gun; else back.gun = f.priorGun; }
     if (burntOut) back.tempoDebt = (a.tempoDebt || 0) + LF.burntOutAp;
     const text = burntOut ? `${f.name} throws ${a.name} out at ${back.lf} LF: Burnt Out (${LF.burntOutAp} AP down next turn).` : `${a.name} lets go of ${f.name}.`;
     return { player: back, events: [{ kind: "transformEnd", actor: a.id, form: f.name, golden: true, text }] };
@@ -214,6 +218,7 @@
     const add = f.stats?.maxLFAdd || 0, maxLF = (a.maxLF || 100) - add;
     const back = { ...a, form: null, maxLF, lf: Math.max(1, Math.min(a.lf, maxLF)), formCooldownUntil: (a.ownerTurns ?? 0) + LF.reentryTurns };
     if ("priorSprite" in f) { if (f.priorSprite == null) delete back.sprite; else back.sprite = f.priorSprite; }
+    if ("priorGun" in f) { if (f.priorGun == null) delete back.gun; else back.gun = f.priorGun; }
     if (f.grantedTraits) back.traits = (a.traits || []).filter((t) => !f.grantedTraits.includes(tid(t)));
     if (burntOut) back.tempoDebt = (a.tempoDebt || 0) + LF.burntOutAp;
     const text = burntOut ? `${f.name} throws ${a.name} out at ${back.lf} LF: Burnt Out (${LF.burntOutAp} AP down next turn).`

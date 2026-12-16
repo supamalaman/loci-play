@@ -28,6 +28,7 @@
     liturgy: { reach: 5, pull: 1, vesselTurns: 2, choirTax: 15, vestRange: 3, vestRadius: 1, vestTurns: 2, vestMul: 0.5 },
   };
   const IDS = new Set(["statute", "warrant", "judgmentOfGods", "exilesGate", "plateChoir", "chitinLiturgy", "bindingVestment", "secondReading"]);
+  const warrantRange = (a) => LAW.warrant.range + Math.min(2, Math.max(0, Math.floor(a?.perkMods?.ranks?.longArm || 0)));   // MJp Long Arm: +1 tile per rank, cap 2
   const RESTATUTE = new Set(["statute", "secondReading"]);   // Second Reading posts a Statute as Statute does (her Crescendo)
   const TECH = new Set(["basic", "refined", "ultimate"]);
   const st = (u) => (u.status ||= {});
@@ -239,9 +240,9 @@
       return { ok: true, tiles: radiusTiles(s, tx, ty, LAW.statute.radius, H), targets: [] };
     }
     if (id === "warrant") {
-      const t = H.actorAt(s, tx, ty);
+      const t = H.actorAt(s, tx, ty), reach = warrantRange(a);
       if (!t || t.defeated || t.side === a.side) return fail("A Warrant names one visible enemy.");
-      if (d > LAW.warrant.range) return fail(`A Warrant reaches ${LAW.warrant.range} tiles.`);
+      if (d > reach) return fail(`A Warrant reaches ${reach} tiles.`);
       if (!H.hasSight(s, a.x, a.y, tx, ty)) return fail("You must see who you name.");
       if (outlawBy(s, t, a.id)) return fail(`${t.name} is already wanted by you; marks don't refresh.`);
       if (!binds(a, t)) return fail(DIVINE_REFUSAL);   // Divine DV1: the legal-action query refuses it, so the AI and the menu never spend on it
@@ -621,5 +622,5 @@
     return null;
   }
 
-  return { contemptOn, contemptSlow, justiceFor, actBegins, actRefused, settleJustice, isDivine, binds, MORTAL_LAW_BINDS, named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, commandments, pickDelivery, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw, onBearerFelled };
+  return { warrantRange, contemptOn, contemptSlow, justiceFor, actBegins, actRefused, settleJustice, isDivine, binds, MORTAL_LAW_BINDS, named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, commandments, pickDelivery, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw, onBearerFelled };
 });

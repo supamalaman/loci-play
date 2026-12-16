@@ -1,2 +1,2 @@
 // Written by tools/ship.sh on every ship: the build the game reports in copied logs and diagnostics.
-(function (root) { root.ConceptCombatVersion = "1.3.600"; })(typeof self !== "undefined" ? self : this);
+(function (root) { root.ConceptCombatVersion = "1.3.601"; })(typeof self !== "undefined" ? self : this);

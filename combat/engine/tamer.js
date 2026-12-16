@@ -297,6 +297,7 @@
         const beast = H.beadBeast(s, hero, { kind: plan.kind, name: def.name, maxLF: def.lf }, edge[0]);
         beast.lf = def.lf; beast.maxLF = def.lf; beast.beast.tamed = true; beast.beast.turnsLeft = null; beast.beast.friend = true;
         beast.tamed = { owner: hero.id, round: s.round, friend: true }; beast.permanentAlly = true;
+        if (plan.kind === "sasquatch" && s.sasquatchId) beast.individualId = s.sasquatchId;
         if ((def.traits || []).length) beast.traits = def.traits.slice();
         H.log(s, { kind: "tame", actor: beast.id, target: hero.id, tiles: [edge[0]], ok: true, text: `The trees split: a ${def.name} you once won over crashes onto the field at ${hero.name}'s side. It fights for you this battle.`,
           why: [`A remembered friend: ${Math.round(def.friend.chance * 100)}% a battle once you have tamed one.`] });

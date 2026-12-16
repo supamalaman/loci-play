@@ -99,6 +99,9 @@
     else if (type === "useItem") category = "hoard";
     const w = workflow.weights;
     let value = (w[category] || 0) * 1.5;
+    const abilId = typeof candidate.ability === "string" ? candidate.ability : ability?.id;
+    if (actor.character === "architect" && abilId === "architectDesignWall" && context.allyEngineerNear) value += 3;   // DB2: draft with the Engineer close
+    if (actor.character === "engineer" && abilId === "shareTheSpan" && (context.draftedWalls | 0) > 0) value += 6;   // DB2: span the standing walls (a decisive tilt: bracing standing walls is the Engineer's job)
     if (goal === "survive" && category === "protect" && context.lowSelf) value += 0.7;
     if (goal === "protect" && category === "support" && context.lowAlly) value += 0.7;
     if (goal === "exploit" && category === "pressure" && context.knownWeakness) value += 0.5;

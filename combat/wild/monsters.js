@@ -122,7 +122,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     if (def.form === "unit") Object.assign(m, { x: at[0], y: at[1], lf: def.lf, maxLF: def.lf, status: {}, ...(def.sprite ? { sprite: def.sprite } : {}), ...(def.size ? { size: { ...def.size } } : {}), ...(def.massive ? { massive: true } : {}) });
     if (kind === "gaia") { m.target = w.gaiaProvokedBy || null; w.gaiaInvoked = true; w.gaiaAwakeningPending = false; }
     if (kind === "moa") m.nest = at.slice();   // it marks its nest where it appears
-    if (kind === "sasquatch") { m.home = at.slice(); m.traits = (def.traits || []).slice(); }   // its ground, and its genius
+    if (kind === "sasquatch") { m.home = at.slice(); m.traits = (def.traits || []).slice(); if (w.sasquatchId && !metadata.replica && !metadata.scenario && !metadata.summoned) m.individualId = w.sasquatchId; }   // its ground, its genius, and SQ4A persistent identity
     if (kind === "kraken") m.traits = (def.traits || []).slice();   // swimmer follows it into a tame (no drowning)
     if (def.form === "front") Object.assign(m, { x: at[0], y: at[1], strength: def.strength });
     if (def.form === "field") m.tiles = { [K(...at)]: 0 };

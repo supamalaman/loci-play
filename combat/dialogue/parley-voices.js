@@ -94,6 +94,10 @@
       win: ["Inconvenient for you. Not for me.", "You see where the choke point is."], lose: ["A setback. Nothing more.", "A flaw in the plan. I will find the next one."], clash: ["A stalemate is only a pause."], shrug: ["That will not reach me, {o}."], backfire: ["I gave away more than I meant to."], steady: ["Composure. It is the cheapest weapon."], yield: ["I will hear your terms. Briefly."], listen: ["Good. Now you are negotiating."], bothYield: ["A truce. Everything has a price."],
       end: { won: ["You found out what I hold, {o}. Now you know the price.", "Run along. Everything will still need me."], lost: ["You found where it all begins. Well done.", "Take your win. I still hold the rest."], tie: ["No result. I will find a lever."] },
     },
+    // Vesper Vale (muse-vesper-arrival-spec MK1, 2026-12-15): Chapter III is resolved by parley; her line is verbatim from the document §8 (Mala may rewrite any line). Minimal entry — every key it leaves out falls back to the shared wording; the full debate voice is Mala's rewrite pass.
+    vesper: {
+      open: { empathize: ["You can have the truth. You don't get to own it."] },
+    },
   };
   return { voices };
 });

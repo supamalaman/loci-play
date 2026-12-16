@@ -464,6 +464,24 @@
     }
   }
 
+  // Design-Build DB2 (claude-architect-engineer-spec 2.4): the topping-out clock. Count aims skip
+  // roundEnd, so the round's environment step calls this (turns.js) and it calls bump itself.
+  function designBuildStep(s, H) {
+    if (!s || s.outcome || s.vignette || inHeartCourt(s) || s.preview) return null;
+    const aim = (s.rivalAims || []).find((a) => !a.fired && !a.closed && a.id === "toppingOut");
+    if (!aim) return null;
+    const here = (u) => !!u && !u.defeated && !u.notArrived && !u.escaped;
+    const arch = s.actors?.[aim.holder];
+    if (!arch || !here(arch)) { aim.closed = true; return null; }   // T12: with the Architect defeated, the aim closes
+    const eng = Object.values(s.actors || {}).find((u) => here(u) && u.id !== arch.id && u.side === arch.side && u.character === "engineer");
+    if (!eng) return aim;   // T12: with the Engineer defeated, the count stops (no pair)
+    const walls = (s.arena?.objects || []).filter((o) => o && o.type === "draftedWall" && (o.hp ?? 1) > 0);
+    if (walls.length < 3) return aim;
+    const onSite = walls.some((o) => dist(eng.x, eng.y, o.x, o.y) <= 1);
+    if (!onSite) return aim;
+    return bump(s, arch.id, "toppingOut", 1, H);
+  }
+
   return {
     MAX_AIMS,
     MAX_REINFORCE_WAVE,
@@ -478,6 +496,7 @@
     noteHit,
     bump,
     roundEnd,
+    designBuildStep,
     fireConsequence,
     FORBIDS,
     forbidden,

@@ -8,15 +8,16 @@
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).charge = install;
 })(typeof self !== "undefined" ? self : this, function install(H) {
   const { Auras, conceptName, dreamSpaceRules, log } = H;
-  function chargeUltimate(s, a, concept, reason, bonus = 0, utilityMultiplier = 1, classAuraRecharge = false, borrowedOk = false, sealMul = 1) {
+  // The fighter's own charge rate: [traits and passives, aura]. Sampler halves every ultimate charge (Mala, 2026-10-18).
+  const chargeRate = (a) => [(a.passives?.ultimateChargeMul || 1) * ((a.traits || []).some((t) => (t?.id || t) === "sampler") ? 0.5 : 1), Auras?.chargeMul?.(a) ?? 1];
+  function chargeUltimate(s, a, concept, reason, bonus = 0, utilityMultiplier = 1, classAuraRecharge = false, borrowedOk = false, sealMul = 1, [chargeMul, auraMul] = chargeRate(a)) {
     if (!concept || (concept !== a.primary && concept !== a.secondary && !borrowedOk)) return;
     if (dreamSpaceRules && !dreamSpaceRules.chargeGainAllowed(a, s.dreamSpace)) return;
     if (Auras && Auras.chargeFrozen(a) && !classAuraRecharge) return;   // Auras: class modifiers may explicitly permit a bounded gain
     const base = s.rules.ultimateChargePerConcept;
     const pair = concept !== a.lastChargeConcept && a.lastChargeConcept != null ? s.rules.ultimateChargePairBonus : 0;
     const before = a.ultimateCharge;
-    const chargeMul = (a.passives?.ultimateChargeMul || 1) * ((a.traits || []).some((t) => (t?.id || t) === "sampler") ? 0.5 : 1);   // Sampler halves every ultimate charge (Mala, 2026-10-18)
-    const gain = Math.round((base + pair + bonus) * utilityMultiplier * chargeMul * (Auras?.chargeMul?.(a) ?? 1) * sealMul);   // sealMul: tea-sealed rite ink (Tea T1)
+    const gain = Math.round((base + pair + bonus) * utilityMultiplier * chargeMul * auraMul * sealMul);   // sealMul: tea-sealed rite ink (Tea T1)
     a.ultimateCharge = Math.min(s.rules.ultimateChargeMax, before + gain);
     a.lastChargeConcept = concept;
     if (a.ultimateCharge > before) log(s, { kind: "charge", actor: a.id,
@@ -25,5 +26,5 @@
   }
   // Tea T1: the seal's multiplier for a use that draws rite ink, read before the ink spends (commit and reaction charges come first).
   const sealMulFor = (a, ability) => (a?.riteAugment?.checked?.[ability] && a.riteAugment.charges > 0 ? a.riteAugment.ultMul || 1 : 1);
-  return { chargeUltimate, sealMulFor };
+  return { chargeUltimate, sealMulFor, chargeRate };
 });

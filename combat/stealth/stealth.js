@@ -204,6 +204,7 @@
   }
   if(id==='perfectHeist'){
    if(!H.spendInspiration(s,a,3)){say(s,H,a,`${a.name}'s Perfect Heist fizzles: the purse is empty.`);return true;}
+   H.chargeNow?.();   // the cast's own charge is in the bar before the mark's comes over it (damage.js)
    const t=H.actor(s,inst.targets[0]),max=s.rules.ultimateChargeMax??100;
    const take=t.ultimateCharge||0,total=(a.ultimateCharge||0)+take,over=Math.max(0,total-max);
    t.ultimateCharge=0;a.ultimateCharge=Math.min(max,total);a.tempo=(a.tempo||0)+over;

@@ -652,6 +652,10 @@
   // The Prepared Workspace (Maid) and Mise en Place discounts, called from engine.js manifest(). One preparation discount per action:
   // a Maid's maintained tile wins, and then no station is spent.
   function prepared(s, a, m, abilityId, target, Maid) {
+    if (abilityId === "warrant" && Law.warrantRange) {
+      const reach = Law.warrantRange(a);
+      if (reach > (m.range || 0)) { m.range = reach; m.notes.push(`Long Arm: Warrant reaches ${reach} tiles.`); }
+    }
     const pd = Maid?.preparedDiscount(s, a, abilityId, target) || 0;
     if (pd) { m.tempoCost = Math.max(5, m.tempoCost - pd); m.notes.push(`Prepared Workspace: −${pd} AP on this maintained tile.`); return; }
     Mise.free(s, a, m, abilityId, target);   // the Chef's Culinary Training: the first Rack and Label each turn is free
@@ -2594,6 +2598,7 @@
           const object = s.arena.objects?.find(o => o.x === x && o.y === y && !o.protected);
           if (object) { const spot = offsets.map(([ox,oy]) => [x+ox,y+oy]).find(([nx,ny]) => freeSide(nx,ny,object)); if (spot) { object.x=spot[0];object.y=spot[1];moved++; } else if (object.evidenceId || object.role?.startsWith("evidence:")) { s.arena.objects=s.arena.objects.filter(o=>o!==object);say(`${object.name || "Proof"} breaks when Sort pushes it into a hard stop.`);moved++; } }
         }
+        if (moved) H.markServed?.();   // it shifted something: utility even when no one was hurt (damage.js settleClassCharge)
         say(`${a.name} sorts the line: ${moved} unit${moved===1?"":"s"} or object${moved===1?"":"s"} displaced.`, ["Selectivity changes who or what remains in the chosen line."]); break;
       }
       case "maidProtect": {
@@ -2620,12 +2625,12 @@
         }
         const object = s.arena.objects?.find(o => o.x === tx && o.y === ty && o !== receptacle);
         const trap = knownTrapAt(s, a, tx, ty, H), pickup = pickupAt(s, tx, ty);
-        if (trap) { storeTrap(s, a, trap, receptacle, H); say(`${a.name} lifts the trap at (${tx},${ty}) into her cart, disarmed (${receptacle.stored.length}/3).`, ["Clear the Obstruction takes a trap she knows about off the floor. It stays disarmed: only trappers set traps."]); }
-        else if (pickup && !(tgt && tgt.id !== a.id && tgt.side !== a.side)) { storePickup(s, pickup, receptacle, H); say(`${a.name} picks up ${H.itemName ? H.itemName(pickup.item) : pickup.item} and puts it in her cart (${receptacle.stored.length}/3).`, ["An ally beside her can take it out (Take from the cart)."]); }
-        else if (object && object.role !== "scenario-objective") { receptacle.stored.push({ kind: "object", object: { ...object, x: null, y: null }, name: object.name || object.type }); s.arena.objects = s.arena.objects.filter(o => o !== object); say(`${a.name} extracts ${object.name || object.type} into the receptacle (${receptacle.stored.length}/3).`); }
+        if (trap) { H.markServed?.(); storeTrap(s, a, trap, receptacle, H); say(`${a.name} lifts the trap at (${tx},${ty}) into her cart, disarmed (${receptacle.stored.length}/3).`, ["Clear the Obstruction takes a trap she knows about off the floor. It stays disarmed: only trappers set traps."]); }
+        else if (pickup && !(tgt && tgt.id !== a.id && tgt.side !== a.side)) { H.markServed?.(); storePickup(s, pickup, receptacle, H); say(`${a.name} picks up ${H.itemName ? H.itemName(pickup.item) : pickup.item} and puts it in her cart (${receptacle.stored.length}/3).`, ["An ally beside her can take it out (Take from the cart)."]); }
+        else if (object && object.role !== "scenario-objective") { H.markServed?.(); receptacle.stored.push({ kind: "object", object: { ...object, x: null, y: null }, name: object.name || object.type }); s.arena.objects = s.arena.objects.filter(o => o !== object); say(`${a.name} extracts ${object.name || object.type} into the receptacle (${receptacle.stored.length}/3).`); }
         else if (object && object.role === "scenario-objective") { say(`${a.name} cannot cart the ${object.name || object.type}: it is the battle's objective.`); }
         else if (tgt && tgt.id !== a.id && tgt.side !== a.side) { H.hit(s, a, tgt, inst, 8, ["The obstruction resists removal."], { label: "Clear the Obstruction", damageType: "citrinitas" }); say(`${a.name} clears the occupied tile; a person is not stored.`); }
-        else { const at = (s.terrainEffects || []).findIndex(e => (e.tiles || []).some(p => p[0] === tx && p[1] === ty)); if (at >= 0) { const [effect] = s.terrainEffects.splice(at, 1); receptacle.stored.push({ kind: "effect", effect, name: effect.label || effect.kind }); say(`${a.name} extracts ${effect.label || effect.kind} (${receptacle.stored.length}/3).`); } }
+        else { const at = (s.terrainEffects || []).findIndex(e => (e.tiles || []).some(p => p[0] === tx && p[1] === ty)); if (at >= 0) { H.markServed?.(); const [effect] = s.terrainEffects.splice(at, 1); receptacle.stored.push({ kind: "effect", effect, name: effect.label || effect.kind }); say(`${a.name} extracts ${effect.label || effect.kind} (${receptacle.stored.length}/3).`); } }
         break;
       }
       case "maidSweep": {
@@ -2931,7 +2936,7 @@
       case "oilSpill": { const n = addSlick(s, a, inst.tiles || []); say(n ? `${a.name} spills it wider: ${n} more tile${n === 1 ? "" : "s"} of slick.` : `${a.name} spills crude onto ground that is already covered.`); break; }
       case "oilFlare": { const lit = (inst.tiles || []).filter(([x, y]) => slickAt(s, x, y)), on = live(s).filter((u) => lit.some(([x, y]) => u.x === x && u.y === y));
         say(`${a.name} lights the slick: ${lit.length} tile${lit.length === 1 ? "" : "s"} burn${on.length ? `, with ${on.map((u) => u.name).join(", ")} standing in it` : ""}.`, ["Fire does not ask whose side you are on."]);
-        burnSlick(s, lit);
+        burnSlick(s, lit); if (lit.length && !on.length) H.markSpent?.("burns old slick and catches no one");   // R-20261214-20: no charge, and no 'hits nothing'
         for (const u of on) if (!u.defeated) H.hit(s, a, u, inst, OIL.flarePotency * (inst.mult || 1), ["Standing in burning crude."], { label: "Flare", damageType: "rubedo" }); break; }
       case "oilBuyOut": if (tgt) { const q = priceOf(s, tgt), B = OIL.buy; if (q.no || q.price > barrelsOf(a)) { say(`${a.name}'s offer for ${tgt.name} falls through.`); break; }
           a.barrels = barrelsOf(a) - q.price; const paid = `${q.price} barrel${q.price === 1 ? "" : "s"}`;
@@ -2944,11 +2949,11 @@
       case "oilGusher": { const G = OIL.gusher, n = barrelsOf(a), tiles = around(s, a.x, a.y, G.radius, H), hitFoes = near(s, a, G.radius, H, "enemy"); a.barrels = 0;
         say(`${a.name} lets it all go: ${n} barrel${n === 1 ? "" : "s"} burned, ${hitFoes.length} caught in the surge, and everything within ${G.radius} tiles runs slick.`, [`${G.base} + ${G.perBarrel} per barrel.`, "The field is ruined for his side too."]);
         for (const u of hitFoes) H.hit(s, a, u, inst, (G.base + G.perBarrel * n) * (inst.mult || 1), [`Gusher: ${G.base} + ${G.perBarrel} × ${n} barrels.`], { label: "Gusher", damageType: "citrinitas" });
-        addSlick(s, a, tiles); break; }
+        if (addSlick(s, a, tiles)) H.markServed?.(); break; }   // a new slick is something left on the field: support (R-20261214-20)
       case "circuitRead": { const R = s.rules.circuit, K = circuitOf(s, a), o = (s.arena.objects || []).find((p) => p.x === tx && p.y === ty); if (K.loop || !livingPlant(o)) break;
         const members = live(s).filter((u) => u.side === a.side && memberReaches(s, u, o, H)).sort((p, q) => (p.id < q.id ? -1 : 1)).slice(0, R.members);
         K.deployments += 1; K.loop = { anchor: o.id, expiresAt: a.ownerTurns + R.life, budget: R.budget, network: false, ticks: 0, members: Object.fromEntries(members.map((u) => [u.id, { last: u.lf, error: 0, connected: true }])) };
-        say(`${a.name} reads the living circuit around the ${V_name(o)}: ${members.map((u) => u.name).join(", ")}.`, [`A reservoir of ${R.budget}. Life Force they lose from now on can be corrected; wounds from before cannot.`, `It lasts until his turn ${R.life} turns from now, or until the plant dies. ${R.deployments - K.deployments} reading${R.deployments - K.deployments === 1 ? "" : "s"} left this battle.`]); break; }
+        say(`${a.name} reads the living circuit around the ${H.plantName?.(o) || V_name(o)}: ${members.map((u) => u.name).join(", ")}.`, [`A reservoir of ${R.budget}. Life Force they lose from now on can be corrected; wounds from before cannot.`, `It lasts until their turn ${R.life} turns from now, or until the plant dies. ${R.deployments - K.deployments} reading${R.deployments - K.deployments === 1 ? "" : "s"} left this battle.`]); break; }
       case "circuitPulse": { const R = s.rules.circuit, L = circuitOf(s, a).loop, u = tgt; if (!L || !u || !L.members[u.id]) break; sampleCircuits(s, H);
         const n = Math.min(R.pulse, L.members[u.id].error, u.maxLF - u.lf, L.budget); if (n > 0) repair(s, a, L, u, n, H, `Corrective Pulse: up to ${R.pulse}, only what the circuit saw ${u.name} lose.`); break; }
       case "circuitNetwork": { const R = s.rules.circuit, K = circuitOf(s, a), L = K.loop; if (!L) break; K.networkUsed = true;
@@ -3255,6 +3260,7 @@
         let ferried = 0;
         for (const u of riders) { const seat = seats.shift(); if (!seat) break;
           u.x = seat[0]; u.y = seat[1]; ferried++; }
+        if (ferried) H.markServed?.();   // an ally rowed home is help: support even when the water catches no one (R-20261214-20)
         a.tempoDebt = (a.tempoDebt || 0) + 20;
         for (const u of live(s).filter((u) => u.side !== a.side && H.dist(s, a.x, a.y, u.x, u.y) <= 2))
           H.hit(s, a, u, inst, 8, [`The Last Crossing churns the water around ${a.name}.`], { label: "The Last Crossing", damageType: "citrinitas" });
@@ -4153,11 +4159,13 @@
       const ways0 = Object.values(s.actors).filter((u) => here(u) && !u.structure).map((u) => ({ u, exit: exitOf(s, u, H), steps: stepsOf(s, u, H) }));
       seen.set(s, { key, ways: ways0 }); return ways0;
     }
-    const built = (s, tiles) => ({ ...s, arena: { ...s.arena, objects: [...(s.arena.objects || []), ...tiles.map(([x, y]) => ({ type: WALL, x, y, hp: 1, blocksMove: true }))] } });
+    const built = (s, tiles, kind = "objects") => kind === "barriers"
+      ? { ...s, barriers: [...s.barriers, ...tiles.map(([x, y]) => ({ x, y, passable: false, blocksMove: true, blocksRoute: true, blocksSight: true, linePassable: false }))] }
+      : { ...s, arena: { ...s.arena, objects: [...(s.arena.objects || []), ...tiles.map(([x, y]) => ({ type: WALL, x, y, hp: 1, blocksMove: true }))] } };
     // The building code: no draft may take any unit's last way to the board's edge, or its last step. A unit that had none already does not count.
-    function keepsExits(s, H, tiles) {
+    function keepsExits(s, H, tiles, kind = "objects") {
       const covers = (u, [x, y]) => H.footprint({ x, y, size: u.size }).some(([fx, fy]) => tiles.some(([tx, ty]) => tx === fx && ty === fy));
-      return waysNow(s, H).every(({ u, exit, steps }) => !(steps.length && steps.every((at) => covers(u, at))) && !(exit?.some((at) => covers(u, at)) && !exitOf(built(s, tiles), u, H)));
+      return waysNow(s, H).every(({ u, exit, steps }) => !(steps.length && steps.every((at) => covers(u, at))) && !(exit?.some((at) => covers(u, at)) && !exitOf(built(s, tiles, kind), u, H)));
     }
     // Why this line cannot be drafted, or null. A wall must block the tile it stands on: it does not where an object already stands (two never share a tile) or on a tree's mulch.
     function refusal(s, a, tiles, H) {

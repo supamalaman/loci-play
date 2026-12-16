@@ -1375,7 +1375,7 @@
           if (cue?.actor && first?.bodyCast && first.ms > 0 && local >= first.start && local < first.end) {
             bodyCasts[cue.actor] = { id: first.bodyCast, p: progress(first, local) };
           }
-          if (drawn.ops.length) groups.push({ cue: cue ? { concept: cue.concept, effect: cue.effect, type: cue.type, damageType: cue.damageType, ability: cue.ability } : null, ops: drawn.ops });
+          if (drawn.ops.length) groups.push({ cue: cue ? { concept: cue.concept, delivery: cue.delivery, effect: cue.effect, type: cue.type, damageType: cue.damageType, ability: cue.ability } : null, ops: drawn.ops });
           if (drawn.pose) {
             pose = drawn.pose;
             actor = drawn.actor;

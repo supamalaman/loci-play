@@ -1,10 +1,6 @@
 "use strict";
 // Concept Combat engine: a deterministic, rendering-free state machine (spec §10).
 //
-//   const E = ConceptCombat.engine(ConceptCombatContent);
-//   let s = E.create({ encounter: "gapCourt" });
-//   const r = E.apply(s, { type: "ability", actor: "player", ability: "snapShot", target: [6, 2] });
-//   if (r.ok) s = r.state;              // illegal actions return ok:false and the old state untouched
 //
 // State is plain JSON. apply() never mutates its input. No randomness, no clocks, so
 // replay(opts, actions) reproduces the same state and log. The UI and the AI only read
@@ -371,6 +367,7 @@
         throw new Error("Arena height must match the map and use integer levels 0–3.");
       opts = H.withHunter(opts, enc, arena);   // OP1 §6: a posted head draws a hunter (engine/fruit.js)
       const s = {
+        unlockedRefinements: { ...(opts.unlockedRefinements || {}) },
         courtPrior: opts.courtPrior ? { ...opts.courtPrior } : null,
         v: 1, build: BUILD, receiptId: opts.receiptId || null, encounter: opts.encounter || "gapCourt", mode: opts.mode || "classic", modeSetup: null, themedBattle: opts.themedBattle || null, sealedFight: opts.sealedFight, vignette: opts.vignette ? { ...clone(opts.vignette), objectiveProgress: opts.vignette.objectiveProgress || 0, lastObjectiveRound: 0 } : null, rules, seed: opts.seed ?? 0, seeds: opts.seeds || 0,   // W5.3 jackpot
         time: { phase: opts.startPhase === "night" ? "night" : "day", startPhase: opts.startPhase === "night" ? "night" : "day" }, nightWildIds: [],
@@ -469,7 +466,7 @@
           moved: false, acted: false, tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0, guardUsedThisTurn: false,
           ownerTurns: 0, lastRecoverTurn: -99, perkApAdd: a.id === "player" ? opts.perkMods?.maxAPAdd || 0 : 0, widenedPalace: a.id === "player" ? opts.perkMods?.widenedPalace || 0 : 0, perkMods: a.id === "player" ? opts.perkMods || null : null, waterContact: H.waterAt(s,at[0],at[1]) ? key(...at) : null,   // W3.6: vigor pays out at turn start
           status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null, immovable: null, exposed: null, attention: null, rangeBuff: null, tippingPoint: null, ambush: null, catharsis: null, drowning: null }, inventory: a.id === "player" ? (opts.startingInventory || []).slice() : [],
-          inventoryCapacity: (pickupRules?.rules?.slots || 2) + (passives.battleSlotsAdd || 0), passives, ...H.gunMagazine(passives, a.id, opts.perkMods), earthStock: ch.earthStock || 0, lanyardUsed: false,
+          inventoryCapacity: (pickupRules?.rules?.slots || 2) + (passives.battleSlotsAdd || 0), passives, ...H.gunMagazine(passives, a.id, opts.perkMods, ch), earthStock: ch.earthStock || 0, lanyardUsed: false,
           bristleconeUsed: false, beliefSummonUsed: false, beliefStrength: traitMods.beliefStrength || 0, lastDamageType: null, heldFragments: [], defeated: false, soul: soulMax, maxSoul: soulMax, soulKind: ch.soulKind || rules.soul?.byCharacter?.[a.character] || null, husk: false,
           persuaded: !!a.persuaded, standDownUntil: a.standDownUntil || null,
           arrivesRound: a.arrivesRound || null, notArrived: Number.isInteger(a.arrivesRound) && a.arrivesRound > 1, arrivesFor: a.arrivesFor || null,
@@ -559,7 +556,7 @@
       if (opts.bossRush) s.bossRush = true;
       if (opts.houses !== false) H.spawnHouse(s);   // a contested house near the center, on a roll (engine/houses.js)
       for (const u of Object.values(s.actors)) if (u.boss === "gaia") { H.setGaiaForm(s, u, bossRules?.data?.bosses?.gaia?.startForm || "restored"); H.landState(s).gaia = u.id; }   // she starts as the Living Accord   // the boss rush (docs/boss-rush.md): read by the data center's turn-one roll
-      const carriedOrbs = opts.devPlayground ? bossRules?.publicOrbs?.() : opts.orbs; H.carryLearnedForms?.(s, opts); H.nameRandomFoes?.(s); H.assignEnemyLoci?.(s); for (const carry of [H.carryLegacy, H.carryBeasts, H.carryFruit, H.carryTenant, H.carryOrder, H.carryBackpack]) carry?.(s, opts); H.fishRound?.(s, true); if (Array.isArray(opts.wildFriends) && opts.wildFriends.length) s.wildFriends = opts.wildFriends.slice();   // learned forms (docs/learned-forms.md)
+      const carriedOrbs = opts.devPlayground ? bossRules?.publicOrbs?.() : opts.orbs; H.carryLearnedForms?.(s, opts); H.nameRandomFoes?.(s); H.assignEnemyLoci?.(s); for (const carry of [H.carryLegacy, H.carryBeasts, H.carryFruit, H.carryTenant, H.carryOrder, H.carryBackpack]) carry?.(s, opts); H.fishRound?.(s, true); if (Array.isArray(opts.wildFriends) && opts.wildFriends.length) s.wildFriends = opts.wildFriends.slice(); if (typeof opts.sasquatchId === "string" && opts.sasquatchId) s.sasquatchId = opts.sasquatchId;   // learned forms (docs/learned-forms.md)
       if (Array.isArray(carriedOrbs) && carriedOrbs.length) { const hero = s.actors[s.modeSetup?.hero || "player"]; if (hero) hero.orbs = carriedOrbs.filter((id) => bossRules?.data?.orbs?.[id]); } s.vessels = opts.vessels ? { ...opts.vessels } : null;   // orbs kept on the account (docs/brain-chip.md)   // vessel economy: the packed pouch rides in (null → apprentice shard via pouch())
       if (Array.isArray(opts.beads) && opts.beads.length) { const hero = s.actors[s.modeSetup?.hero || "player"]; if (hero) hero.beads = opts.beads.filter(b => b && (wildRules?.data?.monsters?.[b.kind] || (b.kind === "dream" && typeof b.mind?.key === "string" && b.mind.key && b.name))).map(b => b.kind === "dream"
         ? { kind: "dream", name: b.name, maxLF: b.maxLF || 40, mind: { ...b.mind, dream: { ...(b.mind.dream || {}), key: b.mind.key } } }   // a tamed monster of the mind, kept between battles (2026-10-14)
@@ -895,7 +892,8 @@
         observedChannel: a.lastDamageType || null, scribedEffects: d.scribedEffects ? clone(d.scribedEffects) : null, ability: abilityId, name: d.name, tier: d.tier, announce: d.announce || null, announced: !!options.announce, revelation: options.announce ? Math.max(1, Math.min(3, Math.round(+options.revelation || 1))) : 0, concept, timing:d.timing||null, effectCategory: d.effectCategory || "uncategorized", delivery: d.delivery, target: d.target, effect: d.effect,
         damageType: d.damageType || C.conceptDamageTypes[concept] || "nigredo",
         area: clone(d.area || { shape: "single" }), cost: d.cost, lfPrice: d.lfPrice || 0, potency: d.potency, range: d.range, ownTurnRange: d.ownTurnRange,
-        tempoCost: d.tempoCost ?? s.rules.actionCosts.ability[d.tier] ?? s.rules.actionCosts.ability.basic,
+        tempoCost: Math.max(0, (d.tempoCost ?? s.rules.actionCosts.ability[d.tier] ?? s.rules.actionCosts.ability.basic) + (a.status?.teaFocus?.uses > 0 ? a.status.teaFocus.costAdd : 0)),
+        teaFocusUsed: a.status?.teaFocus?.uses > 0,
         stunTempo: d.stunTempo || 0, piercing: !!d.piercing, holy: !!d.holy, destructive: !!d.destructive || d.concepts.includes("anti_urbanism"),   // piercing ignores ward; destructive ×2 vs structures, every Anti-Urbanism technique (Mala, 2026-10-18)
         guardMultiplier: lens.guardMultiplier,
         duration: typeof d.duration === "number" ? d.duration : null,
@@ -1081,7 +1079,8 @@
         dams: (s.terrainEffects||[]).filter(e=>e.kind==="checkDam"&&s.actors[e.owner]?.ownerTurns<e.expiresAt).map(e=>key(e.x,e.y)),
         gardens: (s.terrainEffects||[]).filter(e=>e.kind==="rainGarden"&&s.actors[e.owner]?.ownerTurns<e.expiresAt).flatMap(e=>e.tiles), drains: (s.terrainEffects||[]).filter(e=>(e.kind==="drainage"||e.kind==="loadPath")&&s.actors[e.owner]?.ownerTurns<e.expiresAt).flatMap(e=>(e.tiles||[]).map(([x,y])=>key(x,y))),   // drains share the line: engine.js stays under its 1500-line budget (engine-parts.test.mjs)
         wild: clone(s.wild), wet: clone(s.wildWet), treated: s.wildTreated.slice(), bait: clone(s.wildBait), recent: clone(s.wildRecent), spawnCounts: clone(s.wildSpawnCounts), remains: clone(s.wildRemains || []),
-        gaiaInvoked: !!s.gaiaInvoked, gaiaAwakeningPending: !!s.gaiaAwakeningPending, gaiaProvokedBy: s.gaiaProvokedBy || null };
+        gaiaInvoked: !!s.gaiaInvoked, gaiaAwakeningPending: !!s.gaiaAwakeningPending, gaiaProvokedBy: s.gaiaProvokedBy || null,
+        ...(s.sasquatchId ? { sasquatchId: s.sasquatchId } : {}) };
     }
     function saveWildWorld(s, w) {
       s.arena = engineArena(w.arena); s.wild = clone(w.wild); s.wildWet = clone(w.wet); s.wildTreated = w.treated.slice(); s.wildBait = clone(w.bait); s.wildRecent = clone(w.recent); s.wildSpawnCounts = clone(w.spawnCounts || {}); s.wildRemains = clone(w.remains || []);   // W4: kill remains ride the snapshot both ways

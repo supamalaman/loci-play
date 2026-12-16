@@ -790,6 +790,8 @@
       const scheduled = (s.randomEventSchedule || []).filter(e => !e.resolved && e.round >= s.round).sort((x,y) => x.round-y.round)[0];
       const lowAlly = liveAllies.some(t => t.lf < t.maxLF * 0.45);
       const context = { enemies: liveFoes.length, allies: liveAllies.length, lowAlly,
+        allyEngineerNear: liveAllies.some((t) => t.character === "engineer" && dist(s, a.x, a.y, t.x, t.y) <= 3),   // DB2: the Architect drafts with its Engineer close
+        draftedWalls: (s.arena?.objects || []).filter((o) => o && o.type === "draftedWall" && (o.hp ?? 1) > 0).length,   // DB2: the Engineer braces what stands
         lowSelf: a.lf < a.maxLF * 0.4, escapesLeft: H.Instinct.holder(a) ? H.Instinct.escapesLeft(s, a) : null, mode: s.modeSetup?.mode || "classic",
         eventIn: scheduled ? scheduled.round - s.round : null,
         nearestFoeDist: liveFoes.length ? Math.min(...liveFoes.map(t => dist(s, a.x, a.y, t.x, t.y))) : 99,

@@ -106,7 +106,12 @@
         const tiles = areaTiles(s, a, m, tx, ty);
         if (!tiles.length || tiles.length > 4) return fail("A defensive screen needs one to four line segments.");
         for (const [x,y] of tiles) if (actorAt(s,x,y) || barrierAt(s,x,y) || tileAt(s,x,y).blocksMove || s.arena.objects?.some(o => o.x === x && o.y === y && o.blocksMove)) return fail(`The design line is blocked at (${x},${y}).`);
-        const no = ClassRuntime?.designBuild.drafts(s, a) && ClassRuntime.designBuild.refusal(s, a, tiles, H); if (no) return fail(no);   // beside an Engineer: the building code
+        if (ClassRuntime?.designBuild) {
+          const no = ClassRuntime.designBuild.drafts(s, a)
+            ? ClassRuntime.designBuild.refusal(s, a, tiles, H)
+            : (ClassRuntime.designBuild.keepsExits(s, H, tiles, "barriers") ? null : "Code: every room keeps an exit.");
+          if (no) return fail(no);
+        }
         return { ok: true, tiles };
       }
       if (m.effect === "encounter") return H.EncounterRuntime?.aim(s, a, m, action, H) || fail("That technique is not in this fight.");

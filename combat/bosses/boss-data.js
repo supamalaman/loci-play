@@ -433,6 +433,7 @@
       grantedTraits: ["ceaselessAdaptation", "perfectMemory", "cybernetic", "takeoff", "overheat"],   // cybernetic: Mala, 2026-10-13; takeoff + overheat: learned forms 2026-10-17
       learnedStats: { maxLFAdd: 30, channelTakenMul: { rubedo: 1.25 } },
       spriteFor: { warden: "neo-warden-cyborg" },
+      gun: { name: "Energy pistol", range: 4, cap: 3 },
       techniques: ["droneLance", "hexScreen", "droneSwarm"],
       strike: { potency: 12, range: 2, damageType: "citrinitas", name: "Energy Blade", rider: { guardCrack: true } },   // 8 → 12 (learned forms)
       aura: { concept: "barrier", bite: 4, damageType: "nigredo" },       // once per attacker per his turn

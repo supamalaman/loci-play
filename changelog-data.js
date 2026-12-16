@@ -3,6 +3,58 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.601",
+      "date": "2026-12-16",
+      "items": [
+        {
+          "kind": "new",
+          "text": "Hard to Read perk (a weakness an enemy has marked on you adds 10% less per rank).",
+          "shelf": "gemini-ai-insight-inp-build"
+        },
+        {
+          "kind": "changed",
+          "text": "gun-sprite characters start battles armed with it; a tool-slot gun overrides the drawn one.",
+          "shelf": "gemini-drawn-guns-gu6-build"
+        },
+        {
+          "kind": "changed",
+          "text": "contact and field abilities play hit and burst sets; placed or self abilities pick delivery frames; fire, ice and earth show spell strips.",
+          "shelf": "gemini-fx-upgrade-build"
+        },
+        {
+          "kind": "new",
+          "text": "Rooted Stance (first covered hit each round takes 1 less LF per rank) and Riposte (+2 potency answering a heavy from stance).",
+          "shelf": "gemini-kenjutsu-kp-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "a lone Architect's Live Draft can no longer seal a unit off every edge or leave one with no legal step.",
+          "shelf": "gemini-lone-architect-exits-lx1-build"
+        },
+        {
+          "kind": "new",
+          "text": "Long Arm perk (cap 2) — Warrant reaches 1 tile farther per rank.",
+          "shelf": "gemini-mjp-long-arm-build"
+        },
+        {
+          "kind": "new",
+          "text": "Dry Shod perk (standing dry under a vow on Lagoon Walkways mends +1 soul per rank).",
+          "shelf": "gemini-overwater-resort-or2p-build"
+        },
+        {
+          "kind": "new",
+          "text": "Hospitality's Tea lens unlocks in the Lens menu once all three refinement legs complete.",
+          "shelf": "gemini-tea-t3-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Commune hint now shows the real price and LF. Class attacks build ultimate charge only when they land, at the normal rate.",
+          "shelf": "parbuckle-log-fixes-build"
+        }
+      ],
+      "behindTheScenes": 13
+    },
+    {
       "version": "1.3.600",
       "date": "2026-12-14",
       "items": [
@@ -197,83 +249,6 @@
           "kind": "changed",
           "text": "Conditions on a fighter's card now show at a glance whether they harm, limit, protect, strengthen or heal.",
           "shelf": "parbuckle-status-glyphs-build"
-        }
-      ],
-      "behindTheScenes": 4
-    },
-    {
-      "version": "1.3.598",
-      "date": "2026-12-13",
-      "items": [
-        {
-          "kind": "changed",
-          "text": "foes and allies climb and jump down ledges when that is the cheapest way to a target. The Student, afraid of falling, does not.",
-          "shelf": "claude-ai-climb-jump-cj1-build"
-        },
-        {
-          "kind": "new",
-          "text": "aim a gun at the head, arms or legs, for the same extra cost as an aimed Strike.",
-          "shelf": "claude-aimed-shots-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "a ruin held by a guardian no longer turns up in a battle dive before you have beaten the guardian.",
-          "shelf": "claude-dive-held-ruins-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Foes with guns now shoot, reload when nobody is beside them, and use cover against your gun.",
-          "shelf": "claude-gun-gu4-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "The agent duel page no longer offers fighters who only arrive in events.",
-          "shelf": "claude-live-agent-picker-build"
-        },
-        {
-          "kind": "new",
-          "text": "Story, at the top of Scenarios. Malaman's first chapter is five scenes to read, and the game keeps your place.",
-          "shelf": "claude-malaman-story-st1-build"
-        },
-        {
-          "kind": "art",
-          "text": "Mitsuko has a new look, in a long dark green coat with a jade hairpin, for every battle pose and all five faces.",
-          "shelf": "claude-mitsuko-cut"
-        },
-        {
-          "kind": "art",
-          "text": "the Orgonite tower has its own look, and no longer shows as a fence.",
-          "shelf": "claude-orgonite-tower-cut"
-        },
-        {
-          "kind": "changed",
-          "text": "Allies now stop to study plants only if they have a trait that cares for them.",
-          "shelf": "claude-plant-study-trait-build"
-        },
-        {
-          "kind": "changed",
-          "text": "characters who join a fight, transform or are summoned now usually appear at once, without the puff of smoke.",
-          "shelf": "claude-sprite-loading-sl2-build"
-        },
-        {
-          "kind": "changed",
-          "text": "the Warden draws a pistol and fires when he Shoots, on the map and in the close-up.",
-          "shelf": "claude-warden-shoot-pose-build"
-        },
-        {
-          "kind": "new",
-          "text": "Powder and Cover, a scenario against two soldiers with flintlocks. Use cover on the way in, then stand right beside them.",
-          "shelf": "cursor-gun-gu3-build"
-        },
-        {
-          "kind": "new",
-          "text": "Seven Field Kit perks and four Lab traits. For everyone: hiding lasts 1 more turn at night, and cooking on a wet tile costs 10 more AP.",
-          "shelf": "cursor-interaction-perks-s2-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Battles in the Heart Court no longer stop with an error when the ground closes on a fighter.",
-          "shelf": "parbuckle-heart-court-crash-build"
         }
       ],
       "behindTheScenes": 4

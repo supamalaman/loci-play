@@ -73,7 +73,7 @@
     chain:  { "*": "chain-lightning" },
     // Everything else (terrain work, information, laws, performances): a picture only where one fits. A third of all
     // techniques land here, and one stock "mana burst" on all of them would say nothing.
-    other:  { nature: "seed-bomb", shadow: "darkness-field" },
+    other:  { nature: "seed-bomb", shadow: "darkness-field", fire: "cat-fire-pillar1", ice: "cat-hail-cloud", earth: "cat-quake-mounds" },
   };
   const SHIELD_EFFECTS = ["barrier", "guard", "parry", "membrane", "anchor", "immovable", "ward", "shield", "berm", "bermRing", "fence", "checkDam", "archivistWard", "archivistShelter", "imaginedShelter"];
   const HEAL_EFFECTS = ["heal", "mend", "archivistHeal", "craftCare", "oldGrowth", "nurseLog", "rainGarden"];
@@ -108,30 +108,61 @@
   }
   function step(p, n) { return Math.min(n, 1 + Math.floor(Math.max(0, Math.min(0.9999, p == null ? 0 : p)) * n)); }
 
+  const DELIVERY_FRAMES = { hit: 8, burst: 9 };
+  // Shape by delivery (docs/fx-upgrade.md 2.1): contact uses fx/hit, field uses fx/burst, placed uses linger,
+  // self uses utility/cast aura, and line keeps projectile + element impact.
+  const DELIVERY_SHAPES = {
+    line: {
+      projectile: (el, p) => `fx/${el}/projectile-${step(p, PHASES.projectile)}`,
+      stamp: (el, p) => `fx/${el}/impact-${step(p, PHASES.impact)}`,
+    },
+    contact: {
+      stamp: (_el, p) => `fx/hit/frame-${step(p, DELIVERY_FRAMES.hit)}`,
+    },
+    field: {
+      stamp: (_el, p) => `fx/burst/frame-${step(p, DELIVERY_FRAMES.burst)}`,
+      ring: (_el, p) => `fx/burst/frame-${step(p * 2, DELIVERY_FRAMES.burst)}`,
+      rise: (el, p) => `fx/${el}/linger-${step(1 - p, PHASES.linger)}`,
+    },
+    placed: {
+      stamp: (el, p) => `fx/${el}/linger-${step(p, PHASES.linger)}`,
+      rise: (el, p) => `fx/${el}/linger-${step(1 - p, PHASES.linger)}`,
+    },
+    self: {
+      aura: (el, p, util) => util ? `fx/${util}/frame-${step(p, UTILITY[util])}` : `fx/${el}/cast-${step(p, PHASES.cast)}`,
+      ring: (el, p, util) => util ? `fx/${util}/frame-${step(p * 2, UTILITY[util])}` : `fx/${el}/cast-${step(p * 2, PHASES.cast)}`,
+    },
+  };
   // groups: [{ cue, ops }] from the effect player. Returns [{ src, at:[x,y], angle, size, alpha }]
   // with `at` in tile coordinates and `size` in tiles.
   function draws(groups) {
     const out = [];
     for (const g of groups || []) {
+      if (!g) continue;
       const el = elementFor(g.cue), util = utilityFor(g.cue), sig = SIGNATURE[g.cue?.ability] || null;
       if (!el && !util && !sig) continue;
+      const del = g.cue?.delivery;
+      const shape = (del && Object.hasOwn(DELIVERY_SHAPES, del)) ? DELIVERY_SHAPES[del] : DELIVERY_SHAPES.line;
       for (const op of g.ops || []) {
         const p = op.p == null ? 1 : op.p;
         if (op.op === "stamp" && op.at) {
           if (Array.isArray(sig?.impact)) out.push({ src: sig.impact[step(p, sig.impact.length) - 1], at: op.at.slice(0, 2), angle: 0, size: 1.5, alpha: 1 });
           else if (sig?.impact) out.push({ src: sig.impact, at: op.at.slice(0, 2), angle: 0, size: 1.5, alpha: 1 });
           else if (util) out.push({ src: `fx/${util}/frame-${step(p, UTILITY[util])}`, at: op.at.slice(0, 2), angle: 0, size: 1.5, alpha: 1 });
-          else out.push({ src: `fx/${el}/impact-${step(p, PHASES.impact)}`, at: op.at.slice(0, 2), angle: 0, size: 1.5, alpha: 1 });
+          else if (el) out.push({ src: (shape.stamp || DELIVERY_SHAPES.line.stamp)(el, p), at: op.at.slice(0, 2), angle: 0, size: 1.5, alpha: 1 });
         } else if (op.op === "polyline" && op.head && !op.hold && !op.dash && (el || sig?.projectile) && p < 1 && (op.points || []).length > 1) {
           const pts = op.points, a = pts[pts.length - 2], b = pts[pts.length - 1];
-          out.push({ src: Array.isArray(sig?.projectile) ? sig.projectile[step(p, sig.projectile.length) - 1] : (sig?.projectile || `fx/${el}/projectile-${step(p, PHASES.projectile)}`), at: [b[0], b[1]], angle: Math.atan2(b[1] - a[1], b[0] - a[0]), size: 1, alpha: 1 });
+          out.push({ src: Array.isArray(sig?.projectile) ? sig.projectile[step(p, sig.projectile.length) - 1] : (sig?.projectile || (shape.projectile || DELIVERY_SHAPES.line.projectile)(el, p)), at: [b[0], b[1]], angle: Math.atan2(b[1] - a[1], b[0] - a[0]), size: 1, alpha: 1 });
         } else if (op.op === "rise" && el) {
-          for (const t of op.tiles || []) out.push({ src: `fx/${el}/linger-${step(1 - p, PHASES.linger)}`, at: [t[0], t[1]], angle: 0, size: 1, alpha: 0.9 });
-        } else if (op.op === "aura" && op.origin) {
+          const src = (shape.rise || ((e, t) => `fx/${e}/linger-${step(1 - t, PHASES.linger)}`))(el, p);
+          for (const t of op.tiles || []) out.push({ src, at: [t[0], t[1]], angle: 0, size: 1, alpha: 0.9 });
+        } else if (op.op === "aura" && op.origin && (util || el)) {
           if (util) out.push({ src: `fx/${util}/frame-${step(p, UTILITY[util])}`, at: op.origin.slice(0, 2), angle: 0, size: 1.6, alpha: 1 });
-          else if (el) out.push({ src: `fx/${el}/cast-${step(p, PHASES.cast)}`, at: op.origin.slice(0, 2), angle: 0, size: 1.4, alpha: 1 });
-        } else if (op.op === "ring" && op.origin && el && p < 0.5) {
-          out.push({ src: `fx/${el}/cast-${step(p * 2, PHASES.cast)}`, at: op.origin.slice(0, 2), angle: 0, size: 1.4, alpha: 1 });
+          else if (shape.aura) out.push({ src: shape.aura(el, p, util), at: op.origin.slice(0, 2), angle: 0, size: 1.4, alpha: 1 });
+          else out.push({ src: `fx/${el}/cast-${step(p, PHASES.cast)}`, at: op.origin.slice(0, 2), angle: 0, size: 1.4, alpha: 1 });
+        } else if (op.op === "ring" && op.origin && (util || el) && p < 0.5) {
+          const src = util ? `fx/${util}/frame-${step(p * 2, UTILITY[util])}` : (shape.ring ? shape.ring(el, p, util) : `fx/${el}/cast-${step(p * 2, PHASES.cast)}`);
+          out.push({ src, at: op.origin.slice(0, 2), angle: 0, size: 1.4, alpha: 1 });
         }
       }
     }
@@ -158,10 +189,12 @@
     const out = [];
     for (const el of ELEMENTS) for (const [ph, n] of Object.entries(PHASES)) for (let i = 1; i <= n; i++) out.push(`fx/${el}/${ph}-${i}`);
     for (const [u, n] of Object.entries(UTILITY)) for (let i = 1; i <= n; i++) out.push(`fx/${u}/frame-${i}`);
+    for (const [k, n] of Object.entries(DELIVERY_FRAMES)) for (let i = 1; i <= n; i++) out.push(`fx/${k}/frame-${i}`);
+    for (const name of new Set(Object.values(STRIP_SHAPES).flatMap((t) => Object.values(t)))) out.push(`fx/spells/${name}`);
     for (const s of Object.values(SIGNATURE)) for (const v of Object.values(s)) out.push(...(Array.isArray(v) ? v : [v]));
     for (const frame of WARDEN_FREESTYLE) out.push(`fx/musical/${frame.name}`);
     return out;
   }
 
-  return { bodyCastFor, bodyCastFrame, WARDEN_FREESTYLE, STRIP_SHAPES, stripShape, stripFor, SIGNATURE, PHASES, ELEMENTS, UTILITY, STATUS, CONCEPT_ELEMENT, CHANNEL_ELEMENT, EFFECT_UTILITY, elementFor, utilityFor, draws, files, POWER, COMMUNE, bodyAura };
+  return { bodyCastFor, bodyCastFrame, WARDEN_FREESTYLE, STRIP_SHAPES, DELIVERY_SHAPES, stripShape, stripFor, SIGNATURE, PHASES, ELEMENTS, UTILITY, STATUS, CONCEPT_ELEMENT, CHANNEL_ELEMENT, EFFECT_UTILITY, elementFor, utilityFor, draws, files, POWER, COMMUNE, bodyAura };
 });

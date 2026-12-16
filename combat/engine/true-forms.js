@@ -506,8 +506,7 @@
         s.knowledge[ally.id][other.id] = { secondary: false, lens: false, abilities: {} };
       }
       s.order.splice(s.turnIndex + 1, 0, ally.id); if(a.side==="player")s.communion.communed++;
-      const BT = Communion.rules.botanist;
-      const mul = (a.passives?.communeHpMul || 1) * (BT && hasTrait(a, BT.trait) ? BT.allyHpMul : 1);   // Gaia's regard: Deep Roots; Field Botany
+      const mul = H.communeHpMul(a);   // Gaia's regard: Deep Roots; Field Botany
       if (mul !== 1) { ally.maxLF = Math.round(ally.maxLF * mul); ally.lf = ally.maxLF; }
       return ally;
     }

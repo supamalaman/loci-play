@@ -51,11 +51,11 @@
   }
 
   function grantGuestRight(s, a, t, H) {
-    const R = RULES.guestRight;
+    const R = RULES.guestRight, tea = H?.lensOf?.(a, "hospitality")?.id === "tea", rounds = R.rounds + (tea ? 1 : 0);
     book(s, a.id).guestRight[t.id] = usedRight(s, a, t) + 1;
     t.status ||= {};
-    t.status.guestRight = { label: "Guest Right", by: a.id, until: s.round + R.rounds - 1, spentRound: null };
-    H?.log?.(s, { kind: "effect", actor: a.id, target: t.id, text: `${a.name} grants ${t.name} Guest Right: resists ${R.resist} once a round (not from ${a.name}) and heals ${R.heal} at each turn end, for ${R.rounds} outside rounds.`, why: ["Guest Right: once per unit per battle; the round clock stands still while the table is open."] });
+    t.status.guestRight = { label: "Guest Right", by: a.id, until: s.round + rounds - 1, spentRound: null };
+    H?.log?.(s, { kind: "effect", actor: a.id, target: t.id, text: `${a.name} grants ${t.name} Guest Right: resists ${R.resist} once a round (not from ${a.name}) and heals ${R.heal} at each turn end, for ${rounds} outside rounds.`, why: ["Guest Right: once per unit per battle; the round clock stands still while the table is open."] });
   }
 
   function resistHit(s, src, tgt, inst) {
@@ -134,6 +134,7 @@
       const why = guestRightRefusal(s, a, t, H);
       if (why) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `Guest Right fizzles: ${why}` }); return true; }
       grantGuestRight(s, a, t, H);
+      if (a.side === "player") { s.teaUses ||= { tech: 0, ult: 0 }; s.teaUses.tech += 1; }
       return true;
     }
     const B = Banquet(), [tx, ty] = inst.tiles?.[0] || [];
@@ -145,6 +146,7 @@
     const r = B.open(s, a, guest, H);
     if (!r.ok) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `Welcome fizzles: ${r.reason}` }); return true; }
     s.film.lean = { [guest.id]: lean };
+    if (a.side === "player") { s.teaUses ||= { tech: 0, ult: 0 }; s.teaUses.tech += 1; }
     return true;
   }
 

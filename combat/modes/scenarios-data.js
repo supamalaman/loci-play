@@ -1047,6 +1047,21 @@
         mid: { when: { round: 3 }, text: "Call Aziza from Rituals -> Call a familiar. Below Steady Coherence she arrives Faint; at Steady she matches a standard Familiar; at Full Coherence she stays until defeated or the battle ends." },
         result: { player: "The soldiers are down, and the lend ends with the battle.", enemy: "They held the rim. Next time open Rituals and call Aziza to fight beside you.",
           none: "The rounds run out." } } },
+    // Design-Build (claude-architect-engineer-spec DB2, R-20261204-39): the pair against the player with a topping-out clock.
+    // Appended last: the termination split is by index, so no other scenario moves. Shard row o (termination-shards.mjs).
+    designBuild: { id: "designBuild", name: "Design–Build", minTier: 2, weight: 1,
+      arenas: ["terraceGarden", "punchbowlRim", "bioswaleCourt", "banyanGrove", "quarryLedge", "gardenCourt", "banyanEdgeGlade", "beretaniaCourt", "desertDunes", "hadidCourt", "iceCourt", "loiTerraces", "oculusCourt", "rillGarden", "tilesetCourt"],
+      foes: { fixed: ["architect", "engineer"], aims: { architect: {
+        id: "toppingOut", label: "The building tops out", kind: "count", need: 6,
+        consequence: { kind: "defeat", label: "The building tops out. The client signs off." },
+        counter: "Drive the engineer off the site, keep fewer than three of their walls standing, or bring one of them down",
+      } } },
+      objective: { kind: "classic" },
+      text: {
+        open: "An architect and an engineer, working from the first sketch. If the building tops out, they win. Drive the engineer off the site, or break their walls.",
+        mid: { when: { aimProgress: { aim: "toppingOut", at: 3 } }, text: "The frame is halfway up." },
+        result: { player: "The drawings stay drawings.", enemy: "The building tops out. The client signs off.",
+          none: "Work stops at dusk; the site stays fenced." } } },
   };
 
   return { SCENARIOS, LAW };

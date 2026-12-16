@@ -11,7 +11,7 @@
 })(typeof self !== "undefined" ? self : this, function install(H, K) {
   return (function () {
     const { C, ClassRuntime, Climate, Communion, Conversion, EM, MindDuel, Parley, REVEAL, Tsukumogami, ab, abilitiesOf, actorAt, awakenAlly,
-      bossRules, clone, communeAlly, communeDiscount, conceptName, currentId, dist, dreamSpaceRules, endTurn, hasSight, hasTrait, insightRules,
+      bossRules, clone, communeAlly, communeDiscount, communeHpMul, communeWhy, conceptName, currentId, dist, dreamSpaceRules, endTurn, hasSight, hasTrait, insightRules,
       isMonster, line, log, recordMirrorEvent, spendTempo, standFootprint, summonRules, target } = H;
     const { Cooking, Spirit, aiAction, deepLook, demonstratedTraits, moduleArena, observeTail, observedFx, report, score, scoutNoted, seededChance,
       talkCost, talkedTooFast } = K;
@@ -344,7 +344,7 @@
         const step = forYou ? H.Observation.nextStep({ kind: "plant", ready, closed: !!book.closed?.[obj.id], need: prof.need, fam, step: Communion.rules.observeStep, bonus, dist: d, range: Communion.rules.range, deed: "perform the ritual", ritual: "Commune", ap: Communion.rules.communeAp, phi, common: prof.common }) : null;   // O2a: the one next-step vocabulary (same strings O1 printed)
         const next = step ? ` ${step.text}` : "";
         log(s, { kind: "observePlant", actor: a.id, ready, tiles: [[obj.x, obj.y]], text: `${a.name} ${deep ? "investigates" : "studies"} the ${prof.common}: familiarity ${fam}/${prof.need}.${clue ? ` Study note: ${clue}` : ""}${next}`,
-          why: [...(youngNote ? [youngNote] : []), `As an ally: ${prof.name}, ${prof.hp} LF, ${conceptName(prof.primary)} with ${conceptName(prof.secondary)}.`, `Communing costs ${Communion.rules.communeAp} action points and ${prof.phi} ΦF from an adjacent tile.`, ...(hiker ? ["Hiker: +1 familiarity for reading the ground."] : []), ...(botanist ? [`Field Botany: +${BT.observeBonus} familiarity for knowing what they are looking at.`] : []), ...(H.perfectRecall?.(a) ? ["Perfect Recall: +1 familiarity; study notes stay with you."] : [])] });
+          why: [...(youngNote ? [youngNote] : []), `As an ally: ${prof.name}, ${Math.round(prof.hp * communeHpMul(a))} LF, ${conceptName(prof.primary)} with ${conceptName(prof.secondary)}.`, `Communing costs ${Communion.rules.communeAp} action points and ${phi} ΦF from an adjacent tile.`, ...communeWhy(a), ...(hiker ? ["Hiker: +1 familiarity for reading the ground."] : []), ...(botanist ? [`Field Botany: +${BT.observeBonus} familiarity for knowing what they are looking at.`] : []), ...(H.perfectRecall?.(a) ? ["Perfect Recall: +1 familiarity; study notes stay with you."] : [])] });
       },
       communeIngredient(s, a, act) {   // Ingredient totems (spec claude-ingredient-totems-spec T1): wake an ingredient from the pack or an adjacent pickup
         if (!Communion?.canCommuneIngredient) return "Ingredient communion is unavailable.";
@@ -581,6 +581,7 @@
         const c = C.concepts[act.concept];
         if (!c || (act.concept !== a.primary && act.concept !== a.secondary)) return "Only equipped concepts have an active lens.";
         const p = c.lens.profiles[act.profile]; if (!p) return "Unknown lens profile.";
+        if (p.refinement && !s.unlockedRefinements?.[act.concept]) return `${p.name} is locked until its refinement unlocks.`;
         if (p.proficiency > a.proficiency) return `${p.name} needs lens proficiency ${p.proficiency}.`;
         if (a.lens[act.concept] === act.profile) return "That lens is already set.";
         if (a.status?.disarmed?.kind === "lens" && a.status.disarmed.concept === act.concept && a.status.disarmed.until >= a.ownerTurns) return "Disarmed: that lens is stripped until it returns.";
@@ -638,7 +639,7 @@
             const sees = dist(s, a.x, a.y, o.x, o.y) <= 1 || hasSight(s, a.x, a.y, o.x, o.y);
             return judge(s, { type: "observePlant", actor: a.id, object: o.id, invest: spend }, extra,
               `${pr.common} · plant · ${fam}/${pr.need} known · ${spend} AP${sees ? "" : " · unseen"}`, spend,
-              `Know a plant well enough and it will answer you. As an ally: ${pr.name}, ${pr.hp} LF. If it dies fighting for you, Gaia will hold it against you.`);
+              `Know a plant well enough and it will answer you. As an ally: ${pr.name}, ${Math.round(pr.hp * communeHpMul(a))} LF. If it dies fighting for you, Gaia will hold it against you.`);
           });
       } },
       observeStructure: { type: "observeStructure", drawer: "observe", options(s, a, extra = {}) {

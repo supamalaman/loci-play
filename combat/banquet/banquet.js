@@ -155,6 +155,7 @@
     s.order = seatedUnits.map((u) => u.id);
     s.turnIndex = 0;   // the host's turn goes on: he plays out the rest of it on the AP he has left
     s.film = { kind: "banquet", no, owner: host.id, hostId: host.id, guests: [guest.id], seated: s.order.slice(), seatPos,
+      tea: H?.lensOf?.(host, "hospitality")?.id === "tea",
       phase: "choice", choice: { [guest.id]: null }, stocked, round: s.round, saved };
     H.log(s, { kind: "banquet", actor: host.id, target: guest.id, text: `${host.name} sets a table for ${guest.name}. The battle holds its breath.` });
     H.log(s, { kind: "banquet", actor: host.id, target: guest.id, text: "Nobody inside can guard, ward, dodge or react, and nobody leaves before the meal is done." });
@@ -220,6 +221,7 @@
       ...inOutside([...seatedIds].filter((id) => id !== host.id && !allyIds.has(id) && !guestIds.includes(id)))];
     s.turnIndex = 0;
     s.film = { kind: "banquet", table: true, no, owner: host.id, hostId: host.id, guests: guestIds.filter((id) => seatedIds.has(id)), seated: [...seatedIds], seatPos,
+      tea: H?.lensOf?.(host, "hospitality")?.id === "tea",
       phase: "choice", choice: Object.fromEntries([...seatedIds].filter((id) => guestIds.includes(id)).map((id) => [id, null])), stocked, round: s.round, saved };
     H.log(s, { kind: "banquet", actor: host.id, text: `${host.name} sets the Chef's Table: the nearest ten within 3 sit. The battle holds its breath.` });
     H.log(s, { kind: "banquet", actor: host.id, text: "Nobody inside can guard, ward, dodge or react, and nobody leaves before the meal is done." });
@@ -239,7 +241,15 @@
     if (!CHOICES.includes(action.choice)) return "Choose: accept the meal or reject hospitality.";
     f.choice[a.id] = action.choice;
     if (action.choice === "accept") serve(s, a, H);
-    else H.log(s, { kind: "banquet", actor: a.id, target: f.hostId, choice: "reject", text: `${a.name} rejects hospitality.` });
+    else {
+      H.log(s, { kind: "banquet", actor: a.id, target: f.hostId, choice: "reject", text: `${a.name} rejects hospitality.` });
+      if (f.tea) {
+        if (a.pf != null) a.pf = Math.max(0, a.pf - 2);
+        a.status ||= {};
+        a.status.teaBreach = { label: "Tea Breach", by: f.hostId, potencyAdd: 2, until: (s.round || 1) + 1 };
+        H.log(s, { kind: "effect", actor: f.hostId, target: a.id, text: `${a.name} breaches the sealed tea: −2 ΦF and exposed (+2 potency) to ${s.actors[f.hostId]?.name || "the host"}.` });
+      }
+    }
     if (!chooser(s)) {
       f.phase = "meal";
       const anyReject = f.guests.some((id) => f.choice[id] === "reject");
@@ -295,6 +305,10 @@
     if (first) {
       study(s, host, guest, H);
       warm(s, host, guest, H);
+    }
+    if (f.tea) {
+      if (host) { host.status ||= {}; host.status.teaFocus = { label: "Tea Focus", costAdd: -10, uses: 1 }; }
+      guest.teaActLastRound = (s.round || 1) + 1;
     }
     const at = s.order.indexOf(guest.id);
     if (at > s.turnIndex) s.order.splice(at, 1);   // fed, with nothing left to do: no turn in the pass
