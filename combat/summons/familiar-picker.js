@@ -12,6 +12,14 @@
 
   function offer(account, id, gate) {
     if (!account.familiars) return { state: "token", label: "Familiar tokens unavailable on this save" };
+    // Deed unlocks (claude-cat-owl-unlock-spec CO2): a locked row shows the deed beside the gate (T12).
+    const deed = Account.familiarDeeds?.[id];
+    if (deed) {
+      if (account.level < gate) return { state: "level", label: `Opens at level ${gate} with a token, or free: ${deed.hint}.` };
+      const { error } = Account.buyFamiliar(account, id);
+      if (error) return { state: "token", label: `${account.familiars.tokens ? error : "Need a familiar token"}, or free: ${deed.hint}.` };
+      return { state: "choose", label: "Choose · 1 token" };
+    }
     if (account.level < gate) return { state: "level", label: `Opens at level ${gate}` };
     const { error } = Account.buyFamiliar(account, id);
     return error

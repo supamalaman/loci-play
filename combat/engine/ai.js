@@ -582,11 +582,17 @@
           }
         }
       }
-      // C18: outnumbered with a bead in hand, release it (40%); a weakened wild monster within 4 is worth a ritual (60%).
+      // C18: a bead in hand is released (always, unless a Collector holds it); a weakened wild monster within 4 is
+      // worth a ritual to someone who would know they can (coin-flip step 1, loop 1a2727ef642; R-20261213-89). The old
+      // fixed odds stay behind s.rules.coinFlip1 === false (the paired sim's baseline); close calls keep no seed tie-break.
+      const step1 = s.rules.coinFlip1 !== false;
       if (!a.dream && !a.summon && !a.communed && !a.beast && a.controller !== "player" && s.rules.ritualAi !== false) {
         if ((a.beads || []).length && a.tempo >= RITUAL.beadAp) {
           const live = Object.values(s.actors).filter(u => !u.defeated && !H.Tourist?.is(u) && !u.notArrived), foes = live.filter(u => u.side !== a.side).length, friends = live.filter(u => u.side === a.side).length;
-          if (foes > friends && (sightKeen(s, a, { type: "bead" }) > 0 || seededChance(`${s.seed}:${a.id}:bead:${s.round}`) < RITUAL.aiRelease)) {
+          const losingBadly = a.lf <= a.maxLF * 0.25;   // R-20261213-89: a Collector releases only when losing badly (near death; mere numbers never count, or the hold would never bind)
+          const willing = !hasTrait(a, "collector") || losingBadly;
+          // R-20261213-89: sight never grants knowledge, so keen triggers nothing the gate would refuse; the blind veto below stays.
+          if ((step1 && willing) || (!step1 && foes > friends && (sightKeen(s, a, { type: "bead" }) > 0 || seededChance(`${s.seed}:${a.id}:bead:${s.round}`) < RITUAL.aiRelease))) {
             const at = [[a.x + 1, a.y], [a.x - 1, a.y], [a.x, a.y + 1], [a.x, a.y - 1]].find(([x, y]) => apply(s, { type: "bead", actor: a.id, at: [x, y] }, { preview: true }).ok);
             if (at && !sightBlind(s, a, { type: "bead" })) return traceAiReturn("aiDecide:L337", ({ type: "bead", actor: a.id, at }));
           }
@@ -594,18 +600,28 @@
         if (a.tempo >= RITUAL.ap) {
           const weak = (s.wild || []).find(m => m.form === "unit" && m.lf < m.maxLF * RITUAL.weakBelow && !chanted(s, m.id) && dist(s, a.x, a.y, ...H.nearTile(m, a.x, a.y)) <= RITUAL.range);
           const focusMul = Object.entries(ledgerOn(s, a, "traitActs")?.ritualStart || {}).reduce((m, [k, v]) => hasTrait(a, k) ? m * v : m, 1);   // trait acts: the focused chant more readily, the scattered less
-          if (weak && (sightKeen(s, a, { type: "ritual" }) > 0 || seededChance(`${s.seed}:${a.id}:rit:${s.round}`) < RITUAL.aiStart * focusMul) && apply(s, { type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }, { preview: true }).ok && !sightBlind(s, a, { type: "ritual" })) return traceAiReturn("aiDecide:L343", ({ type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }));
+          // R-20261213-89: only someone who would know they can — the traits, a summoner's or ritual kit, or a ritual
+          // already seen in this battle. A summoner's kit is a familiar-keeper (callsPalace); "ritual" rides the
+          // primary/secondary for the day the concept lands. focusMul read the old chance; the gate replaces it.
+          const knowsRituals = ["animist", "thinVeil", "masterSummoner", "superstitious", "devoutBeliever", "fullBeliever", "beastTamer", "understandingGaia"].some((t) => hasTrait(a, t))
+            || a.primary === "ritual" || a.secondary === "ritual" || (summonRules?.callsPalace?.(a) ?? false)
+            || (s.log || []).some((e) => e.kind === "ritual");
+          if (weak && ((step1 && knowsRituals) || (!step1 && (sightKeen(s, a, { type: "ritual" }) > 0 || seededChance(`${s.seed}:${a.id}:rit:${s.round}`) < RITUAL.aiStart * focusMul))) && apply(s, { type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }, { preview: true }).ok && !sightBlind(s, a, { type: "ritual" })) return traceAiReturn("aiDecide:L343", ({ type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }));
         }
       }
-      // C9/C14: set a trap where foes are coming (seeded, 40%); disarm a spotted one alongside (40%, Tinkerer 70%).
+      // C9/C14: a trapper sets one where foes are coming, never near another; a spotted one is disarmed by someone
+      // with the trait or the kit, or with no other way past (coin-flip step 1, loop 1a2727ef642; R-20261213-89).
       if (Traps && Traps.rules.ai.encounters.includes(s.encounter) && !a.dream && !a.summon && !a.communed && a.controller !== "player") {
         const R = Traps.rules.ai;
         if (a.tempo >= Traps.rules.disarm.minAp) {
           const tp = knownEnemyTraps(s, a).find(t => Math.max(Math.abs(a.x - t.x), Math.abs(a.y - t.y)) <= 1);
-          if (tp && (sightKeen(s, a, { type: "disarm" }) > 0 || seededChance(`${s.seed}:${a.id}:disarm:${s.round}:${a.actionsThisTurn}`) < (hasTrait(a, Traps.rules.disarm.trait) ? R.tinkererDisarmChance : R.disarmChance))
+          // No other way past: every walkable move crosses a known trap (the scorer's own filter, L812 idiom), or none walks.
+          const noSafeRoute = () => { const opts = moveOptions(s, a.id).filter(o => apply(s, { type: "move", actor: a.id, to: o.to }, { preview: true }).ok); return !opts.length || opts.every(o => routeCrossesKnownTrap(s, a, o.to)); };
+          const mayDisarm = hasTrait(a, Traps.rules.disarm.trait) || Traps.canSet(a) || noSafeRoute();
+          if (tp && ((step1 && mayDisarm) || (!step1 && (sightKeen(s, a, { type: "disarm" }) > 0 || seededChance(`${s.seed}:${a.id}:disarm:${s.round}:${a.actionsThisTurn}`) < (hasTrait(a, Traps.rules.disarm.trait) ? R.tinkererDisarmChance : R.disarmChance))))
             && apply(s, { type: "disarm", actor: a.id, at: [tp.x, tp.y] }, { preview: true }).ok && !sightBlind(s, a, { type: "disarm" })) return traceAiReturn("aiDecide:L352", ({ type: "disarm", actor: a.id, at: [tp.x, tp.y] }));
         }
-        if (Traps.canSet(a) && a.tempo >= Traps.rules.placeAp && !(s.traps || []).some(t => !t.spent && t.ownerSide === a.side && dist(s, t.x, t.y, a.x, a.y) <= R.spacing)) {
+        if (Traps.canSet(a) && a.tempo >= Traps.rules.placeAp && !(s.traps || []).some(t => !t.spent && dist(s, t.x, t.y, a.x, a.y) <= R.spacing)) {
           const foes = Object.values(s.actors).filter(t => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side && !t.notArrived), nearest = foes.length ? Math.min(...foes.map(t => dist(s, a.x, a.y, t.x, t.y))) : 99;
           // A trapper hides it: on or beside them, where no enemy can see the tile, nearest the foes' way in. One set in
           // plain sight is 30% hidden and every foe walks round it (the 2026-10-14 log: Samurai traps on his own tile).
@@ -613,7 +629,7 @@
           const spots = [[a.x, a.y], [a.x + 1, a.y], [a.x - 1, a.y], [a.x, a.y + 1], [a.x, a.y - 1]].filter(([x, y]) => x >= 0 && y >= 0 && x < s.arena.w && y < s.arena.h).filter(unseen)
             .sort((p, q) => Math.min(...foes.map(u => dist(s, p[0], p[1], u.x, u.y))) - Math.min(...foes.map(u => dist(s, q[0], q[1], u.x, u.y))));
           const at = spots.find(at => apply(s, { type: "placeTrap", actor: a.id, at }, { preview: true }).ok);
-          if (at && nearest >= R.foeMin && nearest <= R.foeMax && (sightKeen(s, a, { type: "placeTrap" }) > 0 || seededChance(`${s.seed}:${a.id}:trap:${s.round}:${a.ownerTurns || 0}`) < R.placeChance) && !sightBlind(s, a, { type: "placeTrap" })) return traceAiReturn("aiDecide:L362", ({ type: "placeTrap", actor: a.id, at }));
+          if (at && nearest >= R.foeMin && nearest <= R.foeMax && (step1 || (!step1 && (sightKeen(s, a, { type: "placeTrap" }) > 0 || seededChance(`${s.seed}:${a.id}:trap:${s.round}:${a.ownerTurns || 0}`) < R.placeChance))) && !sightBlind(s, a, { type: "placeTrap" })) return traceAiReturn("aiDecide:L362", ({ type: "placeTrap", actor: a.id, at }));
         }
       }
       // Gambler: badly hurt, with most of a turn in hand, they bank it instead of defending. For the hero that courts
@@ -922,6 +938,15 @@
       if (s.rules.rite?.burial && (Spirit()?.greedOpen?.(s, a) ?? true) && (hasTrait(a, "unendingChant") || (s.rules.rite.burial.fastTraits || []).some((t) => hasTrait(a, t))) && H.corpseBeside?.(s, a)
         && (!best || best.sc < 8) && !Object.values(s.actors).some((u) => !u.defeated && u.side !== a.side && u.side !== "civilian" && u.side !== "bystander" && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= 1)
         && apply(s, { type: "riteStep", actor: a.id, section: "burial" }, { preview: true }).ok) return traceAiReturn("aiDecide:L543", ({ type: "riteStep", actor: a.id, section: "burial" }));
+      { const St = s.rules.stance;   // Kenjutsu K5: take a threatened stance over a lesser attack — a scheduled heavy covering this unit names its line, otherwise an adjacent foe's grab reach means middle (grabs meet any guard; middle also covers most strikes)
+        if (St?.on && !a.status?.stance && !a.status?.soothed && !a.dream && !a.summon && a.controller !== "player" && a.tempo >= (St.ap || 0)
+          && (!best || best.sc <= 0)) {   // last resort only, like the idle meditation below: any positive attack outranks a guard (cactus SA4c3, courageous T20)
+          let line = null;
+          for (const ev of s.scheduled || []) { const inst = ev.inst; if (!inst || !s.actors[ev.owner] || s.actors[ev.owner].side === a.side) continue;
+            if (inst.target !== a.id && !(inst.tiles || []).some(([x, y]) => x === a.x && y === a.y)) continue;
+            const ln = H.lines?.attackLine(s, s.actors[ev.owner], a, inst); if (ln) { line = ln; break; } }
+          if (!line && s.rules.grapple && Object.values(s.actors).some((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "civilian" && u.side !== "bystander" && dist(s, a.x, a.y, u.x, u.y) <= s.rules.grapple.range)) line = "middle";
+          if (line && apply(s, { type: "stance", actor: a.id, line }, { preview: true }).ok) return traceAiReturn("aiDecide:stance", ({ type: "stance", actor: a.id, line })); } }
       // C15: with nothing good on offer (best under 3) and charge to build, meditate: half the time, Contemplative 80%, Restless 20%.
       const canMeditate = a.tempo >= MED.ap && (a.ultimateCharge ?? 0) < s.rules.ultimateChargeMax && !a.dream && !a.summon && s.rules.meditateAi !== false;
       if (canMeditate && best && best.sc < MED.aiBelowScore
@@ -1169,6 +1194,11 @@
       for (const m of (s.wild || []).filter((w) => provokersOf(s, a).has(w.id))) if (!a.status?.soothed && dist(s, a.x, a.y, m.x, m.y) <= H.strikeRange(s, a) && a.tempo >= s.rules.actionCosts.strikeMin)
         out.push({ type: "strike", actor: id, target: [m.x, m.y], effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });   // a communed plant strikes back at what hit it or its owner
       for (const f of foes) if (!a.status?.soothed && (dist(s, a.x, a.y, f.x, f.y) <= H.strikeRange(s, a) || relays.some(([x, y]) => dist(s, x, y, f.x, f.y) <= H.strikeRange(s, a))) && !ClassRuntime?.bowBlocked?.(s, a, f, classH()) && a.tempo >= s.rules.actionCosts.strikeMin) out.push({ type: "strike", actor: id, target: [f.x, f.y], effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });
+      { const St = s.rules.stance;   // Kenjutsu K5: aim at the open line — the covered line halves, so these aimed variants compete honestly in scoring and the winner aims open (T-AI1)
+        if (St?.on) for (const f of foes) { const cover = f.status?.stance?.line; if (!cover || f.defeated) continue;
+          if (a.status?.soothed || !(dist(s, a.x, a.y, f.x, f.y) <= H.strikeRange(s, a) || relays.some(([x, y]) => dist(s, x, y, f.x, f.y) <= H.strikeRange(s, a))) || ClassRuntime?.bowBlocked?.(s, a, f, classH()) || a.tempo < s.rules.actionCosts.strikeMin) continue;
+          for (const [zone, line] of Object.entries(St.aims)) { if (line === cover) continue;
+            out.push({ type: "strike", actor: id, target: [f.x, f.y], aim: zone, effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) }); } } }
       for (const f of gunTargets(s, a)) out.push({ type: "gunShot", actor: id, target: [f.x, f.y] });   // Gun system GU4: Shoot, beside Strike
       if (a.gun && !(a.gun.shots > 0) && ledgerOn(s, a, "gun") && !foeBeside(s, a)) out.push({ type: "reloadGun", actor: id });   // empty, and nobody close enough to punish it
       // Grapple (content.js rules.grapple): an adjacent, holdable opponent that is not already held.

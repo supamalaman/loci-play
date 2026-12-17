@@ -182,6 +182,18 @@
         if (H.C.characters[id] && ((seed ^ h) >>> 0) % r.oneIn === 0) { foe.character = id; return; }
       }
     }
-    return { Factions, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup, cartoonFoe };
+    const HitSquad = typeof module === "object" && module.exports ? require("../modes/hit-squad-data.js") : (typeof self !== "undefined" ? self : this).ConceptCombatHitSquad;
+    // Hit squad HS1a: a roster member walks into a one-foe random battle on its own seed hash (the Tallyman's
+    // pattern, so no stream moves); never over a boss. Roster v1 in modes/hit-squad-data.js.
+    const CLAIMED = new Set(["snail_knight"]);   // older rare hooks keep their seats (HS1a never overrides the Cartoon)
+    function hitSquadFoe(seed, foe) {
+      if (!foe || foe.boss || !HitSquad || CLAIMED.has(foe.character)) return;
+      for (const m of HitSquad.ROSTER.members) {
+        if (m.meeting !== "rareFoe" || !H.C.characters[m.character]) continue;   // the Tallyman walks the roads as a boss (engine.js); the hook seats character foes only
+        const h = [...m.id].reduce((n, ch) => Math.imul(n ^ ch.charCodeAt(0), 16777619) >>> 0, 2166136261);
+        if (((seed ^ h) >>> 0) % m.oneIn === 0) { foe.character = m.character; foe.hitSquad = m.id; return; }
+      }
+    }
+    return { Factions, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup, cartoonFoe, hitSquadFoe, hitSquadRoster: HitSquad ? HitSquad.ROSTER : null, squadFieldable: HitSquad ? HitSquad.squadFieldable : null };
   })();
 });

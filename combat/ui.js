@@ -291,6 +291,7 @@
   SPRITE_DIR.vesper = "vesper";   // Vesper Vale MK1 (muse-vesper-arrival-spec): the red-dress look; hostess red and widow black land with their cuts
   for (const key of ["golden-stag", "maricha-deer"]) { SPRITE_DIR[key] = key; SPRITE[key] = "#e0ad4e"; }   // Maricha's two golden deer (content.js marichaDeer looks)
   for (const key of ["cat-owl", "magical-slug", "monkey-companion"]) SPRITE_DIR[key] = key;   // FW1 familiars (cursor-familiar-art-wave-spec): the summon rows carry these hyphen folders as `sprite`
+  for (const key of ["instar-larva", "instar-pupa", "instar-imago"]) SPRITE_DIR[key] = key;   // Character Archive 1a21b032f85: the Instar forms' sheets ship but had no registered package, so the Archive resolved them to null
   const SUMMON_SPRITES = ["the_king", "mitsuko", "inner_child", "perimeter_guardian", "napoleon", "kobe", "aristotle", "genghis_khan", "zherm", "little_king", "raven"];
   SUMMON_SPRITES.push("raven-flying");   // Raven R5: faces right, like the walking bird
   SUMMON_SPRITES.push("mosaic");   // Mosaic (T2a summon / Ordeal): faces right
@@ -340,6 +341,7 @@
   for (const sprite of [...SUMMON_SPRITES,...TRUE_FORM_SPRITES,...MAX_SPRITES,"mitsuko-true-form"]) SPRITE_FACES_RIGHT[sprite] = true;
   for (const sprite of ["cat-owl", "magical-slug", "monkey-companion"]) SPRITE_FACES_RIGHT[sprite] = true;   // FW1: the cut NOTEs: directional poses face right, dodge and knockback left
   SPRITE_FACES_RIGHT["dream-frankenstein"] = true;   // the 1.3.561 re-cut (cursor-frankenstein-recut) faces right; eye-checked at the ship (Bowline IN)
+  SPRITE_FACES_RIGHT["instar-imago"] = true;   // Character Archive 1a21b032f85: punch strikes right, walk strides right, cast is frontal (eye-checked against the sheet; facing guess ratio 1.86)
   SPRITE_FACES_RIGHT["modern-artist"]=true; SPRITE_FACES_RIGHT["field-botanist"]=true; SPRITE_FACES_RIGHT["chef"]=true;   // chef directionals face right (Berry CU facing call, 2026-10-30)
   SPRITE_FACES_RIGHT.fighting_coach=true; SPRITE_FACES_RIGHT.hypebeast=true; SPRITE_FACES_RIGHT.anime_duelist=true; SPRITE_FACES_RIGHT["anime-duelist"]=true;   // AD1a: sheet strides right (cursor-anime-duelist-cut NOTE, Facing)
   SPRITE_FACES_RIGHT.archivist=true;SPRITE_FACES_RIGHT["archivist-kaiba"]=true;
@@ -2695,6 +2697,39 @@
         },
       });
     }
+    // Cherish pop-up (loop#1a2738cafcc): the Warden polishing his sword, from claude-warden-polish-cut.
+    // Only the Warden has the picture; other classes keep today's text line (the flashTip cared() already said).
+    // Never blocks the screen: no backdrop, no focus move, gone after ~2 s or on any key or click. Reduced
+    // motion: it appears still (no rise). Mounted on the overlay after cared() re-renders, so a re-render never
+    // strands it; a re-cherish replaces it (one pop-up at a time, and Cherish All shows it once).
+    function closeCherishPopup() {
+      if (typeof document === "undefined") return;
+      const el = document.getElementById("ccCherishPopup");
+      if (!el) return;
+      if (el._cherishTimer) clearTimeout(el._cherishTimer);
+      if (el._cherishKey) document.removeEventListener("keydown", el._cherishKey);
+      el.remove();
+    }
+    function cherishPopup(r, ids) {
+      closeCherishPopup();
+      if (!r || !r.ok || !(ids || []).length) return null;
+      if ((U.character?.classId || "warden") !== "warden") return null;
+      if (typeof document === "undefined") return null;
+      const ov = $("ccOverlay"); if (!ov) return null;
+      const names = ids.map((id) => Loot.data.equipment[id]?.name || id);
+      const words = ids.length > 1 ? `The Warden polishes ${ids.length} pieces: ${names.join(", ")}.` : `The Warden polishes ${names[0]}.`;
+      const el = document.createElement("div");
+      el.id = "ccCherishPopup"; el.className = "cc-cherish-popup"; el.setAttribute("role", "status");
+      el.innerHTML = `<img src="combat/sprites/neo-warden/polish.png" alt="The Warden polishing his sword"><p>${esc(words)}</p>`;
+      if (!(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) el.classList.add("is-lively");
+      ov.appendChild(el);
+      const done = () => closeCherishPopup();
+      el._cherishTimer = setTimeout(done, 2000);
+      el._cherishKey = done;
+      el.addEventListener("click", done);
+      document.addEventListener("keydown", done);
+      return el;
+    }
     function showAccount() {
       noteFieldKitMoney();
       const returnMode = U.mode === "account" ? (U.accountReturnMode || "setup") : U.mode;
@@ -2744,7 +2779,7 @@
         if (Tracks) for (const c of (r.cues || [])) Tracks.cue(c.slot, c.opts || {}); };
       ov.querySelectorAll("[data-repair]").forEach(b => b.onclick = () => cared(Loot.repair(U.account, b.dataset.repair, b.dataset.kit)));   // JK-02: kit mends celebrate like tends
       ov.querySelectorAll("[data-tend]").forEach(b => b.onclick = () => cared(Loot.tend(U.account, b.dataset.tend)));
-      ov.querySelectorAll("[data-cherish]").forEach(b => b.onclick = () => cared(Loot.cherish(U.account, b.dataset.cherish)));
+      ov.querySelectorAll("[data-cherish]").forEach(b => b.onclick = () => { const r = Loot.cherish(U.account, b.dataset.cherish); cared(r); cherishPopup(r, [b.dataset.cherish]); });
       const spoke = (r) => { if (!r.ok) return flashTip(r.reason); U.account = r.account; saveAccount(); showAccount(); };   // Active Jinki J2: the choice is saved with the account
       ov.querySelectorAll("[data-speak]").forEach(b => b.onclick = () => spoke(Loot.setSpeaking(U.account, b.dataset.speak)));
       ov.querySelectorAll("[data-soul-mode]").forEach(b => b.onchange = () => {
@@ -2754,7 +2789,7 @@
       });
       ov.querySelector("#ccTendAll")?.addEventListener("click", (e) => { const b = e.currentTarget, r = Loot.tendAllAt(U.account, { seeds: +b.dataset.quoteSeeds, kits: +b.dataset.quoteKits });
         if (r.stale) { showAccount(); return flashTip(r.reason); } cared(r); });   // Q3: a stale quote never spends more than the button showed
-      ov.querySelector("#ccCherishAll")?.addEventListener("click", () => cared(Loot.cherishAll(U.account)));
+      ov.querySelector("#ccCherishAll")?.addEventListener("click", () => { const r = Loot.cherishAll(U.account); cared(r); cherishPopup(r, r.ids || []); });
       ov.querySelectorAll("[data-service]").forEach(b => b.onclick = () => cared(Loot.repairService(U.account, b.dataset.service)));   // JK-03: the smith's mend celebrates like a tend
       ov.querySelectorAll("[data-mixbuy]").forEach(b => b.onclick = () => { const [id, mix] = b.dataset.mixbuy.split(":"); const r = Loot.buyMix(U.account, id, mix); if (r.ok) { U.account = r.account; saveAccount(); U.keeperCounter = null; showAccount(); } else flashTip(r.reason); });   // the Tallyman's frame owns a mix buy: a stale counter must not take its Seeds (`big`, R-20261103-04)
       ov.querySelectorAll("[data-mixplay]").forEach(b => b.onclick = () => { const [, mix] = b.dataset.mixplay.split(":"); Tracks.cue("claim-chime", { mix }); });
@@ -5946,10 +5981,19 @@
         return { id, label: row.label, off: row.off, why: row.off ? row.why : row.help, act, ...extra };
       };
       if (U.menu === "investigate") return E.actionOptions(s, controlledId(s), "investigate", { focus: U.investigateFocus || undefined }).map(cardRow);
-      if (U.menu === "observe") return [
-        ...((p.traits || []).some((t) => (t.id || t) === "scout") ? (() => { const c = E.reportCheck(s, controlledId(s)), d = INS.data.actions.report; return [{ id: "report", label: `Report · ${d.cost} AP`, off: !!c.error, why: c.error ? `${c.error} ${d.text}` : d.text }]; })() : []),
-        ...E.actionOptions(s, controlledId(s), "observe", { invest: U.observeInvest }).map(cardRow),
-      ];
+      if (U.menu === "observe") {
+        const rows = E.actionOptions(s, controlledId(s), "observe", { invest: U.observeInvest }).map(cardRow);
+        const rooms = rows.filter((r) => r.act && r.act.type === "observeSummon");
+        const rest = rows.filter((r) => !r.act || r.act.type !== "observeSummon");
+        return [
+          ...((p.traits || []).some((t) => (t.id || t) === "scout") ? (() => { const c = E.reportCheck(s, controlledId(s)), d = INS.data.actions.report; return [{ id: "report", label: `Report · ${d.cost} AP`, off: !!c.error, why: c.error ? `${c.error} ${d.text}` : d.text }]; })() : []),
+          ...rest,
+          ...(rooms.length ? [{ id: "observeRooms", drawer: "observe", label: `Study Palace Rooms ▸ (${rooms.length})`, off: rooms.every((r) => r.off),
+            why: "One tab for every familiar with a palace room: pick whose room to study. Each row keeps its own price, studied mark and help." }] : []),
+        ];
+      }
+      if (U.menu === "observeRooms") return E.actionOptions(s, controlledId(s), "observe", { invest: U.observeInvest }).map(cardRow)
+        .filter((r) => r.act && r.act.type === "observeSummon");
       if (U.menu === "insight") {
         const target = s.actors[U.insightTarget], deck = s.insight?.decks?.[U.insightTarget], know = s.insight?.knowledge?.player?.[U.insightTarget];
         if (!target || !deck || !know || !INS) return [];
@@ -6095,7 +6139,7 @@
       }
       const items = menuList();
       U.menuIndex = Math.min(U.menuIndex, Math.max(0, items.length - 1));
-      el.innerHTML = `<div class="cc-title">${U.menu === "root" ? "Command" : `<button type="button" class="cc-back" data-cmd="back">◂</button> ${{ tech: "Techniques", strike: "Strike · choose tempo", observe: "Observe", investigate: "Investigate", insight: "Insight", trial: "Trial", convene: "Convene the Court", mockTrial: "Mock trial", lens: "Lens", swap: "Swap secondary", items: "Use item", drop: "Drop item", dig: "Dig in Backpack", cook: "Cook", attend: "Call a spirit", summons: SM?.callsPalace(controlledFighter(s)) ? "Call a familiar" : "Call an ally", ...Object.fromEntries(MENU_DRAWERS.map((d) => [d.id, d.title])) }[U.menu]}`}${U.menu === "root" && typeof apHead === "function" ? apHead(controlledFighter(s), E.costMul(s, controlledId(s))) : ""}</div>` +
+      el.innerHTML = `<div class="cc-title">${U.menu === "root" ? "Command" : `<button type="button" class="cc-back" data-cmd="back">◂</button> ${{ tech: "Techniques", strike: "Strike · choose tempo", observe: "Observe", investigate: "Investigate", insight: "Insight", observeRooms: "Study Palace Rooms", trial: "Trial", convene: "Convene the Court", mockTrial: "Mock trial", lens: "Lens", swap: "Swap secondary", items: "Use item", drop: "Drop item", dig: "Dig in Backpack", cook: "Cook", attend: "Call a spirit", summons: SM?.callsPalace(controlledFighter(s)) ? "Call a familiar" : "Call an ally", ...Object.fromEntries(MENU_DRAWERS.map((d) => [d.id, d.title])) }[U.menu]}`}${U.menu === "root" && typeof apHead === "function" ? apHead(controlledFighter(s), E.costMul(s, controlledId(s))) : ""}</div>` +
         (U.menu === "root" && U.mode === "menu" && CS ? `<div class="cc-search"><input id="ccSearch" type="search" placeholder="Search commands  /" autocomplete="off" spellcheck="false" aria-label="Search commands" value="${esc(U.search || "")}"></div>${quickBarMarkup()}<div id="ccSearchResults" ${U.search ? "" : "hidden"}>${U.search ? searchResultsMarkup() : ""}</div>` : "") +
         `<div id="ccMenuRows" ${U.menu === "root" && U.search ? "hidden" : ""}>` +
         items.map((it, i) => it.fold ? foldMarkup(it, i) : `${it.group && it.group !== items[i - 1]?.group ? `<div class="cc-group">${esc(it.group)}</div>` : ""}<div class="cc-command-row${it.inFold ? " cc-in-fold" : ""}" data-help-i="${i}"><button type="button" title="${esc(menuHelp(it))}" class="cc-item ${i === U.menuIndex ? "on" : ""} ${it.cur ? "cur" : ""}${it.dim ? " cc-dim" : ""}" data-i="${i}" ${it.off ? "disabled" : ""}${it.dim ? " aria-disabled=\"true\"" : ""}>
@@ -6137,7 +6181,7 @@
     // Every command is a row in some menu state: root (drawers fold root rows), or one of the submenus below. A command's
     // key is "<state>|<row id>"; running it re-enters that state and chooses the row, so search and pins never duplicate
     // what a row does.
-    const SUBMENUS = ["tech", "strike", "observe", "investigate", "lens", "swap", "items", "cook", "drop", "dig", "summons"];
+    const SUBMENUS = ["tech", "strike", "observe", "investigate", "lens", "swap", "items", "cook", "drop", "dig", "summons", "observeRooms"];
     const cleanLabel = (t) => String(t || "").replace(/\s*▸.*$/, "").trim();
     function commandIndex() {
       const s = U.s; if (!s || s.outcome) return [];
@@ -6490,6 +6534,7 @@
         if (it.id === "nameDream") return showNameDreamQuestion(it.target);
         U.insightTarget = it.id; const ok = act(it.act); if (ok) { U.menu = "insight"; render(); } return;
       }
+      if (U.menu === "observeRooms") { if (it.act) { act(it.act); return; } }
       if (U.menu === "insight" && it.id === "imitate") { const ok = act({ type: "imitate", actor: "player", target: U.insightTarget, trait: it.trait }); if (ok) U.menu = "root"; return; }
       if (U.menu === "insight") { const ok = act({ type: "insight", actor: "player", target: U.insightTarget, action: it.action }); if (ok) U.menu = "root"; return; }
       if (U.menu === "lens") { const [concept, profile] = it.id.split(":"); return act({ type: "lens", actor: "player", concept, profile }); }
@@ -7077,6 +7122,12 @@
           el.querySelector("#ccObserveEffort").onchange = e => { U.observeInvest = +e.target.value; render(); }; return;
         }
         if (U.menu === "insight") { el.innerHTML = `<div class="cc-title">Insight · ${esc(s.actors[U.insightTarget]?.name || "target")}</div><p class="cc-muted">Only observed traits and findings unlock actions. Frighten shows its chance before you spend AP.</p>`; return; }
+        if (U.menu === "observeRooms") {
+          el.innerHTML = `<div class="cc-title">Study Palace Rooms</div><p class="cc-muted">One tab for every familiar with a palace room: the first study each battle adds a hint to its calling question.</p>`;
+          const row = foldRows(subItems())[U.menuIndex], rowText = row && menuHelp(row);
+          if (rowText) el.insertAdjacentHTML("beforeend", `<p class="cc-muted">${esc(row.label)}: ${esc(rowText)}</p>`);
+          return;
+        }
         if (U.menu === "lens") { const l = subItems()[U.menuIndex]; el.innerHTML = l ? `<div class="cc-title">${esc(l.label)}</div><p>${esc(l.pr.trade)}</p><p class="cc-muted">${l.pr.proficiency > p.proficiency ? `Needs lens proficiency ${l.pr.proficiency} (you have ${p.proficiency}).` : `Costs ${s.rules.actionCosts.utility} AP. Committed effects keep the lens they were cast with.`}</p>` : ""; return; }
         if (U.menu === "swap") { el.innerHTML = `<div class="cc-title">Swap secondary</div><p class="cc-muted">Costs ${s.rules.actionCosts.swap} AP. Your current secondary goes to reserve now and its dependent effects end. The new one works from your next turn start, so you have no secondary until then.</p>`; return; }
         const lens = [p.primary, p.secondary].filter(Boolean).map((c) => { const l = E.lensOf(s, "player", c); return `${C.concepts[c].name}: <b>${esc(l.name)}</b> <span class="cc-muted">${esc(l.trade)}</span>`; }).join("<br>");

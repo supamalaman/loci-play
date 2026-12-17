@@ -877,8 +877,8 @@
       text: {
         open: "The Magistrate stands before you with a Commandment raised on line techniques. Sightline and Barrier are yours for this battle: every line technique cast inside her ring costs extra effort and writes a breach on the ledger. Step out of the ring, switch to another delivery, or pay the price.",
         mid: { when: { round: 2 }, text: "Her ring moves with her body. Watch the tiles around her: step clear before you shoot a line, or answer with a signal or a wall." },
-        result: { player: "The Magistrate falls, and the ring with her.", enemy: "The Magistrate held the court and wore you down. Next time step out of her ring or switch delivery.",
-          none: "The rounds run out with the Commandment still standing." } } },
+        result: { player: "The Magistrate falls, and her Commandment passes to the one who felled her.", enemy: "The Magistrate held the court and wore you down. Next time step out of her ring or switch delivery.",
+          none: "The rounds run out with the Magistrate still standing." } } },
 
     // Two Clocks (Rival Aims RA4, claude-rival-aims-spec; teaching scenario): a hold aim races the player's survive clock.
     // Step next to the holder to stop their mark while lasting out your own. Quiet duel; exact deadline so the lesson stays short.
@@ -1028,6 +1028,19 @@
         mid: { when: { round: 3 }, text: "When he is hurt he finds a plant to nibble. Nobody here picks on him, but a wide blast can still catch him. If he runs out of strength he only curls up and sleeps." },
         result: { player: "The garden is quiet. Kaipo stretches, and comes to find you.", enemy: "They hold the garden. Kaipo stays beside you. Next time, rest while he is close.",
           none: "The rounds run out, and Kaipo is still beside you." } } },
+    // Eyes in the Dark (claude-cat-owl-unlock-spec CO2): the nightReveal deed staged. Discovery is lent for this battle only
+    // (lendConcept), so Survey is in the kit; one fixed ninja opens decoy into concealed when it is in range. Appended last
+    // so the other records keep their index order.
+    eyesInTheDark: { id: "eyesInTheDark", name: "Eyes in the Dark", minTier: 1, weight: 1,
+      arenas: ["quarryLedge"], phase: "night", quiet: true,
+      foes: { fixed: ["ninja"] },
+      lendConcept: "discovery",
+      objective: { kind: "classic" },
+      text: {
+        open: "Discovery is yours for this battle: Survey the dark and find what hides in it. A ninja works this ground, and it opens with a decoy before it goes concealed.",
+        mid: { when: { round: 3 }, text: "What hides near you is seen when you look: Survey finds the concealed, and what the night reveals, the night remembers." },
+        result: { player: "The ninja is down. The night has seen you.", enemy: "They held the quarry. The dark keeps what it is owed.",
+          none: "The rounds run out, and the dark keeps what it is owed." } } },
     // Someone Is Taking Notes (claude-ai-insight-spec IN1): a Pathfinder alone studies the player, marks the weakness it finds, and goes round.
     takingNotes: { id: "takingNotes", name: "Someone Is Taking Notes", minTier: 1, weight: 1,
       arenas: ["tilesetCourt"], quiet: true,
@@ -1062,6 +1075,15 @@
         mid: { when: { aimProgress: { aim: "toppingOut", at: 3 } }, text: "The frame is halfway up." },
         result: { player: "The drawings stay drawings.", enemy: "The building tops out. The client signs off.",
           none: "Work stops at dusk; the site stays fenced." } } },
+    // Kenjutsu K5 first-stance teaching scenario (muse-kenjutsu-spec#K5): a samurai duel that opens the stances for players (R-20261214-04). The open text teaches taking a stance and aiming at the open line; the foe stances on its own turn when threatened. Appended last like DB2: the termination split is by index, so no other scenario moves. Shard row o (termination-shards.mjs).
+    firstStance: { id: "firstStance", name: "First Stance", minTier: 1, weight: 1,
+      arenas: ["warfareField"], quiet: true,
+      foes: { fixed: ["samurai"] }, objective: { kind: "classic" },
+      text: {
+        open: "A samurai waits with her blade held low. Take a stance of your own — Jodan high, Chudan middle, Gedan low — and watch which line she covers. Aim where she does not.",
+        mid: { when: { round: 3 }, text: "The guard holds until it is broken: a grab, a throw, or a rout ends it. One line halves. The other two do not." },
+        result: { player: "Your stance held and your aim was true. The guards are yours now.", enemy: "The samurai bows and keeps the field. Come back with a lower guard and a higher aim.",
+          none: "Neither guard broke. The lesson keeps until the rematch." } } },
   };
 
   return { SCENARIOS, LAW };

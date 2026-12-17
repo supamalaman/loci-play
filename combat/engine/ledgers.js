@@ -638,6 +638,8 @@
         }
         if (!a || !b || a.defeated) return;
         if (act.type === "grapple" && mine.some(e => e.kind === "grapple" && e.held)) give("hold", "establishing a hold");
+        // K5 opens the grab window: a hold answered there lands on the responder's respond apply, whose entries carry the grappler's held event (window.js landGrab) while act.type is "respond", so the grapple-apply line above never fires. Credit the grappler here; a held event reaches a respond apply's entries only through the window path.
+        if (act.type === "respond") for (const e of entries) if (e.kind === "grapple" && e.held && s.actors[e.actor]) this.grant(s, s.actors[e.actor], "hold", "establishing a hold");
         if (act.type === "breakGrapple" && mine.some(e => e.kind === "grapple" && e.broke)) give("escapeHold", "breaking a hold");
         if (act.type === "throw" && mine.some(e => e.emergentIdea === "fulcrumThrow")) give("throw", "throwing a body or field object");
         if (act.type === "disarm" && mine.some(e => e.kind === "disarm" && e.ok)) give("disarm", "removing an armed trap");

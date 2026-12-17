@@ -334,7 +334,7 @@
       return !!inst.grab || (!inst.bypassGuard && H.lines.attackLine(s, s.actors[inst.owner], d, inst) === stance.line);
     }
     // The game stops for a grab, as it does for an announced or a delayed attack (R-20261213-125): Guard, get clear, or let it come. A plain
-    // Strike stops for nothing. Shut with the stances until K5 (rules.stance.on). Previews skip it: the AI weighs a grab by its odds.
+    // Strike stops for nothing. Opened with the stances by K5 (rules.stance.on). Previews skip it: the AI weighs a grab by its odds.
     function openGrabWindow(s, a, t) {
       if (!s.rules.stance?.on || s.preview || s.pending || t.reaction <= 0 || (H.Injury?.gradeOf(t, "head") || 0) === 2) return false;
       const reach = s.rules.grapple.range, tiles = [];
@@ -508,6 +508,7 @@
       }
       if (p.inst.grab) {   // Kenjutsu K2: answered, and now the hold lands or misses
         const t = s.actors[p.inst.target]; if (t) H.landGrab(s, a, t);
+        if (t) H.speedSync?.(s, t);   // Kenjutsu K5: the respond path skips the engine's post-action speedSync, so a hold landed here would never start Friction
         H.checkOutcome?.(s);
         maybeEndTurn(s, a);
         return;

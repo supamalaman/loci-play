@@ -378,14 +378,15 @@
     return now > 0 && now < max && !a.gear.cherished.includes(id);
   }
   // Cherish All: the native single Cherish on every eligible piece, equipped or stored, once between battles; one account to save.
+  // `ids` names the cherished pieces in line order, for the Cherish pop-up (loop#1a2738cafcc).
   function cherishAll(account) {
-    let a = withBags(account); const lines = [], reached = [], cues = [];
+    let a = withBags(account); const lines = [], reached = [], cues = [], ids = [];
     for (const id of a.gear.owned.filter((x) => canCherish(a, x))) {
       const r = cherish(a, id); if (!r.ok) continue;
-      a = r.account; lines.push(r.line); reached.push(...r.reached); cues.push(...(r.cues || []));
+      a = r.account; lines.push(r.line); ids.push(id); reached.push(...r.reached); cues.push(...(r.cues || []));
     }
-    if (!lines.length) return { ok: false, account: a, reason: "Nothing to cherish: no damaged piece is waiting for love since the last battle.", lines, reached, cues };
-    return { ok: true, account: a, lines: [`Cherished ${lines.length} piece${lines.length === 1 ? "" : "s"}.`, ...lines], reached, cues, count: lines.length };
+    if (!lines.length) return { ok: false, account: a, reason: "Nothing to cherish: no damaged piece is waiting for love since the last battle.", lines, reached, cues, ids };
+    return { ok: true, account: a, lines: [`Cherished ${lines.length} piece${lines.length === 1 ? "" : "s"}.`, ...lines], reached, cues, count: lines.length, ids };
   }
   // Tend All's price, read through the same planner it applies with: what the button shows is what a press would spend now.
   function tendAllQuote(account) {

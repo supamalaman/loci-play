@@ -3,6 +3,58 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.602",
+      "date": "2026-12-17",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "courts with dense tile overlays reuse the cached backdrop, and foreground occlusion edges stay soft.",
+          "shelf": "gemini-iso-cache-occlusion-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Instar shows its larval sheet in the Archive instead of a broken tile.",
+          "shelf": "muse-archive-sprites-build"
+        },
+        {
+          "kind": "changed",
+          "text": "the Cat-Owl unlocks by deed rather than token, and the roster and reward screens say so.",
+          "shelf": "muse-cat-owl-co2-build"
+        },
+        {
+          "kind": "new",
+          "text": "cherishing shows the Warden polishing his sword with words naming the item, then leaves by itself.",
+          "shelf": "muse-cherish-popup-build"
+        },
+        {
+          "kind": "new",
+          "text": "the player meets the squad the usual ways, including a member walking into a 1v1 random battle.",
+          "shelf": "muse-hit-squad-hs1a-build"
+        },
+        {
+          "kind": "new",
+          "text": "a Stance tab opens under martial arts, and the First Stance scenario teaches the rest.",
+          "shelf": "muse-kenjutsu-k5-build"
+        },
+        {
+          "kind": "changed",
+          "text": "the Manticore lesson's Omega Frogan fights at the teaching share, not full boss strength.",
+          "shelf": "muse-manticore-lf-build"
+        },
+        {
+          "kind": "changed",
+          "text": "the Observe drawer shows one Study Palace Rooms tab instead of a row per familiar.",
+          "shelf": "muse-observe-rooms-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Ring of Law win and round-limit lines now say what the code does.",
+          "shelf": "muse-ring-text-build"
+        }
+      ],
+      "behindTheScenes": 6
+    },
+    {
       "version": "1.3.601",
       "date": "2026-12-16",
       "items": [
@@ -175,83 +227,6 @@
         }
       ],
       "behindTheScenes": 15
-    },
-    {
-      "version": "1.3.599",
-      "date": "2026-12-14",
-      "items": [
-        {
-          "kind": "changed",
-          "text": "Aimed hits injure a unit once a round at most. A general clear that finds no debuff to remove now eases an injury instead.",
-          "shelf": "claude-aimed-wounds-as1-build"
-        },
-        {
-          "kind": "changed",
-          "text": "the Bard has his own dodge, hit, casting and ultimate poses, and a face when he talks.",
-          "shelf": "claude-bard-wiring-build"
-        },
-        {
-          "kind": "new",
-          "text": "A new perk, Handholds, makes climbing a ledge cost 5 less action points per rank.",
-          "shelf": "claude-handholds-cjp-build"
-        },
-        {
-          "kind": "new",
-          "text": "Kaipo is here. He opens many battles beside you, but waits out boss rushes, ship fights and trials. Rest near him and he curls up with you.",
-          "shelf": "claude-kaipo-ka1-build"
-        },
-        {
-          "kind": "changed",
-          "text": "the Kraken is now as big as the kaiju. It fills four tiles of water, can be hit on any of them, and will not fit in a small pond.",
-          "shelf": "claude-kraken-size-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "a battle could stop with an error when a wild creature hit an MMA Fighter with Hometown Decision up.",
-          "shelf": "claude-mma-wild-answer-build"
-        },
-        {
-          "kind": "art",
-          "text": "the Arctic Guardian, the Dark Elf Warrior and the Snail Knight now lean away from a blow instead of into it.",
-          "shelf": "claude-recoil-live-fix-cut"
-        },
-        {
-          "kind": "new",
-          "text": "The land can raise a Cryptobiosphere when a fight scars the ground. Stop wounding it and the creature settles.",
-          "shelf": "cursor-cryptobiosphere-cb2-build"
-        },
-        {
-          "kind": "new",
-          "text": "Compound Interest: plant a ledger, guard it while it grows, then spend it for 6 plus its capital, 19 at most.",
-          "shelf": "cursor-investor-iv1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Feathers have a use. Carry them out of a battle, and 4 with 30 Seeds sew or mend a Feather cape at the Kiln.",
-          "shelf": "parbuckle-feather-recipe-build"
-        },
-        {
-          "kind": "new",
-          "text": "Read your saved Fight Tapes any time, from the Archive in town.",
-          "shelf": "parbuckle-fight-tapes-build"
-        },
-        {
-          "kind": "new",
-          "text": "The Notice Board now posts wanted heads. Beat, persuade or seal one and the Bingo Book pays, more if you take them alive.",
-          "shelf": "parbuckle-interaction-perks-s2b-build"
-        },
-        {
-          "kind": "changed",
-          "text": "A Warrant now hurts: an Outlaw who attacks or uses a technique takes 3 plus its breaches, 10 at most, once a turn.",
-          "shelf": "parbuckle-magistrate-mj1-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Conditions on a fighter's card now show at a glance whether they harm, limit, protect, strengthen or heal.",
-          "shelf": "parbuckle-status-glyphs-build"
-        }
-      ],
-      "behindTheScenes": 4
     }
   ]
 };

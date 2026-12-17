@@ -161,13 +161,16 @@
   const gateOf = (id) => familiarGates[id] ?? dreamGates[dreamKey(id)];
   const isFamiliar = (id) => typeof id === "string" && (Object.prototype.hasOwnProperty.call(familiarGates, id) || Object.prototype.hasOwnProperty.call(dreamGates, dreamKey(id)));
   const familiarGates = { mitsuko: 1, perimeter_guardian: 2, napoleon: 3, the_king: 5, genghis_khan: 7, zherm: 9, kobe: 11, aristotle: 13, little_king: 16, inner_child: 20, goethe: 22, roman_emperor: 24,
-    cat_owl: 7, magical_slug: 9, monkey_companion: 11 };   // FW1 (cursor-familiar-art-wave-spec, R-20261123-28): token-only, never in benefitOrder or unlockLevels
+    cat_owl: 7, magical_slug: 9, monkey_companion: 11 };   // FW1 (cursor-familiar-art-wave-spec, R-20261123-28): token-only, never in benefitOrder or unlockLevels; CO2 (claude-cat-owl-unlock-spec): the Cat-Owl is also earned by the nightReveal deed
   // Gate why lines for token-only familiars (FW1): the picker's one-liner for an id benefitOrder does not carry (the pin there iterates benefitOrder only).
   const FAMILIAR_WHY = {
     cat_owl: "Glides in, reveals what hides nearby and leaves the closest foe open.",
     magical_slug: "Lands in a pool of slime and leaves a slick trail; its ultimate heals.",
     monkey_companion: "Snatches a loose item for you, or Staggers the closest foe; quick and cheeky.",
   };
+  // Deed unlocks (claude-cat-owl-unlock-spec CO2; the violet-fish VF2 row goes here too): a familiar owned by deed
+  // count instead of token. `unlocksUpTo` derives them, so an old save needs no migration and a reload keeps them.
+  const familiarDeeds = { cat_owl: { deed: "nightReveal", n: 1, hint: "win a battle by night in which your side reveals a hidden foe" } };
   const familiarWhy = (id) => FAMILIAR_WHY[id] || null;
 
   function hash(str) {
@@ -213,7 +216,9 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     // The Raven comes first and always (O3, O8): a starter has no gate, so no pick, token or level can add or remove it.
     const base = account.familiars ? [...account.familiars.picks] : account.order.filter((_, i) => rules.unlockLevels[i] <= level);
     const seat = account.seatPick && account.order.includes(account.seatPick) && !base.includes(account.seatPick) ? [account.seatPick] : [];
-    return ["raven", ...[...base, ...seat].filter((id) => id !== "raven"), ...tandemsPassed(account).filter((id) => id !== "raven" && !base.includes(id) && !seat.includes(id))];
+    const earned = Object.entries(familiarDeeds).filter(([, d]) => (account.deeds?.[d.deed] || 0) >= d.n).map(([id]) => id);
+    return ["raven", ...[...base, ...seat].filter((id) => id !== "raven"), ...tandemsPassed(account).filter((id) => id !== "raven" && !base.includes(id) && !seat.includes(id)),
+      ...earned.filter((id) => id !== "raven" && !base.includes(id) && !seat.includes(id))];
   }
   // Tandem T2c (muse-tandem-spirit-spec section 3; R-20261115-03, R-20261115-15, R-20261115-42): one record per tandem, keyed by its
   // summon id. status "none" | "passed" | "failed"; owed = LF the failed Trial still takes at the next battle's start; since = battles
@@ -461,7 +466,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   // encounters write none (Decision 6, recommended). Per-foe memory (Mala, 2026-10-30, D11): the first persuaded/sealed
   // deed against a character pays 1, the second 0.5, the third and later 0 (fractions count toward gates; shown floored).
   const DEED_TEXT = { persuaded: "foes persuaded", sealed: "foes sealed", storm: "wins in rain or squall", sun: "wins under clear sun or heat",
-    nightWins: "wins at night", mended: "MENDs", salvaged: "SALVAGEs", cooked: "meals cooked", communed: "plants communed", boardJobs: "Board jobs done",
+    nightWins: "wins at night", nightReveal: "foes brought out of hiding by night", mended: "MENDs", salvaged: "SALVAGEs", cooked: "meals cooked", communed: "plants communed", boardJobs: "Board jobs done",
     busks: "busks", hires: "Hall hires", debtsCleared: "debts cleared in full", careSessions: "care sessions on gear", matureLedgers: "ledgers matured", crafted: "vessels fired", labVisits: "operations at the Lab",
     stanceHold3: "3-round stances held", stanceHeavyAnswer: "heavy attacks answered from a stance",
     dryFooting: "won battles with a Dry Footing mend" };
@@ -486,6 +491,10 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       mended: count((e) => e.kind === "verb" && e.verb === 10 && mine(e.actor)), salvaged: count((e) => e.kind === "verb" && e.verb === 14 && mine(e.actor)),
       matureLedgers: count((e) => e.kind === "ledgerMatured" && mine(e.actor)),
       cooked: count((e) => e.kind === "cook" && mine(e.actor)), communed: count((e) => e.kind === "commune" && !e.gift && mine(e.target)),   // Gaia's free battle-start commune (gift) is no deed
+      // The Cat-Owl deed (claude-cat-owl-unlock-spec CO2): a won battle that ends by night with a player-side reveal. bySide is the
+      // player's when the revealer fights on the player's side (the player, a familiar, a guest, an ally — guests and companions take
+      // the summoner's side); targetSide is a foe's when it is not the player's side (bystanders and civilians never reach the record).
+      nightReveal: won && night && (state.reveals || []).some((r) => (r.bySide === "player" || r.bySide === "ally") && r.targetSide !== "player" && r.targetSide !== "ally" && r.targetSide !== "bystander" && r.targetSide !== "civilian"),
       stanceHold3: count((e) => e.kind === "deed" && e.deed === "stanceHold3" && mine(e.actor)),
       stanceHeavyAnswer: count((e) => e.kind === "deed" && e.deed === "stanceHeavyAnswer" && mine(e.actor)) };
   }
@@ -495,11 +504,19 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const add = (id, n) => { if (n > 0) { deeds[id] = (deeds[id] || 0) + n; gained[id] = (gained[id] || 0) + n; } };
     // one memory per character across persuade and seal (D11): the key is the foe, not the deed
     for (const id of ["persuaded", "sealed"]) for (const foe of rec[id] || []) { const k = `foe:${foe}`, seen = memory[k] || 0; memory[k] = seen + 1; add(id, seen === 0 ? 1 : seen === 1 ? 0.5 : 0); }
-    for (const id of ["storm", "sun", "nightWins", "dryFooting"]) if (rec[id]) add(id, 1);
+    for (const id of ["storm", "sun", "nightWins", "nightReveal", "dryFooting"]) if (rec[id]) add(id, 1);
     for (const id of ["mended", "salvaged", "cooked", "communed", "boardJobs", "matureLedgers", "stanceHold3", "stanceHeavyAnswer"]) add(id, Math.max(0, Math.floor(rec[id] || 0)));
     const lines = Object.keys(gained).length ? [`Deeds: ${Object.entries(gained).map(([id, n]) => `+${n} ${DEED_TEXT[id] || id}`).join(", ")}.`] : [];
     const talkedDown = [...new Set([...(account.talkedDown || []), ...(rec.persuaded || [])])];   // S3c: they may turn up as allies
-    return { account: { ...account, deeds, deedMemory: memory, talkedDown }, gained, lines };
+    const next = { ...account, deeds, deedMemory: memory, talkedDown };
+    // The Cat-Owl deed (claude-cat-owl-unlock-spec CO2): the unlock is derived, so the count rising refreshes `unlocked`
+    // in the same step — the Cat-Owl is owned on the reward screen, not at the next level-up or reload. The reward
+    // line fires once, when the count goes from 0.
+    if ((next.deeds.nightReveal || 0) > (account.deeds?.nightReveal || 0)) {
+      next.unlocked = unlocksUpTo(next, next.level || 1);
+      if (!(account.deeds?.nightReveal || 0)) lines.push("Something was watching from the dark. The Cat-Owl takes the night perch in your palace.");
+    }
+    return { account: next, gained, lines };
   }
   function deedGate(account, line) {   // null when the next rank's deed is met (or the line has no deed), else { id, need, have, text }
     const menu = rules.perkMenu[line], d = menu?.requiresDeed; if (!d) return null;
@@ -908,5 +925,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter };
+  return { SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter };
 });

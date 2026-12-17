@@ -549,6 +549,14 @@
 /* Attack cinema: a temporary in-window popup; Fast keeps the map presentation. */
 .cc-attack-popup {position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;background:rgba(7,10,24,.76);backdrop-filter:blur(4px);}
 .cc-attack-popup[hidden] {display:none;}
+/* Cherish pop-up (loop#1a2738cafcc): the Warden polishing his sword. A corner card, never modal:
+no backdrop, no focus move; a click or any key dismisses it, else it leaves after ~2 s. */
+.cc-cherish-popup {position:fixed;right:18px;bottom:18px;z-index:34;display:flex;gap:12px;align-items:center;max-width:min(430px,calc(100vw - 36px));padding:12px 14px;background:#10162eee;border:1px solid #8596ce;border-radius:12px;box-shadow:0 8px 30px #000b;color:#f5f0e6;cursor:pointer;}
+.cc-cherish-popup img {height:96px;image-rendering:pixelated;}
+.cc-cherish-popup p {margin:0;}
+.cc-cherish-popup.is-lively {animation:cc-cherish-rise .45s ease-out;}@media(prefers-reduced-motion:reduce) {.cc-cherish-popup.is-lively {animation:none;}}
+@keyframes cc-cherish-rise {from {transform:translateY(14px);opacity:0;} to {transform:none;opacity:1;}}
+@media(max-width:650px) {.cc-cherish-popup {right:10px;bottom:10px;}.cc-cherish-popup img {height:72px;}}
 .cc-duel {width:min(920px,92vw);max-height:90vh;overflow:auto;border:2px solid #8596ce;border-radius:18px;background:linear-gradient(180deg,#24355a,#10192c);box-shadow:0 24px 100px #000b;padding:22px;color:#f5f0e6;animation:cc-duel-enter .22s ease-out;}
 .cc-duel header {display:flex;justify-content:space-between;align-items:center;gap:16px;}
 .cc-duel header small {font-size:max(var(--pn-text-floor), calc(11px * var(--pn-text-step)));letter-spacing:.18em;color:#aabce4;}

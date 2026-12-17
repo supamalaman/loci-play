@@ -228,18 +228,26 @@
       lg.setTransform(ratio, 0, 0, ratio, 0, 0); scene(lg, false); kept = { key, canvas }; return canvas;
     }
     // ground = [{ x, y, draw(g) }]: drawn on a tile's top, in the scene's own depth order, so a wall or a crown in
-    // front of the tile still covers it. With a few of them the kept bitmap goes down first and one pass over the
-    // order redraws, inside the touched tiles only, whatever the scene draws after each; with many (a dream over the
-    // whole court) the scene is painted through.
+    // front of the tile still covers it. Keep the static arena bitmap cached at every busy count (including busy > 60
+    // veil overlays, loop 1a24f3ea63f): at busy <= 60 clip tightly to touched tiles; at busy > 60 skip O(N^2) clip
+    // rebuilds and redraw only faces/cells in front of the union bounds of ground tiles.
     function paint(g, ground = []) {
       for (const c of cells) c.ground = null;
       let busy = 0;
       for (const item of ground) { const c = cellAt(Math.round(item.x), Math.round(item.y)); if (!c.ground) { c.ground = []; busy++; } c.ground.push(item.draw); }
-      const layer = busy <= 60 ? backdrop(g) : null;
+      const layer = backdrop(g);
       if (!layer) return scene(g, true);
       g.drawImage(layer, 0, 0, width, height);
       if (!busy) return;
-      const touched = [], spill = scale * 0.5; let clipped = false;
+      const spill = scale * 0.5;
+      if (busy > 60) {
+        for (const entry of order) {
+          const c = entry.cell;
+          if (c && c.ground) for (const item of c.ground) item(g);
+        }
+        return;
+      }
+      const touched = []; let clipped = false;
       for (const entry of order) {
         const c = entry.cell;
         if (c && c.ground) {
@@ -257,17 +265,35 @@
     }
     // An upright sprite standing at tile `at` was just drawn inside `box`. Put back whatever stands between it and
     // the camera: anything nearer on the ground, except tile tops that are not above its feet (they cannot cover it,
-    // and leaving them alone keeps overlays drawn on them intact). Returns the faces that did the covering.
+    // and leaving them alone keeps overlays drawn on them intact). Softens the clip perimeter with a 2px feather pass
+    // (loop 1a24f3ea63f) so foreground terrain does not stamp hard rectangular steps. Returns the faces that covered.
+    function clipBox(g, x, y, w, h, r) {
+      g.beginPath();
+      if (r > 0 && typeof g.roundRect === "function") g.roundRect(x, y, w, h, r);
+      else g.rect(x, y, w, h);
+      g.clip();
+    }
     function occlude(g, box, at) {
-      const from = near(at[0] + 0.5, at[1] + 0.5) + 1e-6, feet = cellAt(Math.round(at[0]), Math.round(at[1])).stand + 0.1, hit = [];
-      g.save(); g.beginPath(); g.rect(box[0], box[1], box[2] - box[0], box[3] - box[1]); g.clip();
+      const from = near(at[0] + 0.5, at[1] + 0.5) + 1e-6, feet = cellAt(Math.round(at[0]), Math.round(at[1])).stand + 0.1;
+      const occluders = [], hit = [];
       for (const entry of order) {
         const item = entry.face || entry.cell;
         if (item.skirt || item.near <= from || !overlap(item.box, box)) continue;   // the apron is never in front of anything
-        if (entry.face) { if (item.flat && item.top <= feet) continue; drawFace(g, item); hit.push(item.screen); }
-        else if (item.stand > feet) drawCell(g, item);
+        if (entry.face) { if (item.flat && item.top <= feet) continue; occluders.push(entry); hit.push(item.screen); }
+        else if (item.stand > feet) occluders.push(entry);
       }
-      g.restore(); return hit;
+      if (!occluders.length) return hit;
+      const bw = box[2] - box[0], bh = box[3] - box[1];
+      const pad = Math.min(2, bw * 0.08, bh * 0.08), r = Math.min(4, bw * 0.15, bh * 0.15);
+      const prevAlpha = typeof g.globalAlpha === "number" ? g.globalAlpha : 1;
+      const drawAll = () => { for (const entry of occluders) entry.face ? drawFace(g, entry.face) : drawCell(g, entry.cell); };
+      if (pad > 0.25 && bw > pad * 2 && bh > pad * 2) {
+        g.save(); clipBox(g, box[0], box[1], bw, bh, r); g.globalAlpha = prevAlpha * 0.55; drawAll(); g.restore();
+        g.save(); clipBox(g, box[0] + pad, box[1] + pad, bw - pad * 2, bh - pad * 2, Math.max(0, r - pad * 0.5)); g.globalAlpha = prevAlpha; drawAll(); g.restore();
+      } else {
+        g.save(); clipBox(g, box[0], box[1], bw, bh, r); drawAll(); g.restore();
+      }
+      return hit;
     }
     const stand = (x, y) => cellAt(x, y).stand;
     function zAt(x, y) {

@@ -583,8 +583,8 @@
     guardMultiplier: 0.5,                        // incoming LF damage while guarding
     // The three guards of close fighting (Mala, R-20261213-114, -117; lines and price R-20261213-124, provisional): one stance, taken on your own
     // turn, covers one line by itself. A covered hit takes guardMultiplier, once (R-20261213-125). leaps: techniques that come down on their target.
-    // on: switched off until K5 teaches the AI to aim at the open line (R-20261214-04): until then one guard would halve most attacks.
-    stance: { on: false, ap: 10, names: { high: "Jodan", middle: "Chudan", low: "Gedan" }, aims: { head: "high", arms: "middle", legs: "low" }, leaps: ["bastetPounce"] },
+    // on: opened by K5 now that the AI aims at the open line (R-20261214-04).
+    stance: { on: true, ap: 10, names: { high: "Jodan", middle: "Chudan", low: "Gedan" }, aims: { head: "high", arms: "middle", legs: "low" }, leaps: ["bastetPounce"] },
     water: { enabled: true, recoveryAP: 20 },    // drowning (engine/conditions.js): off stops surprise immersion; the AP to Surface or Regain footing
     moveMoney: { floor: 10 },                    // the cheapest a step can be made by discounts (engine/conditions.js); it never raises the base
     enemyLoci: true, foeNames: true,             // random encounters: foes carry generated loci, and take names from C.namePools (engine/conditions.js)

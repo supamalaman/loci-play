@@ -362,6 +362,7 @@
     // (benefitOrder stays as it is: tests/familiar-tokens.test.mjs pins it row for row). callEffect lands once when called
     // (summons.js applyCallEffect). FW2 (R-20261204-59): the Cat-Owl glides on its first turn, the Monkey steals a pickup before it
     // staggers, the Slug's call lays K2 slime and its walk leaves more (slimeBody). Still no true forms.
+    // CO2 (claude-cat-owl-unlock-spec): the Cat-Owl is also earned by the nightReveal deed; Slug and Monkey stay token-only.
     cat_owl: { name: "Cat-Owl", sprite: "cat-owl", tokenOnly: true,
       source: "original familiar (cursor-cat-owl-cut)", attitude: "vigilant", room: "night-perch",
       standIn: { primary: "sightline", secondary: "stealth" },

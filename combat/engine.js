@@ -157,6 +157,7 @@
       const participants = [{ id: "player", character: "warden", side: "player", at: [1, 2] }];
       for (let i = 0; i < count; i++) participants.push(count === 1 && i === 0 && ((seed ^ 0x7a11e9) >>> 0) % 6 === 0 && bossRules?.data?.bosses?.tallyman ? { id: "random-foe-1", character: "boss-tallyman", boss: "tallyman", side: "enemy", at: spots[0], size: { ...bossRules.data.bosses.tallyman.size }, maxLF: bossRules.data.bosses.tallyman.lf, startingLF: bossRules.data.bosses.tallyman.lf } : { id: `random-foe-${i + 1}`, character: roster[i], side: "enemy", at: spots[i], maxLF });   // the Tallyman walks the roads (Mala, 2026-10-19): rare 1v1, independent hash, no stream moves
       if (count === 1) H.cartoonFoe(seed, participants[1]);   // snail K1 (factions.js)
+      if (count === 1) H.hitSquadFoe(seed, participants[1]);   // hit squad HS1a: a roster member walks into the 1v1 (factions.js)
       let arenaData = null;
       if (mapgen && terrainData) {
         if (terrainChoice === "random" || terrainChoice === "generated" || !terrainChoice) arenaData = mapgen.generate({ seed: (seed + 0x9e3779b9) >>> 0 });
