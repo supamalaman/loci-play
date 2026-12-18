@@ -23,5 +23,22 @@
   function squadFieldable(playerCount) {
     return Math.max(1, Math.min(5, playerCount || 1));
   }
-  return { ROSTER, squadFieldable };
+  // The bench in play (HS2): when a departure empties a seat, the retired member leaves on
+  // tape evidence and the AP calls up the sub. Pure: the live ROSTER never changes here —
+  // the first evolution that persists a new version is HS3's. The called-up Thief meets on
+  // the existing rareFoe channel like the other singles.
+  function callUpSubstitute(roster, retiredId, tape) {
+    if (!roster || !Array.isArray(roster.members) || !Array.isArray(roster.bench)) throw new Error("callUpSubstitute: a versioned roster with members and bench is required");
+    if (!retiredId || !roster.members.some((m) => m.id === retiredId)) throw new Error(`callUpSubstitute: no such member on the roster (${retiredId})`);
+    if (roster.bench.length < 1) throw new Error("callUpSubstitute: the bench is empty, nobody to call up");
+    if (typeof tape !== "string" || tape.length < 1) throw new Error("callUpSubstitute: the retirement names its tape evidence");
+    const [sub, ...rest] = roster.bench;
+    return {
+      ...roster,
+      members: [...roster.members.filter((m) => m.id !== retiredId), { ...sub, meeting: "rareFoe", oneIn: 100 }],
+      bench: rest,
+      changes: [...(roster.changes || []), { retired: retiredId, calledUp: sub.id, tape }],
+    };
+  }
+  return { ROSTER, squadFieldable, callUpSubstitute };
 });

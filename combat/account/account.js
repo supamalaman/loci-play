@@ -200,6 +200,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     account.dive = DiveRules() ? DiveRules().normalize() : { read: {}, taken: {}, dives: 0, band: 1, opened: [1] };   // Sunken ruins R1: the Pond dive's record (dive/dive.js)
     { const ST = StoryRules(); if (ST) account.story = ST.normalize(); }   // Story door ST1: every campaign at its first scene
     account.fence = normalizeFence(null);   // Green Fence F0: lore-only hidden game state
+    account.crewRepWhy = {};   // CS5: last personal standing change on each Independent's wall card
     account.exiles = {}; account.crewRep = {};   // Exile T0a: housed exiles by id, and the per-subfaction standing (empty until T1 moves it)
     { const BK = BankRules(); if (BK) account.bank = BK.normalizeBank(); }   // Seed Bank SB1 (merge fix 1.3.587): a new account starts with the empty bank deserialize gives, so a save round-trips
     account.soulSeed = Math.floor(hash(`${name}:${created || ""}:${seed}:${Math.random()}`) * 0xffffffff) + 1;   // Item Souls IS0: persisted roll seed
@@ -900,7 +901,7 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     // so the Warden's echo of it would lose every new card. Re-slot the saved pair; nothing else in the entry changes.
     { const v = d.victories?.paladin; if (v && migratePaladinPair(v) !== v) d.victories = { ...d.victories, paladin: migratePaladinPair(v) }; }
     d.sageDream = a.sageDream && typeof a.sageDream.battles === "number" ? { battles: a.sageDream.battles, pvWins: a.sageDream.pvWins || 0 } : { battles: 0, pvWins: 0 };   // W5.3: the Sage's dream ladder
-    { const obj = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {}; d.exiles = obj(a.exiles); d.crewRep = obj(a.crewRep); }   // Exile T0a: an old save has neither; both default to empty
+    { const obj = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {}; d.exiles = obj(a.exiles); d.crewRep = obj(a.crewRep); d.crewRepWhy = obj(a.crewRepWhy); }   // Exile T0a: an old save has neither; both default to empty
     { const BL = BondLedger(); d.bonds = BL ? BL.normalize(a.bonds) : (a.bonds && typeof a.bonds === "object" && !Array.isArray(a.bonds) ? a.bonds : {}); }   // Bonds B1: an old save has none and loads with {}
     { const BK = BankRules(); if (BK) d.bank = BK.normalizeBank(a.bank); }   // Seed Bank SB1: an old save has no bank and loads an empty one
     { const DR = DiveRules(); d.dive = DR ? DR.normalize(a.dive) : { read: {}, taken: {}, dives: 0, band: 1, opened: [1] }; }   // Sunken ruins R1: an old save has no dive record and loads an empty one

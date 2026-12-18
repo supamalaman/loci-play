@@ -422,6 +422,23 @@
         result: { player: "Your side is the last one standing on the long front.", enemy: "The front closes over you, and the line moves on.",
           none: "The front goes quiet. Nothing has been settled and everyone knows it." } } },
 
+    wordTravels: { id: "wordTravels", name: "Word Travels", minTier: 1, weight: 1,   // CS3 teaching: standing picks your company. The Wilds stand at 80 and the Court at 20, a Wilds ranger is at your side, a Court soldier holds its post and can be spared, a smoke candle is in your kit, Kaipo waits this one out, and nothing is kept
+      arenas: ["punchbowlRim"],
+      foes: { fixed: ["soldier"], at: [[5, 2]], holdTurns: 6 },
+      companion: { character: "ranger", at: [1, 3] },
+      kaipo: false,
+      quiet: true,
+      gift: ["smokeCandle"],
+      crewRep: { wilds: 80, court: 20 },
+      test: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Word travels. The Wilds think well of you, and one of theirs walks in beside you. The Court sent one soldier, and he is holding his post.",
+        mid: { when: { round: 3 }, text: "The soldier has not moved. The ranger waits to see whether talking or fighting ends this." },
+        result: { player: "The soldier stands down, and the ranger nods like this was always the arrangement.",
+          enemy: "The Court holds the crater. Word of it will travel too.",
+          none: "Nobody gives way. The ranger waits with you until the light goes." } } },
+
     heldCounter: { id: "heldCounter", name: "The Held Counter", minTier: 1, weight: 1,   // SC22, teaching Mystery S1: a fixed student holds its post six tiles out behind a pillar (in its trigger outlook, no shot), so the opening sets a counter and the player springs it
       arenas: ["punchbowlRim"],
       foes: { fixed: ["student"], at: [[5, 2]], holdTurns: 2 },

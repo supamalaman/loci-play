@@ -30,6 +30,8 @@
       <div class="pk-actions">
         <button type="button" id="forum" class="pk-go">Forum ▶<small>face to face; open the map when you want more control</small></button>
         <button type="button" id="fight" class="pk-go pk-adv">Advanced Mode ▶<small>the full map: a random arena, foes and weather</small></button>
+        <button type="button" id="secret" class="pk-go pk-adv" hidden>Secret Warrior ▶<small>a sealed fight; the agents will not describe it</small></button>
+        <button type="button" id="rush" class="pk-go pk-adv" hidden>Boss Rush ▶<small>Omega threats, one after another</small></button>
         <button type="button" id="invOpen" class="pk-inv"><span>Inventory</span><small id="invCount"></small></button>
         <button type="button" id="familiarOpen" class="pk-inv">Familiar</button>
       </div>
@@ -50,6 +52,8 @@
     <h2 id="phoneMenuTitle" class="pk-eyebrow">Menu</h2>
     <button type="button" class="pk-sheet-row pk-sheet-main" data-go="forum">Forum<small>face to face; start here</small></button>
     <button type="button" class="pk-sheet-row" data-go="fight">Advanced Mode<small>the full map: a random arena, foes and weather</small></button>
+    <button type="button" class="pk-sheet-row" data-go="secret" hidden>Secret Warrior<small>a sealed fight</small></button>
+    <button type="button" class="pk-sheet-row" data-go="rush" hidden>Boss Rush<small>Omega threats, one after another</small></button>
     <button type="button" class="pk-sheet-row" data-go="inventory">Inventory<small>the gear you wear and carry</small></button>
     <button type="button" class="pk-sheet-row" data-go="cards">Battle cards<small>your deck, in the inventory</small></button>
     <button type="button" class="pk-sheet-row" data-go="roster">Choose your fighter<small>the roster below</small></button>
@@ -277,9 +281,11 @@
 <script src="combat/engine/sites.js"></script>
 <script src="combat/engine/charge.js"></script>
 <script src="combat/engine/civilians.js"></script>
+<script src="combat/engine/fast-clone.js"></script>
 <script src="combat/engine/ledgers.js"></script>
 <script src="combat/engine/conditions.js"></script>
 <script src="combat/sealed-next.js"></script>
+<script src="combat/modes/secret-warrior-next-r3.js"></script>
 <script src="combat/engine/turns.js"></script>
 <script src="combat/engine/true-forms.js"></script>
 <script src="combat/engine/damage.js"></script>

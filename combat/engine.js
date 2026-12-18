@@ -38,11 +38,10 @@
   else root.ConceptCombat = factory(Observation, Tourist, root.ConceptCombatPostures, root.ConceptCombatPresident, Sight, Belief, GraphLive, ClassRuntime, root.ConceptCombatDirector, RandomEvents, Climate, Auras, Parley, Bonds, Vows, MaidSystems, Workflow, UtilityAI, Communion, Traps, Tsukumogami, Imitation, EmergentIdeas, EnemySummons, MindDuel, root.ConceptCombatConversion, root.ConceptCombatCourtroom, root.ConceptCombatDispatch, root.ConceptCombatPresence, root.ConceptCombatDebt, root.ConceptCombatSealing, root.ConceptCombatVisitors, (root.ConceptCombatBuild && root.ConceptCombatBuild.version) || "dev");
 })(typeof self !== "undefined" ? self : this, function (Observation = null, Tourist = null, Postures = null, President = null, Sight = null, Belief = null, GraphLive = null, ClassRuntime = null, Director = null, RandomEvents = null, Climate = null, Auras = null, Parley = null, Bonds = null, Vows = null, MaidSystems = null, Workflow = null, UtilityAI = null, Communion = null, Traps = null, Tsukumogami = null, Imitation = null, EmergentIdeas = null, EnemySummons = null, MindDuel = null, Conversion = null, Courtroom = null, Dispatch = null, Presence = null, Debt = null, Sealing = null, Visitors = null, BUILD = "dev") {
   // The engine's parts, in install order (web/combat/engine/). Node requires them; the pages load them as scripts first.
-  const ENGINE_PARTS = ["charge","civilians","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","anime-orbit","instinct","injury","cards","wheelhouse"].map((name) => typeof module === "object" && module.exports
+  const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","anime-orbit","instinct","injury","cards","wheelhouse"].map((name) => typeof module === "object" && module.exports
     ? require("./engine/" + name + ".js") : globalThis.ConceptCombatEngineParts[name.replace(/-([a-z])/g, (_m, ch) => ch.toUpperCase())]), Affinity = typeof module === "object" && module.exports ? require("./vows/affinity.js") : globalThis.ConceptCombatAffinity, VK = typeof module === "object" && module.exports ? require("./vows/vowkit.js") : globalThis.CombatVowKit;   // W4.5-6: vow-drive audit + declaration kit
 
 
-  const clone = (o) => JSON.parse(JSON.stringify(o));
   const key = (x, y) => x + "," + y;
   const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
@@ -140,9 +139,7 @@
       const next = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state; };
       const roster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && id !== eventContext.mainCharacter && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs)).map(([id]) => id);   // police never spawn in randomized raids: they respond to harm done
       for (let i = roster.length - 1; i > 0; i--) { const j = next() % (i + 1); [roster[i], roster[j]] = [roster[j], roster[i]]; } H.Factions?.feudSafe(C.rules, roster);   // feuding crews never share the enemy side (docs/ramayana-faction.md §2a)
-      // Mala, 2026-10-09: the Random Encounter button "randomizes everything about the scenario": objective, terrain,
-      // opponent count (1–4), a starting ally, weather and who moves first, on a separate roll stream so the plain
-      // seeded encounter stays identical.
+      // Mala, 2026-10-09: scenario rolls use a separate stream to keep plain seeded encounters identical.
       const everything = !!eventContext.everything;
       let st2 = ((seed ^ 0x51ed2701) >>> 0) || 1;
       const roll = (n) => { st2 = (Math.imul(st2, 1664525) + 1013904223) >>> 0; return (st2 >>> 8) % n; };
@@ -167,11 +164,11 @@
         if (ps.length) participants[0].at = ps[0];
         participants.slice(1).forEach((p, i) => { if (es[i]) p.at = es[i]; });
       }
-      const startingAllies=["arantxa","archivist",...roster.slice(count)].filter(id=>id!==eventContext.mainCharacter&&(!H.Factions||H.Factions.fits(C.rules,id,[eventContext.mainCharacter])));
+      const allyNote = {};
       const scenario = everything ? {
         // Escape and Assassinate are archived (modes.js); the six-way roll is kept so seeds still spread the same way.
         objective: ["classic", "classic", "survive", "totalVictory", "escape", "assassinate"].map((id) => modeRules?.modes?.[id]?.archived ? "classic" : id)[roll(6)],
-        ally: RandomEvents?.favoredAlly ? RandomEvents.favoredAlly(C, eventContext.mainCharacter, startingAllies, participants, roll) : roll(100) < 35 ? startingAllies[roll(startingAllies.length)] : null,   // The Errand: random-events.js
+        ally: H.Factions.startingAlly(eventContext, roster.slice(count), participants, roll, allyNote),
         theyOpen: roll(100) < 35,
         terrain: terrainChoice === "random" ? `${String(arenaData?.name || arenaData?.archetype || "Open").split(" · ")[0]} (generated)` : (terrainData?.arenas?.[terrainChoice]?.name || terrainChoice),
       } : null;
@@ -189,7 +186,7 @@
       participants.push(...eventParticipantsFor(eventSchedule, participants, arenaData));
       const startPhase = roll(100) < 50 ? "night" : "day";   // rules.time: a random encounter rolls where the clock starts
       const out = { encounter: "randomEncounter", startPhase, ...(C.characters[eventContext.mainCharacter] ? {mainCharacter:eventContext.mainCharacter} : {}), seed: seed >>> 0, randomizeNPCs: true, randomEventSchedule: eventSchedule,
-        startingActor: "player", participants, arenaData, loadouts: { player: clone(playerLoadout) } };
+        startingActor: "player", participants, arenaData, allyNote: allyNote.text || null, loadouts: { player: clone(playerLoadout) } };
       if (scenario) {
         const objName = { classic: "Classic", survive: "Survive", totalVictory: "Total victory", escape: "Escape", assassinate: "Assassinate" }[scenario.objective];
         Object.assign(out, { mode: scenario.objective, rollWeather: true, scenario,
@@ -389,6 +386,7 @@
         wild: clone(opts.initialWild || []), wildWet: {}, wildTreated: [], wildBait: [], wildRecent: {}, wildSpawnCounts: {}, wildRemains: [], wildTelegraphs: [], dreamRecent: {},
         openingTempo: clone(opts.openingTempo || {}), openingTempoUsed: {},
         earthworksMoved: 0, gaiaWarned: false, gaiaAwakeningPending: false, gaiaInvoked: false,
+        allyNote: opts.allyNote || null,   // CS3
         seq: 0, log: [], outcome: null, learning: [], stats: { edges: {}, abilityUses: {}, multiHits: 0 },
       };
       if (pickupRules && opts.pickups !== false) {   // pickups:false: a field with none (Forum, R-20261111-04)
@@ -608,7 +606,7 @@
       const T = s.rules.time; if (!T || !s.time) return;
       const before = s.round <= 1 ? null : s.time.phase, now = phaseAt(s);
       s.time.phase = now;
-      if (s.round <= 1) log(s, { kind: "time", phase: now, text: now === "night" ? "The battle begins by night." : "The battle begins by day." });
+      if (s.round <= 1) { log(s, { kind: "time", phase: now, text: now === "night" ? "The battle begins by night." : "The battle begins by day." }); if (s.allyNote) log(s, { kind: "ally", text: s.allyNote }); }   // CS3
       else if (before !== now) log(s, { kind: "time", phase: now, flip: true, text: now === "night" ? `Night falls (round ${s.round}).` : `Dawn breaks (round ${s.round}).` });
       const nightfall = now === "night" && (s.round <= 1 || before !== now), dawn = now === "day" && before === "night";
       if (dawn && wildRules) {
@@ -855,7 +853,7 @@
           for (const id of C.concepts[M.primary]?.abilities || []) add.push(id);
           for (const id of C.concepts[M.secondary]?.abilities || []) if (ab(id)?.tier !== "ultimate") add.push(id);
           const holds = (p, sec) => M.primary === p && M.secondary === sec;
-          for (const [id, def] of Object.entries(C.abilities)) if (def.pairs?.some(([p, sec]) => holds(p, sec)) && !add.includes(id)) add.push(id);
+          for (const [id, def] of H.pairDefs()) if (def.pairs?.some(([p, sec]) => holds(p, sec)) && !add.includes(id)) add.push(id);
           if (!holds("legitimacy", "strategic_commitment")) { const i = add.indexOf("theAccordHolds"); if (i >= 0) add.splice(i, 1); }
           if (!holds("strategic_commitment", "pathway")) { const i = add.indexOf("anotherWayHome"); if (i >= 0) add.splice(i, 1); }
           for (const id of [...new Set(add)]) if (!ids.includes(id) && ab(id) && ((a.learned || []).includes(id) || !ClassRuntime || ClassRuntime.available(a, ab(id), id))) ids.push(id);
@@ -869,7 +867,7 @@
       if (M) { for (const id of C.concepts[M.primary]?.abilities || []) out.push(id); for (const id of C.concepts[M.secondary]?.abilities || []) if (ab(id).tier !== "ultimate") out.push(id); }
       // A pair-gated technique belongs to the exact equipped pair, whichever concept it is authored on and whatever
       // its tier (ultimates first; all tiers since the Ranger's Hunter's Mark, 2026-10-12).
-      for (const [id, def] of Object.entries(C.abilities)) if (def.pairs?.some(([p, sec]) => holds(p, sec)) && !out.includes(id)) out.push(id);
+      for (const [id, def] of H.pairDefs()) if (def.pairs?.some(([p, sec]) => holds(p, sec)) && !out.includes(id)) out.push(id);
       if (!holds("legitimacy", "strategic_commitment")) { const i=out.indexOf("theAccordHolds"); if(i>=0)out.splice(i,1); }
       if (!holds("strategic_commitment", "pathway")) { const i=out.indexOf("anotherWayHome"); if(i>=0)out.splice(i,1); }
       for (const id of [...(a.learned || []), ...(a.stateOffers || []), ...(a.passives?.soulArtIds || [])]) if (!out.includes(id) && ab(id)) out.push(id);   // genius; Remind; J6 soul arts
@@ -1017,6 +1015,8 @@
     function log(s, e) {
       const entry = { i: s.log.length, round: s.round, turn: currentId(s), ...e };
       s.log.push(entry);
+      if (e.kind === "defeat") H.Rep?.allyFell(s, s.actors?.[e.target]);
+      if (e.kind === "submitted" || e.kind === "parley" || e.kind === "ringOut") H.Rep?.rememberWitnesses(s, e);
       if (!Belief || !s.actors) return;
       const witnessEvent = (event, atOverride = null) => {
         if (!Belief.isSupernaturalEvent(event)) return;
@@ -1273,7 +1273,7 @@
       Observation, observationH, Tourist, touristH, Auras, Belief, Bonds, C, CRAFT, CRAFT_OWN, ClassRuntime, Climate, Communion, DIRS, EM, EmergentIdeas, EnemySummons, FEAR, GraphLive, INTERDICT, Imitation, MED, MaidSystems,
       Parley, Conversion, Courtroom, Dispatch, Presence, Debt, Sealing, Performers, Postures, President, REVEAL, RITUAL, RandomEvents, SHADE, Sight, Stealth, Traps, Tsukumogami, UtilityAI, Visitors, Vows, Affinity, VK, WX, Workflow, ab, abilitiesOf, Director, MindDuel,
       accountItems, activeTerrainEffect, actorAt, addRandomTerrain, addStun, allyLook, answerTransfer, archivistTestOptions, auraH, barrierAt,
-      borrowedPools, bossAbilityIds, bossRules, cannotSwim, classH, clone, compositionEdge, conceptName, content, coversTile, create,
+      borrowedPools, bossAbilityIds, bossRules, cannotSwim, classH, compositionEdge, conceptName, content, coversTile, create,
       currentId, declaredRange, dist, dodgeCostFor, dreamCanReach, dreamSame, dreamSpaceRules, edgeUsed, footprint, gradeableSoil, hasDeception,
       hasSight, heightAt, inside, insightRules, keepDreamPositions, key, lensOf, line, liveSummon, log, manifest, mapgen, mirrorRules, modeRules,
       moveBudgetFor, ownerOfConcept, paths, pickupRules, planViewActive, plantUnderfoot, presidentCanRecognize, presidentContext,
@@ -1284,6 +1284,7 @@
       vegetation, weatherTileValue, wildRules, wildSnapshot
     };
     for (const part of ENGINE_PARTS) Object.assign(H, part(H));
+    const { clone } = H;   // 1a27c690f5f
     H.relayH = relayH; H_hasTrait = H.hasTrait; H.craftMax = craftMax; H.mindset = mindset; H.advanceTime = advanceTime; H.dreamOpening = dreamOpening; H.isNight = isNight;
     // plant leash.
     { const decide = H.aiAction; H.aiAction = (s) => { const before = decide(s), after = H.leashAction(s, before); if (before !== after) H.traceAiEvent("postprocess", { reason: "plant-leash", before, after }); return after; }; }

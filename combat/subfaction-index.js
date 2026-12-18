@@ -14,6 +14,8 @@
     return [ch.primary, ch.secondary].filter(Boolean).join(" + ");
   }
 
+  // Crew standing CS3 (claude-crew-standing-spec section 5): the wall names each crew's tier.
+  const tierFor = (n) => n < 25 ? "Hostile" : n < 45 ? "Cold" : n < 60 ? "Neutral" : n < 75 ? "Warm" : "Trusted";
   const DEED_WORDS = {
     spared: "sparing a beaten foe", persuade: "coming to terms", sealed: "sealing a gated foe", presence: "winning by presence",
     trial: "winning a trial", clean: "winning with clean hands", perform: "performing for the crowd", tamed: "taming a beast",
@@ -31,13 +33,18 @@
   };
 
   // subcrews (C.subcrews, CS0): a member of a sub-crew carries its name, shown under theirs; a member with none carries "".
-  function wall(characters, subfactions, subcrews) {
+  function wall(characters, subfactions, subcrews, standing = null, reasons = null) {
     const byCrew = {};
     for (const [id, ch] of Object.entries(characters || {})) {
       if (!ch || HIDDEN.has(id) || !ch.subfaction) continue;
+      const key = ch.standingKey;
       (byCrew[ch.subfaction] ||= []).push({
         id, name: ch.name || id, sprite: ch.sprite || "", eventOnly: !!ch.randomEventOnly, sub: subtitle(ch),
         subcrew: (ch.subcrew && subcrews && subcrews[ch.subcrew] && subcrews[ch.subcrew].name) || "",
+        ...(standing && key ? {
+          tier: tierFor(Number.isFinite(standing[key]) ? standing[key] : 50), valuesNote: valuesText(id, ch),
+          why: typeof reasons?.[key] === "string" ? reasons[key] : "",
+        } : {}),
       });
     }
     for (const list of Object.values(byCrew)) list.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -46,11 +53,25 @@
       values: meta.values ? { honors: (meta.values.honors || []).slice(), scorns: (meta.values.scorns || []).slice() } : null,
       valuesNote: valuesText(id, meta),
       members: byCrew[id] || [],
+      ...(standing ? { tier: id === "rogues" ? null : tierFor(Number.isFinite(standing[id]) ? standing[id] : 50) } : {}),
     }));
   }
 
+  // Crew standing CS3 (claude-crew-standing-spec section 5): the results card's one line, from the battle's
+  // reputation log. Empty when nothing moved.
+  const standingSummary = (log, subfactions, characters) => {
+    const sums = new Map();
+    for (const e of log || []) {
+      if (e?.kind !== "reputation" || !e.subfaction || !Number.isFinite(e.delta)) continue;
+      sums.set(e.subfaction, (sums.get(e.subfaction) || 0) + e.delta);
+    }
+    if (!sums.size) return "";
+    const fmt = (d) => `${d < 0 ? "−" : "+"}${Math.abs(d)}`;   // the minus is U+2212, as the spec writes it
+    const name = (key) => key.startsWith("person:") ? characters?.[key.slice(7)]?.name || "Independent" : subfactions?.[key]?.name || key;
+    return `Crew standing: ${[...sums].map(([sub, d]) => `${name(sub)} ${fmt(d)}`).join(", ")}`;
+  };
   // The line under a member's name on a wall card and in the crew nav: the sub-crew name, then the subtitle (CS0).
   const cardSub = (m) => [m && m.subcrew, m && m.sub].filter(Boolean).join(" · ");
 
-  return { wall, cardSub, hidden: [...HIDDEN] };
+  return { wall, cardSub, tierFor, standingSummary, hidden: [...HIDDEN] };
 });

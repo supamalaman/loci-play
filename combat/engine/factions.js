@@ -18,12 +18,23 @@
       // Crew feuds (docs/ramayana-faction.md, Mala 2026-10-23): units whose crews are paired in rules.factions.feuds are always at war,
       // whatever side either stands on, and each prefers the other house as a target. A crew is the character's `subfaction`.
       crewOf: (u) => H.C.characters?.[u?.character]?.subfaction || null,
+      // CS5: allegiance still uses crewOf. A personal score belongs to one Independent, never to the faction.
+      standingKey(u) {
+        const ch = H.C.characters?.[u?.character];
+        return ch?.subfaction === "rogues" ? ch.standingKey || null : ch?.subfaction || null;
+      },
       feudBetween(rules, crewA, crewB) { return !!crewA && !!crewB && (rules?.factions?.feuds || []).some(([x, y]) => (x === crewA && y === crewB) || (x === crewB && y === crewA)); },
       feud(s, a, t) { return !!a && !!t && Factions.feudBetween(s.rules, Factions.crewOf(a), Factions.crewOf(t)); },
       // Builders (Muse's review, docs/ramayana-faction.md §2a): every builder asks the same question before seating someone.
       // fits(rules, character, sideCharacters): may this character stand on a side with these characters?
       crewOfChar: (id) => H.C.characters?.[id]?.subfaction || null,
       fits(rules, id, side) { return !(side || []).some((o) => Factions.feudBetween(rules, Factions.crewOfChar(id), Factions.crewOfChar(o))); },
+      // Keep roster order and the caller's roll stream. The opening draw happens after the objective roll.
+      startingAlly({ mainCharacter, crewRep }, roster, participants, roll, note) {
+        const pool = ["arantxa", "archivist", ...roster].filter((id) => id !== mainCharacter && Factions.fits(H.C.rules, id, [mainCharacter]));
+        if (H.RandomEvents?.favoredAlly) return H.RandomEvents.favoredAlly(H.C, mainCharacter, pool, participants, roll, crewRep, note);
+        return roll(100) < 35 ? pool[roll(pool.length)] : null;
+      },
       // The random roster's first `n` become one side: reorder it so they can stand together. A character who cannot is moved
       // later, in order, so nothing else moves; with no feuding crews in the roster the order is untouched.
       feudSafe(rules, roster, n = 4) {
@@ -186,14 +197,20 @@
     // Hit squad HS1a: a roster member walks into a one-foe random battle on its own seed hash (the Tallyman's
     // pattern, so no stream moves); never over a boss. Roster v1 in modes/hit-squad-data.js.
     const CLAIMED = new Set(["snail_knight"]);   // older rare hooks keep their seats (HS1a never overrides the Cartoon)
-    function hitSquadFoe(seed, foe) {
-      if (!foe || foe.boss || !HitSquad || CLAIMED.has(foe.character)) return;
-      for (const m of HitSquad.ROSTER.members) {
+    // HS2: the same seating over any roster, so a called-up substitute meets on the existing
+    // channel and tests can stage the substitution without touching the live ROSTER.
+    function seatFromRoster(roster, seed, foe) {
+      if (!foe || foe.boss || CLAIMED.has(foe.character)) return;
+      for (const m of roster.members) {
         if (m.meeting !== "rareFoe" || !H.C.characters[m.character]) continue;   // the Tallyman walks the roads as a boss (engine.js); the hook seats character foes only
         const h = [...m.id].reduce((n, ch) => Math.imul(n ^ ch.charCodeAt(0), 16777619) >>> 0, 2166136261);
         if (((seed ^ h) >>> 0) % m.oneIn === 0) { foe.character = m.character; foe.hitSquad = m.id; return; }
       }
     }
-    return { Factions, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup, cartoonFoe, hitSquadFoe, hitSquadRoster: HitSquad ? HitSquad.ROSTER : null, squadFieldable: HitSquad ? HitSquad.squadFieldable : null };
+    function hitSquadFoe(seed, foe) {
+      if (!foe || foe.boss || !HitSquad || CLAIMED.has(foe.character)) return;
+      seatFromRoster(HitSquad.ROSTER, seed, foe);
+    }
+    return { Factions, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup, cartoonFoe, hitSquadFoe, seatFromRoster, hitSquadRoster: HitSquad ? HitSquad.ROSTER : null, squadFieldable: HitSquad ? HitSquad.squadFieldable : null, callUpSubstitute: HitSquad ? HitSquad.callUpSubstitute : null };
   })();
 });

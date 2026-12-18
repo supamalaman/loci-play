@@ -81,12 +81,65 @@
   }
   // The starting-ally roll (engine.js randomEncounterOptions). Without favors it draws exactly as before: one roll of 100, then
   // one pick. With them the ally comes more often (rules.allyFavor.chance) and half the time it is the favored one.
-  function favoredAlly(C, main, startingAllies, participants, roll) {
-    const fav = favorsBySide(C, main, participants.filter((p) => p.character !== main))[0].filter((id) => (C.characters[main]?.allyFavors || []).includes(id));
-    if (!fav.length) return roll(100) < 35 ? startingAllies[roll(startingAllies.length)] : null;
-    if (roll(100) >= (C.rules.allyFavor?.chance ?? 60)) return null;
-    const pool = [...startingAllies, ...fav.flatMap((id) => Array(Math.max(1, startingAllies.length)).fill(id))];
-    return pool[roll(pool.length)];
+  // Crew standing CS3 (claude-crew-standing-spec section 5): the save's standing weighs the roster allies —
+  // 25 or under leaves them out, 75 or over enters them twice — and names why in `note` when it changed the outcome.
+  // Arantxa and the Archivist are standing companions: never left out or doubled. Null standing draws as before.
+  const STANDING_COMPANIONS = new Set(["arantxa", "archivist"]);
+  function standingFor(C, standing, id) {
+    if (!standing || typeof standing !== "object") return 50;
+    const ch = C.characters?.[id];
+    const key = ch?.subfaction === "rogues" ? ch.standingKey : ch?.subfaction;
+    const v = key == null ? NaN : standing[key];
+    return Number.isFinite(v) ? v : 50;
+  }
+  function weighByStanding(C, standing, allies) {
+    if (!standing) return allies;
+    const out = [];
+    for (const id of allies) {
+      if (STANDING_COMPANIONS.has(id)) { out.push(id); continue; }
+      const n = standingFor(C, standing, id);
+      if (n <= 25) continue;
+      out.push(id);
+      if (n >= 75) out.push(id);
+    }
+    return out;
+  }
+  function favoredAlly(C, main, startingAllies, participants, roll, standing = null, note = null) {
+    const pool = weighByStanding(C, standing, startingAllies);
+    const base = pool.length === startingAllies.length && pool.every((id, i) => id === startingAllies[i]);
+    if (!pool.length) {   // cut to nothing: no ally comes, and the crews that refused are named
+      if (note && !base) note.text = refusedLine(C, standing, startingAllies);
+      return null;
+    }
+    // A favor adds tickets but cannot bring back someone who refused the invitation.
+    const fav = favorsBySide(C, main, participants.filter((p) => p.character !== main))[0].filter((id) =>
+      (C.characters[main]?.allyFavors || []).includes(id) && (STANDING_COMPANIONS.has(id) || standingFor(C, standing, id) > 25));
+    let pick = null;
+    if (!fav.length) pick = roll(100) < 35 ? pool[roll(pool.length)] : null;
+    else {
+      const boosted = fav.flatMap((id) => Array(Math.max(1, pool.length)).fill(id));
+      pick = roll(100) >= (C.rules.allyFavor?.chance ?? 60) ? null : [...pool, ...boosted][roll(pool.length + boosted.length)];
+    }
+    if (note && !base && pick && !STANDING_COMPANIONS.has(pick) && standingFor(C, standing, pick) >= 75) note.text = welcomedLine(C, standing, pick);
+    return pick;
+  }
+  const crewName = (C, id) => C.subfactions?.[C.characters?.[id]?.subfaction]?.name || C.characters?.[id]?.subfaction || id;
+  const charName = (C, id) => C.characters?.[id]?.name || id;
+  // The staged counterpart of the roll's welcomed line: the same rule over staged numbers (Word Travels).
+  function welcomeNote(C, standing, pick) {
+    if (!pick || STANDING_COMPANIONS.has(pick) || standingFor(C, standing, pick) < 75) return null;
+    return welcomedLine(C, standing, pick);
+  }
+  function refusedLine(C, standing, allies) {
+    const cut = [...new Set(allies.filter((id) => !STANDING_COMPANIONS.has(id) && standingFor(C, standing, id) <= 25))];
+    const crews = [...new Set(cut.filter((id) => !C.characters[id]?.standingKey).map((id) => crewName(C, id)))];
+    const lines = cut.filter((id) => C.characters[id]?.standingKey).map((id) => `${charName(C, id)} declined to join you.`);
+    if (crews.length) lines.push(crews.length > 1 ? `${crews.slice(0, -1).join(", ")} and ${crews.at(-1)} sent no one.` : `${crews[0]} sent no one.`);
+    return lines.join(" ");
+  }
+  function welcomedLine(C, standing, pick) {
+    if (C.characters[pick]?.standingKey) return `${charName(C, pick)} joined you out of respect.`;
+    return `${charName(C, pick)} came because ${crewName(C, pick)} thinks well of you.`;
   }
   // Who the ally event may draw from your own history (interaction perks S3c, I-13): people you fought beside, as always, and now foes you
   // talked down (create() drops a name given twice). `known` is whom Familiar Faces weights up: both lists, less anyone already in this battle, whose event would be dropped.
@@ -167,5 +220,5 @@
   const labels = Object.fromEntries(table.map((e) => [e.id, e.label]));
   const labelFor = (e) => (e.type === "reinforcements" && e.aggressive && profiles[e.profile]?.labels?.reinforcements) || labels[e.type];
   const forecast = (schedule) => `Mission event forecast: ${schedule.map((e) => `${e.label} · ${labelFor(e)}`).join("; ")}. Later events occur only if the encounter is still active.`;
-  return { checkpoints, table, profiles, profileFor, create, favorsBySide, favoredAlly, knownAllies, ARCHIVIST_REINFORCEMENT_WEIGHT, forecast, labels, hash };
+  return { checkpoints, table, profiles, profileFor, create, favorsBySide, favoredAlly, welcomeNote, standingFor, knownAllies, ARCHIVIST_REINFORCEMENT_WEIGHT, forecast, labels, hash };
 });

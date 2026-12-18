@@ -106,8 +106,7 @@
     $("record").innerHTML = saveBroken ? "Your save could not be read" : a ? `Level <b>${a.level}</b> · ${a.wins}/${a.battles} won · ${a.seeds} Seeds` : "New player · level <b>1</b>";
     const gear = a ? new Set(a.gear.owned || []).size : 0;
     $("invCount").textContent = gear ? `${gear} piece${gear === 1 ? "" : "s"} of gear` : "win battles to find gear";
-    $("fight").disabled = saveBroken; $("forum").disabled = saveBroken;
-    $("fight").title = $("forum").title = saveBroken ? "Fighting now would start a new save over the one that could not be read." : "";
+    for (const id of ["fight", "forum", "secret", "rush"]) { $(id).disabled = saveBroken; $(id).title = saveBroken ? "Fighting now would start a new save over the one that could not be read." : ""; }
   }
 
   // ── inventory: equip the gear you have won ──
@@ -172,7 +171,10 @@
     $("start").hidden = true; $("battle").hidden = false;
     try {
       game = UI.mount($("duelHost"), { onExit: home, town: false });
-      if (how === "surfaceBattle") game.surfaceBattle(); else game.quickBattle();   // Forum (FORUM.md section 5; the main button, R-20261114-25) or Advanced Mode (the map battle)
+      if (how === "surfaceBattle") game.surfaceBattle();   // Forum (FORUM.md section 5; the main button, R-20261114-25)
+      else if (how === "secretWarrior") game.fightSecretWarrior();   // the app's own front-page fight (loop 1a27761bc84)
+      else if (how === "bossRush") game.bossRush();   // the setup menu's Boss Rush, alone; Continue fighting carries the run on inside the game
+      else game.quickBattle();   // Advanced Mode (the map battle)
     } catch (e) {
       console.error("Battle failed to start", e);
       $("duelHost").innerHTML = `<pre class="pk-error">The battle failed to start: ${esc(e?.stack || e)}</pre>`;
@@ -187,17 +189,23 @@
   // The game's own buttons lead to its full menus; on this page they lead back here or into the next fight.
   $("duelHost").addEventListener("click", (ev) => {
     const b = ev.target.closest("button"); if (!b) return;
-    const again = b.dataset.cmd === "again", leave = b.dataset.cmd === "exit" || b.id === "ccExit";
+    const again = b.dataset.cmd === "again", leave = b.dataset.cmd === "exit" || b.dataset.cmd === "menu" || b.id === "ccExit";   // "menu": the Boss Rush's Back to the main menu, which here is the fighters
     if (!again && !leave) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     again ? fight(lastStart) : home();
   }, true);
-  new MutationObserver(() => {   // say "Fighters" where the game says "Library"
+  new MutationObserver(() => {   // say "Fighters" where the game says "Library" or "the main menu"
     $("duelHost").querySelectorAll('button[data-cmd="exit"]').forEach((b) => { if (/Library/.test(b.textContent)) b.textContent = b.textContent.replace("Library", "Fighters"); });
+    $("duelHost").querySelectorAll('button[data-cmd="menu"]').forEach((b) => { if (/the main menu/.test(b.textContent)) b.textContent = b.textContent.replace("the main menu", "the fighters"); });
   }).observe($("duelHost"), { childList: true, subtree: true });
 
   $("fight").onclick = () => fight("quickBattle");
   $("forum").onclick = () => fight("surfaceBattle");
+  // Secret Warrior and Boss Rush (Mala, 2026-12-14, loop 1a27761bc84): shown only when this build carries the fight (tools/web-build/public-fights.json).
+  const SPECIAL = { secret: !!UI?.featuredSecret, rush: !!window.ConceptCombatBossRush };
+  for (const [id, has] of Object.entries(SPECIAL)) { $(id).hidden = !has; const row = $("phoneMenu").querySelector(`[data-go="${id}"]`); if (row) row.hidden = !has; }
+  $("secret").onclick = () => fight("secretWarrior");
+  $("rush").onclick = () => fight("bossRush");
   $("invOpen").onclick = openInventory;
   if (window.ConceptCombatFamiliarPicker) $("familiarOpen").onclick = openFamiliars;
   $("invClose").onclick = closeInventory;
@@ -218,13 +226,15 @@
   const MENU_GO = {
     forum: () => $("forum").click(),
     fight: () => $("fight").click(),
+    secret: () => $("secret").click(),
+    rush: () => $("rush").click(),
     inventory: () => openInventory(),
     cards: () => { openInventory(); const c = $("pkCards"); c?.scrollIntoView({ block: "start" }); c?.querySelector("summary")?.focus(); },
     roster: () => { $("pickTitle").scrollIntoView({ block: "start" }); $("roster").querySelector(`[data-pick="${pick}"]`)?.focus({ preventScroll: true }); },
   };
-  const menuRows = () => [...$("phoneMenu").querySelectorAll("[data-go]")];
+  const menuRows = () => [...$("phoneMenu").querySelectorAll("[data-go]")].filter((b) => !b.hidden);
   function openMenu() {
-    menuRows().forEach((b) => { const twin = { forum: "forum", fight: "fight" }[b.dataset.go]; if (twin) { b.disabled = $(twin).disabled; b.title = $(twin).title; } });
+    menuRows().forEach((b) => { const twin = { forum: "forum", fight: "fight", secret: "secret", rush: "rush" }[b.dataset.go]; if (twin) { b.disabled = $(twin).disabled; b.title = $(twin).title; } });
     $("phoneMenu").hidden = false; $("menuOpen").setAttribute("aria-expanded", "true");
     menuRows().find((b) => !b.disabled)?.focus();
   }

@@ -7,7 +7,7 @@
   if (typeof module === "object" && module.exports) module.exports = install;
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).civilians = install;
 })(typeof self !== "undefined" ? self : this, function install(H) {
-  const { C, log, actorAt, tileAt, clone, pickupRules } = H;
+  const { C, log, actorAt, tileAt, pickupRules } = H;
   // ── Civilians (Mala, 2026-10-12; docs/civilians.md): shoppers who want to be left alone. They never start a
   // fight; a hit makes them hostile to that side only, and until then their attacks do nothing. Never hold the battle open.
   const isCop = (u) => !!u && u.character === "police_officer";
@@ -59,6 +59,7 @@
       for (let y = 1; y < s.arena.h - 1; y++) for (const x of [0, s.arena.w - 1]) if (open(x, y)) edge.push([x, y]);
       edge.sort((a, b) => (Math.abs(a[0] - tgt.x) + Math.abs(a[1] - tgt.y)) - (Math.abs(b[0] - tgt.x) + Math.abs(b[1] - tgt.y)));
       if (!edge.length) { log(s, { kind: "faction", text: "The call goes out, but no unit can reach the scene." }); return; }
+      // The copy part installs after civilians. Read it only when the officer arrives.
       const ch = C.characters.police_officer, id = `officer-${s.copN}`, at = edge[0];
       const base = s.actors.player || Object.values(s.actors)[0];
       const a = H.freshBody(base, s);
@@ -66,7 +67,7 @@
         id, character: "police_officer", name: `Officer ${s.copN}`, category: "civilian", side: "civilian", sprite: ch.sprite,
         ai: "police_officer", controller: "ai", posture: "aggressive", permanentAlly: false, selectedConfig: null,
         x: at[0], y: at[1], maxLF: 80, lf: 80, pf: s.rules.maxPF, maxPF: s.rules.maxPF, ultimateCharge: 0,
-        primary: ch.primary, secondary: ch.secondary, reserve: [], reserveSlots: 0, lens: clone(ch.lens || {}), level: 1, xp: 0, proficiency: 1,
+        primary: ch.primary, secondary: ch.secondary, reserve: [], reserveSlots: 0, lens: H.clone(ch.lens || {}), level: 1, xp: 0, proficiency: 1,
         traits: [...(ch.traits || [])], passives: {}, abilities: [], aiAbilities: null, learned: [],
         inventory: [], inventoryCapacity: pickupRules?.rules?.slots || 2, reaction: 0, ownerTurns: 0, boss: null, size: null, massive: false,
         tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0,

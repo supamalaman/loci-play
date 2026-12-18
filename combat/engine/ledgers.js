@@ -22,7 +22,7 @@
       s.bondRanks = { ...(opts.orderCarry?.bonds || {}) };   // Bonds B2a: the player's bond ranks, read by Factions.bondValence
       s.bondVouches = (Array.isArray(opts.orderCarry?.vouches) ? opts.orderCarry.vouches : []).map((v) => ({ ...v }));   // Bonds B6: who may vouch at the player's trial (law/courtroom.js vouchersFor)
       s.crewRep = {};   // Reputation R1a (muse-reputation-ledger-spec, R-20261122-19): the battle copy of account.crewRep, seeded whole (R-20261110-72)
-      for (const [sub, v] of Object.entries(opts.crewRep && typeof opts.crewRep === "object" ? opts.crewRep : {})) if (sub !== "rogues" && Object.hasOwn(C.subfactions || {}, sub) && Number.isFinite(v)) s.crewRep[sub] = repClamp(v);
+      for (const [sub, v] of Object.entries(opts.crewRep && typeof opts.crewRep === "object" ? opts.crewRep : {})) if (standingMeta(sub) && Number.isFinite(v)) s.crewRep[sub] = repClamp(v);
       const testRun = !!(opts.testBattle || opts.devPlayground || opts.focusedDreamTest || opts.testMenu);
       let carry = {};
       if (!testRun && opts.knowledgeCarry && typeof opts.knowledgeCarry === "object" && !Array.isArray(opts.knowledgeCarry)) {
@@ -36,18 +36,26 @@
     }
 
     // ── Reputation (muse-reputation-ledger-spec; R-20261122-19, R-20261122-21) ──
-    // One store: standing per subfaction, a whole number 0 to 100, on the account's account.crewRep and the battle's copy
+    // One store: a score per crew or Independent (person:<id>), a whole number 0 to 100, on account.crewRep and the battle's copy
     // s.crewRep (seeded in carryOrder above). A crew with no entry reads 50, neutral, so an old save starts nobody hostile.
     // Writers call addRep with a reason; parley reads repOf. The copy goes back to the account only at the battle's finish
     // (slice R1b, ui.js, outside a test battle); a test or practice battle passes no crewRep, so nothing it does is kept.
     const REP_NEUTRAL = 50;
     function repClamp(v) { return Math.max(0, Math.min(100, Math.round(v))); }
-    function repOf(s, sub) { if (sub === "rogues") return REP_NEUTRAL; const v = s?.crewRep?.[sub]; return Number.isFinite(v) ? v : REP_NEUTRAL; }
-    function addRep(s, sub, delta, why) {   // returns the change that stuck (0 when clamped, unknown, or Independents)
-      if (sub === "rogues") return 0;   // CS2 (R-20261205-24): Independents take no faction standing
-      const crew = Object.hasOwn(C.subfactions || {}, sub) ? C.subfactions[sub] : null; if (!s || !crew || !Number.isFinite(delta) || Math.round(delta) === 0) return 0;
+    function standingMeta(key) {
+      if (typeof key !== "string" || key === "rogues") return null;
+      if (!key.startsWith("person:")) return Object.hasOwn(C.subfactions || {}, key) ? C.subfactions[key] : null;
+      const id = key.slice(7), ch = Object.hasOwn(C.characters || {}, id) ? C.characters[id] : null;
+      return ch?.subfaction === "rogues" && ch.standingKey === key && ch.values ? ch : null;
+    }
+    function repOf(s, sub) { const v = s?.crewRep?.[sub]; return Number.isFinite(v) && standingMeta(sub) ? v : REP_NEUTRAL; }
+    function addRep(s, sub, delta, why) {   // returns the change that stuck (0 when clamped, unknown, or a group of Independents)
+      const crew = standingMeta(sub);
+      if (!s || !crew || !Number.isFinite(delta) || Math.round(delta) === 0) return 0;
       const had = repOf(s, sub), now = repClamp(had + delta); if (now === had) return 0;
       (s.crewRep ||= {})[sub] = now;
+      // Save only the latest explanation for a change that stuck. The rest of the log stays in this battle.
+      if (crew.standingKey) (s.crewRepWhy ||= {})[sub] = why ? String(why) : `${crew.name} standing ${had} → ${now}.`;
       log(s, { kind: "reputation", subfaction: sub, delta: now - had, standing: now,
         text: now > had ? `${crew.name} notes your respect.` : `${crew.name} will remember this.`,
         why: [...(why ? [String(why)] : []), `${crew.name} standing ${had} → ${now}.`] });
@@ -68,16 +76,32 @@
         if (!isTarget && !standingMember(u)) continue;
         if (allow && !allow.has(u.id)) continue;
         if (deed.actor && u.id !== deed.actor.id && H.Instinct?.hidden?.(u, deed.actor)) continue;
-        const crew = crewOfUnit(u);
-        if (!crew || crew === "rogues" || !C.subfactions?.[crew]?.values || seenCrews.has(crew)) continue;
+        const crew = H.Factions.standingKey(u);
+        if (!crew || seenCrews.has(crew) || !standingMeta(crew)?.values) continue;
+        if (u.id === "player" && crew !== crewOfUnit(u)) continue;   // you cannot form an opinion of yourself
         seenCrews.add(crew);
         out.push(crew);
       }
       return out;
     }
+    // Fame pays a spare or agreement only on a win. Freeze the audience before the target
+    // leaves or a reinforcement arrives. A shared meal logs the persuaded unit as the actor.
+    function rememberWitnesses(s, e) {
+      if (s.preview || !s.actors) return;
+      const terms = e.kind === "parley", deed = terms ? "persuade" : "spared";
+      let target = s.actors[e.target];
+      if (terms && !target?.persuaded) target = s.actors[e.actor];
+      if (e.kind === "ringOut" && !target) target = Object.values(s.actors).find((u) => u.ringOut && u.x === e.tiles?.[0]?.[0] && u.y === e.tiles?.[0]?.[1]);
+      if (!(terms ? target?.persuaded : target?.spared)) return;
+      const actor = s.actors[terms ? target.persuaded.with : target.defeatedBy];
+      const key = `${deed}:${target.character}`, memory = (s.crewWitnesses ||= {});
+      const saw = actor && actor.side !== "player" ? [] : witnesses(s, { actor, target, includeTarget: true });
+      // Fame identifies foes by character, so two separate submissions of the same class can have distinct witnesses.
+      memory[key] = [...new Set([...(memory[key] || []), ...saw])];
+    }
     function applyValuedDeed(s, crew, deedName, why) {
-      if (!s || s.preview || !crew || crew === "rogues") return 0;
-      const meta = C.subfactions?.[crew];
+      if (!s || s.preview || !crew) return 0;
+      const meta = standingMeta(crew);
       if (!meta?.values) return 0;
       const R = s.rules?.crewStanding || C.rules?.crewStanding || { capPerBattle: 3, honorsDelta: 1, scornsDelta: -1, ownCrewMul: 2 };
       const done = ((s.crewDeedsApplied ||= {})[crew] ||= {});
@@ -99,7 +123,7 @@
       const stuck = addRep(s, crew, raw, why);
       if (stuck > 0) moved.up += stuck;
       else if (stuck < 0) moved.down += -stuck;
-      if (stuck !== 0 && H.Factions?.feudBetween) {
+      if (stuck !== 0 && !meta.standingKey && H.Factions?.feudBetween) {
         for (const partner of Object.keys(C.subfactions || {})) {
           if (partner === crew || partner === "rogues" || !C.subfactions[partner]?.values) continue;
           if (!H.Factions.feudBetween(s.rules, crew, partner)) continue;
@@ -130,6 +154,12 @@
       for (const crew of crews) total += applyValuedDeed(s, crew, deedName, opts.why || DEED_WHY[deedName] || deedName);
       return total;
     }
+    // All actual falls share the defeat event, including traps and bleeding.
+    // A living departure may set defeated too, but is not an ally falling.
+    function allyFell(s, u) {
+      if (s.preview || !nonSummonActor(u) || !u.defeated || u.side !== "player" || u.id === "player") return;
+      applyValuedDeed(s, H.Factions.standingKey(u), "allyFell", `${u.name} fell at your side.`);
+    }
     function settle(s) {
       if (!s || !s.outcome || s.preview || s.crewStandingSettled) return;
       s.crewStandingSettled = true;
@@ -140,7 +170,7 @@
         if (deed === "spared" || deed === "persuade" || deed === "sealed") {
           const tgt = Object.values(s.actors || {}).find((u) => u.character === ev.key && (u.spared || u.persuaded || u.status?.sealedBeast));
           const why = deed === "spared" && tgt ? `${tgt.name} was beaten and left standing.` : DEED_WHY[deed];
-          noteDeed(s, deed, { target: tgt, includeTarget: !!tgt, why });
+          noteDeed(s, deed, { target: tgt, includeTarget: !!tgt, crews: s.crewWitnesses?.[`${deed}:${ev.key}`], why });
         } else {
           noteDeed(s, deed, { why: DEED_WHY[deed] });
         }
@@ -153,7 +183,7 @@
       if (s.outcome.winner === "player") {
         for (const u of playerUnits) {
           if (u.id === "player" || !standingMember(u)) continue;
-          const crew = crewOfUnit(u);
+          const crew = H.Factions.standingKey(u);
           if (crew) applyValuedDeed(s, crew, "stoodTogether", `${u.name} stood with you to the end.`);
         }
       }
@@ -698,8 +728,8 @@
     function trapSprung(s, tp, unit, x, y) {
       if (!s || s.preview || !tp || !H.Traps || s.actors?.[tp.owner]?.side !== "player") return 0;
       const wIds = Object.values(s.actors || {}).filter((u) => !u.defeated && u.id !== tp.owner && H.Traps.known(u, tp) && (u.id === unit.id || hasSight(s, u.x, u.y, x, y))).map((u) => u.id);
-      return wIds.length ? noteDeed(s, "trap", { actor: s.actors[tp.owner], witnessIds: wIds, why: "You set a trap for one of theirs." }) : 0;
+      return wIds.length ? noteDeed(s, "trap", { actor: s.actors[tp.owner], witnessIds: wIds, why: `${unit.name} stepped into your trap.` }) : 0;
     }
-    return { Sites, Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, exportKnowledgeCarry, Rep: { repOf, addRep, witnesses, noteDeed, applyValuedDeed, trapSprung, settle } };
+    return { Sites, Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, exportKnowledgeCarry, Rep: { repOf, addRep, witnesses, rememberWitnesses, noteDeed, applyValuedDeed, trapSprung, allyFell, settle } };
   })();
 });

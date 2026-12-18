@@ -905,7 +905,7 @@
         if (H.Dispatch) H.Dispatch.onDefeat(s, H, tgt);
         H.Cryptobiosphere?.onDefeat?.(s, tgt, src);   // CB2: earth-unit wound, no XP/loot
         log(s, { kind: "defeat", target: tgt.id, text: tgt.knockedOut ? `${tgt.name} is knocked out. Immortal: down, not dead.` : `${tgt.name} is defeated.` });
-        if (!s.preview && tgt.side === "player" && tgt.id !== "player" && !tgt.summon && !tgt.summonBinding && !tgt.communed && !tgt.beast && !tgt.monster && !tgt.dream && !tgt.wild) { const ac = C.characters?.[tgt.character]?.subfaction; if (ac) H.Rep?.applyValuedDeed?.(s, ac, "allyFell", `${tgt.name} fell at your side.`); }
+        // The defeat event records the fallen ally for every damage source.
         H.broodBeadDrop(s, tgt, src);                                               // a Brood Mite felled after its mother: a 5% bead
         H.riseOnDeath(s, tgt);                                                      // rules.risesOnDeath: a Pharaoh's Mummy
         tryDeathDoor(s, tgt);                                                       // summons: an unbidden defender may arrive

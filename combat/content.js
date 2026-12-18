@@ -3025,6 +3025,15 @@
   for (const id of ["agi", "tech_billionaire"]) characters[id].omega = true;
 
   for (const [id, sub] of Object.entries(SUBFACTION_OF)) if (characters[id]) characters[id].subfaction = sub;   // after the class-pack loop: every class tagged
+  // Crew Standing CS5 (R-20261205-24): only visible Independents have personal opinions. No shared score.
+  const independentValues = {
+    warden: { honors: ["clean", "vowKept"], scorns: ["civilianHarm", "betrayal"] },
+    black_swan_warrior: { honors: ["presence"], scorns: ["trap"] },
+    gemini: { honors: ["persuade", "spared"], scorns: ["betrayal"] },
+  };
+  for (const [id, values] of Object.entries(independentValues)) {
+    if (characters[id]?.subfaction === "rogues") Object.assign(characters[id], { values, standingKey: `person:${id}` });
+  }
   // Sub-crews (Crew Standing CS0, R-20261205-16): a named part of a crew. SUBFACTION_OF stays the only place a seat is written (check-crews refuses an inline seat);
   // SUBCREW_OF is the only place a sub-crew is, and rules.cartoons.members is derived from it (its readers, factions.js cartoonFoe, do not change).
   const subcrews = {
