@@ -271,6 +271,32 @@
     167
    ],
    "sha256": "126f4141634a6067b3d2cad44ce990012e135258610aff61006cd348064862ee"
+  },
+  "sit.png": {
+   "canvas": [
+    187,
+    182
+   ],
+   "alpha_size_px": [
+    175,
+    170
+   ],
+   "bbox": [
+    6,
+    6,
+    181,
+    176
+   ],
+   "sha256": "223cb16a2435a9608511cc6af52fc2034750cc260f6d262d7f44c1d8270fd254"
+  }
+ },
+ "extras": {
+  "sit.png": {
+   "sha256": "223cb16a2435a9608511cc6af52fc2034750cc260f6d262d7f44c1d8270fd254",
+   "size_px": [
+    187,
+    182
+   ]
   }
  },
  "size_class": "small",
@@ -285,5 +311,5 @@
   107,
   206
  ],
- "note": "measured from each file"
+ "note": "sit.png is from 'Kaipo the Dog Pixel Sprite Sheet.png' at the sheet's own size; measured from each file"
 }

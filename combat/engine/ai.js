@@ -256,6 +256,9 @@
       return { st, hidden, answered };
     };
     const ledgerOn = (s, a, key) => { const M = s.rules.aiLedger?.[key]; return M?.on && a && (!M.sides || M.sides.includes(a.side)) ? M : null; }, amFor = (s, a) => ledgerOn(s, a, "answerModel");   // sides: a sim arm can give the model to one side only
+    // Inner Dialogue for this unit (BICAMERAL-MIND.md BM1): the general setting, or its own Bicameral Mind trait. Scoring and the Guard candidate share
+    // this one read, made afresh each decision; a `sides` mask still rules, and the settings object comes back as it is.
+    const innerFor = (s, a) => { const M = s.rules.aiLedger?.innerDialogue; return M && a && (!M.sides || M.sides.includes(a.side)) && (M.on || hasTrait(a, "bicameralMind")) ? M : null; };
     // Sight arms (AI Sight H1): which system families a candidate belongs to,
     // and whether a unit's side plays it blind or keen. Fast path first: the
     // shipped table (blind [], keen {}) answers without matching, so live play
@@ -640,7 +643,11 @@
       if (Bonds) { const bl = Bonds.blessingAction(s, a, classH()); if (bl) return traceAiReturn("aiDecide:L370", (bl)); }   // Bonds: Arantxa renews the Blessing of Malnote first
       if (dc.kind === "turn" && ClassRuntime?.mise) { const mr = ClassRuntime.mise.aiRenew(s, a, classH()) || ClassRuntime.mise.aiPrepare(s, a, classH()); if (mr && apply(s, mr, { preview: true }).ok) return traceAiReturn("aiDecide:mise", (mr)); }   // Mise en Place: a holder keeps a fading station fresh, bounded (mise/mise.js aiRenew)
       if (dc.kind === "turn" && ClassRuntime?.homology) { const ha = ClassRuntime.homology.aiAct(s, a, classH()); if (ha && apply(s, ha, { preview: true }).ok) return traceAiReturn("aiDecide:homology", (ha)); }   // Homology: a fighter with the comparative trait compares what it has witnessed, then prepares an ally (graph/homology-rules.js aiAct)
-      { const t = H.Greedigut?.aiAction(s, a) || H.Cryptobiosphere?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a)); if (t) return traceAiReturn("aiDecide:L371", (t)); }   // Exile G1 / the ledger boss chooses its offers and calls itself (engine/tally.js)
+      // A loan is a scored alternative. Other special actions and legacy fights keep priority.
+      const special = H.Greedigut?.aiAction(s, a) || H.Cryptobiosphere?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a));
+      const termWorth = special && H.Tally?.termWorth(s, special);
+      if (special && !termWorth) return traceAiReturn("aiDecide:L371", special);
+      let immediateRemoval = null;
       if (Parley && !a.persuaded) {   // Parley: talkative NPCs still obey sealed membranes and action costs.
         const preach = (ledgerOn(s, a, "traitActs")?.preach || []).some((t) => hasTrait(a, t));   // trait acts: a believer speaks up for the faith even if not talkative
         const talkTo = Parley.npcTalkTarget(s, a, dist, preach), talk = talkTo && { type: "parley", actor: a.id, target: talkTo.id };
@@ -705,7 +712,7 @@
       const liveAllies = Object.values(s.actors).filter(t => !t.defeated && !H.Tourist?.is(t) && t.id !== a.id && t.side === a.side);
       const painEff = a.pain ? a.pain.v * Math.pow(0.5, Math.max(0, s.round - a.pain.round)) : 0;
       // AI inner dialogue ID1: one side + three body readings for the whole decide; term is 0 when routed or neutral.
-      const idSwitch = ledgerOn(s, a, "innerDialogue");
+      const idSwitch = innerFor(s, a);
       const idMotives = idSwitch && !a.routed && H.UtilityAI?.innerSide ? motivesOf(s, a) : null;
       const idSide = idMotives ? H.UtilityAI.innerSide(idMotives) : null;
       const idReadings = idSide ? {
@@ -832,6 +839,10 @@
         let st = s;
         if (to) { const r = apply(s, stepAct(a, to, via), { preview: true }); if (!r.ok) { if (aiTrace) traceAiEvent("rejected", { stage: "move-preview", to, error: r.error }); continue; } st = r.state;
           if (!st.actors[a.id] || st.actors[a.id].defeated) { if (aiTrace) traceAiEvent("pruned", { stage: "route", to, reason: "mover-defeated" }); continue; } }   // a move that kills you is not a move to plan from (suicide previews advanced the round and crashed platform targeting)
+        // Last-AP walk (loop 1a2743e9c22): the engine ends the turn when tempo hits 0 (actions.js), and the paired
+        // preview never sees it — so after a walk that leaves 0 AP or less, no paired act can fire. The walk
+        // scores alone below (a retreat keeps its walk value); only turn-legal acts may pair.
+        const broke = to && (st.actors[a.id]?.tempo ?? 0) <= 0;
         // Hazard-aware routing (muse, 2026-10-18, seed 3962880737): the move preview already walks the
         // route, entry hazards included — price what it costs the mover's own body, so rubble is walked
         // around, not through. Follows the C27 trap precedent: known costs shape routing, never rules.
@@ -855,7 +866,20 @@
         // Investigate takes the knowledge motive only for a discerning unit (R-20261201-64), and not while Gold Fever's pull is live (R-20261201-65: the move scorer's goldFever condition).
         const studyTraits = new Set((a.traits || []).map((t) => (typeof t === "string" ? t : t?.id)));
         const studies = studyTraits.has("discernment") && !(studyTraits.has("goldFever") && !a.states?.relicGold && (s.arena?.pickups || []).length);
+        // Only a walk can stand alone here. A ledge needs a priced attack below, even at exact cost.
+        if (broke && !via) {
+          const endCand = { type: "end", actor: a.id }, mv0 = motivesOf(st, a), coach0 = coachTerm(s, st, a.id, endCand, to, lessons);
+          if (aiTrace) traceAiEvent("candidate", { to, action: endCand });
+          const sc = traceAiTerm("position", moveValue(to)) + traceAiTerm("trampleGain", trampleGain) - traceAiTerm("moveHarm", moveHarm * (mv0.selfHealth ?? 1)) - traceAiTerm("moveTiePenalty", 0.01) + traceAiTerm("coach", coach0) + traceAiTerm("petMatch", petMatchBonus(st, st.actors[a.id], endCand)) + weatherBonus(st, endCand, null);
+          if (aiTrace) traceAiEvent("scored", { to, action: endCand, value: sc, moveHarm });
+          const rec = { sc, to, cand: endCand, harm: false, st, hits: false, coach: coach0, inner: 0, innerSide: idReadings, innerReading: null };
+          if (!byTarget.has(targetKey(endCand)) || sc > byTarget.get(targetKey(endCand)).sc) byTarget.set(targetKey(endCand), rec);
+          if (!best || sc > best.sc) { runner = best; best = rec; } else if (!runner || sc > runner.sc) runner = rec;
+          if (!bestReal || sc > bestReal.sc) bestReal = { sc, to, cand: endCand, harm: false };
+          if (hold && hold(to) && (!held || sc > held.sc)) held = { sc, to, cand: endCand, harm: false };
+        }
         for (const cand of candidates(st, a.id, true, !to)) {
+          if (broke && !["end", "stall", "playCard", "burnCard", "showHand"].includes(cand.type)) { if (aiTrace) traceAiEvent("pruned", { stage: "last-ap", to, action: cand, reason: "turn-ends-on-arrival" }); continue; }   // the engine's endTurn exemption list (actions.js): at 0 AP only these stay legal, so only these may pair
           if (to && cand.type === "reloadGun") continue;   // Gun system GU4: a reload works from anywhere, so it never justifies a step
           if (to && cand.type === "setIntent") continue;   // Mystery S1: a set works from anywhere, so it must not justify a step — paired scoring would pace (ai-pacing seed 7). Stays score it; observation pairs out the same way (!to above).
           if (via && !isHit(cand)) continue;   // a ledge step is taken for an attack, never to guard or look around
@@ -900,6 +924,7 @@
             if (!best || sc > best.sc) { runner = best; best = rec; } else if (!runner || sc > runner.sc) runner = rec;   // FT4: the runner-up, so a coached line can tell whether its term decided the pick
             if (to && walk > 0 && (!walkRival || sc + walk > walkRival.v)) walkRival = { v: sc + walk, walk }; }
           if (cand.type !== "scramble" && cand.type !== "playDead" && (!bestReal || sc > bestReal.sc)) bestReal = { sc, to, cand, harm };
+          if (termWorth && !to && !CALLS.has(cand.type) && (!immediateRemoval || sc > immediateRemoval.sc) && removesFoe(st, predicted.state, a)) immediateRemoval = { sc, cand };
           if (sc > 0 && !CALLS.has(cand.type) && (!hold || !to || hold(to)) && (!bestRemoval || sc > bestRemoval.sc) && removesFoe(st, predicted.state, a)) bestRemoval = { sc, to, cand, harm };   // a held unit's removal stays inside its hold
           if (!to && (!bestStay || sc > bestStay.sc)) bestStay = { sc, to, cand, harm };
           if (LA && LOOKAHEAD_TYPES.has(cand.type)) scored.push({ sc, to, cand, st, harm });
@@ -931,6 +956,15 @@
             || threatValue(stAfter, stAfter.actors[a.id], best.cand, vDef) > threatValue(s, a, best.cand, vDef));
         if (!stAfter || !(legalHere ? (betterAfter || moveValue(best.to) > 1) : true)) { if (aiTrace) traceAiEvent("override", { reason: "pair-verification", previous: best.cand, to: best.to, replacement: bestStay?.cand }); best = bestStay; }
       }
+      if (termWorth) {
+        if (aiTrace) {
+          traceAiEvent("candidate", { to: null, action: special });
+          traceAiEvent("scored", { to: null, action: special, value: traceAiTerm("terms", termWorth) });
+        }
+        // A removal already in reach beats a walk toward a later kill.
+        if (immediateRemoval) return traceAiReturn("tally:remove", immediateRemoval.cand);
+        if (!best || termWorth > best.sc) return traceAiReturn("tally:terms", special);
+      }
       if (standoff && !best?.harm) { const press = approach(s, a); if (press) return traceAiReturn("aiDecide:L537", (press)); }   // rules.standoff: break the wait
       if (a.aggressive && (!best || best.sc < s.rules.aggressive.pressBelow)) { const press = approach(s, a); if (press) return traceAiReturn("aiDecide:L538", (press)); }   // rules.aggressive
       // Ritual burial: ritual-minded units (the Chanter, Desert Rites) bury a body beside them unless a strong attack is on
@@ -953,13 +987,28 @@
         && (Spirit()?.canAdmin(s, a) ?? true)
         && seededChance(`${s.seed}:${a.id}:med2:${s.round}:${a.actionsThisTurn || 0}`) < (hasTrait(a, "contemplative") ? MED.contemplativeGate : hasTrait(a, "restless") ? MED.restlessGate : MED.aiGate)
         && apply(s, { type: "meditate", actor: a.id }, { preview: true }).ok) return traceAiReturn("aiDecide:L548", ({ type: "meditate", actor: a.id }));
-      // C11: with nothing better to do, an AI unit copies a foe's demonstrated trait (half the time).
-      if (Imitation && insightRules?.imitable && (!best || best.sc <= 0) && a.tempo >= Imitation.rules.ap && !a.dream && !a.summon && !a.communed && s.rules.imitateAi !== false
-        && !triedThisTurn(s, a, "imitate")   // one try a turn: the roll below is per round, so a failed copy was retried until the AP ran out
-        && seededChance(`${s.seed}:${a.id}:imitate:${s.round}`) < Imitation.rules.aiChance) {
-        for (const foe of Object.values(s.actors).filter(u => u.id !== a.id && !u.defeated && !H.Tourist?.is(u) && u.side !== a.side)) {
-          const trait = demonstratedTraits(s, foe.id).find(id => insightRules.imitable(id) && !hasTrait(a, id));
-          if (trait && apply(s, { type: "imitate", actor: a.id, target: foe.id, trait }, { preview: true }).ok) return traceAiReturn("aiDecide:L555", ({ type: "imitate", actor: a.id, target: foe.id, trait }));
+      // C11: the copy has a worth per trait (coin-flip step 2, loop 1a2727fdfa3; R-20261213-89) and
+      // competes with the other moves, one try a turn. Behind s.rules.coinFlip2 === false the old
+      // fixed odds still apply (the paired sim's baseline).
+      if (Imitation && insightRules?.imitable && a.tempo >= Imitation.rules.ap && !a.dream && !a.summon && !a.communed && s.rules.imitateAi !== false
+        && !triedThisTurn(s, a, "imitate")) {   // one try a turn
+        const foes = Object.values(s.actors).filter(u => u.id !== a.id && !u.defeated && !H.Tourist?.is(u) && u.side !== a.side);
+        if (s.rules.coinFlip2 === false) {
+          if ((!best || best.sc <= 0) && seededChance(`${s.seed}:${a.id}:imitate:${s.round}`) < Imitation.rules.aiChance) {
+            for (const foe of foes) {
+              const trait = demonstratedTraits(s, foe.id).find(id => insightRules.imitable(id) && !hasTrait(a, id));
+              if (trait && apply(s, { type: "imitate", actor: a.id, target: foe.id, trait }, { preview: true }).ok) return traceAiReturn("aiDecide:L555", ({ type: "imitate", actor: a.id, target: foe.id, trait }));
+            }
+          }
+        } else {
+          const sc = best?.sc ?? 0;
+          let pick = null, worth = sc;
+          for (const foe of foes) for (const id of demonstratedTraits(s, foe.id)) {
+            if (!insightRules.imitable(id) || hasTrait(a, id)) continue;
+            const w = Imitation.worthOf(id);
+            if (w >= worth && apply(s, { type: "imitate", actor: a.id, target: foe.id, trait: id }, { preview: true }).ok) { pick = { type: "imitate", actor: a.id, target: foe.id, trait: id }; worth = w; }
+          }
+          if (pick && (worth > sc || seededChance(`${s.seed}:${a.id}:imitate:${s.round}`) < 0.5)) return traceAiReturn("aiDecide:imitateWorth", pick);
         }
       }
       if (canMeditate && (!best || best.sc <= 0) && (Spirit()?.canAdmin(s, a) ?? true) && seededChance(`${s.seed}:${a.id}:med:${s.round}`) < MED.idleGate && !approach(s, a)
@@ -1360,7 +1409,7 @@
       }
       if (((a.maxPF > 0 && a.pf < 6) || H.snapBackReady(s, a)) && !H.canRecover(s, a)) out.push({ type: "recover", actor: id });   // Animated Body AB1a: the shared predicate; Snap Back owed makes Recover worth a turn even at full ΦF
       // AI inner dialogue ID1: when the switch covers this side, Guard is a scored defense candidate (same gates as the stall fallback). Shipped off: no change.
-      if (ledgerOn(s, a, "innerDialogue") && !a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard"))
+      if (innerFor(s, a) && !a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard"))
         out.push({ type: "guard", actor: id });
       if (!a.status?.overwatch && (a.reaction ?? 0) > 0 && !a.aggressive && !a.summon && a.tempo >= (s.rules.overwatch?.ap ?? 10)) out.push({ type: "overwatch", actor: id });   // Overwatch (Muse-2)
       if (a.disengageTurn !== a.ownerTurns && a.lf <= (s.rules.opportunity?.potency ?? 6) && a.tempo >= (s.rules.opportunity?.disengageAp ?? 15)

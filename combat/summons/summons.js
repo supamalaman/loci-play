@@ -211,13 +211,14 @@
   //   damage {target,potency,channel}   stun {target,points}   root {target,turns}
   //   revealCard {target}               trash {tiles,hazard,rounds}   mushroom {at,heal,rounds}
   //   ward {target,protection,turns}    (a petal ward: never on the summon itself, never over another kind of ward)
+  const isDog = (u) => u?.companion?.key === "kaipo";   // Kaipo is nobody's pick (R-20261217-41); a battery that covers him still reaches him
   function trueFormTechnique(snap, me) {
     const form=activeForm(me), T=form?.technique, state=me.summon?.technique;
     const idle=(summon=me)=>({fired:false,summon,effects:[],event:null});
     if(!T || !state || !me.summon.trueForm || me.defeated || (me.lf ?? 1)<=0) return idle();
     if(state.cooldown>0) return idle({...me,summon:{...me.summon,technique:{...state,cooldown:state.cooldown-1}}});
     const live=(u)=>u && !u.defeated && (u.lf ?? 1)>0 && !u.notArrived;
-    const hostiles=snap.units.filter(u=>live(u) && u.side!==me.side && !u.wild && u.category!=="bystander" && u.side!=="bystander"), inRange=hostiles.filter(u=>reach(u,me)<=T.range);   // bystanders are never technique targets (Mala: summons tacked the Tourist)
+    const hostiles=snap.units.filter(u=>live(u) && u.side!==me.side && !u.wild && u.category!=="bystander" && u.side!=="bystander"), inRange=hostiles.filter(u=>reach(u,me)<=T.range && !isDog(u));   // bystanders are never technique targets (Mala: summons tacked the Tourist)
     const allies=snap.units.filter(u=>live(u) && u.side===me.side);
     const preferred=()=>{ const pick=pickTarget({...snap,units:snap.units.filter(u=>!u.wild)},me).target; return inRange.find(u=>u.id===pick) || [...inRange].sort((a,b)=>reach(a,me)-reach(b,me) || (a.id<b.id?-1:1))[0] || null; };
     const free=(x,y)=>x>=0 && y>=0 && x<(snap.width ?? 99) && y<(snap.height ?? 99) && (!snap.isFree || snap.isFree(x,y));
@@ -244,7 +245,7 @@
       text=`${me.name} acts, and ${t.name || t.id} is held by the consequence.`;
     } else if(T.kind==="battery") {
       // Aim at the enemy tile that catches the most hostiles; ties go to the nearer, then the lower id.
-      const aim=[...inRange].map(c=>({c,n:hostiles.filter(u=>man(u,c)<=T.radius).length}))
+      const aim=[...inRange].map(c=>({c,n:hostiles.filter(u=>man(u,c)<=T.radius && !isDog(u)).length}))
         .sort((a,b)=>b.n-a.n || man(a.c,me)-man(b.c,me) || (a.c.id<b.c.id?-1:1))[0]; if(!aim) return idle();
       const caught=hostiles.filter(u=>man(u,aim.c)<=T.radius);
       effects=caught.map(u=>({kind:"damage",target:u.id,potency:k(T.potency),channel:T.channel}));
@@ -318,7 +319,7 @@
   //              lastAttackerOf: { unitId: attackerId }, playerTarget, focus, effectsBy: { unitId: n } }
   function pickTarget(snap, me) {
     const live = (u) => u && !u.defeated && (u.lf ?? 1) > 0;
-    const anyHostile = snap.units.filter((u) => live(u) && u.side !== me.side && u.category !== "bystander" && u.side !== "bystander");   // bystanders are never attitude targets (Mala: summons tacked the Tourist)
+    const anyHostile = snap.units.filter((u) => live(u) && u.side !== me.side && u.category !== "bystander" && u.side !== "bystander" && !isDog(u));   // bystanders are never attitude targets (Mala: summons tacked the Tourist)
     if (!anyHostile.length) return { target: null, why: "no one to fight", stand: null };
     const allies = snap.units.filter((u) => live(u) && u.side === me.side && u.id !== me.id);
     const owner = snap.units.find((u) => u.id === me.summon.owner);

@@ -853,10 +853,12 @@
   const towersOf = (s, a) => !s.rules.droneTowers ? [] : (s.arena.objects || []).filter((o) => o.tower?.owner === a.id && (o.hp ?? 0) > 0);
   const anchorable = (o) => !!o && !o.protected && !o.indestructible && !o.dead && !o.tower && (o.hp ?? 0) > 0;
   const towerRange = (s, o) => s.rules.droneTowers.range + (o.type === "dataCenter" ? s.rules.droneTowers.dataCenterRange : 0);
+  // Kaipo (engine/kaipo.js) is no automatic pick of a foe (R-20261213-73, R-20261217-41): a move that chooses its own single target passes over him; an area that covers him still reaches him.
+  const isDog = (u) => u?.companion?.key === "kaipo";
   // One shot from one tower: the nearest opponent it can see within range (or `only`, if that one is in reach).
   function towerFire(s, a, o, H, only = null, why = "") {
     const R = s.rules.droneTowers, r = towerRange(s, o);
-    const reach = (t) => t && !t.defeated && !t.notArrived && t.side !== a.side && H.dist(s, o.x, o.y, t.x, t.y) <= r && H.hasSight(s, o.x, o.y, t.x, t.y);
+    const reach = (t) => t && !t.defeated && !t.notArrived && t.side !== a.side && !isDog(t) && H.dist(s, o.x, o.y, t.x, t.y) <= r && H.hasSight(s, o.x, o.y, t.x, t.y);
     const t = only ? (reach(only) ? only : null) : live(s).filter(reach).sort((p, q) => H.dist(s, o.x, o.y, p.x, p.y) - H.dist(s, o.x, o.y, q.x, q.y) || (p.id < q.id ? -1 : 1))[0];
     if (!t) return false;
     H.log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[o.x, o.y], [t.x, t.y]], tower: o.id, text: `${a.name}'s drone tower on the ${o.name || o.type} fires at ${t.name}.`, why: [why || "A tower fires once as his turn starts."] });
@@ -1362,10 +1364,11 @@
     // A Flanking Order holder's first step toward the objective on its next turn costs no AP (refunded as it is paid).
     flankStep(s, a, route, stepCost, H) {
       const o = orderOf(a), obj = o?.flankTurn === a.ownerTurns && !o.flankUsed && s.actors[o.target];
-      if (!obj || !route || route.length < 2 || s.preview) return;
+      // Move previews spend AP on a copy. Refund the same first step on that copy so a legal follow-up stays visible.
+      if (!obj || !route || route.length < 2) return;
       if (H.dist(s, route[1][0], route[1][1], obj.x, obj.y) >= H.dist(s, route[0][0], route[0][1], obj.x, obj.y)) return;
       const back = stepCost(route.slice(0, 2)); o.flankUsed = true; if (back > 0) a.tempo = (a.tempo || 0) + back;
-      H.log(s, { kind: "effect", actor: a.id, text: `Flanking Order: ${a.name}'s first step toward ${obj.name} costs nothing (+${back} AP back).` });
+      if (!s.preview) H.log(s, { kind: "effect", actor: a.id, text: `Flanking Order: ${a.name}'s first step toward ${obj.name} costs nothing (+${back} AP back).` });
     },
   };
   // ── Paladin: one ward, one oath. Status-driven and generic: any unit carrying an oath and a ward
@@ -2534,7 +2537,7 @@
       case "artistBatch": {
         delete st(a).artistBuffer;
         // the target, then the two nearest other enemies within two tiles of it (nearest first, id breaks ties)
-        const others=live(s).filter(u=>u.side!==a.side && u.id!==tgt.id && H.dist(s,tgt.x,tgt.y,u.x,u.y)<=2)
+        const others=live(s).filter(u=>u.side!==a.side && u.id!==tgt.id && !isDog(u) && H.dist(s,tgt.x,tgt.y,u.x,u.y)<=2)
           .sort((p,q)=>H.dist(s,tgt.x,tgt.y,p.x,p.y)-H.dist(s,tgt.x,tgt.y,q.x,q.y) || (p.id<q.id?-1:1)).slice(0,2);
         for(const u of [tgt,...others]) if(!u.defeated) H.hit(s,a,u,inst,inst.potency*(inst.mult||1),["One stored program run on a bounded batch; each run resolves as an ordinary hit."],{label:inst.name});
         say(`${a.name} runs the held program on ${1+others.length} target${others.length?"s":""}; the program buffer is spent.`,["Batch Render maps one instruction over at most three inputs."]);break;
@@ -3760,7 +3763,7 @@
       }
     }
     if ((inst?.ability || inst?.id) === "masquerade" && tgt && !tgt.defeated && tgt.side !== src.side) {   // Masquerade: it misreads the room
-      const near = Object.values(s.actors).filter((u) => u.id !== tgt.id && !u.defeated && !u.notArrived).sort((x, y) => H.dist(s, tgt.x, tgt.y, x.x, x.y) - H.dist(s, tgt.x, tgt.y, y.x, y.y))[0];
+      const near = Object.values(s.actors).filter((u) => u.id !== tgt.id && !u.defeated && !u.notArrived && !isDog(u)).sort((x, y) => H.dist(s, tgt.x, tgt.y, x.x, x.y) - H.dist(s, tgt.x, tgt.y, y.x, y.y))[0];
       if (near) { tgt.distracted = { by: near.id, until: s.round + 1 }; H.log(s, { kind: "effect", actor: src.id, target: tgt.id, text: `${tgt.name} misreads the room: ${near.name} looks like the threat.` }); }
     }
     if (isJQ(src) && tgt && dealt > 0 && tgt.side !== src.side && S(s).denouncedRound?.[src.id] !== s.round) {   // Attack Dog

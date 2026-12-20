@@ -721,28 +721,22 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   // tile is removed at 0. Dormant tiles ignore everything but fire or area potency 8+. A blow that does
   // not clear a live tile scatters one neighbouring tile 1 in 4 (seeded). Kinds with no clear.hp row
   // (brushfire) are never attack-clearable.
+  // Every field of the kind that holds the tile takes the hit, whichever was made first (R-20261217-38); the line that
+  // says it is cleared comes once, when none of them is left there.
   function clearTiles(world, tiles, hit = {}, kind = "creeper") {
-    const w = clone(world), events = [], c = active(w, kind);
+    const w = clone(world), events = [];
     const row = ((W.fields || {})[kind] || {}).clear || {};
     const label = (((W.fields || {})[kind] || {}).label) || kind;
-    const eventKind = row.eventKind || "creeperCleared";
     const hp = row.hp;
     const amount = hit.amount ?? 0, potency = hit.potency ?? 0, fire = !!hit.fire;
-    const cleared = (x, y) => { removeTile(c, x, y); events.push({ kind: eventKind, at: [x, y], text: `${label} cleared at (${x},${y}).` }); };
-    if (c && hp !== undefined) for (const [x, y] of tiles) {
+    const holds = (x, y) => w.wild.filter((m) => m.kind === kind && m.tiles && K(x, y) in m.tiles);
+    const hitTile = (c, x, y) => {
       const k = K(x, y);
-      if (!(k in c.tiles)) continue;
-      if (hp === null) { cleared(x, y); continue; }   // the creeper keeps its old rule: instant
-      if (fire) {
-        if (row.fire === false) continue;   // sphagnum: fire does not cross it
-        cleared(x, y); continue;
-      }
-      if (c.dormant && k in c.dormant) {
-        if (potency >= 8) cleared(x, y);
-        continue;   // dormant ignores ordinary blows and small areas alike
-      }
+      if (hp === null) return removeTile(c, x, y);   // the creeper keeps its old rule: instant
+      if (fire) return row.fire === false ? undefined : removeTile(c, x, y);   // sphagnum: fire does not cross it
+      if (c.dormant && k in c.dormant) return potency >= 8 ? removeTile(c, x, y) : undefined;   // dormant ignores ordinary blows and small areas alike
       const left = ((c.tileHp || {})[k] ?? hp) - amount;
-      if (left <= 0) { cleared(x, y); continue; }
+      if (left <= 0) return removeTile(c, x, y);
       (c.tileHp ||= {})[k] = left;
       if (roll(w, c.id, "scatter:" + k) < 0.25) {
         const opts = DIRS.map(([dx, dy]) => [x + dx, y + dy]).filter(([nx, ny]) => inside(w.arena, nx, ny) && !(K(nx, ny) in c.tiles) && walkable(w, nx, ny) && !unitAt(w, nx, ny));
@@ -752,8 +746,13 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
           events.push({ kind: "fieldScatter", at, text: `${label} fragments scatter onto (${at.join(",")}).` });
         }
       }
+    };
+    if (hp !== undefined) for (const [x, y] of tiles) {
+      const on = holds(x, y);
+      for (const c of on) hitTile(c, x, y);
+      if (on.length && !holds(x, y).length) events.push({ kind: row.eventKind || "creeperCleared", at: [x, y], text: `${label} cleared at (${x},${y}).` });
     }
-    if (c && !Object.keys(c.tiles).length) c.done = "cleared";
+    for (const c of w.wild) if (c.kind === kind && c.tiles && !Object.keys(c.tiles).length) c.done = "cleared";
     return { world: w, events: events.concat(fleeing(w)) };
   }
   // Damage to a unit monster from any combatant (engine hook).

@@ -467,7 +467,7 @@
       const far = (x, y) => dist(s, x, y, owner.x, owner.y), leash = hasTrait(owner, HX.trait) ? HX.leash : HX.leashOther, now = far(a.x, a.y);
       // A held plant strikes the weakest enemy it can reach from where it stands, else guards, else waits.
       const strike = () => {
-        const foes = Object.values(s.actors).filter(u => !u.defeated && u.side !== a.side);
+        const foes = Object.values(s.actors).filter(u => !u.defeated && u.side !== a.side && !H.Kaipo?.is(u));   // the leash decides after Kaipo's own guard (R-20261217-41)
         for (const x of (availableAbilities(s, a.id) || []).filter(x => x.affordable && x.m && ["damage", "field"].includes(x.m.effect))) {
           const spots = targeting(s, a.id, x.id)?.legal || []; if (!spots.length) continue;
           const foeAt = (l) => foes.find(f => f.x === l.at[0] && f.y === l.at[1]);
@@ -477,7 +477,7 @@
         }
         // Basic Strike costs AP, not Phi: defensive kits still fight when held at the leash.
         // Reuse the AI's targets so peaceful factions, truces and soothed units stay protected.
-        const strikes = H.candidates(s, a.id).filter(c => c.type === "strike")
+        const strikes = H.candidates(s, a.id).filter(c => c.type === "strike" && !H.Kaipo?.is(actorAt(s, ...c.target)))
           .sort((m, n) => (actorAt(s, ...m.target)?.lf ?? Infinity) - (actorAt(s, ...n.target)?.lf ?? Infinity));
         for (const cand of strikes) { const alt = legal(cand); if (alt) return alt; }
         return null;

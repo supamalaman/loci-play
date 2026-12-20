@@ -420,6 +420,10 @@
       out.arenaData = { ...arena, objects: arena.objects.filter((o) => !o.wreckId),
         ...(arena.vegetation ? { vegetation: { ...arena.vegetation, counts } } : {}) };
     }
+    if (Array.isArray(S.clear) && out.arenaData?.objects?.length) {   // Magistrate M3: tiles the lesson keeps free of scattered furniture and plants
+      const free = new Set(S.clear.map((at) => K(...at)));
+      out = { ...out, arenaData: { ...out.arenaData, objects: out.arenaData.objects.filter((o) => !free.has(K(o.x, o.y))) } };
+    }
     if (fixed && (Array.isArray(S.foes.at) || S.foes.holdTurns > 0)) {   // teaching (SC22, SC23): a fixed foe on its authored tile, holding it for its first turns (the lesson needs a setter with no shot)
       const taken = new Set(out.participants.filter((p) => !/^random-foe-/.test(p.id) && p.at).map((p) => K(...p.at)));
       out = { ...out, participants: out.participants.map((p) => {

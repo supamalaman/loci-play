@@ -29,6 +29,55 @@
       .slice(0, limit);
   }
 
+  // A merged repeat retains its original id and the latest battle. A count of
+  // rows would miss both a repeat and a new case that evicts the oldest one.
+  function review(saved) {
+    const record = normalize(saved);
+    const latest = record.entries.reduce((n, e) => Number.isInteger(e.battle) ? Math.max(n, e.battle) : n, 0);
+    const open = record.entries.filter(isOpen);
+    const closed = record.entries.filter(e => !isOpen(e));
+    return { record, latest, unread: latest > record.seen, open: open.filter(e => e.real !== false),
+      alleged: open.filter(e => e.real === false), closed };
+  }
+
+  // The court and the Codex serve exactly the same jail. Level loss is
+  // paid first. Extra feats come off the remaining stack without a refund.
+  function serveJail(account, jailed, { stripLevels, unlocksUpTo, perkMenu }, date) {
+    const worst = Math.max(...jailed.map((charge) => charge.severity));
+    const jail = { levels: Math.min(3, worst - 1 + jailed.length - 1), feats: Math.min(3, worst - 1) };
+    const before = account.level;
+    const stripped = stripLevels(account, jail.levels, "jail", date);
+    account = stripped.account;
+    const stack = [...account.perkStack], perks = { ...account.perks }, forgotten = [];
+    let seatPick = account.seatPick;
+    for (let i = 0; i < jail.feats && stack.length; i++) {
+      const perk = stack.pop();
+      perks[perk] = Math.max(0, (perks[perk] || 0) - 1);
+      if (perk === "paragonsSeat" && !perks[perk]) seatPick = undefined;
+      forgotten.push(perkMenu[perk]?.name || perk);
+    }
+    account = { ...account, perks, perkStack: stack, seatPick };
+    account.unlocked = unlocksUpTo(account, account.level);
+    return { account, jail, lost: before - account.level, forgotten, stripped: stripped.stripped };
+  }
+
+  // D9. Quoting the cost makes a candidate save. The caller has to confirm
+  // before replacing the account, and can discard the quote at no cost.
+  function turnIn(account, helpers, date = new Date().toISOString()) {
+    const record = normalize(account.record);
+    const open = record.entries.filter(isOpen);
+    if (!open.length) return null;
+    const severity = e => Number.isInteger(e.severity) ? e.severity : crimes[e.kind] ?? 1;
+    const jailed = open.map(e => ({ severity: severity(e) })).filter(c => c.severity >= 2);
+    const result = jailed.length ? serveJail(account, jailed, helpers, date)
+      : { account, jail: null, lost: 0, forgotten: [], stripped: [] };
+    // Voluntary service is not a trial. Preserve both prior verdicts and untried allegations.
+    record.entries = record.entries.map(e => !isOpen(e) ? e : { ...e,
+      absolved: { how: "punished", sentence: severity(e) >= 2 ? "jail" : "surrender", battle: account.battles, date } });
+    record.law = Math.min(0, record.law + 1);
+    return { ...result, count: open.length, account: { ...result.account, record: normalize(record) } };
+  }
+
   function settle(account, state, { stripLevels, unlocksUpTo, perkMenu }, { test = false, practice = false, date = new Date().toISOString() } = {}) {
     if (test || practice || !state.outcome) return { account, lines: [] };
     const record = normalize(account.record), battle = account.battles;
@@ -46,7 +95,7 @@
     function resolve(entry, verdict, sentence) {
       entry.tried = true;
       entry.verdict = verdict;
-      if (verdict === "acquitted" || sentence) entry.absolved = { how: verdict === "acquitted" ? "acquitted" : "punished", sentence: sentence || null, battle };
+      if (verdict === "acquitted" || sentence) entry.absolved = { how: verdict === "acquitted" ? "acquitted" : "punished", sentence: sentence || null, battle, date };
     }
 
     const breaches = cls.courtBreaches || Object.entries(cls.lawEvidence?.player || {}).flatMap(([by, entries]) =>
@@ -111,7 +160,6 @@
       if (docket.judgment === "fought" && !caught) for (let i = jailed.length - 1; i >= 0; i--) {   // fought free: nothing was applied, so the charges stay open
         if (!jailed[i].sentence) jailed.splice(i, 1);
       }
-      let jail = null;
       if (acceptedSword) {   // M2b (3.5): the erase replaces jail — it is total, served at battle end whether the Sword killed, was dodged, or was dispelled
         account = stripLevels(account, (account.level || 1) - 1, "death sentence", date).account;
         account = { ...account, perks: {}, perkStack: [], seatPick: undefined };
@@ -119,21 +167,9 @@
         lines.push("Sentenced to death. Every level and every feat is gone.");
       }
       if (jailed.length && !acceptedSword) {
-        const worst = Math.max(...jailed.map((charge) => charge.severity));
-        jail = { levels: Math.min(3, worst - 1 + jailed.length - 1), feats: Math.min(3, worst - 1) };
-        const before = account.level;
-        account = stripLevels(account, jail.levels, "jail", date).account;
-        const stack = [...account.perkStack], perks = { ...account.perks }, forgotten = [];
-        let seatPick = account.seatPick;
-        for (let i = 0; i < jail.feats && stack.length; i++) {
-          const perk = stack.pop();
-          perks[perk] = Math.max(0, (perks[perk] || 0) - 1);
-          if (perk === "paragonsSeat" && !perks[perk]) seatPick = undefined;
-          forgotten.push(perkMenu[perk]?.name || perk);
-        }
-        account = { ...account, perks, perkStack: stack, seatPick };
-        account.unlocked = unlocksUpTo(account, account.level);
-        lines.push(`Jail. ${before - account.level} levels lost. Feats forgotten: ${forgotten.join(", ") || "none"}. Prison wears a person down.`);
+        const served = serveJail(account, jailed, { stripLevels, unlocksUpTo, perkMenu }, date);
+        account = served.account;
+        lines.push(`Jail. ${served.lost} levels lost. Feats forgotten: ${served.forgotten.join(", ") || "none"}. Prison wears a person down.`);
       }
       const guilty = [];
       for (const charge of charges) {
@@ -174,5 +210,5 @@
     return { account: { ...account, record: normalize(record) }, lines };
   }
 
-  return { normalize, priors, settle, lawView };
+  return { normalize, priors, settle, lawView, review, turnIn };
 });

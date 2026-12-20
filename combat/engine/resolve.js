@@ -622,7 +622,7 @@
           const channel=C.conceptDamageTypes[t.lastTechniqueConcept]||"nigredo";
           t.status.silenced={channel,until:t.ownerTurns+1};
           const ann=!!t.status.annotated; let note="",exId=null;
-          if(ann){const r=cipherExpose(t,inst.potency||0); exId=r.id; note=` for ${r.pot} soul`; H.woundSoul(s,a,t,r.pot);}
+          if(ann){const r=cipherExpose(t,inst.potency||0); exId=r.id; const lost=H.woundSoul(s,a,t,r.pot); note=` for ${lost} soul`;}
           log(s,{kind:"effect",actor:a.id,target:t.id,tiles:[[t.x,t.y]],text:`${a.name} redacts ${t.name}'s ${channel} verse until their next turn start${note}.`,why:[`Sealed: ${channel} techniques are refused.`,...(ann?["The mark reads back: the soul takes the verse instead."]:["Unmarked: the seal lands, but nothing reads back."]),...(exId?[`The record contradicts the fresh lie [${exId}].`]:[])]});
           return;
         }

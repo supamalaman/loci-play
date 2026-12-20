@@ -131,6 +131,21 @@
         a.lastRecoverTurn = a.ownerTurns;
         const before = a.pf; a.pf = Math.min(a.maxPF, a.pf + s.rules.recover.amount);
         log(s, { kind: "act", actor: a.id, text: `${a.name} recovers ${a.pf - before} ΦF (${a.pf}/${a.maxPF}). Not again next turn.` });
+        // Center Self (SA1, R-20261217-47). Look from the recovering fighter's side.
+        // An enemy outside two tiles cannot block this, regardless of their weapon.
+        if (H.Instinct.standing(a) && !a.husk && !a.soulless && !a.projected && !a.soulOf
+            && a.soul != null && a.maxSoul != null && a.soul < a.maxSoul) {
+          const threat = Object.values(s.actors).some(u => H.Instinct.standing(u) && !u.notArrived
+            && !u.escaped && !u.returned && !u.husk && !u.soulless
+            && Math.abs(u.x - a.x) + Math.abs(u.y - a.y) <= 2 && H.stanceFor(s, a, u) === "enemy");
+          if (!threat) {
+            const gain = Math.min(4, a.maxSoul - a.soul);
+            a.soul += gain;
+            log(s, { kind: "act", actor: a.id, target: a.id, spiritual: true, amount: gain,
+              text: `${a.name} centers their spirit (+${gain} soul).`,
+              why: ["Unthreatened recovery steadies the soul toward its starting strength."] });
+          }
+        }
         const snap = H.snapBack(s, a); if (snap) log(s, { kind: "heal", actor: a.id, target: a.id, text: snap.text, why: ["Animated Body: once a battle, a Recover straightens one injury grade (worst first, then legs, arms, head)."] });
         H.Kaipo?.rested(s, a);
       },

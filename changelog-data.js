@@ -3,6 +3,118 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.604",
+      "date": "2026-12-19",
+      "items": [
+        {
+          "kind": "art",
+          "text": "Ice Court stands before a wall of ice, and Punchbowl Rim sits on its own crater.",
+          "shelf": "claude-arena-surroundings-1-build"
+        },
+        {
+          "kind": "changed",
+          "text": "In The Wound Speaks, both foes now have Bicameral Mind. Their temperament shapes how they fight once wounded.",
+          "shelf": "claude-bicameral-bm1-build"
+        },
+        {
+          "kind": "art",
+          "text": "Seven pieces of clothing have new pictures.",
+          "shelf": "claude-clothing-icons-cut"
+        },
+        {
+          "kind": "art",
+          "text": "The Dragon has been redrawn whole, with both wings and both legs.",
+          "shelf": "claude-dragon-boss-recut"
+        },
+        {
+          "kind": "art",
+          "text": "The Plumed hat and the Sorcerer's hat have new pictures.",
+          "shelf": "claude-hat-icons-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "on larger boards the floor no longer covers pillars, pool edges and walls.",
+          "shelf": "claude-iso-depth-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "foes' drone towers, ravens, songs and summons no longer single out Kaipo, and Bastet no longer skips her turn when he is near.",
+          "shelf": "claude-kaipo-auto-choices-build"
+        },
+        {
+          "kind": "new",
+          "text": "choose in your pack whether Kaipo comes along. Quick battle and Work the Job now let you pack first.",
+          "shelf": "claude-kaipo-pack-choice-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "the keepers now say which Seeds go toward your debt.",
+          "shelf": "claude-keeper-debt-words-build"
+        },
+        {
+          "kind": "new",
+          "text": "the Codex keeps your court record, you can turn yourself in there, and a scenario, Court Is in Session, teaches it.",
+          "shelf": "claude-magistrate-m3-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "with two patches of the same moss, Strike and Burn act on the one you choose.",
+          "shelf": "claude-moss-two-mats-build"
+        },
+        {
+          "kind": "new",
+          "text": "the Scribing desk's four sections fold, and the desk remembers how you left them.",
+          "shelf": "claude-scribing-c0h-build"
+        },
+        {
+          "kind": "new",
+          "text": "the Monster Bank is open in the Ledger House. Save Seeds, borrow, and stake ventures.",
+          "shelf": "claude-seed-bank-sb4-build"
+        },
+        {
+          "kind": "new",
+          "text": "Open Refuge in Two Exits to see why the bay above you still leaves only two exits. With Cards open, Tab moves to that proof.",
+          "shelf": "codex-growth-gap-gg2-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Guard and Ward protect your soul. Recover with no standing enemy within two tiles to mend up to four soul.",
+          "shelf": "codex-soul-damage-sa1-build"
+        },
+        {
+          "kind": "new",
+          "text": "Kaipo's Goodest Boy rally, tennis ball, treats, sit curl, and pack pictures.",
+          "shelf": "grok-kaipo-ka2-build"
+        },
+        {
+          "kind": "art",
+          "text": "The Warden now holds a different sword guard for each stance: high, middle and low.",
+          "shelf": "grok-kenjutsu-k4-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Tallyman’s Offer waits for Accept or Decline instead of lending on its own.",
+          "shelf": "grok-offer-player-terms-build"
+        },
+        {
+          "kind": "new",
+          "text": "First real Super Villain fight opens skippable origin cards over the battle.",
+          "shelf": "grok-villain-v1-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Fighters weigh useful traits and loan repayments. The Tallyman checks for a willing borrower and can finish a fight first.",
+          "shelf": "muse-coinflip-step2-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Opponents no longer spend their last action points walking toward an attack they cannot make.",
+          "shelf": "muse-last-ap-walk-build"
+        }
+      ],
+      "behindTheScenes": 6
+    },
+    {
       "version": "1.3.603",
       "date": "2026-12-18",
       "items": [
@@ -75,58 +187,6 @@
         }
       ],
       "behindTheScenes": 6
-    },
-    {
-      "version": "1.3.601",
-      "date": "2026-12-16",
-      "items": [
-        {
-          "kind": "new",
-          "text": "Hard to Read perk (a weakness an enemy has marked on you adds 10% less per rank).",
-          "shelf": "gemini-ai-insight-inp-build"
-        },
-        {
-          "kind": "changed",
-          "text": "gun-sprite characters start battles armed with it; a tool-slot gun overrides the drawn one.",
-          "shelf": "gemini-drawn-guns-gu6-build"
-        },
-        {
-          "kind": "changed",
-          "text": "contact and field abilities play hit and burst sets; placed or self abilities pick delivery frames; fire, ice and earth show spell strips.",
-          "shelf": "gemini-fx-upgrade-build"
-        },
-        {
-          "kind": "new",
-          "text": "Rooted Stance (first covered hit each round takes 1 less LF per rank) and Riposte (+2 potency answering a heavy from stance).",
-          "shelf": "gemini-kenjutsu-kp-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "a lone Architect's Live Draft can no longer seal a unit off every edge or leave one with no legal step.",
-          "shelf": "gemini-lone-architect-exits-lx1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Long Arm perk (cap 2) — Warrant reaches 1 tile farther per rank.",
-          "shelf": "gemini-mjp-long-arm-build"
-        },
-        {
-          "kind": "new",
-          "text": "Dry Shod perk (standing dry under a vow on Lagoon Walkways mends +1 soul per rank).",
-          "shelf": "gemini-overwater-resort-or2p-build"
-        },
-        {
-          "kind": "new",
-          "text": "Hospitality's Tea lens unlocks in the Lens menu once all three refinement legs complete.",
-          "shelf": "gemini-tea-t3-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "The Commune hint now shows the real price and LF. Class attacks build ultimate charge only when they land, at the normal rate.",
-          "shelf": "parbuckle-log-fixes-build"
-        }
-      ],
-      "behindTheScenes": 13
     }
   ]
 };

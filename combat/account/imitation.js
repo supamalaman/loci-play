@@ -14,7 +14,12 @@
   else root.ConceptCombatImitation = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const rules = { ap: 20, tempBattles: 3, base: 0.85, perDifficulty: 0.15, perCounter: 0.15, perSynergy: 0.10, demonstratedAdd: 0.10, min: 0.15, max: 0.95,
-    practice: 1, practiceDemonstrated: 2, permanentOver: 2, aiChance: 0.5 };
+    practice: 1, practiceDemonstrated: 2, permanentOver: 2, aiChance: 0.5,
+    // Coin-flip step 2 (loop 1a2727fdfa3; R-20261213-89): a worth for each trait on the AI's
+    // move-score scale (an ordinary strike scores ~10). Animist sits high: it swings fights.
+    // Unnamed traits default to the base; premiums land here as later slices audit them.
+    traitWorthBase: 4, traitWorth: { animist: 12 } };
+  const worthOf = (id) => rules.traitWorth[id] ?? rules.traitWorthBase;
   const chance = ({ difficulty = 1, counters = 0, synergies = 0, demonstrated = false } = {}) =>
     Math.max(rules.min, Math.min(rules.max, rules.base - rules.perDifficulty * (difficulty - 1) - rules.perCounter * counters + rules.perSynergy * synergies + (demonstrated ? rules.demonstratedAdd : 0)));
   const needed = (difficulty = 1) => difficulty + rules.permanentOver;
@@ -32,5 +37,5 @@
     }
     return { account: { ...account, imitation: i }, lines };
   }
-  return { rules, chance, needed, of, carried, settle };
+  return { rules, chance, needed, of, carried, settle, worthOf };
 });

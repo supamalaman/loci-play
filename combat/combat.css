@@ -36,6 +36,9 @@
 .cc-tip { position: absolute; pointer-events: none; background: #0d0c10ee; border: 1px solid #5a5466; border-radius: 6px; padding: 6px 9px; font: max(var(--pn-text-floor), calc(12px * var(--pn-text-step)))/1.45 ui-monospace, Menlo, monospace; max-width: 340px; z-index: 3; }
 .cc-disheartened { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); z-index: 6; max-width: 28rem; padding: 14px 16px; pointer-events: auto; }
 .cc-disheartened p { margin: 0 0 12px; }
+.cc-villain-speech { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); z-index: 7; max-width: 34rem; padding: 16px 18px; pointer-events: auto; }
+.cc-villain-speech p { margin: 0 0 12px; font-size: max(var(--pn-text-floor), calc(15px * var(--pn-text-step))); line-height: 1.45; }
+.cc-villain-speech .cc-row { display: flex; gap: 8px; justify-content: flex-end; }
 
 /* FF-style windows: blue gradient panels, white border */
 .cc-windows { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(250px, 330px); gap: 10px; height: 260px; min-height: 260px; max-height: 260px; }
@@ -547,6 +550,9 @@
 .cc-pack-item > div { flex:1; }
 .cc-pack-item small { display:block; }
 .cc-pack-item button { padding:6px 10px; }
+#ccPackKaipo img { object-fit:contain; image-rendering:pixelated; }
+#ccKaipoComes { min-width:56px; min-height:40px; }
+#ccKaipoComes[aria-checked="true"] { border-color:#e9c46a; }
 .cc-setting-up .cc-graph { z-index:9; width:min(740px,96%); }
 
 /* Attack cinema: a temporary in-window popup; Fast keeps the map presentation. */
@@ -649,6 +655,17 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-gaia-regard { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid #2f4a3a; border-radius: 8px; background: #14201a; }
 .cc-gaia-regard h3 { margin: 0 0 6px; color: #a8d8b0; }
 .cc-gaia-regard ul { margin: 6px 0 0; padding-left: 18px; }
+/* The Monster Bank (Seed Bank SB4) */
+.cc-bank h4 { margin: 14px 0 4px; }
+.cc-bank p { margin: 4px 0; }
+.cc-bank ul { list-style: none; padding-left: 0; }
+.cc-bank li { margin: 0 0 10px; }
+.cc-bank-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.cc-bank-form input[type="number"] { width: 6em; min-height: 32px; margin-left: 4px; padding: 0 8px; border: 1px solid #4a6a58; border-radius: 6px; background: #0e1712; color: #f3f3ff; font: inherit; }
+.cc-bank button:disabled { opacity: .45; }
+.cc-bank-card { margin: 8px 0; padding: 10px 12px; border: 1px solid #e9c46a; border-radius: 8px; }
+.cc-bank-card ol { margin: 6px 0 10px; padding-left: 20px; }
+#ccBankSaid { min-height: 1.4em; color: #e9c46a; }
 /* Strange fruit (Sinkerfruit): Eat reads as a button, and the irreversible confirm stands apart. */
 .cc-fruit ul { list-style: none; padding-left: 0; }
 .cc-fruit li { margin: 4px 0; }

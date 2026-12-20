@@ -217,9 +217,17 @@
   const advertisedReach = (m) => m.area.shape === "radius" ? m.area.radius : m.delivery === "routed" ? m.routeBudget : m.range;
   const PROFILE_KEY = "loci:combat:profile", LAST_KEY = "loci:combat:last", CHAR_KEY = "loci:combat:character";
   const ACCOUNT_KEY = "loci:combat:account:v1";
+  // The account bytes this window last read or wrote. A surrender cannot be undone,
+  // so it is refused when the stored save has moved on (another window played).
+  let accountBytes;
+  function writeStored(key, value) {
+    const bytes = JSON.stringify(value);
+    localStorage.setItem(key, bytes);
+    if (key === ACCOUNT_KEY) accountBytes = bytes;
+  }
   const store = {
     get(key, d) { try { return JSON.parse(localStorage.getItem(key)) ?? d; } catch { return d; } },
-    set(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } },
+    set(key, v) { try { writeStored(key, v); return true; } catch { return false; } },
     remove(key) { try { localStorage.removeItem(key); } catch {} },   // save-file import clears keys the file lacks
     keys(prefix) { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } } catch {} return out; },   // save-file export lists the per-character pins keys
   };
@@ -869,6 +877,7 @@
     U.llmSettings = store.get("loci:llm:settings", { provider: "fake", baseURL: "http://127.0.0.1:1234/v1", model: "" });
     try {
       const saved = A.readSave(localStorage.getItem(ACCOUNT_KEY));
+      accountBytes = localStorage.getItem(ACCOUNT_KEY);
       U.saveBroken = saved.broken; U.saveBrokenAcked = false;   // a broken save boots a fresh profile but is never overwritten (loop 1a19dca6b72)
       if (saved.broken) console.warn("Loci account save could not be read; the game will not overwrite it. Clear it to save again.");
       U.account = Loot.withBags(saved.raw ? A.deserialize(saved.raw) : A.fromLegacyProfile(U.profile, { name: "Warden", choose: true }));   // S2: a genuinely fresh profile is asked to choose (fromLegacyProfile keeps veterans out);
@@ -1360,10 +1369,18 @@
       U.account = { ...U.account, packPrefs: currentPack() };
       saveAccount();
     }
+    // Kaipo comes along unless you ask him to stay (Mala, 2026-12-19). Kept on the account, like the pack; start() reads it.
+    const kaipoComes = () => !U.account.kaipoStays;
+    const kaipoWords = () => kaipoComes() ? "He starts beside you in random and open battles." : "He waits for you, and greets you after the battle.";
+    const kaipoTag = () => kaipoComes() ? "· with Kaipo" : "· without Kaipo";
+    function kaipoRow() {
+      const K = C.rules.companions?.kaipo; if (!K) return "";
+      return `<div class="cc-pack-item" id="ccPackKaipo"><img src="${esc(new URL(faceFile("kaipo", "happy"), document.baseURI).href)}" alt="" width="40" height="40"><div><b id="ccKaipoName">Bring ${esc(K.name)}</b><small id="ccKaipoWords">${kaipoWords()}</small></div><button type="button" role="switch" id="ccKaipoComes" aria-checked="${kaipoComes()}" aria-labelledby="ccKaipoName" aria-describedby="ccKaipoWords">${kaipoComes() ? "Yes" : "No"}</button></div>`;
+    }
     function setupPack() {
       const slots=Loot.battleSlots(U.account),names=U.packSelection.map(id=>Loot.data.consumables[id]?.name||id);
       const items=Object.entries(U.account.stash).filter(([id,n])=>n>0&&Loot.data.consumables[id]&&!Loot.data.consumables[id].outsideBattle);
-      return `<details class="cc-item-pack" ${U.setupPanels.pack?"open":""}><summary>▣ Item pack <small>${U.packSelection.length}/${slots}</small></summary><div class="cc-pack-body"><p class="cc-muted">${names.map(esc).join(" · ")||"Nothing packed yet"}</p>${items.map(([id,n])=>{const item=Loot.data.consumables[id],planned=U.packSelection.filter(x=>x===id).length,available=packAvailable(id);return `<div class="cc-pack-item">${itemIcon(id,item.name)}<div><b title="${esc(item.text)}">${esc(item.name)}</b><small>${esc(item.text)} · Available ${available} · packed ${planned}</small></div><button type="button" data-setup-pack="${id}" ${planned>=available||U.packSelection.length>=slots?"disabled":""} aria-label="Pack ${esc(item.name)}">＋</button><button type="button" data-setup-unpack="${id}" ${!planned?"disabled":""} aria-label="Unpack ${esc(item.name)}">−</button></div>`;}).join("")||`<p class="cc-muted">No battle items in your stash. The field shop and battle rewards supply items.</p>`}<div class="cc-row"><button type="button" id="ccSetupPackClear" ${!names.length?"disabled":""}>Clear pack</button><button type="button" id="ccAccount">Gear &amp; field shop ↗</button></div></div></details>`;
+      return `<details class="cc-item-pack" ${U.setupPanels.pack?"open":""}><summary>▣ Item pack <small>${U.packSelection.length}/${slots}</small> <small id="ccKaipoTag">${kaipoTag()}</small></summary><div class="cc-pack-body">${kaipoRow()}<p class="cc-muted">${names.map(esc).join(" · ")||"Nothing packed yet"}</p>${items.map(([id,n])=>{const item=Loot.data.consumables[id],planned=U.packSelection.filter(x=>x===id).length,available=packAvailable(id);return `<div class="cc-pack-item">${itemIcon(id,item.name)}<div><b title="${esc(item.text)}">${esc(item.name)}</b><small>${esc(item.text)} · Available ${available} · packed ${planned}</small></div><button type="button" data-setup-pack="${id}" ${planned>=available||U.packSelection.length>=slots?"disabled":""} aria-label="Pack ${esc(item.name)}">＋</button><button type="button" data-setup-unpack="${id}" ${!planned?"disabled":""} aria-label="Unpack ${esc(item.name)}">−</button></div>`;}).join("")||`<p class="cc-muted">No battle items in your stash. The field shop and battle rewards supply items.</p>`}<div class="cc-row"><button type="button" id="ccSetupPackClear" ${!names.length?"disabled":""}>Clear pack</button><button type="button" id="ccAccount">Gear &amp; field shop ↗</button></div></div></details>`;
     }
     const GEAR_SLOT_LABEL = { head: "Head", body: "Body", feet: "Feet", tool: "Tool", charm: "Charm" };
     // ── Kit board (Mala, 2026-10-25: "change the inventory system to be drag and drop"). Drag items between the stash, the
@@ -1613,7 +1630,9 @@
       U.mode = "town"; stopAi(); host.classList.add("cc-setting-up");
       const ov = $("ccOverlay"); ov.hidden = false; ov.classList.add("cc-town-host");
       leaveTown(); ov.classList.add("cc-town-host");
-      U.town = TOWN.create(ov, { nav: TOWN_NAV, onOpen: openFromTown, startAt: U.townPos, startFacing: U.townFacing });
+      const newCase = root.ConceptCombatCourtRecord?.review(U.account.record).unread;
+      const nav = newCase ? TOWN_NAV.map(n => n.id === "codex" ? { ...n, label: `${n.label} ● New entry` } : n) : TOWN_NAV;
+      U.town = TOWN.create(ov, { nav, onOpen: openFromTown, startAt: U.townPos, startFacing: U.townFacing });
       mountKeeper(ov, "townWalk");   // the Mad Scientist (S5): the side nav's reserved slot under its Town heading; the greeting plays once per walk
     }
     const acceptedPosting = () => { const b = U.account?.board; return b?.accepted ? (b.postings || []).find((m) => m.id === b.accepted) || null : null; };   // the job the chain scenarios fight (modes/scenarios.js chainFor)
@@ -1630,7 +1649,7 @@
         <div class="cc-row"><button type="button" id="ccBoardBack">Back</button></div></div>`;
       ov.querySelectorAll("[data-board-accept]").forEach((x) => x.onclick = () => { const r = Board.accept(U.account, x.dataset.boardAccept); if (r.ok) saveAccount(); showBoard(r.ok ? "Job accepted: fight THEIR fight." : r.error); });
       const wk = ov.querySelector("[data-board-work]");
-      if (wk) wk.onclick = () => startSafely({ randomEncounter: true, everything: true, opener: "player", workTheJob: true });
+      if (wk) wk.onclick = () => openRandomPack("board");
       const ab = ov.querySelector("[data-board-abandon]");
       if (ab) ab.onclick = () => { U.account = Board.abandon(U.account); saveAccount(); showBoard("Walked away clean: no penalty, no pay."); };
       $("ccBoardBack").onclick = () => showSetup(); $("ccBoardBack").focus();
@@ -1695,13 +1714,86 @@
     const CODEX_KEY = "loci:combat:codex-open:v1";
     function codexOpenMap() { const raw = store.get(CODEX_KEY, {}); return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}; }
     function setCodexOpen(id, on) { const m = codexOpenMap(); if (on) m[id] = true; else delete m[id]; store.set(CODEX_KEY, m); }
+    // T14. Charges are account data. Keep their origin separate from the outcome:
+    // an allegation can end in a sentence, and fighting a sentence leaves it open.
+    function courtBlock(view) {
+      const names = { statuteBreach: "Statute breach", testimony: "Testimony", warrant: "Warrant", contempt: "Contempt",
+        civilianCollateral: "Civilian caught in an attack", civilianAttack: "Attack on a civilian", civilianKilling: "Killing a civilian",
+        resistedJudgment: "Resisting judgment", desecration: "Desecration", conviction: "Conviction" };
+      const when = (date, battle) => /^\d{4}-\d\d-\d\d/.test(date) ? String(date).slice(0, 10) : Number.isInteger(battle) ? `Battle ${battle}` : "";
+      const item = e => {
+        const done = e.absolved;
+        const who = e.victim?.name ? ` · ${esc(e.victim.name)}` : "";
+        const name = `${e.real === false ? "Alleged · " : ""}${esc(names[e.kind])}${e.n > 1 ? ` ×${esc(e.n)}` : ""}`;
+        const day = done ? when(done.date || (done.battle === e.battle ? e.date : null), done.battle) : when(e.date, e.battle);
+        const disposition = !done ? (e.verdict === "guilty" ? "Sentence outstanding" : "Open")
+          : done.how === "acquitted" ? "Acquitted" : done.sentence === "surrender" ? "Turned in" : `Served · ${done.sentence || "sentence"}`;
+        return `<li${done ? ' class="cc-muted"' : ""}><b>${name}</b>${who}<br>${esc(disposition)}${day ? ` · ${esc(day)}` : ""}</li>`;
+      };
+      const group = (title, rows) => rows.length ? `<h5>${title}</h5><ul>${rows.map(item).join("")}</ul>` : "";
+      const open = view.open.length + view.alleged.length;
+      return `<section id="ccCourtRecord" aria-labelledby="ccRecordHeading">
+        <h4 id="ccRecordHeading" tabindex="-1">Your record</h4><p>The law's view of you: ${esc(root.ConceptCombatCourtRecord.lawView(view.record.law))}.</p>
+        ${open ? group("Open charges", view.open) + group("Allegations", view.alleged) : "<p>No open charges.</p>"}
+        ${open ? '<button type="button" id="ccTurnIn">Review surrender costs</button><div id="ccJailReview" hidden></div>' : ""}
+        ${group("Resolved", view.closed)}</section>`;
+    }
+
+    // A palace resident's name: a familiar, or a dream that was bought with a token.
+    const palaceName = id => SM?.data.summons[id]?.name || root.ConceptCombatEnemyDreams?.monsters[id.replace("enemyDream:", "")]?.name || id;
+
+    function recordIsCurrent() {
+      try { return accountBytes === localStorage.getItem(ACCOUNT_KEY); } catch { return false; }
+    }
+    function bindSurrender() {
+      const review = $("ccTurnIn"), panel = $("ccJailReview");
+      if (!review || !panel) return;
+      const locked = () => U.saveBroken || U.testSnapshot || testBattle() || !recordIsCurrent();
+      const problem = () => {
+        panel.hidden = false;
+        panel.innerHTML = '<p role="alert">Could not save the decision. Your record is unchanged.</p>';
+        review.hidden = false; review.focus();
+      };
+      review.onclick = () => {
+        if (locked()) return problem();
+        const source = U.account, stored = accountBytes;
+        const quote = root.ConceptCombatCourtRecord.turnIn(source, { stripLevels: A.stripLevels, unlocksUpTo: A.unlocksUpTo, perkMenu: A.rules.perkMenu });
+        if (!quote) return;
+        const names = quote.stripped.map(cost => cost.kind === "perk" ? (A.rules.perkMenu[cost.line]?.name || cost.line) : null).filter(Boolean);
+        // Every familiar that leaves the palace, whatever brought it: a token, its level or Paragon's Seat.
+        const familiars = (source.unlocked || []).filter(id => !quote.account.unlocked.includes(id)).map(id => `Familiar · ${palaceName(id)}`);
+        const points = quote.stripped.filter(cost => cost.kind === "point").length;
+        const tokens = (source.familiars?.tokens || 0) - (quote.account.familiars?.tokens || 0);
+        const costs = [...(points ? [`${points} perk point${points === 1 ? "" : "s"}`] : []), ...names, ...familiars, ...quote.forgotten];
+        if (tokens > 0) costs.push(`${tokens} familiar token${tokens === 1 ? "" : "s"}`);
+        const line = `You will lose ${quote.lost} level${quote.lost === 1 ? "" : "s"}.${costs.length ? ` You also give up ${costs.join(", ")}.` : ""}`;
+        review.hidden = true;
+        panel.hidden = false;
+        panel.innerHTML = `<p id="ccSurrenderCost">Turn yourself in on ${quote.count} open ${quote.count === 1 ? "entry" : "entries"}, including any allegations. ${esc(line)} The law will see you as ${esc(root.ConceptCombatCourtRecord.lawView(quote.account.record.law))}. This cannot be undone.</p>
+          <button type="button" id="ccCancelJail">Cancel</button> <button type="button" id="ccServeJail" aria-describedby="ccSurrenderCost">Turn myself in</button>`;
+        $("ccCancelJail").onclick = () => { panel.hidden = true; panel.replaceChildren(); review.hidden = false; review.focus(); };
+        $("ccCancelJail").focus();
+        $("ccServeJail").onclick = () => {
+          // Decline an old quote if a second window has saved a different account.
+          if (locked() || U.account !== source || accountBytes !== stored
+            || !store.set(ACCOUNT_KEY, A.serialize(quote.account))) return problem();
+          U.account = quote.account;
+          U.profile = { ...U.profile, xp: U.account.xp, level: U.account.level };
+          store.set(PROFILE_KEY, U.profile);
+          showCodex(`Surrender accepted. ${quote.lost} level${quote.lost === 1 ? "" : "s"} lost.${costs.length ? ` Given up · ${costs.join(", ")}.` : ""}`);
+          $("ccRecordHeading")?.focus();
+        };
+      };
+    }
+
     function showCodex(note = "", refused = false) {
       U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
       if (!LB) { ov.innerHTML = `<div class="cc-card"><p>The Codex is closed.</p><button type="button" id="ccCodexBack">← Back</button></div>`; $("ccCodexBack").onclick = () => showSetup(); return; }
       const lg = LB.fresh(U.account.legacy), led = lg.ledger, nameOf = (id) => C.abilities[id]?.name || LB.partsOf(id, C)?.sourceName || lg.scribed.find((d) => d.id === id)?.name || id;
       const takeInfo=id=>{const p=LB.partsOf(id,C),count=lg.parts.filter(x=>x.source===id).length;return count?`Unspent parts already owned ×${count}`:p?.effects?.length?`Recover: ${p.effects.map(e=>e.label).join(", ")}`:"No adapters yet: it can still be Taken apart for its carrier.";};
       const books = LB.shop(lg, U.account.battles || 0), save = (l, msg) => { U.account.legacy = l; saveAccount(); showCodex(msg); };
-      const lawView = root.ConceptCombatCourtRecord?.lawView?.(root.ConceptCombatCourtRecord.normalize(U.account.record).law);   // M2b (3.6): the Codex shows standing now; the M3 record block subsumes this line
+      const cases = root.ConceptCombatCourtRecord?.review(U.account.record);
+      const openCount = cases && cases.open.length + cases.alleged.length;
       const W = root.ConceptCombatWorkshop || null;   // landing 2 / A7: Recopy row calls W.recopy; defStamp 2 is the current tariff (workshop.js)
       const TARIFF_STAMP = root.ConceptCombatDeskMargin?.table?.tariff?.defStamp ?? 2;   // landing2 rework: read the stamp, don't pin 2
       const copyBtn = (id) => { const p = LB.partsOf(id, C), T = root.ConceptCombatDeskMargin?.table?.transcribe; if (!p || !T || !(p.effects || []).length) return ""; const st = lg.journal?.studies?.[id], waived = !!(st?.complete && !st.transcribed), price = T.seeds + T.perComponent * (p.effects || []).length, off = lg.parts.some((x) => x.source === id) || (!waived && (U.account.seeds || 0) < price) || lg.transcribedAt?.[id] === (U.account.battles || 0); return ` <button type="button" data-copy-parts="${esc(id)}"${off ? " disabled" : ""}>Copy parts · ${waived ? "free: study complete" : `${price} Seeds`}</button>`; };   // landing 2 / B1e
@@ -1722,7 +1814,8 @@
             ${st.complete && !st.donated ? `<button type="button" data-donate="${esc(st.technique)}">Donate (+1 favor)</button>` : ""}${st.complete && canMem && !lg.memory.held.includes(st.technique) ? `<button type="button" data-memorize="${esc(st.technique)}" ${pr < LB.MEMORIZE_AT ? "disabled" : ""}>Memorize</button>` : ""}${st.complete && !canMem ? `<small class="cc-muted">can't be held: ${esc(LB.unmemorizableWhy(st.technique, C) || "sealed")}</small>` : ""}${st.complete && boss ? `<button type="button" data-take="${esc(st.technique)}" ${LB.legendary(lg) && !lg.parts.some(p=>p.source===st.technique) ? "" : "disabled"}>Take apart${LB.legendary(lg) ? "" : " (needs a legendary tradition)"}</button>` : ""}</div>`; }).join("") : `<p class="cc-muted">Empty. In battle, Observe ▸ Take notes on a technique a foe used: it spends your reaction. Three notes finish a study.</p>`}`)}
         ${cx("notebook", "Field notebook", lg.findingNotebook.length, `${lg.findingNotebook.length ? lg.findingNotebook.map(f=>`<p>${esc(f.text)} <small>· ${esc(f.method)} · via ${esc(f.viaName||f.originName||f.via||f.origin)}</small></p>`).join("") : `<p class="cc-muted">Record a learned or verified finding during battle to preserve it here.</p>`}`)}
         ${cx("systems", "Systems studied", `${sysSeen.length}/${sysRows.length}`, `<p class="cc-muted">The first look at each kind of Observe is kept here. A system you have not studied yet is marked “Not studied yet”.</p>${sysRows.map((r) => (U.account.seenSystems || {})[r.k] ? `<div class="cc-hall-offer"><div><b>${esc(r.n.title)}</b><p>${esc(r.n.text)}</p></div></div>` : `<div class="cc-hall-offer"><div><b>${esc(r.n.title)}</b> <small class="cc-muted">Not studied yet</small></div></div>`).join("")}`)}
-        ${root.ConceptCombatPracticeTrial ? cx("court", "The court", "practice", `<p class="cc-muted">Practice a trial on a made-up case, tried by the real court rules. Nothing you do here counts: no record, no Fame, no cost.</p>${lawView ? `<p>The law's view of you: ${esc(lawView)}.</p>` : ""}<button type="button" class="cc-primary" id="ccPracticeTrial">Practice a trial ↗</button>`) : ""}
+        ${cases || root.ConceptCombatPracticeTrial ? cx("court", "The court", openCount ? `${openCount} open` : "practice", `${cases ? courtBlock(cases) : ""}
+          ${root.ConceptCombatPracticeTrial ? '<p class="cc-muted">Practice a trial on a made-up case, tried by the real court rules. Nothing you do here counts: no record, no Fame, no cost.</p><button type="button" class="cc-primary" id="ccPracticeTrial">Practice a trial ↗</button>' : ""}`) : ""}
         ${PF && CM ? (() => { const rows = PF.species().map((t) => ({ t, pr: CM.profile(t), nt: PF.notes(U.account.plantFacts, t) })).filter((r) => r.pr && r.nt.N), heard = rows.reduce((n, r) => n + r.nt.n, 0), all = rows.reduce((n, r) => n + r.nt.N, 0);
           return cx("plantnotes", "Plant field notes", `${heard}/${all}`, `<p class="cc-muted">What each plant has told you when it answered a commune. A fact you have not heard yet shows as a numbered blank. Each time a plant answers a commune you hear one of its facts, a new one first until you have heard them all.</p>${rows.map((r) => `<details class="cc-fn-species"><summary><b>${esc(r.pr.common)}</b> <small>${r.nt.n} of ${r.nt.N} heard${r.nt.cycles ? ` · ${r.nt.n >= r.nt.N ? "all" : "the earlier facts"} ${r.nt.cycles > 1 ? `${r.nt.cycles} times` : "once"}` : ""}</small></summary><ol>${r.nt.bank.map((f, i) => r.nt.heard.includes(f.id) ? `<li><span>${esc(f.text)}</span> <small class="cc-muted">Source: ${esc(f.source)}</small></li>` : `<li class="cc-fn-blank" aria-label="Not heard yet">Not heard yet</li>`).join("")}</ol></details>`).join("")}`); })() : ""}
         ${CardsUI?.almanac ? (() => { const al = CardsUI.almanac(U.account); return cx("cardalmanac", "Card almanac", `${al.playable}/${al.total}`, al.html); })() : ""}
@@ -1743,10 +1836,15 @@
       ov.querySelectorAll("[data-take]").forEach((b) => b.onclick = () => { const r = LB.disassemble(U.account.legacy, b.dataset.take, C); r.ok ? save(r.legacy, `Taken apart: ${nameOf(b.dataset.take)}. Its parts are on the table.`) : showCodex(r.error, true); });
       ov.querySelectorAll("[data-copy-parts]").forEach((b) => b.onclick = () => { const r = LB.transcribe(U.account, b.dataset.copyParts, C); if (!r.ok) { showCodex(r.error, true); return; } U.account = r.account; saveAccount(); showCodex(`Copied the parts: ${nameOf(b.dataset.copyParts)} (${r.waived ? "free: study complete" : `${r.price} Seeds`}). The memory copy is kept.`); });   // landing 2 / B1e
       ov.querySelectorAll("[data-recopy]").forEach((b) => b.onclick = () => { if (!W?.recopy) { showCodex("The desk cannot recopy on this page.", true); return; } const r = W.recopy(U.account, b.dataset.recopy); if (!r.ok) { showCodex(r.error, true); return; } U.account = r.account; saveAccount(); showCodex(`Recopied under the new tariff: ${r.technique.name} now costs ${r.technique.ap} AP and ${r.technique.cost} ΦF.`); });   // landing 2 / A7
-      $("ccOpenWorkshop").onclick = () => root.ConceptCombatWorkshopUI.mount(ov, { getAccount: () => U.account, save: account => { if (U.saveBroken) saveRefused(); else localStorage.setItem(ACCOUNT_KEY, JSON.stringify(A.serialize(account))); U.account = account; }, C, E, back: () => showCodex(), keeper: mountDeskKeeper });
+      $("ccOpenWorkshop").onclick = () => root.ConceptCombatWorkshopUI.mount(ov, { getAccount: () => U.account, save: account => { if (U.saveBroken) saveRefused(); else writeStored(ACCOUNT_KEY, A.serialize(account)); U.account = account; }, C, E, back: () => showCodex(), keeper: mountDeskKeeper });
       $("ccPracticeTrial")?.addEventListener("click", () => root.ConceptCombatPracticeTrial?.mount(ov, { back: () => { showCodex(); $("ccPracticeTrial")?.focus(); } }));   // M0 practice trial (claude-magistrate-court-spec 1.4): writes nothing
       $("ccCodexBack").onclick = () => showSetup(); $("ccCodexBack").focus();
+      if (cases?.unread && !U.saveBroken && !U.testSnapshot && !testBattle() && recordIsCurrent()) {
+        const next = { ...U.account, record: { ...cases.record, seen: cases.latest } };
+        if (store.set(ACCOUNT_KEY, A.serialize(next))) U.account = next;
+      }
       mountKeeper(ov, "codex", refused ? { event: "refuse" } : {});   // the Magistrate (S4a): the reserved slot in .cc-codex-head, above the dropdown sections
+      bindSurrender();
     }
     // The Courthouse (Investigate I5b; claude-investigate-spec 12.2): Laws, Open cases, Closed cases. No keeper of its
     // own until the NPC faces shelf names a judge (keepers.js exemption); the mount call is still made so the window
@@ -1801,7 +1899,7 @@
       U.mode = "setup"; stopAi(); host.classList.add("cc-setting-up");
       const ov = $("ccOverlay"); ov.hidden = false;
       ov.innerHTML = `<div class="cc-card" role="alertdialog" aria-label="Save could not be read"><h2>Save could not be read</h2><p>Your saved game is not valid JSON, so the game cannot load it. Nothing has been overwritten.</p><p>Clear it to start fresh (saving will work again), or play on without saving (your saved game will not be changed).</p><div class="cc-row"><button type="button" id="ccSaveClear" class="cc-primary">Clear the broken save</button><button type="button" id="ccSavePlayOn">Play without saving</button></div></div>`;
-      $("ccSaveClear").onclick = () => { try { localStorage.removeItem(ACCOUNT_KEY); } catch {} U.saveBroken = false; U.account = Loot.withBags(A.fromLegacyProfile(U.profile, { name: "Warden", choose: true })); showSetup(); };
+      $("ccSaveClear").onclick = () => { try { localStorage.removeItem(ACCOUNT_KEY); accountBytes = null; } catch {} U.saveBroken = false; U.account = Loot.withBags(A.fromLegacyProfile(U.profile, { name: "Warden", choose: true })); showSetup(); };
       $("ccSavePlayOn").onclick = () => { U.saveBrokenAcked = true; showSetup(); };
       $("ccSaveClear").focus();
     }
@@ -1907,23 +2005,33 @@
     }
     function wireSetupPack() {
       const ov = $("ccOverlay");
+      if ($("ccKaipoComes")) $("ccKaipoComes").onclick = () => {   // in place, so the focus and the open panel stay where they are
+        const { kaipoStays, ...rest } = U.account; U.account = kaipoStays ? rest : { ...rest, kaipoStays: true }; saveAccount();
+        $("ccKaipoComes").setAttribute("aria-checked", kaipoComes()); $("ccKaipoComes").textContent = kaipoComes() ? "Yes" : "No";
+        $("ccKaipoWords").textContent = kaipoWords(); $("ccKaipoTag").textContent = kaipoTag();
+      };
       $("ccSetupPackClear").onclick = () => { U.packSelection = []; U.packReview = []; U.packDraftDirty = true; (U.randomPack ? randomPackScreen : showSetup)(); };
       ov.querySelectorAll("[data-setup-pack]").forEach(b => b.onclick = () => { const id = b.dataset.setupPack; if (U.packSelection.length < Loot.battleSlots(U.account) && U.packSelection.filter(x => x === id).length < packAvailable(id)) { U.packSelection.push(id); U.packReview = []; U.packDraftDirty = true; (U.randomPack ? randomPackScreen : showSetup)(); } });
       ov.querySelectorAll("[data-setup-unpack]").forEach(b => b.onclick = () => { const i = U.packSelection.lastIndexOf(b.dataset.setupUnpack); if (i >= 0) U.packSelection.splice(i, 1); U.packReview = []; U.packDraftDirty = true; (U.randomPack ? randomPackScreen : showSetup)(); });
       $("ccAccount").onclick = showAccount;
     }
     // Q1: Random Battle opens the existing pack picker, expanded, with Start Battle and Back, instead of launching at once.
+    const jobStands = () => !!SCN?.chainFor?.(acceptedPosting());   // the job the pack is for can be abandoned behind it
+    // One step back from the pack: the board for a board job, else the menu. The pack's Back and the app's arrow both come here.
+    function leaveRandomPack() { const board = U.randomJob === "board"; U.randomPack = false; U.packLaunching = false; U.randomJob = false; board ? showBoard() : showSetup(); }
     function randomPackScreen() {
-      U.mode = "setup";
+      U.mode = "setup"; if (U.randomJob && !jobStands()) U.randomJob = false;
       const ov = $("ccOverlay"); ov.hidden = false;
       const review = (U.packReview || []).length ? `<p class="cc-bad" id="ccPackReview" role="status">Not in this pack: ${(U.packReview || []).map(esc).join("; ")}.</p>` : "";
-      ov.innerHTML = `<div class="cc-card cc-setup"><h2>Random Battle</h2><p class="cc-muted">The encounter, the foes and the ground are random. Pack what you carry; an empty pack is allowed.</p>${review}${setupPack()}<p class="cc-bad" id="ccPackError" role="alert" hidden></p><div class="cc-row"><button type="button" class="cc-primary" id="ccStart">Start Battle</button><button type="button" id="ccRandomBack">Back</button></div></div>`;
+      ov.innerHTML = `<div class="cc-card cc-setup"><h2>${U.randomJob ? "Work the Job" : "Random Battle"}</h2><p class="cc-muted">${U.randomJob ? "The fight for the job you accepted, unless the Tallyman meets you first." : "The encounter, the foes and the ground are random."} Pack what you carry; an empty pack is allowed.</p>${review}${setupPack()}<p class="cc-bad" id="ccPackError" role="alert" hidden></p><div class="cc-row"><button type="button" class="cc-primary" id="ccStart">Start Battle</button><button type="button" id="ccRandomBack">Back</button></div></div>`;
       wireSetupPack();
       $("ccStart").onclick = startRandomPack;
-      $("ccRandomBack").onclick = () => { U.randomPack = false; U.packLaunching = false; showSetup(); };
+      $("ccRandomBack").onclick = leaveRandomPack;
       $("ccStart").focus();
     }
-    function openRandomPack() {
+    // job: false, "menu" or "board" (the door to go Back to): Work the Job is a random battle too, and stops here first.
+    function openRandomPack(job = false) {
+      U.randomJob = job;
       U.randomPack = true; U.setupPanels.pack = true; U.packLaunching = false;
       const pref = packPreference();
       U.packReview = pref.missing;
@@ -1931,6 +2039,7 @@
     }
     function startRandomPack() {
       if (U.packLaunching) return;   // a repeated Start, or one while the Exile offer is open, launches once
+      if (U.randomJob && !jobStands()) return randomPackScreen();   // the job went away: say what this battle is before it starts
       const slots = Loot.battleSlots(U.account), stale = [];
       if (U.packSelection.length > slots) stale.push(`the pack holds ${slots}`);
       const counts = packCounts(U.packSelection);
@@ -1945,9 +2054,10 @@
       }
       U.packLaunching = true;
       U.packReview = [];
-      startSafely({ randomEncounter: true, everything: true, opener: "player" });
+      startSafely({ randomEncounter: true, everything: true, opener: "player", ...(U.randomJob ? { workTheJob: true } : {}) });
     }
     function showSetup() {
+      retireVillainSpeech();
       if (U.saveBroken && !U.saveBrokenAcked) return showSaveBroken();
       endTestBattle();   // leaving a test battle unfinished keeps nothing too
       if (U.s && U.llmEnabled) { ++U.llmEpoch; Promise.resolve(opts.llmBridge?.stop?.()).catch(() => {}); U.llmConnection = null; U.llmPaused = false; U.llmReady = true; }
@@ -2097,8 +2207,8 @@
       $("ccNarration").onchange = (ev) => store.set("loci:combat:narration", ev.target.value);
       // Every test battle is one choice in one dropdown (Mala, 2026-10-13). Choosing one starts it.
       $("ccTestBattle").onchange = (ev) => { const t = TEST_BATTLES.find((x) => x.id === ev.target.value); ev.target.value = ""; if (t) startSafely({ encounter: "firstWall", opener: "player", narration: "off", setupOpts: { ...t.options(), testMenu: true } }); };   // testMenu: everything started here is a test battle (1.3.457 audit: themed tests had no "test" in their titles)
-      $("ccRandomEncounter").onclick = openRandomPack;   // Q1 (Battle Pack): Random Battle opens the pack picker first; scripted/autoplay starts call startSafely directly. Mala, 2026-10-09: randomize everything
-      if ($("ccWorkJob")) $("ccWorkJob").onclick = () => startSafely({ randomEncounter: true, everything: true, opener: "player", workTheJob: true });
+      $("ccRandomEncounter").onclick = () => openRandomPack();   // Q1 (Battle Pack): Random Battle opens the pack picker first; scripted/autoplay starts call startSafely directly. Mala, 2026-10-09: randomize everything
+      if ($("ccWorkJob")) $("ccWorkJob").onclick = () => openRandomPack("menu");
       $("ccCustomGame").onclick = () => { const sel = $("ccEncounter"); if (sel) { sel.value = "rosterScrimmage"; sel.onchange?.({ target: sel }); } const p = $("ccScenariosPanel"); if (p) { p.open = true; U.setupPanels.scenarios = true; } flashTip("Custom Game: pick your fighters, then Play scenario."); };
       if ($("ccBossRush")) $("ccBossRush").onclick = () => startSafely({ encounter: "bossRush", opener: "player" });
       $("ccSocketOpponent")?.addEventListener("change", ev => { U.llmEnabled = ev.target.checked; $("ccSocketSettings").hidden = !ev.target.checked; });
@@ -2215,7 +2325,7 @@
         <p class="cc-muted">The Kiln lives in Ledger House; its bench opens it there.</p></div>`;
       $("ccWsClose").onclick = () => { if (returnMode === "setup") showSetup(); else if (returnMode === "town") showTown(); else if (returnMode === "account") showAccount(); else { ov.hidden = true; U.mode = returnMode; render(); pump(); } };
       $("ccWsBench-tree").onclick = () => showWorkshop(returnMode);
-      const deskBtn = $("ccWsBench-desk"); if (deskBtn && deskOpen) deskBtn.onclick = () => root.ConceptCombatWorkshopUI.mount(ov, { getAccount: () => U.account, save: (account) => { if (U.saveBroken) saveRefused(); else localStorage.setItem(ACCOUNT_KEY, JSON.stringify(A.serialize(account))); U.account = account; }, C, E, back: () => showWorkshopHub(returnMode), backLabel: "← Workshop", crumb: "THE WORKSHOP", keeper: mountDeskKeeper });
+      const deskBtn = $("ccWsBench-desk"); if (deskBtn && deskOpen) deskBtn.onclick = () => root.ConceptCombatWorkshopUI.mount(ov, { getAccount: () => U.account, save: (account) => { if (U.saveBroken) saveRefused(); else writeStored(ACCOUNT_KEY, A.serialize(account)); U.account = account; }, C, E, back: () => showWorkshopHub(returnMode), backLabel: "← Workshop", crumb: "THE WORKSHOP", keeper: mountDeskKeeper });
       const kilnBtn = $("ccWsBench-kiln"); if (kilnBtn && kilnOpen) kilnBtn.onclick = () => { U.mode = "setup"; showAccount(); ov.querySelector(".cc-kiln")?.scrollIntoView?.({ block: "center" }); };
       $("ccWsBench-tree").focus();
       mountKeeper(ov, "workshop", { free: workshopFreeNode(), event: "fold:workshop" });   // the Starfarer (S4a): the hub's reserved slot; a revisit plays the fold line (the first entry greets)
@@ -2577,6 +2687,48 @@
       const fruitRows = held.length ? held.map((id) => `<li><b>${esc(FR.FRUITS[id].name)}</b> <small>${esc(FR.FRUITS[id].line)}</small> <button type="button" class="cc-item" data-fruit-sell="${id}">Sell by the tide · 400 Seeds (50 a battle)</button></li>`).join("") : `<li class="cc-muted">No fruit in the stash. Won battles sometimes wash one up.</li>`;
       return `<section class="cc-gaia-regard cc-stall" data-counter="stall"><h3>Stall · market day ${m.day}</h3><p class="cc-muted">Drift ${esc(driftLine)} · standing ${esc(standLine)} · haggle ${Math.round(MK.haggleChance(0, stallTalk()) * 100)}%+ (free with every sale)</p><h4>Vessels</h4><ul>${vesselRows}${orgRows}${charmStall}</ul><h4>Pens · ${pens.length}</h4><ul>${penRows}</ul><h4>Strange fruit</h4><ul>${fruitRows}</ul><h4>Advertise</h4><p>${camp}</p><h4>Buy orders</h4><ul>${orderRows}</ul></section>`;
     }
+    // Seed Bank SB4 (claude-seed-bank-spec): the Monster Bank beside the Stall. account/bank.js bankView owns every number and sentence.
+    function bankBoard() {
+      if (!SBK?.bankView) return "";
+      const v = SBK.bankView(U.account);
+      const form = (id, label, amount, buttons) => `<form class="cc-bank-form" data-bank="${id}"><label>${label} <input type="number" name="n" id="ccBank-${id}" min="1" step="1" inputmode="numeric" value="${amount || ""}"></label>${buttons.map(([act, text, off]) => `<button type="submit" name="act" value="${act}"${off ? " disabled" : ""}>${text}</button>`).join("")}</form>`;
+      const owes = v.state === "open" || v.state === "overdue" || v.state === "credit";
+      const loan = v.state === "none" ? form("loan", "Seeds to borrow", v.amounts.borrow, [["borrow", "Borrow"]])
+        : owes ? form("loan", "Seeds to repay", v.amounts.repay, [["repay", "Repay", !v.seeds]])
+        : `<form class="cc-bank-form" data-bank="loan"><input type="hidden" name="n" value="1"><button type="submit" name="act" value="repay">Close the loan</button></form>`;
+      const lodge = v.state !== "open" ? "" : `<p class="cc-muted">${v.lodged ? `Lodged: ${esc(v.lodged)}. ` : ""}${esc(v.lodgeText)}</p>${v.canLodge.length ? `<div class="cc-bank-form">${v.canLodge.map((x) => `<button type="button" id="ccBankLodge-${x.kind}" data-bank-lodge="${x.kind}">Lodge a ${x.kind} (you have ${x.have})</button>`).join("")}</div>` : ""}`;
+      const ventures = v.ventures.map((x) => `<li data-bank-at="${x.kind}"><b>${esc(x.name)}</b> <span class="cc-muted">${esc(x.how)}</span>${x.running ? `<p>${esc(x.text)}</p>` : form(x.kind, "Stake", v.amounts.stake, [["invest", "Open", v.seeds < v.amounts.stake]])}</li>`).join("");
+      return `<section class="cc-gaia-regard cc-bank" id="ccBank" aria-labelledby="ccBankTitle"><h3 id="ccBankTitle">The Monster Bank</h3><p class="cc-muted">${esc(v.lead)}</p>
+        ${v.taught ? "" : `<div class="cc-bank-card" id="ccBankCard"><b>Your first visit</b><ol>${v.card.map((t) => `<li>${esc(t)}</li>`).join("")}</ol><button type="button" id="ccBankGotIt">Got it</button></div>`}
+        <p id="ccBankSaid" role="status" tabindex="-1"></p>
+        <h4>Savings</h4><p>${esc(v.savingsText)}</p>${form("savings", "Seeds", v.amounts.save || Math.min(v.savings, 100), [["deposit", "Deposit", !v.seeds], ["withdraw", "Withdraw", !v.savings]])}
+        <h4>Loan</h4><p>${esc(v.loanText)}</p>${loan}${lodge}
+        <h4>Ventures</h4><p>${esc(v.ventureText)}</p><ul>${ventures}</ul><p class="cc-muted">${esc(v.capText)}</p></section>`;
+    }
+    function wireBank(ov) {
+      if (!SBK?.bankView || !ov.querySelector("#ccBank")) return;
+      const tell = (text, at) => {   // the answer stands where you pressed, and on the screen (Loupe EX, 2026-12-19)
+        const el = $("ccBankSaid"), li = ov.querySelector(`[data-bank-at="${at}"]`), form = ov.querySelector(`form[data-bank="${at}"]`);
+        if (li) li.append(el); else form?.after(el);
+        el.textContent = text; el.scrollIntoView({ block: "nearest" });
+      };
+      const move = (r, focusId, at) => {   // the reader stays on the control they used; when it is gone, on the answer
+        if (!r.ok) return tell(r.reason, at);
+        const held = U.account; U.account = r.account; saveAccount();
+        if (localStorage.getItem(ACCOUNT_KEY) !== JSON.stringify(A.serialize(U.account))) {   // saveAccount is silent when the browser refuses: the bank takes nothing it could not write down
+          U.account = held; return tell("Could not save, so nothing was moved. Free some browser storage and try again.", at); }
+        showAccount();
+        tell(r.line, at);   // before the focus: an element that moves loses it
+        const back = $(focusId); (back && !back.disabled ? back : $("ccBankSaid")).focus({ preventScroll: true });
+      };
+      const acts = { deposit: SBK.deposit, withdraw: SBK.withdraw, borrow: SBK.takeLoan, repay: SBK.repayLoan };
+      ov.querySelector('form[data-bank="loan"]').onclick = (e) => { if (e.detail > 1) e.preventDefault(); };   // Repay and Borrow share a place: a double click does one of them
+      ov.querySelectorAll("form[data-bank]").forEach((f) => f.onsubmit = (e) => { e.preventDefault();
+        const id = f.dataset.bank, act = (e.submitter || f.querySelector("button:not(:disabled)"))?.value, n = f.elements.n.value;
+        move(act === "invest" ? SBK.openVenture(U.account, id, n) : acts[act](U.account, n), `ccBank-${id}`, id); });
+      ov.querySelectorAll("[data-bank-lodge]").forEach((b) => b.onclick = () => move(SBK.lodgeVessel(U.account, b.dataset.bankLodge), b.id, "loan"));
+      if ($("ccBankGotIt")) $("ccBankGotIt").onclick = () => move({ ok: true, account: SBK.meetBank(U.account), line: "" }, "ccBank-savings", "savings");
+    }
     // Sinkerfruit (OP1; account/fruit.js): fruits in the stash, the one you ate, and Eat as a two-click confirm, because it
     // can't be undone. A second fruit is refused (Mala, 2026-10-27: "refuse the second fruit").
     function fruitCard() {
@@ -2743,7 +2895,7 @@
       ov.hidden = false;
       const stock = Loot.shopStock(U.account, { seed: U.account.battles + 41, biome: null });
       const closeLabel = returnMode === "setup" ? "Back to setup" : returnMode === "town" ? "Back to town" : returnMode === "over" ? "Back to results" : "Return to quest";
-      ov.innerHTML = `<div class="cc-card cc-account"><header><div><h2>Ledger House</h2><p class="cc-muted">${U.account.seeds} Seeds · ${Object.values(U.account.stash || {}).reduce((n, c) => n + (c || 0), 0)} stashed · ${(U.account.gear?.owned || []).length} gear · who you are is on the Character sheet</p></div><button type="button" id="ccAccountClose">${closeLabel}</button><button type="button" id="ccAccountSheet">Character sheet</button>${Tracks ? `<button type="button" id="ccSoundToggle">Sound: ${Tracks.enabled() ? "on" : "off"}</button>` : ""}</header>${pendingDogBoard()}${beadBoard()}${pactBoard()}${kilnBoard()}${stallBoard()}
+      ov.innerHTML = `<div class="cc-card cc-account"><header><div><h2>Ledger House</h2><p class="cc-muted">${U.account.seeds} Seeds · ${Object.values(U.account.stash || {}).reduce((n, c) => n + (c || 0), 0)} stashed · ${(U.account.gear?.owned || []).length} gear · who you are is on the Character sheet</p></div><button type="button" id="ccAccountClose">${closeLabel}</button><button type="button" id="ccAccountSheet">Character sheet</button>${Tracks ? `<button type="button" id="ccSoundToggle">Sound: ${Tracks.enabled() ? "on" : "off"}</button>` : ""}</header>${pendingDogBoard()}${beadBoard()}${pactBoard()}${kilnBoard()}${stallBoard()}${bankBoard()}
         ${FamiliarPicker ? `<p class="cc-muted"><button type="button" id="ccFieldFamiliars">Familiars</button> <span id="ccFamiliarProgress">${esc(FamiliarPicker.summary(U.account, SM.data))}</span></p>` : ""}
         ${fruitCard()}
         ${sagaCard()}
@@ -2818,6 +2970,7 @@
       ov.querySelectorAll("[data-stall-campaign]").forEach(b => b.onclick = () => redo(MK.advertise(U.account, b.dataset.stallCampaign), ["stall", null, "err"]));
       ov.querySelectorAll("[data-stall-order-p]").forEach(b => b.onclick = () => { const [o, j] = b.dataset.stallOrderP.split(":"); redo(MK.fillOrder(U.account, +o, { pen: +j }), ["stall", "buy", "refuse"]); });
       ov.querySelectorAll("[data-stall-order-v]").forEach(b => b.onclick = () => { const [o, t] = b.dataset.stallOrderV.split(":"); redo(MK.fillOrder(U.account, +o, { vessel: t }), ["stall", "buy", "refuse"]); });
+      wireBank(ov);
       ov.querySelectorAll("[data-fruit-pick]").forEach(b => b.onclick = () => { U.fruitPick = b.dataset.fruitPick; showAccount(); });
       ov.querySelectorAll("[data-fruit-sell]").forEach(b => b.onclick = () => { const r = root.ConceptCombatFruit.sellFruit(U.account, b.dataset.fruitSell); U.keeperCounter = null; redo(r.ok ? { ...r, lines: [r.line] } : { ok: false, reason: r.error }); });
       ov.querySelector("#ccFruitCancel")?.addEventListener("click", () => { U.fruitPick = null; showAccount(); });
@@ -3300,6 +3453,7 @@
       const chosen = o && o.randomEncounter ? (SCN ? SCN.choose(seed, scnCtx()) : { kind: THB?.roll(seed) ? "theme" : "plain", id: THB?.roll(seed) || null }) : null;   // one draw per battle: theme (one in three, R-20261126-05), scenario, or plain
       const themeRoll = chosen?.kind === "theme" ? chosen.id : null;   // themed battles: the roll keeps the hero side, terrain and weather
       U.theme = null; U.themeMidShown = false; U.dispatchPlayed = false;
+      U.villainOffered = false; U.villainFailed = false; U.villainLogAt = 0; U.villainHold = false;
       const rolled = () => { const b = E.randomEncounterOptions(seed, playerLoadout, terrainChoice, { ...knownPeople(), everything: !!o.everything, mainCharacter:mainClass(), crewRep: { ...(U.account.crewRep || {}) } }); return SCN ? SCN.prepare(b, seed, scnCtx()) : b; };   // prepare: the map used last battle is skipped once; crewRep: the save's standing weighs the starting ally (CS3)
       U.setupOpts = o && o.randomEncounter ? (o.tandemTrial ? SM.Trial.options(o.tandemTrial, seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : o.emissaryTrial ? root.ConceptCombatRoomOfTrials.emissaryBattleOptions(seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : themeRoll ? THB.apply(rolled(), themeRoll, seed) : chosen?.kind === "scenario" ? SCN.apply(rolled(), chosen.id, seed, { ...scnCtx(), tier: chosen.tier }) : rolled())
         : { encounter, startingActor: opener, seed, randomizeNPCs: rosterMode || encounter === "warfare", participants: presetParticipants || undefined, loadouts: { player: playerLoadout }, ...(warfareWild ? { initialWild: warfareWild } : {}), ...(resolvedArena ? { arenaData: resolvedArena } : {}) };
@@ -3349,7 +3503,7 @@
         U.setupOpts.courtPrior = worst || law ? { ...(worst || {}), law, ...(second ? { second } : {}) } : null;
       }
       U.packSources = null;
-      if (U.setupOpts.kaipo === undefined && !practice && !U.wasTestBattle) U.setupOpts.kaipo = !o?.setupOpts;   // Kaipo comes to every real battle of yours; in the ones set up apart he waits for you (engine/kaipo.js)
+      if (U.setupOpts.kaipo === undefined && !practice && !U.wasTestBattle) U.setupOpts.kaipo = !o?.setupOpts && kaipoComes();   // Kaipo comes to every real battle of yours unless you asked him to stay; in the ones set up apart he waits for you (engine/kaipo.js)
       resetFollow();
       U.s = E.create({ ...U.setupOpts, receiptId: `tourist-${Date.now()}-${seed}` , cognitive: U.account.cognitive, seeds: U.account.seeds, orgonite: { player: U.account.orgonite || 0 }, inspiration: U.setupOpts?.inspiration ?? (U.account.inspiration || 0), victories: U.setupOpts?.victories ?? (U.account.victories || {}), emissaryMemory: U.setupOpts?.emissaryMemory ?? (U.account.emissary || {}), self: U.account.self, mirror: U.account.mirror, unlockedSummons: A.unlockedSummons(U.account), contracts: U.account.contracts, imitatedTraits: IM ? IM.carried(U.account) : [], gaiaBoons: GB && !U.setupOpts?.focusedDreamTest ? GB.battleOptions(GB.of(U.account).standing) : [], perkMods: A.perkMods(U.account) }); U.s.ruinsAcct = { read: { ...(U.account.dive?.read || {}) }, taken: { ...(U.account.dive?.taken || {}) }, dives: U.account.dive?.dives || 0 }; U.actions = []; U.report = null; U.answered = null; U.fxPlayer?.skip(); if (root.FX3) FX3.release(); U.fxFrame = null; U.bubbles = []; U.actionCues = {}; U.facing = {};   // Sunken Ruins BD3: read-only dive-record snapshot for ruins below (the engine never writes the account)
       const sumoCue = sumoGyojiOpening(U.s); if (sumoCue) U.s.log.push(sumoCue);
@@ -3420,10 +3574,11 @@
       // Disheartened (R-20261128-04): dropLoading and openNarration both clear narrationHold, so the popup
       // waits until after those, then holds pump until OK.
       const beginFight = () => {
+        const afterPopup = () => offerVillainSpeech(() => pump());
         if (U.disheartenedPopup) {
           const text = U.disheartenedPopup; U.disheartenedPopup = null;
-          showDisheartenedPopup(text, () => pump());
-        } else pump();
+          showDisheartenedPopup(text, afterPopup);
+        } else afterPopup();
       };
       // The Redux loading screen (loading.js; PLAN-redux-loading-screen.md): every Redux fight shows the art and "<Title> Loading..." over the field until the first art has
       // arrived (a floor and a ceiling, so it neither flashes nor holds the fight). Nothing may act meanwhile: narrationHold stops the key handler and the ordered-summon
@@ -3669,7 +3824,7 @@
       if (a.actor === "player" && U.s) a = { ...a, actor: controlledId(U.s) };   // every human order goes to the controlled fighter: the soul while it is out
       const afterMenu = U.afterActMenu; U.afterActMenu = null;   // a drawer pick returns here after a direct act (Mala 2026-10-22: ritual steps must not bounce to Command)
       const actFromPick = !["move", "press", "jump", "climb", "target", "response"].includes(U.mode);   // targeting/move commits still land on the root
-      if(U.closeup) return false;
+      if (U.closeup || U.villainHold) return false;
       const logFrom = U.s.log.length;
       const fxBefore = U.s, fxActor = fxBefore.actors[a.actor], fxOrigin = fxActor ? [fxActor.x,fxActor.y] : null;
       const fxPositions = Object.fromEntries(Object.values(fxBefore.actors).map(v=>[v.id,[v.x,v.y]]));
@@ -4116,6 +4271,7 @@
       if (U.theme && !U.themeMidShown && (THB?.midDue(U.theme, U.s) || SCN?.midDue(U.theme, U.s))) { U.themeMidShown = true; return openNarration("mid", () => pump()); }   // themed battle: its one mid-fight beat
       if (U.s.law && U.s.law.dispatch && (U.s.law.dispatch.pending || U.s.law.dispatch.autoArrived) && !U.dispatchPlayed) { U.dispatchPlayed = true; return playDispatch(() => pump()); }   // dispatch cutscene: three beats, then boots on the ground
       if (U.teachCard && showTeachCard()) return;   // Teach mode: the fight waits for the card
+      if (offerVillainFromLog()) return;
       const d = E.decider(U.s);
       followDecider(d);
       if (isAi(d.actor)) {
@@ -6349,6 +6505,7 @@
       ov.querySelectorAll("[data-concede]").forEach((b) => b.onclick = () => act({ type: "mindConcede", actor: "player", choice: b.dataset.concede }));
     }
     function choose(it, trigger) {
+      if (U.villainHold) return;
       if (!it || it.off) return;
       if (it.id === "familiars") return showFamiliarPicker(trigger || $("ccCmd").querySelector(".cc-item.on"), true);
       const s = U.s, p = controlledFighter(s);
@@ -7108,6 +7265,14 @@
         if(U.s.focusedDreamTest && U.menu==="root" && !U.s.dreamSpace) { el.innerHTML=`<div class="cc-title">Focused Dream · test 1</div><p>Full ULT is ready. Open Dream Space, then Compress Dream to radius 2. The Student stays inside; Sieve and Gardener remain outside. Try moving across the glowing edge, then cast Bastion Collapse at full ULT, or imbue your Barrier aura. Bastion still costs 50 AP: bank AP before opening, or use Overclock if you are short. Diffusion can still attack inward from outside; move near the lower edge to meet the Gardener's wave.</p><p class="cc-muted">The normal ULT clock still closes the dream. Play again resets this practice battle.</p>`;return; }
         if (["root", "insight", "items", "cook", "drop", "dig", "summons", "strike", "mockTrial", "trial", "convene"].includes(U.menu) || inDrawer()) {
           const selected = (menuList())[U.menuIndex], text = selected && (U.menu === "insight" ? selected.help : menuHelp(selected));
+          if (selected?.frontierNote) {
+            const note = selected.frontierNote;
+            el.innerHTML = `<div class="cc-title">${esc(selected.label)}</div><p>${esc(text)}</p>
+              <details class="cc-advanced" data-refuge-proof><summary>${esc(note.summary)}</summary>
+              <p><strong>${esc(note.counts)}</strong></p><p>${esc(note.reason)}</p>
+              <small>Theorem by Agata Smoktunowicz · Lean proof by Astra</small></details>`;
+            return;
+          }
           // an item row splits its text: what it does, then cost / target / refusals
           if (text) { el.innerHTML = `<div class="cc-title">${esc(selected.heading || selected.label || selected.group)}</div><p>${esc(selected.helpEffect || text)}</p>${selected.helpDetail ? `<p class="cc-muted">${esc(selected.helpDetail)}</p>` : ""}`; return; }
         }
@@ -7783,6 +7948,77 @@
       const tip = $("ccTip"); tip.hidden = false; tip.innerHTML = `<b class="${tone === "good" ? "cc-good" : "cc-bad"}">${esc(msg)}</b>`; tip.style.left = "16px"; tip.style.top = "12px";
       clearTimeout(flashTip.t); flashTip.t = setTimeout(() => { tip.hidden = true; }, 2200);
     }
+    function villainDoc() {
+      return (host && host.ownerDocument) || (typeof document !== "undefined" ? document : null);
+    }
+    function villainStore() {
+      const VM = root.ConceptCombatVillainMonologue;
+      const doc = villainDoc();
+      return {
+        getItem: (k) => {
+          if (U.villainSeenMem || VM?.pageSeenOf?.(doc)) return "1";
+          try { return localStorage.getItem(k); } catch { return null; }
+        },
+        setItem: (k, v) => {
+          try { localStorage.setItem(k, v); }
+          catch (err) {
+            U.villainSeenMem = true;
+            VM?.markPageSeen?.(doc);
+            throw err;
+          }
+          U.villainSeenMem = true;
+          VM?.markPageSeen?.(doc);
+        }
+      };
+    }
+    function retireVillainSpeech() {
+      const arena = $("ccCanvas") && $("ccCanvas").parentElement;
+      try { arena?.querySelector?.(".cc-villain-speech")?.remove(); } catch {}
+      U.villainSpeechToken = (U.villainSpeechToken || 0) + 1;
+      if (U.villainHold) { U.narrationHold = false; U.villainHold = false; }
+      const side = host.querySelector(".cc-side");
+      if (side) side.inert = false;
+    }
+    function offerVillainSpeech(resume) {
+      const VM = root.ConceptCombatVillainMonologue;
+      const go = () => { if (typeof resume === "function") resume(); };
+      if (!VM || VM.skipForTest({ testBattle: testBattle(), autoplay: params.autoplay, steps: params.steps })) { go(); return; }
+      const token = (U.villainSpeechToken = (U.villainSpeechToken || 0) + 1);
+      const store = villainStore();
+      const doc = villainDoc();
+      const actor = VM.villainsIn(U.s)[0] || null;
+      const decision = VM.decide({ testBattle: false, seen: VM.readSeen(store, U.villainSeenMem, doc), actor, offered: !!U.villainOffered, failed: !!U.villainFailed });
+      if (!decision.show) { go(); return; }
+      U.villainOffered = true;
+      const arena = $("ccCanvas") && $("ccCanvas").parentElement;
+      VM.openSpeech({
+        token,
+        currentToken: () => U.villainSpeechToken,
+        destroyed: () => !!U.destroyed,
+        store,
+        getMem: () => !!U.villainSeenMem || VM.pageSeenOf(doc),
+        setMem: (v) => { U.villainSeenMem = !!v; if (v) VM.markPageSeen(doc); },
+        setHold: (on) => { U.villainHold = !!on; U.narrationHold = !!on; },
+        markFailed: () => { U.villainFailed = true; },
+        resume: go,
+        inertSide: (on) => { const side = host.querySelector(".cc-side"); if (side) side.inert = !!on; },
+        doc: arena && arena.ownerDocument,
+        parent: arena
+      }).start();
+    }
+    function offerVillainFromLog() {
+      const VM = root.ConceptCombatVillainMonologue;
+      if (!VM || !U.s || testBattle() || U.villainOffered || U.villainFailed) {
+        if (U.s?.log) U.villainLogAt = U.s.log.length;
+        return false;
+      }
+      const from = U.villainLogAt || 0;
+      const hit = VM.arrivalFromLog(U.s, from);
+      U.villainLogAt = (U.s.log || []).length;
+      if (!hit) return false;
+      offerVillainSpeech(() => pump());
+      return true;
+    }
     function showDisheartenedPopup(text, resume) {
       const arena = $("ccCanvas") && $("ccCanvas").parentElement;
       if (!arena || !text) { if (resume) resume(); return; }
@@ -7802,6 +8038,12 @@
     function onKey(e) {
       if (!host.isConnected || host.closest("[hidden]") || liveCourt?.open) return;
       if (e.target.closest(".cc-agent-controls")) return;
+      // A native disclosure owns Enter and Space. Reading the proof must never play the card.
+      if (e.target.closest("[data-refuge-proof] summary")) {
+        if (e.key === "Escape" && e.target.parentElement.open) { e.preventDefault(); e.target.parentElement.open = false; return; }
+        if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") return;
+        // A second Escape, Backspace or Left still backs out of the Cards drawer.
+      }
       if (decisionInspectorPanel && !decisionInspectorPanel.hidden) {
         if (e.key === "Escape") { e.preventDefault(); decisionInspectorPanel.hidden = true; decisionInspectorButton?.focus(); }
         return;
@@ -7838,6 +8080,12 @@
       if (U.mode === "menu" && U.menu === "root" && K === "/" && $("ccSearch")) { e.preventDefault(); $("ccSearch").focus(); return; }   // search (docs/command-menu.md)
       if (U.mode === "menu" && CS && /^[1-9]$/.test(K) && +K <= CS.PINS_MAX && U.s && !U.s.outcome) { e.preventDefault(); runPin(+K - 1); return; }   // the quick bar
       if (U.mode === "menu") {
+        // Opening Cards or moving by arrow replaces the focused command. Reach its help
+        // before Tab can focus a different row and replace that help. Keep normal Tab on controls.
+        if (K === "Tab" && !e.shiftKey && e.target === document.body && U.menu === "drawer:cards") {
+          const proof = $("ccDetail").querySelector("[data-refuge-proof] summary");
+          if (proof) { e.preventDefault(); proof.focus(); return; }
+        }
         const items = menuList();
         if (K === "ArrowDown" || K === "ArrowUp") { e.preventDefault(); U.menuIndex = (U.menuIndex + (K === "ArrowDown" ? 1 : -1) + items.length) % items.length; renderCommands(); renderDetail(); draw(); }
         else if (K === "Enter" || K === "ArrowRight") { e.preventDefault(); choose(items[U.menuIndex]); }
@@ -7898,7 +8146,11 @@
     return {
       // The app's ← button (app.js): one step back inside Concept Combat before leaving it (Mala, 2026-10-26: "exiting out of
       // menus in Concept combat kicks you out to this page"). True when it stepped back; false at the main menu itself.
-      quickBattle() { startSafely({ randomEncounter: true, everything: true, opener: "player" }); },   // the home page's Quick battle: the setup screen's Random Encounter
+      quickBattle() { startSafely({ randomEncounter: true, everything: true, opener: "player" }); },   // Redux's Fight: a random battle at once; its own page packs first
+      packBattle() {   // the home page's Quick battle: the pack first (Mala, 2026-12-19), then the setup screen's Random Battle
+        if (U.saveBroken && !U.saveBrokenAcked) return showSaveBroken();
+        leaveTown(); openRandomPack();
+      },
       surfaceBattle(o = {}) { return surfaceBattle(o); },   // Redux's Forum button (tools/web-build/play.js)
       logText: () => logText(),   // the Observatory arena viewer's Copy log and Save log: the same text as the Copy Log button (AV1c)
       openFieldKit() { showAccount(); },   // the home page's Field Kit
@@ -7909,6 +8161,8 @@
         if (root.ConceptCombatStoryUI?.leave()) return true;   // an open story: back to the Scenarios panel it was opened from
         if (U.mode === "town") return false;   // the town is Concept Combat's main menu: from here the app goes home
         if (closeCard()) return true;   // a battle card is open: close it, stay in the fight
+        if (U.mode === "setup" && U.randomPack) { leaveRandomPack(); return true; }   // the pack before a random battle or a job: what its own Back does
+        if (U.mode === "setup" && $("ccBoardBack")?.checkVisibility()) { showSetup(); return true; }   // the Contract Board: back to the town it stands in
         if (U.mode === "setup") { if (U.townOn && U.menuView !== "town") { U.menuView = "town"; showSetup(); return true; } return false; }
         if (U.s && !U.s.outcome && U.account?.dive?.pendingGuardian) {   // Sunken ruins R5: leaving the guardian fight unread drops the hold (a later Quick Battle must not read it)
           const dive = { ...U.account.dive };

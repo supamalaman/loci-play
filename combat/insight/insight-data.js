@@ -53,6 +53,7 @@
     proud:         { name: "Proud",         text: "Can't let a challenge go unanswered.", difficulty: 1, unlocks: ["taunt"] },
     summonerPride: { name: "Summoner's pride", text: "A summon cheapened is a summon refused. While the orgonite charm is worn, they will not call the palace.", difficulty: 2 },
     fearful:       { name: "Fearful",       text: "Afraid underneath; it only shows when things go very badly for them.", difficulty: 2, unlocks: ["frighten"] },
+    bicameralMind: { name: "Bicameral Mind", category: "psychology", text: "Inner Dialogue lets this fighter’s temperament shape how they fight when hurt, shaken or winded.", difficulty: 2 },   // BM1 (R-20261217-14): authored, in no rolled table; read by engine/ai.js innerFor
     afraidOfFalling: { name: "Afraid of falling", text: "Never climbs a ledge or jumps off one by choice. Ramps are fine, and a shove still works.", difficulty: 1 },   // CJ1 (R-20261213-25): authored, in no rolled table; read by engine/ai.js ledgesFor
     impatient:     { name: "Impatient",     text: "Hates waiting; acts before thinking.", open: true, unlocks: ["makeItWait"] },
     loyal:         { name: "Loyal",         text: "Will put themselves between an ally and harm.", difficulty: 2, unlocks: ["threatenAlly"] },
@@ -431,6 +432,7 @@
     psychology: ["theFare", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "afraidOfFalling", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
+      /* Bicameral Mind BM1, 2026-12-19 */ "bicameralMind",
       "attentionToDetail", "culinaryTraining", "directorsVision", "knowsPeople", "methodActing", "focused", "scattered", "sampler", "adrenalineJunkie", "artist", "unendingChant", "shipsEngineer", "arcaneMastery",
       /* tsukumogami self-trait, 2026-10-29 */ "animist", /* ingredient totems, 2026-11-07 */ "kitchenAnimism",
       /* the Paladin, 2026-10-31 (PALADIN.md) */ "consecrated", "faithful", "compassionate",

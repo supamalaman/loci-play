@@ -1,6 +1,7 @@
 "use strict";
-// Kaipo (muse-kaipo-spec KA1; R-20261213-72, -73). Mala's friend, who died on 2026-12-13: "he was always happy to see me".
+// Kaipo (muse-kaipo-spec KA1 + KA2; R-20261213-72, -73). Mala's friend, who died on 2026-12-13: "he was always happy to see me".
 // He opens a fight beside the player, curls up beside whoever rests, nibbles the garden plants, and at 0 LF he falls asleep.
+// KA2: Goodest Boy (three turn ends within 2 of an ally, once a battle when someone is under half LF), tennis ball, treats, sit, blanket, worn harness/tag.
 // He is never a foe's pick, never holds a battle open, never runs, and nothing here may say that he died.
 // Numbers and lines: content.js rules.companions.kaipo. A part of the Concept Combat engine: engine.js installs it with the host object H.
 (function (root, install) {
@@ -8,6 +9,7 @@
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).kaipo = install;
 })(typeof self !== "undefined" ? self : this, function install(H) {
   const ID = "kaipo", BESIDE = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  const FEAR = ["afraid", "dread"];   // KA2: Goodest Boy drops one of these on each mended ally
   // Where he fights: random encounters, the scenarios rolled on them, and the open battles. Anywhere else (boss rush, sealed and ship
   // fights, trials, quiet teaching duels) he waits, and greets the player on the results screen.
   const JOINS = ["randomEncounter", "rosterScrimmage", "warfare", "firstWall", "gapCourt"];
@@ -39,7 +41,9 @@
     s.actors[id] = k; s.order.splice(s.order.indexOf(owner.id) + 1, 0, id);
     s.disclosures[id] = {}; s.knowledge[id] = {}; s.observedAbilities[id] = [];
     for (const other of Object.keys(s.actors)) if (other !== id) { (s.knowledge[other] ||= {})[id] ||= { secondary: true, lens: true, abilities: {} }; s.knowledge[id][other] = { secondary: false, lens: false, abilities: {} }; }
-    s.kaipo = { curled: 0, nibbled: [] };
+    s.kaipo = { curled: 0, nibbled: [], charge: 0, fired: false, ball: 0, treats: false };
+    k.worn = { harness: def.worn?.[0] || "kaipoHarness", tag: def.worn?.[1] || "kaipoTag" };
+    k.pictures = (def.pictures || []).slice();
     H.log(s, { kind: "companion", actor: id, target: owner.id, arrived: true, tiles: [at], text: def.hello });
     return k;
   }
@@ -68,26 +72,44 @@
   const curlOf = (s, k) => rules(s).curl + rules(s).curlPerRank * (s.actors[k.companion.owner]?.perkMods?.ranks?.goodCompany || 0);
   // Somebody on his side rested (recover, meditate, take a knee): he steps over if he is close and curls up beside them. Once a round.
   function rested(s, a) {
-    const k = of(s), def = rules(s); if (!k || k.defeated || a === k || a.defeated || a.side !== k.side || s.kaipo.curled === s.round) return;
+    const k = of(s), def = rules(s); if (!k || k.defeated || a === k || a.defeated || a.side !== k.side || s.kaipo.curled === s.round || !sameRegion(s, k.x, k.y, a.x, a.y)) return;
     if (H.dist(s, k.x, k.y, a.x, a.y) > 1) {
       if (H.dist(s, k.x, k.y, a.x, a.y) > def.curlWithin || k.status.stun || k.status.entangled || k.status.grappled || k.status.lockMove) return;
-      const at = BESIDE.slice(0, 4).map(([dx, dy]) => [a.x + dx, a.y + dy]).find(([x, y]) => open(s, x, y) && H.dist(s, k.x, k.y, x, y) <= 1 && Math.abs(H.heightAt(s, x, y) - H.heightAt(s, k.x, k.y)) <= 1);
+      const at = BESIDE.slice(0, 4).map(([dx, dy]) => [a.x + dx, a.y + dy]).find(([x, y]) => open(s, x, y) && sameRegion(s, k.x, k.y, x, y) && H.dist(s, k.x, k.y, x, y) <= 1 && Math.abs(H.heightAt(s, x, y) - H.heightAt(s, k.x, k.y)) <= 1);
       if (!at) return;
       [k.x, k.y] = at;
     }
     s.kaipo.curled = s.round;
+    k.status.sit = { until: s.round };   // KA2: sit.png while the curl holds
     const curl = curlOf(s, k), gain = Math.max(0, Math.min(curl, a.maxLF - a.lf)); a.lf += gain;
-    H.log(s, { kind: "heal", actor: k.id, target: a.id, kaipo: "curl", amount: gain, tiles: [[a.x, a.y]], text: line(gain ? def.curls : def.curlsWell, { name: a.name, n: gain }), why: [line(def.curlWhy, { n: curl, r: def.curlWithin })] });
+    H.log(s, { kind: "heal", actor: k.id, target: a.id, kaipo: "curl", amount: gain, tiles: [[a.x, a.y]], fx: def.fx?.heal, text: line(gain ? def.curls : def.curlsWell, { name: a.name, n: gain }), why: [line(def.curlWhy, { n: curl, r: def.curlWithin })] });
   }
 
   // His own turn ends: hurt, and beside a living plant he has not tried yet, he has a nibble. The plant is not harmed.
   const bites = (s, k) => (s.arena.objects || []).filter((o) => livingPlant(o) && !s.kaipo.nibbled.includes(o.id));
+  const livingAlly = (s, k, u) => u && u !== k && !u.defeated && !u.notArrived && u.side === k.side;
+  const nearAlly = (s, k, within) => Object.values(s.actors).some((u) => livingAlly(s, k, u) && H.dist(s, k.x, k.y, u.x, u.y) <= within && sameRegion(s, k.x, k.y, u.x, u.y));
+  const team = (s, k) => Object.values(s.actors).filter((u) => u.side === k.side && !u.defeated && !u.notArrived && sameRegion(s, k.x, k.y, u.x, u.y));   // his side of a focused dream only (R-20261219-10)
+  const buried = (u) => !!u?.status?.buried;
+  const sameRegion = (s, ax, ay, bx, by) => !H.dreamSame || H.dreamSame(s, ax, ay, bx, by);
+  const dropFear = (u) => { for (const key of FEAR) if (u.status?.[key]) { delete u.status[key]; return key; } return null; };
+  function charge(s, k) {
+    const def = rules(s); if (!s.kaipo || k.defeated || s.kaipo.fired) return;
+    if (!nearAlly(s, k, def.goodestWithin || 2)) return;
+    s.kaipo.charge = Math.min(def.goodestTurns || 3, (s.kaipo.charge || 0) + 1);
+    if (s.kaipo.charge >= (def.goodestTurns || 3)) k.ultimateCharge = s.rules.ultimateChargeMax;
+  }
+  const ready = (s, k) => !!k && !k.defeated && !!s.kaipo && !s.kaipo.fired && (s.kaipo.charge || 0) >= (rules(s).goodestTurns || 3);
+  const hurtAlly = (s, k) => team(s, k).find((u) => u.lf < u.maxLF / 2);
   function turnEnd(s, k) {
-    const def = rules(s); if (k.defeated || k.lf >= k.maxLF) return;
+    const def = rules(s);
+    if (k.moved || k.acted) delete k.status.sit;
+    charge(s, k);
+    if (k.defeated || k.lf >= k.maxLF) return;
     const o = bites(s, k).find((p) => H.dist(s, k.x, k.y, p.x, p.y) <= 1); if (!o) return;
     const gain = Math.min(def.nibble, k.maxLF - k.lf); k.lf += gain; s.kaipo.nibbled.push(o.id);
     const name = H.Communion?.profile?.(o.type)?.common || o.name || o.type;
-    H.log(s, { kind: "heal", actor: k.id, target: k.id, kaipo: "nibble", amount: gain, tiles: [[o.x, o.y]], text: line(def.nibbles, { plant: name, n: gain }) });
+    H.log(s, { kind: "heal", actor: k.id, target: k.id, kaipo: "nibble", amount: gain, tiles: [[o.x, o.y]], fx: def.fx?.heal, text: line(def.nibbles, { plant: name, n: gain }) });
   }
 
   // However he reached 0 LF, he is asleep. checkOutcome calls this first, so every way down passes here; the fall's own line becomes his.
@@ -99,12 +121,15 @@
       s.log[i] = { i: e.i, round: e.round, turn: e.turn, kind: "kaipo", asleep: true, actor: k.id, target: k.id, tiles: [[k.x, k.y]], text: rules(s).sleeps }; told = true;
     }
     if (!told) H.log(s, { kind: "kaipo", asleep: true, actor: k.id, target: k.id, tiles: [[k.x, k.y]], text: rules(s).sleeps });
+    k.status.blanket = { sprite: rules(s).blanket || "kaipoBlanket" };   // KA2: red blanket over sleeping him
   }
 
   // His own mind: stay beside his person (beside where they fell, too), wander to a plant when he is hurt, and nudge a foe who is already beside him.
   function decide(s, k) {
     if (s.phase === "response") return { type: "respond", actor: k.id, response: "none" };
     const def = rules(s), end = { type: "end", actor: k.id, discard: true }; if (k.tempo <= 0) return end;
+    if (buried(k)) return { type: "digOut", actor: k.id };   // apply refuses every other verb while buried
+    if (ready(s, k) && hurtAlly(s, k)) return { type: "goodestBoy", actor: k.id };   // Teach the AI: spend Goodest Boy when an ally is under half LF
     const owner = s.actors[k.companion.owner] || k, d = (at, u) => H.dist(s, at[0], at[1], u.x, u.y), here = [k.x, k.y];
     const plants = k.lf < k.maxLF ? bites(s, k).filter((o) => d([o.x, o.y], owner) <= def.roam) : [];
     // Lower is better: at a plant when hurt, then within reach of a curl, then as near as a step allows.
@@ -151,5 +176,78 @@
     const side = k.side, Tourist = H.Tourist; k.side = "bystander"; H.Tourist = { ...Tourist, is: (u) => is(u) || !!Tourist?.is(u) };
     try { return gentle(s, who); } finally { k.side = side; H.Tourist = Tourist; }
   }
-  return { petsArrive, aiAction, spared, lets, noStops, stopRefusal, Kaipo: { is, of, nudge, rested, turnEnd, settle, decide, JOINS } };
+
+  function goodestBoy(s, a) {
+    const k = of(s), def = rules(s); if (!k || a !== k) return "Only Kaipo spends Goodest Boy.";
+    if (k.defeated) return "Kaipo is asleep.";
+    if (buried(k)) return "Kaipo is buried.";
+    if (s.kaipo.fired) return "Goodest Boy is spent for this battle.";
+    if (!ready(s, k)) return "Kaipo is not ready: three turns beside a friend first.";
+    if (!hurtAlly(s, k)) return "Goodest Boy waits until a friend is under half Life Force.";
+    const n = def.goodestHeal || 6, names = [];
+    for (const u of team(s, k)) {
+      const gain = Math.max(0, Math.min(n, u.maxLF - u.lf)); u.lf += gain;
+      const dropped = dropFear(u);
+      names.push(u.name + (gain ? ` +${gain}` : "") + (dropped ? " (fear lifts)" : ""));
+    }
+    s.kaipo.fired = true; k.ultimateCharge = 0; delete k.status.sit;
+    H.log(s, { kind: "kaipo", actor: k.id, kaipo: "goodest", fired: true, fx: def.fx?.goodest, bark: def.fx?.bark, tiles: team(s, k).map((u) => [u.x, u.y]),
+      text: line(def.goodest, { allies: names.join(", ") }), why: [`Ready after ${def.goodestTurns} turns within ${def.goodestWithin} of a friend. Once a battle. Every friend he can reach mends ${n} and drops one fear.`] });
+  }
+  function kaipoBall(s, a, act) {
+    const k = of(s), def = rules(s); if (!k) return "Kaipo is not here.";
+    if (a.id !== k.companion.owner) return "Only his person throws the tennis ball.";
+    if (k.defeated) return "Kaipo is asleep.";
+    if (buried(k)) return "Kaipo is buried.";
+    if (s.kaipo.ball === s.round) return "The tennis ball is once a round.";
+    const target = act?.target; if (!Array.isArray(target) || target.length < 2) return "Throw the tennis ball to a tile.";
+    const [x, y] = target;
+    if (H.dist(s, k.x, k.y, x, y) > (def.ballWithin || 4)) return `He runs at most ${def.ballWithin || 4} tiles.`;
+    if (!open(s, x, y)) return "That tile is not open.";
+    if (!sameRegion(s, k.x, k.y, x, y)) return "The sealed Dream Space blocks that interaction.";
+    [k.x, k.y] = [x, y]; s.kaipo.ball = s.round; delete k.status.sit; k.moved = true;
+    H.log(s, { kind: "kaipo", actor: k.id, kaipo: "ball", tiles: [[x, y]], fx: def.fx?.dash, track: def.fx?.track, text: def.ballLine, why: ["Free, once a round: he runs to a tile within 4."] });
+  }
+  function kaipoTreats(s, a) {
+    const k = of(s), def = rules(s); if (!k) return "Kaipo is not here.";
+    if (a.id !== k.companion.owner) return "Only his person gives treats.";
+    if (k.defeated) return "Kaipo is asleep.";
+    if (buried(k)) return "Kaipo is buried.";
+    if (s.kaipo.treats) return "Treats are once a battle.";
+    if (!sameRegion(s, a.x, a.y, k.x, k.y)) return "The sealed Dream Space blocks that interaction.";
+    const n = def.treats || 6, gain = Math.max(0, Math.min(n, k.maxLF - k.lf)); k.lf += gain; s.kaipo.treats = true;
+    H.log(s, { kind: "heal", actor: a.id, target: k.id, kaipo: "treats", amount: gain, tiles: [[k.x, k.y]], fx: def.fx?.heal, text: line(def.treatsLine, { n: gain }), why: [`Once a battle: +${n} LF to him.`] });
+  }
+  if (H.handlers) {
+    if (H.handlers.goodestBoy) throw new Error("action type goodestBoy is installed twice (kaipo.js)");
+    Object.assign(H.handlers, { goodestBoy, kaipoBall, kaipoTreats });
+  }
+  H.actionCards ||= {};
+  const judge = (s, act, label, help) => {
+    const pv = H.preview ? H.preview(s, act) : { ok: true };
+    return { act, label, cost: 0, off: !pv.ok, why: pv.ok ? "" : pv.error, help };
+  };
+  const cards = {
+    goodestBoy: { type: "goodestBoy", drawer: "act", options(s, a) { return is(a) ? [judge(s, { type: "goodestBoy", actor: a.id }, "Goodest Boy", "Every friend he can reach mends 6 and drops one fear. Once a battle, when someone is under half LF.")] : []; } },
+    kaipoBall: { type: "kaipoBall", drawer: "act", options(s, a) {
+      const k = of(s); if (!k || a.id !== k.companion.owner || k.defeated || buried(k)) return [];
+      const rows = [];
+      for (let y = 0; y < (s.arena.h || 0); y++) for (let x = 0; x < (s.arena.w || 0); x++) {
+        if (H.dist(s, k.x, k.y, x, y) > (rules(s).ballWithin || 4) || !open(s, x, y) || !sameRegion(s, k.x, k.y, x, y)) continue;
+        rows.push(judge(s, { type: "kaipoBall", actor: a.id, target: [x, y] }, `Tennis ball → (${x},${y})`, "Free, once a round: he runs to a tile within 4."));
+      }
+      return rows;
+    } },
+    kaipoTreats: { type: "kaipoTreats", drawer: "act", options(s, a) {
+      const k = of(s); if (!k || a.id !== k.companion.owner || k.defeated || buried(k)) return [];
+      return [judge(s, { type: "kaipoTreats", actor: a.id }, "Treats", "Once a battle: +6 LF to Kaipo.")];
+    } },
+  };
+  for (const type of Object.keys(cards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (kaipo.js)`);
+  Object.assign(H.actionCards, cards);
+  const things = (s) => {
+    const def = s ? rules(s) : {};
+    return { worn: def.worn || ["kaipoHarness", "kaipoTag"], pictures: def.pictures || [], blanket: def.blanket, ball: def.ball, treats: def.treatsItem, sit: def.sit, ward: def.ward, fx: def.fx };
+  };
+  return { petsArrive, aiAction, spared, lets, noStops, stopRefusal, Kaipo: { is, of, nudge, rested, turnEnd, settle, decide, JOINS, ready, things, FEAR } };
 });

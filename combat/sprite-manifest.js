@@ -833,6 +833,7 @@
       "cast-off",
       "dodge",
       "knockback",
+      "sit",
       "ultimate"
     ],
     "kraken": [
@@ -1069,11 +1070,21 @@
     "neo-warden": [
       "cast-def",
       "cast-off",
+      "chudan-guard",
       "dodge",
+      "dodge-cut",
+      "draw-cut",
       "dream-open",
+      "gedan-guard",
+      "glacial-finisher",
+      "horizontal-cut",
+      "jodan-guard",
       "knockback",
+      "parry-deflect",
+      "rising-cut",
       "shoot",
-      "ultimate"
+      "ultimate",
+      "vertical-slash"
     ],
     "neo-warden-cyberpunk": [
       "cast-def",

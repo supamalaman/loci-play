@@ -62,12 +62,11 @@
       text:{open:"A small goblin straightens his bow tie and opens a much larger ledger. ‘Nothing personal. Just the particulars.’ Observe him, read his posted Statute, and vary your techniques: repeated witnessed attacks give him precedent.",
         mid:{when:{round:3},text:"His Objection adds a tax and refuses push, pull, stun and seed riders. It never cancels the damage. Leave the posted delivery behind, or show him something new."},
         result:{player:"He checks the final entry, nods, and closes the satchel. ‘Quite in order. Well played.’",enemy:"The little auditor finds one last discrepancy. ‘A rematch, once the paperwork is sorted?’",none:"The watch ticks. The ledger stays open, with room for another day."}}},
-    // AI inner dialogue ID1: The Wound Speaks — courageous Hot Pot Berserker presses when hurt; guarded Samurai shells up. Switch on for this battle only.
+    // AI inner dialogue ID1: The Wound Speaks — courageous Hot Pot Berserker presses when hurt; guarded Samurai shells up. Each holds Bicameral Mind (BM1); the general setting stays off.
     woundSpeaks: { id: "woundSpeaks", name: "The Wound Speaks", minTier: 1, weight: 1, arenas: ["warfareField"], quiet: true,
-      foes: { fixed: ["hot_pot_berserker", "samurai"], at: [[4, 3], [6, 5]] },
-      aiLedger: { innerDialogue: { on: true } },
+      foes: { fixed: ["hot_pot_berserker", "samurai"], at: [[4, 3], [6, 5]], traits: { hot_pot_berserker: ["bicameralMind"], samurai: ["bicameralMind"] } },
       objective: { kind: "classic" },
-      text: { open: "Two of them, and neither likes to bleed the same way. Watch what each does when you draw blood.",
+      text: { open: "Both foes have Bicameral Mind. Wound them and watch who presses the attack and who holds back.",
         mid: { when: { round: 3 }, text: "One presses through the cut. The other covers up. The pattern is the lesson." },
         result: { player: "You read them both. The next wound will not surprise you.", enemy: "They walked away still answering their own bodies, not yours.", none: "The dust settles. Both still stand, and both still flinch their own way." } } },
     openHouse: { id: "openHouse", name: "The Open House", minTier: 1, weight: 1,   // SC03
@@ -1101,6 +1100,17 @@
         mid: { when: { round: 3 }, text: "The guard holds until it is broken: a grab, a throw, or a rout ends it. One line halves. The other two do not." },
         result: { player: "Your stance held and your aim was true. The guards are yours now.", enemy: "The samurai bows and keeps the field. Come back with a lower guard and a higher aim.",
           none: "Neither guard broke. The lesson keeps until the rematch." } } },
+
+    courtIsInSession: { id: "courtIsInSession", name: "Court Is in Session", minTier: 2, weight: 1,   // Magistrate M3. The opening Statute uses the live delivery rule.
+      arenas: ["punchbowlRim"], startAt: [1, 3], foes: { fixed: ["magistrate"], at: [[3, 3]] }, clear: [[1, 3], [2, 3], [3, 3]],
+      lendPrimary: "sightline", lendConcept: "barrier", quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "You stand inside the Magistrate's Statute. Using the named delivery here can bring a charge. Step outside the marked tiles to avoid the zone. Divine fighters are exempt. If she calls court, answer before you fight on.",
+        mid: { when: { round: 2 }, text: "If the Magistrate opens a case, weigh your defense. A charge can outlast the fight. After battle, open Your record in the Magistrate's Codex." },
+        result: { player: "The Magistrate yields the field. Check Your record in the Codex to see what the court kept.",
+          enemy: "The Magistrate holds the field. Open Your record in the Codex to check the charges.",
+          none: "The hearing ends with the bout. Your record in the Codex shows what remains open." } } },
   };
 
   return { SCENARIOS, LAW };

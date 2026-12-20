@@ -1,0 +1,110 @@
+"use strict";
+// The random encounter selector and the shared schedule placement used by Warfare.
+// Install after fast-clone and factions. The core binds both helpers after installation.
+(function (root, install) {
+  if (typeof module === "object" && module.exports) module.exports = install;
+  else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).encounters = install;
+})(typeof self !== "undefined" ? self : this, function install(H) {
+  const { C, key, terrainData, mapgen, vegetation, modeRules, bossRules, RandomEvents, Visitors, clone } = H;
+  function randomEncounterOptions(seed, playerLoadout = {}, terrainChoice = "random", eventContext = {}) {
+    let state = (seed >>> 0) || 0x6d2b79f5;
+    const next = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state; };
+    const roster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && id !== eventContext.mainCharacter && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs)).map(([id]) => id);   // police never spawn in randomized raids: they respond to harm done
+    for (let i = roster.length - 1; i > 0; i--) { const j = next() % (i + 1); [roster[i], roster[j]] = [roster[j], roster[i]]; } H.Factions?.feudSafe(C.rules, roster);   // feuding crews never share the enemy side (docs/ramayana-faction.md §2a)
+    // Mala, 2026-10-09: scenario rolls use a separate stream to keep plain seeded encounters identical.
+    const everything = !!eventContext.everything;
+    let st2 = ((seed ^ 0x51ed2701) >>> 0) || 1;
+    const roll = (n) => { st2 = (Math.imul(st2, 1664525) + 1013904223) >>> 0; return (st2 >>> 8) % n; };
+    if (everything && terrainData) {
+      const designed = Object.keys(terrainData.arenas || {}).filter((id) => id !== "warfareField" && !terrainData.arenas[id].interior && !terrainData.arenas[id].setPiece);   // interiors (the ship) and set pieces (Heart Court) are reached by mission, never rolled
+      const pick = roll(designed.length + 3);
+      terrainChoice = pick < 3 ? "random" : designed[pick - 3];   // generated maps weighted ×3
+    }
+    const count = everything ? 1 + roll(4) : 1 + ((Math.imul(((seed ^ 0x2c1b3c6d) >>> 0) || 1, 1664525) + 1013904223) >>> 8) % 3;   // own hash: some roster sizes rolled one count for every seed (2026-10-24)
+    const maxLF = count === 1 ? 100 : count === 2 ? 55 : count === 3 ? 38 : 30;
+    const spots = count === 1 ? [[7, 2]] : count === 2 ? [[7, 1], [7, 3]] : count === 3 ? [[7, 0], [7, 2], [7, 4]] : [[7, 0], [7, 2], [7, 4], [6, 1]];
+    const participants = [{ id: "player", character: "warden", side: "player", at: [1, 2] }];
+    for (let i = 0; i < count; i++) participants.push(count === 1 && i === 0 && ((seed ^ 0x7a11e9) >>> 0) % 6 === 0 && bossRules?.data?.bosses?.tallyman ? { id: "random-foe-1", character: "boss-tallyman", boss: "tallyman", side: "enemy", at: spots[0], size: { ...bossRules.data.bosses.tallyman.size }, maxLF: bossRules.data.bosses.tallyman.lf, startingLF: bossRules.data.bosses.tallyman.lf } : { id: `random-foe-${i + 1}`, character: roster[i], side: "enemy", at: spots[i], maxLF });   // the Tallyman walks the roads (Mala, 2026-10-19): rare 1v1, independent hash, no stream moves
+    if (count === 1) H.cartoonFoe(seed, participants[1]);   // snail K1 (factions.js)
+    if (count === 1) H.hitSquadFoe(seed, participants[1]);   // hit squad HS1a: a roster member walks into the 1v1 (factions.js)
+    let arenaData = null;
+    if (mapgen && terrainData) {
+      if (terrainChoice === "random" || terrainChoice === "generated" || !terrainChoice) arenaData = mapgen.generate({ seed: (seed + 0x9e3779b9) >>> 0 });
+      else if (terrainData.arenas[terrainChoice]) arenaData = mapgen.designed(terrainChoice);
+      if (arenaData && vegetation) arenaData = vegetation.populate(arenaData, { seed: (seed ^ 0xa5a5a5a5) >>> 0 });
+      const ps = arenaData?.spawns?.player || [], es = arenaData?.spawns?.enemy || [];
+      if (ps.length) participants[0].at = ps[0];
+      participants.slice(1).forEach((p, i) => { if (es[i]) p.at = es[i]; });
+    }
+    const allyNote = {};
+    const scenario = everything ? {
+      // Escape and Assassinate are archived (modes.js); the six-way roll is kept so seeds still spread the same way.
+      objective: ["classic", "classic", "survive", "totalVictory", "escape", "assassinate"].map((id) => modeRules?.modes?.[id]?.archived ? "classic" : id)[roll(6)],
+      ally: H.Factions.startingAlly(eventContext, roster.slice(count), participants, roll, allyNote),
+      theyOpen: roll(100) < 35,
+      terrain: terrainChoice === "random" ? `${String(arenaData?.name || arenaData?.archetype || "Open").split(" · ")[0]} (generated)` : (terrainData?.arenas?.[terrainChoice]?.name || terrainChoice),
+    } : null;
+    if (scenario?.ally) {   // a companion from the start, beside the player
+      const [px, py] = participants[0].at, ps = arenaData?.spawns?.player || [];
+      // No second player spawn: stand beside the player, on the map (below first, as before; an arena whose player
+      // spawn is on its last row used to put the ally one row off the bottom).
+      const rows = arenaData?.map, onMap = ([x, y]) => !rows || (y >= 0 && y < rows.length && x >= 0 && x < rows[y].length && !C.tiles[rows[y][x]]?.blocksMove && !participants.some((q) => q.at && q.at[0] === x && q.at[1] === y));
+      const beside = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([dx, dy]) => [px + dx, py + dy]).find(onMap) || [px, Math.max(0, py - 1)];
+      participants.push({ id: "random-ally-1", character: scenario.ally, side: "player", at: ps[1] || beside });
+    }
+    const met = RandomEvents?.knownAllies(C, eventContext, participants);   // S3c: people you fought beside or talked down
+    const reinforcements = roster.filter((id) => !participants.slice(1).some((p) => p.character === id) && (!H.Factions || H.Factions.fits(C.rules, id, participants.filter((p) => p.side === "enemy").map((p) => p.character))));   // feud: never beside a feuding crew
+    const [favored, foeFavored] = RandomEvents?.favorsBySide?.(C, eventContext.mainCharacter, participants) || [[], []], eventSchedule = RandomEvents?.create(seed, { allies: [...met.allies, ...favored].filter((id) => !H.Factions || H.Factions.fits(C.rules, id, [eventContext.mainCharacter, ...participants.filter((p) => p.side === "player").map((p) => p.character)])), favored, known: met.known, foeFavored, opponents: participants.slice(1).map(p => p.character), fits: (id, side) => !H.Factions || H.Factions.fits(C.rules, id, side), roster: reinforcements, archivistStart: eventContext.mainCharacter === "archivist" || participants.some(p => p.character === "archivist" && p.side === "player") })?.filter(e=>e.type!=="ally"||e.character!==eventContext.mainCharacter) || [];   // The Errand (random-events.js)
+    participants.push(...eventParticipantsFor(eventSchedule, participants, arenaData));
+    const startPhase = roll(100) < 50 ? "night" : "day";   // rules.time: a random encounter rolls where the clock starts
+    const out = { encounter: "randomEncounter", startPhase, ...(C.characters[eventContext.mainCharacter] ? {mainCharacter:eventContext.mainCharacter} : {}), seed: seed >>> 0, randomizeNPCs: true, randomEventSchedule: eventSchedule,
+      startingActor: "player", participants, arenaData, allyNote: allyNote.text || null, loadouts: { player: clone(playerLoadout) } };
+    if (scenario) {
+      const objName = { classic: "Classic", survive: "Survive", totalVictory: "Total victory", escape: "Escape", assassinate: "Assassinate" }[scenario.objective];
+      Object.assign(out, { mode: scenario.objective, rollWeather: true, scenario,
+        startingActor: scenario.theyOpen ? participants[1].id : "player",
+        title: `Random scenario: ${objName} · ${scenario.terrain} · ${count} opponent${count === 1 ? "" : "s"}${scenario.ally ? ` · with ${C.characters[scenario.ally]?.name || scenario.ally}` : ""} · ${scenario.theyOpen ? "they move first" : "you move first"}` });
+    }
+    return out;
+  }
+  // The units a schedule's events will bring, each given an edge tile now and a round to arrive in. Fills each
+  // event's actorIds. Used by random encounters and by Warfare.
+  function eventParticipantsFor(eventSchedule, participants, arenaData) {
+    const occupied = new Set(participants.map(p => key(...p.at)));
+    const edgeSpawn = () => {
+      const map = arenaData?.map || C.arenas.gapCourt.map, H = map.length, W = map[0].length;
+      const candidates = [];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!(x === 0 || y === 0 || x === W - 1 || y === H - 1) || occupied.has(key(x, y))) continue;
+        const ch = map[y][x], tile = terrainData?.terrain?.[ch];
+        if (ch === "#" || ch === "~" || tile?.blocksMove || (arenaData?.objects || []).some(o => o.x === x && o.y === y && o.blocksMove)) continue;
+        candidates.push([x, y]);
+      }
+      candidates.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+      const at = candidates[0] || [Math.min(1, W - 1), Math.min(1, H - 1)]; occupied.add(key(...at)); return at;
+    };
+    const eventParticipants = [];
+    for (const event of eventSchedule) {
+      let specs = [];
+      if (event.type === "ally") specs = [{ character: event.character, side: "player", role: "ally" }];
+      if (event.type === "visitors" && Visitors) specs = Visitors.specs(event);
+      if (event.specs) specs = event.specs;
+      if (event.type === "reinforcements") specs = event.characters.map(character => ({ character, side: "enemy", role: "reinforcement" }));
+      if (event.type === "supervillain") specs = [
+        { character: "super_villain", displayName: "Super Villain", sprite: "super-villain", loadout: { primary: "deception", secondary: "pathway" }, traits: ["genius"], side: "villain", role: "supervillain", arrivesRound: event.round },   // shared villain faction (was a singleton side per event)
+        ...event.heroes.map((hero, i) => ({ character: hero === "superHeroine" ? "super_heroine" : "super_hero", displayName: hero === "superHeroine" ? "Super Heroine" : "Super Hero", sprite: hero === "superHeroine" ? "super-heroine" : "super-hero", loadout: hero === "superHeroine" ? { primary: "elasticity", secondary: "resonance" } : { primary: "barrier", secondary: "adaptation" }, side: "hero", role: "superhero", arrivesRound: event.heroRound })),   // shared hero faction (hero + heroine are allies now)
+      ];
+      event.actorIds = specs.map((spec, i) => {
+        const id = `event-${spec.role}-${event.id}-${i + 1}`;
+        eventParticipants.push({ id, character: spec.character, name: spec.displayName, sprite: spec.sprite, eventLoadout: spec.loadout, traits: spec.traits,
+          side: spec.side, at: edgeSpawn(), arrivesRound: spec.arrivesRound || event.round, eventActor: true, eventRole: spec.role,
+          ...(spec.role === "superhero" ? { arrivesFor: `event-supervillain-${event.id}-1` } : {}),   // heroes come for the villain; a beaten villain means they never arrive
+          ...(event.aggressive && spec.role === "reinforcement" ? { aggressive: true } : {}) });
+        return id;
+      });
+    }
+    return eventParticipants;
+  }
+
+  return { randomEncounterOptions, eventParticipantsFor };
+});

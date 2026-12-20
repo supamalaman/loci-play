@@ -803,7 +803,6 @@
       "style": "isometric",
       "seed": 71,
       "lighting": "day",
-      "dressing": "none",
       "palette": {
         "stone": "#c5d4e0",
         "soil": "#6a5a4a",
@@ -812,7 +811,260 @@
         "wall": "#8aa0b0",
         "ramp": "#a8b8c4"
       },
-      "features": []
+      "features": [],
+      "surroundings": [
+        {
+          "type": "block",
+          "x": 0,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": 2,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": 4,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": 6,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": 8,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": 10,
+          "y": -1,
+          "width": 1,
+          "depth": 0.96,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": 0,
+          "width": 0.96,
+          "depth": 2,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": 2,
+          "width": 0.96,
+          "depth": 2,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": 4,
+          "width": 0.96,
+          "depth": 2,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": 6,
+          "width": 0.96,
+          "depth": 1,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": -1,
+          "width": 0.96,
+          "depth": 0.96,
+          "height": 0.5,
+          "material": "stone"
+        },
+        {
+          "type": "block",
+          "x": 0,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 1.5,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 2,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 1.15,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 4,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 1.7,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 6,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 1.3,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 8,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.95,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 10,
+          "y": -2,
+          "width": 1,
+          "depth": 0.96,
+          "height": 0.75,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 0,
+          "width": 0.96,
+          "depth": 2,
+          "height": 1.35,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 2,
+          "width": 0.96,
+          "depth": 2,
+          "height": 1.6,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 4,
+          "width": 0.96,
+          "depth": 2,
+          "height": 1.1,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 6,
+          "width": 0.96,
+          "depth": 1,
+          "height": 0.8,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": -2,
+          "width": 0.96,
+          "depth": 0.96,
+          "height": 2.1,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": -2,
+          "width": 0.96,
+          "depth": 0.96,
+          "height": 1.8,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": -1,
+          "width": 0.96,
+          "depth": 0.96,
+          "height": 1.75,
+          "material": "water"
+        },
+        {
+          "type": "column",
+          "x": 1,
+          "y": -0.5,
+          "height": 1.9,
+          "material": "stone"
+        },
+        {
+          "type": "column",
+          "x": 5,
+          "y": -0.5,
+          "height": 1.9,
+          "material": "stone"
+        },
+        {
+          "type": "column",
+          "x": 9,
+          "y": -0.5,
+          "height": 1.9,
+          "material": "stone"
+        },
+        {
+          "type": "column",
+          "x": -0.5,
+          "y": 1,
+          "height": 1.9,
+          "material": "stone"
+        },
+        {
+          "type": "column",
+          "x": -0.5,
+          "y": 5,
+          "height": 1.9,
+          "material": "stone"
+        }
+      ]
     }
   },
   "loiTerraces": {
@@ -1182,6 +1434,395 @@
           "depth": 1,
           "rimHeight": 0.12,
           "rimWidth": 0.08
+        }
+      ],
+      "surroundings": [
+        {
+          "type": "block",
+          "x": 0,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 2,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 4,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 6,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 8,
+          "y": -1,
+          "width": 2,
+          "depth": 0.96,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 10,
+          "y": -1,
+          "width": 1,
+          "depth": 0.96,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": 0,
+          "width": 0.96,
+          "depth": 2,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": 2,
+          "width": 0.96,
+          "depth": 2,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": 4,
+          "width": 0.96,
+          "depth": 2,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": 6,
+          "width": 0.96,
+          "depth": 1,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": -1,
+          "width": 0.96,
+          "depth": 0.96,
+          "height": 1.35,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 0,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.95,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": 2,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.8,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": 4,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.95,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": 6,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.8,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": 8,
+          "y": -2,
+          "width": 2,
+          "depth": 0.96,
+          "height": 0.7,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": 10,
+          "y": -2,
+          "width": 1,
+          "depth": 0.96,
+          "height": 0.6,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 0,
+          "width": 0.96,
+          "depth": 2,
+          "height": 0.95,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 2,
+          "width": 0.96,
+          "depth": 2,
+          "height": 0.8,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 4,
+          "width": 0.96,
+          "depth": 2,
+          "height": 0.95,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 6,
+          "width": 0.96,
+          "depth": 1,
+          "height": 0.8,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": -2,
+          "width": 0.96,
+          "depth": 0.96,
+          "height": 1.05,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": -1,
+          "y": -2,
+          "width": 0.96,
+          "depth": 0.96,
+          "height": 1.05,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": -1,
+          "width": 0.96,
+          "depth": 0.96,
+          "height": 1.05,
+          "material": "soil"
+        },
+        {
+          "type": "block",
+          "x": 0,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 1,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 2,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 3,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 4,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 5,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 6,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 7,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 8,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 9,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 10,
+          "y": 7.04,
+          "width": 1,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 11.04,
+          "y": 0,
+          "width": 0.9,
+          "depth": 1,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 11.04,
+          "y": 1,
+          "width": 0.9,
+          "depth": 1,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 11.04,
+          "y": 2,
+          "width": 0.9,
+          "depth": 1,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 11.04,
+          "y": 3,
+          "width": 0.9,
+          "depth": 1,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 11.04,
+          "y": 4,
+          "width": 0.9,
+          "depth": 1,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 11.04,
+          "y": 5,
+          "width": 0.9,
+          "depth": 1,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 11.04,
+          "y": 6,
+          "width": 0.9,
+          "depth": 1,
+          "height": 0.7,
+          "material": "turf"
+        },
+        {
+          "type": "block",
+          "x": 11.04,
+          "y": 7.04,
+          "width": 0.9,
+          "depth": 0.9,
+          "height": 0.7,
+          "material": "turf"
         }
       ]
     }

@@ -16,6 +16,58 @@
     const MANUAL = new Set([ID("theOffer"), ID("marginCall"), ID("compoundInterest")]);   // chosen by Tally.aiAction, never by the generic scorer
     const live = (u) => !!u && !u.defeated && !u.escaped && !u.notArrived;
 
+    // Immediate recipients decide at cast. Queued recipients use the ledger and round at reply.
+    // Keep the historical borrower/round key, including when replaying old fights.
+    const inOfferRange = (s, a, u) => H.dist(s, a.x, a.y, u.x, u.y) <= L().offer.range;
+    const canReceiveOffer = (s, a, u) => !u.summon && !u.wild && inOfferRange(s, a, u);
+    // Factory seats leave controller unset. The human id still answers from the menu;
+    // an explicit AI seat still decides on the spot (R-20261218-12).
+    const playerAnswersTerms = (u) => !!u && u.controller !== "ai" && (u.controller === "player" || u.id === "player");
+    function takesOffer(s, u) {
+      const { debt } = L().offer;
+      return Tally.loanTake(s, u, debt, Tally.owedHim(s, u) + debt, `${s.seed}:tally:accept:${u.id}:${s.round}`);
+    }
+
+    // Advance only mandatory effects on a copy. Applying the cast also handles a
+    // last-AP cast, which can collect debt and pass the turn before it returns.
+    // Stop at the first reply for each seat. Never guess what a fighter will play.
+    function queuedTaker(s, a, act, queued) {
+      if (!queued.size) return false;
+      let step = H.apply(s, act);
+      for (let i = 0; step.ok && i <= s.order.length; i++) {
+        const t = step.state, next = H.decider(t);
+        if (next?.kind !== "turn" || !live(t.actors[a.id])) return false;
+        const actor = next.actor;
+        if (queued.delete(actor) && t.tally?.offers?.[actor]?.by === a.id) {
+          // Query only the first decision. Detention can force a pass even
+          // when a person could legally accept. Never play an alternative.
+          const reply = H.aiAction(H.clone(t));
+          if (reply?.type === "tallyTerms" && reply.target === a.id && reply.accept && H.apply(t, reply, { preview: true }).ok) return true;
+        }
+        if (!queued.size || !Object.values(t.tally?.offers || {}).some(o => o.by === a.id)) return false;
+        step = H.apply(t, { type: "end", actor });
+      }
+      return false;
+    }
+
+    // A loan that vanishes at renewal cannot consume the borrower's next income.
+    // Older Tallyman saves can have a loan with no explicit lender.
+    function loanLives(s, loan) {
+      const lender = s.actors[loan.by];
+      return !lender || Tally.is(lender) ? !!Tally.lender(s) : live(lender);
+    }
+    function commitments(s, u) {
+      return (u.tempoDebt || 0) + (u.tally?.loans || []).reduce((n, l) => n + (loanLives(s, l) ? l.debt : 0), 0);
+    }
+    function takesCredit(s, u, by, terms) {
+      const owed = s.rules.coinFlip2 === false ? Tally.outstanding(u) : commitments(s, u);
+      return Tally.loanTake(s, u, terms.debt, owed + terms.debt, `${s.seed}:credit:accept:${by}:${u.id}:${s.round}`);
+    }
+    function interestDue(u) {
+      const { min, mul } = L().interest;
+      return u.tempoDebt > 0 ? Math.max(min, Math.round(u.tempoDebt * mul)) : 0;
+    }
+
     const Tally = {
       is: (u) => !!u && u.boss === BOSS,
       lender(s) { return s.tallyInert ? null : Object.values(s.actors || {}).find((u) => Tally.is(u) && live(u)) || null; },   // tallyInert: the sim baseline (the same body, no ledger)
@@ -65,7 +117,7 @@
         }
         if (Tally.is(a) && s.tally?.call?.by === a.id) { s.tally.call = null; Tally.marginCall(s, a); }   // the call he announced last turn lands now
         const loans = a.tally?.loans;
-        const gone = (l) => { const by = s.actors[l.by]; return Tally.is(by) || !by ? !Tally.lender(s) : !live(by); };   // each loan dies with its own lender
+        const gone = (l) => !loanLives(s, l);   // each loan dies with its own lender
         if (loans?.length && loans.some(gone)) { a.tally.loans = loans.filter((l) => !gone(l)); log(s, { kind: "tally", actor: a.id, text: `${a.name}'s open loans die with the lender.` }); }
         if (a.tally?.loans?.length) {
           const due = [];
@@ -99,15 +151,14 @@
       // The Offer: terms to every debtor within range. The player answers from the menu; AI fighters decide on the spot.
       offer(s, a) {
         const O = L().offer, offers = ((s.tally ||= {}).offers ||= {});
-        const near = Object.values(s.actors).filter((u) => live(u) && Tally.binds(s, u) && H.dist(s, a.x, a.y, u.x, u.y) <= O.range && !u.summon && !u.wild);
+        const near = Object.values(s.actors).filter((u) => live(u) && Tally.binds(s, u) && canReceiveOffer(s, a, u));
         if (!near.length) { log(s, { kind: "tally", actor: a.id, text: `${a.name} holds out his terms. Nobody is close enough to take them.` }); return; }
         for (const u of near) {
-          if (u.controller === "player") {
+          if (playerAnswersTerms(u)) {
             offers[u.id] = { by: a.id, round: s.round };
             log(s, { kind: "tally", actor: a.id, target: u.id, offer: true, text: `${a.name} offers ${u.name} terms: ${O.ap} AP on your next turn, ${O.debt} AP owed the turn after.`, why: ["Accept or decline from the menu (no AP). Ignoring it declines when his next turn starts. Read the fine print."] });
           } else {
-            const take = Tally.owedHim(s, u) + O.debt < L().collateral.threshold && seededChance(`${s.seed}:tally:accept:${u.id}:${s.round}`) < L().aiAccept.chance;
-            if (take) Tally.lend(s, a, u, O, "The Offer");
+            if (takesOffer(s, u)) Tally.lend(s, a, u, O, "The Offer");
             else log(s, { kind: "tally", actor: a.id, target: u.id, text: `${u.name} declines ${a.name}'s terms.` });
           }
         }
@@ -135,10 +186,30 @@
         log(s, { kind: "tally", actor: u.id, settled: pay, text: `${u.name} settles ${pay} AP against the account (${Tally.outstanding(u)} AP still owed).` });
         return null;
       },
+      // Coin-flip step 2 (loop 1a2727fdfa3; R-20261213-88/89): no fixed odds — a loan is taken
+      // when it can be repaid or in desperation; cautious never gambles, greedy takes any open
+      // account; close calls (within 10 of the collateral line) break ties by seed.
+      loanTake(s, u, debt, total, seedKey) {
+        const T = L().collateral.threshold;
+        if (s.rules.coinFlip2 === false) return total < T && seededChance(seedKey) < L().aiAccept.chance;
+        if (total >= T) return false;
+        const close = T - total < 10, flip = () => seededChance(seedKey) < L().aiAccept.chance;
+        if (H.hasTrait?.(u, "greedy")) return close ? flip() : true;
+        // Use one normal renewal, independent of the order of play. A debt to
+        // another lender still costs income even when it cannot trigger his collateral.
+        const floor = Tally.binds(s, u) ? L().floor : 0;
+        const free = H.turnIncome(s, u) - floor - commitments(s, u);
+        if (free >= debt) return close ? flip() : true;
+        if ((u.lf || 0) <= (u.maxLF || 1) / 4 && !H.hasTrait?.(u, "cautious")) return true;   // desperate
+        return false;
+      },
       // An AI-driven fighter holding terms (the hero in autoplay and sims) answers them by the same rule AI fighters use.
       aiAnswer(s, a) {
         const o = s.tally?.offers?.[a.id]; if (!o) return null;
-        const take = Tally.owedHim(s, a) + L().offer.debt < L().collateral.threshold && seededChance(`${s.seed}:tally:accept:${a.id}:${s.round}`) < L().aiAccept.chance;
+        // Queued Easy Terms carry the lender's price. Preserve the historical
+        // autoplay roll for flag-off replays, including its Tallyman ledger.
+        const take = o.terms && s.rules.coinFlip2 !== false
+          ? takesCredit(s, a, o.by, o.terms) : takesOffer(s, a);
         return { type: "tallyTerms", actor: a.id, target: o.by, accept: take };
       },
       // An AI debtor with a call on the table spends what is left of its turn paying it down.
@@ -164,10 +235,10 @@
         }
       },
       interest(s, a) {
-        const I = L().interest;
         for (const u of Object.values(s.actors)) {
-          if (!live(u) || !Tally.binds(s, u) || !(u.tempoDebt > 0)) continue;
-          const add = Math.max(I.min, Math.round(u.tempoDebt * I.mul));
+          if (!live(u) || !Tally.binds(s, u)) continue;
+          const add = interestDue(u);
+          if (!add) continue;
           Tally.charge(s, a, u, add);
           log(s, { kind: "tally", actor: a.id, target: u.id, text: `Interest compounds on ${u.name}'s account: +${add} AP.` });
         }
@@ -221,8 +292,13 @@
         addStun(s, src || null, t, R.stun);
       },
 
-      // ai.js: his own choices. Margin Call when the room owes enough; The Offer to a debt-free room; otherwise the generic
-      // scorer over his attacks (aiAbilities excludes the manual three).
+      // Margin Call and old replays keep their immediate priority. Otherwise
+      // compare a viable loan or crossing to the best move on the same scale.
+      termWorth(s, act) {
+        if (s.rules.coinFlip2 === false) return 0;
+        if (act.ability === ID("compoundInterest")) return 22;
+        return act.ability === ID("theOffer") ? 14 : 0;
+      },
       aiAction(s, a) {
         if (!Tally.is(a)) return null;
         if (s.tally?.call) return null;   // the call is on the table: he fights normally until it lands
@@ -232,10 +308,34 @@
         const ready = (id) => H.availableAbilities(s, a.id).find((x) => x.id === id && x.affordable);
         const go = (id) => { const act = { type: "ability", actor: a.id, ability: id, target: [a.x, a.y] }; return H.apply(s, act, { preview: true }).ok ? act : null; };
         if (ready(ID("marginCall")) && owed >= L().collateral.threshold) { const act = go(ID("marginCall")); if (act) return act; }
-        if (ready(ID("compoundInterest")) && foes.filter((u) => u.tempoDebt > 0).length >= 1 && seededChance(`${s.seed}:tally:interest:${s.round}`) < 0.5) { const act = go(ID("compoundInterest")); if (act) return act; }
-        const O = L().offer, near = foes.filter((u) => H.dist(s, a.x, a.y, u.x, u.y) <= O.range && Tally.owedHim(s, u) < L().collateral.threshold);
-        if (a.actionsThisTurn === 0 && near.length && ready(ID("theOffer")) && seededChance(`${s.seed}:tally:offer:${s.round}`) < 0.6) { const act = go(ID("theOffer")); if (act) return act; }
-        return null;
+        // A pending loan counts toward collateral, but only current tempo debt
+        // earns interest and only the part below the debt cap reaches the account.
+        const crosses = (u) => {
+          const gap = L().collateral.threshold - Tally.owedHim(s, u);
+          return gap > 0 && interestDue(u) >= gap && s.rules.maxTempoDebt - u.tempoDebt >= gap;
+        };
+        const legacy = s.rules.coinFlip2 === false;
+        if (ready(ID("compoundInterest")) && (legacy
+          ? foes.some(u => u.tempoDebt > 0) && seededChance(`${s.seed}:tally:interest:${s.round}`) < 0.5
+          : foes.some(crosses))) {
+          const act = go(ID("compoundInterest"));
+          if (act) return act;
+        }
+        if (a.actionsThisTurn !== 0 || !ready(ID("theOffer"))) return null;
+        if (legacy) {
+          if (foes.some(u => Tally.owedHim(s, u) < L().collateral.threshold && inOfferRange(s, a, u))
+            && seededChance(`${s.seed}:tally:offer:${s.round}`) < 0.6) return go(ID("theOffer"));
+          return null;
+        }
+        const act = go(ID("theOffer"));
+        if (!act) return null;
+        const queued = new Set();
+        for (const u of foes) {
+          if (!canReceiveOffer(s, a, u)) continue;
+          if (playerAnswersTerms(u)) queued.add(u.id);
+          else if (takesOffer(s, u)) return act;
+        }
+        return queuedTaker(s, a, act, queued) ? act : null;
       },
       // For the UI: what the player owes him and what he holds.
       status(s, id) {
@@ -282,12 +382,12 @@
           const offers = ((s.tally ||= {}).offers ||= {});
           const when = (t) => (t <= 1 ? "your next turn start" : `your turn start ${t} turns on`), bill = T.parts.map((p) => `${p.debt} AP at ${when(p.turns)}`).join(", then ");
           for (const u of foes) {
-            if (u.controller === "player") {
+            if (playerAnswersTerms(u)) {
               offers[u.id] = { by: a.id, round: s.round, terms: T, label: "Easy Terms", when: "now",
                 help: `${T.ap} AP now if you accept on your turn; you owe ${bill}. No AP cost. The offer lapses at the end of the round.` };
               log(s, { kind: "tally", actor: a.id, target: u.id, offer: true, text: `${a.name} offers ${u.name} easy terms: ${T.ap} AP for ${bill.replace(/your /g, "their ")}.`, why: ["Accept or decline from the menu (no AP). The offer lapses at the end of the round."] });
             } else {
-              const take = Tally.outstanding(u) + T.debt < L().collateral.threshold && seededChance(`${s.seed}:credit:accept:${a.id}:${u.id}:${s.round}`) < L().aiAccept.chance;
+              const take = takesCredit(s, u, a.id, T);
               if (take) Tally.lend(s, a, u, T, "Easy Terms");
               else log(s, { kind: "tally", actor: a.id, target: u.id, text: `${u.name} declines ${a.name}'s easy terms.` });
             }

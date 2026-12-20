@@ -25,11 +25,20 @@
     const preview = (...args) => H.preview(...args);
     const target = (...args) => H.target(...args);
 
-    // Soul (provisional). A hidden bar beside life force. Full soul changes nothing. Below full, the fraction
-    // scales outgoing potency here, and fresh AP, ΦF regen, move budget and strike range at their own sites.
+    // Soul is a hidden bar beside life force. Its public tier affects outgoing potency, AP,
+    // ΦF regeneration and movement. Strike reach stays intact.
     function soulFrac(a) {
       if (!a || a.maxSoul == null || a.maxSoul <= 0 || a.soul == null || a.soul >= a.maxSoul) return 1;
       return Math.max(0, a.soul) / a.maxSoul;
+    }
+    // Soul bands (gemini-soul-damage-astral-rework-spec SA1, trial values, R-20261205-48): three named tiers
+    // replace the floorless linear scaling. soulFrac stays exported for the sites the spec leaves linear.
+    function soulBand(a) {
+      const frac = soulFrac(a);
+      if (frac <= 0) return { band: "husk", potencyMul: 0, apCut: 0, pfCut: 0, moveCut: 0 };
+      if (frac < 0.34) return { band: "hollowing", potencyMul: 0.70, apCut: 10, pfCut: 1, moveCut: 1 };
+      if (frac <= 0.66) return { band: "frayed", potencyMul: 0.85, apCut: 5, pfCut: 0, moveCut: 0 };
+      return { band: "steady", potencyMul: 1.0, apCut: 0, pfCut: 0, moveCut: 0 };
     }
     // SF table (astral SPEC §0): kind base + best belief delta. Pure: safe to call at every spawn site.
     function soulMaxFor(rules, soulKind, character, traits) {
@@ -63,17 +72,28 @@
       return gain;
     }
     // Spiritual damage. A strike at a projection calls this instead of hit(), so the body keeps its life force.
+    // SA1 mitigation (R-20261205-48, trial values): high Willpower ×0.80, an active Guard ×0.50, then Ward
+    // absorbs 1:1 before the soul is reduced. The attacker's thinning soul scales by band, not linearly.
     function woundSoul(s, src, tgt, potency) {
       ensureSoul(s, src); ensureSoul(s, tgt);
       if (!tgt || tgt.maxSoul == null) return 0;
+      const why = ["Spiritual damage wounds the soul, not the body. As the soul thins, potency, action points, phi-energy and movement all weaken."];
       let dealt = potency;
-      const frac = soulFrac(src);
-      if (frac < 1) dealt *= frac;
+      const band = soulBand(src);
+      if (band.potencyMul < 1) { dealt *= band.potencyMul; why.push(`A ${band.band} soul weakens the blow (×${band.potencyMul.toFixed(2)}).`); }
+      if ((tgt.willpower || 0) >= Math.ceil((tgt.maxWillpower || 10) * 0.5)) { dealt *= 0.80; why.push(`${tgt.name}'s willpower resists the soul blow (×0.80).`); }
+      if (tgt.status?.guard?.expiresAt > tgt.ownerTurns) { dealt *= 0.50; why.push(`${tgt.name} is guarding: the soul blow lands ×0.50.`); }
       dealt = Math.max(0, roundFn(s)(dealt));
+      if (tgt.status?.ward?.protection > 0 && dealt > 0) {
+        const absorbed = Math.min(tgt.status.ward.protection, dealt);
+        tgt.status.ward.protection -= absorbed; dealt -= absorbed;
+        why.push(`${tgt.name}'s ward absorbs ${absorbed} soul (${tgt.status.ward.protection} protection left).`);
+        if (tgt.status.ward.protection <= 0) { tgt.status.ward = null; why.push("The ward breaks."); }
+      }
       const before = tgt.soul;
       tgt.soul = Math.max(0, before - dealt);
       const lost = before - tgt.soul;
-      log(s, { kind: "ritual", actor: src?.id || null, target: tgt.id, tiles: [[tgt.x, tgt.y]], spiritual: true, amount: lost, text: `${src?.name || "The blow"} strikes ${tgt.name} on the soul for ${lost} soul (${tgt.soul}/${tgt.maxSoul}).`, why: ["Spiritual damage wounds the soul, not the body. As the soul thins, potency, action points, phi-energy, movement and reach all weaken."] });
+      log(s, { kind: "ritual", actor: src?.id || null, target: tgt.id, tiles: [[tgt.x, tgt.y]], spiritual: true, amount: lost, text: `${src?.name || "The blow"} strikes ${tgt.name} on the soul for ${lost} soul (${tgt.soul}/${tgt.maxSoul}).`, why });
       if (tgt.soul <= 0 && !tgt.husk) {
         tgt.husk = true; tgt.tempo = 0;
         log(s, { kind: "ritual", actor: tgt.id, text: `${tgt.name} is an empty husk. The body remains, and nothing is left to fight with.`, why: ["Soul at 0. Not a kill: the body still has its life force, and it does not hold the battle open."] });
@@ -396,8 +416,8 @@
       }
       if (potency > 0 && TandemAnswer()?.shielded(s, tgt)) { log(s, { kind: "tandemAnswer", actor: src?.id || null, target: tgt.id, held: true, text: `${tgt.name} is held: the blow takes nothing.`, why: ["The Answer holds them at 1 LF (Tandem T5b)."] }); return 0; }   // Tandem T5b: a user waiting on the Answer, or holding (Hold), takes no damage
       if (s.encounterRuntime && src && src.side !== tgt.side && !opts.bleedOut && H.EncounterRuntime?.holdField?.(s, tgt, inst, potency0, H)) return 0; if (src && potency > 0) {
-        const frac = soulFrac(src);
-        if (frac < 1) { potency *= frac; why = (why || []).concat([`A thinning soul weakens the blow (×${frac.toFixed(2)}).`]); }
+        const band = soulBand(src);
+        if (band.potencyMul < 1) { potency *= band.potencyMul; why = (why || []).concat([`A ${band.band} soul weakens the blow (×${band.potencyMul.toFixed(2)}).`]); }
       }
       const possession = src?.status?.onePossession;
       if (possession && possession.expiresAt > src.ownerTurns && (!possession.targetId || possession.targetId === tgt.id)) { potency *= possession.multiplier || 1; why = why.concat([`One Possession focuses this target: ×${possession.multiplier}.`]); }
@@ -1300,7 +1320,7 @@
     function fieldLabel(kind) {
       return (((wildRules?.data?.fields || {})[kind] || {}).label) || kind;
     }
-    return { lines: { attackLine }, settleStances, shooterCover, fieldAt, clearField, clearFootprint, clearKindAt, fieldLabel, roundFn, findOpp, hit, soulFrac, soulMaxFor, woundSoul, mendSoul, concentrationProfile, concentrationCheck, applyFall, applyEntryEffects, lineStop, negateAtBarrier, targetInteractions, strikeTarget, schedule, pactLeave,
+    return { lines: { attackLine }, settleStances, shooterCover, fieldAt, clearField, clearFootprint, clearKindAt, fieldLabel, roundFn, findOpp, hit, soulFrac, soulBand, soulMaxFor, woundSoul, mendSoul, concentrationProfile, concentrationCheck, applyFall, applyEntryEffects, lineStop, negateAtBarrier, targetInteractions, strikeTarget, schedule, pactLeave,
       resolveScheduled, resolveDelayed, opponentsOn, unitsOn, terrainDamagingArea, areaRecipients, settleDeferredCharge, settleClassCharge, watchUse, markServed, chargeNow, markSpent, borrowedCharges };
   })();
 });

@@ -124,12 +124,28 @@
       const a = ctx.account(); ctx.setAccount(b.dataset.deckScope === "own" ? CB.useOwnDeck(a, ctx.classId) : CB.useSharedDeck(a, ctx.classId)); ctx.rerender();
     });
   }
+  // GG2: the raw boundary uses the starting tiles. Capacity includes any extra tiles in
+  // the canonical minimum. Only a one-tile dead end gets the Two Exits explanation.
+  function frontierNote({ raw, capacity, added, bay, at }) {
+    const counts = `Raw frontier ${raw.join(" → ")}. Smallest frontier ${capacity.join(" → ")}.`;
+    if (bay && raw[0] === 3 && raw[1] === 2 && capacity[0] === 2 && capacity[1] === 2) {
+      const side = bay[1] < at[1] ? "above you" : bay[1] > at[1] ? "below you" : bay[0] < at[0] ? "to your left" : "to your right";
+      return { summary: `Why the bay ${side} counts`, counts, reason: "The bay looks like a third exit. Include that one tile in your footprint and only the two corridor exits remain." };
+    }
+    const tiles = (ids) => ids.map((id) => `(${id.replace(",", ", ")})`).join(", ");
+    const reason = capacity[0] === 0 && capacity[1] === 0 ? "This pocket has no exit. Refuge needs at least one." :
+      [added[0].length ? `From your tile alone, include ${tiles(added[0])}.` : "",
+        added[1].length ? `From your tile and its neighbors, include ${tiles(added[1])}.` : "",
+        "Count the new tiles along the edge. Refuge works when the smallest count stays the same and is above zero."].filter(Boolean).join(" ");
+    return { summary: "How Refuge counts exits", counts, reason };
+  }
   // ── In battle (C1): the Cards drawer rows, the unit panel line and the log text. Pure, so node tests read them; ui.js only places them.
   // `rows` is E.cards.options(s, id) (own deck), `show` is E.cards.showOptions(s, id). Empty deck = no rows: the drawer does not exist.
   function drawerRows(rows, show) {
     if (!rows || !rows.length) return [];
     const out = rows.map((r) => ({ id: `card:${r.index}`, card: r.index, needsTarget: r.needsTarget, off: r.state !== "ready",
-      label: `${r.name} · ${r.kindLabel}${r.state === "used" ? " · played" : ""}`, why: r.state === "ready" ? "" : r.reason, help: `${r.text} (${r.kindLabel}, ${word(r.rarity || "common")}, ${r.cost} deck point${r.cost === 1 ? "" : "s"}; no AP, no ΦF, one card a turn.)` }));
+      ...(r.frontier ? { frontierNote: frontierNote(r.frontier) } : {}),
+      label: r.kind === "proof" ? r.name : `${r.name} · ${r.kindLabel}${r.state === "used" ? " · played" : ""}`, why: r.state === "ready" ? "" : r.reason, help: r.kind === "proof" ? r.text : `${r.text} (${r.kindLabel}, ${word(r.rarity || "common")}, ${r.cost} deck point${r.cost === 1 ? "" : "s"}; no AP, no ΦF, one card a turn.)` }));
     if (show) out.push({ id: "card:show", off: show.state !== "ready", label: "Show your hand", why: show.state === "ready" ? "" : show.reason,
       help: "Tell the believers who can see you what is left in your deck, for a small damage edge on your cards against the believers you showed (from your next turn). A skeptic who sees it is shaken (it may wake) but is told nothing unless it converts. Once a battle; no AP." });
     return out;

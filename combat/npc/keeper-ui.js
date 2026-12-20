@@ -23,7 +23,7 @@
   const modeOf = (store) => { const m = store && store.get(MODE_KEY, "full"); return MODES[m] ? m : "full"; };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const tokensOf = (a) => ({ name: a.name || undefined, level: a.level > 0 ? a.level : undefined, wins: Number.isFinite(a.wins) ? a.wins : undefined, seeds: Number.isFinite(a.seeds) ? a.seeds : undefined, fame: a.fame > 0 ? a.fame : undefined,
-    owed: a.debt > 0 ? `${a.debt} Seeds` : undefined });   // {owed}: the account's Seeds debt (S1); {fame} reads the account (fame mile) and {price} comes from a window's say() or is skipped
+    owed: a.debt > 0 ? plural(a.debt, "Seed", "Seeds") : undefined });   // {owed}: the account's Seeds debt (S1); {fame} reads the account (fame mile) and {price} comes from a window's say() or is skipped
 
   // A line that names an effect shows only while the effect is on and available (spec 7.2 / 12): "perk" needs KEEPER_PERKS and, when a keeper is named, that keeper's E1 slot this cycle.
   const openLines = (rows, ctx = null) => rows.filter((r) => {
@@ -39,6 +39,8 @@
   const bondMod = (file, global) => (typeof module === "object" && module.exports ? require(`../bonds/${file}`) : (typeof self !== "undefined" ? self[global] : null)) || null;
   const BondLedger = () => bondMod("ledger.js", "ConceptCombatBondLedger"), BondUI = () => bondMod("ledger-ui.js", "ConceptCombatBondLedgerUI");
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  // Only a vow payout over 8 Seeds pays carried debt, and only a share of it (claimStipend in vows/debt.js, R-20261219-21).
+  const owedLine = (n) => `You owe ${plural(n, "Seed", "Seeds")}. If your vows pay more than 8 Seeds in one battle, part goes toward your debt.`;
   // Hook chips: each returns the chip's text, from the same data and the same DOM change it describes, or null (no chip).
   const HOOKS = {
     // H02 Rama: the Town Hall encounter you lost last is marked "Rematch" and listed first in the Encounter list.
@@ -60,7 +62,7 @@
       return bits.length ? `Before you go: ${bits.join("; ")}.` : null;
     },
     // H05 Tallyman (S1, the frame): the Seeds you owe. Marks and tolls have no account field, so the chip names the debt only; the counters speak through their own keepers (S3).
-    H05({ facts }) { return facts && facts.owed > 0 ? `You owe ${facts.owed} Seeds. Seeds you earn in battle pay it down first.` : null; },
+    H05({ facts }) { return facts && facts.owed > 0 ? owedLine(facts.owed) : null; },
     // H10 Hermes (S2): the accepted contract and the battles it has left before it rots, from the same posting the board shows. No accepted job: no chip.
     H10({ facts }) { const j = facts && facts.accepted; return j ? `Accepted: ${j.text}. It rots off the board in ${plural(j.left, "battle", "battles")} if you do not finish it.` : null; },
     // H11 Ravana (S2): where your own main stands on the board, from the same row the board lists as "You". Not among the shown rows: no chip. The spec's "scroll to the row" is not built: the scroll pushed the keeper's strip out of view (NOTE, Decisions).
@@ -99,7 +101,7 @@
     // then unspent perk points, then empty pack slots. Each names the door that handles it.
     H01({ facts }) {
       if (!facts) return null;
-      if (facts.owed > 0) return `You owe ${facts.owed} Seeds. Seeds you earn in battle pay it down first.`;
+      if (facts.owed > 0) return owedLine(facts.owed);
       const j = facts.accepted;
       if (j) return `Accepted: ${j.text}. It rots off the board in ${plural(j.left, "battle", "battles")} if you do not finish it. The Contract Board holds it.`;
       if (facts.perkPoints > 0) return `${plural(facts.perkPoints, "perk point", "perk points")} unspent. The Ledger House account spends them.`;
@@ -326,5 +328,5 @@
       default: return null;
     }
   }
-  return { mount, mountSpeaker, say, reset, HOOKS, openLines, counterKeeper, speakerFor, voiceLine, FALLBACK, fameMileEvent };   // HOOKS and counterKeeper are exported for the unit tests
+  return { mount, mountSpeaker, say, reset, HOOKS, openLines, counterKeeper, speakerFor, voiceLine, FALLBACK, fameMileEvent, tokensOf };   // HOOKS, counterKeeper and tokensOf are exported for the unit tests
 });

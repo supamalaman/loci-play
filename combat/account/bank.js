@@ -35,6 +35,9 @@
 //   (inside) VENTURES: kiln / board / stall, each venture's rate and cap; ventureCount(account, kind): the running count it
 //   reads now (market.fired, board.done, market.soldTotal + market.daySales); the window is that count less the count at open
 //   openVenture(account, kind, n)  → { ok, account, line } | { ok: false, reason } (stake 50-300, one per kind)
+// SB4 the Bank block (Fiddlehead Super Fast BD, 2026-12-19; T15, T16): ui.js draws these and does no sums of its own.
+//   bankView(account)              → every number and sentence the block shows, read from the rules above
+//   meetBank(account)              → the account with the first-visit card put away (bank.taught)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./mint.js"));
   else root.ConceptCombatBank = factory(root.ConceptCombatMint);
@@ -80,6 +83,7 @@
       day: int(b.day),
       ventures: Array.isArray(b.ventures) ? b.ventures.filter((v) => v && typeof v === "object" && !Array.isArray(v)).map((v) => ({ ...v })) : [],   // SB3 opens them (kind, stake, days, base); the dividend counts them
       loan: normalizeLoan(b.loan),   // SB2: the terms; what is owed lives in account.debt
+      ...(b.taught === true ? { taught: true } : {}),   // SB4: the first-visit card has been put away
     };
   }
   function normalizeLoan(l) {
@@ -202,6 +206,9 @@
     if (owedOf(a) >= CREDIT.stopAt) return `${owes}No more credit until you owe less than ${CREDIT.stopAt}.`;
     return `${owes}Up to ${CREDIT.short} Seeds short? Buy on credit: ${creditPct(a) / 100} times what you are short joins what you owe, and part of your battle pay goes to it until it is cleared.`;
   }
+  // What the next bank day adds to a loan that is not due yet: the rate on the smaller of the loan's principal and what is owed. bankView names the same sum.
+  const loanBearing = (a, L) => Math.min(L.principal, owedOf(a));
+  const loanInterest = (a, L) => Math.floor(loanBearing(a, L) * L.rate + 1e-9);
   // The loan's part of the bank day (spec 2e steps 1 and 2): garnish an overdue loan, else add the day's interest.
   function loanDay(a, b, payout, lines) {
     if (!b.loan) return { a, b };
@@ -221,7 +228,7 @@
       lines.push(`Your loan: ${a.debt} owed, overdue.`);
       return { a, b };
     }
-    const interest = Math.floor(Math.min(L.principal, owedOf(a)) * L.rate + 1e-9), left = L.dueDay - b.day - 1;
+    const interest = loanInterest(a, L), left = L.dueDay - b.day - 1;
     a = { ...a, debt: owedOf(a) + interest };
     if (interest) lines.push(`The bank adds ${interest} interest to your loan (${Math.round(L.rate * 100)}%).`);
     lines.push(`Your loan: ${a.debt} owed, due in ${left > 1 ? `${left} days` : left === 1 ? "1 day" : "after this day"}.`);
@@ -295,5 +302,40 @@
     const bank = { ...b, savings, pending: day.pending, standing, savedDays, day: b.day + 1, ventures: vd.running };
     return { account: { ...a, seeds: int(a.seeds) + fromPending + paidDividend + stakes + profit, bank }, lines, minted: fromPending + paidInterest + profit + paidDividend };
   }
-  return { RULES, bankOf, normalizeBank, deposit, withdraw, savingsInterest, dividendOf, clampDay, settleBankDay, loanCap, loanRate, takeLoan, lodgeVessel, repayLoan, foldDebt, openVenture, CREDIT, credit, creditText };
+  // SB4. What the Bank block shows. Each amount comes from the rule that will charge or pay it.
+  const days = (n) => (n === 1 ? "1 bank day" : `${n} bank days`);
+  const pct = (r) => `${Math.round(r * 100)}%`;
+  const VENTURE_WORK = { kiln: ["each vessel you fire", 1], board: ["each Board contract you finish", 1], stall: ["every 40 Seeds you sell at the Stall", 40] };
+  function bankView(a) {
+    const b = bankOf(a), owed = owedOf(a), seeds = int(a && a.seeds), L = b.loan, purse = (a && a.vessels) || {}, left = L ? L.dueDay - b.day : 0;
+    const state = L ? (!owed ? "paid" : L.overdue || left < 0 ? "overdue" : "open") : owed ? "credit" : "none";
+    const loanText = {
+      none: `Borrow up to ${loanCap(b)} Seeds at ${pct(RULES.loanRate)} a bank day, due in ${days(RULES.loanDays)}. Repay on time${b.standing < RULES.standingMax ? " and your standing rises" : " to keep your standing"}.`,
+      credit: `You owe ${owed} Seeds on credit. It bears no interest. Clear it before you borrow.`,
+      paid: "Your loan is paid. Close it to settle the terms.",
+      overdue: `You owe ${owed} Seeds, overdue. After each battle that reaches round ${RULES.minRounds}, the bank takes ${pct(RULES.garnishShare)} of its pay until the loan is cleared: at least ${RULES.garnishMin}, or all of a smaller pay.`,
+      open: !L ? "" : left <= 0 ? `You owe ${owed} Seeds, due now: repay before the next bank day.`
+        : `You owe ${owed} Seeds, due in ${days(left)}. The next bank day adds ${loanInterest(a, L)}: ${pct(L.rate)} of the ${loanBearing(a, L)} that bears interest${Number.isInteger(+(loanBearing(a, L) * L.rate).toFixed(6)) ? "" : ", rounded down"}.`,
+    }[state];
+    const lodged = L ? VESSELS.filter((k) => int(L.lodged[k])).map((k) => `${int(L.lodged[k])} ${k}${int(L.lodged[k]) === 1 ? "" : "s"}`).join(", ") : "";
+    const canLodge = state === "open" && loanRate(L.lodged) > RULES.loanFloor ? VESSELS.filter((k) => int(purse[k])).map((k) => ({ kind: k, have: int(purse[k]) })) : [];
+    const due = savingsInterest(b.savings), next = clampDay(b.pending, [due]).paid[0];   // as settleBankDay pays: what the bank holds first, then the interest
+    const ventures = Object.keys(VENTURES).map((kind) => {
+      const V = VENTURES[kind], run = b.ventures.find((v) => v.kind === kind), [work, per] = VENTURE_WORK[kind];
+      const mul = run ? ventureMul(kind, Math.max(0, ventureCount(a, kind) - int(run.base))) : null;
+      return { kind, name: V.name, running: !!run, how: `${work[0].toUpperCase()}${work.slice(1)} adds ${pct(V.per * per)} to what comes back, up to ${pct(V.cap - 1)}.`,
+        text: run ? `${run.stake} Seeds staked, back in ${days(Math.max(1, VENTURE.days - int(run.days)))}. So far: ${mul < 1 ? `the stake less the bank's ${pct(1 - VENTURE.idle)} fee` : `the stake and ${pct(mul - 1)} more`}.` : null };
+    });
+    return { day: b.day, seeds, taught: !!b.taught, pending: b.pending, owed, state, loanText, lodged, canLodge, ventures,
+      savings: b.savings, standing: b.standing,
+      lead: `Standing ${b.standing} of ${RULES.standingMax} · dividend ${dividendOf(b)} a bank day. A bank day turns after each real battle that reaches round ${RULES.minRounds}.`,
+      savingsText: `${b.savings} of ${RULES.balanceCap} saved. Savings earn ${pct(RULES.savingsRate)} a bank day, at most ${RULES.interestCap}: ${next} at the next one${next < due ? `, since the Bank pays the ${b.pending} it holds first` : ""}.`,
+      lodgeText: `A lodged vessel takes 1 point off the rate, to ${pct(RULES.loanFloor)} at the lowest. It comes home if you repay on time; overdue, the bank keeps it.`,
+      ventureText: `Stake ${VENTURE.stakeMin} to ${VENTURE.stakeMax} Seeds for ${days(VENTURE.days)}; it cannot come out early. Do none of the work and the bank keeps a ${pct(1 - VENTURE.idle)} fee.`,
+      capText: `The bank pays at most ${RULES.dayCap} new Seeds a bank day and holds ${RULES.pendingCap} more for the next. Past that, profit is not paid.${b.pending ? ` It holds ${b.pending} for you now.` : ""}`,
+      amounts: { save: Math.min(seeds, 100), borrow: loanCap(b), repay: Math.min(owed, seeds), stake: VENTURE.stakeMin },
+      card: [`Deposit Seeds. They stay yours: take them out any time.`, `Come back after a battle that reaches round ${RULES.minRounds}. Savings of ${Math.ceil(1 / RULES.savingsRate)} or more will have earned interest.`, `Open a venture, then work at it. The more you do, the more it pays.`] };
+  }
+  const meetBank = (a) => ({ ...a, bank: { ...bankOf(a), taught: true } });
+  return { RULES, bankView, meetBank, bankOf, normalizeBank, deposit, withdraw, savingsInterest, dividendOf, clampDay, settleBankDay, loanCap, loanRate, takeLoan, lodgeVessel, repayLoan, foldDebt, openVenture, CREDIT, credit, creditText };
 });

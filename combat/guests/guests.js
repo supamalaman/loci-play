@@ -96,9 +96,9 @@
 
   // Raven: on each of 8 lines of 5 tiles from itself (the 4 straight lines, then the diagonals) it reveals hidden units
   // and marks one foe it can see on those lines (the nearest) with exposed. Off the lines it sees nothing: it never
-  // marks, names or reveals a unit beside it that is not on a line, and never marks a bystander or civilian.
+  // marks, names or reveals a unit beside it that is not on a line, and never marks a bystander, a civilian or Kaipo (R-20261217-41).
   const concealed = (u) => { const c = u?.status?.concealed; return !!c && (c.until == null || c.until >= (u.ownerTurns || 0)); };
-  const notFoe = (raven, u) => u.side === raven.side || u.side === "bystander" || u.side === "civilian" || !!u.civilian;
+  const notFoe = (raven, u) => u.side === raven.side || u.companion?.key === "kaipo" || u.side === "bystander" || u.side === "civilian" || !!u.civilian;
   function ravenPulse(s, H, raven) {
     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
     const seen = [], onLine = [];

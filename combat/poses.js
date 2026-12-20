@@ -28,7 +28,8 @@
   else root.ConceptCombatPoses = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const REQUIRED = ["idle", "walk", "cast", "block", "punch", "knocked-out"];
-  const OPTIONAL = ["cast-off", "cast-def", "dodge", "ultimate", "knockback", "dream-open", "knee", "hurt", "infatuated", "aura", "rest", "form-change", "clash", "stance", "shoot"];
+  const OPTIONAL = ["cast-off", "cast-def", "dodge", "ultimate", "knockback", "dream-open", "knee", "hurt", "infatuated", "aura", "rest", "form-change", "clash", "stance", "shoot",
+    "jodan-guard", "chudan-guard", "gedan-guard", "draw-cut", "vertical-slash", "horizontal-cut", "rising-cut", "parry-deflect", "dodge-cut", "glacial-finisher", "sit"];
   const FALLBACK = {
     "cast-off": ["cast"],            // single-art packages: the same cast art serves both
     "cast-def": ["cast"],
@@ -43,10 +44,20 @@
     clash: ["punch"],                // EM1: no beam-clash art, the punch
     shoot: ["punch"],                // no gun art: the Strike's punch (R-20261213-54)
     stance: [],                      // EM1: no stance art, plain idle (idle-2 alternates ride variant())
+    "jodan-guard": [], "chudan-guard": [], "gedan-guard": [],   // K4: one idle per guard; packages without the still fall to idle
+    "draw-cut": ["punch"], "vertical-slash": ["punch"], "horizontal-cut": ["punch"], "rising-cut": ["punch"],
+    "parry-deflect": ["block"],
+    "dodge-cut": ["punch"],          // a low attack to the right, never the dodge recoil (claude-warden-kenjutsu-cut)
+    "glacial-finisher": ["ultimate", "cast-off", "cast"],
+    sit: [],                         // KA2: Kaipo's curl pose; no art, plain idle
   };
   const LABEL = { idle: "Idle", walk: "Walk", cast: "Cast", "cast-off": "Cast Off", "cast-def": "Cast Def", dodge: "Dodge", ultimate: "Ultimate", knockback: "Knockback", "dream-open": "Dream Open",
     block: "Block", punch: "Punch", "knocked-out": "Knocked out", enraged: "Enraged", knee: "Knee", hurt: "Hurt", infatuated: "Infatuated", aura: "Aura",
-    rest: "Rest", "form-change": "Form Change", clash: "Clash", stance: "Stance", shoot: "Shoot" };
+    rest: "Rest", "form-change": "Form Change", clash: "Clash", stance: "Stance", shoot: "Shoot",
+    "jodan-guard": "Jodan", "chudan-guard": "Chudan", "gedan-guard": "Gedan",
+    "draw-cut": "Draw Cut", "vertical-slash": "Vertical Slash", "horizontal-cut": "Horizontal Cut", "rising-cut": "Rising Cut",
+    "parry-deflect": "Parry", "dodge-cut": "Dodge Cut", "glacial-finisher": "Glacial Finisher", sit: "Sit" };
+  const STANCE_IDLE = { high: "jodan-guard", middle: "chudan-guard", low: "gedan-guard" };
 
   function chain(slot) {
     const out = [slot, ...(FALLBACK[slot] || []), "idle"];
@@ -109,12 +120,17 @@
     return (def.tier || src.tier) === "ultimate" ? "ultimate" : "cast-off";
   }
 
-  // Which idle a unit shows (Mala, 2026-10-27): a charmed mind first, then a
-  // bloodied body (under 40% LF), then a blazing bar (max ult), else plain.
-  // Packages without the art fall back to idle through chain(), so the rule
-  // is global and safe. infatuated waits on the Love mechanic's status.
+  // Which idle a unit shows (Mala, 2026-10-27): a charmed mind first, then the
+  // held Kenjutsu guard (K4; Mala 2026-12-13: the stance you select changes your
+  // idle) when this package ships the still, then a seated Kaipo, a bloodied body (under 40% LF),
+  // then a blazing bar (max ult), else plain. A package without the still must
+  // keep hurt and aura; returning a missing guard lets the drawer skip to idle.
   function idleFor(u = {}, ultMax = 100) {
     if (u.status?.infatuated) return "infatuated";
+    const guard = STANCE_IDLE[u.status?.stance?.line];
+    const folder = u.sprite;
+    if (guard && folder === "neo-warden") return guard;
+    if (u.companion?.key === "kaipo" && u.status?.sit) return "sit";   // KA2: the curl pose, until he moves
     if ((u.lf ?? 1) < (u.maxLF ?? 1) * 0.4) return "hurt";
     if ((u.ultimateCharge ?? 0) >= ultMax) return "aura";
     return "idle";
@@ -127,5 +143,6 @@
   const SPECIAL = ["smite", "pray", "hymn", "solfeggio"];
   const SPECIAL_BY_ABILITY = { smite: "smite", swear: "pray", keepFaith: "pray", hymnOfTheOath: "hymn" };
   function special(ability) { return SPECIAL_BY_ABILITY[ability] || null; }
-  return { REQUIRED, OPTIONAL, FALLBACK, LABEL, SPECIAL, SPECIAL_BY_ABILITY, special, ALL: ["idle", "walk", "cast", "cast-off", "cast-def", "dodge", "ultimate", "dream-open", "block", "punch", "shoot", "knockback", "knocked-out", "knee", "hurt", "infatuated", "aura"], chain, resolve, route, isHelpful, isStrike, hitPose, idleFor, variant, variantCount };
+  return { REQUIRED, OPTIONAL, FALLBACK, LABEL, SPECIAL, SPECIAL_BY_ABILITY, special, ALL: ["idle", "walk", "cast", "cast-off", "cast-def", "dodge", "ultimate", "dream-open", "block", "punch", "shoot", "knockback", "knocked-out", "knee", "hurt", "infatuated", "aura",
+    "jodan-guard", "chudan-guard", "gedan-guard", "draw-cut", "vertical-slash", "horizontal-cut", "rising-cut", "parry-deflect", "dodge-cut", "glacial-finisher", "sit"], chain, resolve, route, isHelpful, isStrike, hitPose, idleFor, variant, variantCount };
 });

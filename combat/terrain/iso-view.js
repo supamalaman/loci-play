@@ -21,6 +21,7 @@
   else root.ConceptCombatIsoView = factory(root.ConceptCombatArenaIso, root.ConceptCombatTerrain);
 })(typeof self !== "undefined" ? self : this, function (P, D) {
   let kept = null;                                    // the one cached scene bitmap (see backdrop)
+  let passing = null;                                 // the view last painted straight, with no bitmap (see paint)
   const FLAT = new Set(["ground", "joint", "ring", "water", "coping", "bridge"]);   // lies on a tile's top; never hides a sprite at that level
   const CUT = new Set(["canopy", "beam", "balustrade", "rail"]);            // what a cutaway removes (the approved preview's list)
   const POPULATION = new Set(["unit", "plant", "trunk"]);                   // the preview's study figures and faceted foliage: a battle draws its own sprites (Mala, 2026-10-13)
@@ -219,49 +220,53 @@
     }
     // The scene without any ground drawings, kept as one bitmap: it only changes when the terrain, the size or the
     // lighting does, and it is some four thousand faces.
+    const ratioOf = (g) => (g.getTransform ? g.getTransform().a || 1 : 1), keyOf = (g) => snap.key + "|" + vkey + "|" + ratioOf(g) + "|" + (api.textureEpoch || 0);   // a texture that finished loading rebakes
     function backdrop(g) {
       if (!api.layer) return null;
-      const ratio = g.getTransform ? g.getTransform().a || 1 : 1, key = snap.key + "|" + vkey + "|" + ratio + "|" + (api.textureEpoch || 0);   // a texture that finished loading rebakes
+      const ratio = ratioOf(g), key = keyOf(g);
       if (kept && kept.key === key) return kept.canvas;
       const canvas = api.layer(Math.ceil(width * ratio), Math.ceil(height * ratio)), lg = canvas && canvas.getContext("2d");
       if (!lg) return null;
-      lg.setTransform(ratio, 0, 0, ratio, 0, 0); scene(lg, false); kept = { key, canvas }; return canvas;
+      lg.setTransform(ratio, 0, 0, ratio, 0, 0); scene(lg, false); kept = { key, canvas, ratio, fronts: new Map() }; return canvas;
     }
-    // ground = [{ x, y, draw(g) }]: drawn on a tile's top, in the scene's own depth order, so a wall or a crown in
-    // front of the tile still covers it. Keep the static arena bitmap cached at every busy count (including busy > 60
-    // veil overlays, loop 1a24f3ea63f): at busy <= 60 clip tightly to touched tiles; at busy > 60 skip O(N^2) clip
-    // rebuilds and redraw only faces/cells in front of the union bounds of ground tiles.
+    // What stands in front of a tile's ground drawings, as one small picture cut from the kept bitmap: the faces later in the
+    // depth order that meet its box, and the half tile round it that a drawing may spill over. Cut once for each tile and
+    // bitmap; null when nothing is in front.
+    function frontOf(c, from, layer, ratio) {
+      const spill = scale * 0.5, box = [c.box[0] - spill, c.box[1] - spill, c.box[2] + spill, c.box[3] + spill], hit = [];
+      for (let i = from + 1; i < order.length; i++) { const f = order[i].face; if (f && !f.skirt && overlap(f.box, box)) hit.push(f); }
+      if (!hit.length) return null;
+      const edge = (k, pick, lo, hi) => clamp(pick(...hit.map((f) => f.box[k])), lo, hi);
+      const x0 = Math.max(0, Math.floor(edge(0, Math.min, box[0], box[2]) * ratio)), y0 = Math.max(0, Math.floor(edge(1, Math.min, box[1], box[3]) * ratio));
+      const w = Math.min(layer.width, Math.ceil(edge(2, Math.max, box[0], box[2]) * ratio)) - x0, h = Math.min(layer.height, Math.ceil(edge(3, Math.max, box[1], box[3]) * ratio)) - y0;
+      if (w <= 0 || h <= 0) return null;
+      const img = api.layer(w, h), g = img && img.getContext("2d"); if (!g) return null;
+      g.setTransform(ratio, 0, 0, ratio, -x0, -y0); g.lineWidth = 0.35;
+      for (const f of hit) { g.beginPath(); trace(g, f.screen); g.fill(); g.stroke(); }   // one by one, with the hairline drawFace puts round each
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-in"; g.drawImage(layer, -x0, -y0);
+      return { img, at: [x0 / ratio, y0 / ratio, w / ratio, h / ratio] };
+    }
+    // ground = [{ x, y, draw(g) }]: drawn on a tile's top, in the scene's own depth order, so a wall or a crown in front of
+    // the tile still covers it: each tile's drawings go down, then the picture of what stands in front of it goes back. The
+    // scene itself is never redrawn. One way for any number of tiles: a shortcut above 60 left the floor lying over pillars
+    // and the near wall (1.3.602, loop 1a28e826e9b).
     function paint(g, ground = []) {
       for (const c of cells) c.ground = null;
       let busy = 0;
       for (const item of ground) { const c = cellAt(Math.round(item.x), Math.round(item.y)); if (!c.ground) { c.ground = []; busy++; } c.ground.push(item.draw); }
-      const layer = backdrop(g);
+      // A view seen for the first time may be gone by the next frame (the camera is moving): paint it straight, and keep a
+      // bitmap and its pieces only for one that stays.
+      const key = keyOf(g), fresh = busy && kept?.key !== key && passing !== key; if (api.layer) passing = key;
+      const layer = fresh ? null : backdrop(g);
       if (!layer) return scene(g, true);
       g.drawImage(layer, 0, 0, width, height);
       if (!busy) return;
-      const spill = scale * 0.5;
-      if (busy > 60) {
-        for (const entry of order) {
-          const c = entry.cell;
-          if (c && c.ground) for (const item of c.ground) item(g);
-        }
-        return;
+      for (let i = 0; i < order.length; i++) {
+        const c = order[i].cell; if (!c || !c.ground) continue;
+        for (const item of c.ground) item(g);
+        if (!kept.fronts.has(c)) kept.fronts.set(c, frontOf(c, i, layer, kept.ratio));
+        const front = kept.fronts.get(c); if (front) g.drawImage(front.img, ...front.at);
       }
-      const touched = []; let clipped = false;
-      for (const entry of order) {
-        const c = entry.cell;
-        if (c && c.ground) {
-          if (clipped) g.restore();
-          for (const item of c.ground) item(g);
-          touched.push([c.box[0] - spill, c.box[1] - spill, c.box[2] + spill, c.box[3] + spill]);
-          g.save(); g.beginPath(); for (const b of touched) g.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]); g.clip(); clipped = true;
-          continue;
-        }
-        const item = entry.face || c;
-        if (!clipped || !touched.some((b) => overlap(item.box, b))) continue;
-        entry.face ? drawFace(g, item) : gridOf(g, item);
-      }
-      if (clipped) g.restore();
     }
     // An upright sprite standing at tile `at` was just drawn inside `box`. Put back whatever stands between it and
     // the camera: anything nearer on the ground, except tile tops that are not above its feet (they cannot cover it,

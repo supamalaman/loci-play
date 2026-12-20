@@ -246,6 +246,26 @@
         }
       }
     }
+    // Loan decisions use an ordinary renewal, even before the first turn.
+    // Only an actual turn takes an opening override, applies transient losses and logs them.
+    function turnIncome(s, a, starting = false) {
+      const opening = starting && !s.openingTempoUsed[a.id] ? s.openingTempo[a.id] : undefined;
+      const base = Number.isFinite(opening) ? opening : H.Greedigut?.is(a) ? (H.Greedigut.POOL || 60) : H.Tourist?.is(a) ? 80 : s.rules.actionPointsPerTurn;
+      let budget = base + (a.perkApAdd || 0);
+      if (starting) {
+        if ((a.status?.exhausted?.until || 0) > s.round) budget -= H.hyperRules?.myol.exhaustedAp || 0;
+        if (a.status.inebriated) {
+          budget = Math.floor(budget / 2);
+          log(s, { kind: "tempo", actor: a.id, text: `${a.name} is inebriated: ${budget} AP this turn.` });
+        }
+      }
+      const band = H.soulBand(a);
+      if (band.band === "husk") return 0;
+      if (band.apCut <= 0) return budget;
+      const next = Math.max(15, budget - band.apCut);
+      if (starting && next !== budget) log(s, { kind: "ritual", actor: a.id, text: `${a.name}'s thinning soul leaves ${next} action points this turn.` });
+      return next;
+    }
     function startTurn(s) {
       const a = s.actors[currentId(s)];
       if (s.themedBattle === "undercut" && !s.undercutTaught && !s.preview) { s.undercutTaught = true; log(s, { kind: "lesson", actor: "player", text: "Undercut: cut a trench at (4,5) across the approach. When a foe stands in it, fill beside them: the ground falls at turn end. Dodge clear, or use Dig Out to free a buried ally." }); }
@@ -400,9 +420,7 @@
       if (a.omen && a.ownerTurns > a.omen.expiresAfterOwnerTurn) { a.omen = null; a.omenApLoss = 0; }
       if (a.status.inebriated && a.status.inebriated.expiresAt < a.ownerTurns) { a.status.inebriated = null; log(s, { kind: "expire", actor: a.id, text: `${a.name} sobers up.` }); }
       a.tempoSpent = 0; a.actionsThisTurn = 0;
-      let firstBudget = (!s.openingTempoUsed[a.id] && Number.isFinite(s.openingTempo[a.id]) ? s.openingTempo[a.id] : H.Greedigut?.is(a) ? (H.Greedigut.POOL || 60) : H.Tourist?.is(a) ? 80 : s.rules.actionPointsPerTurn) + (a.perkApAdd || 0) - ((a.status?.exhausted?.until || 0) > s.round ? (H.hyperRules?.myol.exhaustedAp || 0) : 0);   // W3.6: vigor; W5.3: MYOL exhaustion; Exile G1: Greedigut's pool is 60
-      if (a.status.inebriated) { firstBudget = Math.floor(firstBudget / 2); log(s, { kind: "tempo", actor: a.id, text: `${a.name} is inebriated: ${firstBudget} AP this turn.` }); }
-      { const frac = H.soulFrac?.(a) ?? 1; if (frac < 1) { const next = Math.max(0, Math.round(firstBudget * frac)); if (next !== firstBudget) { log(s, { kind: "ritual", actor: a.id, text: `${a.name}'s thinning soul leaves ${next} action points this turn.` }); firstBudget = next; } } }
+      const firstBudget = turnIncome(s, a, true);
       s.openingTempoUsed[a.id] = true;
       const tallyFloor = H.Tally?.turnStart(s, a) || 0;   // the ledger boss: loans fall due, collection leaves a floor (engine/tally.js)
       const bankHeld = ClassRuntime?.Teleology?.holdsRetro(a) && (a.bankedTempo || 0) > 0;   // Echo Return: the bank waits for its release
@@ -546,8 +564,8 @@
       // 3. regenerate ΦF
       const before = a.pf, dreamMods = dreamSpaceRules?.modsFor(a, s.dreamSpace, s.arena.objects) || {}, growth = patchAt(s, a.x, a.y);
       const rawRegen = s.rules.pfRegen - (a.mirrorScar || 0) + (a.passives?.pfRegenAdd || 0) + (dreamMods.pfRegenAdd || 0) + (growth?.side === a.side && growth.stage >= 2 ? 1 : 0);
-      const soulRegen = H.soulFrac?.(a) ?? 1;
-      const regen0 = soulRegen >= 1 ? rawRegen : Math.max(0, Math.round(rawRegen * soulRegen));
+      const band = H.soulBand(a);
+      const regen0 = band.band === "husk" ? 0 : Math.max(0, rawRegen - band.pfCut);
       let regen = H.fruitRegen ? H.fruitRegen(s, a, regen0) : regen0;   // Sinkerfruit: no regen while damped
       if (a.status?.disheartened) regen = regen * (a.status.disheartened.regenMul ?? 0.9);   // Room of Trials Disheartened (R-20261128-04): carry the fraction; a rounded 10% of 3 is a no-op
       a.pf = Math.min(a.maxPF, a.pf + regen);
@@ -911,7 +929,7 @@
       }
     }
 
-    return { beginRound, patchAt, createSuccessionPatch, setPatchStage, advanceSuccessionRound, disturbSuccession, startTurn, continueTurnStart,
+    return { beginRound, patchAt, createSuccessionPatch, setPatchStage, advanceSuccessionRound, disturbSuccession, turnIncome, startTurn, continueTurnStart,
       refreshEncounterRuntimeInput, summonSnapshot, applySummonUltimateEffects, expire, endTurn, revealDreamSummons, applyRevealEffect, armDrilledPucks };
   })();
 });

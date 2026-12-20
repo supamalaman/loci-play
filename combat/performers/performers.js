@@ -18,6 +18,8 @@ const hearers=(s,H,a,r,side)=>units(s).filter(u=>!u.defeated&&!u.notArrived&&u.i
 // Enemies in 4 with a quotable technique this round (their last act, never an ult or a merge).
 const challengers=(s,H,a)=>units(s).filter(u=>!u.defeated&&!u.notArrived&&u.side!==a.side&&H.dist(s,a.x,a.y,u.x,u.y)<=4&&lastRoundTechnique(s,H,u)).sort((u,v)=>u.id.localeCompare(v.id));
 const lastRoundTechnique=(s,H,u)=>{const acts=(s.log||[]).filter(e=>e.kind==='act'&&e.actor===u.id&&e.round===s.round&&e.ability);for(let i=acts.length-1;i>=0;i--){const d=H.ability(acts[i].ability);if(d&&d.tier!=='ultimate'&&!d.merge)return acts[i].ability;}return null;};
+// Kaipo is nobody's automatic pick (engine/kaipo.js, R-20261217-41): a song's own choice of listener passes over him; one that names everyone in earshot still reaches him.
+const isDog=(u)=>u?.companion?.key==="kaipo";
  const units=s=>[...Object.values(s.actors||{}),...(s.wild||[]).filter(u=>u.form==='unit')].filter(u=>!u.defeated&&(u.lf??u.hp??1)>0);
  const say=(s,H,a,text)=>H.log(s,{kind:'performance',actor:a.id,text});
  const state=s=>(s.performers||={draws:{},damageRound:{}});
@@ -133,7 +135,7 @@ const lastRoundTechnique=(s,H,u)=>{const acts=(s.log||[]).filter(e=>e.kind==='ac
  function pulse(s,a,H){
   const song=a.status?.song;if(!song)return;
   const count=tune(s,a,H,song.radius);
-  const t=units(s).filter(u=>u.side!==a.side&&!u.status?.soothed&&H.dist(s,a.x,a.y,u.x,u.y)<=song.radius&&H.canHear(s,a,u)).sort((u,v)=>H.dist(s,a.x,a.y,u.x,u.y)-H.dist(s,a.x,a.y,v.x,v.y)||u.id.localeCompare(v.id))[0];
+  const t=units(s).filter(u=>u.side!==a.side&&!isDog(u)&&!u.status?.soothed&&H.dist(s,a.x,a.y,u.x,u.y)<=song.radius&&H.canHear(s,a,u)).sort((u,v)=>H.dist(s,a.x,a.y,u.x,u.y)-H.dist(s,a.x,a.y,v.x,v.y)||u.id.localeCompare(v.id))[0];
   if(t)soothe(s,a,t,a.character==='bard'?'enchantingAir':'lullaby',H);
   say(s,H,a,`${H.ability(song.id).name}: ${count} allies tuned; ${song.left} bars remain.`);
  }
@@ -191,7 +193,7 @@ const lastRoundTechnique=(s,H,u)=>{const acts=(s.log||[]).filter(e=>e.kind==='ac
   const reach=H.manifest?.(s,u,id)?.range;
   if(id==='riff'){const ts=hearers(s,H,u,reach>0?reach:4,'ally');const t=ts.find(t=>!t.status?.inTune)||ts[0];return t?[t.x,t.y]:null;}
   if(id==='consonance')return units(s).some(t=>t.id!==u.id&&t.side===u.side&&!t.defeated&&H.dist(s,u.x,u.y,t.x,t.y)<=2)?[u.x,u.y]:null;
-  if(id==='lullaby'||id==='enchantingAir'){const r=reach>0?reach:4,dr=s.performers?.damageRound||{};const t=units(s).filter(t=>t.side!==u.side&&!t.defeated&&H.dist(s,u.x,u.y,t.x,t.y)<=r&&H.canHear(s,u,t)&&dr[t.id]?.[u.side]!==s.round).sort((p,q)=>H.dist(s,u.x,u.y,p.x,p.y)-H.dist(s,u.x,u.y,q.x,q.y)||p.id.localeCompare(q.id))[0];return t?[t.x,t.y]:null;}
+  if(id==='lullaby'||id==='enchantingAir'){const r=reach>0?reach:4,dr=s.performers?.damageRound||{};const t=units(s).filter(t=>t.side!==u.side&&!isDog(t)&&!t.defeated&&H.dist(s,u.x,u.y,t.x,t.y)<=r&&H.canHear(s,u,t)&&dr[t.id]?.[u.side]!==s.round).sort((p,q)=>H.dist(s,u.x,u.y,p.x,p.y)-H.dist(s,u.x,u.y,q.x,q.y)||p.id.localeCompare(q.id))[0];return t?[t.x,t.y]:null;}
   if(id==='freestyle'||id==='writtenVerse')return !u.status?.verse&&H.borrowPool(s,u,id!=='freestyle').length?[u.x,u.y]:null;
   return null;
  }

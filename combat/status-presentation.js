@@ -193,6 +193,21 @@
         detail: t.lent ? `${ex} · ${pw} ${t.uses}/${t.usesMax}` : `${ex} · lends nothing yet`,
         help: `${t.lent ? `${ex} lodges with you and lends ${pw}${t.rentDue ? "; her keep is your first Guard this battle" : ""}.` : `${ex} lodges with you. She lends her power from Coherence 20 (Guest).`}${t.last ? ` Last movement: ${t.last.delta >= 0 ? "+" : ""}${t.last.delta} (${t.last.reason}).` : ""}` });
     }
+    // Soul band (gemini-soul-damage-astral-rework-spec SA1): the card names the fighter's soul tier.
+    // Card and hover share the public tier. Exact soul values stay in the Cipher reveal (R-20261217-49).
+    if (a && !a.soulless && finite(a.maxSoul) && a.maxSoul > 0 && finite(a.soul)) {
+      const frac = a.soul >= a.maxSoul ? 1 : Math.max(0, a.soul) / a.maxSoul;
+      const band = frac <= 0 ? "husk" : frac < 0.34 ? "hollowing" : frac <= 0.66 ? "frayed" : "steady";
+      const names = { steady: "Soul steady", frayed: "Soul frayed", hollowing: "Soul hollowing", husk: "Empty husk" };
+      const helps = {
+        steady: "A steady soul fights at full strength.",
+        frayed: "A frayed soul strikes ×0.85 and starts turns −5 AP.",
+        hollowing: "A hollowing soul strikes ×0.70, starts turns −10 AP and regains 1 less ΦF. Its walking budget drops by 1 point, to a minimum of 1 unless something holds it.",
+        husk: "An empty husk cannot act and does not hold the battle open.",
+      };
+      out.push({ key: "soulBand", name: names[band], text: null, color: null, icon: null, count: null, kind: band === "steady" ? "protect" : "harm",
+        detail: null, help: helps[band] });
+    }
     // True Super Speed (rules.trueSpeed): the engine keeps a.speedState in step with the rule (engine/conditions.js speedSync).
     if (a?.speedState === "blur") out.push({ key: "blur", name: "Blur", text: null, color: null, icon: null, count: null, detail: a.secondBeat?.ap > 0 ? "second beat to come" : a.beatNo === 1 ? "second beat" : "",   // SS4 (engine/turns.js splitBeat, beatTurn)
       help: `Half-price steps, and water does not slow them.${a.secondBeat?.ap > 0 ? ` ${a.secondBeat.ap} action points wait in the second beat, before their next turn.` : a.beatNo === 1 ? " This is the second beat: half a turn, no turn-start upkeep." : ""}` });
@@ -250,7 +265,7 @@
   const kindOf = (row) => (String(row.key).startsWith("wound-") ? "harm" : KIND_OF[row.key]) || null;
   function html(list, esc = escape, unit = "") {
     if (!list?.length) return "";
-    return `<div class="cc-status-list" data-status-unit="${esc(unit)}" aria-label="Conditions">${list.map(r => `<details class="cc-status" data-status="${esc(r.key)}"><summary>${r.icon ? `<img src="combat/sprites/fx/status/${esc(r.icon)}.png" alt="" aria-hidden="true" onerror="this.hidden=true">` : KINDS[r.kind] ? `<b class="cc-status-kind" style="color:${KINDS[r.kind].color}" title="${KINDS[r.kind].label}" aria-hidden="true">${KINDS[r.kind].glyph}</b>` : ""}<span>${esc(r.name)}</span>${r.detail ? `<small>${esc(r.detail)}</small>` : ""}</summary><div class="cc-status-help">${KINDS[r.kind] ? `<b style="color:${KINDS[r.kind].color}">${KINDS[r.kind].glyph} ${KINDS[r.kind].label}.</b> ` : ""}${esc(r.help || "An active condition. No further duration or effect is recorded here.")}</div></details>`).join("")}</div>`;
+    return `<div class="cc-status-list" data-status-unit="${esc(unit)}" aria-label="Conditions">${list.map(r => `<details class="cc-status" data-status="${esc(r.key)}"><summary>${r.icon ? `<img src="combat/sprites/fx/status/${esc(r.icon)}.png" alt="" aria-hidden="true" onerror="this.hidden=true">` : KINDS[r.kind] ? `<b class="cc-status-kind" style="color:${KINDS[r.kind].color}" title="${KINDS[r.kind].label}" aria-hidden="true">${KINDS[r.kind].glyph}</b>` : ""}<span class="cc-status-name">${esc(r.name)}</span>${r.detail ? `<small>${esc(r.detail)}</small>` : ""}</summary><div class="cc-status-help">${KINDS[r.kind] ? `<b style="color:${KINDS[r.kind].color}">${KINDS[r.kind].glyph} ${KINDS[r.kind].label}.</b> ` : ""}${esc(r.help || "An active condition. No further duration or effect is recorded here.")}</div></details>`).join("")}</div>`;
   }
   // Redraws during effect waits must not close the explanation or steal its keyboard focus.
   function replace(panel, markup) {

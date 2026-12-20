@@ -166,6 +166,16 @@
       if (typeof opts.afterCreate === "function") opts.afterCreate(s, { placeCivilian: (spec) => H.Civilian.present(s, spec) });
       if (opts.scenarioBattle === "theOpenDoor") { const G = typeof module === "object" && module.exports ? require("../guests/guests.js") : globalThis.ConceptCombatGuests; G?.openDoor?.(s, H); }   // SH4 teaching: The Open Door starts with her table full (kept out of engine.js for the size cap)
     if (opts.scenarioBattle === "theDivineEmissary") s.divineAdapt = { counts: {} };   // Room of Trials RT1b (R-20261127-19): the chamber Trial starts with a clean adaptation store; the battle state carries it, so leaving or failing ends it with nothing learned
+      if (opts.scenarioBattle === "courtIsInSession") {
+        // M3 starts on a posted Statute. Let the normal cast choose a delivery from this player's kit.
+        // No count or trial is staged. The player can still leave the zone without breaking the law.
+        const mag = Object.values(s.actors).find((a) => a.side === "enemy" && a.character === "magistrate" && !a.defeated);
+        const player = s.actors.player, law = H.ClassRuntime?.law;
+        if (mag && player && law) {
+          const ctx = H.classH(), cast = law.target(s, mag, { id: "statute" }, player.x, player.y, ctx);
+          if (cast?.ok) law.resolve(s, mag, { ability: "statute", tiles: cast.tiles }, ctx);
+        }
+      }
     if (opts.scenarioBattle === "theRingOfLaw") {
       const mag = Object.values(s.actors).find((u) => u && u.side === "enemy" && !u.defeated && u.primary === "laws_of_gods_of_men");
       if (mag && H.Auras) {

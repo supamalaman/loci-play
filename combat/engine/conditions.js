@@ -1262,7 +1262,7 @@
       }
     }
     // Reach and Grappler (content.js rules.strike.reach, rules.grapple.grappler).
-    const strikeRange = (s, a) => { const T = s.rules.strike.telekinetic, L = s.rules.strike.reach; const B = s.rules.strike.bow, bow = B && B.characters.includes(a.character) ? B.range : 0; const reach = Math.max(bow, a.form?.strike?.range || 0, T && hasTrait(a, T.trait) ? T.range : L && hasTrait(a, L.trait) ? L.range : s.rules.strike.range); const frac = H.soulFrac?.(a) ?? 1; const base = frac >= 1 ? reach : Math.max(1, Math.round(reach * frac)); return base + Math.max(0, a.passives?.strikeRangeAdd || 0) + (H.fruitReach?.(a) || 0); };
+    const strikeRange = (s, a) => { const T = s.rules.strike.telekinetic, L = s.rules.strike.reach; const B = s.rules.strike.bow, bow = B && B.characters.includes(a.character) ? B.range : 0; const reach = Math.max(bow, a.form?.strike?.range || 0, T && hasTrait(a, T.trait) ? T.range : L && hasTrait(a, L.trait) ? L.range : s.rules.strike.range); return reach + Math.max(0, a.passives?.strikeRangeAdd || 0) + (H.fruitReach?.(a) || 0); };   // SA1: reach no longer shrinks with the soul; bands cut AP, regen and move instead
     // Contact Reading (class-builds.js mma_fighter): everything costs a unit more while it is in the hold of someone
     // who has it, a Grapple or a Clinch. Returns the multiplier on that unit's action-point costs (1 when free).
     const heldCostMul = (s, a) => {

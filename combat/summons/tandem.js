@@ -370,7 +370,7 @@
 
   // AI scoring term for candidate actions under declared programs (ai.js score).
   const geometryOf = (dist) => dist || ((st, x1, y1, x2, y2) => Math.abs(x1 - x2) + Math.abs(y1 - y2));
-  const foesOf = (s, a) => Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.category !== "bystander");
+  const foesOf = (s, a) => Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.category !== "bystander" && u.companion?.key !== "kaipo");   // no program aims at Kaipo (R-20261217-41)
   const isCaster = (u) => !!(u && (u.status?.channeling || u.status?.chanting || (u.aura && !u.defeated) || (u.pf || 0) >= 10));
   // The foes tandem `t`'s active program aims at right now: one rule for its own AI (Case 1) and for the foes who read it (Case 2).
   // harryWeakest: the lowest LF (nearer to the tandem, then id, breaks a tie); distractCaster: the prime caster (chanting,

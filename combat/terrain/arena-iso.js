@@ -190,11 +190,15 @@
     const polygon=(p,fill,stroke=null)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();if(fill){g.fillStyle=fill;g.fill();g.strokeStyle=fill;g.lineWidth=.35;g.stroke();}if(stroke){g.strokeStyle=stroke;g.lineWidth=.65;g.stroke();}};
     // Model grounding, separate from architectural cast shadows.
     g.save();g.filter='blur(15px)';polygon([[0,0,-.3],[a.map[0].length,0,-.3],[a.map[0].length,a.map.length,-.3],[0,a.map.length,-.3]].map(P),'#4e4a3924');g.restore();
+    // The soil apron goes down before anything else. It is one board-sized face, so by its centre it sorted over the far
+    // half of the court and the fighters on it. iso-view.js keeps the same rule for the battle (skirt).
+    const W=a.map[0].length,H=a.map.length,isApron=f=>f.kind==='ground'&&f.p.every(([x,y])=>x<0||x>W||y<0||y>H);
+    for(const f of model.faces)if(isApron(f))polygon(f.p.map(P),shade(f.color,f.n,sun,lighting));
     // Paving under the rounded deck fills the trimmed tile corners. It is an
     // underlay, not an independently sorted coplanar top that can cut the deck.
     for(const tile of model.ground)if(a.map[tile.y][tile.x]==='/'&&a.visual?.features?.some(f=>f.type==='ribbon'))polygon(tile.p.map(P),shade('#e1d4b8',[0,0,1],sun,lighting));
     const angle=turn*Math.PI/2,view=norm([Math.cos(angle)+Math.sin(angle),Math.cos(angle)-Math.sin(angle),1]);
-    const drawFaces=model.faces.filter(f=>dot(f.n,view)>0.0001).filter(f=>units||f.kind!=='unit').filter(f=>!cutaway||!['canopy','beam','balustrade','rail'].includes(f.kind)).map(f=>({...f,screen:f.p.map(P),depth:f.p.reduce((s,p)=>s+rawProject(p,turn)[2],0)/f.p.length})).sort((a,b)=>a.depth-b.depth);
+    const drawFaces=model.faces.filter(f=>dot(f.n,view)>0.0001).filter(f=>!isApron(f)).filter(f=>units||f.kind!=='unit').filter(f=>!cutaway||!['canopy','beam','balustrade','rail'].includes(f.kind)).map(f=>({...f,screen:f.p.map(P),depth:f.p.reduce((s,p)=>s+rawProject(p,turn)[2],0)/f.p.length})).sort((a,b)=>a.depth-b.depth);
     // Cast shadows onto the receiving top surface, using the sun direction and
     // local ground level. These are architectural approximations, not ray tracing.
     const shadows=[];

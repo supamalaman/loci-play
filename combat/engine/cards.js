@@ -190,7 +190,13 @@
       const capacity = valid ? minima.map((best) => best.n) : [0, 0];
       const ready = valid && seed.size > 1 && capacity[0] > 0 && capacity[0] === capacity[1];
       const rawReady = valid && seed.size > 1 && raw[0] > 0 && raw[0] === raw[1];
-      return { valid, raw, capacity, ready, rawReady, witness: minima.map((best) => best?.witness || null) };
+      // GG2: subtract the two starting footprints from the winning sets. The owner can then
+      // see exactly what was included, even when several footprints give the same minimum.
+      const witness = minima.map((best) => best?.witness || null);
+      const added = witness.map((tiles, i) => tiles?.filter((id) => i ? !seed.has(id) : id !== origin) || []);
+      const tip = added[0].length === 1 && added[0][0];
+      const bay = tip && graph.get(tip).length === 1 ? tip.split(",").map(Number) : null;
+      return { valid, raw, capacity, ready, rawReady, witness, added, bay };
     }
     const frontierPlateau = (s, ax, ay) => frontierOf(s, ax, ay);
     function conditionReason(s, a, card) {
@@ -428,12 +434,13 @@
         return { index, id: card.id, name: card.name, kind: card.kind, kindLabel: dat().kinds[card.kind].label, rarity: card.rarity, cost: card.cost, text: L.textOf(card), triggers: card.kind === "set" ? card.trigger : [],
           state: entry.used ? "used" : reason ? "blocked" : "ready", reason: reason || "", needsTarget: picks, targets };
       });
-      if (rows.some((r) => r.id === "refuge")) {   // Growth Gap: the proof-station row names the live pairs; GG2 explains them
+      if (rows.some((r) => r.id === "refuge")) {   // Growth Gap: one owner-side reading for both help rows
         const f = frontierPlateau(s, a.x, a.y);
         const shown = !f.valid ? "Needs charted dry ground." : f.ready ? `Capacity ${f.capacity[0]} → ${f.capacity[1]}. Frontier holds.` : (f.capacity[0] === 0 && f.capacity[1] === 0) ? "Closed pocket. Find ground with an exit." : `Capacity ${f.capacity[0]} → ${f.capacity[1]}. Find ground where it holds.`;
         const refugeRow = rows.find((r) => r.id === "refuge");
-        if (refugeRow && f.valid) refugeRow.text = shown;   // the ready/blocked row help names the state pair; the card face keeps the rule text
-        rows.push({ index: "proof", id: "refuge-proof", name: "Frontier proof", kind: "proof", kindLabel: "proof", rarity: "common", cost: 0, text: f.valid ? `Capacity ${f.capacity[0]} → ${f.capacity[1]} (raw ${f.raw[0]} → ${f.raw[1]})` : "Capacity — (raw —)", state: "blocked", reason: shown, needsTarget: false, targets: [] });
+        const frontier = f.valid ? { raw: f.raw, capacity: f.capacity, added: f.added, bay: f.bay, at: [a.x, a.y] } : null;
+        if (refugeRow) { refugeRow.text = shown; refugeRow.frontier = frontier; }
+        rows.push({ index: "proof", id: "refuge-proof", name: "Frontier proof", frontier, kind: "proof", kindLabel: "proof", rarity: "common", cost: 0, text: f.valid ? `Capacity ${f.capacity[0]} → ${f.capacity[1]} (raw ${f.raw[0]} → ${f.raw[1]})` : "Capacity — (raw —)", state: "blocked", reason: shown, needsTarget: false, targets: [] });
       }
       return rows;
     }
