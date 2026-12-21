@@ -43,6 +43,7 @@
         // Gaia (Mala, 2026-10-26): the Wounded Ground can be taken too; the ritual binds her as a summon (ritualTick), not a bead.
         const gaia = !mind && dreamt && dreamt.boss === "gaia" && !dreamt.defeated && dreamt.gaiaForm === "disturbed" && dreamt.side !== a.side ? dreamt : null;
         const m = mind || gaia || (s.wild || []).find(w => w.form === "unit" && H.coversTile(w, tx, ty));
+        if (dreamt?.toy && !dreamt.defeated) return "A toy has no mind to take: it only does what it was wound to do.";   // CVD1t
         if (!m) return dreamt?.boss === "gaia" ? "Gaia answers no chant while she keeps the accord: only the Wounded Ground can be bound." : "There is no monster there to capture.";
         if (m.dream?.source === "brood") {   // a Brood Mite: refused while its mother stands, then takeable at any LF (Mala, 2026-11-01)
           if (!s.actors[m.dream.summoner]?.defeated) return "The brood answers its mother: take one only once she has fallen.";

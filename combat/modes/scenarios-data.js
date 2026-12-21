@@ -433,10 +433,10 @@
       objective: { kind: "classic" },
       text: {
         open: "Word travels. The Wilds think well of you, and one of theirs walks in beside you. The Court sent one soldier, and he is holding his post.",
-        mid: { when: { round: 3 }, text: "The soldier has not moved. The ranger waits to see whether talking or fighting ends this." },
-        result: { player: "The soldier stands down, and the ranger nods like this was always the arrangement.",
+        mid: { when: { round: 3 }, text: "What will the Court and the Wilds hear of this fight?" },
+        result: { player: "The crater falls quiet. The day is yours.",
           enemy: "The Court holds the crater. Word of it will travel too.",
-          none: "Nobody gives way. The ranger waits with you until the light goes." } } },
+          none: "No one wins the day. The last echoes fade across the crater." } } },
 
     heldCounter: { id: "heldCounter", name: "The Held Counter", minTier: 1, weight: 1,   // SC22, teaching Mystery S1: a fixed student holds its post six tiles out behind a pillar (in its trigger outlook, no shot), so the opening sets a counter and the player springs it
       arenas: ["punchbowlRim"],

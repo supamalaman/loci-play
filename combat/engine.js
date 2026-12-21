@@ -38,7 +38,7 @@
   else root.ConceptCombat = factory(Observation, Tourist, root.ConceptCombatPostures, root.ConceptCombatPresident, Sight, Belief, GraphLive, ClassRuntime, root.ConceptCombatDirector, RandomEvents, Climate, Auras, Parley, Bonds, Vows, MaidSystems, Workflow, UtilityAI, Communion, Traps, Tsukumogami, Imitation, EmergentIdeas, EnemySummons, MindDuel, root.ConceptCombatConversion, root.ConceptCombatCourtroom, root.ConceptCombatDispatch, root.ConceptCombatPresence, root.ConceptCombatDebt, root.ConceptCombatSealing, root.ConceptCombatVisitors, (root.ConceptCombatBuild && root.ConceptCombatBuild.version) || "dev");
 })(typeof self !== "undefined" ? self : this, function (Observation = null, Tourist = null, Postures = null, President = null, Sight = null, Belief = null, GraphLive = null, ClassRuntime = null, Director = null, RandomEvents = null, Climate = null, Auras = null, Parley = null, Bonds = null, Vows = null, MaidSystems = null, Workflow = null, UtilityAI = null, Communion = null, Traps = null, Tsukumogami = null, Imitation = null, EmergentIdeas = null, EnemySummons = null, MindDuel = null, Conversion = null, Courtroom = null, Dispatch = null, Presence = null, Debt = null, Sealing = null, Visitors = null, BUILD = "dev") {
   // The engine's parts, in install order (web/combat/engine/). Node requires them; the pages load them as scripts first.
-  const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","anime-orbit","instinct","injury","cards","wheelhouse","encounters"].map((name) => typeof module === "object" && module.exports
+  const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","christmas","christmas-toys","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","gaia-moves","anime-orbit","instinct","injury","cards","wheelhouse","encounters"].map((name) => typeof module === "object" && module.exports
     ? require("./engine/" + name + ".js") : globalThis.ConceptCombatEngineParts[name.replace(/-([a-z])/g, (_m, ch) => ch.toUpperCase())]), Affinity = typeof module === "object" && module.exports ? require("./vows/affinity.js") : globalThis.ConceptCombatAffinity, VK = typeof module === "object" && module.exports ? require("./vows/vowkit.js") : globalThis.CombatVowKit;   // W4.5-6: vow-drive audit + declaration kit
 
 
@@ -99,7 +99,7 @@
     }
     // ClassRuntime helpers: the engine primitives the class runtime is allowed to use.
     const relayH = () => ({ ...classH(), strikeRange: (s, a) => H.strikeRange(s, a), manifest: (s, a, id) => manifest(s, a, id), target: (...p) => H.target(...p) });
-    const classH = () => ({ lensOf, coversTile, States: H.States, Injury: H.Injury, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, carry: H.carry, dist, actorAt, inside, tileAt, barrierAt, heightAt, addStun, applyEntryEffects, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
+    const classH = () => ({ bodyHold: H.bodyHold, footprint: H.footprint, lensOf, coversTile, States: H.States, Injury: H.Injury, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, carry: H.carry, dist, actorAt, inside, tileAt, barrierAt, heightAt, addStun, applyEntryEffects, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
       ability:id=>ab(id), conceptChannel:id=>C.conceptDamageTypes[id], accountItems,
       releaseSong:(s,a,radius)=>{for(const u of Performers.units(s))if(dist(s,a.x,a.y,u.x,u.y)<=radius&&dreamSame(s,a.x,a.y,u.x,u.y)&&s.actors[u.status?.held?.by]?.side!==u.side)delete u.status?.held;
         s.terrainEffects=(s.terrainEffects||[]).filter(e=>!(e.kind==="pastedFragment"&&e.side!==a.side&&e.tiles.some(([x,y])=>dist(s,a.x,a.y,x,y)<=radius&&dreamSame(s,a.x,a.y,x,y))));},
@@ -119,7 +119,7 @@
           for(let y=0;y<s.arena.h;y++)for(let x=0;x<s.arena.w;x++)if(target(s,a,m,x,y).ok)return true;return false;});cached.set(k,ids);return ids.slice();
       },
       borrowPerform:(s,a,id,x,y,mul,channel)=>{if(ab(id)?.contract&&a.contractPermit?.id!==id)return false;const m=manifest(s,a,id);if(Vows?.refuses(s,a,"ability",ab(id))||Performers.beforeAbility(s,a,m)||H.lfRefuse(a,m))return false;const t=target(s,a,m,x,y);if(!t.ok)return false;H.lfPay(s,a,m);resolveAbility(s,a,{...m,...t,damageType:channel||m.damageType,owner:a.id,origin:[a.x,a.y],sourceHeight:heightAt(s,a.x,a.y),aim:[x,y],performanceEcho:true,mult:(m.mult||1)*mul});return true;},
-      cyphBars:(s,a,x,y)=>Object.entries(C.abilities).filter(([id,d])=>d.tier==="basic"&&!d.merge&&!d.pairs&&(!d.timing||d.timing==="immediate")&&!d.announce&&d.effect==="damage"&&d.target==="enemy"&&d.area?.shape==="single"&&!d.concepts.some(c=>[a.primary,a.secondary].includes(c))).map(([id,d])=>({id,name:d.name,potency:d.potency,m:manifest(s,a,id)})).filter(b=>target(s,a,b.m,x,y).ok),
+      cyphBars:(s,a,x,y)=>Object.entries(C.abilities).filter(([id,d])=>d.tier==="basic"&&!d.merge&&!d.pairs&&!d.identity&&(!d.timing||d.timing==="immediate")&&!d.announce&&d.effect==="damage"&&d.target==="enemy"&&d.area?.shape==="single"&&!d.concepts.some(c=>[a.primary,a.secondary].includes(c))).map(([id,d])=>({id,name:d.name,potency:d.potency,m:manifest(s,a,id)})).filter(b=>target(s,a,b.m,x,y).ok),
       cyphPerform:(s,a,id,x,y,mul)=>{const m=manifest(s,a,id),t=target(s,a,m,x,y);if(t.ok)resolveAbility(s,a,{...m,...t,aim:[x,y],mult:(m.mult||1)*mul});}
     });
     // holder is undefined when the would-be director is already down (presidentUnits lists the standing only), which a
@@ -139,7 +139,7 @@
     function warfareEventOptions(seed, eventContext = {}) {
       const base = clone(C.encounters.warfare.actors), arenaData = terrainData?.arenas?.[C.encounters.warfare.arena] || C.arenas?.[C.encounters.warfare.arena] || null;
       const taken = new Set(base.map(p => p.character));
-      const roster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== eventContext.mainCharacter && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs) && ch.configs.length && !taken.has(id)).map(([id]) => id);
+      const roster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== eventContext.mainCharacter && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs) && ch.configs.length && !taken.has(id)).map(([id]) => id);
       const met = RandomEvents?.knownAllies(C, eventContext, base);
       const schedule = RandomEvents?.create(seed, { mode: "warfare", known: met.known, allies: met.allies.filter((id) => !H.Factions || H.Factions.fits(C.rules, id, base.filter(p => p.side === "player").map(p => p.character))), opponents: base.filter(p => p.side === "enemy").map(p => p.character), fits: (id, side) => !H.Factions || H.Factions.fits(C.rules, id, side), roster,
         archivistStart: eventContext.mainCharacter === "archivist" })?.filter(e => e.type !== "ally" || (e.character !== eventContext.mainCharacter && !taken.has(e.character))) || [];
@@ -289,6 +289,7 @@
         earthworksMoved: 0, gaiaWarned: false, gaiaAwakeningPending: false, gaiaInvoked: false,
         allyNote: opts.allyNote || null,   // CS3
         seq: 0, log: [], outcome: null, learning: [], stats: { edges: {}, abilityUses: {}, multiHits: 0 },
+        ...(opts.christmas ? { christmas: { villainFellFirst: null } } : {}),   // CVD1
       };
       if (pickupRules && opts.pickups !== false) {   // pickups:false: a field with none (Forum, R-20261111-04)
         // Scripted vignette arenas can omit map-generator spawn metadata. Pickups
@@ -403,12 +404,10 @@
         s.knowledge[id] = {};
         for (const o of s.order) if (s.actors[o].side !== s.actors[id].side) s.knowledge[id][o] = { secondary: false, lens: false, abilities: {} };
       }
-      // The Emissary arrives wearing someone else: a random class kit (seeded by battle, battle-long),
-      // plus its own visage (biology). The mirror of Contains Multitudes: the Warden earns his dead by
-      // defeating them, the Emissary simply wakes up as someone. New classes join the pool on their own.
+      // The Emissary keeps its visage and borrows a seeded, AI-ready kit for this battle.
       for (const u of Object.values(s.actors)) {
         if (u.boss !== "emissary" || u.embodied) continue;
-        const pool = Object.keys(ClassRuntime?.CLASS_PAIRS || {});
+        const pool = Object.keys(ClassRuntime?.CLASS_PAIRS || {}).filter((id) => !C.characters[id]?.playerOnly);
         if (pool.length) {
           // It learns from you: kits that beat this account come back (class-runtime.js emissaryKit; docs/emissary.md).
           const memory = s.emissaryMemory || {}, known = pool.filter((id) => memory[id]?.met > 0);
@@ -516,7 +515,7 @@
         if (leaving.length) s.wild = s.wild.filter((m) => !s.nightWildIds.includes(m.id));
         s.nightWildIds = [];
       }
-      if (nightfall && wildRules?.randomEventWave && s.arena?.map) {
+      if (nightfall && wildRules?.randomEventWave && s.arena?.map && !s.christmas) {
         const result = wildRules.randomEventWave(wildSnapshot(s), T.spawnCount, `${s.seed}:night`);
         if (result) { saveWildWorld(s, result.world); for (const ev of result.events) {
           const m = s.wild.find((w) => w.id === ev.id); if (m) { m.night = true; s.nightWildIds.push(m.id); }
@@ -753,6 +752,7 @@
     // ── loadout, abilities, lens ───────────────────────────────────────────
     function abilitiesOf(a) {
       const out = [];
+      if (a.toy) return (a.learned || []).filter((id) => !!ab(id));   // CVD1t: a wound toy has its one attack and none of its concept's
       if (a.boss) {
         const ids = (a.bossAbilityIds || []).filter(id => !!ab(id));
         const M = a.embodied && !a.defeated ? a.embodied : null;   // the Emissary's borrowed kit rides alongside its own
@@ -1093,6 +1093,7 @@
       for (const m of s.wild || []) if (m.suspended && !chanted(s, m.id)) delete m.suspended;   // C18: a chant with no living channeler holds nothing
       const w = wildSnapshot(s);
       if (modeRules && s.modeSetup) w.allowAppearances = modeRules.appearancesAllowed(s.modeSetup, { round: s.round, units: w.units, wild: w.wild });
+      if (s.christmas) w.allowAppearances = false;   // the Christmas fight has a fixed line-up (R-20261219-43): nothing wanders in
       const result = wildRules.environmentPhase(w); saveWildWorld(s, result.world);
       for (const ev of result.events) {
         if (ev.kind === "waterSurge" && H.queueWaterSurge(s, ev.tiles, ev.volume, ev.text)) continue;
@@ -1219,7 +1220,7 @@
       moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, aiLastWorkflow, shownTrait,
       aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, approach, retreat, lessonsOf, lessonMul, cannotDodge
     } = H;
-    return { cards: H.Cards, rep: H.Rep, lines: H.lines, warfareEventOptions, eventParticipantsFor, create, apply, preview, targeting, moveOptions, jumpOptions, climbOptions, movementBudget: (s, id) => moveBudgetFor(s, s.actors[id]), movementStepCost: (...a) => H.stepCost(...a), maxRoomFor: (...a) => H.maxRoomFor(...a), availableAbilities, actionOptions, randomEncounterOptions, manifest: (s, id, abId) => manifest(s, s.actors[id], abId),
+    return { cards: H.Cards, rep: H.Rep, lines: H.lines, warfareEventOptions, eventParticipantsFor, create, apply, preview, targeting, moveOptions, jumpOptions, climbOptions, movementBudget: (s, id) => moveBudgetFor(s, s.actors[id]), movementStepCost: (...a) => H.stepCost(...a), maxRoomFor: (...a) => H.maxRoomFor(...a), availableAbilities, actionOptions, randomEncounterOptions, manifest: (s, id, abId) => H.quotedManifest(s, s.actors[id], abId),
       conveneOptions: (s, id) => Courtroom?.hasBench(s.actors[id], H) ? {
         cost: Courtroom.conveneCost(s, H, s.actors[id]),
         targets: Object.values(s.actors).filter((target) => !Courtroom.canConvene(s, H, id, target.id)).map((target) => target.id),
@@ -1241,7 +1242,7 @@
       knownEnemyTraps: (s, id) => knownEnemyTraps(s, s.actors[id]).map(t => ({ x: t.x, y: t.y, potency: t.potency })),
       fearCheck: (s, tgtId, srcId) => fearCheck(s, s.actors[tgtId], s.actors[srcId]),
       aiCandidates: (s, id) => H.candidates(s, id), dispatchArrive: (s) => { const r = Dispatch.arrive(s, H); H.checkOutcome(s); return r; }, dispatchTrigger: (s, id, opts) => Dispatch.trigger(s, H, id, opts),
-      heldCostMul: (s, id) => H.heldCostMul(s, s.actors[id]), costMul: (s, id) => H.costMul(s, s.actors[id]), slimedCostMul: (s, id) => H.slimedCostMul(s, s.actors[id]), cleanseSlimed: (s, id) => H.cleanseSlimed(s, s.actors[id]), breakCost: (s, id) => H.breakCost(s, s.actors[id]), strongGrip: (s, id) => H.strongGrip(s, s.actors[id]), climbCost: (s, id) => H.climbCost(s, s.actors[id]), jumpCost: (s, id) => H.jumpCost(s, s.actors[id]), reportCheck: (s, id) => H.reportCheck(s, s.actors[id]), roundsToFlip: (s) => { let n = 1; while (n < 99 && phaseAt(s, s.round + n) === phaseAt(s, s.round)) n++; return n; }, phaseAt: (s, round) => phaseAt(s, round), isNight, dreamOpening: (s, openLess) => dreamOpening(s, openLess), testAdvanceTime: (s) => { advanceTime(s); return s; }, talkCost: (s, id, action, base) => H.talkCost(s.actors[id], action, base), mindset: (s, id) => mindset(s.actors[id]), craftMax: (s, id) => craftMax(s.actors[id]),
+      heldCostMul: (s, id) => H.heldCostMul(s, s.actors[id]), costMul: (s, id) => H.costMul(s, s.actors[id]), slimedCostMul: (s, id) => H.slimedCostMul(s, s.actors[id]), cleanseSlimed: (s, id) => H.cleanseSlimed(s, s.actors[id]), breakCost: (s, id) => H.breakCost(s, s.actors[id]), strongGrip: (s, id) => H.strongGrip(s, s.actors[id]), climbCost: (s, id) => H.climbCost(s, s.actors[id]), jumpCost: (s, id) => H.jumpCost(s, s.actors[id]), reportCheck: (s, id) => H.reportCheck(s, s.actors[id]), roundsToFlip: (s) => { let n = 1; while (n < 99 && phaseAt(s, s.round + n) === phaseAt(s, s.round)) n++; return n; }, phaseAt: (s, round) => phaseAt(s, round), isNight, dreamOpening: (s, openLess) => dreamOpening(s, openLess), testAdvanceTime: (s) => { advanceTime(s); return s; }, floePlan: (s) => H.floePlan(s), afterDrift: (s, id, goal) => H.afterDrift(s, s.actors[id], s.actors[goal]), talkCost: (s, id, action, base) => H.talkCost(s.actors[id], action, base), mindset: (s, id) => mindset(s.actors[id]), craftMax: (s, id) => craftMax(s.actors[id]),
       testTurnStart: (s, id) => { const a = s.actors[id]; H.cornerAdvice(s, a); const ally = H.callCompanion(s, a); H.squeeze(s, a); return ally; },
       strikeRange: (s, id) => H.strikeRange(s, s.actors[id]), grappleCost: (s, id) => H.grappleCost(s, s.actors[id]),
       freeStrike: (s, id, targetId, effort) => H.freeStrike(s, s.actors[id], s.actors[targetId], effort),
@@ -1257,7 +1258,7 @@
       aiLessons: (s, id) => lessonsOf(s, s.actors[id]), aiLessonMul: (s, id, cand) => lessonMul(s, s.actors[id], cand, lessonsOf(s, s.actors[id])),   // read-only: what this unit has learned this battle
       approach: (s, id) => approach(s, s.actors[id]), retreat: (s, id) => retreat(s, s.actors[id]),   // fallback moves (tests, sims)
       responseOptions: (s) => s.pending ? responseOptions(s, s.actors[decider(s).actor], s.pending.inst) : [],
-      parleyOptions: (s, id) => (Parley ? Parley.options(s, id) : { terms: [], offers: [] }), tallyStatus: (s, id) => (H.Tally ? H.Tally.status(s, id) : null), anteLeader: (s) => H.anteLeader(s), anteCarry: (s) => H.anteCarry(s), antePreBlood: (s) => H.antePreBlood(s), gamblerHeat: (s, id) => H.heatOf(s, id), myolOffer: (s) => s.lastRoll, hyperRules: () => H.hyperRules, jackpotMeter: (s) => H.jackpotMeter(s),   // Parley menu entries; tally (engine/tally.js), ante (W1.5), hyper (W5.3)
+      parleyOptions: (s, id) => (Parley ? Parley.options(s, id) : { terms: [], offers: [] }), talkDownOptions: (s, id) => H.Christmas?.talkOptions(s, id) || null, tallyStatus: (s, id) => (H.Tally ? H.Tally.status(s, id) : null), anteLeader: (s) => H.anteLeader(s), anteCarry: (s) => H.anteCarry(s), antePreBlood: (s) => H.antePreBlood(s), gamblerHeat: (s, id) => H.heatOf(s, id), myolOffer: (s) => s.lastRoll, hyperRules: () => H.hyperRules, jackpotMeter: (s) => H.jackpotMeter(s),   // Parley menu entries; tally (engine/tally.js), ante (W1.5), hyper (W5.3)
       talkChance: (s, id, targetId) => (Parley && s.actors[targetId] ? (Parley.cannotTalk(s, s.actors[id], s.actors[targetId]) ? 0 : Parley.talkChance(s, s.actors[id], s.actors[targetId])) : null),
       mindIntel: (s, viewerId) => (MindDuel ? MindDuel.intel(s, viewerId) : null),   // Mind duel: window data for the UI
       placeCivilian: (s, spec) => H.Civilian.present(s, spec),

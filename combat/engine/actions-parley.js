@@ -1,5 +1,5 @@
 "use strict";
-// Actions, the parley family: declineOrder, blessing, terms, tallySettle, tallyTerms, stakes, setIntent, revealIntent, myol, stakeSeeds, doubleDown, answerTerms, mediate, order, parley, invokeTrial, convene, trialPlay, trialDefend, trialJudgment.
+// Actions, the parley family: declineOrder, blessing, terms, talkDown, tallySettle, tallyTerms, stakes, setIntent, revealIntent, myol, stakeSeeds, doubleDown, answerTerms, mediate, order, parley, invokeTrial, convene, trialPlay, trialDefend, trialJudgment.
 // Split out of actions.js on 2026-11-11 (tools/split-actions.mjs, action seams A2; the map is tools/action-families.json,
 // the lookup docs/action-families.md). Not a module in its own right and not in engine.js's ENGINE_PARTS: actions.js
 // installs it with the host object H and K, the names actions.js has in its own scope (K.handlers is the action table).
@@ -25,6 +25,7 @@
         const spend = spendTempo(s, a, Parley.rules.termsCost, "Come to terms"); if (spend) return spend;
         Parley.comeToTerms(s, a, t, { log });
       },
+      talkDown(s, a, act) { return H.Christmas ? H.Christmas.talk(s, a, act.line) || undefined : "There is nobody here to talk down."; },   // the Christmas Villain's daughter, once he has fallen first (engine/christmas.js)
       tallySettle(s, a) {   // the ledger boss: pay AP now against the account (engine/tally.js)
         if (!H.Tally) return "There is no account to settle.";
         return H.Tally.settle(s, a) || undefined;
@@ -190,6 +191,10 @@
           const name = (H.ab ? H.ab(act.ability)?.name : null) || act.ability;
           return judge(s, act, extra, `Set ${name} on ${act.trigger}`, cost, "Pay now for a technique that fires later on its trigger.");
         });
+      } },
+      talkDown: { type: "talkDown", drawer: "talk", options(s, a) {   // CVD2: one row for each thing that can be said to the Christmas Villain's daughter
+        const o = H.Christmas?.talkOptions(s, a.id);
+        return (o?.lines || []).map((l) => judge(s, { type: "talkDown", actor: a.id, line: l.id }, {}, `Talk Her Down: ${l.label}`, o.cost, "What you say matters. Three unkind lines in a row close the talk for this battle."));
       } },
       trialJudgment: { type: "trialJudgment", drawer: "talk", options(s, a) {   // M2b (R-20261110-46): accept or fight after a guilty verdict (0 AP)
         if (!s.trial?.awaitingJudgment || s.trial.accusedId !== a.id) return [];

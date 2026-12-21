@@ -158,6 +158,7 @@
   const HARM = new Set(["ability", "strike", "grapple", "playCard", "useItem"]);
   const apart = (u) => u.side === "bystander" || u.side === "civilian" || H.Tourist?.is(u);
   function spared(s, act) {
+    if (H.Christmas?.harms(s, act)) return true;   // the Christmas fight: the player's allies leave the daughter alone
     const t = act?.target, a = s.actors[act?.actor]; if (!t || !a) return false;
     const on = Object.values(s.actors).find((u) => u !== a && !u.defeated && !u.notArrived && (t === u.id || (Array.isArray(t) && t[0] === u.x && t[1] === u.y)));
     if (!on || !(is(on) ? on.side === "bystander" : H.Tourist?.is(on) && HARM.has(act.type))) return false;

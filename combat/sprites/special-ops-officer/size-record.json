@@ -1,0 +1,294 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "poses": {
+  "block.png": {
+   "sha256": "4fea956f56eb934bc7ad912479c4c4e63da6c6937afe89c1369847e89e89859a",
+   "pixel_size": [
+    334,
+    429
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    330,
+    425
+   ],
+   "foot_point_px": [
+    167.0,
+    425
+   ]
+  },
+  "cast-def.png": {
+   "sha256": "55eaf41c87f8f36d1cd82f344e94b3bc6e51a63d764fb09807e767a221af53c4",
+   "pixel_size": [
+    250,
+    463
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    246,
+    459
+   ],
+   "foot_point_px": [
+    125.0,
+    459
+   ]
+  },
+  "cast-off.png": {
+   "sha256": "6e03b9af81b28b712a64a9f434169c15b38d7393c7fd2510f432037122bfbb3d",
+   "pixel_size": [
+    470,
+    450
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    466,
+    446
+   ],
+   "foot_point_px": [
+    235.0,
+    446
+   ]
+  },
+  "cast.png": {
+   "sha256": "6e03b9af81b28b712a64a9f434169c15b38d7393c7fd2510f432037122bfbb3d",
+   "pixel_size": [
+    470,
+    450
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    466,
+    446
+   ],
+   "foot_point_px": [
+    235.0,
+    446
+   ]
+  },
+  "dodge.png": {
+   "sha256": "c998a317d75b26314d7295e0ac8ae2fd91cad455314e1673b1fedd9e0c25ffb4",
+   "pixel_size": [
+    294,
+    433
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    290,
+    429
+   ],
+   "foot_point_px": [
+    147.0,
+    429
+   ]
+  },
+  "idle.png": {
+   "sha256": "54e5fe38db9871fa49b40ac4ccfb24fc8517af1b367bfcd219c96e7e32f10cd8",
+   "pixel_size": [
+    263,
+    463
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    259,
+    459
+   ],
+   "foot_point_px": [
+    131.5,
+    459
+   ]
+  },
+  "knockback.png": {
+   "sha256": "fd726fd6b051d002f8a65f394d1ff3052e2e32a8119d82f53ebf83a356c98fdd",
+   "pixel_size": [
+    289,
+    442
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    285,
+    438
+   ],
+   "foot_point_px": [
+    144.5,
+    438
+   ]
+  },
+  "knocked-out.png": {
+   "sha256": "cc8cbaac1c3627bbe8897c315679e2d16e84fc049ebc41ab1e0756356bb12d02",
+   "pixel_size": [
+    341,
+    325
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    337,
+    321
+   ],
+   "foot_point_px": [
+    170.5,
+    321
+   ]
+  },
+  "portrait-angry.png": {
+   "sha256": "bab9682f05ed2c32943c64f7930fda9b71a6967bfe1ea09b3f801583156c18db",
+   "pixel_size": [
+    308,
+    296
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    304,
+    292
+   ],
+   "foot_point_px": [
+    154.0,
+    292
+   ]
+  },
+  "portrait-happy.png": {
+   "sha256": "685561039e2ee37cf722e2191ae603db64a2bcb992b0bf01dbcfe950dd3e4f2e",
+   "pixel_size": [
+    305,
+    300
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    301,
+    296
+   ],
+   "foot_point_px": [
+    152.5,
+    296
+   ]
+  },
+  "portrait-neutral.png": {
+   "sha256": "2d2f10e9e575594ea399789a2fe3c91e7d2915a0a7d6f44460c72d2c21ec4b03",
+   "pixel_size": [
+    308,
+    300
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    304,
+    296
+   ],
+   "foot_point_px": [
+    154.0,
+    296
+   ]
+  },
+  "portrait-sad.png": {
+   "sha256": "bf1d005fcd7a97b68b672e656c903f9a7a7b7efe633fbd11675c37d1395c0a5e",
+   "pixel_size": [
+    309,
+    297
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    305,
+    293
+   ],
+   "foot_point_px": [
+    154.5,
+    293
+   ]
+  },
+  "portrait-surprised.png": {
+   "sha256": "55e2493bae6c4f6b218f203934aedaba44c0b59e9af44ed827d44f5e7b931e9f",
+   "pixel_size": [
+    307,
+    300
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    303,
+    296
+   ],
+   "foot_point_px": [
+    153.5,
+    296
+   ]
+  },
+  "punch.png": {
+   "sha256": "8a0021c447c3176eee54bebd8af6e45e4b4a4adf42c2f92eb7450178d4243ba1",
+   "pixel_size": [
+    349,
+    439
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    345,
+    435
+   ],
+   "foot_point_px": [
+    174.5,
+    435
+   ]
+  },
+  "ultimate.png": {
+   "sha256": "5c4575220083607b47d2299c6b2c7f132f36df14802fd94a109c479de2bdd896",
+   "pixel_size": [
+    315,
+    461
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    311,
+    457
+   ],
+   "foot_point_px": [
+    157.5,
+    457
+   ]
+  },
+  "walk.png": {
+   "sha256": "19f5f44aaa9a41ff85b7a6c703ab6f3b275708698ba1891424d4906de8b61204",
+   "pixel_size": [
+    275,
+    454
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    271,
+    450
+   ],
+   "foot_point_px": [
+    137.5,
+    450
+   ]
+  }
+ },
+ "source": "source/Female Special Operations Officer.jpg",
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  255,
+  455
+ ],
+ "foot_point": [
+  131,
+  459
+ ],
+ "note": "measured from each file; world height provisional"
+}

@@ -753,6 +753,702 @@
       ]
     }
   },
+  "driftIce": {
+    "schemaVersion": 1,
+    "id": "driftIce",
+    "name": "Drift Ice",
+    "archetype": "floe",
+    "map": [
+      "..wwwwwwwwwww..",
+      "..ff~~~ff~~ff..",
+      "..ff~~~~~~~ff..",
+      "..~~~~~~~~~ff..",
+      "..~~~~fff~~~~..",
+      "..~~~~fff~~~~..",
+      "..wwwwwwwwwww.."
+    ],
+    "height": [
+      "000000000000000",
+      "000000000000000",
+      "000000000000000",
+      "000000000000000",
+      "000000000000000",
+      "000000000000000",
+      "000000000000000"
+    ],
+    "spawns": {
+      "player": [
+        [
+          1,
+          2
+        ]
+      ],
+      "enemy": [
+        [
+          13,
+          2
+        ],
+        [
+          13,
+          1
+        ],
+        [
+          13,
+          3
+        ]
+      ]
+    },
+    "note": "Ice floes on a deep channel. The wind carries every floe, and whoever stands on it, the same way. The shallow fords along the top and bottom edges are slow but always open.",
+    "waterAgenda": {
+      "basin": {
+        "2,0": true,
+        "3,0": true,
+        "4,0": true,
+        "5,0": true,
+        "6,0": true,
+        "7,0": true,
+        "8,0": true,
+        "9,0": true,
+        "10,0": true,
+        "11,0": true,
+        "12,0": true,
+        "2,1": true,
+        "3,1": true,
+        "4,1": true,
+        "5,1": true,
+        "6,1": true,
+        "7,1": true,
+        "8,1": true,
+        "9,1": true,
+        "10,1": true,
+        "11,1": true,
+        "12,1": true,
+        "2,2": true,
+        "3,2": true,
+        "4,2": true,
+        "5,2": true,
+        "6,2": true,
+        "7,2": true,
+        "8,2": true,
+        "9,2": true,
+        "10,2": true,
+        "11,2": true,
+        "12,2": true,
+        "2,3": true,
+        "3,3": true,
+        "4,3": true,
+        "5,3": true,
+        "6,3": true,
+        "7,3": true,
+        "8,3": true,
+        "9,3": true,
+        "10,3": true,
+        "11,3": true,
+        "12,3": true,
+        "2,4": true,
+        "3,4": true,
+        "4,4": true,
+        "5,4": true,
+        "6,4": true,
+        "7,4": true,
+        "8,4": true,
+        "9,4": true,
+        "10,4": true,
+        "11,4": true,
+        "12,4": true,
+        "2,5": true,
+        "3,5": true,
+        "4,5": true,
+        "5,5": true,
+        "6,5": true,
+        "7,5": true,
+        "8,5": true,
+        "9,5": true,
+        "10,5": true,
+        "11,5": true,
+        "12,5": true,
+        "2,6": true,
+        "3,6": true,
+        "4,6": true,
+        "5,6": true,
+        "6,6": true,
+        "7,6": true,
+        "8,6": true,
+        "9,6": true,
+        "10,6": true,
+        "11,6": true,
+        "12,6": true
+      }
+    },
+    "visual": {
+      "style": "isometric",
+      "seed": 83,
+      "lighting": "day",
+      "dressing": "none",
+      "palette": {
+        "stone": "#dfe8ee",
+        "soil": "#2f6f8f",
+        "turf": "#eef3f6",
+        "water": "#2f6f8f",
+        "wall": "#cbe6ef"
+      },
+      "features": [],
+      "surroundings": [
+        {
+          "type": "block",
+          "x": 0,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 0,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 1,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 1,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 2,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 2,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 3,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 3,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 4,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 4,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 5,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 5,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 6,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 6,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 7,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 7,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 8,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 8,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 9,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 9,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 10,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 10,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 11,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 11,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 12,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 12,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 13,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 13,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 14,
+          "y": -2,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 14,
+          "y": 7,
+          "width": 1,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 0,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 15,
+          "y": 0,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 1,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 15,
+          "y": 1,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 2,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 15,
+          "y": 2,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 3,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 15,
+          "y": 3,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 4,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 15,
+          "y": 4,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 5,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 15,
+          "y": 5,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 6,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 15,
+          "y": 6,
+          "width": 2,
+          "depth": 1,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": -2,
+          "width": 2,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": -2,
+          "y": 7,
+          "width": 2,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 15,
+          "y": -2,
+          "width": 2,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 15,
+          "y": 7,
+          "width": 2,
+          "depth": 2,
+          "height": 0.25,
+          "material": "water"
+        },
+        {
+          "type": "block",
+          "x": 1,
+          "y": -1.7,
+          "width": 1,
+          "depth": 1.4,
+          "height": 0.5,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": 2,
+          "y": -1.5,
+          "width": 1,
+          "depth": 1,
+          "height": 0.28,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": 5.1,
+          "y": -1.45,
+          "width": 0.8,
+          "depth": 0.9,
+          "height": 0.12,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": 8,
+          "y": -1.75,
+          "width": 1,
+          "depth": 1.5,
+          "height": 0.75,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": 9,
+          "y": -1.6,
+          "width": 1,
+          "depth": 1.2,
+          "height": 0.4,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": 12.05,
+          "y": -1.55,
+          "width": 0.9,
+          "depth": 1.1,
+          "height": 0.2,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": -1.6,
+          "y": 1.05,
+          "width": 1.2,
+          "depth": 0.9,
+          "height": 0.3,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": -1.5,
+          "y": 5.1,
+          "width": 1,
+          "depth": 0.8,
+          "height": 0.1,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": 2.05,
+          "y": 7.45,
+          "width": 0.9,
+          "depth": 1.1,
+          "height": 0.03,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": 6.1,
+          "y": 7.3,
+          "width": 0.8,
+          "depth": 1.4,
+          "height": 0.03,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": 11.05,
+          "y": 7.55,
+          "width": 0.9,
+          "depth": 0.9,
+          "height": 0.03,
+          "material": "wall",
+          "z": -0.03
+        },
+        {
+          "type": "block",
+          "x": 15.4,
+          "y": 2.05,
+          "width": 1.2,
+          "depth": 0.9,
+          "height": 0.03,
+          "material": "wall",
+          "z": -0.03
+        }
+      ]
+    }
+  },
   "iceCourt": {
     "schemaVersion": 1,
     "id": "iceCourt",

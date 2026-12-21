@@ -15,7 +15,8 @@
       active: (k) => !!k && !k.defeated && !k.escaped,
       spawn(s, h, { at = null, id = "kaiba" } = {}) {
         if (s.actors[id] || Object.values(s.actors).some((u) => this.is(u))) return null;
-        const open = (x, y) => x >= 0 && y >= 0 && x < s.arena.w && y < s.arena.h && !h.tileAt(s, x, y).blocksMove && !h.actorAt(s, x, y) && !h.barrierAt(s, x, y);
+        const kept = new Set(Object.values(s.actors).filter((u) => u.notArrived).map((u) => `${u.x},${u.y}`));   // a tile someone is due to arrive on is taken (DI1: The Open House, seed 113)
+        const open = (x, y) => !kept.has(`${x},${y}`) && x >= 0 && y >= 0 && x < s.arena.w && y < s.arena.h && !h.tileAt(s, x, y).blocksMove && !h.actorAt(s, x, y) && !h.barrierAt(s, x, y);
         let spot = null;
         if (at && open(at[0], at[1])) spot = at;
         else {

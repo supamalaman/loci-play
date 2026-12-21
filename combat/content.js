@@ -64,6 +64,7 @@
     actionPointsPerTurn: 100,                    // one full turn = 100 tempo points
     maxBankedActionPoints: 100,                  // Stall may carry at most one turn forward
     maxTempoDebt: 100, maxOverclockPerAction: 100,
+    cycleBreaker: { loanAp: 20 },   // CVD1p, R-20261220-13. Relief on each eligible loan, before the debt limit.
     cure: { maxLayers: 3, peelRounds: 3, fearAdd: 0.1 },
     actionCosts: { movePerPoint: 10, jump: 25, climb: 50, strike: 25, strikeMin: 10, strikeMax: 50, guard: 15, ability: { basic: 25, refined: 35, ultimate: 50 }, utility: 20, swap: 35 },
     forecast: { ap: 10 },   // Rigs RG1 (claude-rigs-spec 2.2): one Forecast costs 10 AP and one compute; the handler and its card read it
@@ -151,6 +152,24 @@
           protect: ["Everyone behind me is going home. That's the deal.", "If somebody has to take the hit, it's me.", "As long as I'm standing, nobody else falls."] } } },
     borrowedYears: { max: 12, cashMax: 6 },   // Šammu SN1a2 (loyal): a Sleeve stores the prevention it dealt, at most max; the next Repair the Record spends it for up to cashMax healing
     advice: { weight: 3, threshold: 2, max: 6 },   // states.js holdBack: per valence point from 2 up, at most 6 (Mala, 2026-10-24: "to a small degree")
+    christmas: { paper: { label: "Burning paper", tiles: 4, radius: 2, damage: 4, turns: 2 },   // what her Nightmare leaves behind (engine/christmas.js)
+      // CVD1t (R-20261219-44): what a Toymaker winds up. start: how many stand at the opening of the real fight, outside maxTotal. The limits are one count to a side.
+      // SQ-20261219-15, 24 fights each: the Samurai's party won 12 without toys, 10 with one and one more, 5 to 7 with more; the Warden's 7 without any.
+      toys: { lf: 40, start: 1, maxAlive: 1, maxTotal: 1, perRound: 1, ap: 40, aiScore: 20,
+        few: { party: 2, start: 0, maxAlive: 0, maxTotal: 0 } },   // few: against a party this size or smaller, as the Warden with the Soldier: none (R-20261219-72, R-20261219-79)
+      // Talk Her Down (CVD2): hidden Trust and Self-Determination, 0 to `most`. Labels name what the player does, in the spec's own words; they are not dialogue.
+      talk: { cost: 15, most: 10, opens: { trust: 3, sd: 2 }, joins: { trust: 7, sd: 6 }, closesAfter: 3, beats: 3, again: { trust: 1 }, lines: [
+        { id: "love", label: "Acknowledge her love", did: "acknowledges her love", trust: 2 },
+        { id: "grief", label: "Recognize her grief", did: "recognizes her grief", trust: 2 },
+        { id: "kindness", label: "Remind her of past kindness", did: "reminds her of past kindness", sd: 2 },
+        { id: "choose", label: "Tell her she can choose", did: "tells her she can choose", sd: 2 },
+        { id: "good", label: "Convince her good remains", did: "argues that good remains", trust: 1, sd: 1 },
+        { id: "company", label: "Offer companionship", did: "offers companionship", trust: 2, needsSd: 4 },
+        { id: "condemn", label: "Condemn her father", did: "condemns her father", trust: -1, negative: true },
+        { id: "surrender", label: "Demand surrender", did: "demands surrender", trust: -1, negative: true },
+        { id: "likeHim", label: "Say she is just like him", did: "says she is just like him", trust: -1, negative: true },
+        { id: "condition", label: "Forgive her on conditions", did: "offers forgiveness with conditions", trust: -1, negative: true },
+      ] } },
     factions: { villainHate: 2, rivalHate: 2, feuds: [["ayodhya", "lanka"]], bondValence: [0, 0, 0, 1, 2, 3] },   // villains score hero targets ×2 (muse/factions/SPEC.md); feuds: crew pairs always at war, never on one side (docs/ramayana-faction.md); bondValence: a player's bond by rank feeds valence (Bonds B2a, spec 1.3: Close +1, Allied +2, Full Bond +3)
     // Crew Standing CS2 (claude-crew-standing-spec section 4, R-20261205-24/-28/-111): everyday deeds move standing for crews whose members witness them; cap 3 each way per crew per battle; own crew doubled; Independents (rogues) take no faction standing.
     crewStanding: { capPerBattle: 3, honorsDelta: 1, scornsDelta: -1, ownCrewMul: 2,
@@ -164,7 +183,7 @@
       // also ends the hold); whoever it is thrown at takes `impact`, or `objectDamage` from a thrown object. Claude's numbers.
       fulcrumThrow: { ap: 40, range: 3, damage: 10, impact: 8, objectDamage: 12, heldMul: 1.5, liftable: ["boulder", "log", "crate", "barrel"] } },
     // The Insect Kaiju calls Brood Mites (Mala, 2026-11-01): 2 alive at a time, 4 in all; a mite killed after its mother falls may leave a bead (5%).
-    brood: { boss: "kaiju", kind: "broodMite", maxAlive: 2, maxTotal: 4, ap: 40, perRound: 1, aiScore: 20, beadChance: 0.05, maxHeld: 4 },
+    brood: { boss: "kaiju", kind: "broodMite", maxAlive: 2, maxTotal: 4, ap: 40, perRound: 1, aiScore: 34, beadChance: 0.05, maxHeld: 4 },
     // Featherfall Rift, boss Frogan's ultimate (claude-instant-regeneration-spec IR4; R-20261122-78, -80, R-20261201-47): on a full bar he opens a
     // portal (portalHp, struck closed like any object) that brings one creature from `pool` each round end (one a round: p.lastRound), at most `maxAlive` alive and `maxTotal`
     // in all; each one's first turn runs on `ap` action points. When Frogan falls his portals close and their creatures leave. `pool` is the dream monsters for
@@ -560,6 +579,19 @@
     spirit: { stage: 3, outAt: 1.5, winAt: 1.5, lfLine: 0.6, focusBonus: 2, protectBonus: 2, spiritCap: 4, dangerNear: 6, dangerFoe: 0.25, spacingAlly: 2, spacingFoe: 1, tempoHold: 2 },   // group spirit (SPIRIT-ORDER SPEC): stage 0 = off, 1 = Focus+Protect, 2 = +Spacing+Tempo, 3 = +roles (Halves measured per stage on the sim pipeline)
     orders: { ap: 10, rounds: 3, threshold: 2, weight: 3, max: 6, complyBar: 3, nearMiss: 1.5, roleBonus: 4, vow: { swear: 1, kept: 1, broken: -2 }, fed: { respect: 1, trust: 1 } },   // vow: Crossings V1 (R-20261121-26), respect each ally gives a witnessed vow; fed: Crossings K1 (R-20261130-28), respect and trust for a served dish eaten
     warp: { debtPerSquare: 5, carryPerSquare: 10, runMin: 4, runMax: 8, runDebtPerSquare: 1.5, runDebtCap: 100, shockBase: 4, shockPerTile: 3, shockTiles: 3, thinMul: 0.5, diffusionFields: ["hype"] },   // Warp Metric WM1: exotic debt is 5 AP per tile, squared, taken at the next turn start (staged slipBubble potencyDefinition); WM2 Carry the Bubble pays 10 (carryPerSquare, staged carryTheBubble). WM3 Alcubierre Run: a line of runMin to runMax tiles, exotic debt runDebtPerSquare x tiles squared to runDebtCap, a Bow Shock of shockBase + shockPerTile x tiles travelled over shockTiles tiles, x thinMul inside a standing Diffusion field (the kinds in diffusionFields).
+    // Abilities that move their own user by its own power (R-20261219-59). A hold stops them as it stops Move, Jump and Climb
+    // (engine/conditions.js ownFeetHold). Doors, swaps and being carried are not here; tests/held-abilities.test.mjs names those.
+    ownFeet: ["unstoppable", "headThemOff", "track", "takedown", "pickpocket", "landslide", "feignedRetreat", "coveredAdvance", "designedPassage", "suspendedRoute",
+      "advance", "descent", "vapourStep", "walkTheRooms",
+      "shortFlight", "soaringStrike", "propulsion", "fullThrottle", "swoop", "overflight", "theAbduction", "somersaultCloud"],
+    // Abilities that are only partly movement: a hold stops that part and leaves the rest at the same price. `reach` is how far from the held body it still
+    // works (none: its reach does not change); `says` is what the menu tells the player.
+    heldPart: {
+      pounceFromStillness: { reach: 1, says: "no leap, only a foe beside you" }, mon_pounce: { reach: 1, says: "no leap, only a foe beside you" },
+      rescueCorridor: { reach: 1, says: "no run, only an ally beside you" }, fullHeadOfSteam: { reach: 0, says: "no charge, it vents where you stand" },
+      sanjeevani: { reach: 1, says: "no flight, only for an ally beside you" },
+      heist: { says: "no step away afterwards" },
+    },
     grapple: { ap: 35, range: 1, base: 0.6, guardPenalty: 0.25, stunnedBonus: 0.2, apCut: 30, rounds: 1,
       // break (Mala, 2026-10-11): on its own turn a held unit can break the hold. It always works and costs more than
       // the `apCut` the hold already took, so staying held is the cheaper choice and breaking is the freer one.
@@ -1039,6 +1071,32 @@
       cost: 5, range: 1, potency: 9, effect: "damage", knockback: 2,
       reveal: "Tachiai deals 9 potency and shoves its target 2 tiles away. In a sumo bout, a target at the clay's edge goes out.",
       prompt: "Why does the first contact of a bout carry the whole body's mass?",
+    },
+    // The Christmas Villain's daughter (CVD1): her two tricks ride learned, like the Sumo kit above.
+    barbedGift: {
+      name: "Barbed Gift", tier: "basic", identity: "christmas_daughter", concepts: ["deception"], delivery: "line", target: "enemy",
+      area: { shape: "single" },
+      mechanism: "A pretty box with a hook under the ribbon: the nicer it looks, the worse it bites.",
+      cost: 4, range: 4, potency: 12, effect: "damage",
+      reveal: "Barbed Gift throws a wrapped box at one foe up to 4 tiles away in a straight line, for 12 potency.",
+      prompt: "What makes a gift hard to refuse, even when you do not trust it?",
+    },
+    nightmareBeforeChristmas: {
+      name: "The Nightmare Before Christmas", tier: "refined", identity: "christmas_daughter", concepts: ["deception"], delivery: "field", target: "self",
+      area: { shape: "radius", radius: 2 },
+      mechanism: "Every present opens at once, and none of them is kind.",
+      cost: 8, range: 2, potency: 12, effect: "damage", oncePerTurn: true, formRider: { fear: true, dread: true },
+      reveal: "The Nightmare Before Christmas hits everyone within 2 for 12 potency, except her father and the toys. Anyone it hits may lose their nerve and run, the more hurt the likelier; the fearless never do. Burning paper settles on up to 4 open tiles nearby; stepping onto one deals 4. Once a turn.",
+      prompt: "Why is a broken treat more frightening than an ordinary threat?",
+    },
+    // A Wind-Up Toy's one attack (CVD1t, engine/christmas-toys.js): it rides learned, and a toy has nothing else.
+    tinPunch: {
+      name: "Tin Punch", tier: "basic", identity: "wind_up_toy", concepts: ["elasticity"], delivery: "contact", target: "enemy",
+      area: { shape: "single" },
+      mechanism: "The spring lets go all at once, and the fist goes with it.",
+      cost: 0, tempoCost: 50, range: 1, potency: 8, effect: "damage", damageType: "nigredo",
+      reveal: "Tin Punch hits one adjacent foe for 8 potency. It is all a Wind-Up Toy knows how to do.",
+      prompt: "Where does the strength in a wound spring come from?",
     },
     beltGrab: {
       name: "Belt Grab", tier: "refined", concepts: ["inertia"], delivery: "contact", target: "enemy",
@@ -2077,6 +2135,10 @@
         { id: "maricha-deer", label: "Deception + Plasticity", primary: "deception", secondary: "plasticity", reserve: [], lens: {} },
         { id: "maricha-gold", label: "Deception + Glamour", primary: "deception", secondary: "glamour", reserve: [], lens: {} },
       ] },
+    // The Christmas Villain's daughter (muse-christmas-villains-daughter-spec CVD1): not a boss, so she can be talked to (insight/parley.js refuses bosses). She comes with her father and no other way.
+    christmas_daughter: { name: "The Christmas Villain's Daughter", side: "enemy", sprite: "christmas-villains-daughter", level: 1, xp: 0, randomEventOnly: true,
+      primary: "deception", secondary: "reciprocal_obligation", reserve: [], lens: { deception: "balanced", reciprocal_obligation: "balanced" }, traits: ["dutiful", "protective", "toymaker"],
+      conceptPool: ["deception", "reciprocal_obligation"], learned: ["barbedGift", "nightmareBeforeChristmas"] },
     student: { name: "Student", side: "enemy", sprite: "student", level: 1, xp: 0,
       primary: "selectivity", secondary: null, reserve: [],
       lens: { selectivity: "balanced" }, ai: "student",
@@ -2509,7 +2571,7 @@
   const SUBFACTION_OF = {
     greek_hero: "statesman",   // R-20261205-14 (Xanthippe sits there too once she is a character)
     barbarian: "street", magenta_trickster: "street", cloaked_drifter: "street", cyph: "street", detective: "street", hypebeast: "street", kickboxer: "street", maid: "street", mma_fighter: "street", ninja: "street", rapper: "street", rogue: "street", thief: "street", martial_artist: "street",
-    actor: "stage", bard: "stage", director: "stage", jazz_musician: "stage", jiang_qing: "stage", jpop_idol: "stage", musician: "stage", neon_dj: "stage", neon_idol: "stage", supermodel: "stage",
+    actor: "stage", bard: "stage", director: "stage", jazz_musician: "stage", jiang_qing: "stage", jpop_idol: "stage", musician: "stage", neon_dj: "stage", neon_idol: "stage", supermodel: "stage", christmas_daughter: "stage",
     agi: "lab", agent_swarm: "lab", android_maker: "lab", clockwork: "lab", defective_machine: "lab", hacker: "lab", ornithopter: "lab", robot_mechanic: "lab", scientist: "lab", sieve: "lab", steam_walker: "lab",
     animalTamer: "wilds", boarman: "wilds", ecologist: "wilds", esker: "wilds", hedge_witch: "wilds", monkey_king: "wilds", mutant_boar: "wilds", mycologist: "wilds", ranger: "wilds", shaman: "wilds",
     black_armor: "court", triumvirate_hero: "court", daedalus: "court", general: "court", knight: "court", magistrate: "court", mao_zedong: "court", odysseus: "court", oni_yokozuna: "court", paladin: "court", pharaoh: "court", president: "court", samurai: "court", soldier: "court",
@@ -2519,7 +2581,7 @@
     arborist: "green", fieldBotanist: "green", gardener: "green", pathfinder: "green", rainkeeper: "green",
     cyanotype_artist: "ink", mangaka: "ink", modern_artist: "ink", origamist: "ink",
     anime_protagonist: "cosmic", arantxa: "cosmic", astronaut: "cosmic", starfarer: "cosmic", teleporter: "cosmic", visitor_grey: "cosmic", visitor_scientist: "cosmic", visitor_ship: "cosmic",
-    oil_billionaire: "money", student: "money", tech_billionaire: "money",
+    the_investor: "money", oil_billionaire: "money", student: "money", tech_billionaire: "money",
     super_hero: "masks", super_heroine: "masks", super_villain: "masks", telekinetic_hero: "masks", vesper: "masks",   // Vesper Vale MK1 (muse-vesper-arrival-spec): Masks seat; T-C1 pins it
     deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", teal_eel: "wake", remora_adventurer: "wake", mech_jellyfish: "wake", kraken: "wake",   // R5: dive-only guardians; wake with the other sea bodies
     hanuman: "ayodhya", jambavan: "ayodhya", rama: "ayodhya", lakshmana: "ayodhya", sita: "ayodhya", jatayu: "ayodhya", ravana: "lanka", maricha: "lanka", kumbhakarna: "lanka", indrajit: "lanka", mandodari: "lanka", surpanakha: "lanka",
@@ -2860,6 +2922,12 @@
         configs: [{ id: `${cls}-1`, label: `${concepts[p].name} + ${concepts[sec].name}`, primary: p, secondary: sec, reserve: [], lens: {} }],
         primary: p, secondary: sec, reserve: [], lens: { [p]: "balanced", [sec]: "balanced" } };
     }
+    // IV3a, R-20261213-68. A player can take the seat now. IV5 opens generated seats after teaching the AI both concepts.
+    if (characters.the_investor) Object.assign(characters.the_investor, {
+      playerOnly: true, traits: ["keenSenses", "stubborn", "stewardship"], wheelhouse: "austerity", wheelhouseEnabled: true,
+      stagedWheelhouse: ["expertise", "gratitude"], reserve: ["austerity"], conceptPool: ["compound_interest", "charity", "austerity"],
+      configs: [{ id: "the_investor-1", label: "Compound Interest + Charity", primary: "compound_interest", secondary: "charity", reserve: ["austerity"], lens: {} }],
+    });
     if (characters.anime_duelist) characters.anime_duelist.fullDeck = true;   // a master duelist (Mala, R-20261204-56, -60): as a foe he builds to the 30-point ceiling at any level (engine/cards.js buildEnemyDeck); every other foe keeps 0.6x
     // The Snail Knight (muse-snail-knight-spec K1-K2, R-20261201-44/-45/-46, R-20261204-36: Inertia + Interposition): a Cartoon, never on the setup roster or any picker (randomEventOnly); he reaches
     // battle only by the rare random-foe roll (engine/factions.js cartoonFoe, called from engine.js randomEncounterOptions; rules.cartoons.rareFoe) or as a staged unit.

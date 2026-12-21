@@ -48,27 +48,23 @@
         }
         const songError=Performers?.beforeAbility(s,a,{...ab(act.ability),ability:act.ability});if(songError)return songError;
         if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; }   // W1.3: no brawling in court
-        if ((a.sealedTechs || []).includes(act.ability)) return `${ab(act.ability)?.name || act.ability} is sealed by the court: cast nothing sealed.`
-        if (a.status?.offTempo && act.ability === a.status.offTempo.banned && (a.status.offTempo.expiresAt ?? 99) > (a.ownerTurns ?? 0)) return `${ab(act.ability)?.name || act.ability} is off-tempo: the last technique is forbidden for a round.`;   // hotbuilds W1b / Bishop F4: the primed answer's price (Fixed Gaze or Purple Litany)
-        if (a.status?.crownEntranced && (a.status.crownEntranced.until == null || a.status.crownEntranced.until >= a.ownerTurns) && ((ab(act.ability)?.potency || 0) > 0 || ab(act.ability)?.effect === "damage")) return "Entranced: you cannot attack until the hold ends.";   // Crown of Plates: cannot attack; move, Guard and support stay open
-        if (act.ability === "crownOfPlates") { const live = (f) => { const t = f && s.actors?.[f.target]; return t && !t.defeated && (f.expiresAt ?? 99) > (a.ownerTurns ?? 0); }; if (!live(a.focus) && !live(a.focusSecond)) return "Crown of Plates needs a foe you have Fixed."; }   // preview-visible (repeats #8): beforeAbility is skipped when s.preview
-        if (a.status?.sealed && ab(act.ability)?.tier !== "basic") return `${ab(act.ability)?.name || act.ability} is sealed (${a.status.sealed.by || "debt"}): techniques and ults are closed; basics remain.`;   // W1.3: confiscation binds
+        { const no = H.techniqueClosed(s, a, act.ability); if (no) return no; }   // sealed by the court or a debt, off-tempo, entranced, no Fixed foe (queries.js)
         if (!abilitiesOf(a).includes(act.ability) && !(a.passives?.instrumentArtIds || []).includes(act.ability)) return "That ability isn't available with this loadout.";   // JI1: instrument arts are granted by the focus record, beside the loadout list
-        { const sea = H.fruitBlocked?.(s, a, act.ability, act) || H.tenantBlocked?.(s, a, act.ability, act); if (sea) return sea; }   // Sinkerfruit: damped by water, soaking or cuffs
+        { const sea = H.fruitBlocked?.(s, a, act.ability, act) || H.tenantBlocked?.(s, a, act.ability, act) || H.ownFeetHold(s, a, act.ability); if (sea) return sea; }   // Sinkerfruit: damped by water, soaking or cuffs
         { const held = H.Tally?.heldReason(s, a, act.ability); if (held) return held; }   // collateral (engine/tally.js)
+        if (H.GaiaMoves?.announces(act.ability)) act = { ...act, announce: true };   // Gaia says so first, whoever casts it: the words promise a response window
         if (Vows) { const no = Vows.gate(s, a, "ability", ab(act.ability), act, { log }); if (no) return no; }   // Vows: Single Mind, Burned Bridge; breakVow elects the breach
         if (Vows && act.ability === "audition") { const no = Vows.validate("role", act.vow, a, s.rules.inspiration, s); if (no) return no; }   // role vows ride the audition
         if (ab(act.ability)?.readings && !(a.controller === "player" || a.id === "player")) return "Only the player's own units seal a prophecy.";   // Prophecy S2 (spec T8): the AI never seals
         if (ab(act.ability)?.readings && H.Prophecy?.openFor(s, a.id)) return "You already hold an open prophecy: one at a time.";   // Prophecy S2: Augury's seals, refused before any cost
         const m = manifest(s, a, act.ability, act);
         if (act.ability === "universalBeneficence" && act.people != null) m.people = act.people;   // Charity: who the player picked to help
-        if (act.ability === "directedGiving") m.given = act.amount;   // Charity: the ΦF to give, checked with the target and paid apart from the fee
         if (act.widen) { const no = widenRefusal(s, a, m, act); if (no) return no; }   // widening vows WV1: Broad Reading, only when the plain cast is idle
         { const L = (typeof module === "object" && module.exports ? (() => { try { return require("../investor/ledger.js"); } catch { return null; } })() : globalThis.ConceptCombatInvestorLedger);
           if (L && ["seedCapital", "liquidation", "criticalMass"].includes(act.ability)) { const no = L.refuse(s, a, act); if (no) return no;
             if (act.ability === "seedCapital" && act.vow?.boon && Vows) {   // refused before anything is paid, like a role vow
               const bad = Vows.validate("investment", act.vow, a, s.rules.inspiration, s); if (bad) return bad;
-              if ((a.vows || []).some((v) => v.on === "investment")) return "One actor cannot hold two unbroken investment vows.";
+              if (Vows.live(s, a).some((v) => !v.broken)) return `${a.name} already bears a vow: one soul, one promise at a time.`;
             }
           } }
         { const no = holdFireRefusal(s, a, m.target === "enemy"); if (no) return no; }
@@ -84,9 +80,7 @@
         { const no = H.Inspiration.crescendoRefuses(s, a, m); if (no) return no; }
         if (m.cost > 0 && ClassRuntime?.arctic?.runeReady(a, act.ability)) { m.cost = 0; m.runeReady = true; }   // the Arctic Guardian (AG1): Rune Ready, her first Trip Threshold each turn costs 0 ΦF   // a Crescendo technique needs its Inspiration and only one is in force (ledgers.js)
         const crescendoFree = H.Inspiration.crescendoFree(s, a, act.ability, m); if (crescendoFree) Object.assign(m, { tempoCost: 0, cost: 0, lfPrice: 0 });   // the bend: this cast is free (stamped at commit)
-        { const off = ClassRuntime?.austerity?.discount(s, a, act.ability) || 0; if (off && m.cost > 1) { m.cost = Math.max(1, m.cost - off); ClassRuntime.austerity.onRation?.(s, a, H); } }   // Make Do / Lean Season (GH1/GH3); chosenFast banks AP when austerity+stoicism rations bite
-        if (m.cost > 0 && ClassRuntime?.fox?.quickOrders(a, act.ability)) { m.cost = 0; m.quickOrders = true; }   // The Fox Strategist (FS1): Quick Orders, her first Assign the Task each turn costs 0 ΦF
-        { const off = ClassRuntime?.ma?.discount(a) || 0; if (off && m.cost > 0) { m.cost = Math.max(0, m.cost - off); m.maDiscounted = true; } }   // Ma: The Space Between's discount on the next technique
+        H.applyCastDiscounts(s, a, act.ability, m, true);   // after free casts and before the target and payment checks
         if (crescendoFree) m.teaFocusUsed = false;   // Crescendo free cast does not spend Tea Focus
         if (["cure", "markTrace"].includes(m.effect) && (act.from || internal?.prepaid)) return "This technique must be delivered in person.";
         const sigFrom = act.from ? H.validSignalOrigin(s, a, m, act.from) : null;

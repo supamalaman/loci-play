@@ -16,8 +16,9 @@
     const ART_OF = (id) => INS()?.ART_INSTRUMENT?.[id] || null;
     const { Auras, Affinity, Bonds, ClassRuntime, Climate, INTERDICT, Imitation, MED, MindDuel, Parley, REVEAL, RITUAL, Traps, Vows, VK, WX, Workflow, ab, accountItems, actionOptions,
       actorAt, apply, auraH, availableAbilities, beliefSummonCandidate, chanted, classH, decider, dist, edgeDistance, fullCourtPressOptions, hasTrait,
-      insightRules, isMonster, knownEnemyTraps, log, manifest, moduleArena, monsterCtx, moveOptions, onEdge, paths, presidentCanRecognize, presidentRules,
+      insightRules, isMonster, knownEnemyTraps, log, manifest, moduleArena, monsterCtx, onEdge, paths, presidentCanRecognize, presidentRules,
       presidentUnits, preview, responseOptions, seededChance, summonQuestions, summonReadiness, dreamReadiness, summonQuestionHints, summonRules, target, targeting, tileAt, weatherTileValue } = H;
+    const moveOptions = (s, id) => { const a = s.actors[id], all = H.moveOptions(s, id); return H.Christmas?.isDaughter(a) ? all.filter((o) => !H.Christmas.strays(s, a, o.to)) : all; };   // his daughter stays near him while he stands (engine/christmas.js)
 
     // ── authored AI (deterministic greedy) ───────────────────────────────
     // C10 action-reveal feed (Muse sandbox batch 9). "All traits produce actions, so actions reveal traits": every AI
@@ -476,6 +477,7 @@
       }
       if (H.Dispatch?.shouldKneel(s, a)) { const kneelAct = { type: "kneel", actor: a.id }; if (apply(s, kneelAct, { preview: true }).ok) return traceAiReturn("aiDecide:dispatchKneel", kneelAct); }   // the sentenced, hurt and surrounded: kneel
       if (a.tempo <= 0) return traceAiReturn("aiDecide:L254", ({ type: "end", actor: a.id }));
+      if (dc.kind === "turn" && a.toy) return traceAiReturn("aiDecide:toy", H.ChristmasToys.decide(s, a));   // CVD1t
       // Sunken Ruins BD2 (specs/SUNKEN_RUINS.md 6.4): below the surface, head for the rope and surface at <= 1 breath
       // (or when drowning, or when no foes remain below and the opener's need is gone).
       if (s.pockets?.deep?.ready && H.astralRegionOf?.(s, a.x, a.y) === "deep") {
@@ -520,6 +522,7 @@
           if (near([a.x, a.y]) <= insightRules.data.actions.report.effect.radius && apply(s, rep, { preview: true }).ok && !sightBlind(s, a, rep)) return traceAiReturn("aiDecide:L274", (rep));
           const home = moveOptions(s, a.id).filter(o => near(o.to) < near([a.x, a.y])).sort((p, q) => near(p.to) - near(q.to) || p.tempoCost - q.tempoCost);
           for (const o of home.slice(0, 4)) if (apply(s, { type: "move", actor: a.id, to: o.to }, { preview: true }).ok) return traceAiReturn("aiDecide:L276", ({ type: "move", actor: a.id, to: o.to }));
+          const over = ledgeToward(s, a, near, insightRules.data.actions.report.effect.radius); if (over) return traceAiReturn("aiDecide:scoutLedge", over);
         }
       }
       // The Paladin's traits (PALADIN.md section 8.2; the Scout block above is the pattern). Faithful: with no oath and a foe on the board, the first act is to Swear (alone: a unit that
@@ -539,6 +542,7 @@
           if (onEdge(s, a)) return traceAiReturn("aiDecide:L283", ({ type: "fleeBattle", actor: a.id }));
           const best = moveOptions(s, a.id).sort((p, q) => edgeDistance(s, p.to) - edgeDistance(s, q.to) || p.tempoCost - q.tempoCost)[0];
           if (best && edgeDistance(s, best.to) < edgeDistance(s, [a.x, a.y]) && apply(s, { type: "move", actor: a.id, to: best.to }, { preview: true }).ok) return traceAiReturn("aiDecide:L285", ({ type: "move", actor: a.id, to: best.to }));
+          const over = ledgeToward(s, a, (at) => edgeDistance(s, at)); if (over) return traceAiReturn("aiDecide:routedLedge", over);
         }
         // Cornered (Muse-2 interactions): nowhere nearer an edge — a foe adjacent means cower (guard) instead of ending bare.
         if (!a.guardUsedThisTurn && a.tempo >= s.rules.actionCosts.guard && Object.values(s.actors).some((u) => !u.defeated && u.side !== a.side && dist(s, a.x, a.y, u.x, u.y) <= 1)) return traceAiReturn("aiDecide:L288", ({ type: "cower", actor: a.id }));
@@ -562,6 +566,7 @@
           const open = posts.filter(([x, y]) => !actorAt(s, x, y)), goal = at => open.length ? Math.min(...open.map(([x, y]) => Math.abs(at[0] - x) + Math.abs(at[1] - y))) : toPost(at);
           const back = moveOptions(s, a.id).filter(o => goal(o.to) < goal([a.x, a.y])).sort((p, q) => goal(p.to) - goal(q.to) || p.tempoCost - q.tempoCost);
           for (const o of back.slice(0, 4)) if (apply(s, { type: "move", actor: a.id, to: o.to }, { preview: true }).ok) return traceAiReturn("aiDecide:L307", ({ type: "move", actor: a.id, to: o.to }));
+          const over = ledgeToward(s, a, goal); if (over) return traceAiReturn("aiDecide:guardLedge", over);
         }
         const exits = s.modeSetup.exits || [];
         if (Traps && a.tempo >= Traps.rules.placeAp && exits.some(([x, y]) => dist(s, a.x, a.y, x, y) <= INTERDICT.trapWithin)
@@ -644,7 +649,7 @@
       if (dc.kind === "turn" && ClassRuntime?.mise) { const mr = ClassRuntime.mise.aiRenew(s, a, classH()) || ClassRuntime.mise.aiPrepare(s, a, classH()); if (mr && apply(s, mr, { preview: true }).ok) return traceAiReturn("aiDecide:mise", (mr)); }   // Mise en Place: a holder keeps a fading station fresh, bounded (mise/mise.js aiRenew)
       if (dc.kind === "turn" && ClassRuntime?.homology) { const ha = ClassRuntime.homology.aiAct(s, a, classH()); if (ha && apply(s, ha, { preview: true }).ok) return traceAiReturn("aiDecide:homology", (ha)); }   // Homology: a fighter with the comparative trait compares what it has witnessed, then prepares an ally (graph/homology-rules.js aiAct)
       // A loan is a scored alternative. Other special actions and legacy fights keep priority.
-      const special = H.Greedigut?.aiAction(s, a) || H.Cryptobiosphere?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a));
+      const special = H.Greedigut?.aiAction(s, a) || H.Cryptobiosphere?.aiAction(s, a) || H.GaiaMoves?.aiAction(s, a) || H.Christmas?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a));
       const termWorth = special && H.Tally?.termWorth(s, special);
       if (special && !termWorth) return traceAiReturn("aiDecide:L371", special);
       let immediateRemoval = null;
@@ -1021,6 +1026,7 @@
             const distance=at=>Math.min(...goals.map(([x,y])=>Math.abs(at[0]-x)+Math.abs(at[1]-y)));
             const moves=moveOptions(s,a.id).filter(o=>distance(o.to)<distance([a.x,a.y])).sort((x,y)=>distance(x.to)-distance(y.to)||x.tempoCost-y.tempoCost);
             for(const move of moves) { const act={type:"move",actor:a.id,to:move.to};if(apply(s,act,{preview:true}).ok)return traceAiReturn("aiDecide:L567", (act)); }
+            const over = ledgeToward(s, a, distance); if (over) return traceAiReturn("aiDecide:escapeGoalLedge", over);
           }
         }
         const fordGoal = atFord && MS.zone.filter(([x, y]) => !actorAt(s, x, y))
@@ -1203,6 +1209,7 @@
       let foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && H.Factions.atWar(s, a, t) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t))));
       if (a.status.onePossession?.expiresAt > a.ownerTurns && a.status.onePossession.targetId) foes = foes.filter(t => t.id === a.status.onePossession.targetId);
       if (a.forceTarget && a.forceTargetUntil >= s.round && foes.some((t) => t.id === a.forceTarget)) foes = foes.filter((t) => t.id === a.forceTarget);
+      { const rich = !(a.forceTarget && a.forceTargetUntil >= s.round) && H.Christmas?.prey(s, a, foes); if (rich) foes = [rich]; }   // the Christmas Villain goes for whoever holds the most (engine/christmas.js)
       { const tray = H.trayBinder(s, a); if (tray && foes.some((t) => t.id === tray.id)) foes = foes.filter((t) => t.id === tray.id); }   // SA4b2 Sample Tray: the same rule as the player's refusal (conditions.js)
       // Pet Fighting (insight-data.js): a Pet Fighter's pet goes for the other side's pets while any stand.
       if (H.Courtroom?.hasBench(a, H)) for (const t of foes) if (H.Courtroom.aiConvene(s, H, a, t.id)) out.push({ type: "convene", actor: id, target: t.id });
@@ -2444,7 +2451,8 @@
         return best >= R.ultBelow ? 0 : R.value;
       }
       if (cand.type === "monsterSummon" && a.boss === "frogan") return s.rules.featherRift?.aiScore ?? 22;   // Featherfall Rift (IR4): his ultimate, worth more than a blow while the rift has creatures to give
-      if (cand.type === "monsterSummon" && a.boss === "kaiju") return s.rules.brood?.aiScore ?? 20;   // the Kaiju's call: above a single blow, so a fallen mite is replaced while the brood lasts
+      if (cand.type === "monsterSummon" && a.boss === "kaiju") return s.rules.brood?.aiScore ?? 34;   // the Kaiju's call: above its best blow at one foe (33.6), so a fallen mite is replaced while the brood lasts
+      if (cand.type === "monsterSummon" && cand.toy) return s.rules.christmas?.toys?.aiScore ?? 20;   // CVD1t: above a single blow, so a fallen toy is replaced while there are more
       if (cand.type === "monsterSummon") return 8 + 2 * (a.beliefStrength || 1);   // a permanent ally beats preparations; stronger belief calls stronger monsters
       if (cand.type === "summon") {   // a palace summon buys whole extra turns: price above any single attack, below a cleanup (Mala, 2026-10-19)
         const foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander");
@@ -2925,6 +2933,33 @@
       const first = steps.findIndex((q) => q.via);
       return { steps, first };   // first -1: the cheapest way is all walking
     }
+    // CJ2: for a walker that never reaches the scorer (routed to the edge, a guard to its post, a scout going home). Called when no walk
+    // gets closer: one climb or jump that does, if the unit lives through it and can still get within `done` of its goal from the landing.
+    function ledgeToward(s, a, gap, done = 0) {
+      const here = gap([a.x, a.y]), steps = ledgeSteps(s, a).filter((o) => gap(o.to) < here);
+      if (!steps.length) return null;
+      const trod = steppedThisTurn(s, a);
+      for (const o of steps.sort((p, q) => gap(p.to) - gap(q.to))) {
+        if (trod.has(H.key(...o.to))) continue;
+        const r = apply(s, stepAct(a, o.to, o.via), { preview: true }), u = r.ok && r.state.actors[a.id];
+        if (u && !u.defeated && gap([u.x, u.y]) < here && wayOn(r.state, u, gap, done)) return stepAct(a, o.to, o.via);
+      }
+      return null;
+    }
+    function wayOn(s, u, gap, done) {
+      if (gap([u.x, u.y]) <= done) return true;
+      const walk = paths(s, u.x, u.y, 99, "move").dist, goals = [], shut = (x, y) => { const b = H.barrierAt(s, x, y); return !!actorAt(s, x, y) || (b && !b.passable) || tileAt(s, x, y).blocksMove; };
+      for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) if (gap([x, y]) <= done && !shut(x, y)) { if (walk.has(H.key(x, y))) return true; goals.push({ x, y }); }
+      // No walk: the nearest goals by ledge. A walker only takes steps that get it closer, so the foot and the top of every ledge on the way must.
+      return goals.sort((p, q) => dist(s, u.x, u.y, p.x, p.y) - dist(s, u.x, u.y, q.x, q.y)).slice(0, 4).some((g) => {
+        const way = ledgeRoute(s, u, g); let stood = [u.x, u.y], foot = stood;
+        return !!way && way.steps.every((q) => {
+          const fits = !q.via || ((foot === stood || gap(foot) < gap(stood)) && gap(q.to) < gap(foot));
+          if (q.via) stood = q.to;
+          foot = q.to; return fits;
+        });
+      });
+    }
     // Action points the plain walk to a unit's side costs, or Infinity with no way round.
     function walkApTo(s, a, u) {
       const way = u && paths(s, a.x, a.y, 99, "move", [u.x, u.y]).pathTo(u.x, u.y);
@@ -2955,6 +2990,13 @@
       const prior = s.arena.waterAgenda ? steppedThisTurn(s, a) : null;
       const marked = (to) => H.Cards?.openRisk(s, a, to) || 0, markedHere = marked([a.x, a.y]);   // a foe's open set: closing in waits rather than walk onto marked tiles
       const forward = pool.filter(o => !prior?.has(H.key(...o.to)) && marked(o.to) <= markedHere);
+      const ride = H.afterDrift?.(s, a, foe);   // Drift Ice: with floes about to move, a step is worth the walk that is left once the ice has gone where the board says
+      if (ride) {
+        const left = (at) => ride(at) + waterRisk(s, a, at), here = left([a.x, a.y]); let step = null;
+        for (const o of forward) { const d = left(o.to); if (d < here && (!step || d < step.d)) step = { d, to: o.to }; }
+        if (step) return { type: "move", actor: a.id, to: step.to };
+        if (Number.isFinite(here)) return null;   // where it stands is already the best place to be when the ice moves
+      }
       // Hazard-aware routing (muse, 2026-10-18, seed 3962880737): closing in bends around entry
       // hazards instead of through them. A step of progress weighs the same as 1 LF of avoided
       // bleeding (the engine's smallest harm unit); off-route sidesteps compete on closing

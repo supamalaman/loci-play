@@ -1,0 +1,124 @@
+{
+ "size_class": "small",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "ledger-01.png (Whimbrel Fast BD, Venice)",
+ "poses": {
+  "mature.png": {
+   "pixel_size": [
+    682,
+    666
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    678,
+    662
+   ],
+   "foot_point_px": [
+    341.0,
+    662
+   ],
+   "sha256": "61d96c23d67067531601042cd9834e535b42b62f35cb9eb45661e40ee005a78e"
+  },
+  "compounding.png": {
+   "pixel_size": [
+    684,
+    608
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    680,
+    604
+   ],
+   "foot_point_px": [
+    342.0,
+    604
+   ],
+   "sha256": "3398be84f5dc16e294efeac547a038e88d3b0694791611f4d88fcbebd4ceb911"
+  },
+  "idle.png": {
+   "pixel_size": [
+    683,
+    520
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    679,
+    516
+   ],
+   "foot_point_px": [
+    341.5,
+    516
+   ],
+   "sha256": "27625dcdd8200e68aa84f5f504c82bfcf28314c1e07109799da3bf30d99fb0fe"
+  },
+  "damaged.png": {
+   "pixel_size": [
+    686,
+    578
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    682,
+    574
+   ],
+   "foot_point_px": [
+    343.0,
+    574
+   ],
+   "sha256": "ca2661f8f049ef1285dcca06d553862fbf63c213956d19da5c9105ac3cb945ec"
+  },
+  "contested.png": {
+   "pixel_size": [
+    686,
+    616
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    682,
+    612
+   ],
+   "foot_point_px": [
+    343.0,
+    612
+   ],
+   "sha256": "80a8a1eff55ae3a7f3d9fd2e87487e8a6db6d4d7dd502f9ca27e40626a21c444"
+  },
+  "accumulation.png": {
+   "pixel_size": [
+    684,
+    604
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    680,
+    600
+   ],
+   "foot_point_px": [
+    342.0,
+    600
+   ],
+   "sha256": "6510057625cd1494e5dcb48407b2b3d845623ca0b6429aeb335c8ecd10e4bfcb"
+  }
+ },
+ "world_height": 0.5,
+ "minimum_pixel_size_px": 48,
+ "idle_alpha_size_px": [
+  675,
+  512
+ ],
+ "foot_point": [
+  341,
+  516
+ ],
+ "note": "Principal, accumulation, compounding, maturity, contest and damage. The diamond lies under the open book."
+}

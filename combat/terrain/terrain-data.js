@@ -31,6 +31,7 @@
     "^": { name: "thorn mat", moveCost: 2, blocksMove: false, sightHeight: 0, cover: 0, hazard: 3, tags: ["plant", "hazard", "soil"] },
     "i": { name: "ice sheet", moveCost: 1, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard", "ice"],
       breakable: { integrity: 24, under: "r", rubbleArt: "ice", collapseDamage: 6, materials: { nigredo: 1.25, rubedo: 1, citrinitas: 0.75, albedo: 0.5 } } },
+    "f": { name: "ice floe", moveCost: 1, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard", "ice", "floe"] },   // DI1: rides the wind over deep water (engine/conditions.js driftFloes)
     "c": { name: "thin crust", moveCost: 1, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard"],
       breakable: { integrity: 24, under: "r", rubbleArt: "asphalt", collapseDamage: 6, materials: { nigredo: 1.25, rubedo: 1, citrinitas: 0.75, albedo: 0.5 } } },
     "d": { name: "wooden deck", moveCost: 1, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard", "wood", "structure"],
@@ -81,6 +82,7 @@
     rim:     { name: "Rim",     blend: { rim: 3, quarry: 1, terrace: 1 } },
     // An interior: authored only (the Visitor Ship). It has no parts, so the generator never picks it (generated: false).
     ship:    { name: "Ship",    blend: { ship: 1 }, generated: false },
+    floe:    { name: "Drift ice", blend: { floe: 1 }, generated: false },   // Drift Ice: authored only too, with its own weather (climate-data.js)
   };
   // layout: mirror = east side is the west part mirrored (fair by construction);
   //         pair   = east side is a different part (must pass the fairness check).

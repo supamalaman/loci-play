@@ -49,6 +49,7 @@
     honest:        { name: "Honest",        text: "Hides nothing about themselves.", open: true, deck: { revealAll: true }, unlocks: ["ask"] },
     complex:       { name: "Complex",       text: "There is a lot more going on than it seems.", difficulty: 2, deck: { allDifficulty: 1, extra: 2 }, unlocks: ["pointOutContradiction"] },
     guarded:       { name: "Guarded",       text: "Gives very little away.", open: true, deck: { allDifficulty: 1 } },
+    stewardship: { name: "Stewardship", category: "values", difficulty: 2, text: "Once a battle, give someone at least 4 of your own LF or ΦF on your regular turn to recover 5 AP, up to your limit. Fees and ledger capital do not count." },
     stubborn:      { name: "Stubborn",      text: "Slow to change plans, even when they aren't working.", open: true, unlocks: [] },
     proud:         { name: "Proud",         text: "Can't let a challenge go unanswered.", difficulty: 1, unlocks: ["taunt"] },
     summonerPride: { name: "Summoner's pride", text: "A summon cheapened is a summon refused. While the orgonite charm is worn, they will not call the palace.", difficulty: 2 },
@@ -186,6 +187,9 @@
     // Biology (Mala, 2026-10-10): innate, never imitable. Who carries it: classes-data.js `magic` (kept in step by
     // tests/performers.test.mjs). It decides how a Bard's charm and a Musician's song take (kits-data.js soothe tables).
     touchedByMagic: { name: "Touched by Magic", category: "biology", text: "Made of magic, or shaped by it early. Charms meet practiced resistance in a person like this; a creature like this is drawn to them.", difficulty: 2 },
+    // The Christmas Villain and his daughter hold it (CVD1t; R-20261219-48; Mala, 2026-12-19: "give them both the Toymaker trait that gives them their power to summon the living toys").
+    // Rule: engine/christmas-toys.js; numbers: content.js rules.christmas.toys. Biology, as Master Summoner is: never dealt at random, imitated or grafted.
+    toymaker: { name: "Toymaker", category: "biology", text: "Builds toys that get up and fight. The Christmas Villain and his daughter can each wind up a toy beside them for 40 action points: one standing at a time and one a battle, counted between the two of them, and none against a party of one or two. When he is out of the fight, the toys stop.", open: true },
     // Master Summoner (claude-familiar-choice-spec Part C MS1; R-20261109-10, R-20261109-26, R-20261128-08, R-20261203-53):
     // rare innate biology trait (not imitable); counts as Widened Palace in a Dream Space, cap 2 from any source.
     masterSummoner: { name: "Master Summoner", category: "biology", rare: true, text: "While in a Dream Space, may have one more summon out (two at most, from any source).", open: true },
@@ -428,7 +432,7 @@
       /* feats batch, 2026-10-27 */ "packMule", "fourArms",
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
-      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody"],
+      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* the Christmas pair, CVD1t */ "toymaker", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody"],
     psychology: ["theFare", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "afraidOfFalling", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
@@ -440,7 +444,7 @@
       /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "entrainer", /* the Treasure Hunter, TH1 */ "goldFever", /* Florence F2, 2026-11-15 */ "clinician",
       /* Chitinous Archbishop F3, 2026-11-16 */ "liturgist", /* Shardback F5b, R-20261122-10 */ "groundKeeper", /* the Raven Messenger, K3 (re-cut of R2) */ "messenger", /* the Magistrate's bench, court M2a (1.3.572) */ "bench",
       /* Eldritch Intruder F6 */ "hunterOfWardens", /* the Anime Duelist, AD1a */ "cardBattler", /* Fire Dance D1: a learned practice, imitable like swimmer (R-20261124-05); Breakwater IN 2026-11-26 */ "fireDance", /* Interaction perks S1c TV2 */ "haggler", /* Orgonite reactions S1 */ "orgoniteDrilled"],
-    values: ["citesPrecedent", "hardPlace", "believer", "devoutBeliever", "fullBeliever", "convertedDevout", "convertedBeliever", "nonBeliever", "loyal",
+    values: ["stewardship", "citesPrecedent", "hardPlace", "believer", "devoutBeliever", "fullBeliever", "convertedDevout", "convertedBeliever", "nonBeliever", "loyal",
       "robotSympathizer", "robotHater", "courageous", "brave", "neverGiveUp", "merciful", "zealous", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting", "awardWinningDirector", "humanExperience", "homestead", "markedGround", "byTheBook", "reckless", "protective",
       /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "gentleHand", /* the Treasure Hunter, TH1 */ "findersKeepers", /* the Fox Strategist, FS1 */ "sparesThePieces", /* Florence F2, 2026-11-15 */ "doNoHarm",
       /* Eldritch Intruder F6 */ "noMasters", /* Interaction perks S1c TV6 */ "loyalCustomer", /* Interaction perks S2 TV5 */ "fairDealer"],
@@ -467,6 +471,7 @@
       texts: { won: "{speaker} preaches to {listener}, and it lands.", anti: "{speaker} preaches at {listener}, who comes away a Non-believer.", unmoved: "{speaker} preaches; {listener} shrugs it off." } },
   };
   const traitDynamics = {
+    stewardship: { counters: ["greedy"], synergies: ["charitable", "empathic"] },
     citesPrecedent:{counters:["imaginative"],synergies:["attentionToDetail","truthSeeker"]},
     summonerPride: { counters: ["fearful"], synergies: ["proud"] },
     scout: { counters: ["rivalrous", "impatient"], synergies: ["curious", "collaborative", "truthSeeker", "hiker"] },
@@ -791,6 +796,9 @@
     sieve: { traits: ["guarded", "proud", "fool"], chanceTraits: [["annoying", 0.3]], obs: [
       { kind: "weakness", channel: "nigredo", text: "Blunt impact clogs the mesh.", difficulty: 2 },
       { kind: "tell", text: "Rattles before a Filter Bolt.", difficulty: 1 } ] },
+    // The Christmas Villain's daughter (CVD1): her set traits (Toymaker with CVD1t), and what she shows before she steps in front of him.
+    christmas_daughter: { traits: ["dutiful", "protective", "toymaker"], obs: [
+      { kind: "tell", text: "Watches whoever is watching her father, and stays a step from his side.", difficulty: 1 } ] },
     student: { traits: ["honest", "curious", "fearful", "afraidOfFalling"], chanceTraits: [["genius", 0.8], ["talkative", 0.3], ["agreeable", 0.3], ["imaginative", 0.8]], obs: [   // Mala: a high chance to be a genius, not a certainty
       { kind: "tell", text: "Mouths the rule under its breath before casting.", difficulty: 1 },
       { kind: "weakness", channel: "rubedo", text: "Loses its place under repeated pressure.", difficulty: 1 } ] },
@@ -997,6 +1005,10 @@
       { kind: "realization", text: "He does not know his own strength. Drop his allies before one of them reminds him, and he never grows.", difficulty: 2 } ] },
     monkey_king: { traits: ["proud", "impatient"], obs: [{ kind: "tell", text: "Plucks a hair before it moves in; suddenly there are two of him.", difficulty: 1 }, { kind: "tell", text: "Trades places with the copy; the blow comes from the wrong monkey.", difficulty: 1 }, { kind: "weakness", channel: "nigredo", text: "The hair lasts one turn and dies to a touch: kill the clone and the mischief dies with it.", difficulty: 2 }] },
     martial_artist: { traits: ["playfulness", "competitive"], obs: [{ kind: "tell", text: "Cups her hands and holds still; the air between her palms starts to hum.", difficulty: 1 }, { kind: "weakness", channel: "nigredo", text: "Before she ascends she is one disciplined body: spill the held charge and end her before the fight teaches her.", difficulty: 2 }, { kind: "realization", text: "Every scar is a lesson and every lesson is fuel: the longer she fights, the closer the gold.", difficulty: 2 }] },
+    the_investor: { traits: ["keenSenses", "stubborn", "stewardship"], obs: [
+      { kind: "tell", text: "He looks back at his book before taking a step.", difficulty: 1 },
+      { kind: "weakness", text: "Contest the book from an adjacent tile to waste a turn of growth.", difficulty: 2 },
+      { kind: "realization", text: "A gift paid from his book leaves his own ΦF intact apart from the fee.", difficulty: 2 } ] },
     oil_billionaire: { traits: ["greedy", "ambitious"], obs: [{ kind: "tell", text: "Drills first, counts barrels, then looks at who is standing nearest.", difficulty: 1 }, { kind: "tell", text: "Stands clear of his own slick; the flare comes next.", difficulty: 2 }, { kind: "realization", text: "He can only buy what his barrels cover, and each buyout of the same fighter costs one more.", difficulty: 2 }] },
     tech_billionaire: { traits: ["ambitious", "genius", "greedy", "rivalrous"], obs: [{ kind: "tell", text: "Offers before it attacks: watch who it is being generous to.", difficulty: 1 }, { kind: "weakness", channel: "nigredo", text: "Nothing on the platform protects the one holding it: hit him and it all comes down.", difficulty: 2 }, { kind: "realization", text: "Its gifts have a switch. Six tiles clear of it for a round and you are off the platform.", difficulty: 2 }] },
     hypebeast: { traits: ["proud", "restless"], obs: [{ kind: "tell", text: "Checks who is watching before doing anything at all.", difficulty: 1 }, { kind: "tell", text: "Stands as if the fight were already won; nothing he has done yet backs it up.", difficulty: 2 }] },

@@ -182,6 +182,11 @@
     // Oil Billionaire (Muse's plug-in docs/oil-billionaire-build.md; built 2026-10-12, docs/oil-billionaire.md).
     // Mala, 2026-10-12: where the Tech Billionaire gets you to sign up, he forces his way in by buying people out.
     // His four techniques are his own (the spec mapped them onto the Maid's and the Hypebeast's). Rules: class-runtime.js (OIL).
+    // IV3a. The primary supplies the ultimate. Circle arrives in IV3b and the class merge in IV4.
+    the_investor: B(["seedCapital", "liquidation", "helpingHand", "directedGiving", "criticalMass"],
+      { primaryBasic: "seedCapital", primaryRefined: "liquidation", secondaryBasic: "helpingHand", secondaryRefined: "directedGiving" }, {
+        the_allocator: { trait: "stewardship", trigger: "Pay for Directed Giving from the ledger", effect: { exactCapital: true }, bound: "Choose 1 to 4 capital and keep the rest growing", counter: "Move him more than 3 tiles from his ledger." },
+      }, "the-investor", "brief"),
     oil_billionaire: B(["drill", "buyOut", "spill", "flare", "gusher"], {}, {
       reserves: { trigger: "you Drill", effect: { barrelCap: 3, perDrill: 1 }, bound: "3 barrels at most; a barrel is spent when it buys someone out or burns in a Gusher, and for nothing else", counter: "Keep him too busy to drill; make him spend barrels on small buyouts before the surge." },
       externalities: { trigger: "you Drill, Spill or Gusher", effect: { slickTurns: 2, slickApLoss: 10, flammable: true }, bound: "lasts 2 of his turns; costs anyone who starts a turn on it 10 action points, his own side included; burns once", counter: "Fight from off the slick; fly; clear it like any ground effect; let him stand in his own spill." },

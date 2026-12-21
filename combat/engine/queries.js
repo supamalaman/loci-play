@@ -95,6 +95,12 @@
     }
     function innovationManifest(s, a, m, options, lens) {
       const abilityId = m.ability, d = ab(abilityId);
+      // Preview and commitment use the same source. A response may close the selected ledger.
+      if (abilityId === "directedGiving") {
+        m.given = options.amount;
+        if (options.funding != null) m.funding = options.funding;
+        if (m.funding === "capital") m.ledgerId = options.ledgerId ?? a.activeLedgerId;
+      }
       if (a.riteAugment?.checked?.[abilityId] && a.riteAugment.charges > 0) {   // Rites (Muse-2; moved here from engine.js manifest for the line cap): read-only here; charges spend at commit (resolveAbility), so previews are safe
         const g = a.riteAugment;
         if (g.potencyAdd) m.potency += g.potencyAdd;
@@ -225,9 +231,26 @@
         .filter((to) => !H.summonRules?.Tandem?.of(a) || H.summonRules.Tandem.moveAllowed(s, a, to, dist))   // Tandem T1: the leash
         .map((to) => ({ to, rise: heightAt(s, to[0], to[1]) - heightAt(s, a.x, a.y) }));
     }
+    // The target check, gift controls and payment all need the fee after class discounts.
+    // The manifest passed here is fresh. A quote cannot grant Chosen Fast or spend a discount.
+    function applyCastDiscounts(s, a, id, m, commit = false) {
+      const off = ClassRuntime?.austerity?.discount(s, a, id) || 0;
+      if (off && m.cost > 1) {
+        m.cost = Math.max(1, m.cost - off);
+        if (commit) ClassRuntime.austerity.onRation?.(s, a, H);
+      }
+      if (m.cost > 0 && ClassRuntime?.fox?.quickOrders(a, id)) { m.cost = 0; m.quickOrders = true; }
+      const ma = ClassRuntime?.ma?.discount(a) || 0;
+      if (ma && m.cost > 0) { m.cost = Math.max(0, m.cost - ma); m.maDiscounted = true; }
+      return m;
+    }
+    function quotedManifest(s, a, id, options) {
+      const m = manifest(s, a, id, options);
+      return id === "directedGiving" ? applyCastDiscounts(s, a, id, m) : m;
+    }
     // For the UI: every tile's legality for an ability, plus area/route for legal tiles.
     function targeting(s, id, abilityId, options = {}) {
-      const a = s.actors[id]; const m = manifest(s, a, abilityId, options);
+      const a = s.actors[id]; const m = quotedManifest(s, a, abilityId, options);
       const ledger = ["liquidation", "criticalMass"].includes(abilityId) ? s.actors[a.activeLedgerId] : null;
       const origin = ledger && !ledger.defeated ? { ...a, x: ledger.x, y: ledger.y } : a;
       const range = []; const legal = [];
@@ -289,6 +312,16 @@
       if (flag === "battle") return (a.freeBattle || {})[m.ability] ? false : "battle";
       return false;
     }
+    // Why this unit may not cast this technique at all, whoever or whatever it is aimed at; else null. It reads and changes nothing. The action
+    // asks it first (actions-technique.js), and a tenant's turn end asks it too (tenancy.js).
+    function techniqueClosed(s, a, id) {
+      if ((a.sealedTechs || []).includes(id)) return `${ab(id)?.name || id} is sealed by the court: cast nothing sealed.`
+      if (a.status?.offTempo && id === a.status.offTempo.banned && (a.status.offTempo.expiresAt ?? 99) > (a.ownerTurns ?? 0)) return `${ab(id)?.name || id} is off-tempo: the last technique is forbidden for a round.`;   // hotbuilds W1b / Bishop F4: the primed answer's price (Fixed Gaze or Purple Litany)
+      if (a.status?.crownEntranced && (a.status.crownEntranced.until == null || a.status.crownEntranced.until >= a.ownerTurns) && ((ab(id)?.potency || 0) > 0 || ab(id)?.effect === "damage")) return "Entranced: you cannot attack until the hold ends.";   // Crown of Plates: cannot attack; move, Guard and support stay open
+      if (id === "crownOfPlates") { const live = (f) => { const t = f && s.actors?.[f.target]; return t && !t.defeated && (f.expiresAt ?? 99) > (a.ownerTurns ?? 0); }; if (!live(a.focus) && !live(a.focusSecond)) return "Crown of Plates needs a foe you have Fixed."; }   // preview-visible (repeats #8): beforeAbility is skipped when s.preview
+      if (a.status?.sealed && ab(id)?.tier !== "basic") return `${ab(id)?.name || id} is sealed (${a.status.sealed.by || "debt"}): techniques and ults are closed; basics remain.`;   // W1.3: confiscation binds
+      return null;
+    }
     function availableAbilities(s, id, opts = {}) {
       const a = s.actors[id];
       // Resonant Heirlooms JI1: instrument arts ride the separate passives.instrumentArtIds record
@@ -296,14 +329,15 @@
       // and reactive answers see them; engine.js abilitiesOf stays at its size cap untouched.
       const ids = [...new Set([...abilitiesOf(a), ...((a.passives?.instrumentArtIds || []).filter((x) => ab(x)))])].filter((x) => !ab(x)?.readings || a.controller === "player" || a.id === "player");   // Prophecy S2 (spec T8): only the player's own units seal; every AI path reads this list   // includes anything learned by watching, for every class (tests/learned.test.mjs)
       return ids.map((abId) => {
-        const m = manifest(s, a, abId);
+        const m = quotedManifest(s, a, abId);
         const mastered = !!s.rules.mastery && (a.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === s.rules.mastery.trait);
         const ultimateReady = m.tier !== "ultimate" || (!dreamSpaceRules?.ultimatesBlocked(a, s.dreamSpace, s.rules) && (a.ultimateCharge >= s.rules.ultimateChargeMax || mastered));
         const contract=H.Contracts?.status(s,a,abId);
         const collateral = !!H.Tally && H.Tally.held(s, a) === abId;   // the ledger boss holds it (engine/tally.js)
-        const blocked = H.fruitBlocked?.(s, a, abId) || H.tenantBlocked?.(s, a, abId) || null;   // Sinkerfruit: the sea takes it (engine/fruit.js)
+        const held = H.ownFeetHold(s, a, abId), blocked = H.fruitBlocked?.(s, a, abId) || H.tenantBlocked?.(s, a, abId) || held, part = !blocked && H.C.rules.heldPart[abId] && H.bodyHold(s, a) ? `${H.bodyHold(s, a)} ${m.name}: ${H.C.rules.heldPart[abId].says}.` : null;   // Sinkerfruit: the sea takes it (engine/fruit.js)
         const ff = freeFirstFree(a, m), ffOn = !!ff;
-        return { id: abId, m, contract, source: ownerOfConcept(a, m.concept), ...(collateral ? { collateral: true } : {}), ...(blocked ? { blocked } : {}), ...(ff ? { freeFirst: ff } : {}), affordable: !blocked && (!contract||contract.ready) && !collateral && !a.quickenedSpent?.[abId] && !(m.lfPrice && a.lf <= m.lfPrice) && !((ab(abId)?.inspirationPrice || 0) > (a.inspiration || 0)) && (a.pf >= m.cost || inspiredPay(s, a, m) || ffOn) && (a.tempo >= m.tempoCost || ["damage", "field"].includes(m.effect) || ffOn) && ultimateReady, revealed: !!s.disclosures[id][abId] };
+        const funded = abId === "directedGiving" ? ClassRuntime.canFundGift(s, a, m.cost) : a.pf >= m.cost;
+        return { id: abId, m, contract, source: ownerOfConcept(a, m.concept), ...(collateral ? { collateral: true } : {}), ...(blocked ? { blocked, ...(blocked === held ? { held: true } : {}) } : {}), ...(part ? { heldPart: part } : {}), ...(ff ? { freeFirst: ff } : {}), affordable: !blocked && (!contract||contract.ready) && !collateral && !a.quickenedSpent?.[abId] && !(m.lfPrice && a.lf <= m.lfPrice) && !((ab(abId)?.inspirationPrice || 0) > (a.inspiration || 0)) && (funded || inspiredPay(s, a, m) || ffOn) && (a.tempo >= m.tempoCost || ["damage", "field"].includes(m.effect) || ffOn) && ultimateReady, revealed: !!s.disclosures[id][abId] };
       }).filter((x) => opts.answers || !ab(x.id)?.answerOnly);   // answer-only techniques (Fixed Gaze) are not own-turn casts: the menu never offers them, the window asks with { answers: true } (triage 2026-11-04)
     }
 
@@ -333,6 +367,7 @@
     function beliefSummonCandidate(s, a) {
       if (a.boss === "kaiju") return H.broodCandidate(s, a);   // the Insect Kaiju calls its brood, nothing else (true-forms.js)
       if (a.boss === "frogan") return H.featherRiftCandidate(s, a);   // boss Frogan: Featherfall Rift on a full bar (true-forms.js; IR4)
+      { const toy = H.ChristmasToys?.candidate(s, a); if (toy) return toy; }   // CVD1t (engine/christmas-toys.js); a Toymaker who also believes still has that call
       if (EnemySummons?.qualifies(a, s)) return EnemySummons.candidate(s, a, { ...H, seededChance });
       const strength = a.beliefStrength || 1;
       if ((a.side !== "enemy" && !s.rules.evenSides) || !a.passives.rareMonsterSummon || a.beliefSummonUsed
@@ -453,6 +488,6 @@
       }
     }
     const RivalAims = typeof module === "object" && module.exports ? require("../modes/rival-aims.js") : globalThis.ConceptCombatRivalAims;
-    return { corollaWatch, RivalAims, froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, bodyStyle, animatedBodyRules, toonFloor, summonPhiAdd, summonDreamMax, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
+    return { applyCastDiscounts, quotedManifest, corollaWatch, RivalAims, froganRegen, refugeLabTestOptions, canRecover, snapBack, snapBackReady, bodyStyle, animatedBodyRules, toonFloor, summonPhiAdd, summonDreamMax, decider, moveOptions, jumpOptions, climbOptions, targeting, preview, techniqueClosed, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, actorLook, innovationManifest, foldAt, riteDraws, freshBody, inspiredPay, summonQuestionHints, freeFirstFree, fixedFoe, fixedFoes, dreamReadiness, proficientSummonerTestOptions };
   })();
 });

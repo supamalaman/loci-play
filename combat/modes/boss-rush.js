@@ -31,7 +31,7 @@
 
   // Who can come along (Mala, 2026-10-14: "you should be able to choose one ally to bring with you through the rush"):
   // any roster fighter with configurations, except the Omega threats themselves.
-  const allies = () => Object.entries(C.characters).filter(([id, c]) => id !== "warden" && c.configs && !c.randomEventOnly && !c.omega).map(([id, c]) => ({ id, name: c.name }));
+  const allies = () => Object.entries(C.characters).filter(([id, c]) => id !== "warden" && c.configs && !c.randomEventOnly && !c.playerOnly && !c.omega).map(([id, c]) => ({ id, name: c.name }));
   // A new run: the list is fixed when it starts, so a flag added mid-run does not change it. The ally is chosen once and
   // fights every battle of the run, fresh each time like you.
   function begin(seed = 0, { ally = null } = {}) {

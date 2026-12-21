@@ -207,7 +207,7 @@
       if (a.summon?.holdPosition) return `${a.name} is holding position for its committed ultimate.`;
       if (a.status.rooted?.expiresAt > a.ownerTurns) return a.status.rooted.scribed?`${a.name} is rooted by ${a.status.rooted.label} and cannot move yet.`:`${a.name} is bound by the King's Law and cannot move yet.`;
       if (H.Cryptobiosphere?.netted(a)) return `${a.name} is caught in a Hyphal Net and cannot walk this turn. A jump still works.`;   // CB2
-      if (grappled(s, a)) return `${a.name} is held and cannot move.`;
+      if (grappled(s, a)) return `${a.name} is held and cannot move.`; if (a.status.wrapped?.forTurn === a.ownerTurns) return `${a.name} is wrapped and cannot move this turn.`;   // Binding Wraps: the walk itself, not only the list of tiles
       if (a.status.warpRun) return `${a.name} is committed to the Alcubierre Run and cannot move until it lands.`;   // Warp Metric WM3: the line cannot be changed
       { const lock = a.status.lockMove; if (lock?.expiresAt > a.ownerTurns) return `${lock.label || "Long View"} locks your position until your next turn.`; }
       if (ClassRuntime) { const ce = ClassRuntime.beforeMove(s, a, classH()); if (ce) return ce; }   // ClassRuntime: Binding Term
@@ -339,6 +339,7 @@
       keepDreamPositions(s,state,action.type==="fullCourtPress" ? [action.unit] : []);
       H.settleHolds(s, H.OWN_MOVE_ACTIONS.includes(action.type) ? action.actor : null);   // forced movement of a holder or a held breaks the hold, however it happened (Mala, 2026-10-30)
       H.settleStances(s, action.actor);
+      H.Christmas?.settle(s);   // who of the Christmas pair fell first (engine/christmas.js)
       ClassRuntime?.ma?.afterAction(state, s, action, start, H.OWN_MOVE_ACTIONS, log, C.abilities);   // Ma (five concepts M1): the moved stamp, shaken stances, tripped and washed Stillness
       EmergentIdeas?.syncSummonWards(s);
       revealDreamSummons(s);
@@ -509,7 +510,7 @@
       const conc = mover.status?.concealed;
       if (conc && (conc.until == null || conc.until >= mover.ownerTurns)) return;
       const reactors = Object.values(s.actors).filter((w) => {
-        if (!w || w.defeated || w.id === mover.id || w.side === mover.side || (w.reaction ?? 0) < 1 || H.Tourist?.is(w) || H.Instinct.lying(w)) return false;   // a lying unit threatens no swing
+        if (!w || w.defeated || w.id === mover.id || w.side === mover.side || (w.reaction ?? 0) < 1 || H.Tourist?.is(w) || H.Instinct.lying(w) || H.Christmas?.holds(s, w, mover)) return false;   // a lying unit threatens no swing
         const reach = strikeRange(s, w);
         return dist(s, from[0], from[1], w.x, w.y) <= reach && dist(s, to[0], to[1], w.x, w.y) > reach;
       }).sort((p, q) => dist(s, from[0], from[1], p.x, p.y) - dist(s, from[0], from[1], q.x, q.y) || (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));

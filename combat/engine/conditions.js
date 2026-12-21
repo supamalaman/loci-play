@@ -194,14 +194,174 @@
       return { from: [x, y], to: [nx, ny], round: s.water.driftRound };
     }
     function waterTelegraphs(s) {
-      const W = s.water;
-      if (!W) return [];
+      const W = s.water, floes = floePlan(s).map((p) => ({ kind: "floe", tiles: p.tiles }));
+      if (!W) return floes;
       const current = Object.keys(W.drift || {}).map(waterPos);
       const pending = (W.surge || []).filter(e => e.round === s.round + 1);
       return [
         ...(current.length ? [{ kind: "current", tiles: current }] : []),
         ...pending.map(e => ({ kind: "surge", tiles: e.tiles })),
+        ...floes,
       ];
+    }
+    // ── Drift ice (DI1, claude-drift-ice-spec). A floe is a body of `f` tiles on deep water; once a round the wind carries it, with
+    // everything that stands or lies on it. s.floes = [{ id, tiles }]: jammed floes touch and stay separate bodies, so the list is kept, not re-read.
+    const FLOE = "f";
+    const isFloe = (s, x, y) => s.arena.map[y]?.[x] === FLOE;
+    function floesOf(s) {
+      const kept = (s.floes || []).map((f) => ({ ...f, tiles: f.tiles.filter(([x, y]) => isFloe(s, x, y)) })), seen = new Set(), out = [];
+      let next = kept.reduce((n, f) => Math.max(n, f.id), 0);
+      const body = (x, y, may) => {
+        const tiles = [], queue = [[x, y]];
+        while (queue.length) {
+          const [cx, cy] = queue.shift(), k = H.key(cx, cy);
+          if (seen.has(k) || !isFloe(s, cx, cy) || (may && !may.has(k))) continue;
+          seen.add(k); tiles.push([cx, cy]); for (const [dx, dy] of WATER_DIRS) queue.push([cx + dx, cy + dy]);
+        }
+        return tiles;
+      };
+      for (const f of kept) {   // a floe whose tiles were changed by something else may have come apart
+        const may = new Set(f.tiles.map(([x, y]) => H.key(x, y))); let first = true;
+        for (const [x, y] of f.tiles) { const tiles = body(x, y, may); if (tiles.length) { out.push(first ? { ...f, tiles } : { id: ++next, tiles }); first = false; } }
+      }
+      const taken = new Set(kept.flatMap((f) => f.tiles.map(([x, y]) => H.key(x, y)))), free = new Set();
+      s.arena.map.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === FLOE && !taken.has(H.key(x, y))) free.add(H.key(x, y)); }));
+      for (const k of free) { const tiles = body(...waterPos(k), free); if (tiles.length) out.push({ id: ++next, tiles }); }
+      return out;
+    }
+    const floeUnits = (s) => [...Object.values(s.actors).filter((a) => !a.defeated), ...(s.wild || []).filter((m) => m.form === "unit" && !s.actors[m.id])];
+    // A stored tile is a pair, [7, 4], or text, "7,4" (a Rain Garden's, a promised place's). Both read as a pair; anything else is null.
+    const tilePair = (t) => (Array.isArray(t) && t.length === 2 && Number.isInteger(t[0]) && Number.isInteger(t[1]) ? t : typeof t === "string" && /^\d+,\d+$/.test(t) ? waterPos(t) : null);
+    // What keeps a floe from taking one step: { kind: "jam" | "ground" | "held", by } or null.
+    function floeBlock(s, floe, [dx, dy]) {
+      const own = new Set(floe.tiles.map(([x, y]) => H.key(x, y))), on = ([x, y]) => own.has(H.key(x, y));
+      const spans = floeUnits(s).find((u) => !u.notArrived && H.footprint(u).some(on) && !H.footprint(u).every(on));
+      if (spans) return { kind: "held", by: spans.name || "Someone" };
+      const effect = (s.terrainEffects || []).find((e) => e.tiles?.length && e.tiles.some((t) => on(tilePair(t))) && !e.tiles.every((t) => on(tilePair(t))));
+      if (effect) return { kind: "held", by: "Something laid across the ice" };
+      let found = null;
+      for (const [x, y] of floe.tiles) {
+        const nx = x + dx, ny = y + dy; if (own.has(H.key(nx, ny))) continue;
+        if (!H.inside(s, nx, ny)) return { kind: "ground" };
+        if (isFloe(s, nx, ny)) { found = { kind: "jam" }; continue; }
+        if (H.surfaceAt(s, nx, ny) !== "~") return { kind: "ground" };
+        const unit = H.unitAt(s, nx, ny); if (unit) return { kind: "held", by: unit.name || "Someone" };
+        if (H.barrierAt(s, nx, ny)) return { kind: "held", by: "A barrier" };
+        const o = (s.arena.objects || []).find((q) => !q.destroyed && !q.dead && q.x === nx && q.y === ny); if (o) return { kind: "held", by: o.name || `The ${o.type || o.kind || "wreck"}` };
+      }
+      return found;
+    }
+    const floeWind = (s, next = false) => {   // the sky the weather rules read; `next`: the one in force at the next drift
+      const st = s.weatherState; if (!st?.windTo || !H.Climate) return null;
+      const frozen = s.dreamSpace && H.Climate.data.observe?.ult?.dreamFreezesWeather;
+      const id = s.dreamSpace?.weather || (next && st.forecast && !frozen ? st.forecast : st.id), row = H.Climate.data.weather[id];
+      return row?.wind ? { to: st.windTo, steps: row.wind, name: row.name } : null;
+    };
+    const byLead = (floes, [dx, dy]) => { const lead = (f) => Math.max(...f.tiles.map(([x, y]) => x * dx + y * dy)); return [...floes].sort((p, q) => lead(q) - lead(p) || p.id - q.id); };
+    // Where each floe may go at the next drift, as the board stands now. Read-only.
+    function floePlan(s) {
+      if (!s.floes?.length) return [];
+      const wind = floeWind(s, true); if (!wind) return [];
+      const [dx, dy] = wind.to, moving = new Map(), still = new Set();
+      for (const f of byLead(s.floes, wind.to)) {
+        const block = floeBlock(s, f, wind.to), own = new Set(f.tiles.map(([x, y]) => H.key(x, y)));
+        // Against another floe it still goes if that one is leaving: the leading floe is planned first.
+        const behind = block?.kind === "jam" && f.tiles.every(([x, y]) => { const k = H.key(x + dx, y + dy); return own.has(k) || !isFloe(s, x + dx, y + dy) || [...moving.keys()].some((g) => g.tiles.some(([a, b]) => H.key(a, b) === k)); });
+        if (block && !behind) still.add(f.id); else moving.set(f, f.tiles.map(([x, y]) => [x + dx, y + dy]));
+      }
+      return [...moving].map(([f, tiles]) => ({ id: f.id, by: wind.to, tiles, steps: wind.steps, weather: wind.name }));
+    }
+    const MARK_KEYS = new Set(["at", "lastPos", "tile", "from", "origin", "to", "dest"]), MARK_LISTS = new Set(["dests", "tiles"]);   // how a stored tile is named, alone or in a list
+    function shiftFloe(s, floe, [dx, dy]) {
+      const own = new Set(floe.tiles.map(([x, y]) => H.key(x, y))), on = (x, y) => own.has(H.key(x, y)), go = ([x, y]) => [x + dx, y + dy];
+      const A = s.arena, moved = floe.tiles.map(go), now = new Set(moved.map(([x, y]) => H.key(x, y))), left = floe.tiles.filter(([x, y]) => !now.has(H.key(x, y)));
+      const riders = [...Object.values(s.actors), ...(s.wild || [])].filter((u) => Number.isInteger(u.x) && H.footprint(u).every(([x, y]) => on(x, y)));
+      const aboard = new Set(riders.map((u) => u.id));
+      // Whatever remembers a tile of this ice remembers it still: an oath's last footing, a rooted vow, a stance, a claim, a read sign, a house's copy and
+      // its rubble, a Chef's station. The ice moved, not the one who stands on it. Holds (`grappled`) are parted or carried just below.
+      const rides = (t) => { const at = tilePair(t); return !!at && on(...at); }, step = (t) => (typeof t === "string" ? H.key(...go(tilePair(t))) : go(t)), seen = new Set();
+      const rekey = (store) => {   // a store kept by tile: { "7,4": value }
+        const carried = Object.entries(store).filter(([k]) => own.has(k)); for (const [k] of carried) delete store[k];
+        for (const [k, v] of carried) store[step(k)] = v;
+      };
+      const carryMarks = (o) => {
+        if (!o || typeof o !== "object" || seen.has(o)) return; seen.add(o);
+        if (Number.isInteger(o.x) && Number.isInteger(o.y) && on(o.x, o.y)) { o.x += dx; o.y += dy; }
+        for (const [k, v] of Object.entries(o)) {
+          if (k === "grappled" || !v) continue;
+          if (tilePair(v)) { if (MARK_KEYS.has(k) && rides(v)) o[k] = step(v); }
+          else if (Array.isArray(v) && v.length && v.every(tilePair)) { if (MARK_LISTS.has(k)) o[k] = v.map((t) => rides(t) ? step(t) : t); }
+          else carryMarks(v);
+        }
+      };
+      for (const u of Object.values(s.actors)) for (const o of [u.status, u.vows, u.contractActive, u.pathwayPromise, u.settleClaim, u.promise]) carryMarks(o);
+      for (const o of [s.cls, s.houseCopy, s.houseRubble, s.mise?.stations, s.pruneBraces, s.trueFormFields, s.wildBait, s.wildRemains]) carryMarks(o);
+      for (const m of s.wild || []) for (const k of ["nest", "home"]) if (rides(m[k])) m[k] = step(m[k]);   // a moa's nest, a sasquatch's home
+      for (const u of riders) { u.x += dx; u.y += dy; }
+      for (const v of Object.values(s.actors)) {   // a hold lasts when both ride this floe, and breaks when the ice parts them
+        const g = v.status?.grappled; if (!g || (!aboard.has(v.id) && !aboard.has(g.owner))) continue;
+        if (aboard.has(v.id) && aboard.has(g.owner)) { if (g.at) g.at = g.at.map((t) => t && go(t)); } else H.breakHoldsApart?.(s, aboard.has(v.id) ? v : s.actors[g.owner], true);
+      }
+      const lists = [A.pickups, A.objects, s.traps, s.barriers, s.corpses, s.graves, s.successionPatches];
+      for (const list of lists) for (const o of list || []) if (on(o.x, o.y)) { o.x += dx; o.y += dy; }
+      for (const e of s.terrainEffects || []) {
+        if (e.tiles?.length) { if (e.tiles.every(rides)) { e.tiles = e.tiles.map(step); if (e.remaining) rekey(e.remaining); if (rides(e.center)) e.center = step(e.center); if (on(e.x, e.y)) { e.x += dx; e.y += dy; } } }
+        else if (on(e.x, e.y)) { e.x += dx; e.y += dy; }
+      }
+      const fields = (s.wild || []).filter((m) => m.form === "field").flatMap((m) => [m.tiles, m.tileHp, m.dormant, m.moist, m.transitions]);   // a fire or a creeper keeps its tiles on itself
+      for (const store of [A.terrainDamage, A.terrainSkin, s.wildWet, s.maidMaintenance?.filth, s.maidMaintenance?.maintained, ...fields]) {
+        if (store) rekey(store);
+      }
+      const rows = A.map.map((r) => [...r]);
+      for (const [x, y] of left) rows[y][x] = "~";
+      for (const [x, y] of moved) rows[y][x] = FLOE;
+      A.map = rows.map((r) => r.join(""));
+      const W = s.water; if (W?.sources) {   // the water ledger, once the agenda has seeded it
+        for (const [x, y] of left) { const k = H.key(x, y); W.sources[k] = 3; W.depth[k] = 3; if (W.painted) delete W.painted[k]; }
+        for (const k of now) { delete W.sources[k]; delete W.depth[k]; if (W.painted) delete W.painted[k]; if (W.flow) delete W.flow[k]; }
+      }
+      const open = left.filter(([x, y]) => !(s.fish || []).some((f) => f.x === x && f.y === y));
+      for (const f of s.fish || []) if (now.has(H.key(f.x, f.y)) && open.length) [f.x, f.y] = open.shift();   // a fish under the ice comes up behind it
+      floe.tiles = moved;
+      for (const u of riders) if (s.actors[u.id]) refreshWaterDrowning(s, u, "the floe moves under them");
+      return riders.filter((u) => !u.defeated && !u.notArrived);
+    }
+    // For the AI's approach: (tile) => the walk left to the goal after next round's drift, standing on that tile when it comes. null when no floe will move.
+    function afterDrift(s, a, goal) {
+      const plan = floePlan(s); if (!plan.length) return null;
+      const next = H.clone({ ...s, log: [] }), me = next.actors[a.id], stopped = new Set(); next.log = [];
+      for (let step = 0; step < plan[0].steps; step++) for (const f of byLead(next.floes, plan[0].by)) { if (stopped.has(f.id)) continue; if (floeBlock(next, f, plan[0].by)) stopped.add(f.id); else shiftFloe(next, f, plan[0].by); }   // a floe stopped once stays, as in driftFloes
+      const carried = new Map(); for (const f of s.floes) { const g = next.floes.find((q) => q.id === f.id); f.tiles.forEach((t, i) => carried.set(H.key(...t), g.tiles[i])); }
+      const foe = next.actors[goal.id], to = foe ? [foe.x, foe.y] : [goal.x, goal.y];
+      if (foe && foe !== me) delete next.actors[goal.id]; [me.x, me.y] = to;   // the goal steps aside on this copy; walked backwards from the goal as this unit, so its own swimming and footing set the price
+      const reach = H.paths(next, ...to, 99, "move").dist;
+      return ([x, y]) => { const k = H.key(...(carried.get(H.key(x, y)) || [x, y])); return reach.get(k) ?? Infinity; };
+    }
+    const windName = ([dx, dy]) => (dx > 0 ? "east" : dx < 0 ? "west" : dy > 0 ? "south" : "north");
+    function driftFloes(s) {
+      if (!s.arena?.map?.some((r) => r.includes(FLOE))) { if (s.floes) s.floes = []; return; }
+      s.floes = floesOf(s);
+      const wind = s.round > 1 ? floeWind(s) : null;   // round 1 only shows the plan: no drift comes unannounced
+      if (wind) {
+        const carried = new Map(), stopped = new Map(), dir = windName(wind.to);
+        for (let step = 0; step < wind.steps; step++) for (const f of byLead(s.floes, wind.to)) {
+          if (stopped.has(f.id)) continue;
+          const block = floeBlock(s, f, wind.to);
+          if (block) { stopped.set(f.id, block); continue; }
+          const c = carried.get(f.id) || { riders: new Map(), floe: f }; carried.set(f.id, c);
+          for (const u of shiftFloe(s, f, wind.to)) c.riders.set(u.id, u.name || "someone");
+        }
+        const empty = [...carried.values()].filter((c) => !c.riders.size);
+        for (const { floe, riders } of carried.values()) if (riders.size) log(s, { kind: "drift", tiles: floe.tiles.map((t) => [...t]), text: `The floe drifts ${dir}, carrying ${[...riders.values()].join(" and ")}.` });
+        if (empty.length) log(s, { kind: "drift", tiles: empty.flatMap((c) => c.floe.tiles.map((t) => [...t])), text: empty.length > 1 ? `The floes drift ${dir}.` : `The floe drifts ${dir}.` });
+        for (const kind of ["jam", "ground"]) {
+          const hit = s.floes.filter((f) => stopped.get(f.id)?.kind === kind && (carried.has(f.id) || f.stuck !== kind)), tiles = hit.flatMap((f) => f.tiles.map((t) => [...t]));
+          if (tiles.length) log(s, { kind: "drift", tiles, text: kind === "jam" ? "The floes jam together." : hit.length > 1 ? "The floes ground against the shore." : "The floe grounds against the shore." });
+        }
+        for (const f of s.floes) { const b = stopped.get(f.id); if (b?.kind === "held" && (carried.has(f.id) || f.stuck !== b.by)) log(s, { kind: "drift", tiles: f.tiles.map((t) => [...t]), text: `${b.by} holds the floe in place.` }); if (b) f.stuck = b.by || b.kind; else delete f.stuck; }
+      }
+      const plan = floePlan(s);
+      if (plan.length) log(s, { kind: "drift", tiles: plan.flatMap((p) => p.tiles), text: `The wind may carry the floes ${windName(plan[0].by)} next round (${plan[0].weather}): ${plan[0].steps} tile${plan[0].steps === 1 ? "" : "s"}.` });
     }
     function driftWater(s, W) {
       if (W.driftRound !== s.round) return;
@@ -919,10 +1079,13 @@
     const relocationHold = (s, a) => {
       if (digLocked(s, a)) return DIG_LOCK_TEXT; const r = a.status.rooted, lk = a.status.lockMove; if (a.status.warpRun) return `${a.name} is committed to the Alcubierre Run and cannot move until it lands.`;   // WM3: the line cannot be changed (on this line, so the line numbers other tests cite below do not move)
       if (r?.expiresAt > a.ownerTurns) return r.scribed ? `${a.name} is rooted by ${r.label} and cannot move yet.` : `${a.name} is bound by the King's Law and cannot move yet.`;
-      if (lk?.expiresAt > a.ownerTurns) return `${lk.label || "Long View"} locks your position until your next turn.`;
+      if (lk?.expiresAt > a.ownerTurns) return `${lk.label || "Long View"} locks your position until your next turn.`; if (a.status.wrapped?.forTurn === a.ownerTurns) return `${a.name} is wrapped and cannot move this turn.`;   // Binding Wraps. A Hyphal Net only stops walking, so it is not here
       if (tangleCut(a) > 0 && H.moveBudgetFor(s, a) <= 0) return `${a.name} is entangled and cannot move until it clears.`;
       return null;
     };
+    // The same refusal for an ability that moves its user on its own feet (content.js rules.ownFeet, R-20261219-59), or null.
+    const bodyHold = (s, a) => H.grappled(s, a) ? `${a.name} is held and cannot move.` : relocationHold(s, a);
+    const ownFeetHold = (s, a, id) => H.C.rules.ownFeet.includes(id) ? bodyHold(s, a) : null;
     // Entangled never weakens: a creeper's -1 must not overwrite a live stronger hold (Overgrowth 99, Esker's ridge).
     const entangle = (a, lostMove) => {
       const cur = a.status.entangled, live = typeof cur === "number" ? cur : (cur?.expiresAt >= a.ownerTurns ? cur.lostMove || 0 : 0);
@@ -1018,7 +1181,7 @@
     // a.vessel: the Animal Tamer marked believes he cannot die, and a man who cannot die does not run (Muse's TAMER_KIT.md,
     // proposed and taken 2026-10-15 for Mala to confirm). The mark is cleared when the vessel falls (damage.js).
     const neverFlees = (a) => (a?.traits || []).some((t) => insightRules?.data?.traits?.[typeof t === "string" ? t : t?.id]?.neverFlees);
-    const fearless = (a, s, ignoreCitadel = false) => !a || a.boss || a.summon || a.communed || a.beast || a.companion || a.controller === "player" || a.id === "player" || a.permanentAlly || a.routed || !!a.states?.calm || !!a.vessel
+    const fearless = (a, s, ignoreCitadel = false) => !a || a.boss || a.toy || a.summon || a.communed || a.beast || a.companion || a.controller === "player" || a.id === "player" || a.permanentAlly || a.routed || !!a.states?.calm || !!a.vessel
       || (isMonster(a) && EM.resists(a, "fear")) || (a.dream && !isMonster(a)) || a.character === "kaiba"   // the cat is unbothered
       || neverFlees(a)   // Main Character Energy (the Warden): he faces it head on
       || a.filmCostar   // under contract: the cast never walks off the set (Mala, 2026-10-19; asn-1a155091664)
@@ -1175,15 +1338,15 @@
     // The ONE list of actions that move their own actor without breaking that actor's hold (Mala's ruling on dashes, teleports and
     // Full Court Press is pending, 2026-10-30; change it here and nowhere else). Everything else that changes a tile breaks the hold.
     const OWN_MOVE_ACTIONS = Object.freeze(["move", "jump", "climb"]);
-    function breakHoldsApart(s, u) {
+    function breakHoldsApart(s, u, ice = false) {
       for (const v of Object.values(s.actors)) {
         const g = v.status?.grappled; if (!g || g.untilRound < s.round || (v.id !== u.id && g.owner !== u.id)) continue;
         const h = s.actors[g.owner], near = h && !h.defeated && dist(s, h.x, h.y, v.x, v.y) <= (s.rules.grapple.range || 1);
         v.status.grappled = null; if (v.status.submission) v.status.submission = null;
         v.regripImmuneUntil = s.round + (s.rules.grapple.strongGrip?.regripImmuneRounds ?? 1);
         log(s, { kind: "grapple", actor: v.id, target: h?.id || null, broke: true, tiles: [[v.x, v.y]],
-          text: near ? `The hold breaks: ${u.name} is thrown clear.` : `${v.name} is torn out of ${h ? `${h.name}'s` : "the"} hold: forced apart.`,
-          why: ["Forced movement of the holder or the held breaks the hold at once, even when they end side by side. Taking hold again costs action points."] });
+          text: ice ? `The ice carries ${v.name} and ${h?.name || "the holder"} apart: the hold breaks.` : near ? `The hold breaks: ${u.name} is thrown clear.` : `${v.name} is torn out of ${h ? `${h.name}'s` : "the"} hold: forced apart.`,
+          why: [ice ? "The floe moved and nobody was pushed, but only one of them rode it. Taking hold again costs action points." : "Forced movement of the holder or the held breaks the hold at once, even when they end side by side. Taking hold again costs action points."] });
       }
     }
     function settleHolds(s, exemptId = null, record = false) {
@@ -1721,7 +1884,7 @@
       return { gun: { item: g.name, shots: cap, cap, range: g.range, ...(p.gun?.cap > 0 ? {} : { drawn: true }) } };
     };
     const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; return frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
-    return { Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, digLocked, DIG_LOCK_TEXT, entangle,
+    return { floesOf, floePlan, driftFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, communeHpMul, communeWhy, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

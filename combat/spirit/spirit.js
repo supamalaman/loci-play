@@ -101,13 +101,13 @@
         const [screen, striker] = maxLFOf(a) > maxLFOf(b) ? [a, b] : [b, a];
         return { [screen.id]: "screen", [striker.id]: "striker" };
       }
-      const crew = us.filter((u) => !u.summon), pool = crew.length ? crew : us;
+      const crew = us.filter((u) => !u.summon && !u.toy), pool = crew.length ? crew : us;
       const leader = pool.slice().sort((p, q) => valSum(s, q, us, H) - valSum(s, p, us, H) || (q.lf ?? 0) - (p.lf ?? 0) || ((q.level ?? 1) - (p.level ?? 1)) || (p.id < q.id ? -1 : 1))[0];
       const roles = { [leader.id]: "leader" };
       for (const u of us) if (!(u.id in roles)) roles[u.id] = "striker";
       return roles;
     }
-    const crew = us.filter((u) => !u.summon), pool = crew.length ? crew : us;
+    const crew = us.filter((u) => !u.summon && !u.toy), pool = crew.length ? crew : us;
     const leader = pool.slice().sort((p, q) => valSum(s, q, us, H) - valSum(s, p, us, H) || (q.lf ?? 0) - (p.lf ?? 0) || ((q.level ?? 1) - (p.level ?? 1)) || (p.id < q.id ? -1 : 1))[0];
     const roles = { [leader.id]: "leader" };
     const rest = us.filter((u) => u.id !== leader.id);

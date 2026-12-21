@@ -192,6 +192,7 @@
       monsterSummon(s, a, act) {
         if (a.boss === "frogan") return H.openFeatherRift(s, a, act);   // boss Frogan's Featherfall Rift (true-forms.js; IR4)
         if (a.boss === "kaiju") return H.callBrood(s, a, act);   // the Insect Kaiju's brood: the only boss that summons (true-forms.js; content.js rules.brood)
+        if (act.toy) return H.ChristmasToys.call(s, a, act);   // CVD1t: the Toymaker trait (engine/christmas-toys.js)
         if (EnemySummons?.qualifies(a, s)) return EnemySummons.call(s, a, act, H);
         if ((a.side !== "enemy" && !s.rules.evenSides) || !a.passives.rareMonsterSummon) return "Only an enemy with the Believer trait can call a wild creature.";
         if (a.beliefSummonUsed) return "This Believer has already called a monster in this battle.";
@@ -434,6 +435,7 @@
         if (a.id !== "player") return "Only the player seals (driven-only).";
         const t = s.actors[act.target];
         if (!t || t.defeated || t.side !== "enemy" || H.Instinct.hidden(a, t)) return "Sealing needs a standing enemy.";
+        if (t.toy) return "A toy has no mind to seal: it only does what it was wound to do.";   // CVD1t, as the capture ritual (actions-rites.js)
         const ap = Math.round(Sealing.RULES.sealAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
         if ((a.tempo || 0) < ap) return `Sealing needs ${ap} tempo.`;
         a.tempo -= ap;

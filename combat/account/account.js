@@ -74,6 +74,9 @@
       // Interaction perks S1c and S3b (claude-interaction-perks-RTB; R-20261206-33 keeps the 25%-with-floor skim): the skim is read in vows/debt.js, the credit markup in account/bank.js creditPct.
       cleanBooks: { name: "Clean Books", cap: 2, requiresDeed: { id: "debtsCleared", n: 1 },
         text: "The creditor takes 5% less of your pay per rank, and buying on credit adds less: 1.35 times what you are short at rank 1, 1.2 at rank 2." },
+      // CVD1p (R-20261220-13). Both collectors spend the same battle allowance in engine/christmas.js.
+      cycleBreaker: { name: "Cycle Breaker", cap: 2, requiresDeed: { id: "talkedHerDown", n: 1 },
+        text: "Complete Talk Her Down once to unlock both ranks. Each costs 1 point. Ignore the first debt per battle at rank 1 or the first two at rank 2, shared across both foes. When a hit would collect the Christmas Villain’s debt, it clears without adding damage. A hit that does no harm never counts. The Tallyman can read or call your loan until it falls due. Then you save up to 20 AP and owe the rest. Credit and friendly loans never count." },
       // Interaction perks S3b: read in account/surgery.js removalPrice and woozyFor.
       surgeonsRapport: { name: "Surgeon's Rapport", cap: 2, requiresDeed: { id: "labVisits", n: 2 },
         text: "The Lab hurries for you. Rank 1: Woozy lasts 1 turn, not 2. Rank 2: taking out a trait costs 1.5 times its graft price, not twice (never under 180 Seeds; a weakness still costs 450)." },
@@ -461,7 +464,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       widenedPalace: p.widenedPalace || 0, ranks: { ...p } };   // +1 palace summon slot while the Warden stands in a Dream Space (engine.js summonProfile)   // interaction perks S0: every rank rides in, so battle readers (engine parts) read a.perkMods.ranks
   }
   // ── Deeds (interaction perks slice 0; spec claude-interaction-perks-RTB PERKS.md section 1) ──
-  // A deed is a counter in account.deeds[id], never spent: a perk rank with requiresDeed { id, n } needs n x rank of it.
+  // Most deeds count n per rank in account.deeds[id], never spent. Talk Her Down has one dated recruit record for both ranks.
   // Deeds come from the battle record the Notice Board verifies, so a perk is earned by USING the system it improves.
   // Real battles only (the caller skips tests, like the victory ledger); bosses, the Boss Rush and the secret-warrior
   // encounters write none (Decision 6, recommended). Per-foe memory (Mala, 2026-10-30, D11): the first persuaded/sealed
@@ -470,7 +473,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     nightWins: "wins at night", nightReveal: "foes brought out of hiding by night", mended: "MENDs", salvaged: "SALVAGEs", cooked: "meals cooked", communed: "plants communed", boardJobs: "Board jobs done",
     busks: "busks", hires: "Hall hires", debtsCleared: "debts cleared in full", careSessions: "care sessions on gear", matureLedgers: "ledgers matured", crafted: "vessels fired", labVisits: "operations at the Lab",
     stanceHold3: "3-round stances held", stanceHeavyAnswer: "heavy attacks answered from a stance",
-    dryFooting: "won battles with a Dry Footing mend" };
+    dryFooting: "won battles with a Dry Footing mend", talkedHerDown: "Talk Her Down completed" };
   // Single-deed writer for town actions (S1a: busk success, Hall hire buy). Real play only; never spent.
   function noteDeed(account, id, n = 1, { test = false } = {}) {
     if (test || !account || !id || !(n > 0)) return { account, gained: 0 };
@@ -521,7 +524,9 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   }
   function deedGate(account, line) {   // null when the next rank's deed is met (or the line has no deed), else { id, need, have, text }
     const menu = rules.perkMenu[line], d = menu?.requiresDeed; if (!d) return null;
-    const need = d.n * ((account?.perks?.[line] || 0) + 1), have = Math.floor(account?.deeds?.[d.id] || 0);
+    const once = d.id === "talkedHerDown", c = account?.christmas;
+    const need = once ? 1 : d.n * ((account?.perks?.[line] || 0) + 1);
+    const have = once ? Number(c?.recruited === true && /^\d{4}-\d{2}-\d{2}$/.test(c.recruitedOn)) : Math.floor(account?.deeds?.[d.id] || 0);
     return have >= need ? null : { id: d.id, need, have, text: DEED_TEXT[d.id] || d.id };
   }
   const titlesOf = (account) => (account?.titles || []).map((t) => t.name);

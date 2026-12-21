@@ -54,7 +54,7 @@
       if (!gate.ok) {
         if (spendTick) ledger.accrualsLeft = Math.max(0, ledger.accrualsLeft - 1);
         ledger.lastProcessedOwnerTurn = owner.ownerTurns;
-        H?.log?.(s, { kind: "ledger", actor: owner.id, target: ledger.id, text: gate.reason === "contested"
+        H?.log?.(s, { kind: "ledger", event: "missedAccrual", reason: gate.reason, actor: owner.id, target: ledger.id, text: gate.reason === "contested"
           ? `Contested: ${owner.name}'s ledger misses an accrual.`
           : `${owner.name} is out of range of the ledger: accrual spent.`,
           why: ["An opportunity is spent whether or not capital grows."] });
@@ -71,19 +71,30 @@
       ledger.mature = true;
       H?.log?.(s, { kind: "ledgerMatured", actor: owner.id, target: ledger.id, text: `${owner.name}'s ledger reaches maturity.` });
     }
-    H?.log?.(s, { kind: "ledger", actor: owner.id, target: ledger.id, capital: next, text: `${owner.name}'s ledger compounds: capital ${before} → ${next}.`,
+    H?.log?.(s, { kind: "ledger", event: "accrual", actor: owner.id, target: ledger.id, before, capital: next, text: `${owner.name}'s ledger compounds: capital ${before} → ${next}.`,
       why: ["Each accrual is floor(capital × rate) added, capped at 13."] });
+    if (next > before && ledger.productiveSpent && owner.character === "the_investor" && !owner.capitalPreserved && !s.preview) {
+      owner.capitalPreserved = true;
+      const text = `Capital Preservation. ${owner.name} kept part of the principal after a gift. The balance grew from ${before} to ${next}.`;
+      // The observed change teaches a fact. It grants no charge, AP or free Observe action.
+      for (const u of Object.values(s.actors)) {
+        if (u !== owner && (!H?.Observation?.eligible(u) || !H.hasSight?.(s, u.x, u.y, ledger.x, ledger.y))) continue;
+        H?.Observation?.recordFact(s, u, { id: `capitalPreservation:${owner.id}`, kind: "deep", subject: owner.id, text }, "witness");
+      }
+      H?.log?.(s, { kind: "insight", actor: owner.id, target: ledger.id, insight: "capitalPreservation", text });
+    }
     return { grew: true, before, capital: next };
   }
 
-  function closeLedger(s, ledger, H, why) {
+  function closeLedger(s, ledger, H, why, event = "close") {
     if (!ledger || ledger.defeated) return;
+    const remaining = ledger.capital;
     ledger.defeated = true; H?.pactLeave?.(s, ledger); // asset leaves without leaving a pact behind
     ledger.lf = 0;
     ledger.capital = 0;
     const owner = s.actors[ledger.ledgerOwner];
     if (owner?.activeLedgerId === ledger.id) owner.activeLedgerId = null;
-    H?.log?.(s, { kind: "ledger", actor: ledger.ledgerOwner, target: ledger.id, text: why || `${ledger.name} closes.`, why: ["Capital is discarded with the ledger."] });
+    H?.log?.(s, { kind: "ledger", event, actor: ledger.ledgerOwner, target: ledger.id, capital: remaining, text: why || `${ledger.name} closes.`, why: ["Capital is discarded with the ledger."] });
   }
 
   function makeLedger(s, a, at, H, opts = {}) {
@@ -97,20 +108,21 @@
     const id = `ledger-${a.id}-${a.ledgerOriginations}`;
     const ledger = {
       id, name: `${a.name}'s Investment Ledger`, kind: "asset", tags: ["structure"], structure: true, noXp: true,
-      side: a.side, ledgerOwner: a.id, controller: "none", ai: null,
+      side: a.side, ledgerOwner: a.id, controller: "none", ai: null, sprite: "investment-ledger",
       x, y, size: { w: 1, h: 1 },
       lf, maxLF: lf, pf: 0, maxPF: 0, tempo: 0, tempoCapacity: 0, move: 0, reaction: 0,
       capital, capitalCap: CAPITAL_CAP, accrualsLeft: ACCRUALS,
       placedAtOwnerTurn: a.ownerTurns, expireAtOwnerTurn: a.ownerTurns + EXPIRE_AT_OWNER_TURN,
       lastProcessedOwnerTurn: a.ownerTurns, productiveSpent: false, mature: false, slowAccrual: false,
       pruningRound: -1, longHold, marginOfSafety: margin,
+      preservationLeft: [a.primary, a.secondary].includes("preservation") && [a.primary, a.secondary].includes("compound_interest") ? 4 : 0,
       primary: null, secondary: null, learned: [], traits: [], status: {}, conditions: {},
       defeated: false, notArrived: false, ownerTurns: 0,
     };
     s.actors[id] = ledger;
     for (const [book, empty] of [["disclosures", {}], ["knowledge", {}], ["observedAbilities", []]]) if (s[book]) s[book][id] = empty;   // the page reads these for every unit that is not on the player's side
     a.activeLedgerId = id;
-    H?.log?.(s, { kind: "ledger", actor: a.id, target: id, tiles: [[x, y]], text: `${a.name} plants an Investment Ledger at (${x},${y}) with ${capital} capital (${lf} LF).`,
+    H?.log?.(s, { kind: "ledger", event: "placement", actor: a.id, target: id, capital, tiles: [[x, y]], text: `${a.name} plants an Investment Ledger at (${x},${y}) with ${capital} capital (${lf} LF).`,
       why: ["One active ledger; two originations a battle. Capital is not ΦF."] });
     return ledger;
   }
@@ -122,7 +134,9 @@
     if (ledger.lastProcessedOwnerTurn === a.ownerTurns) return; // repeated call no-op
     // Expiry at the fifth subsequent owner startTurn
     if (a.ownerTurns >= ledger.expireAtOwnerTurn) {
-      closeLedger(s, ledger, H, `${ledger.name} expires at the fifth owner turn.`);
+      closeLedger(s, ledger, H, `${ledger.name} expires at the fifth owner turn.`, "expiry");
+      // Return the expiring book to startTurn. Its new debt must survive today's settlement.
+      if (a.character === "the_investor" && !a.opportunityCostUsed && !ledger.productiveSpent) return ledger.id;
       return;
     }
     if (ledger.accrualsLeft > 0) accrueOnce(s, a, ledger, H);
@@ -182,8 +196,7 @@
       const bad = H.Vows.validate("investment", inst.vow, a, s.rules?.inspiration, s);
       if (bad) return bad;
       if (!s.preview) {
-        const unbroken = (a.vows || []).filter((v) => v.on === "investment");
-        if (unbroken.length) return "One actor cannot hold two unbroken investment vows.";
+        if (H.Vows.live(s, a).some((v) => !v.broken)) return `${a.name} already bears a vow: one soul, one promise at a time.`;
         H.Vows.swear(s, a, "investment", inst.vow, H);
       }
       longHold = inst.vow.boon === "theLongHold";
@@ -205,7 +218,7 @@
     // Capital is spent when the technique commits, even if a barrier later blocks the line.
     if (!s.preview) {
       ledger.productiveSpent = true;
-      closeLedger(s, ledger, H, `${a.name} liquidates the ledger (${capital} capital → ${pot} base).`);
+      closeLedger(s, ledger, H, `${a.name} liquidates the ledger (${capital} capital → ${pot} base).`, "liquidation");
       a.circleOfCompetenceBonus = 0;
     }
     inst.potency = pot;
@@ -246,7 +259,7 @@
     const total = 2 * capital;
     if (!s.preview) {
       ledger.productiveSpent = true;
-      closeLedger(s, ledger, H, `${a.name} spends Critical Mass (${capital} capital).`);
+      closeLedger(s, ledger, H, `${a.name} spends Critical Mass (${capital} capital).`, "criticalMass");
     }
     const targets = (inst.targets || []).map((id) => s.actors[typeof id === "string" ? id : id?.id])
       .filter((t) => t && !t.defeated && t.side !== a.side && !isAsset(t)).slice(0, 2);
@@ -299,9 +312,11 @@
     const turns = Math.max(0, ledger.expireAtOwnerTurn - owner.ownerTurns), closing = turns <= 1;
     const status = full ? "Mature" : left <= 0 ? "Finished growing" : gate.ok ? "Productive" : gate.reason === "range" ? "Out of Range" : "Contested";
     const next = full || left <= 0 || closing || !gate.ok ? ledger.capital : Math.min(CAPITAL_CAP, ledger.capital + Math.floor(ledger.capital * rateOf(ledger)));
-    const outlook = closing ? "It closes at its owner's next turn." : full || left <= 0 ? "" : !gate.ok ? `${status}: the next growth is lost if this holds.` : `Next growth: ${ledger.capital} → ${next} (${Math.round(rateOf(ledger) * 100)}%).`;
-    return { status, next, accrualsLeft: left, turns, outlook,
-      summary: `${status} · capital ${ledger.capital} of ${CAPITAL_CAP} · ${left} growth${left === 1 ? "" : "s"} left · closes in ${turns} of ${owner.name}'s turns` };
+    const outlook = closing ? "It closes at its owner's next turn." : full || left <= 0 ? "" : !gate.ok ? `${status}: the next growth (${Math.round(rateOf(ledger) * 100)}%) is lost if this holds. Capital stays at ${ledger.capital}.` : `Next growth: ${ledger.capital} → ${next} (${Math.round(rateOf(ledger) * 100)}%).`;
+    const stage = ledger.lf < ledger.maxLF ? "damaged" : gate.reason === "contested" ? "contested" : full ? "mature"
+      : left === ACCRUALS ? "idle" : left === ACCRUALS - 1 ? "accumulation" : "compounding";
+    return { status, stage, next, accrualsLeft: left, turns, outlook,
+      summary: `${status}${ledger.preservationLeft ? ` · Preservation ${ledger.preservationLeft}` : ""} · capital ${ledger.capital} of ${CAPITAL_CAP} · ${left} growth${left === 1 ? "" : "s"} left · closes in ${turns} of ${owner.name}'s turns` };
   }
 
   return {

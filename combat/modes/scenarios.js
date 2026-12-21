@@ -187,7 +187,7 @@
     const feud = (a, b) => feuds.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
     const lead = F.lead && chars[F.lead] && !mine.includes(F.lead) && F.lead !== ctx.mainCharacter ? [F.lead] : [];   // foes.lead: one fixed foe, counted in n (Spilled Pot)
     const poolOf = (crew) => Object.entries(chars).filter(([id, ch]) => ch.subfaction === crew && id !== "warden" && id !== ctx.mainCharacter && !lead.includes(id) && !(F.exclude || []).includes(id)
-      && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs) && !mine.includes(id)
+      && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs) && !mine.includes(id)
       && !mine.some((m) => feud(ch.subfaction, chars[m]?.subfaction))).map(([id]) => id)
       .sort((a, b) => hash(seed, "scenario:foe:" + a) - hash(seed, "scenario:foe:" + b) || (a < b ? -1 : 1));
     const [lo, hi] = F.count;
@@ -209,7 +209,7 @@
     const feuds = ctx.rules?.factions?.feuds || [];
     const feud = (a, b) => feuds.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
     const poolOf = (crew) => Object.entries(chars).filter(([id, ch]) => ch.subfaction === crew && id !== "warden" && id !== ctx.mainCharacter && !(F.exclude || []).includes(id)
-      && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs) && !mine.includes(id) && !mine.some((m) => feud(crew, chars[m]?.subfaction))).map(([id]) => id)
+      && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs) && !mine.includes(id) && !mine.some((m) => feud(crew, chars[m]?.subfaction))).map(([id]) => id)
       .sort((a, b) => hash(seed, "scenario:foe:" + a) - hash(seed, "scenario:foe:" + b) || (a < b ? -1 : 1));
     const n = lo + Math.floor(hash(seed, "scenario:count") * (hi - lo + 1));
     const names = F.crews === "any" ? [...new Set(Object.values(chars).map((c) => c.subfaction).filter(Boolean))].sort() : F.crews;

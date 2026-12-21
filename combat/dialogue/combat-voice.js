@@ -14,7 +14,9 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatVoice = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const PRIORITY = { quote: 9, defeat: 10, victory: 10, encounter: 9, summoned: 9, dismissed: 9, ordered: 9, appear: 9, named: 9, unnamed: 8, fade: 9, ally_hurt: 6, ultimate: 8, rethink: 7, ally_down: 7, low_lf: 7, player_correct: 7, player_wrong: 7,
+  const PRIORITY = { last_words: 11, idle: 1, observe: 5, placement: 7, firstAccrual: 6, ledgerMatured: 8, liquidation: 7, destroyed: 8,
+    helpingHand: 6, directedGiving: 6, helpEnemy: 7, theLongHold: 8, marginOfSafety: 8, anonymousBenefactor: 8, giveUntilItMatters: 8,
+    quote: 9, defeat: 10, victory: 10, encounter: 9, summoned: 9, dismissed: 9, ordered: 9, appear: 9, named: 9, unnamed: 8, fade: 9, ally_hurt: 6, ultimate: 8, rethink: 7, ally_down: 7, low_lf: 7, player_correct: 7, player_wrong: 7,
     fall: 6, terrain: 6, reveal: 5, parried: 5, slammed: 5, hurt: 4, hit: 3, climb: 3, attack: 2, dream_opened: 7, supernatural: 7, authority_attacked: 8, dispatched: 9, adapt: 6, transcend: 9, swear: 8, flee: 9 };
   // Cutscene events: any undefeated battlefield speaker with its OWN lines for the event
   // speaks, friend or foe (speakers.js side variants), one speaker per event.
@@ -60,7 +62,7 @@
     };
     const isCutsceneCapable = (id) => {
       const sp = speakers.speakers[id];
-      return !!sp && (!!sp.faces || Object.values(sp.events || {}).some((v) => v && !Array.isArray(v)));
+      return !!sp && (!!sp.faces || !!sp.cues || Object.values(sp.events || {}).some((v) => v && !Array.isArray(v)));
     };
     const isSummon = (a) => !!(a && a.summon && summonVoices && summonVoices.voices[a.summon.key]);
     const isDream = (a) => !!(a && a.dream && dreamVoices && dreamVoices.voices[a.dream.key]);
@@ -86,19 +88,41 @@
         if (!isSummon(a) && !isDream(a) && (guiseOf(a) || (speakers.ownEvents || []).includes(event)) && !guiseLines(a, event).length) return;   // S3: a guise, a flight and an arrival speak only their own lines
         if (isSummon(a) && !summonVoices.events.includes(event)) return;    // summons only voice their own event set
         if (isDream(a) && !dreamVoices.events.includes(event)) return;
-        if (a.side !== "enemy" && !isSummon(a) && !isDream(a) && event !== "encounter" && !CUTSCENE.has(event)) return;  // allies only cutscene
+        const sp = speakers.speakers[a.character];
+        if (sp?.cues) {
+          if (!sp.cues[event] && !sp.events[event]) return;
+        } else if (a.side !== "enemy" && !isSummon(a) && !isDream(a) && event !== "encounter" && !CUTSCENE.has(event)) return;  // other allies only voice cutscenes
         out.push({ actor: id, event });
       };
       const cue = (event) => { const id = cutsceneSpeaker(s, event); if (id) add(id, event); };
       const summonsAlive = () => Object.values(s.actors).filter((a) => isSummon(a) && !a.defeated).map((a) => a.id);
       const enemiesAlive = () => Object.values(s.actors).filter((a) => a.side === "enemy" && !a.defeated).map((a) => a.id);
+      // The Investor can be the player. Voice the actual transfer or book event, never an attempted cast.
+      const investor = (id) => A(id)?.character === "the_investor";
+      if (investor(e.actor)) {
+        if (e.kind === "ledger" && e.event === "accrual" && e.capital > e.before) {
+          if (!ctx.grown.has(e.target)) add(e.actor, "firstAccrual");
+          ctx.grown.add(e.target);
+        } else if (e.kind === "ledger" && ["placement", "liquidation", "destroyed"].includes(e.event)) add(e.actor, e.event);
+        else if (e.kind === "ledgerMatured") add(e.actor, "ledgerMatured");
+        else if (e.kind === "vow" && ["theLongHold", "marginOfSafety", "anonymousBenefactor", "giveUntilItMatters"].includes(e.boon)) add(e.actor, e.boon);
+        else if (e.kind === "gift" && e.amount > 0) {
+          if (A(e.target)?.side !== A(e.actor).side) add(e.actor, "helpEnemy");
+          else if (["helpingHand", "directedGiving"].includes(e.ability)) add(e.actor, e.ability);
+        } else if (e.kind === "observe" && e.target && !e.free) add(e.actor, "observe");
+        else if (e.kind === "turn-end" && !ctx.idle) { add(e.actor, "idle"); ctx.idle = true; }
+      }
+      if (e.kind === "defeat" && investor(e.target) && A(e.target).side === "player") add(e.target, "defeat");
+      if (e.kind === "outcome" && s.outcome?.winner === "player") {
+        for (const u of Object.values(s.actors)) if (investor(u.id) && u.side === "player") add(u.id, "victory");
+      }
       switch (e.kind) {
         case "act": if (e.ability) add(e.actor, "attack"); ctx.lastActor = e.actor; break;
         case "announce": add(e.actor, "ultimate"); ctx.lastActor = e.actor; break;
         case "flee": add(e.actor, "flee"); break;                       // S3: a flight (engine/conditions.js fleeBattle); silent for speakers with no flee lines
         case "hire": if (e.arrived) add(e.actor, "appear"); break;      // S3: a kin arrival (engine/hires.js), the deer or the mendicant; silent without own appear lines
         case "reveal": add(e.actor, "reveal"); break;
-        case "quote": { const a = A(e.actor); if (canSpeak(a) && !a.defeated && e.quote) out.push({ actor: e.actor, event: "quote" }); break; }   // a line the engine wrote (Never Give Up): spoken as written, allies too
+        case "quote": { const a = A(e.actor); if (canSpeak(a) && e.quote && (e.last || !a.defeated)) out.push({ actor: e.actor, event: e.last ? "last_words" : "quote" }); break; }   // a line the engine wrote (Never Give Up): spoken as written, allies too
         case "damage": {
           const t = A(e.target);
           if (!t) break;
@@ -122,7 +146,7 @@
         case "terrain": if (A(e.target)?.side === "enemy") add(e.target, "terrain"); break;
         case "defeat": {
           const t = A(e.target);
-          if (t?.side === "enemy") { add(e.target, "defeat"); for (const id of enemiesAlive()) if (id !== e.target) add(id, "ally_down"); }
+          if (t?.side === "enemy") { if (!wrote(s, e.target, "last")) add(e.target, "defeat"); for (const id of enemiesAlive()) if (id !== e.target) add(id, "ally_down"); }
           else if (isSummon(t) || isDream(t)) add(e.target, "defeat");
           else if (t && t.side === "player") for (const id of enemiesAlive()) add(id, "victory");   // only the player's side falling is a victory for enemies
           break;
@@ -149,8 +173,11 @@
       return out;
     }
 
+    // A written line takes the place of the stock one for its moment: the Christmas daughter's greeting and last words.
+    function wrote(s, id, mark) { return s.log.some((e) => e.kind === "quote" && e.actor === id && e[mark]); }
+
     function lines(s, { from = 0, to = s.log.length } = {}) {
-      const ctx = { lf: {}, lastActor: null };
+      const ctx = { lf: {}, lastActor: null, grown: new Set() };
       const found = [], seenCut = new Set();
       for (let i = 0; i < to; i++) {
         const e = s.log[i];
@@ -164,7 +191,7 @@
       // a cutscene-capable ally (the Magistrate on your side) greets too
       if (from === 0) {
         const first = (s.order || []).map((id) => s.actors[id]).find((a) => a && a.side === "enemy" && canSpeak(a) && !(isSummon(a) && !summonVoices.events.includes("encounter")) && !(isDream(a) && !dreamVoices.events.includes("encounter")));   // a summon or dream on the enemy side (Tandem T2c: a Trial's unbound tandem) greets only if its voice has the line
-        if (first) found.push({ actor: first.id, event: "encounter", logIndex: 0 });
+        if (first && !wrote(s, first.id, "greets")) found.push({ actor: first.id, event: "encounter", logIndex: 0 });
         const ally = (s.order || []).map((id) => s.actors[id]).find((a) => a && a.side === "player" && !a.defeated && isCutsceneCapable(speakerId(a)) && ownLines(speakerId(a), "encounter").length);
         if (ally) found.push({ actor: ally.id, event: "encounter", logIndex: 0 });
       }
@@ -179,7 +206,7 @@
       }
       return chosen.sort((p, q) => p.logIndex - q.logIndex).map((c) => {
         const a = s.actors[c.actor], id = speakerId(a);
-        const r = c.event === "quote" ? { text: s.log[c.logIndex]?.quote || "", fallback: false } : dialogue(a).say(c.event, { seed: `${seedBase}:${c.logIndex}:${c.actor}:${c.event}` });
+        const r = c.event === "quote" || c.event === "last_words" ? { text: s.log[c.logIndex]?.quote || "", fallback: false } : dialogue(a).say(c.event, { seed: `${seedBase}:${c.logIndex}:${c.actor}:${c.event}` });
         const faces = speakers.speakers[id]?.faces;
         return { actor: c.actor, name: a.name, speaker: id, heads: a.sprite || null, event: c.event, text: r.text, logIndex: c.logIndex, fallback: r.fallback, face: faces ? (faces[c.event] || "neutral") : null };
       });

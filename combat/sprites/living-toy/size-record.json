@@ -1,0 +1,289 @@
+{
+ "poses": {
+  "block.png": {
+   "canvas": [
+    229,
+    270
+   ],
+   "alpha_size_px": [
+    217,
+    258
+   ],
+   "bbox": [
+    6,
+    6,
+    223,
+    264
+   ],
+   "sha256": "1e6f817ad97ea61b1a39b0558cf5a66a6bc20d92c21380c7214f1048d8fe3ec8"
+  },
+  "cast-def.png": {
+   "canvas": [
+    129,
+    293
+   ],
+   "alpha_size_px": [
+    117,
+    281
+   ],
+   "bbox": [
+    6,
+    6,
+    123,
+    287
+   ],
+   "sha256": "cedfad0843e91ac799140653e65797b58aafb68959bf620e108d8efc0d1069d1"
+  },
+  "cast-off.png": {
+   "canvas": [
+    251,
+    271
+   ],
+   "alpha_size_px": [
+    239,
+    259
+   ],
+   "bbox": [
+    6,
+    6,
+    245,
+    265
+   ],
+   "sha256": "67898827dfcee1f0ce41c7e7fa27ce5ccd2352f85ffecf82294fa0e35a866e34"
+  },
+  "cast.png": {
+   "canvas": [
+    251,
+    271
+   ],
+   "alpha_size_px": [
+    239,
+    259
+   ],
+   "bbox": [
+    6,
+    6,
+    245,
+    265
+   ],
+   "sha256": "67898827dfcee1f0ce41c7e7fa27ce5ccd2352f85ffecf82294fa0e35a866e34"
+  },
+  "dodge.png": {
+   "canvas": [
+    238,
+    292
+   ],
+   "alpha_size_px": [
+    226,
+    280
+   ],
+   "bbox": [
+    6,
+    6,
+    232,
+    286
+   ],
+   "sha256": "29700fc572596c3c01aa979f55636622ed46eacfa30bbb7edf090856365a1d0e"
+  },
+  "idle.png": {
+   "canvas": [
+    139,
+    296
+   ],
+   "alpha_size_px": [
+    127,
+    284
+   ],
+   "bbox": [
+    6,
+    6,
+    133,
+    290
+   ],
+   "sha256": "0021cf311bbe2053413d7341ec67d904496b450d21f3af0753fd049ffb11a660"
+  },
+  "knockback.png": {
+   "canvas": [
+    205,
+    268
+   ],
+   "alpha_size_px": [
+    193,
+    256
+   ],
+   "bbox": [
+    6,
+    6,
+    199,
+    262
+   ],
+   "sha256": "bc7b7df47cab341fd6ea72ab9e7befdb1508e90c52091d8768d276e79f9c520b"
+  },
+  "knocked-out.png": {
+   "canvas": [
+    234,
+    163
+   ],
+   "alpha_size_px": [
+    222,
+    151
+   ],
+   "bbox": [
+    6,
+    6,
+    228,
+    157
+   ],
+   "sha256": "f3960012ac9264b812e8b2536ab75cc74b97e867256f3f9e9465d37b9778bc4c"
+  },
+  "portrait-angry.png": {
+   "canvas": [
+    234,
+    239
+   ],
+   "alpha_size_px": [
+    234,
+    235
+   ],
+   "bbox": [
+    0,
+    4,
+    234,
+    239
+   ],
+   "sha256": "4a716d611459656e40c048508e361dbd63d826858e3954b45ceb2d5cc2e64437"
+  },
+  "portrait-happy.png": {
+   "canvas": [
+    224,
+    239
+   ],
+   "alpha_size_px": [
+    224,
+    235
+   ],
+   "bbox": [
+    0,
+    4,
+    224,
+    239
+   ],
+   "sha256": "d15946091bb883b6afe1418d8c523722d048de6d375f338a0d0818c4279b7c74"
+  },
+  "portrait-neutral.png": {
+   "canvas": [
+    226,
+    239
+   ],
+   "alpha_size_px": [
+    226,
+    235
+   ],
+   "bbox": [
+    0,
+    4,
+    226,
+    239
+   ],
+   "sha256": "31e848d83d2767626b3a39f601adea5e87ff14b834cfadd81f7c5bdd1c9e2bc1"
+  },
+  "portrait-sad.png": {
+   "canvas": [
+    230,
+    235
+   ],
+   "alpha_size_px": [
+    230,
+    231
+   ],
+   "bbox": [
+    0,
+    4,
+    230,
+    235
+   ],
+   "sha256": "c499dc4a3354d447e65b711c7ff4bc5b088b4595e6a80f9dcb10ad3aa6368895"
+  },
+  "portrait-surprised.png": {
+   "canvas": [
+    229,
+    240
+   ],
+   "alpha_size_px": [
+    229,
+    236
+   ],
+   "bbox": [
+    0,
+    4,
+    229,
+    240
+   ],
+   "sha256": "db1e80f1eaedd8de2ec16b141431c52b095e3bf48a4c7828f370245a309fba10"
+  },
+  "punch.png": {
+   "canvas": [
+    256,
+    269
+   ],
+   "alpha_size_px": [
+    244,
+    257
+   ],
+   "bbox": [
+    6,
+    6,
+    250,
+    263
+   ],
+   "sha256": "288b38cfb5b1b91f69767ab66c0c83f3ae2a567571497ffd2a96722871744bef"
+  },
+  "ultimate.png": {
+   "canvas": [
+    259,
+    293
+   ],
+   "alpha_size_px": [
+    247,
+    281
+   ],
+   "bbox": [
+    6,
+    6,
+    253,
+    287
+   ],
+   "sha256": "170830de40421cdfa94a308d1f57f3530893497dfa4b1708d26215f71963bdfe"
+  },
+  "walk.png": {
+   "canvas": [
+    192,
+    283
+   ],
+   "alpha_size_px": [
+    180,
+    271
+   ],
+   "bbox": [
+    6,
+    6,
+    186,
+    277
+   ],
+   "sha256": "7b4f251965dbb2a2290ad9fc6b5775a769f3ff62ff2f8a9e5b46117e3b0f9757"
+  }
+ },
+ "size_class": "person",
+ "source": "source/Living Toy Pixel Sprite Sheet.png",
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  127,
+  284
+ ],
+ "foot_point": [
+  69,
+  290
+ ],
+ "note": "measured from each file"
+}

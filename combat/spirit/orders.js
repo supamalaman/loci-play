@@ -21,7 +21,7 @@
 
   // The living witness, in-group only (SPEC: the fallen and the late see nothing).
   function watchers(s, side, excludeIds = []) {
-    return Object.values(s.actors || {}).filter((u) => u.side === side && living(u) && !excludeIds.includes(u.id)).map((u) => u.id);
+    return Object.values(s.actors || {}).filter((u) => u.side === side && !u.toy && living(u) && !excludeIds.includes(u.id)).map((u) => u.id);
   }
   function deed(s, doerId, watcherId, n) {
     const d = s.actors?.[doerId], w = s.actors?.[watcherId];
@@ -215,7 +215,7 @@
     for (const w of watchers(s, p.side, [saviorId])) deed(s, saviorId, w, 2);
   }
   function onDeath(s, u, H) {
-    if (!u || u.side == null) return;
+    if (!u || u.side == null || u.toy) return;   // a toy is nobody to mourn or to answer for (CVD1t)
     const allies = watchers(s, u.side, [u.id]);
     s.deedDrops = s.deedDrops || {};
     if (!s.deedDrops[u.side] && allies.length) {   // dropped first: the side's first fall

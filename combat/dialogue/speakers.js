@@ -457,6 +457,31 @@
       climb: ["One step. Then another. Good."] } },
     // The Treasure Hunter (TH1): an easy, greedy grin; every sentence is a map, a price, or a dare.
     // The Snail Knight (muse-snail-knight-spec K1): a Cartoon, the Formal Rabbit's first bodyguard; slow, solemn, unbothered; original lines only.
+    // IV3a, INVESTOR-DESIGN §13. Original combat lines. The named cues are tied to settled events.
+    the_investor: { name: "The Investor", ownOnly: true, voice: "Unhurried, wry and attentive to what the other person needs.", rules: {},
+      events: {
+        encounter: ["Before we begin, what exactly are you hoping to gain?"],
+        hurt: ["An unforeseen expense, it seems."],
+        low_lf: ["Well, I've made less comfortable investments."],
+        victory: ["I hope we both leave richer."],
+        defeat: ["An expensive lesson. Try not to pay for it twice."],
+      },
+      cues: {
+        idle: ["Not everything worth doing needs to be done today."],
+        observe: ["An hour of understanding may save a year of regret."],
+        placement: ["Give it time to become something."],
+        firstAccrual: ["Well, that's a promising beginning."],
+        ledgerMatured: ["Small things have a curious way of becoming large things."],
+        liquidation: ["Now the investment has a purpose."],
+        destroyed: ["The principal matters more than the promise."],
+        helpingHand: ["You may have more use for this than I do."],
+        directedGiving: ["Let's put these resources somewhere useful."],
+        helpEnemy: ["Your circumstances needn't determine your possibilities."],
+        theLongHold: ["I can afford to be patient. Can you?"],
+        marginOfSafety: ["I prefer not to require miracles."],
+        anonymousBenefactor: ["No need to put my name on it."],
+        giveUntilItMatters: ["A gift should occasionally cost us something."],
+      } },
     arctic_guardian: { name: "The Arctic Guardian", voice: "Low and steady, few words, northern weather in them; she speaks to the line and to the wolf more than to you.",   // AG1: the roster voice invariant (dialogue.test); faces come with AG2's art
       rules: { fx_line: ["Cross it, then."], fx_hurt: ["That one was meant for them. I took it."] },
       events: { encounter: ["This is the line. The wolf keeps it with me."], attack: ["Now, wolf."], hurt: ["That one was meant for them. I took it."], rethink: ["Hold. Let them come to the line."], defeat: ["The line held as long as I did."] } },
@@ -669,6 +694,9 @@
     cyph: {name:"Cyph",voice:"Original easygoing bars and attentive counter service; never quoted lyrics.",rules:{cyph_line:["Let the next bar breathe.","Read the room. Read the label.","Good service, clean verse."]},events:{encounter:["Welcome in. What fits the moment?"],attack:["Fresh bar, same voice."],hurt:["Caught that. Let me regroup."],rethink:["Wrong fit. Pick another line."],ultimate:["This one's curated."],defeat:["Clocking out. Catch the next set."]}},
     general: { name: "General", voice: "Clipped and certain; gives the order once and expects it carried out.", rules: { gen_line: ["The order stands.", "You know your part.", "Do not wait for me."] }, events: { encounter: ["The operation begins now."], attack: ["Execute."], hurt: ["The plan holds. Proceed."], rethink: ["The plan has gone stale. New orders."], defeat: ["They have their orders. It will go on without me."] } },
     bastet: { name: "Bastet", voice: "Unhurried and amused; has been watching you for some time and will take her moment.", rules: { bas_line: ["I have all the time there is.", "Be still. I am looking.", "You were interesting a moment ago."] }, events: { encounter: ["Hello. Don't move."], attack: ["There."], hurt: ["That was clumsy of me."], rethink: ["You moved. How rude."], defeat: ["I will be back. I always am."] } },
+    christmas_daughter: { name: "The Christmas Villain's Daughter", voice: "Sweet manners over a hard childhood; loyal to a father who has never once said thank you.",
+      rules: { xd_line: ["it was wrapped so nicely", "you did say you liked surprises", "open it", "everybody loves a present"], xd_hurt: ["that was not on the list", "Papa says pain is only a bill", "I have had worse Christmases"] },
+      events: { encounter: ["Papa, we have guests. I'll get the presents."], attack: ["#xd_line.capitalize#.", "#xd_line.capitalize#."], hurt: ["#xd_hurt.capitalize#.", "#xd_hurt.capitalize#."], defeat: ["I only wanted one nice Christmas."] } },
     tallyman: { name: "The Tallyman", voice: "A smiling clerk who honors every contract to the letter; the letter is the worst part.",
       rules: {
         tl_line: ["it's all on the stick", "sign here, and here", "a small advance, nothing more", "interest is only fair",
@@ -984,6 +1012,7 @@
       own = own || (sig && ["hit", "attack", "ultimate"].includes(e) ? [`#${sig}.capitalize#.`, `#${sig}.capitalize#.`] : []);
       ev[e] = sp?.ownOnly && own.length ? own : [...own, ...common[e]];   // ownOnly: a voice from a story (the Ramayana) never borrows Arantxa's lines
     }
+    if (sp?.cues) Object.assign(ev, sp.cues);
     return { enemy: id, name: sp ? sp.name : id, events: ev, rules: sp ? sp.rules : {}, filters, fallback, faces: sp ? sp.faces || {} : {} };
   }
 

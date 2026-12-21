@@ -32,7 +32,7 @@
     // Who answers: the first of the pool (in a seeded order) who isn't the caller's own character or already on the field.
     function answerer(s, a, kind) {
       const side = Object.values(s.actors).filter((u) => u.side === a.side && !u.defeated).map((u) => u.character);   // feud: nobody joins a side their crew is at war with
-      const pool = (R()?.[kind]?.pool || []).filter((id) => C.characters[id] && id !== a.character
+      const pool = (R()?.[kind]?.pool || []).filter((id) => C.characters[id] && !C.characters[id].playerOnly && id !== a.character
         && !Object.values(s.actors).some((u) => u.character === id && !u.defeated) && (!H.Factions || H.Factions.fits(s.rules, id, side)));
       if (!pool.length) return null;
       return pool[Math.floor(H.seededChance(`${s.seed}:hire:${kind}:${a.id}`) * pool.length) % pool.length];
@@ -80,7 +80,7 @@
     // in roster order (a Warden holding Sita's pair calls a fellow Rogue). Sita's `calls` name her house, in her order.
     const callsOf = (a) => C.characters[a.character]?.calls || (C.characters[a.character]?.subfaction ? Object.keys(C.characters).filter((id) => C.characters[id].subfaction === C.characters[a.character].subfaction && !C.characters[id].permanentAlly && !C.characters[id].randomEventOnly && Array.isArray(C.characters[id].configs) && id !== "control") : []);   // the random roster's filters
     function kinFor(s, a) { const side = Object.values(s.actors).filter((u) => u.side === a.side && !u.defeated).map((u) => u.character);   // feud: nobody joins a side their crew is at war with
-      return callsOf(a).find((id) => C.characters[id] && id !== a.character && !onField(s, id) && !pendingFor(s, id) && (!H.Factions || H.Factions.fits(s.rules, id, side))) || null; }
+      return callsOf(a).find((id) => C.characters[id] && !C.characters[id].playerOnly && id !== a.character && !onField(s, id) && !pendingFor(s, id) && (!H.Factions || H.Factions.fits(s.rules, id, side))) || null; }
     function callKin(s, a, who, { delay = 1, why = null } = {}) {
       book(s).pending.push({ kind: "kin", owner: a.id, character: who, round: s.round + delay });
       log(s, { kind: "hire", actor: a.id, hire: "kin", character: who, tiles: [[a.x, a.y]], text: `${a.name} calls ${C.characters[who].name}: ${C.characters[who].name} will be here ${delay === 1 ? "next round" : `in ${delay} rounds`}.`, why: why ? [why] : [] });

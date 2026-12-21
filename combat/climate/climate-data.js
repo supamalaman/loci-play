@@ -31,6 +31,7 @@
     grove:   { overcast: 2, sunny: 2, rain: 2, fog: 1, windy: 1 },
     quarry:  { sunny: 3, heat: 3, windy: 2, overcast: 1 },
     rim:     { windy: 4, sunny: 2, fog: 2, overcast: 1, squall: 1 },
+    floe:    { windy: 3, overcast: 2, squall: 1, fog: 1, sunny: 1, heat: 0 },   // Drift Ice: an explicit 0 also keeps a later shift out (advance)
     default: { sunny: 2, overcast: 2, windy: 1, rain: 1, fog: 0.5, heat: 0.5 },
   };
 

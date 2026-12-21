@@ -123,7 +123,7 @@
     // at emergeAt. She comes once per battle.
     function landRound(s) {
       const R = L(), st = s.land; if (st?.gaia && !s.outcome) H.Cryptobiosphere?.tick?.(s);   // CB2: with Gaia out nothing below runs, but the creature still hunts, tires and leaves with her
-      if (!R || !st || st.gaia || s.outcome || s.bossRush || s.vignette) return;
+      if (!R || !st || st.gaia || s.outcome || s.bossRush || s.vignette || s.christmas) return;   // the Christmas fight has a fixed line-up (R-20261219-43): no giant rises to decide who falls first
       if (s.dreamSpace?.region && !s.heartCourt) return;   // a heart court keeps its budget inside a dream
       if ((s.heartCourt?.heart?.hp ?? 1) <= 0 || s.heartCourt?.ascended) return;   // the broken heart rises as the World Goddess, not a second Gaia
       const tp = temper(s, R);

@@ -13,7 +13,7 @@
 //   tenantBlocked(s, a, id, act)→ refusal text for her power (queries.js card, actions-technique.js cast), else null
 //   tenantResolve(s, a, inst)   → resolve.js: the step itself, one use, the AP return by rung
 //   tenantRent(s, a)            → actions-turn.js guard: the first Guard of the battle is her keep (true = consumed, no guard forms)
-//   tenantTurnEnd(s, a)         → turns.js: a way left open and not taken is logged once (the restraint fact the account reads at a win)
+//   tenantTurnEnd(s, a)         → turns.js: a way that could have been walked and was not is logged once (the restraint fact the account reads at a win)
 // A part of the Concept Combat engine: engine.js installs it with the host object H.
 (function (root, install) {
   if (typeof module === "object" && module.exports) module.exports = install;
@@ -73,10 +73,21 @@
       return true;
     }
 
+    // Could the host have used the lent power at this moment? The same answers the action gives, read without casting: the price, what closes a
+    // technique (a trial refuses every one), the host's own hold, and one tile the targeting accepts. Ending a turn has already banked its points, so
+    // the price is read from what this turn had left (turns.js _unspent), never from a bank an earlier turn filled (Echo Return holds one).
+    function wayOpen(s, a, t) {
+      const m = H.manifest(s, a, t.power), vows = H.Vows?.refuses?.(s, a, "ability", C.abilities[t.power]);
+      if ((a._unspent || 0) < m.tempoCost || (a.pf || 0) < m.cost) return false;
+      if (vows || (s.trial && !s.trial.over) || a.promise?.surrender === t.power || H.techniqueClosed(s, a, t.power) || H.Tally?.heldReason(s, a, t.power)) return false;
+      for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++)
+        if (!tenantBlocked(s, a, t.power, { target: [x, y] }) && H.target(s, a, m, x, y).ok) return true;
+      return false;
+    }
+
     function tenantTurnEnd(s, a) {
       const t = tenantOf(s, a); if (!t || !t.lent || t.heldBack || t.uses < t.usesMax) return;
-      const d = C.abilities[t.power];
-      if ((a.tempo || 0) + (a.bankedTempo || 0) < d.tempoCost || (a.pf || 0) < d.cost || H.moveRefusal?.(s, a)) return;   // not castable: an idle tenant, not a held-back one
+      if (!wayOpen(s, a, t)) return;   // no way she could have walked: an idle tenant, not a held-back one (R-20261218-09)
       t.heldBack = true;
       log(s, { kind: "effect", actor: a.id, text: `${a.name} had the way ${nameOf(t.id)} lends open and walked on their own feet.` });
     }

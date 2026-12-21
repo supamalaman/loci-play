@@ -34,6 +34,45 @@
     const ids = wounded(s, a, H).map((t) => t.id), most = Math.min(RULES.field.people, ids.length);
     return { ids, most, first: ids.slice(0, most), open: ids.length > most || (picksSome(a) && most > 1) };
   }
+  const Ledger = () => typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
+  const steward = (a) => !a.clone && !a.mirrorOf && !a.summon && !a.traitsOff?.includes("stewardship")
+    && (a.traits || []).some((t) => (t?.id || t) === "stewardship");
+
+  function allocator(a) {
+    const classes = typeof module === "object" && module.exports ? require("./class-builds.js") : globalThis.ConceptCombatClassBuilds;
+    const passive = classes?.builds?.[a.character]?.passives?.the_allocator;
+    return !!passive?.effect?.exactCapital && passive.trait === "stewardship" && steward(a);
+  }
+
+  // The menu, the target check and the transfer read the same live book. A signal marker can extend
+  // the gift's reach, but it cannot stand beside the ledger in place of the donor.
+  function capitalOffer(s, donor) {
+    const a = s.actors[donor.id] || donor;
+    if (a.primary !== "compound_interest" || a.secondary !== "charity") return { error: "Equip Compound Interest first and Charity second to give capital." };
+    const L = Ledger(), book = L.ledgerOf(s, a.id);
+    if (!book || book.capital < 1) return { error: "You need an active ledger with capital." };
+    if (Math.abs(a.x - book.x) + Math.abs(a.y - book.y) > L.OPERATIONAL_RANGE) return { error: `Stand within ${L.OPERATIONAL_RANGE} tiles of your ledger to give capital.` };
+    const error = L.spendCapitalGate(a, book);
+    return error ? { error } : { book, max: Math.min(RULES.given[1], book.capital), exact: allocator(a) };
+  }
+
+  // Money for the fee alone is sufficient only if capital can fund the actual transfer.
+  function canFund(s, donor, fee) {
+    return donor.pf >= fee + RULES.given[0] || (donor.pf >= fee && !capitalOffer(s, donor).error);
+  }
+
+  // One settlement per recipient. Fees, nominal healing, relief wards and capital never qualify.
+  function settled(s, a, t, n, resource, inst, H, text, why) {
+    const funding = inst.funding || "personal";
+    H.log(s, { kind: "gift", actor: a.id, target: t.id, ability: inst.ability, funding, resource, amount: n, text, why });
+    if (funding !== "personal" || n < 4 || !steward(a) || a.stewardshipUsed || a.defeated || a.beatNo
+        || s.answerTurn?.active || s.order?.[s.turnIndex] !== a.id) return;
+    a.stewardshipUsed = true;
+    const refund = Math.min(5, Math.max(0, a.tempoCapacity - a.tempo));
+    a.tempo += refund;
+    H.log(s, { kind: "tempo", actor: a.id, trait: "stewardship", amount: refund,
+      text: `Stewardship. ${a.name} recovers ${refund} AP for giving ${n} ${resource === "lf" ? "LF" : "ΦF"}.` });
+  }
   function target(s, a, m, tx, ty, H) {
     const id = m.id || m.ability; if (!IDS.has(id)) return null;
     const fail = (error) => ({ ok: false, error });
@@ -59,7 +98,18 @@
       const [lo, hi] = RULES.given;
       if (m.given != null && !(Number.isInteger(m.given) && m.given >= lo && m.given <= hi)) return fail(`Give ${lo} to ${hi} ΦF.`);
       if (!missing(t, "pf")) return fail("This recipient has sufficient ΦF.");
-      if (a.pf < m.cost + (m.given ?? lo)) return fail("You lack the resources required for this gift.");
+      if (m.funding === "capital") {
+        const offer = capitalOffer(s, a);
+        if (offer.error) return fail(offer.error);
+        if (m.ledgerId !== offer.book.id) return fail("The selected investment is no longer available.");
+        if (a.pf < m.cost) return fail("Pay the casting fee from your own ΦF.");
+        if (m.given != null && !offer.exact) return fail("Only The Allocator may choose an exact amount of capital.");
+        if (m.given > offer.max) return fail("Your ledger holds less than that.");
+        if (m.given > missing(t, "pf")) return fail(`This recipient can use only ${missing(t, "pf")} ΦF.`);
+      } else {
+        if (m.funding != null && m.funding !== "personal") return fail("Choose your own ΦF or ledger capital.");
+        if (a.pf < m.cost + (m.given ?? lo)) return fail("You lack the resources required for this gift.");
+      }
     }
     return { ok: true, tiles: [[tx, ty]], targets: [t.id] };
   }
@@ -77,28 +127,48 @@
   }
   function resolve(s, a, inst, H) {
     const id = inst.ability; if (!IDS.has(id)) return false;
-    const say = (text, why, t) => H.log(s, { kind: "effect", actor: a.id, target: t?.id, text, why });
     if (id === "universalBeneficence") {
-      let left = Math.min(RULES.field.total, spare(a)); const got = []; let freed = "";
+      let left = Math.min(RULES.field.total, spare(a)), given = 0;
       for (const t of helped(s, a, H, inst.people)) {
         const n = Math.min(RULES.field.each, missing(t, "lf"), left); if (n <= 0) continue;
-        left -= n; freed += handOver(s, a, t, n, H); got.push(`${t.name} +${n}`);
+        left -= n; given += n;
+        const freed = handOver(s, a, t, n, H);
         if ((t.status.ward?.protection || 0) < RULES.field.ward) t.status.ward = { label: "Relief", owner: t.id, relief: true, protection: RULES.field.ward, expiresAt: (t.ownerTurns || 0) + 1 };
+        settled(s, a, t, n, "lf", inst, H, `${a.name} gives ${t.name} ${n} Life Force through Universal Beneficence.${freed}`, ["A relief ward protects the recipient for 4 until their next turn. A stronger ward stays."]);
       }
-      say(got.length ? `${a.name} gives their own Life Force: ${got.join(", ")}.${freed}` : `${a.name}'s gift ${spare(a) ? "finds no one to help" : "fizzles: there is nothing left to give"}.`, ["Each one healed is also warded for 4 until their next turn."]);
+      if (!given) H.log(s, { kind: "effect", actor: a.id, text: `${a.name}'s gift ${spare(a) ? "finds no one to help" : "fizzles: there is nothing left to give"}.` });
       return true;
     }
     const [x, y] = inst.tiles?.[0] || [], meant = x == null ? null : H.actorAt(s, x, y), lf = id === "helpingHand";
     const thief = !lf && !barred(a, meant) ? taker(s, a, meant, reachOf(s, a, inst), H) : null, t = thief || meant;
-    const n = barred(a, t) ? 0 : lf ? Math.min(handCap(s, a), missing(t, "lf"), spare(a)) : Math.min(inst.given ?? RULES.given[1], missing(t, "pf"), a.pf);
-    if (n <= 0) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `${inst.name} fizzles: ${barred(a, t) ? "there is no one left to receive it" : missing(t, lf ? "lf" : "pf") ? "there is nothing left to give" : `${t.name} has no need of it now`}.` }); return true; }
+    const offer = !lf && inst.funding === "capital" ? capitalOffer(s, a) : null;
+    if (offer && (offer.error || offer.book.id !== inst.ledgerId || (inst.given != null && (!offer.exact || inst.given > offer.max)))) {
+      H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `${inst.name} fizzles. ${offer.error || "The selected investment is no longer available."}` });
+      return true;
+    }
+    const room = barred(a, t) ? 0 : missing(t, lf ? "lf" : "pf");
+    const n = lf ? Math.min(handCap(s, a), room, spare(a)) : Math.min(inst.given ?? RULES.given[1], room, offer?.max ?? a.pf);
+    if (n <= 0) { H.log(s, { kind: "act", actor: a.id, fizzled: true, text: `${inst.name} fizzles: ${barred(a, t) ? "there is no one left to receive it" : room ? "there is nothing left to give" : `${t.name} has no need of it now`}.` }); return true; }
     (a.giftsGiven ||= {})[id] = used(a, id) + 1;
-    let freed = ""; if (lf) freed = handOver(s, a, t, n, H); else { a.pf -= n; t.pf += n; }
-    if (thief) { thief.status.decoy.uses -= 1; say(`${t.name} takes the ${n} ΦF ${a.name} meant for ${meant.name}.`, ["Manufactured Choice: the gift went to the wrong option, and the trick is spent."], t); return true; }
-    say(`${a.name} gives ${t.name} ${n} ${lf ? "Life Force" : "ΦF"}.${freed}`, ["It came out of their own, and nothing is owed for it."], t);
+    let freed = "";
+    if (lf) freed = handOver(s, a, t, n, H);
+    else {
+      if (offer) {
+        const book = offer.book;
+        book.capital -= n; book.productiveSpent = true; book.mature = false;
+        H.log(s, { kind: "ledger", event: "withdrawal", actor: a.id, target: book.id, amount: n, capital: book.capital,
+          text: `${a.name} withdraws ${n} capital for Directed Giving. ${book.capital} remains.` });
+        if (!book.capital) Ledger().closeLedger(s, book, H, `${book.name} closes empty.`, "depleted");
+      } else a.pf -= n;
+      t.pf += n;
+    }
+    if (thief) thief.status.decoy.uses -= 1;
+    const text = thief ? `${t.name} takes the ${n} ΦF ${a.name} meant for ${meant.name}.`
+      : `${a.name} gives ${t.name} ${n} ${lf ? "Life Force" : "ΦF"}${offer ? " from the ledger" : ""}.${freed}`;
+    settled(s, a, t, n, lf ? "lf" : "pf", inst, H, text, [thief ? "Manufactured Choice redirects the gift and is spent." : "Nothing is owed for this gift."]);
     return true;
   }
   // The AI does not give yet (IV5 teaches it, R-20261213-68): 0 keeps a computer-run holder from throwing its own Life Force away.
   const aiValue = (s, a, cand) => (IDS.has(cand.ability) ? 0 : null);
-  return { RULES, IDS, choices, target, resolve, aiValue, barred, missing };
+  return { RULES, IDS, choices, capitalOffer, canFund, target, resolve, aiValue, barred, missing };
 });

@@ -552,6 +552,28 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     }
   }
 
+  // Gaia's Spring Rise: a flood front on a named tile. Refused, with the world untouched, when one runs already, the wild
+  // side is full or the water has nowhere to go.
+  function startFlood(world, at, reason) {
+    const w = clone(world), no = (error) => ({ world, events: [], error });
+    if (active(w, "flashFlood")) return no("A flash flood is already running.");
+    if (!canAppear(w, "flashFlood")) return no("The wild side is full: no flood can start.");
+    if (!floodPath(w, { x: at[0], y: at[1] }).length) return no("The water has nowhere to run from there.");
+    const ev = spawn(w, "flashFlood", at, reason);
+    return { world: w, events: [ev] };
+  }
+  // Gaia's Reclamation: creeper on these tiles, in the field that is there or a new one.
+  function overgrow(world, tiles, reason) {
+    const w = clone(world), events = [], on = (x, y) => w.wild.some((m) => m.kind === "creeper" && K(x, y) in m.tiles);
+    for (const [x, y] of tiles) {
+      if (on(x, y)) continue;
+      const f = active(w, "creeper");
+      if (f) { addTile(f, x, y); events.push({ kind: "creeperGrow", at: [x, y], text: `Creeper grows onto (${x},${y}).` }); }
+      else events.push(spawn(w, "creeper", [x, y], reason));
+    }
+    return { world: w, events };
+  }
+
   function floodPath(w, m) {
     const def = W.monsters.flashFlood, path = []; let x = m.x, y = m.y;
     for (let i = 0; i < def.stepsPerRound; i++) {
@@ -967,5 +989,5 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return { seed, round, arena, units: units.map((u) => ({ ...u })), wild: [], wet: {}, treated: [], bait: [], recent: {}, spawnCounts: {} };
   }
 
-  return { newWorld, useItem, telegraph, environmentPhase, appearances, summonMonster, randomEventWave, clearTiles, hurtMonster, scavenging, frontier, floodPath, underwaterSpawnTiles, data: W };
+  return { newWorld, useItem, telegraph, environmentPhase, appearances, summonMonster, randomEventWave, clearTiles, startFlood, overgrow, hurtMonster, scavenging, frontier, floodPath, underwaterSpawnTiles, data: W };
 });

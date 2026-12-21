@@ -9,7 +9,7 @@
   function randomEncounterOptions(seed, playerLoadout = {}, terrainChoice = "random", eventContext = {}) {
     let state = (seed >>> 0) || 0x6d2b79f5;
     const next = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state; };
-    const roster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && id !== eventContext.mainCharacter && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs)).map(([id]) => id);   // police never spawn in randomized raids: they respond to harm done
+    const roster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && id !== eventContext.mainCharacter && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs)).map(([id]) => id);   // police never spawn in randomized raids: they respond to harm done
     for (let i = roster.length - 1; i > 0; i--) { const j = next() % (i + 1); [roster[i], roster[j]] = [roster[j], roster[i]]; } H.Factions?.feudSafe(C.rules, roster);   // feuding crews never share the enemy side (docs/ramayana-faction.md §2a)
     // Mala, 2026-10-09: scenario rolls use a separate stream to keep plain seeded encounters identical.
     const everything = !!eventContext.everything;

@@ -408,7 +408,8 @@
     // Ambient appearances (reachability fix): once per round at round end, the round's
     // recent events (s.dreamRecent, consumed here) may surface one dream monster.
     function resolveDreamAppearances(s) {
-      if (!dreamSpaceRules?.checkAppear || s.outcome) { s.dreamRecent = {}; return; }
+      if (!dreamSpaceRules?.checkAppear || s.outcome || s.christmas) {   // the Christmas fight has a fixed line-up (R-20261219-43)
+        s.dreamRecent = {}; return; }
       const snap = { seed: s.seed, round: s.round, mode: s.mode || "classic", arena: moduleArena(s.arena),
         units: Object.values(s.actors), wild: [...(s.wild || []), ...Object.values(s.actors).filter((a) => a.dream)],
         heroId: s.modeSetup?.hero || "player", recent: s.dreamRecent || {} };
@@ -648,6 +649,7 @@
       for (const u of Object.values(s.actors)) if (u.totem && u.defeated) { log(s, { kind: "totem", actor: u.id, text: `The ${u.totem.name} goes back to sleep: its host fell.` }); u.totem = null; }
       rootFallenPlants(s);
       if (s.rules.featherRift) for (const u of Object.values(s.actors)) if (u.boss === s.rules.featherRift.boss && u.defeated) featherRiftFall(s, u);   // IR4: Frogan down by any path (bleed-out, binding, shared blow): his rift closes before the sides are judged
+      H.ChristmasToys?.settle(s);   // CVD1t: a fallen toy winds down, and with no Toymaker left they all do
       collapseFallenStructures(s);
       H.summonRules?.Trial?.keep(s, log);   // Tandem T2c: a Trial's unbound tandem is never out of the fight, whatever path took it down
       H.summonRules?.Tandem?.checkMoltTriggers(s, { log });   // Tandem T5a: a fall by any path (a bleed, heat) is witnessed; a user cornered by a price
@@ -755,7 +757,7 @@
     }
 
     return { tendPlants, leashAction, trueFormFieldAt, syncTrueFormFields, applyTrueFormReveal, runTrueFormTechnique, applyTrueFormEffects, eatMushroom, fullCourtPressOptions,
-      riseOnDeath, broodReady, broodCandidate, callBrood, featherRiftCandidate, openFeatherRift, resolveFeatherRift, broodBeadDrop, broodHeld, closeDreamSummons, closeDreamTreeants, finishDreamUltimate, checkDreamCollapse, resolveDreamRound, registerDreamActor, resolveRandomDreamRift, resolveDreamAppearances, advance, communeAlly, awakenAlly, standFootprint, settleTsukumogami, applyGaiaBoons,
+      riseOnDeath, broodReady, broodCandidate, callBrood, broodOpen, broodTile, spiritGone, featherRiftCandidate, openFeatherRift, resolveFeatherRift, broodBeadDrop, broodHeld, closeDreamSummons, closeDreamTreeants, finishDreamUltimate, checkDreamCollapse, resolveDreamRound, registerDreamActor, resolveRandomDreamRift, resolveDreamAppearances, advance, communeAlly, awakenAlly, standFootprint, settleTsukumogami, applyGaiaBoons,
       rootFallenPlants, checkOutcome, holdsOpen, sideKey };
   })();
 });

@@ -32,6 +32,7 @@
         <button type="button" id="fight" class="pk-go pk-adv">Advanced Mode ▶<small>the full map: a random arena, foes and weather</small></button>
         <button type="button" id="secret" class="pk-go pk-adv" hidden>Secret Warrior ▶<small>a sealed fight; the agents will not describe it</small></button>
         <button type="button" id="rush" class="pk-go pk-adv" hidden>Boss Rush ▶<small>Omega threats, one after another</small></button>
+        <button type="button" id="christmas" class="pk-go pk-adv" hidden>Christmas Event ▶<small>the Christmas Villain and his daughter</small></button>
         <button type="button" id="invOpen" class="pk-inv"><span>Inventory</span><small id="invCount"></small></button>
         <button type="button" id="familiarOpen" class="pk-inv">Familiar</button>
       </div>
@@ -54,6 +55,7 @@
     <button type="button" class="pk-sheet-row" data-go="fight">Advanced Mode<small>the full map: a random arena, foes and weather</small></button>
     <button type="button" class="pk-sheet-row" data-go="secret" hidden>Secret Warrior<small>a sealed fight</small></button>
     <button type="button" class="pk-sheet-row" data-go="rush" hidden>Boss Rush<small>Omega threats, one after another</small></button>
+    <button type="button" class="pk-sheet-row" data-go="christmas" hidden>Christmas Event<small>the Christmas Villain and his daughter</small></button>
     <button type="button" class="pk-sheet-row" data-go="inventory">Inventory<small>the gear you wear and carry</small></button>
     <button type="button" class="pk-sheet-row" data-go="cards">Battle cards<small>your deck, in the inventory</small></button>
     <button type="button" class="pk-sheet-row" data-go="roster">Choose your fighter<small>the roster below</small></button>
@@ -95,6 +97,7 @@
 <script src="combat/director/pocket.js"></script>
 <script src="combat/mise/mise.js"></script>
 <script src="combat/banquet/banquet.js"></script>
+<script src="combat/investor/ledger.js"></script>
 <script src="combat/classes/charity.js"></script>
 <script src="combat/banquet/banquet-panel.js"></script>
 <script src="combat/cardgame/cardgame.js"></script>
@@ -133,7 +136,6 @@
 <script src="combat/orgonite/orgonite.js"></script>
 <script src="combat/classes/class-runtime.js"></script>
 <script src="combat/maid-systems.js"></script>
-<script src="combat/investor/ledger.js"></script>
 <script src="combat/content.js"></script>
 <script src="combat/classes/roles.js"></script>
 <script src="combat/emergent-ideas.js"></script>
@@ -174,6 +176,8 @@
 <script src="combat/bosses/bosses.js"></script>
 <script src="combat/modes/boss-rush.js"></script>
 <script src="combat/modes/secret-warrior.js"></script>
+<script src="combat/cutscenes/film.js"></script>
+<script src="combat/christmas/encounter.js"></script>
 <script src="combat/modes/themed-battles.js"></script>
 <script src="combat/modes/scenarios-data.js"></script>
 <script src="combat/modes/hit-squad-data.js"></script>
@@ -315,6 +319,8 @@
 <script src="combat/engine/houses.js"></script>
 <script src="combat/engine/tamer.js"></script>
 <script src="combat/engine/tally.js"></script>
+<script src="combat/engine/christmas.js"></script>
+<script src="combat/engine/christmas-toys.js"></script>
 <script src="combat/engine/hires.js"></script>
 <script src="combat/engine/factions.js"></script>
 <script src="combat/engine/longtermism.js"></script>
@@ -329,6 +335,7 @@
 <script src="combat/engine/tenancy.js"></script>
 <script src="combat/engine/greedigut.js"></script>
 <script src="combat/engine/cryptobiosphere.js"></script>
+<script src="combat/engine/gaia-moves.js"></script>
 <script src="combat/engine/anime-orbit.js"></script>
 <script src="combat/engine/instinct.js"></script>
 <script src="combat/engine/injury.js"></script>
@@ -397,6 +404,7 @@
 <script src="combat/fence/fence-data.js"></script>
 <script src="combat/fence/fence-grammar.js"></script>
 <script src="combat/fence/fence-engine.js"></script>
+<script src="combat/ui/sprites.js"></script>
 <script src="combat/ui.js"></script>
 <script src="combat/emergent/engine.js?v=1.2.4"></script>
 <script src="combat/emergent/content.js?v=1.2.4"></script>

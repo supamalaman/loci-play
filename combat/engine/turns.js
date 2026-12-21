@@ -145,6 +145,7 @@
         H.EncounterRuntime?.settle(s, H);
         if (s.outcome) return;
       }
+      H.Christmas?.roundStart(s);   // the daughter's guard (engine/christmas.js)
       H.mysteryTick?.(s);   // Mystery (Muse W2.5): set plans age; stale ones fade unrevealed
       if (s.round === 1) H.animeOrbit?.(s);   // the anime orbit (engine/anime-orbit.js): each Anime Protagonist brings one anime kit
       if (s.round === 1 && s.actors.player && !s.spawnBase) s.spawnBase = H.clone(s.actors.player);   // what spawned bodies are built from (queries.js freshBody): the player before any battle state
@@ -188,6 +189,7 @@
       H.advanceTime(s);   // day and night: phase, nightfall creatures, dawn flight (engine.js; rules.time)
       processRandomEvents(s);
       H.waterAgenda?.(s);   // Living Water: the agenda phase, after weather (engine/conditions.js)
+      H.driftFloes?.(s);   // Drift Ice: the wind carries the floes and whoever rides them (engine/conditions.js)
       H.Hires?.roundStart(s); H.Greedigut?.onRound?.(s);   // a called merc or mediator arrives (engine/hires.js); Exile G1: Notice lands and the countdown ticks
       { const G = typeof module === "object" && module.exports ? require("../guests/guests.js") : globalThis.ConceptCombatGuests; G?.roundStart?.(s, H); }   // Shaman Totem (SH2): round-based guest clocks tick here
       H.friendRound?.(s);
@@ -203,12 +205,12 @@
       if (!s.outcome) placeBeats(s);   // True Super Speed SS4: each speedster's second beat, half a round after their own slot
     }
     function patchAt(s, x, y) { return (s.successionPatches || []).find(p => p.x === x && p.y === y); }
-    function createSuccessionPatch(s, a, x, y, { nurseLog = false, stage = 1, permanent = false, name = "Pioneer Patch", duration = 4 } = {}) {
+    function createSuccessionPatch(s, a, x, y, { nurseLog = false, stage = 1, permanent = false, name = "Pioneer Patch", duration = 4, quiet = false } = {}) {
       const patch = { id: `growth-${++s.seq}`, owner: a.id, side: a.side, x, y, name, stage: 1, nurseLog, nurseLogSpent: false,
-        permanent, placedRound: s.round, expiresAtRound: permanent ? null : s.round + duration, progressedRound: s.round };
+        permanent, placedRound: s.round, expiresAtRound: permanent ? null : s.round + duration, progressedRound: s.round, ...(quiet ? { quiet: true } : {}) };   // quiet: one of many (Verdance); the cast says it once
       s.successionPatches.push(patch);
       if (stage > 1) setPatchStage(s, patch, stage, "Its starting conditions provide a one-stage head start.");
-      log(s, { kind: "succession", actor: a.id, tiles: [[x, y]], text: `${a.name} establishes ${name} at (${x},${y})${nurseLog ? " on a nurse log" : ""}.`, why: ["Stage 1 provides partial cover; an undisturbed round advances it."] });
+      if (!quiet) log(s, { kind: "succession", actor: a.id, tiles: [[x, y]], text: `${a.name} establishes ${name} at (${x},${y})${nurseLog ? " on a nurse log" : ""}.`, why: ["Stage 1 provides partial cover; an undisturbed round advances it."] });
       return patch;
     }
     function setPatchStage(s, patch, stage, reason) {
@@ -216,7 +218,7 @@
       patch.progressedRound = s.round;
       const barrier = s.barriers.find(b => b.id === patch.barrierId);
       if (barrier) barrier.coverFraction = patch.stage === 1 ? 0.25 : 0.4;
-      if (reason) log(s, { kind: "succession", actor: patch.owner, tiles: [[patch.x, patch.y]], text: `${patch.name} reaches stage ${patch.stage}: ${["", "ground cover", "established growth", "mature healing patch"][patch.stage]}.`, why: [reason] });
+      if (reason && !patch.quiet) log(s, { kind: "succession", actor: patch.owner, tiles: [[patch.x, patch.y]], text: `${patch.name} reaches stage ${patch.stage}: ${["", "ground cover", "established growth", "mature healing patch"][patch.stage]}.`, why: [reason] });
     }
     function advanceSuccessionRound(s) {
       for (const patch of [...(s.successionPatches || [])]) {
@@ -224,6 +226,7 @@
         if (patch.expiresAtRound <= s.round) {
           s.successionPatches = s.successionPatches.filter(p => p !== patch);
           s.barriers = s.barriers.filter(b => b.id !== patch.barrierId);
+          if (patch.quiet) continue;   // a field of it goes back to the soil and leaves no stumps
           if (!(s.arena.objects || []).some(o => o.x === patch.x && o.y === patch.y)) {   // a finished patch leaves a stump: substrate for Nurse Log
             s.arena.objects.push({ id: `stump-${patch.id}`, type: "stump", name: "Patch stump", x: patch.x, y: patch.y, hp: 8, maxHp: 8, cover: 0.25, sightHeight: 0, blocksMove: false, material: "wood" });
             log(s, { kind: "expire", actor: patch.owner, tiles: [[patch.x, patch.y]], text: `${patch.name} completes its battle cycle and leaves a stump behind.` });
@@ -262,11 +265,12 @@
       const band = H.soulBand(a);
       if (band.band === "husk") return 0;
       if (band.apCut <= 0) return budget;
-      const next = Math.max(15, budget - band.apCut);
+      const next = Math.min(budget, Math.max(15, budget - band.apCut));   // the floor of 15 never lifts a turn that began below it
       if (starting && next !== budget) log(s, { kind: "ritual", actor: a.id, text: `${a.name}'s thinning soul leaves ${next} action points this turn.` });
       return next;
     }
     function startTurn(s) {
+      H.Christmas?.settle(s);   // before this turn's own bleeding or burning
       const a = s.actors[currentId(s)];
       if (s.themedBattle === "undercut" && !s.undercutTaught && !s.preview) { s.undercutTaught = true; log(s, { kind: "lesson", actor: "player", text: "Undercut: cut a trench at (4,5) across the approach. When a foe stands in it, fill beside them: the ground falls at turn end. Dodge clear, or use Dig Out to free a buried ally." }); }
       if (isBeat(s)) return beatTurn(s, a);   // True Super Speed SS4: beat 2 is not an owner turn (no upkeep, ownerTurns holds)
@@ -292,7 +296,8 @@
       s.turnDamageCounts = {};
       if (!buriedAtStart) a.ownerTurns += 1;
       // The Investor IV1: ledger accrual/expiry after the beat return and ownerTurns tick (never on a beat).
-      { const L = (typeof module === "object" && module.exports ? (() => { try { return require("../investor/ledger.js"); } catch { return null; } })() : globalThis.ConceptCombatInvestorLedger); if (L && a && !s.preview) L.ownerTurnStart(s, a, H); }
+      const ledger = typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
+      const unusedLedger = ledger?.ownerTurnStart(s, a, H);
       if (a?.husk && s.film?.kind !== "cardDuel") { a.tempo = 0; if (!s.preview) endTurn(s); return; }
       H.summonRules?.Tandem?.turnStart(s, a, dist, log);   // Tandem T1: a tandem that starts its turn outside its leash strains for this turn
       H.mysteryTurnStart?.(s, a);   // Mystery (Muse W2.5): on-turn-start set plans fire
@@ -431,6 +436,12 @@
       if (a.status?.woozy) { const w = a.status.woozy; if (w.left > 0) { const lost = Math.min(a.tempo, w.apLoss || 25); a.tempo -= lost; w.left -= 1; log(s, { kind: "tempo", actor: a.id, text: `${a.name} is woozy from surgery: ${lost} fewer AP this turn.` }); } else a.status.woozy = null; }   // the Lab's anaesthetic (account/surgery.js)
       H.fruitTurnStart?.(s, a);   // Sinkerfruit: a Weather Front grows, and foes standing in one lose action points
       if (debtPaid) log(s, { kind: "tempo", actor: a.id, text: `${a.name} pays ${debtPaid} AP of tempo debt${a.tempoDebt ? ` (${a.tempoDebt} remains)` : ""}.` });
+      if (unusedLedger) {
+        a.opportunityCostUsed = true;
+        a.tempoDebt += 15;
+        log(s, { kind: "insight", actor: a.id, target: unusedLedger, insight: "opportunityCost", debt: 15,
+          text: `Opportunity Cost. ${a.name} let a ledger expire unused and owes 15 AP next turn.` });
+      }
       H.Debt?.turnStart(s, a, H);   // W2.2: prison skips; earned tempo auto-pays the book
       H.restitutionDue?.(s, a);   // property rights: a restitution debtor pays its installment (engine/houses.js)
       if (a.status?.foldedAway && s.film?.kind !== "cardDuel") { a.tempo = 0; if (!s.preview) { log(s, { kind: "effect", actor: a.id, text: `${a.name} sits out the turn inside the Clown's pocket.` }); ClassRuntime?.mise?.satOut?.(s, a); endTurn(s); } return; }   // Clown SA4a: pocketed bodies sit out before later AP additions

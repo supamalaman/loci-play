@@ -23,7 +23,7 @@
  function pool(H){
   const C=H.C||{};
   return Object.entries(C.characters||{}).filter(([id,ch])=>ch&&ch.side==='enemy'&&id!=='actor'
-   &&!ch.permanentAlly&&!ch.randomEventOnly&&Array.isArray(ch.configs)&&ch.configs.length).map(([id])=>id);
+   &&!ch.permanentAlly&&!ch.randomEventOnly&&!ch.playerOnly&&Array.isArray(ch.configs)&&ch.configs.length).map(([id])=>id);
  }
  function rollOptions(s,a,H){
   const p=pool(H);if(!p.length)return [];

@@ -1,0 +1,294 @@
+{
+ "size_class": "large",
+ "footprint_tiles": [
+  2,
+  2
+ ],
+ "pad": "4px transparent",
+ "source": "source/christmas-villain-sprites.png",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    236,
+    277
+   ],
+   "alpha_bounds": [
+    4,
+    5,
+    232,
+    250
+   ],
+   "foot_point_px": [
+    118.0,
+    250
+   ],
+   "sha256": "5c38fb7f481bcadf784d33435bbb6778726d83549babf1e19d82feb4e24b8545"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    235,
+    314
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    231,
+    310
+   ],
+   "foot_point_px": [
+    117.5,
+    310
+   ],
+   "sha256": "dbee8b56bc22d4f115420738e0dfa12b2b6384cd9c7c9a7aebc38fbd376ca5a5"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    236,
+    344
+   ],
+   "alpha_bounds": [
+    4,
+    26,
+    232,
+    319
+   ],
+   "foot_point_px": [
+    118.0,
+    319
+   ],
+   "sha256": "ff674c41e0257c91e931d75448bd1733465ce2ad6fc5ed7f3b8bb3ff85588995"
+  },
+  "cast.png": {
+   "pixel_size": [
+    236,
+    344
+   ],
+   "alpha_bounds": [
+    4,
+    26,
+    232,
+    319
+   ],
+   "foot_point_px": [
+    118.0,
+    319
+   ],
+   "sha256": "ff674c41e0257c91e931d75448bd1733465ce2ad6fc5ed7f3b8bb3ff85588995"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    232,
+    244
+   ],
+   "alpha_bounds": [
+    4,
+    7,
+    228,
+    240
+   ],
+   "foot_point_px": [
+    116.0,
+    240
+   ],
+   "sha256": "1b954e08e9bce6669397938d6256482e3968d175c1dad2ffda7dffd446a68a5f"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    243,
+    350
+   ],
+   "alpha_bounds": [
+    6,
+    24,
+    235,
+    345
+   ],
+   "foot_point_px": [
+    120.5,
+    345
+   ],
+   "sha256": "1a23373de003d8298877d56f2267fba91e4ff2d90d2d3d55663003bb80c89870"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    244,
+    350
+   ],
+   "alpha_bounds": [
+    5,
+    27,
+    239,
+    345
+   ],
+   "foot_point_px": [
+    122.0,
+    345
+   ],
+   "sha256": "5aae975d6b51f203790a8a16b7483e52b35b1544af41a9c5de7adeb945925a1f"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    243,
+    350
+   ],
+   "alpha_bounds": [
+    7,
+    23,
+    235,
+    345
+   ],
+   "foot_point_px": [
+    121.0,
+    345
+   ],
+   "sha256": "35e749d78fea4d3fdb6f3f9e5b1b01b69c59315f139bbc9cd1ec21a19d0893ad"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    243,
+    350
+   ],
+   "alpha_bounds": [
+    6,
+    35,
+    236,
+    346
+   ],
+   "foot_point_px": [
+    121.0,
+    346
+   ],
+   "sha256": "3c183c8341aec0cfaa0ffd96708027af5027dfdf22c04422be6336e3c7223ac6"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    242,
+    350
+   ],
+   "alpha_bounds": [
+    5,
+    24,
+    236,
+    345
+   ],
+   "foot_point_px": [
+    120.5,
+    345
+   ],
+   "sha256": "dd16bdaa488c96fba19bd3070dbe5f8fb0da6db585faa39811d8640b59f0a7df"
+  },
+  "idle.png": {
+   "pixel_size": [
+    235,
+    313
+   ],
+   "alpha_bounds": [
+    4,
+    5,
+    230,
+    309
+   ],
+   "foot_point_px": [
+    117.0,
+    309
+   ],
+   "sha256": "53d209619f6816b93e4872c27c6e752f791f10b14c539327b7f481d20c11ee52"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    235,
+    349
+   ],
+   "alpha_bounds": [
+    4,
+    69,
+    231,
+    321
+   ],
+   "foot_point_px": [
+    117.5,
+    321
+   ],
+   "sha256": "f05e2a32e6a0d41c51624e84545951627fe20d1bcf64223d480c2edd6a270b91"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    235,
+    328
+   ],
+   "alpha_bounds": [
+    4,
+    132,
+    231,
+    307
+   ],
+   "foot_point_px": [
+    117.5,
+    307
+   ],
+   "sha256": "a38a124372b6c12354fa38e7f83a8b59017fd8bc04b2f1366d6cf1e1a8025c67"
+  },
+  "punch.png": {
+   "pixel_size": [
+    232,
+    258
+   ],
+   "alpha_bounds": [
+    4,
+    5,
+    228,
+    254
+   ],
+   "foot_point_px": [
+    116.0,
+    254
+   ],
+   "sha256": "9594cf3744ec15775eb3cc52b9bccd7c6437c2d5a2ffabe0645fa80605086a83"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    238,
+    323
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    234,
+    318
+   ],
+   "foot_point_px": [
+    119.0,
+    318
+   ],
+   "sha256": "d679fe798ca5d44cfc3376c7218f9f149b1c4c219e9223cac12dee558ddddbbf"
+  },
+  "walk.png": {
+   "pixel_size": [
+    235,
+    290
+   ],
+   "alpha_bounds": [
+    4,
+    6,
+    230,
+    286
+   ],
+   "foot_point_px": [
+    117.0,
+    286
+   ],
+   "sha256": "c7163b59699c21bc44e9be6536caca92e33227f846835996c47830feeee9baf9"
+  }
+ },
+ "world_height": 1.5,
+ "minimum_pixel_size_px": 144,
+ "idle_alpha_size_px": [
+  226,
+  304
+ ],
+ "foot_point": [
+  117,
+  309
+ ],
+ "note": "measured from each file after recut pass 6; 2x2 massive Villain, large class (spec CVD1)"
+}

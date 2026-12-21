@@ -76,7 +76,7 @@
   // The Errand (Jambavan, 2026-10-24): a character's allyFavors draws those allies to its own side. favorsBySide returns
   // [player side, enemy side]: the player side is the main character and any seated player unit; the enemy side, the foes.
   function favorsBySide(C, main, participants) {
-    const of = (ids) => [...new Set(ids.flatMap((id) => C.characters[id]?.allyFavors || []))].filter((id) => C.characters[id] && id !== main && !participants.some((p) => p.character === id));
+    const of = (ids) => [...new Set(ids.flatMap((id) => C.characters[id]?.allyFavors || []))].filter((id) => C.characters[id] && !C.characters[id].playerOnly && id !== main && !participants.some((p) => p.character === id));
     return [of([main, ...participants.filter((p) => p.side === "player").map((p) => p.character)]), of(participants.filter((p) => p.side === "enemy").map((p) => p.character))];
   }
   // The starting-ally roll (engine.js randomEncounterOptions). Without favors it draws exactly as before: one roll of 100, then
@@ -145,7 +145,7 @@
   // talked down (create() drops a name given twice). `known` is whom Familiar Faces weights up: both lists, less anyone already in this battle, whose event would be dropped.
   // Event-only characters and bodies with no kit never join through a talk-down.
   function knownAllies(C, ctx, present = []) {
-    const here = new Set([ctx.mainCharacter, ...present.map((p) => p.character)]), real = (id) => !!C.characters[id];
+    const here = new Set([ctx.mainCharacter, ...present.map((p) => p.character)]), real = (id) => !!C.characters[id] && !C.characters[id].playerOnly;
     const beside = (ctx.foughtBeside || []).filter(real);   // defense in depth: old accounts may hold plant-* or boss ids (undefined-ally fix)
     const talked = (ctx.talkedDown || []).filter((id) => real(id) && !here.has(id) && !beside.includes(id) && !C.characters[id].randomEventOnly && C.characters[id].configs?.length);
     return { allies: [...(ctx.foughtBeside ? beside : ["arantxa"].filter(real)), ...talked], known: { ids: [...beside, ...talked].filter((id) => !here.has(id)), add: KNOWN_PER_RANK * Math.max(0, Math.floor(ctx.familiarFaces || 0)) } };

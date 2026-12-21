@@ -56,7 +56,8 @@
       s = { ...s, id: s.forecast, forecast: null, since: round, rainRounds: 0 };
       events.push({ kind: "weather", weather: s.id, text: `${CD.weather[s.id].name}. ${CD.weather[s.id].text}` });
     } else if (round - s.since >= R.minRounds && roll(seed, round, "shift") < R.shiftChance) {
-      const next = CD.transitions[s.id][Math.floor(roll(seed, round, "to") * CD.transitions[s.id].length)];
+      const barred = CD.archetypeWeather[arena?.archetype] || {}, ways = CD.transitions[s.id].filter((id) => barred[id] !== 0);   // an explicit 0 bars the shift; a missing key does not
+      const next = ways[Math.floor(roll(seed, round, "to") * ways.length)];
       s.forecast = next;
       events.push({ kind: "forecast", weather: next, text: `The sky is turning: ${CD.weather[next].name.toLowerCase()} next round.` });
     }

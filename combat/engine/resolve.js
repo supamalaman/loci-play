@@ -80,7 +80,8 @@
       if(inst.aim && !dreamCanReach(s,a,inst,...inst.aim)) { log(s,{kind:"dreamSpace",actor:a.id,text:`${inst.name} is stopped by the sealed dream.`}); inst.refused = true; return; }
       inst = { ...inst, tiles: inst.tiles.filter(([x,y])=>dreamCanReach(s,a,inst,x,y)), targets: (inst.targets || []).filter(id=>!s.actors[id] || dreamCanReach(s,a,inst,s.actors[id].x,s.actors[id].y)) };
       const beforeDream = s.dreamSpace?.region ? clone(s) : null;
-      try { return resolveDreamAbility(s,a,inst); } finally { if(beforeDream) keepDreamPositions(s,beforeDream); Performers?.afterTechnique(s,a,inst,classH()); ClassRuntime?.shardback?.shardRainBerms?.(s,a,inst,H,log); if(!s.preview) ClassRuntime?.attendantPulse?.(s,a,inst,classH()); H.Tally?.afterResolve(s,a,inst); if(!s.preview) H.Longtermism?.afterTechnique(s,a,inst); }
+      H.Christmas?.before(s,a,inst);   // CVD1 (engine/christmas.js)
+      try { return resolveDreamAbility(s,a,inst); } finally { if(beforeDream) keepDreamPositions(s,beforeDream); Performers?.afterTechnique(s,a,inst,classH()); ClassRuntime?.shardback?.shardRainBerms?.(s,a,inst,H,log); if(!s.preview) ClassRuntime?.attendantPulse?.(s,a,inst,classH()); H.Tally?.afterResolve(s,a,inst); H.GaiaMoves?.after(s,a,inst); H.Christmas?.after(s,a,inst); if(!s.preview) H.Longtermism?.afterTechnique(s,a,inst); }
     }
     function resolveScribedEffects(s,a,inst){
       let recipients=(inst.targets||[]).map(id=>s.actors[id]||(s.wild||[]).find(w=>w.id===id)).filter(t=>t&&!t.defeated&&(t.side!==a.side||inst.target==="ally")&&(inst.delivery==="line"||!H.Instinct.hidden(a,t)));   // a committed single-target hit passes over a lying foe
@@ -123,7 +124,7 @@
         const owner = s.actors[ledgerTarget.ledgerOwner];
         if (owner && L) {
           if (inst.ability === "clinch") L.applyConstraint(s, owner, { log });
-          else L.advanceAccrualNow(s, owner, { log, hasSight: classH().hasSight });
+          else L.advanceAccrualNow(s, owner, H);
         }
         return;
       }
@@ -139,7 +140,7 @@
       // every boss effect to damage/guard. If the adapter ever preserves custom effects,
       // prefer inst.effect === "visage".
       if (inst.ability === "boss_emissary_unbearableVisage") { visageGaze(s, a, inst.tiles); return; }
-      { const t = H.Greedigut?.resolve(s, a, inst, why) || H.Cryptobiosphere?.resolve(s, a, inst) || H.Tally?.resolve(s, a, inst, why); if (t === true) return; if (t) inst = t; }   // Exile G1 Notice; CB2 spore/root/curl/knit; the ledger boss (engine/tally.js)
+      { const t = H.Greedigut?.resolve(s, a, inst, why) || H.Cryptobiosphere?.resolve(s, a, inst) || H.GaiaMoves?.resolve(s, a, inst) || H.Tally?.resolve(s, a, inst, why); if (t === true) return; if (t) inst = t; }   // Exile G1 Notice; CB2 spore/root/curl/knit; the ledger boss (engine/tally.js)
       if (inst.ability === "bastionCollapse" && ab(inst.ability)?.fold) inst = bastionFold(s, a, inst, why);   // Bastion Collapse: the boundaries in reach set its weight
       if (inst.effect === "imaginedRehearsal") {
         a.status.imaginedRehearsal = { label: "Pictured arrival", owner: a.id, hints: C.rules.imagination.rehearsalHints, expiresAt: a.ownerTurns + 1 };
@@ -1107,7 +1108,7 @@
         MaidSystems.invalidateMaintenance(s, inst.aim[0], inst.aim[1]);
       if (inst.effect === "tenant") { H.tenantResolve?.(s, a, inst); return; }   // Exile tenancy: a lent power (engine/tenancy.js)
       if (inst.effect === "fruit") { H.fruitResolve?.(s, a, inst); return; }   // Sinkerfruit techniques (engine/fruit.js)
-      if (ClassRuntime && inst.effect === "classEffect") { ClassRuntime.resolve(s, a, inst, {...classH(),Factions:H.Factions,Parley:H.Parley,Inspiration:H.Inspiration,markServed:H.markServed,chargeNow:H.chargeNow,markSpent:H.markSpent,plantName:(o)=>vegetation?.label(o)}); return; }   // ClassRuntime
+      if (ClassRuntime && inst.effect === "classEffect") { ClassRuntime.resolve(s, a, inst, {...classH(),pactLeave:H.pactLeave,Factions:H.Factions,Parley:H.Parley,Inspiration:H.Inspiration,markServed:H.markServed,chargeNow:H.chargeNow,markSpent:H.markSpent,plantName:(o)=>vegetation?.label(o)}); return; }   // ClassRuntime
       if (inst.effect === "hexScreen") {   // the Cyborg form's ward (docs/brain-chip.md): replaced, never added to
         const reach = ab(inst.ability).radius || 1, held = Object.values(s.actors).filter((u) => !u.defeated && !u.status?.buried && u.side === a.side && dist(s, a.x, a.y, u.x, u.y) <= reach);
         for (const u of held) u.status.ward = { label: "Hex Screen", owner: a.id, protection: inst.protection, expiresAt: a.ownerTurns + 1 };
@@ -1419,7 +1420,7 @@
         const control = H.groundControl(s, source);
         if (control >= 1) log(s, { kind: "terrain", actor: source.id, tiles: inst.tiles, text: `${source.name} knows this ground: a controlled strike, and the dirt is left whole.` });
         else {
-          const r = structures.groundImpact(moduleArena(s.arena), inst.tiles, inst.potency * inst.mult * (source.passives?.groundDamageMul || 1) * (1 - control), { from: [source.x,source.y], channel: inst.damageType, destructive: !!inst.destructive });
+          const arena = moduleArena(s.arena), r = structures.groundImpact(arena, inst.holdCliffs ? inst.tiles.filter(([x, y]) => !structures.cliffInfo(arena, x, y)) : inst.tiles, inst.potency * inst.mult * (source.passives?.groundDamageMul || 1) * (1 - control), { from: [source.x,source.y], channel: inst.damageType, destructive: !!inst.destructive });
           s.arena = engineArena(r.arena); applyTerrainEvents(s, source, r.events);
           const solid = r.events.find(ev => ev.solid)?.solid || 0;
           if (solid) H.landWound(s, source, "groundTile", solid * (1 - control), inst.tiles);
@@ -1547,7 +1548,7 @@
       if (t.defeated) return;
       for (const watcher of Object.values(s.actors)) {
         const ow = watcher.status.overwatch;
-        if (!ow || ow.expiresAt <= watcher.ownerTurns || watcher.defeated || watcher.side === t.side || watcher.id === t.id) continue;
+        if (!ow || ow.expiresAt <= watcher.ownerTurns || watcher.defeated || watcher.side === t.side || watcher.id === t.id || H.Christmas?.holds(s, watcher, t)) continue;
         if (dist(s, fx, fy, watcher.x, watcher.y) <= ow.range || dist(s, t.x, t.y, watcher.x, watcher.y) > ow.range) continue;
         const conc = t.status.concealed; if (conc && (conc.until == null || conc.until >= t.ownerTurns)) continue;
         watcher.status.overwatch = null; watcher.tempoDebt = (watcher.tempoDebt || 0) + ow.owed;
@@ -1797,6 +1798,6 @@
       return true;
     }
     const resolveAbilityOuter = (s, a, inst) => { let r; const did = H.watchUse(a, () => { r = resolveAbility(s, a, inst); }, () => H.settleClassCharge(s, a, inst, { struck: 0, served: true })); H.settleClassCharge(s, a, inst, did); if (!inst?.refused) arcaneRider(s, a, inst); return r; };   // a refused cast (contract, sealed dream) carries no rider
-    return { lodgeSeeds, sproutSeeds, resolveAbility: resolveAbilityOuter, resolveDreamAbility, moduleArena, engineArena, applyTerrainEvents, applyTerrainDamage, strikeObject, knock, carry, seedSlime, slimeAt };
+    return { seedThorn, lodgeSeeds, sproutSeeds, resolveAbility: resolveAbilityOuter, resolveDreamAbility, moduleArena, engineArena, applyTerrainEvents, applyTerrainDamage, strikeObject, knock, carry, seedSlime, slimeAt };
   })();
 });

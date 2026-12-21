@@ -1,0 +1,277 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "card-02.png (Whimbrel Fast BD, Venice)",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    286,
+    480
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    282,
+    476
+   ],
+   "foot_point_px": [
+    143.0,
+    476
+   ],
+   "sha256": "cd6a4660bbbcf069dc4bba2de0286da2d763efff5b8cde024e587a2a07c6a237"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    485,
+    474
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    481,
+    470
+   ],
+   "foot_point_px": [
+    242.5,
+    470
+   ],
+   "sha256": "339e79caccefd5115cc8ca3c95b900184e1cd2b330368a4600ac0f9f3e9267fc"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    415,
+    476
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    411,
+    472
+   ],
+   "foot_point_px": [
+    207.5,
+    472
+   ],
+   "sha256": "24d9b15b46d1d52eff1ee6f4fec92cc984bd7cd0423b72ec7e028ea92e4c2338"
+  },
+  "cast.png": {
+   "pixel_size": [
+    430,
+    428
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    426,
+    424
+   ],
+   "foot_point_px": [
+    215.0,
+    424
+   ],
+   "sha256": "39b71e45823b745fb1e15957f9bf78fc656c81d45148aa741d3de02f45ce0adb"
+  },
+  "dream-open.png": {
+   "pixel_size": [
+    351,
+    459
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    347,
+    455
+   ],
+   "foot_point_px": [
+    175.5,
+    455
+   ],
+   "sha256": "c672d3aee08682f8675e07752646a715c46c77c2c865f056318fea11973d22db"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    441,
+    455
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    437,
+    451
+   ],
+   "foot_point_px": [
+    220.5,
+    451
+   ],
+   "sha256": "7255ea12e0434e6f0e468477833f05afdc10175c3c77f313cd8a0a6d96fe6662"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    440,
+    456
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    436,
+    452
+   ],
+   "foot_point_px": [
+    220.0,
+    452
+   ],
+   "sha256": "050029f85347b778a4c25f2f1389df2255e4ac2650864b8bdffabd954ad1f2a4"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    443,
+    455
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    439,
+    451
+   ],
+   "foot_point_px": [
+    221.5,
+    451
+   ],
+   "sha256": "7d6fb50f3cbe0a8043fafc0149e7c9543a00fdd7e4905518961225ac041d3552"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    443,
+    457
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    439,
+    453
+   ],
+   "foot_point_px": [
+    221.5,
+    453
+   ],
+   "sha256": "ba49de836ba3bd94eb51886b012cc197117236d3ecd7868999dc455385c185b7"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    444,
+    456
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    440,
+    452
+   ],
+   "foot_point_px": [
+    222.0,
+    452
+   ],
+   "sha256": "b6242910e6246e984ca2a5862e0899c31c7e2fe9bb4d5c2e0164c168fd786c94"
+  },
+  "idle.png": {
+   "pixel_size": [
+    295,
+    483
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    291,
+    479
+   ],
+   "foot_point_px": [
+    147.5,
+    479
+   ],
+   "sha256": "1301142a5b0890bd5c044643c77afccd42e7287ee9e0b48bc77c0f196c5f6f5c"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    403,
+    396
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    399,
+    392
+   ],
+   "foot_point_px": [
+    201.5,
+    392
+   ],
+   "sha256": "8eceade2fd1d9d0f325797a10aa9c2ce7c189b2465582470d5d615ec91aac42f"
+  },
+  "punch.png": {
+   "pixel_size": [
+    428,
+    462
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    424,
+    458
+   ],
+   "foot_point_px": [
+    214.0,
+    458
+   ],
+   "sha256": "1fc7bdc6fad252bc401acdcb8581b390d22d531701f535c3f942e7bbfed8cfc1"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    486,
+    509
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    482,
+    505
+   ],
+   "foot_point_px": [
+    243.0,
+    505
+   ],
+   "sha256": "2209942711dbb677658e2a2dcf64d847f163678eb70a5dc726a31ecdc8f00ace"
+  },
+  "walk.png": {
+   "pixel_size": [
+    294,
+    486
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    290,
+    482
+   ],
+   "foot_point_px": [
+    147.0,
+    482
+   ],
+   "sha256": "cd6f98b5839db53ed8e1505580b97490190b3fc796e0cf7ba0c3629a5b46bf59"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  287,
+  475
+ ],
+ "foot_point": [
+  147,
+  479
+ ],
+ "note": "Ten poses, five faces. Faces right. The open ledger at his feet is his cast."
+}

@@ -128,7 +128,7 @@
     }
     const n = Math.max(0, Math.floor(vow.inspiration || 0)); if (n) a.inspiration = Math.max(0, (a.inspiration || 0) - n);
     const bound = rs.length ? `bound by ${rs.map((id) => RESTRICTIONS[id].name).join(" and ")}` : "bound by nothing";
-    H.log(s, { kind: "vow", actor: a.id, inspiration: n, text: `${a.name} swears a vow: ${b.name}, ${bound}${n ? `, paid with ${n} Inspiration (${a.inspiration} left)` : ""}.`,
+    H.log(s, { kind: "vow", actor: a.id, boon: vow.boon, inspiration: n, text: `${a.name} swears a vow: ${b.name}, ${bound}${n ? `, paid with ${n} Inspiration (${a.inspiration} left)` : ""}.`,
       why: [b.text, ...rs.map((id) => `${RESTRICTIONS[id].name}: ${RESTRICTIONS[id].text}`), ...(n ? [`Inspiration pays ${n} of the price in place of a restriction.`] : [])] });
     return b.effect;
   }

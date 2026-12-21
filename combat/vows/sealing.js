@@ -104,7 +104,7 @@
     return VESSELS.find((v) => vesselHolds(v, need) && (p[v] || 0) > 0) || null;
   }
   function gateOf(s, foe) {
-    if (!foe || foe.defeated) return null;
+    if (!foe || foe.defeated || foe.toy) return null;   // a Wind-Up Toy has no mind to hold (CVD1t)
     if (foe.persuaded) return "willing";
     if (foe.status?.grappled) return "held";
     if ((foe.willpower ?? foe.maxWillpower ?? 1) <= 0) return "broken";

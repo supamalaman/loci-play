@@ -68,6 +68,17 @@
       return u.tempoDebt > 0 ? Math.max(min, Math.round(u.tempoDebt * mul)) : 0;
     }
 
+    // CVD1p: reduce only the loan that is actually landing, before the debt cap and overflow. A call's fee is separate.
+    function dueAmount(s, u, loan, by) {
+      if (!(loan.debt > 0) || !Tally.is(by) || loan.label === "Easy Terms" || loan.label === "Fronted Tempo"
+          || !H.Christmas?.canBreak(u, by)) return loan.debt;
+      H.Christmas.spendBreak(u);
+      const spared = Math.min(C.rules.cycleBreaker.loanAp, loan.debt);
+      log(s, { kind: "tally", actor: by.id, target: u.id,
+        text: `Cycle Breaker forgives ${spared} AP of the Tallyman’s loan${loan.label ? ` (${loan.label})` : ""}.` });
+      return loan.debt - spared;
+    }
+
     const Tally = {
       is: (u) => !!u && u.boss === BOSS,
       lender(s) { return s.tallyInert ? null : Object.values(s.actors || {}).find((u) => Tally.is(u) && live(u)) || null; },   // tallyInert: the sim baseline (the same body, no ledger)
@@ -121,12 +132,16 @@
         if (loans?.length && loans.some(gone)) { a.tally.loans = loans.filter((l) => !gone(l)); log(s, { kind: "tally", actor: a.id, text: `${a.name}'s open loans die with the lender.` }); }
         if (a.tally?.loans?.length) {
           const due = [];
-          for (const l of a.tally.loans) { l.turns -= 1; if (l.turns <= 0) due.push(l); }
+          // loanLives ties older loans without a lender id to the live Tallyman. Resolve the whole batch
+          // before any overflow hits, since each one needs a real actor to collect the excess.
+          for (const l of a.tally.loans) {
+            l.turns -= 1;
+            if (l.turns <= 0) due.push({ loan: l, lender: s.actors[l.by] || Tally.lender(s) });
+          }
           a.tally.loans = a.tally.loans.filter((l) => l.turns > 0);
-          for (const l of due) {
-            const lender = s.actors[l.by] || { id: l.by, name: "The Tallyman", side: "enemy" };
-            const land = Tally.charge(s, lender, a, l.debt);
-            log(s, { kind: "tally", actor: l.by, target: a.id, text: `${a.name}'s loan falls due: ${l.debt} AP (${l.label})${land < l.debt ? `; ${l.debt - land} AP past the limit comes out of Life Force` : ""}.` });
+          for (const { loan: l, lender } of due) {
+            const debt = dueAmount(s, a, l, lender), land = Tally.charge(s, lender, a, debt);
+            log(s, { kind: "tally", actor: lender.id, target: a.id, text: `${a.name}'s loan falls due: ${debt} AP (${l.label})${land < debt ? `; ${debt - land} AP past the limit comes out of Life Force` : ""}.` });
           }
         }
         return Tally.binds(s, a) ? L().floor : 0;
@@ -227,7 +242,7 @@
           const loans = (u.tally?.loans || []).filter((l) => Tally.his(s, l));   // his loans only: another lender's stay on their own terms
           if (!loans.length && !(u.tempoDebt > 0)) continue;
           Tally.book(u).loans = u.tally.loans.filter((l) => !Tally.his(s, l));
-          for (const l of loans) Tally.charge(s, a, u, l.debt);
+          for (const l of loans) Tally.charge(s, a, u, dueAmount(s, u, l, s.actors[l.by] || a));
           Tally.charge(s, a, u, M.fee);
           const owed = Tally.owedHim(s, u), dmg = Math.min(M.cap, Math.round(M.base + M.per * owed));
           log(s, { kind: "tally", actor: a.id, target: u.id, text: `${u.name}'s account is called in: ${owed} AP owed.` });

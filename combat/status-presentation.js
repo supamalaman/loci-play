@@ -67,6 +67,7 @@
     heldTones: { name: "Holding tones", help: "Named tones held: verses hit harder per tone, and nearby allies knit at your turn starts. Damage or distance breaks the hold." },
     imaginedRehearsal: { name: "Rehearsed", help: "Rehearsed the summon: extra hints toward the imagined form." },
     inputFilter: { name: "Filtering", help: "Filtering one harm channel: other channels hit softer, and a matching Typed Channel silences." },
+    christmasDebt: { name: "In his debt", text: "$", color: "#f08c83", help: "Owed to the Christmas Villain: the next hit that hurts this fighter costs this much more, and then the debt is paid. It is void if he falls." },
     intercept: { name: "Covered", help: "Someone stands ready to step between you and the next hit." },
     maidProtected: { name: "Maid's protection", help: "The maid's protection: the next incoming hit lands ×0.5." },
     onePossession: { name: "One Possession", help: "Damage focused on its one mark." },
@@ -145,6 +146,17 @@
       if (key === "quarry" && value.by) row.detail = `hunted by ${who(value.by) || value.by}`;
       if (key === "establishedGuard" && finite(value.mul)) row.detail = `next shield-side hit ×${value.mul}`;
       if (key === "inputFilter" && value.channel) row.detail = String(value.channel);
+      if (key === "christmasDebt" && finite(value.amount)) {
+        row.count = value.amount;
+        row.detail = `+${value.amount} on the next hit that hurts`;
+        // Read the current allowance, not the one at billing. A Tallyman loan can use it first.
+        const by = (actors || state?.actors)?.[value.by];
+        const left = Math.min(2, Math.floor(a.perkMods?.ranks?.cycleBreaker || 0)) - (a.cycleBreakerUsed || 0);
+        if (left > 0 && (!by || (by.boss === "christmasVillain" && by.side !== a.side))) {
+          row.detail = `+${value.amount} · Cycle Breaker may cancel it`;
+          row.help = "If Cycle Breaker has a use left when this debt comes due, the hit deals no extra damage. The debt vanishes if the Christmas Villain falls.";
+        }
+      }
       if (key === "intercept" && value.by) row.detail = `${who(value.by) || value.by}${finite(value.uses) ? `, ${value.uses} left` : ""}`;
       if (key === "onePossession" && finite(value.multiplier)) row.detail = `×${value.multiplier} on its mark`;
       if (key === "imaginedRehearsal" && finite(value.hints)) row.detail = `+${value.hints} hints`;
@@ -253,7 +265,7 @@
     pact: { glyph: "§", color: "#c9b3e8", label: "Agreement" },       // terms someone is held to
   };
   const KIND_KEYS = {
-    harm: "poison burning infected seedLodge inebriated tippingPoint bleed drowning exposed quarry dread marked soaked woozy disheartened outlaw contempt hospitalityRejected entranced",
+    harm: "poison burning infected seedLodge inebriated tippingPoint bleed drowning exposed quarry dread marked soaked woozy disheartened outlaw contempt hospitalityRejected entranced christmasDebt",
     limit: "stun wrapped soothed asleep entangled rooted stagger silenced choked nigariSlow sampleTray slowStart slimed grounded held hyphalNet lockMove grappled constrained prone foldedAway afraid trapped detained crownEntranced petrified commandment friction",
     protect: "guard stance ward membrane takeRoot sharedBurden lawsProtection rememberedThreats immovable anchor tauntProtection guestRight malnote cushion domeHarmonic establishedGuard inputFilter intercept maidProtected",
     strengthen: "scramble moveAdd rangeBuff routeBudget catharsis attention cornerAdvice stillStance bloodyHands cyphPocket imaginedRehearsal onePossession order whatIf blur totem",

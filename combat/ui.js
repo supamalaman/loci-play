@@ -5,7 +5,7 @@
 //   const ui = ConceptCombatUI.mount(hostEl, { onExit, params });   ui.destroy();
 (function (root) {
   // Empty until a later slice adds web/combat/ui/<part>.js. mount() installs the list onto U.
-  const UI_PARTS = [];
+  const UI_PARTS = ["sprites"];
   const C = root.ConceptCombatContent;
   const FX = root.ConceptCombatFX;
   const FXS = root.ConceptCombatFXSprites;
@@ -62,6 +62,7 @@
   const BOSS = root.ConceptCombatBosses;
   const BR = root.ConceptCombatBossRush || null;   // modes/boss-rush.js: the Omega list, each fight's setup, the record
   const TOWN = root.ConceptCombatTown || null;   // town/town.js: the walkable town that opens the menu screens (docs/town-hub.md)
+  const XM = root.ConceptCombatChristmas || null;   // christmas/encounter.js: the Christmas Villain and his daughter, behind their own button (R-20261220-14)
   const SW = root.ConceptCombatSecretWarrior || null;   // modes/secret-warrior.js: the Tallyman's own fight (revealed 2026-10-20)
   const SN = root.ConceptCombatSecretWarriorNext || null;
   const featuredSecret = root.ConceptCombatEncounterRuntime?.featuredEncounter || SN;
@@ -180,7 +181,7 @@
     // Rituals (Mala, 2026-10-20): dreams, Palace summons, capture ritual, communes, rites, Contains Multitudes and
     // Become the Integrated Self all ride one tab; the old Dream drawer folded into it.
     { id: "drawer:rituals", label: "Rituals ▸", title: "Rituals", has: (id) => ["dreamSpace", "aura", "wakeDream", "familiars", "summons", "orderSummonUltimate", "stretchLeash", "multitudes", "dismissEmbodiment", "becomeGolden", "commune", "communeIngredient", "communeStructure", "nameDream", "ritual", "ritualHold", "bead", "riteWords", "riteSigils", "riteBlood", "riteDeep", "riteBurial", "riteTea", "riteComplete", "riteAbandon", "riteNote", "tameBeast", "markVessel", "callPack", "palingenesis", "palingenesisBurn", "astralProject", "astralReturn", "dive", "surface", "readSite", "takeFind", "flameOpen", "flameSustain", "flameNote", "lavaOpen", "lavaNote"].includes(id) || id === "mockTrial" || id === "declarePresence" || id.startsWith("declareWard:") || id.startsWith("focusDream:") || id.startsWith("treeant") || id.startsWith("maxChannel") || id.startsWith("riteTog:") || id.startsWith("plantOrgonite") || id.startsWith("rewriteProgram:") || id.startsWith("readSite:") || id.startsWith("takeFind:") },   // Sunken Ruins BD3: Read rows ride one id per answer choice
-    { id: "drawer:talk", label: "Talk ▸", title: "Talk", has: (id) => id === "insight" || id === "trial" || id === "convene" || id === "stakes" || id.startsWith("accept:") || id.startsWith("decline:") || id.startsWith("terms:") || id.startsWith("convert") || id.startsWith("display:") || id.startsWith("borrow:") || id.startsWith("order:") || id === "repayDebt" || id === "settleVisit" || id === "declareBankruptcy" },
+    { id: "drawer:talk", label: "Talk ▸", title: "Talk", has: (id) => id === "insight" || id === "talkDown" || id === "trial" || id === "convene" || id === "stakes" || id.startsWith("accept:") || id.startsWith("decline:") || id.startsWith("terms:") || id.startsWith("convert") || id.startsWith("display:") || id.startsWith("borrow:") || id.startsWith("order:") || id === "repayDebt" || id === "settleVisit" || id === "declareBankruptcy" },
     // Observe is its own tab now; studying a plant stays here, but the commune selection moved to Rituals.
     { id: "drawer:observe", label: "Observe ▸", title: "Observe", has: (id) => ["observe", "investigate", "observeSelf"].includes(id) || id?.startsWith("journal:") || id?.startsWith("finding:") },
     { id: "drawer:scout", label: "Scout ▸", title: "Scout", has: (id) => ["placeTrap", "disarm", "overwatch"].includes(id) || id?.startsWith("catchFish:") },
@@ -205,13 +206,6 @@
     return { guard: 0, take: 0, reach: E.dodgeReach(s, defender.id), dodge: Math.ceil(E.dodgeCost(s, defender.id, s.pending?.attacker || null) * (E.slimedCostMul ? E.slimedCostMul(s, defender.id) : 1)),   // loop#1a250f6c82c: a slimed dodge previews what it charges
       reaction: defender.freeReactionVs === s.pending?.attacker ? "free reaction" : "1 reaction",
       debt: s.order[s.turnIndex] !== defender.id, dodgeAvailable: options.some(o => o.kind === "reposition") };
-  }
-  function trueFormSummary(a) {
-    const form = root.ConceptCombatSummons?.activeForm(a); if (!form) return "";
-    const T = form.technique, state = a.summon.technique;
-    const traits = (form.traits || []).map(t => `<span title="${esc(t.text)}">${esc(t.name)}</span>`).join(" · ");
-    const tech = T ? `<div class="cc-muted" title="${esc(T.text)}">Technique: ${esc(T.name)} · ${state?.cooldown > 0 ? `ready in ${state.cooldown} turn${state.cooldown === 1 ? "" : "s"}` : "ready at its next turn"}</div>` : "";
-    return `${traits ? `<div class="cc-muted">Traits: ${traits}</div>` : ""}${tech}`;
   }
   const k = (p) => p[0] + "," + p[1];
   const advertisedReach = (m) => m.area.shape === "radius" ? m.area.radius : m.delivery === "routed" ? m.routeBudget : m.range;
@@ -240,196 +234,7 @@
   const applyTextSize = (v) => { textSizeNow = v; if (typeof document === "undefined" || !document.documentElement) return; if (v === "standard") delete document.documentElement.dataset.text; else document.documentElement.dataset.text = v; };
   applyTextSize(textSizeNow);
   const textPx = (n) => { const T = TEXT_SIZES[textSizeNow]; return T.step === 1 ? n : Math.max(T.floor, n * T.step); };   // canvas reading text (action cues, speech bubbles); map labels follow the map's zoom instead
-  const SPRITE = { warden: "#e9c46a", pathfinder: "#d98bd0", sieve: "#8fb3ff", student: "#8fb3ff",
-    earthkeeper: "#b29a70", ranger: "#8db4d4", rain: "#66b7c7", mason: "#c58a69", ecology: "#86c88c",
-    planner: "#bc9be8", gardener: "#a8cc75", arantxa: "#e392be", last_span: "#d6c4a0",
-    actor: "#e392be", supermodel: "#f2b8cc", agi: "#82d7df", scientist: "#94bde8", "animal-tamer": "#a8cc75", "police-officer": "#84a7e8", magistrate: "#3b5ba9", architect: "#d8b277", soldier: "#d48b72", "yoga-instructor": "#bea0ea", president: "#d8dff0",
-    cyph: "#7dc695", maid: "#c9ad8b", general: "#6f7c4a", bastet: "#d8b45a", the_king: "#d9b66a", mitsuko: "#d58b9e", "mitsuko-true-form":"#c09aff", inner_child: "#ecd18b", perimeter_guardian: "#87b9a5", napoleon: "#c99344", kobe: "#5bb0a0", aristotle: "#d4ca9e", genghis_khan: "#b97359", zherm: "#8acb7b", little_king: "#e6ba64", director: "#c9a0dc",
-    "visitor-grey": "#b9c6c9", "visitor-ship": "#4f7fd6", "visitor-scientist": "#9fb6d6", "warden-symbiote": "#3fae6a", "kaiju-form": "#6f8a3a", "oni-form": "#c0392b", "neo-warden-dragon": "#3fd36b", "neo-warden-cyberpunk": "#c9a24a", "neo-warden-purple-neon": "#a95df0",
-    "hooded-cyber-rogue": "#8f7ae8", "child-of-the-future": "#f2d38a", "futuristic-armored-ninja": "#7fb2d9" };
-  const TRUE_FORM_SPRITES = ["genghis-khan-true-form", "kobe-true-form", "perimeter-guardian-true-form", "aristotle-true-form", "little-king-true-form", "inner-child-true-form", "zherm-true-form", "napoleon-true-form", "the-king-true-form"];
-  for (const key of TRUE_FORM_SPRITES) SPRITE[key] = "#d8b45a";
-  const MAX_SPRITES = ["cyber-napoleon", "mitsuko-max", "max-khan"];   // MAX forms (beyond true form; permanent for the stay)
-  for (const key of MAX_SPRITES) SPRITE[key] = "#d9ccff";
-  const PLAYER_POSES = ["idle", "walk", "cast", "block", "punch", "knocked-out"];
-  const SPRITE_DIR = { tourist:"tourist", kaiba:"kaiba", "neo-warden":"neo-warden", "paladin-crusader":"paladin-crusader", archivist:"archivist", "archivist-kaiba":"archivist-kaiba", warden: "player", pathfinder: "pathfinder", sieve: "sieve", student: "student", "student-journeyman": "student-journeyman", "student-master": "student-master",
-    earthkeeper: "earthkeeper", ranger: "ranger", rain: "rain", mason: "mason", ecology: "ecology", "animal-tamer": "animal-tamer", "police-officer": "police-officer", magistrate: "magistrate",
-    planner: "planner", gardener: "gardener", arantxa: "arantxa", last_span: "last-span",
-    actor: "actor", "actor-m": "actor-m", "actor-f": "actor-f", supermodel: "supermodel", agi: "agi", scientist: "scientist", architect: "architect", soldier: "soldier", "yoga-instructor": "yoga-instructor", president: "president", "knight": "knight", "paladin": "paladin", "pharaoh": "pharaoh", "daedalus": "daedalus", "samurai": "samurai", "gemini": "gemini", "wizard": "wizard", "jujutsu-sorcerer": "jujutsu-sorcerer", "super-hero": "super-hero", "super-heroine": "super-heroine", "super-villain": "super-villain", "defective-machine": "defective-machine", "teleporter": "teleporter", "mutant-boar": "mutant-boar", "boarman": "boarman", "anime-protagonist": "anime-protagonist", "mma-fighter": "mma-fighter", kickboxer: "kickboxer", fighting_coach: "fighting-coach", "fighting-coach": "fighting-coach", freemason: "freemason", "detective": "detective",
-    rapper:"rapper", musician:"musician", bard:"bard", "jazz-musician":"jazz-musician", ninja: "ninja", "agent-swarm":"agent-swarm", thief: "thief", dream_hound: "hound", dream_witness: "witness", dream_amber: "amber-host", dream_salt: "salt-heir", dream_customer: "unfinished-customer", customer: "customer", "police-officer": "police-officer",
-    "dream-vampire": "dream-vampire", "dream-mummy": "dream-mummy", "dream-skeleton": "dream-skeleton",
-    "dream-frankenstein": "dream-frankenstein", greek_hero: "greek-warden", "greek-warden": "greek-warden", "dream-zombie": "dream-zombie", "dream-werewolf": "dream-werewolf", "dream-ghost": "dream-ghost", "gold-form": "gold-form",
-    dragon: "dragon-boss", oni: "oni-boss", kaiju: "kaiju-boss", "gaia-wounded": "gaia-wounded", "gaia-accord": "gaia-accord", gaia: "gaia-accord", emissary: "emissary-boss", tallyman: "tallyman", sealednext: "sealednext", sealedr3: "sealedr3", sasquatch: "sasquatch",   // Gaia as the boss rush fields her (modes/boss-rush.js); accord = restored ally form (land.js setGaiaForm)
-    esker: "esker", "modern-artist": "modern-artist", "field-botanist": "field-botanist", cyph: "cyph", hypebeast: "hypebeast", "tech-billionaire": "tech-billionaire", "oil-billionaire": "oil-billionaire", doctor: "doctor", odysseus: "odysseus", maid: "maid", anime_duelist: "anime-duelist", snail_knight: "snail-knight", "snail-knight": "snail-knight", "anime-duelist": "anime-duelist", general: "general", bastet: "bastet", the_king: "the_king", mitsuko: "mitsuko", "mitsuko-true-form":"mitsuko-true-form", inner_child: "inner_child", perimeter_guardian: "perimeter_guardian",
-    napoleon: "napoleon", kobe: "kobe", aristotle: "aristotle", genghis_khan: "genghis_khan", zherm: "zherm", little_king: "little_king", "monkey-king": "monkey-king", director: "director", barbarian: "barbarian", clockwork: "clockwork", rogue: "rogue", medusa: "medusa", cleric: "cleric", steam_walker: "steam_walker", ornithopter: "ornithopter", engineer: "engineer",
-    mycologist: "mycologist", hacker: "hacker", sailor: "sailor", astronaut: "astronaut", "ritual-chanter": "ritual-chanter", mangaka: "mangaka", "aviator-hero": "aviator-hero", "jiang-qing": "jiang-qing", "android-maker": "android-maker", origamist: "origamist", starfarer: "starfarer", pioneer: "pioneer",
-    celestial_priestess: "celestial_priestess", cyanotype_artist: "cyanotype_artist", new_oni: "new_oni", artemesia: "artemesia", fbi_agent: "fbi_agent", telekinetic_hero: "telekinetic_hero", deepsea_warrior: "deepsea_warrior", black_armor: "black_armor", oni_yokozuna: "oni_yokozuna", black_swan_warrior: "black_swan_warrior", forest_spirit: "forest_spirit", neon_dj: "neon_dj", cloaked_drifter: "cloaked_drifter", neon_idol: "neon_idol", jpop_idol: "jpop_idol", mao_zedong: "mao_zedong", ember_judge: "ember_judge", devouring_mother: "devouring_mother", tactical_operative: "tactical_operative", celest_crystal: "celest-crystal", "celest-crystal": "celest-crystal", cuban_rooster: "cuban-rooster", "cuban-rooster": "cuban-rooster",
-    frogan: "frogan", shaman: "shaman", "feathered-shaman": "feathered-shaman", hedge_witch: "hedge_witch", robot_mechanic: "robot_mechanic",
-    "visitor-grey": "visitor-grey", "visitor-ship": "visitor-ship", "visitor-scientist": "visitor-scientist", "warden-symbiote": "warden-symbiote", "kaiju-form": "kaiju-form", "oni-form": "oni-form", "neo-warden-dragon": "neo-warden-dragon", "neo-warden-cyberpunk": "neo-warden-cyberpunk", "neo-warden-purple-neon": "neo-warden-purple-neon",   // learned forms (2026-10-17): both face left (the default)
-    "hooded-cyber-rogue": "hooded-cyber-rogue", "child-of-the-future": "child-of-the-future", "futuristic-armored-ninja": "futuristic-armored-ninja",   // Longtermism (2026-10-22): the rogue faces right; the Child faces right; the ninja reads left (default)
-    "martial-artist": "martial-artist", "martial-artist-ascended": "martial-artist-ascended",   // Martial Artist (2026-10-22): base + gold ascended form
-    raven: "raven", "raven-flying": "raven-flying", mosaic: "mosaic", greedigut: "greedigut", cryptobiosphere: "cryptobiosphere", triumvirate_hero: "triumvirate_hero",   // Raven K2: faces right in the sheet (cut-build NOTE); dodge and knockback recoil left; Mosaic (T2a summon / Ordeal)
-    "goethe": "goethe", "goethe-true-form": "goethe-true-form", "goethe-ascended": "goethe-ascended",   // Goethe hot-build (2026-10-27): Young palace summon + True-Form Dream manifestation + Ascended Scholar max form (art only; no engine wiring yet)
-    "roman-emperor": "roman-emperor", "greek-hero": "greek-hero",   // Roman Emperor S1 (2026-11-24): callable normal form + Marcus Aurelius true form (the greek-hero folder holds Marcus art per cursor-marcus-aurelius-cut)
-    storm_mage: "storm_mage", tree_spirit: "tree_spirit", disheveled_politician: "disheveled_politician", astral_security: "astral_security", mesoamerican_priestess: "mesoamerican_priestess",
-    celestial_astral: "celestial_astral", moonflower: "moonflower", archivist_elf: "archivist_elf", bard_elf: "bard_elf", lying_lawyer: "lying_lawyer",   // hot builds wave 4 (2026-10-23)
-    "hot-pot-berserker": "hot-pot-berserker", chef: "chef", seedkeeper: "seedkeeper", memorialist: "memorialist", pearl_diver: "pearl_diver", ferryman: "ferryman",   // hot builds wave 5 (2026-10-24): Posterity + Wake 3v3 buildup
-    "teal-eel": "teal-eel", "remora-adventurer": "remora-adventurer",   // Wake hot builds (2026-11-11): sheets cut the same day; both sheets face right (eel: re-checked by eye 2026-11-12, Fid BD inbox row; set in SPRITE_FACES_RIGHT below)
-    "florence-oloo": "florence-oloo", "chitinous-archbishop": "chitinous-archbishop", "chitin-bishop": "chitin-bishop", "creature-combat": "creature-combat", eldritch: "eldritch",   // Hot-build cuts F1, the Forum five (Gunwale BD, 2026-11-14)
-    "treasure-hunter": "treasure-hunter", treasure_hunter: "treasure-hunter", "golden-relic-hunter": "golden-relic-hunter",   // the Treasure Hunter (TH1): base form and the gold relic form (state relicGold swaps unit.sprite)
-    orgonite_trooper: "manavu-anti-gravity-soldier", leviathan_suit: "manavu-anti-gravity-blue", scale_firmware: "manavu-future-warrior-crimson-reptilian", white_jacket_gunner: "manavu-future-warrior-white-jacket-gunner", bronze_admin: "manavu-space-admin-bronze-hooded", horned_suit: "manavu-space-admin-crimson-horned",
-    "manavu-anti-gravity-soldier": "manavu-anti-gravity-soldier", "manavu-anti-gravity-blue": "manavu-anti-gravity-blue", "manavu-future-warrior-crimson-reptilian": "manavu-future-warrior-crimson-reptilian", "manavu-future-warrior-white-jacket-gunner": "manavu-future-warrior-white-jacket-gunner", "manavu-space-admin-bronze-hooded": "manavu-space-admin-bronze-hooded", "manavu-space-admin-crimson-horned": "manavu-space-admin-crimson-horned",
-    hanuman: "hanuman", "hanuman-chibi": "hanuman-chibi", "hanuman-giant": "hanuman-giant", jambavan: "jambavan", rama: "rama", lakshmana: "lakshmana", sita: "sita", "auditor-goblin": "auditor-goblin", auditor_goblin: "auditor-goblin", "magenta-trickster": "magenta-trickster", magenta_trickster: "magenta-trickster", hypnotist: "hypnotist", ravana: "ravana", kumbhakarna: "kumbhakarna", "shadow-archer": "shadow-archer", mandodari: "mandodari", surpanakha: "surpanakha", jatayu: "jatayu",   // Hanuman (2026-10-24): base, monkey and giant forms (State Kit body.sprite)
-    bard_artificer: "bard-artificer", big_game_hunter: "big-game-hunter", burlesque_dancer: "burlesque-dancer", clown: "clown", mma_fighter_alternate: "mma-fighter-alternate", hermes: "hermes", kaikeyi: "kaikeyi",
-    "arctic-guardian": "arctic-guardian", arctic_guardian: "arctic-guardian",   // the Arctic Guardian (AG2, claude-arctic-guardian-cut): unit.sprite is the folder name, pickers may ask by character id
-    "dark-elf-warrior": "dark-elf-warrior", dark_elf_warrior: "dark-elf-warrior",   // DE2: the character and sprite keys share the cleared cut
-    "brood-mite": "brood-mite",   // the Insect Kaiju's brood (true-forms.js callBrood): art cut 2026-11-01, registered 2026-11-08 (claude-bestiary-art-b1-build); until then the Bestiary and the battle drew a placeholder
-    "tofu-yokai": "tofu-yokai", "tofu-archer": "tofu-archer", "tofu-warden": "tofu-warden",   // the Tofu trio (random-event pack, landed 1.3.497 without art): art registered 2026-11-08 (claude-tofu-trio-art-build)
-    cactusguard: "cactusguard", cactuswar: "cactuswar", pixel_treant: "pixel-treant",   // warrior hot-builds wave 6 (Muse Berry BD, 2026-10-29); facing reviewed 2026-11-07 (claude-sprite-facing-fix-build): these keys are set right-facing in SPRITE_FACES_RIGHT below
-    "bard-artificer": "bard-artificer", "big-game-hunter": "big-game-hunter", "burlesque-dancer": "burlesque-dancer", "mma-fighter-alternate": "mma-fighter-alternate", chef: "chef" };   // fighter hot-builds wave 6 (Muse Berry BD, 2026-10-29): facing unreviewed, default left; kebab keys added RETURN-2 T-1 (renderer queries unit.sprite, the kebab art id — fighting_coach precedent); chef cut-in (Berry CU, 2026-10-30)
-  for (const key of TRUE_FORM_SPRITES) SPRITE_DIR[key] = key;
-  Object.assign(SPRITE, { greek_hero: "#c8a24a", "greek-warden": "#c8a24a" });   // Greek Hero GH1: the class art (greek-hero/ is the Roman Emperor's Marcus Aurelius, Wythe AP 2026-12-05)
-  for (const key of MAX_SPRITES) SPRITE_DIR[key] = key;
-  const TREEANT_SPRITES = ["treeant-banyan", "treeant-bristlecone"];   // per-type Treeant art (keys match their folders)
-  for (const key of TREEANT_SPRITES) SPRITE_DIR[key] = key;
-  const CARD_FAMILIARS = ["ember-moth", "hedge-sprite", "gatepost-sentry", "stone-warden", "pair-of-lanterns", "long-memory"];   // Battle Cards C3: the summon cards' familiars (keys match their sprite folders and their card art keys)
-  for (const key of CARD_FAMILIARS) SPRITE_DIR[key] = key;
-  SPRITE_DIR.control = "control";   // benchmark instrument (docs/control.md); its sheet faces right (eye-checked 2026-11-07, reversing the 2026-10-20 call), so it is in SPRITE_FACES_RIGHT below
-  SPRITE_DIR["aziza-tenant"] = "aziza-tenant"; SPRITE_DIR.kaipo = "kaipo";   // Kaipo (KA1; claude-kaipo-cut)
-  SPRITE_DIR.vesper = "vesper";   // Vesper Vale MK1 (muse-vesper-arrival-spec): the red-dress look; hostess red and widow black land with their cuts
-  for (const key of ["golden-stag", "maricha-deer"]) { SPRITE_DIR[key] = key; SPRITE[key] = "#e0ad4e"; }   // Maricha's two golden deer (content.js marichaDeer looks)
-  for (const key of ["cat-owl", "magical-slug", "monkey-companion"]) SPRITE_DIR[key] = key;   // FW1 familiars (cursor-familiar-art-wave-spec): the summon rows carry these hyphen folders as `sprite`
-  for (const key of ["instar-larva", "instar-pupa", "instar-imago"]) SPRITE_DIR[key] = key;   // Character Archive 1a21b032f85: the Instar forms' sheets ship but had no registered package, so the Archive resolved them to null
-  const SUMMON_SPRITES = ["the_king", "mitsuko", "inner_child", "perimeter_guardian", "napoleon", "kobe", "aristotle", "genghis_khan", "zherm", "little_king", "raven"];
-  SUMMON_SPRITES.push("raven-flying");   // Raven R5: faces right, like the walking bird
-  SUMMON_SPRITES.push("mosaic");   // Mosaic (T2a summon / Ordeal): faces right
-  SPRITE.archivist="#ddad58";SPRITE["archivist-kaiba"]="#ddad58";
-  SPRITE.mosaic = "#7da8c3";
-  SPRITE["roman-emperor"] = "#a83a32"; SPRITE["greek-hero"] = "#b8ad8a";   // Roman Emperor S1: imperial red, worn marble
-  SPRITE.greedigut = "#e8e4d8";
-  SPRITE.cryptobiosphere = "#6b8f5e";
-  SPRITE.triumvirate_hero = "#2f7d4a";   // hot builds trio T3a: claude-triumvirate-cut (green, gold and red)   // Exile G1: claude-greedigut-cut
-  SPRITE["modern-artist"]="#df93d4"; SPRITE["field-botanist"]="#8fbf6a"; SPRITE.kickboxer="#d9a441"; SPRITE.fighting_coach="#c7584a"; SPRITE["fighting-coach"]="#c7584a";
-  SPRITE.dream_customer="#c5a8de";
-  SPRITE.customer="#d7b07a";
-  SPRITE.kaiba="#dd9a4a"; SPRITE.kaipo="#d39a5c";
-  SPRITE["neo-warden"]=SPRITE.warden; SPRITE["student-journeyman"]=SPRITE["student-master"]=SPRITE.student;
-  const FOOT_DROP = { kraken: .5 };   // tiles lower than the middle of its body: the Kraken's splash lies on the water it fills, where a standing boss has its feet
-  const BIG_UNIT_SCALE = 3.05;   // the 2x2 bosses (dragon, oni, kaiju) are drawn at this scale
-  const SPRITE_SCALE = { "auditor-goblin":0.6, inner_child: 0.72, "inner-child-true-form": 0.72, "nettle-caterpillar": 0.72,   // the caterpillar art is wide: at full height it spanned more than its tile (Mala, 2026-10-27: "it doesnt take much for a caterpillar to be giant")
-    dragon: 3.05, oni: 3.05, kaiju: 3.05,
-    "mitsuko-max": 1.17, "max-khan": 2.2   /* MX2: a 2x1 mount; the 2x2 bosses draw at 3.05 */,   // MX1: the sun halo is the top 14% of her MAX idle; 1.17 draws her body at her true form's height (lineup: claude-max-mitsuko-build qa-evidence)
-    hanuman: 1.2, "hanuman-chibi": 0.85, "hanuman-giant": 1.6, kumbhakarna: 1.8, "dream-frankenstein": 1.5,   // Kumbhakarna: boss scale (Mala, 2026-10-23), on one tile; Dream Frankenstein one tile, 1.5x taller (R-20261110-03)   // Mala's map-scale rulings: heroic a bit larger, giant larger; the monkey reads small
-    "commune-monkeypod": 3, "commune-koa": 3, "commune-ohia": 3, "commune-wiliwili": 3, "commune-rainbowShower": 3, "commune-ulu": 3, "commune-loulu": 3,
-    "commune-passionflower": 1.8, "commune-puya": 1.8,
-    "commune-banyan": 3, "commune-bristlecone": 3, "commune-kukui": 3,
-    "commune-bamboo": 2.2, "commune-birdOfParadise": 2.2,
-    treant: 2.2,   // the shared treant fallback (a communed plant with no art of its own, e.g. Kiawe, and a risen treeant): bigger, between the shrub 1.8 and the tree 3 forms (Mala, 2026-11-03: "make it bigger")
-    "commune-hibiscus": 1.8, "commune-plumbago": 1.8, "commune-mockOrange": 1.8, "commune-indianHawthorn": 1.8, "commune-naupaka": 1.8, "commune-ti": 1.8, "commune-ohelo": 1.8, "commune-ukiuki": 1.8, "commune-pitcherPlant": 1.8, "commune-cactusGuard": 1.8, "commune-cactusWar": 1.8, "commune-mangrove": 1.8,
-    "commune-monstera": 1.4, "commune-cobraLily": 1.4, "commune-venusFlytrap": 1.4,
-    "commune-akulikuli": 1.1, "commune-sundew": 1.1, "commune-nativeFern": 1.1,
-    "aziza-tenant": 1,
-    raven: 0.25, "raven-flying": 0.38, "cat-owl": 0.5, "magical-slug": 0.5, "monkey-companion": 0.5, cryptobiosphere: 1.9, kaipo: 0.6, "golden-stag": 0.95, "maricha-deer": 0.9 };   // FW1: the three cuts are small, world height 0.5 (size.json / size-record.json)   // Raven K2: tiny, world height 0.25 of a person (Mala, 2026-10-31); pinned equal to sprites/raven/size.json; the flying set stands 1.5 times as tall with its wings up (373 px to 246), so 0.38 draws the same body
-  for (const look of C?.characters?.arantxa?.variants || []) { SPRITE_DIR[look] ||= look; SPRITE[look] ||= SPRITE.arantxa; }   // Arantxa's gowns (seeded per battle in the engine)
-  const SPRITE_POSES = Object.fromEntries([...new Set(Object.values(SPRITE_DIR))].map((folder) => [folder, PLAYER_POSES]));
-  for (const folder of ["dragon-boss", "oni-boss", "kaiju-boss", "sealedr3", "sealednext"]) SPRITE_POSES[folder] = ["idle", "walk", "cast", "block", "punch", "enraged", "knocked-out"];
-  for (const folder of ["golden-stag", "maricha-deer"]) SPRITE_POSES[folder] = ["idle", "walk"];   // a lure that never attacks: these and the recoil are all the drawings there are
-  SPRITE_POSES["gold-form"] = ["idle", "walk", "cast", "block", "punch", "knocked-out", "knee", "hurt", "infatuated", "aura"];   // knight condition poses
   const invTax = (s, u) => (root.ConceptCombatInjury?.gradeOf(u, "head") || 0) === 1 ? (s.rules.injury?.headWoundedObserveAp ?? 10) : 0;   // Investigate pays the Observe head-wound tax (Mala, 2026-10-31)
-  const SPRITE_FACES_RIGHT = Object.fromEntries(Object.keys(SPRITE_DIR).map((sprite) => [sprite, sprite === "warden" || sprite === "agi"]));
-  SPRITE_FACES_RIGHT.greedigut = true;
-  SPRITE_FACES_RIGHT.cryptobiosphere = true;
-  SPRITE_FACES_RIGHT["aziza-tenant"] = true; SPRITE_FACES_RIGHT.kaipo = true;
-  SPRITE_FACES_RIGHT["golden-stag"] = SPRITE_FACES_RIGHT["maricha-deer"] = true;   // looked at on the sheet: idle, walk and the recoil all head right, and the recoil rears away to the left, from a foe on the right (golden-stag recoil mirrored, loop 1a2754b8c5a)
-  SPRITE_FACES_RIGHT.triumvirate_hero = true;   // trio T3a: claude-triumvirate-cut's directional poses face right as drawn (its NOTE, Facing)   // Exile G1: claude-greedigut-cut, casts mirrored to face right with the rest (R-20261116-11)
-  SPRITE_FACES_RIGHT["auditor-goblin"]=true; SPRITE_FACES_RIGHT.auditor_goblin=true;   // goblin W2 rev 1 (Bulwark IN stage return, item 3): the character key draws the same right-facing sheet
-  SPRITE_FACES_RIGHT["magenta-trickster"]=true; SPRITE_FACES_RIGHT.magenta_trickster=true;   // Magenta Trickster MT1: consume cursor-magenta-trickster-cut
-  for (const key of ["treasure-hunter", "treasure_hunter", "golden-relic-hunter"]) SPRITE_FACES_RIGHT[key] = true;   // Treasure Hunter TH1: both sheets face right (eye-checked at the 1.3.568 merge, Gangway IN; tools/check-sprite-facing.mjs VERIFIED)
-  for (const key of CARD_FAMILIARS) { SPRITE_FACES_RIGHT[key] = true; SPRITE[key] ||= "#e9a23b"; }   // the sheets draw them facing right (unreviewed: the Cutter's NOTE)
-  for (const sprite of [...SUMMON_SPRITES,...TRUE_FORM_SPRITES,...MAX_SPRITES,"mitsuko-true-form"]) SPRITE_FACES_RIGHT[sprite] = true;
-  for (const sprite of ["cat-owl", "magical-slug", "monkey-companion"]) SPRITE_FACES_RIGHT[sprite] = true;   // FW1: the cut NOTEs: directional poses face right, dodge and knockback left
-  SPRITE_FACES_RIGHT["dream-frankenstein"] = true;   // the 1.3.561 re-cut (cursor-frankenstein-recut) faces right; eye-checked at the ship (Bowline IN)
-  SPRITE_FACES_RIGHT["instar-imago"] = true;   // Character Archive 1a21b032f85: punch strikes right, walk strides right, cast is frontal (eye-checked against the sheet; facing guess ratio 1.86)
-  SPRITE_FACES_RIGHT["modern-artist"]=true; SPRITE_FACES_RIGHT["field-botanist"]=true; SPRITE_FACES_RIGHT["chef"]=true;   // chef directionals face right (Berry CU facing call, 2026-10-30)
-  SPRITE_FACES_RIGHT.fighting_coach=true; SPRITE_FACES_RIGHT.hypebeast=true; SPRITE_FACES_RIGHT.anime_duelist=true; SPRITE_FACES_RIGHT["anime-duelist"]=true;   // AD1a: sheet strides right (cursor-anime-duelist-cut NOTE, Facing)
-  SPRITE_FACES_RIGHT.archivist=true;SPRITE_FACES_RIGHT["archivist-kaiba"]=true;
-  SPRITE_FACES_RIGHT["neo-warden"]=true;
-  SPRITE_FACES_RIGHT["neo-warden-dragon"]=true; SPRITE_FACES_RIGHT["neo-warden-cyberpunk"]=true; SPRITE_FACES_RIGHT["neo-warden-purple-neon"]=true;   // learned forms: the Warden's Dragon-blooded and Founder Mode sheets (2026-10-17); purple-neon alt (2026-10-23, walk mirrored at import)
-  SPRITE_FACES_RIGHT["hooded-cyber-rogue"]=true; SPRITE_FACES_RIGHT["child-of-the-future"]=true;   // Longtermism (2026-10-22): cutter-verified right; the ninja reads left (default)
-  SPRITE_DIR["neo-warden-cyborg"]="neo-warden-cyborg"; SPRITE["neo-warden-cyborg"]=SPRITE.warden; SPRITE_FACES_RIGHT["neo-warden-cyborg"]=true; SPRITE_FACES_RIGHT["gaia-form"]=true;   // the Brain Chip's form (docs/brain-chip.md) and One With Nature: new Cybernetic and Nature-Tech art (Muse cuts, 2026-10-26) aims right in every attack pose
-  SPRITE_FACES_RIGHT.dream_customer = true;
-  SPRITE_FACES_RIGHT.customer = true;
-  for(const key of ["rapper","musician","bard"]) {SPRITE_FACES_RIGHT[key]=true;SPRITE[key]="#cf9ddd";}
-  SPRITE_FACES_RIGHT.president = true;
-  SPRITE_FACES_RIGHT.mycologist = true;   // magenta-keyed sheet faces right (Muse-2, 2026-10-14)
-  SPRITE_FACES_RIGHT.explorer = true;   // navy-keyed sheet strides right (Muse-2, 2026-10-14)
-  SPRITE_FACES_RIGHT.tallyman = true;   // final art (staged-art/tallyman-review, Lantern 2026-10-18): walk, punch, enraged face right (cast mirrored to match), the rest face front
-  SPRITE_FACES_RIGHT.sealednext = true;
-  SPRITE_FACES_RIGHT.sealedr3 = true;
-  SPRITE_FACES_RIGHT.esker = true;   // gray-keyed sheet faces right, verified pose by pose (muse, 2026-10-14)
-  SPRITE_FACES_RIGHT.odysseus = true;
-  for (const key of ["goethe", "goethe-true-form", "goethe-ascended"]) SPRITE_FACES_RIGHT[key] = true;   // Goethe hot-build: cutter-verified right-facing (Muse-2, 2026-10-27); sprite review by Pantry, landed 1.3.468
-  for (const key of ["roman-emperor", "greek-hero"]) SPRITE_FACES_RIGHT[key] = true;   // Roman Emperor S1: cutter-verified right-facing sheets (Kerf CU; knockback/dodge notes in each cut NOTE)
-  SPRITE_FACES_RIGHT.dragon = true;
-  SPRITE_FACES_RIGHT.kaiju = true;
-  SPRITE_FACES_RIGHT.arantxa = true;
-  for (const look of C?.characters?.arantxa?.variants || []) SPRITE_FACES_RIGHT[look] = true;
-  // Class-pack sheets are drawn facing right, the same contract as the Warden. (The defective machine was kept left-facing here; its punch reaches right, so it is registered below.)
-  for (const sprite of ["knight", "pharaoh", "daedalus", "samurai", "gemini", "wizard", "jujutsu-sorcerer", "super-hero", "super-heroine", "super-villain", "teleporter", "mutant-boar", "boarman", "anime-protagonist", "mma-fighter", "kickboxer", "fighting-coach", "detective", "maid"]) SPRITE_FACES_RIGHT[sprite] = true;
-  for (const sprite of ["general", "bastet", "cyph", "barbarian", "paladin", "clockwork", "rogue", "medusa", "cleric", "steam_walker", "ornithopter", "engineer"]) SPRITE_FACES_RIGHT[sprite] = true;   // Grok sheets: face right
-  SPRITE.paladin = "#e3d5a8";   // oath-gold silhouette until the sheet loads
-  for (const sprite of ["manavu-anti-gravity-soldier", "manavu-anti-gravity-blue", "manavu-future-warrior-crimson-reptilian", "manavu-future-warrior-white-jacket-gunner", "manavu-space-admin-bronze-hooded", "manavu-space-admin-crimson-horned", "orgonite_trooper", "leviathan_suit", "scale_firmware", "white_jacket_gunner", "bronze_admin", "horned_suit"]) SPRITE_FACES_RIGHT[sprite] = true;   // Manavu Posterity suits: eye-checked at landing (Capstan IN, 2026-11-08, 1.3.546): idle and punch of all six face right, the leviathan too though the checker guesses it left; tools/check-sprite-facing.mjs VERIFIED
-  // The Paladin's default art is the Crusader cut (Mala, 2026-11-01: "the paladin sprite default is the newer one"); the October art stays as the Oathbound outfit.
-  SPRITE["paladin-crusader"] = SPRITE.paladin; SPRITE_FACES_RIGHT["paladin-crusader"] = true;
-  SPRITE.clockwork = "#c9a86a";   // brass silhouette until the sheet loads
-  SPRITE.rogue = "#7d8c5c";   // cutpurse-moss silhouette until the sheet loads
-  SPRITE.medusa = "#6fbf7a";   // roster-art tint: serpent-green silhouette until the sheet loads
-  SPRITE.cleric = "#dfe8f5";   // sanctuary-lamp white-blue silhouette until the sheet loads
-  SPRITE.steam_walker = "#d4783a";   // boiler-orange silhouette until the sheet loads (roster-art tint)
-  SPRITE.ornithopter = "#93b8d4";   // blueprint-blue silhouette until the sheet loads
-  SPRITE.engineer = "#d08c3a";   // safety-orange silhouette until the sheet loads
-  SPRITE.origamist = "#9fb8d8";   // folded-paper blue silhouette until the sheet loads
-  SPRITE_FACES_RIGHT["actor-m"] = true;   // megastar sheet strides right; regal (actor-f) keeps the left default
-  SPRITE["actor-m"] = SPRITE["actor-f"] = SPRITE.actor;
-  for (const sprite of ["mycologist", "hacker", "sailor", "astronaut", "ritual-chanter", "mangaka", "aviator-hero", "jiang-qing", "android-maker", "origamist", "starfarer", "pioneer"]) SPRITE_FACES_RIGHT[sprite] = true;   // class-sprint sheets face right (SHEETS rows)
-  Object.assign(SPRITE, { mycologist: "#b48ac9", hacker: "#7de08a", sailor: "#5aa7d6", astronaut: "#b9c8e8", "ritual-chanter": "#d6b25a", mangaka: "#8a8f9a", "android-maker": "#e08ab0", origamist: "#f2d38a" });
-  for (const sprite of ["celestial_priestess", "cyanotype_artist"]) SPRITE_FACES_RIGHT[sprite] = true;   // hot-build wave-1 sheets strike right
-  for (const sprite of ["artemesia", "new_oni"]) SPRITE_FACES_RIGHT[sprite] = false;
-  SPRITE_FACES_RIGHT.black_swan_warrior = false;   // hot builds wave 3 (2026-10-17): her walk and casts face left; the rest face right (verify per pose at flesh-out)
-  Object.assign(SPRITE, { fbi_agent: "#9be15a", telekinetic_hero: "#5a8ee6", deepsea_warrior: "#3c6fd6", black_armor: "#2e3138", oni_yokozuna: "#c7473a", black_swan_warrior: "#1f1d24", forest_spirit: "#6fae4a", neon_dj: "#e05ad0", cloaked_drifter: "#7d8a86", neon_idol: "#b45ae6", jpop_idol: "#e88ab6", mao_zedong: "#7b8796", ember_judge: "#d9732e", devouring_mother: "#e8c9d6", tactical_operative: "#5b5a3e" });   // walk/strike art faces left (idles face front; verify per-pose at flesh-out)
-  Object.assign(SPRITE, { celestial_priestess: "#cfd8ff", cyanotype_artist: "#5a86d6", new_oni: "#c7584a", artemesia: "#d6a94f", celest_crystal: "#9fd8e8", cuban_rooster: "#d67a4f" });
-  for (const sprite of ["shaman", "hedge_witch", "robot_mechanic"]) SPRITE_FACES_RIGHT[sprite] = true;   // wave-2 sheets strike right
-  SPRITE["feathered-shaman"] = SPRITE.shaman; SPRITE_FACES_RIGHT["feathered-shaman"] = true;   // the Shaman's Feathered look (Mala, 2026-11-11)
-  SPRITE_FACES_RIGHT.frogan = false;   // the manticore's blade sweeps left
-  Object.assign(SPRITE, { frogan: "#6ab86a", shaman: "#7a6fd0", hedge_witch: "#4f8f4f", robot_mechanic: "#d08a3e" });
-  for (const sprite of ["storm_mage", "tree_spirit", "disheveled_politician", "astral_security", "mesoamerican_priestess", "celestial_astral", "moonflower", "archivist_elf", "bard_elf", "lying_lawyer"]) SPRITE_FACES_RIGHT[sprite] = true;   // hot builds wave 4 (2026-10-23): all strike right; left-facing idles/walks/dodges mirrored at import
-  for (const sprite of ["hanuman", "hanuman-chibi", "hanuman-giant", "jambavan", "rama", "lakshmana", "sita", "ravana", "kumbhakarna", "shadow-archer", "mandodari", "surpanakha", "jatayu"]) SPRITE_FACES_RIGHT[sprite] = true;   // Kumbhakarna: the attack faces right at full size (qa/repeats.md #18)   // Jambavan: checked at full size, all strike right   // Hanuman: all three cuts strike right (Codex's cut notes)
-  Object.assign(SPRITE, { "treasure-hunter": "#b8892b", "golden-relic-hunter": "#e6c200", "auditor-goblin":"#739667", auditor_goblin:"#739667", "magenta-trickster":"#d040a0", magenta_trickster:"#d040a0", hanuman: "#e0a23a", "hanuman-chibi": "#e0a23a", "hanuman-giant": "#e0a23a", jambavan: "#8a5a3a", rama: "#3e6fb0", lakshmana: "#c08a2e", sita: "#d4607a", hypnotist: "#6a3aa0", ravana: "#7a2e3a", kumbhakarna: "#5a3a2a", "shadow-archer": "#5a2a6a", mandodari: "#7a4ab0", surpanakha: "#b04a6a", jatayu: "#a8743a" });
-  Object.assign(SPRITE, { storm_mage: "#8a7ae0", tree_spirit: "#5d8a48", disheveled_politician: "#5a6e8a", astral_security: "#8676f2", mesoamerican_priestess: "#c9753a", celestial_astral: "#b9a7e8", moonflower: "#e8e4f0", archivist_elf: "#6a5a9e", bard_elf: "#9d7bd8", lying_lawyer: "#3e5a8a" });
-  Object.assign(SPRITE, { bard_artificer: "#c9a227", big_game_hunter: "#6b7f4e", burlesque_dancer: "#d44d7a", clown: "#e05a3a", mma_fighter_alternate: "#4a4a52", hermes: "#7ab8e0", kaikeyi: "#8e3b5c",
-    "bard-artificer": "#c9a227", "big-game-hunter": "#6b7f4e", "burlesque-dancer": "#d44d7a", "mma-fighter-alternate": "#4a4a52" });   // fighter hot-builds wave 6 (Muse Berry BD, 2026-10-29); kebab keys RETURN-2 T-1
-  SPRITE_FACES_RIGHT["big-game-hunter"] = SPRITE_FACES_RIGHT.big_game_hunter = true;   // wave 6: eye-checked right 2026-10-29 (idle frontal, punch + cast strike right; qa-evidence/hunter-facing.txt) + tools/check-sprite-facing.mjs VERIFIED; the rest default left until reviewed
-  Object.assign(SPRITE, { cactusguard: "#4e7f3a", cactuswar: "#6a3a6e", pixel_treant: "#3a6e4e" });   // warrior hot-builds wave 6 (Muse Berry BD, 2026-10-29)
-  for (const sprite of ["seedkeeper", "memorialist", "pearl_diver", "ferryman"]) SPRITE_FACES_RIGHT[sprite] = true;   // hot builds wave 5 (2026-10-24): eye-checked right on live files, zero mirrors; politician punch re-mirrored (wave 4 shipped it left)
-  SPRITE_FACES_RIGHT["hot-pot-berserker"] = SPRITE_FACES_RIGHT.hot_pot_berserker = true;   // cut 2026-10-25 (staged-art/hot-pot-berserker-review): every pose faces right
-  Object.assign(SPRITE, { "hot-pot-berserker": "#b5482f", chef: "#e4ded2", seedkeeper: "#d98a3a", memorialist: "#5a7a5a", pearl_diver: "#bfe3dd", ferryman: "#c9a959" });
-  for (const key of ["tofu-yokai", "tofu-archer", "tofu-warden"]) SPRITE_FACES_RIGHT[key] = true;   // eye-checked pose by pose against the source sheets, 2026-11-08 (tools/check-sprite-facing.mjs VERIFIED)
-  Object.assign(SPRITE, { "tofu-yokai": "#c98f4a", "tofu-archer": "#f0d9a8", "tofu-warden": "#e89aa6" });   // straw hat, gold-on-cream and pink kimono: the silhouette tint until the sheet loads
-  SPRITE_FACES_RIGHT["brood-mite"] = true; SPRITE["brood-mite"] = "#7d8a3a";   // idle, walk, punch, cast and block face right, dodge and knockback recoil left (eye-checked 2026-11-08; six files were mirrored at the cut on Mala's 2026-11-01 ruling)
-  Object.assign(SPRITE, { orgonite_trooper: "#c4a35a", leviathan_suit: "#3a6ea8", scale_firmware: "#a33a3a", white_jacket_gunner: "#e8e4dc", bronze_admin: "#b07a3a", horned_suit: "#8a2e3a",
-    "manavu-anti-gravity-soldier": "#c4a35a", "manavu-anti-gravity-blue": "#3a6ea8", "manavu-future-warrior-crimson-reptilian": "#a33a3a", "manavu-future-warrior-white-jacket-gunner": "#e8e4dc", "manavu-space-admin-bronze-hooded": "#b07a3a", "manavu-space-admin-crimson-horned": "#8a2e3a" });   // Posterity suits (Mala, 2026-11-04); facing unreviewed, default left until eye-checked
-  // Dream monsters render under their full-path sprite key ("combat/sprites/dream-<key>"), which never hit the registry, so the ?? true default drew the left-facing art unflipped. Verified pose by pose; cast x7 + skeleton/vampire punch flipped left to match (Mala's screenshot via Muse-2, 2026-10-15).
-  for (const m of ["frankenstein", "ghost", "mummy", "skeleton", "vampire", "werewolf", "zombie"]) SPRITE_FACES_RIGHT[`combat/sprites/dream-${m}`] = false;
-  // Right-facing art that fell through to the left-facing default (Mala, 2026-10-17: Special Agent Grey shot away from
-  // Genghis Khan). Found by tools/check-sprite-facing.mjs and checked by eye on contact sheets.
-  for (const sprite of ["visitor-grey", "visitor-scientist", "warden-symbiote", "black_armor", "cloaked_drifter", "fbi_agent", "forest_spirit",
-    "ember_judge", "defective-machine", "director", "doctor", "gaia", "gaia-accord", "gaia-wounded", "kaiba", "oil-billionaire", "tech-billionaire",
-    "oni", "emissary", "tallyman", "dream_hound", "dream_salt", "dream_witness"]) SPRITE_FACES_RIGHT[sprite] = true;
-  SPRITE_FACES_RIGHT.deepsea_warrior = true;   // art strikes right in all 10 poses (muse eye-check 2026-10-19, contact sheet); registry default false drew it unflipped, facing away in battle.
-  for (const sprite of ["magistrate", "kaikeyi", "hermes", "control", "sasquatch", "cactusguard", "cactuswar", "pixel_treant", "burlesque_dancer", "burlesque-dancer", "mma_fighter_alternate", "mma-fighter-alternate", "treeant-bristlecone", "remora-adventurer", "teal-eel", "greek_hero", "greek-warden"]) SPRITE_FACES_RIGHT[sprite] = true;   // eye-checked right on contact sheets (Marlin BD, 2026-11-07; Mala: the Magistrate idled facing away in combat)
-  function shouldFlipSprite(sprite, targetIsRight) {
-    return (SPRITE_FACES_RIGHT[sprite] ?? true) !== targetIsRight;
-  }
   const TIER = { basic: "B", refined: "R", ultimate: "U" };
   const lfLabel = (m) => (m && m.lfPrice ? ` · ${m.lfPrice} LF` : "");
   const PICKUP_STYLE = {
@@ -631,87 +436,12 @@
     if (!s) return null;
     return { kind: "farewell", unit: { id: `commune-${obj.id}`, name: pr.common, sprite: `commune-${obj.type}`, x: obj.x, y: obj.y, side: "neutral" }, name: `${pr.common} turns away`, label: "FIELD NOTE", line: s.line, pose: "idle", timeline, ms: PF.sceneMs("", s.line), fieldNote: true };
   }
-  // Event cards (Mala, 2026-10-16): the log moves too fast to read in a fast fight, so arrivals,
-  // Gaia, ritual turns and the dream closing get cutscene cards with the unit's sprite. UI-only:
-  // sims never see them. Reuses the farewell renderer (title + sprite + line).
-  // ctx = { heard } (S1, Communion cutscenes): when given, a commune on a human-side ally plays a FIELD NOTE card (an opener and one
-  // true fact about the plant) and a wrong answer plays a one-beat sulk. Without ctx the function returns exactly what it did before.
-  function eventScenes(after, entries = [], ctx = null) {
-    const out = [];
-    for (const e of entries) {
-      const unit = after?.actors?.[e.actor]; if (!unit) continue;
-      const card = (name, line) => ({ kind: "farewell", unit: { ...unit }, name, line, pose: "idle", timeline: { doubt: 300, turn: 850 }, ms: TEXT_SCENE_MS });
-      if (ctx && PF && CM && (e.kind === "commune" || e.kind === "communeFail")) { const fc = fieldNoteCard(after, e, unit, ctx); if (fc) out.push(fc); continue; }
-      if (e.kind === "arrival") out.push(card(`${unit.name} arrives`, unit.side === "player" ? "I'm here to help!" : unit.side === "enemy" ? "Another enemy takes the field." : "A neutral party walks in."));
-      else if (e.kind === "gaiaSummon") out.push(card("Gaia Will Have Her Revenge", e.text));
-      else if (e.kind === "ritual" && e.started) { const m = after?.wild?.find((w) => w.id === e.target) || after?.actors?.[e.target];
-        out.push(card(`${unit.name} binds ${m ? (m.name || m.kind) : "the beast"}`, (e.why || [])[0] || e.text)); }
-      else if (e.kind === "ritual" && e.ended) out.push(card(e.ended === "broken" || e.ended === "moved" ? "Ritual Broken" : "Ritual Fizzles", e.text));
-      else if (e.kind === "ritual" && e.captured) out.push(card("Bead Made", `${e.text} ${(e.why || [])[0] || ""}`.trim()));
-      else if (e.kind === "fieldClose" && e.field === "dreamSpace") out.push(card("The Dream Closes", e.text));
-      else if (e.kind === "stateScene") out.push(card(e.title, e.line));   // States: a { scene } effect (Hanuman remembers)
-      else if (e.kind === "vow" && e.breach) {
-        const vowName = e.vow || "vow", price = e.price || "";
-        out.push({ kind: "farewell", unit: { ...unit }, name: `${unit.name} broke ${vowName}. ${price}.`, line: `${unit.name} broke ${vowName}. ${price}.`, pose: "idle", timeline: { doubt: 300, turn: 850 }, ms: TEXT_SCENE_MS, breach: true, label: "VOW BROKEN" });
-        for (const w of Object.values(after.actors || {})) {
-          if (!w || w.id === unit.id || w.defeated) continue;
-          const attitude = w.side === unit.side ? "upset" : "stressed";
-          out.push({ kind: "farewell", unit: { ...w }, name: w.name, line: `${w.name} looks away.`, pose: "idle", timeline: { doubt: 300, turn: 850 }, ms: TEXT_SCENE_MS, attitude, witness: true, label: "WITNESS" });
-        }
-      }
-    }
-    return out;
-  }
-  // Face portraits for whoever is speaking (sprites/<folder>/face-<expression>.png; docs/conversational-cast.md).
-  // faceFile falls back from the asked expression to neutral, then to null: the caller shows the battle sprite instead,
-  // never someone else's face.
-  const FACE_ART = { "auditor-goblin":["neutral","happy","angry","sad","surprised"], "magenta-trickster":["neutral","happy","angry","sad","surprised"], "arantxa-leisure":["neutral","happy","angry","sad","surprised"], "paladin-crusader":["neutral","happy","angry","sad","surprised"], raven:["neutral","happy","angry","sad","surprised"], "ember-moth":["neutral","happy","angry","sad","surprised"], "hedge-sprite":["neutral","happy","angry","sad","surprised"], "gatepost-sentry":["neutral","happy","angry","sad","surprised"], "stone-warden":["neutral","happy","angry","sad","surprised"], "pair-of-lanterns":["neutral","happy","angry","sad","surprised"], "long-memory":["neutral","happy","angry","sad","surprised"], chef:["neutral","happy","angry","sad","surprised"], control:["neutral","happy","angry","sad","surprised"], hanuman:["neutral","happy","angry","sad","surprised"], "hanuman-chibi":["neutral","happy","angry","sad","surprised"], "hanuman-giant":["neutral","happy","angry","sad","surprised"], jambavan:["neutral","happy","angry","sad","surprised"], rama:["neutral","happy","angry","sad","surprised"], lakshmana:["neutral","happy","angry","sad","surprised"], sita:["neutral","happy","angry","sad","surprised"], ravana:["neutral","happy","angry","sad","surprised"], kumbhakarna:["neutral","happy","angry","sad","surprised"], "dream-frankenstein":["neutral","happy","angry","sad","surprised"], "shadow-archer":["neutral","happy","angry","sad","surprised"], mandodari:["neutral","happy","angry","sad","surprised"], surpanakha:["neutral","happy","angry","sad","surprised"], jatayu:["neutral","happy","angry","sad","surprised"], pioneer:["neutral","happy","angry","sad","surprised"], starfarer:["neutral","happy","angry","sad","surprised"], freemason: ["neutral", "speaking", "thinking", "amused", "angry", "tired", "determined"], salmacis: ["neutral", "happy", "determined", "sad", "surprised"], haliphron:["neutral","happy","angry","sad","surprised"], "mech-jellyfish":["neutral","happy","angry","sad","surprised"], hypnotist:["neutral","happy","angry","sad","surprised"], "treasure-hunter":["neutral","happy","angry","sad","surprised"], "golden-relic-hunter":["neutral","happy","angry","sad","surprised"], "sammu-nikitti":["neutral","happy","angry","sad","surprised"] };   // hypnotist: registered at merge (Capstan IN, 1.3.546; hotbuilds W1a shipped the five faces without the FACE_ART row).   // haliphron + mech-jellyfish: R-20261106-04 art land (Bollard IN, 1.3.540); faces registered, nothing speaks as them until wired
-  FACE_ART["raven-flying"] = ["neutral", "happy", "angry", "sad", "surprised"];   // Raven R5
-  FACE_ART["anime-duelist"] = ["neutral","happy","angry","sad","surprised"];
-  FACE_ART["snail-knight"] = ["neutral","happy","angry","sad","surprised"]; SPRITE_FACES_RIGHT.snail_knight = true; SPRITE_FACES_RIGHT["snail-knight"] = true;   // muse-snail-knight-spec K1 lands claude-snail-knight-cut (R-20261201-27): faces landed as face-<x>.png, the sheet faces right   // AD1a consumes cursor-anime-duelist-cut (rework 1 FACE_ART row)
-  FACE_ART["greek-warden"] = ["neutral", "happy", "angry", "sad", "surprised"];   // Greek Hero GH1: face-<x>.png cut from the original sheet (R-20261205-25)
-  for (const key of ["tofu-yokai", "tofu-archer", "tofu-warden"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Tofu trio (claude-bestiary-art-spec B2): the same five portraits a bark shows from heads/
-  for (const key of ["cat-owl", "magical-slug", "monkey-companion"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // FW1: cat-owl and slug cut as portrait-<x>.png (read through the portrait prefix below); the monkey heads/<x>.png moved to face-<x>.png at FW1, as brood-mite (a heads/ folder makes a cutscene speaker, tests/dialogue.test.mjs)
-  FACE_ART["arctic-guardian"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["arctic-guardian"] = SPRITE_FACES_RIGHT.arctic_guardian = true; SPRITE["arctic-guardian"] = SPRITE.arctic_guardian = "#6f9fc4";   // AG2: the sheet faces right (the cut mirrored cast-off to match, R-20261202-19); the cut's portrait-<x>.png land as face-<x>.png
-  FACE_ART["dark-elf-warrior"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["dark-elf-warrior"] = SPRITE_FACES_RIGHT.dark_elf_warrior = true; SPRITE["dark-elf-warrior"] = SPRITE.dark_elf_warrior = "#7759a4";
-  FACE_ART["brood-mite"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the mite's five portraits were cut as portrait-<x>.png, a name nothing reads; face-<x>.png are the same files (claude-bestiary-art-spec B1-a)
-  FACE_ART["feathered-shaman"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Shaman's Feathered look: the cut's portrait-<x>.png land as face-<x>.png (Mala, 2026-11-11)
-  FACE_ART.bard = ["neutral", "happy", "angry", "sad", "surprised"];   // the Bard's faces (Mala approved the art, 2026-12-13): the cut's portrait-<x>.png land as face-<x>.png
-  FACE_ART["aziza-tenant"] = FACE_ART.kaipo = ["neutral", "happy", "angry", "sad", "surprised"];   // Kaipo: the "angry" file is the sheet's Playful face
-  FACE_ART.mosaic = ["neutral", "happy", "angry", "sad", "surprised"];   // Mosaic (T2a summon / Ordeal): five mood portraits
-  FACE_ART["vesper"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["vesper"] = true; SPRITE["vesper"] = "#8f0f1a";   // Vesper Vale MK1: the cut's portrait-<x>.png land as face-<x>.png; the sheet faces right; dress-red token fallback sampled from idle.png
-  for (const key of ["mad-scientist", "smith"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // NPC faces S5 keepers (cursor-npc-faces-s5-cut): registered at merge (Bowsprit IN, 1.3.569); the keepers read them through keepers.js artPath
-  // Hot-build cuts F1 (cursor-hotbuilds-cuts-spec): the Forum five (folders in SPRITE_DIR above). A colour for the token fallback; the five
-  // faces (the cut's portrait-<x>.png land as face-<x>.png, as the brood mite's did).
-  for (const [key, colour] of [["florence-oloo", "#2fb5a8"], ["chitinous-archbishop", "#d8c39a"], ["chitin-bishop", "#b76ad8"], ["creature-combat", "#b8553a"], ["eldritch", "#9a8fa0"]]) {
-    SPRITE[key] = colour; FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];
-  }
-  for (const key of ["florence-oloo", "chitinous-archbishop", "chitin-bishop", "eldritch"]) SPRITE_FACES_RIGHT[key] = true;   // eye-checked 2026-11-14 (Gunwale BD): these four face right
-  SPRITE_FACES_RIGHT["creature-combat"] = false;   // Shardback's head and bite point left in idle, walk, punch and cast-off (the SPRITE_DIR default; said here so nobody "fixes" it)
-  const asleepKaipo = (a) => a.companion?.key === "kaipo" && !!a.knockedOut;   // asleep where he curled up: still drawn, never as a body
-  const faceFile = (sprite, expression = "neutral") => {
-    if (sprite && sprite.startsWith("tsukumogami")) {   // Tsukumogami: every type shares the house mecha's five faces
-      const has = ["neutral", "happy", "angry", "sad", "surprised"];
-      const pick = has.includes(expression) ? expression : "neutral";
-      return `combat/sprites/tsukumogami-faces/${pick}.png`;
-    }
-    const has = FACE_ART[sprite]; if (!has) return null;
-    const pick = has.includes(expression) ? expression : has.includes("neutral") ? "neutral" : null;
-    if (!pick) return null;
-    const prefix = sprite === "mosaic" || sprite === "aziza-tenant" || sprite === "kaipo" || sprite === "cat-owl" || sprite === "magical-slug" ? "portrait" : "face";
-    return `combat/sprites/${sprite}/${prefix}-${pick}.png`;
-  };
-  // One portrait contract for arguments and conversations: never borrow another unit's face.
-  function portraitSource(unit, expression="speaking") {
-    const key=unit?.form?.golden?"gold-form":unit?.form?.formId==="one_with_nature"?"gaia-form":unit?.sprite || W?.data?.monsters?.[unit?.kind]?.sprite;
-    const folder=SPRITE_DIR[key] || (key==="gaia-form"?key:null) || W?.data?.monsters?.[unit?.kind]?.sprite;
-    const idle=folder?`combat/sprites/${folder}/idle.png`:null, face=faceFile(folder || key,expression);
-    return {src:face || idle,idle,isFace:!!face,key};
-  }
+  root.ConceptCombatUiSpritesDeps = { fieldNoteCard };
   // The concepts a human can pick in the setup dropdowns and the concept grid: not sealed ones, and not `aiOnly` ones (Homology until its casting picker exists, L3: the engine needs the
   // two compared techniques and a recipient, and the UI cannot send them yet, so a human who chose it would hold five techniques that all refuse).
   function pickableConceptIds(concepts) { return Object.keys(concepts).filter((id) => !concepts[id].sealed && !concepts[id].aiOnly); }
   function portraitMarkup(unit, expression="speaking", facesRight=true) {
+    const { portraitSource, shouldFlipSprite } = root.ConceptCombatUiSprites;
     const p=portraitSource(unit,expression),name=unit?.name || "Speaker";
     const cartoon=root.ConceptCombatCartoon?.bodyStyle?.(unit)==="cartoon";
     return `<div class="cc-conversation-portrait ${p.isFace?"is-face":"is-idle"}${cartoon?" is-cartoon":""}">${p.src?`<img data-portrait${cartoon?" class=\"cc-cartoon-body\"":""} data-portrait-idle="${esc(p.idle || "")}" data-portrait-flip="${shouldFlipSprite(p.key,facesRight)?-1:1}" style="transform:scaleX(${p.isFace?1:shouldFlipSprite(p.key,facesRight)?-1:1})" src="${esc(p.src)}" alt="${esc(name)}">`:""}<span class="cc-portrait-placeholder" role="img" aria-label="${esc(name)}" ${p.src?"hidden":""}>${esc(name.slice(0,1))}</span>${cartoon?`<span class="cc-cartoon-label">Cartoon body</span>`:""}</div>`;
@@ -870,6 +600,7 @@
       llmEnabled: !!opts.llmBridge && !!params.socket, llmConnection: null, llmFailed: false, llmReady: true, llmSeq: 0, llmAbort: null, llmPaused: false, llmError: "", llmEpoch: 0, llmActorId: null, agentSessionUsed: false, llmBattleId: `loci-${Date.now().toString(36)}`, destroyed: false,
       report: null, reward: null, answered: null, deception: false, overclock: 0, quickened: "", prunePart: "foliage", gap: "north", sectionAxis:"row", projectionProperty:"height", projectionAxis:"east", fragmentKind:"cover", fragmentId:null, montageParts:["","",""], prototypeSource:"", recombineParts:["","",""], whatIfAs:"", observeInvest: 20, insightTarget: null, bubbles: [], packSelection: [], potSelection: [], pendingSummon: null, dialogueOn: store.get("loci:combat:dialogue", true), profile: store.get(PROFILE_KEY, { xp: 0, level: 1 }) };
     for (const name of UI_PARTS) Object.assign(U, root.ConceptCombatUiParts[name](U));
+    const { SPRITE, PLAYER_POSES, SPRITE_DIR, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, SPRITE_POSES, SPRITE_FACES_RIGHT, FACE_ART, asleepKaipo, faceFile, portraitSource, shouldFlipSprite, trueFormSummary, eventScenes } = root.ConceptCombatUiSprites;
     // The stall's persuasion (FAME.md E2). account.self is { version, seed, traits } with no passives, so the Fame level never reached the haggle through it; this hands
     // Parley.persuasion the same fameAdd passive a battle unit carries (Fame F1). Level 0 passes the self untouched.
     const stallTalk = () => { if (!PY) return null; const self = U.account.self, fl = FM ? FM.levelFor(U.account) : 0; return PY.persuasion(fl > 0 ? { ...self, passives: { ...(self?.passives || {}), fameAdd: fl } } : self); };
@@ -1049,6 +780,7 @@
     const topTextureKeys = new Set();   // only these loads rebake the iso scene
     if (ISO) ISO.surface = (kind, f) => {
       if (!U.s) return null;
+      if (U.s.arena?.archetype === "floe") return null;   // open sea: water and ice keep their own colours, never concrete or grass
       const set = GROUND_TILES[MAPD ? MAPD.groundSet(U.s.arena) : U.s.arena?.visual?.groundTiles];
       const pal = { soil: "#8c785b", bulkhead: "#8f97a3", turf: "#87966b", water: "#75a6a2", ramp: "#b94936", ...(U.s.arena.visual?.palette || {}) };
       const tex = (name, tiles) => { const id = `textures/${name}`; topTextureKeys.add(`objects/${id}`); const img = worldSprite("objects", id); return img ? { img, tiles } : null; };
@@ -1255,7 +987,8 @@
       eb: { primary: "elasticity", secondary: "barrier", label: "Elasticity primary + Barrier secondary",
         note: "Same two concepts, reversed: your walls store a stopped line and release 60% at the shooter's next turn start. Ultimate: Recoil Cascade (piercing line)." },
     };
-    const npcRoster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && !ch.randomEventOnly && ch.configs).map(([id, ch]) => ({ id, ...ch }));
+    const castRoster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && !ch.randomEventOnly && ch.configs).map(([id, ch]) => ({ id, ...ch }));
+    const npcRoster = castRoster.filter(ch => !ch.playerOnly);
     U.setupFoe ||= npcRoster[0]?.id || "student"; U.setupAlly ||= npcRoster.find(n=>n.id!==U.setupFoe)?.id || "pathfinder"; U.selectionRole ||= "foe";
     const classBlurbs = { fieldBotanist: "Knows every plant on the field by name: grows them, cuts them, and reads what they say about the ground.", actor: "A staged signal can pull attention away from the real action.", supermodel: "Owns the sightline; anyone stepping into the pose breaks the line.", agi: "Adapts by comparing the current state with a target, one response at a time.", scientist: "Waits for a declared condition, then acts on what the evidence supports.", animalTamer: "Turns a resonance pulse into a delayed rhythm in plant life.", policeOfficer: "Uses boundaries and thresholds to shape access and timing.", architect: "Makes a boundary with one declared opening that other routes can still bypass.", soldier: "Holds position and protects the ally directly behind.", yogaInstructor: "Stores resisted motion and returns it through elasticity.", gardener: "Uses swales to slow and store runoff, turning a nearby soil tile into mulch.", arborist: "Uses tree protection and structural barriers to control one shared edge.", rainkeeper: "Reads grade and water paths, redirecting runoff through a swale.", mason: "Builds raised berms and barriers; a tower trades movement for cover.", surveyor: "Reads the open or blocked sightline before committing a shot.", director: "Traps one opponent on a pocket set with a random co-star; the premiere pays out at CUT." };
     const primaryOf = n => n.primary || n.configs?.[0]?.primary;
@@ -1640,7 +1373,7 @@
     function showBoard(note = "") {
       U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
       if (!Board) { ov.innerHTML = `<div class="cc-card"><p>The board is bare.</p><button type="button" id="ccBoardBack">Back</button></div>`; $("ccBoardBack").onclick = () => showSetup(); return; }
-      if (!(U.account.board?.postings || []).length) { U.account = Board.refresh(U.account, { seed: U.account.battles || 0, fame: FM ? FM.levelFor(U.account) : 0, roster: Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs)).map(([id]) => id) }); saveAccount(); }
+      if (!(U.account.board?.postings || []).length) { U.account = Board.refresh(U.account, { seed: U.account.battles || 0, fame: FM ? FM.levelFor(U.account) : 0, roster: Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs)).map(([id]) => id) }); saveAccount(); }
       const b = U.account.board, left = (m) => Math.max(0, m.expiresAt - (U.account.battles || 0));
       ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>The Contract Board</h2><p class="cc-muted">${b.done || 0} jobs done. One at a time — finish or abandon before the next. Stale postings rot. Coming contracts: ${Board.STUBS.join(", ")}.</p>
         ${b.postings.map((m) => `<section class="cc-hall-offer"><div><b>${esc(Board.describe(m, U.account))}</b> <small>rots in ${left(m)} battles</small></div>
@@ -2057,6 +1790,7 @@
       startSafely({ randomEncounter: true, everything: true, opener: "player", ...(U.randomJob ? { workTheJob: true } : {}) });
     }
     function showSetup() {
+      retireFilm(); retireChristmasCard();
       retireVillainSpeech();
       if (U.saveBroken && !U.saveBrokenAcked) return showSaveBroken();
       endTestBattle();   // leaving a test battle unfinished keeps nothing too
@@ -2085,7 +1819,7 @@
       U.character ||= { primary: C.characters.warden.primary, secondary: C.characters.warden.secondary, lens: {} };
       U.character.lens ||= {};
       const priorEncounter = U.setupEncounter || params.encounter || U.setupOpts?.encounter || "firstWall";
-      const encounter = priorEncounter === "randomEncounter" ? "firstWall" : priorEncounter;
+      const encounter = priorEncounter === "randomEncounter" || priorEncounter === XM?.ENCOUNTER ? "firstWall" : priorEncounter;
       U.setupEncounter = encounter;
       const narrationPref = params.narration || store.get("loci:combat:narration", "");
       const prof = E.progress({ xp: 0, level: 1 }, U.profile.xp || 0);
@@ -2178,7 +1912,7 @@
         <aside class="cc-natural-allies" aria-label="Natural allies"><h3>Natural allies</h3>${naturalAllies().map(a=>`<span class="cc-ally-icon" tabindex="0" title="${esc(a.reason)}">${spriteImg(a.sprite,a.name,"cc-ally-sprite")}<span>${esc(a.name)}</span></span>`).join("")||`<small>No natural allies recorded</small>`}</aside>
         </div>
         <details class="cc-menu-section" id="ccIndexPanel" ${U.setupPanels.index?"open":""}><summary><span aria-hidden="true">▤</span> The Index</summary><div class="cc-menu-body cc-index-links"><button type="button" id="ccStudioMenu">♙ Character library</button><button type="button" id="ccCrewsMenu">◈ Crews</button><button type="button" id="ccAssetsMenu">▧ Art library</button><button type="button" id="ccBestiaryMenu">♧ Bestiary</button><button type="button" id="ccTapesMenu" title="Your last finished battles, newest first">▷ Fight Tapes</button><button type="button" id="ccGraphMenu">◇ Concept map</button><button type="button" id="ccTraitWebMenu">◎ Trait relationships</button><button type="button" id="ccWorkshopMenu">✦ Workshop · three benches</button></div></details>
-        <div class="cc-menu-actions"><label class="cc-test-battles" title="Practice and test battles. Nothing in them is saved."><span class="cc-sr">Test battles</span><select id="ccTestBattle" aria-label="Test battles"><option value="">⚗ Test battles…</option>${testBattles.map(t=>`<option id="${t.id}" value="${t.id}" title="${esc(t.title)}">${esc(t.label)}</option>`).join("")}</select></label><button type="button" class="cc-primary" id="ccRandomEncounter" title="Roll scenario, terrain, opponents and events with your selected main character">⚔ Random Encounter</button>${SCN?.chainFor?.(acceptedPosting()) ? `<button type="button" class="cc-primary cc-work-job" id="ccWorkJob" title="Fight the accepted contract's own battle">⚔ Work the job</button>` : ""}<button type="button" id="ccCustomGame" title="Build a scenario: pick your opponent and companion, then play">✎ Custom Game</button><button type="button" id="ccBossRush" title="Fight Omega threats in a row on the Warfare Field">☠ Boss Rush</button></div>
+        <div class="cc-menu-actions"><label class="cc-test-battles" title="Practice and test battles. Nothing in them is saved."><span class="cc-sr">Test battles</span><select id="ccTestBattle" aria-label="Test battles"><option value="">⚗ Test battles…</option>${testBattles.map(t=>`<option id="${t.id}" value="${t.id}" title="${esc(t.title)}">${esc(t.label)}</option>`).join("")}</select></label><button type="button" class="cc-primary" id="ccRandomEncounter" title="Roll scenario, terrain, opponents and events with your selected main character">⚔ Random Encounter</button>${SCN?.chainFor?.(acceptedPosting()) ? `<button type="button" class="cc-primary cc-work-job" id="ccWorkJob" title="Fight the accepted contract's own battle">⚔ Work the job</button>` : ""}<button type="button" id="ccCustomGame" title="Build a scenario: pick your opponent and companion, then play">✎ Custom Game</button><button type="button" id="ccBossRush" title="Fight Omega threats in a row on the Warfare Field">☠ Boss Rush</button>${XM ? `<button type="button" id="ccChristmas" title="Fight the Christmas Villain and his daughter. Play it as often as you like.">❄ Christmas Event${XM.record(U.account).recruited ? " · she has joined you" : ""}</button>` : ""}</div>
         <button type="button" id="ccExit" hidden>← Library</button>
         ${U.townOn ? `<button type="button" id="ccBackToTown">← Town</button>` : ""}
       </div>`;
@@ -2211,6 +1945,7 @@
       if ($("ccWorkJob")) $("ccWorkJob").onclick = () => openRandomPack("menu");
       $("ccCustomGame").onclick = () => { const sel = $("ccEncounter"); if (sel) { sel.value = "rosterScrimmage"; sel.onchange?.({ target: sel }); } const p = $("ccScenariosPanel"); if (p) { p.open = true; U.setupPanels.scenarios = true; } flashTip("Custom Game: pick your fighters, then Play scenario."); };
       if ($("ccBossRush")) $("ccBossRush").onclick = () => startSafely({ encounter: "bossRush", opener: "player" });
+      if ($("ccChristmas")) $("ccChristmas").onclick = startChristmas;
       $("ccSocketOpponent")?.addEventListener("change", ev => { U.llmEnabled = ev.target.checked; $("ccSocketSettings").hidden = !ev.target.checked; });
       $("ccSocketProvider")?.addEventListener("change", ev => { U.llmSettings.provider = ev.target.value; $("ccLocalModelSettings").hidden = ev.target.value !== "openai"; store.set("loci:llm:settings", U.llmSettings); });
       $("ccSocketEndpoint")?.addEventListener("change", ev => { U.llmSettings.baseURL = ev.target.value.trim(); store.set("loci:llm:settings", U.llmSettings); });
@@ -3048,7 +2783,7 @@
       const summons = Object.entries(SM?.data?.summons || {});
       return [
         { id: "warden", name: "Warden", group: "You", sub: pair(U.character.primary, U.character.secondary) || "Choose concepts" },
-        ...npcRoster.map((ch) => ({ id: ch.id, name: ch.name, group: "Cast", sub: ch.configs?.[0]?.label || pair(ch.primary, ch.secondary) })),
+        ...castRoster.map((ch) => ({ id: ch.id, name: ch.name, group: "Cast", sub: ch.configs?.[0]?.label || pair(ch.primary, ch.secondary) })),
         ...summons.map(([id, s]) => ({ id, name: s.name, group: "Summons", sprite: s.sprite, sub: `${pair(s.standIn.primary, s.standIn.secondary)} · stand-in` })),
       ].map((e) => ({ ...e, folder: SPRITE_DIR[chosenSprite(e.id)] || SPRITE_DIR[e.sprite] || null }));
     }
@@ -3404,7 +3139,7 @@
       const encounter = (o && o.encounter) || (o && o.randomEncounter ? "randomEncounter" : null) || (ov.querySelector("#ccEncounter") || {}).value || "firstWall";
       const privateMode = secretModeFor(encounter);
       const escape = encounter === "escapeShip";
-      const gameMode = encounter === "warfare" ? "warfare" : encounter === "bossRush" || encounter === "secretWarrior" || privateMode ? "classic" : escape ? "escape" : ov.querySelector("#ccGameMode")?.value || "classic";
+      const gameMode = encounter === "warfare" ? "warfare" : encounter === "bossRush" || encounter === XM?.ENCOUNTER || encounter === "secretWarrior" || privateMode ? "classic" : escape ? "escape" : ov.querySelector("#ccGameMode")?.value || "classic";
       if (opts.onEncounterChange) opts.onEncounterChange(encounter);
       const preset = o && typeof o.loadout === "string" ? LOADOUTS[o.loadout] : null;
       const created = preset ? { ...U.character, ...preset } : U.character;
@@ -3425,6 +3160,7 @@
         reserve: reserveFor(created, load, prof.reserveSlots), lens, level: prof.level, xp: prof.xp,
         passives: Loot?.passives(U.account) || {}, ...cardsLoadout() };
       const rush = encounter === "bossRush" && BR;
+      const christmas = !!XM && encounter === XM.ENCOUNTER;   // the Christmas Event: only its own button starts it, as often as the player likes (R-20261220-14, -15)
       const sealedMode = encounter === "secretWarrior" ? SW : privateMode;
       const sealed = sealedMode?.battleOptions({ seed: (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0,
         ...(sealedMode === SW && SW ? { ally: ov.querySelector("#ccRushAlly")?.value || null } : {})
@@ -3432,7 +3168,7 @@
       // Boss rush: Continue fighting carries the run on; anything else starts a new one with a fresh seed.
       if (rush && !o?.rushContinue) U.rushAlly = ov.querySelector("#ccRushAlly")?.value ?? U.rushAlly ?? "";   // the ally is chosen once per run
       if (rush) { U.rush = o?.rushContinue && U.rush && U.rush.index < U.rush.ids.length ? U.rush : BR.begin((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0, { ally: U.rushAlly || null }); U.rushOutcome = null; }
-      const seed = sealed ? sealed.seed : rush ? BR.battleOptions(U.rush).seed : rosterMode || encounter === "warfare" || escape || (o && o.randomEncounter) ? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) : 0;
+      const seed = sealed ? sealed.seed : rush ? BR.battleOptions(U.rush).seed : rosterMode || christmas || encounter === "warfare" || escape || (o && o.randomEncounter) ? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) : 0;
       const terrainPicker = ov.querySelector("#ccTerrain");
       const terrainChoice = (terrainPicker || {}).value || "random";
       const practice = !!o?.setupOpts?.focusedDreamTest;
@@ -3452,10 +3188,10 @@
       const scnCtx = () => ({ ...knownPeople(), wins: U.account.wins || 0, recent: SCN ? SCN.recentTags(U.account.history) : [], lastArena: (U.account.history || []).slice(-1)[0]?.arena || null, board: acceptedPosting(), forceChain: !!o?.workTheJob, G, V, Climate, rules: C.rules, characters: C.characters, subfactions: C.subfactions, mainCharacter: mainClass(), RandomEvents: root.ConceptCombatRandomEvents, eventParticipantsFor: E.eventParticipantsFor, W, Pickups: root.ConceptCombatPickups, encounters: C.encounters, warfareEventOptions: E.warfareEventOptions, foughtBeside: U.account.foughtBeside || [] });
       const chosen = o && o.randomEncounter ? (SCN ? SCN.choose(seed, scnCtx()) : { kind: THB?.roll(seed) ? "theme" : "plain", id: THB?.roll(seed) || null }) : null;   // one draw per battle: theme (one in three, R-20261126-05), scenario, or plain
       const themeRoll = chosen?.kind === "theme" ? chosen.id : null;   // themed battles: the roll keeps the hero side, terrain and weather
-      U.theme = null; U.themeMidShown = false; U.dispatchPlayed = false;
+      U.theme = null; U.themeMidShown = false; U.dispatchPlayed = false; U.filmsShown = {};
       U.villainOffered = false; U.villainFailed = false; U.villainLogAt = 0; U.villainHold = false;
       const rolled = () => { const b = E.randomEncounterOptions(seed, playerLoadout, terrainChoice, { ...knownPeople(), everything: !!o.everything, mainCharacter:mainClass(), crewRep: { ...(U.account.crewRep || {}) } }); return SCN ? SCN.prepare(b, seed, scnCtx()) : b; };   // prepare: the map used last battle is skipped once; crewRep: the save's standing weighs the starting ally (CS3)
-      U.setupOpts = o && o.randomEncounter ? (o.tandemTrial ? SM.Trial.options(o.tandemTrial, seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : o.emissaryTrial ? root.ConceptCombatRoomOfTrials.emissaryBattleOptions(seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : themeRoll ? THB.apply(rolled(), themeRoll, seed) : chosen?.kind === "scenario" ? SCN.apply(rolled(), chosen.id, seed, { ...scnCtx(), tier: chosen.tier }) : rolled())
+      U.setupOpts = christmas ? { ...XM.battleOptions({ seed, main: mainClass() }), loadouts: { player: playerLoadout }, ...(G ? { arenaData: V ? V.populate(G.designed(XM.ARENA), { seed }) : G.designed(XM.ARENA) } : {}) } : o && o.randomEncounter ? (o.tandemTrial ? SM.Trial.options(o.tandemTrial, seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : o.emissaryTrial ? root.ConceptCombatRoomOfTrials.emissaryBattleOptions(seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : themeRoll ? THB.apply(rolled(), themeRoll, seed) : chosen?.kind === "scenario" ? SCN.apply(rolled(), chosen.id, seed, { ...scnCtx(), tier: chosen.tier }) : rolled())
         : { encounter, startingActor: opener, seed, randomizeNPCs: rosterMode || encounter === "warfare", participants: presetParticipants || undefined, loadouts: { player: playerLoadout }, ...(warfareWild ? { initialWild: warfareWild } : {}), ...(resolvedArena ? { arenaData: resolvedArena } : {}) };
       if (o && o.tandemTrial && !U.setupOpts) throw new Error("The Trial could not be set up on this seed. Try again.");   // Tandem T2c: Trial.options found no seed the scenario takes (startSafely restores the account)
       if (o && o.emissaryTrial && !U.setupOpts) throw new Error("The chamber could not be set up on this seed. Try again.");   // RT1b: emissaryBattleOptions found no seed the scenario takes (same restore)
@@ -3484,13 +3220,14 @@
       U.setupOpts.tandems = practice || testBattle() ? null : SM?.Trial?.battleOpts(U.account) || null;   // Tandem T2c: a failed Trial's price and a free first call ride into a real battle (summons/tandem-trial.js)
       U.wasTestBattle = testBattle(); U.testSnapshot = U.wasTestBattle ? preBattle : null;   // taken before the pack step, the first change a battle makes to the account
       if (!practice && !U.wasTestBattle) { U.account = { ...U.account, packPrefs: packed.carried.slice() }; U.packDraftDirty = false; }   // Q1: the confirmed pack is the next default
+      if (christmas && !U.wasTestBattle) U.account = XM.meet(U.account);
       if (!practice && !U.testSnapshot) saveAccount();   // a real battle saves its packed pouch; a test battle never writes it, even if abandoned mid-fight
       { const esc = U.account.stakeEscrow || U.stakeHeld; if (esc && AN) { const left = !esc.outcome, st = { ...(esc.stakes || {}), state: "agreed", held: { vessels: esc.vessels || [], levels: esc.levels || 0 } }; const r = AN.applyResolution({ ...U.account, stakeEscrow: null }, st, esc.outcome || "enemy", A.stripLevels); U.account = { ...r.account, stakeEscrow: null }; saveAccount(); flashTip(`${left ? "You left a staked fight: your lot is forfeit. " : ""}${r.lines.join(" ")}`.trim()); } U.stakeHeld = null; }   // a stake left unsettled (exit, reload) settles here: by its recorded outcome, else as a loss (Mala 2026-10-27: "by staking im commiting to finishing")
       U.practiceBattle = practice; U.setupOpts.wildFriends = practice ? [] : A.friendsOf(U.account); U.setupOpts.sasquatchId = practice ? null : (A.normalizeSasquatch?.(U.account.sasquatch, U.account.wildFriends)?.individualId || "sq-1"); U.setupOpts.legacy = practice || !LB ? null : LB.carry(U.account.legacy, { battle: `b${Date.now().toString(36)}` }); U.setupOpts.orbs = practice ? [] : [...A.orbsOf(U.account), ...(A.formsOf(U.account).includes("symbiote") ? ["symbiote"] : [])]; U.setupOpts.learnedFormsMap = U.account.learnedForms || {};   // learned forms, per character: kept even in practice (they're known, not spent)   // orbs kept on the account; a practice battle carries none, so it cannot spend one; an unlocked Symbiote rides along free
       U.setupOpts.beads = (U.account.beads || []).map((b) => ({ ...b })); U.setupOpts.beastSummons = (U.account.beastSummons || []).map((b) => ({ ...b })); U.setupOpts.fruit = root.ConceptCombatFruit?.battleOpts(U.account) || null;   // beads kept from earlier battles; fixed at the start so a resumed battle replays the same
       U.setupOpts.tenant = U.setupOpts.tenant?.borrowed ? U.setupOpts.tenant : practice || U.wasTestBattle ? null : root.ConceptCombatTenancy?.battleOpts(U.account)?.tenant || null;   // Exile tenancy (T0a): the main tenant rides into every real battle
       if (root.ConceptCombatFruit?.RULES.respec) U.setupOpts.fruitWorld = { held: root.ConceptCombatFruit.battleOpts(U.account)?.id || null }; else delete U.setupOpts.fruitWorld;   // respec S4c: the anime orbit knows the feat model is on and which fruit you hold
-      { const enc = !practice && root.ConceptCombatFruit ? root.ConceptCombatFruit.encounterFor(U.account, { seed }) : { hunter: null, rival: null }; U.setupOpts.hunter = enc.hunter; if (enc.rival && o && o.randomEncounter && !testBattle()) U.setupOpts.rival = enc.rival; else delete U.setupOpts.rival; }   // a rival eater only in a real random battle (not story, practice, test or autoplay)   // OP1 §6: a posted head draws a hunter, ~1 real battle in 8 (practice draws none)
+      { const enc = !practice && !christmas && root.ConceptCombatFruit ? root.ConceptCombatFruit.encounterFor(U.account, { seed }) : { hunter: null, rival: null }; U.setupOpts.hunter = enc.hunter; if (enc.rival && o && o.randomEncounter && !testBattle()) U.setupOpts.rival = enc.rival; else delete U.setupOpts.rival; }   // a rival eater only in a real random battle (not story, practice, test or autoplay)   // OP1 §6: a posted head draws a hunter, ~1 real battle in 8 (practice draws none)
       U.setupOpts.orderCarry = root.ConceptCombatOrders && !practice ? root.ConceptCombatOrders.carryOpts(U.account) : null;   // talk orders: trust rides whole, respect rides halved
       U.setupOpts.crewRep = U.setupOpts.seedCrewRep || (practice || testBattle() ? null : { ...(U.account.crewRep || {}) });   // Reputation R1b (muse-reputation-ledger-spec, R-20261130-39): the save's crew standing rides into a real battle (engine/ledgers.js carryOrder seeds s.crewRep); a scenario seed (Word Travels, CS3) rides instead
       if (!o?.setupOpts?.vessels && !U.setupOpts.vessels) { U.setupOpts.vessels = practice ? { shard: 3, bead: 2, orb: 1, free: 0 } : SL ? SL.takePack(U.account.vessels || (U.account.vessels = { shard: 0, bead: 0, orb: 0 })) : null; U.packedVessels = !practice && !!SL; if (U.packedVessels) saveAccount(); } else U.packedVessels = false;   // vessel economy: pack the pouch from the stash (practice/playground pouches come from thin air and never return)
@@ -3506,6 +3243,7 @@
       if (U.setupOpts.kaipo === undefined && !practice && !U.wasTestBattle) U.setupOpts.kaipo = !o?.setupOpts && kaipoComes();   // Kaipo comes to every real battle of yours unless you asked him to stay; in the ones set up apart he waits for you (engine/kaipo.js)
       resetFollow();
       U.s = E.create({ ...U.setupOpts, receiptId: `tourist-${Date.now()}-${seed}` , cognitive: U.account.cognitive, seeds: U.account.seeds, orgonite: { player: U.account.orgonite || 0 }, inspiration: U.setupOpts?.inspiration ?? (U.account.inspiration || 0), victories: U.setupOpts?.victories ?? (U.account.victories || {}), emissaryMemory: U.setupOpts?.emissaryMemory ?? (U.account.emissary || {}), self: U.account.self, mirror: U.account.mirror, unlockedSummons: A.unlockedSummons(U.account), contracts: U.account.contracts, imitatedTraits: IM ? IM.carried(U.account) : [], gaiaBoons: GB && !U.setupOpts?.focusedDreamTest ? GB.battleOptions(GB.of(U.account).standing) : [], perkMods: A.perkMods(U.account) }); U.s.ruinsAcct = { read: { ...(U.account.dive?.read || {}) }, taken: { ...(U.account.dive?.taken || {}) }, dives: U.account.dive?.dives || 0 }; U.actions = []; U.report = null; U.answered = null; U.fxPlayer?.skip(); if (root.FX3) FX3.release(); U.fxFrame = null; U.bubbles = []; U.actionCues = {}; U.facing = {};   // Sunken Ruins BD3: read-only dive-record snapshot for ruins below (the engine never writes the account)
+      U.ledgerMotion = [];
       const sumoCue = sumoGyojiOpening(U.s); if (sumoCue) U.s.log.push(sumoCue);
       U.inBattle = true;
       try { root.ConceptCombatDroneTowerArt?.clearSorties?.(); } catch (error) { console.warn("Drone sortie clear failed", error); }   // TA3: no leftover drones from the last fight
@@ -3574,6 +3312,7 @@
       // Disheartened (R-20261128-04): dropLoading and openNarration both clear narrationHold, so the popup
       // waits until after those, then holds pump until OK.
       const beginFight = () => {
+        if (christmasFilm("arrive", beginFight) || christmasSpeech(beginFight)) return;
         const afterPopup = () => offerVillainSpeech(() => pump());
         if (U.disheartenedPopup) {
           const text = U.disheartenedPopup; U.disheartenedPopup = null;
@@ -3825,6 +3564,7 @@
       const afterMenu = U.afterActMenu; U.afterActMenu = null;   // a drawer pick returns here after a direct act (Mala 2026-10-22: ritual steps must not bounce to Command)
       const actFromPick = !["move", "press", "jump", "climb", "target", "response"].includes(U.mode);   // targeting/move commits still land on the root
       if (U.closeup || U.villainHold) return false;
+      if (U.christmasCard || U.film) return false;
       const logFrom = U.s.log.length;
       const fxBefore = U.s, fxActor = fxBefore.actors[a.actor], fxOrigin = fxActor ? [fxActor.x,fxActor.y] : null;
       const fxPositions = Object.fromEntries(Object.values(fxBefore.actors).map(v=>[v.id,[v.x,v.y]]));
@@ -3848,6 +3588,7 @@
       if (packMoved) savePackSources();
       if (a.type === "riteComplete" && U.s.actors[a.actor]?.riteAugment?.ultMul > 1 && Ceremony) { const r = Ceremony.rite("tea", {}); if (Tracks) for (const c of r.cues) Tracks.cue(c.slot, c.opts || {}); flashTip(r.beats.join(" ")); }   // Tea T1: the seal beats twice and thumps (respec's eat pattern)
       try { root.ConceptCombatCardPlayFx?.play(document, document.querySelector(".cc-arena"), root.ConceptCombatCardPlayFx.cuesFor(E, U.s, U.s.log.slice(logFrom), controlledId(U.s), CardsUI), { motion: U.fullAnimation && !params.fast }); } catch (error) { console.warn("Card play animation failed", error); }   // Battle Cards C7c (R-20261123-46): a played card shows its art over the arena, to the viewers the awareness rule allows; a throw here must never stop act() after the state moved
+      noteLedgerMotion(r.events || []);
       try { root.ConceptCombatDroneTowerArt?.noteLog?.(U.s.log.slice(logFrom), performance.now()); } catch (error) { console.warn("Drone sortie note failed", error); }   // TA3: one sortie per logged tower shot
       announceSystemNote(a);   // Observe teaches O3: the first successful observe of a kind notes the system, once per account
       if (U.s.outcome && U.account?.stakeEscrow && !U.account.stakeEscrow.outcome) { U.account = { ...U.account, stakeEscrow: { ...U.account.stakeEscrow, outcome: U.s.outcome.winner || "none" } }; saveAccount(); }   // decided: record it before anything below can throw
@@ -3916,8 +3657,9 @@
       showDialogueFrom(logFrom);
       const actionName = FX?.actionLabel?.(a, fxManifest || C.abilities[a.ability], r.events, PK?.sources?.[a.item]?.name || SM?.data?.summons?.[a.summon]?.name);
       if (actionName) U.actionCues[a.actor] = { text: actionName, until: performance.now() + 1250 };
-      const pose = ["move", "jump", "climb", "ability", "strike", "gunShot", "grapple", "throw", "guard", "dreamSpace"].includes(a.type) || (a.type === "respond" && ["reposition", "guard"].includes(a.response))
-        ? (POSES ? POSES.route({ type: a.type, response: a.response, ability: a.ability, def: C.abilities[a.ability] }) : null) : null;
+      const pose = a.type === "observe" && U.s.actors[a.actor]?.character === "the_investor" ? "dream-open"
+        : ["move", "jump", "climb", "ability", "strike", "gunShot", "grapple", "throw", "guard", "dreamSpace"].includes(a.type) || (a.type === "respond" && ["reposition", "guard"].includes(a.response))
+        ? (POSES ? POSES.route({ type: a.type, character: U.s.actors[a.actor]?.character, response: a.response, ability: a.ability, def: C.abilities[a.ability] }) : null) : null;
       if (pose) U.poseUntil[a.actor] = { pose, until: performance.now() + 800 };
       store.set(LAST_KEY, { setup: U.setupOpts, actions: U.actions });
       const animated=new Set(["ability","strike","move","jump","climb","guard","respond","digOut"]);   // G4: the freed spray plays on Dig Out
@@ -4248,7 +3990,7 @@
     function pump() {
       if (U.s?.outcome && U.account?.stakeEscrow && !U.account.stakeEscrow.outcome) { U.account = { ...U.account, stakeEscrow: { ...U.account.stakeEscrow, outcome: U.s.outcome.winner || "none" } }; saveAccount(); }   // decided: a quick exit before the results screen still settles by this
       U.lastPumpAt = performance.now();
-      if (U.narrationHold) return;
+      if (U.narrationHold || U.film) return;
       stopAi();
       if(U.closeup && !Number.isFinite(U.closeup.until)){const elapsed=performance.now()-U.closeup.started,end=U.closeup.ends.find(t=>t>elapsed);U.mode="wait";if(Number.isFinite(end))U.timer=setTimeout(()=>{U.timer=null;pump();},Math.max(16,end-elapsed+16));return;}
       if(U.closeup) { if(performance.now()>=U.closeup.until){closeAttackPopup();return;} U.mode="wait"; U.timer=setTimeout(()=>{U.timer=null;pump();},Math.max(16,U.closeup.until-performance.now()));return; }
@@ -4272,6 +4014,7 @@
       if (U.s.law && U.s.law.dispatch && (U.s.law.dispatch.pending || U.s.law.dispatch.autoArrived) && !U.dispatchPlayed) { U.dispatchPlayed = true; return playDispatch(() => pump()); }   // dispatch cutscene: three beats, then boots on the ground
       if (U.teachCard && showTeachCard()) return;   // Teach mode: the fight waits for the card
       if (offerVillainFromLog()) return;
+      if (christmasFilm("fall", () => pump())) return;
       const d = E.decider(U.s);
       followDecider(d);
       if (isAi(d.actor)) {
@@ -4760,6 +4503,7 @@
         b: { top: "#80664d", side: "#514234", ink: "#d1a56e" },
         "*": { top: "#725d4d", side: "#493b38", ink: "#d69a7b" },
         d: { top: "#a67c4d", side: "#5c4229", ink: "#5c4229" },
+        f: { top: "#bfe3ee", side: "#6f9fb3", ink: "#5f93a8" },
       })[ch] || { top: "#596278", side: "#34394a", ink: "#aeb7c5" };
       // panels (the isometric board paints its own ground; only the range fills and target rings are drawn here)
       if (cam) for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
@@ -4801,6 +4545,7 @@
         else if (ch === ".") { g.strokeRect(px + tw * .48, py + 2, 1, th - 4); g.strokeRect(px + 2, py + th * .52, tw - 4, 1); }
         else if (ch === "," || ch === "m") { for (let i = 0; i < 4; i++) { const sx = px + 7 + ((x * 11 + y * 5 + i * 13) % Math.max(12, tw - 14)); const sy = py + 6 + ((i * 7 + x * 3) % Math.max(8, th - 12)); g.beginPath(); g.ellipse(sx, sy, ch === "m" ? 2.5 : 1.2, 1.3, i, 0, Math.PI * 2); g.fill(); } }
         else if (ch === "w" || pool) { g.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const yy = py + th * (.3 + i * .2); g.beginPath(); g.moveTo(px + tw * (.12 + (i % 2) * .12), yy); g.quadraticCurveTo(px + tw * .45, yy - 3, px + tw * .8, yy); g.stroke(); } }
+        else if (ch === "f") { const c = (x * 7 + y * 5) % 3; g.beginPath(); g.moveTo(px + tw * (.18 + c * .1), py + th * .2); g.lineTo(px + tw * .45, py + th * .5); g.lineTo(px + tw * (.4 + c * .12), py + th * .82); g.moveTo(px + tw * .45, py + th * .5); g.lineTo(px + tw * .78, py + th * (.36 + c * .08)); g.stroke(); }
         else if (ch === "/") { for (let i = 0; i < 4; i++) { const yy = py + th * (.28 + i * .16); g.beginPath(); g.moveTo(px + 5, yy); g.lineTo(px + tw - 5, yy); g.stroke(); } }
         else if (ch === "*") { for (let i = 0; i < 5; i++) { const sx = px + 6 + ((i * 17 + y * 3) % Math.max(12, tw - 12)), sy = py + th * (.25 + (i % 3) * .2); g.beginPath(); g.moveTo(sx - 2, sy + 2); g.lineTo(sx, sy - 3); g.lineTo(sx + 2, sy + 2); g.fill(); } }
         else if (ch === "b" || ch === "d") { for (let i = 0; i < 4; i++) { const xx = px + tw * (.18 + i * .2); g.beginPath(); g.moveTo(xx, py + 4); g.lineTo(xx, py + th - 4); g.stroke(); } }
@@ -5047,6 +4792,7 @@
         g.restore();
       }
       if (cam) isoFlush(cam, guides);
+      drawLedgerMotion(tw, th, unseen);
       // TA3: attack-drone sorties over the board (draw-only; clock is performance.now).
       try {
         const DTA = root.ConceptCombatDroneTowerArt;
@@ -5190,7 +4936,53 @@
         g.restore();
       }
     }
+    // A brief change of state on the board. The book itself is always the still art for its current stage.
+    function noteLedgerMotion(events) {
+      if (!U.fullAnimation || params.fast || root.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+      for (const e of events) {
+        if (e.kind !== "ledger" || !["withdrawal", "destroyed", "accrual", "missedAccrual"].includes(e.event)) continue;
+        const b = U.s.actors[e.target];
+        if (!b || (e.event === "missedAccrual" && e.reason !== "contested")) continue;
+        const recipient = e.event === "withdrawal" && events.find(t => t.kind === "gift" && t.actor === e.actor && t.funding === "capital");
+        const dest = recipient && U.s.actors[recipient.target];
+        if (e.event === "withdrawal" && !dest) continue;
+        (U.ledgerMotion ||= []).push({ kind: e.event, at: [b.x, b.y], to: dest && [dest.x, dest.y], started: performance.now() });
+      }
+    }
+    function drawLedgerMotion(tw, th, unseen) {
+      if (!U.ledgerMotion?.length) return;
+      const now = performance.now();
+      U.ledgerMotion = U.ledgerMotion.filter(f => U.fullAnimation && now - f.started < 760);
+      for (const f of U.ledgerMotion) {
+        if (unseen(...f.at) || (f.to && unseen(...f.to))) continue;
+        const t = Math.max(0, (now - f.started) / 760), [x, y] = centre(...f.at);
+        g.save(); g.globalAlpha = Math.sin(t * Math.PI); g.translate(x, y - th * .15);
+        if (f.to || f.kind === "destroyed") {
+          // Leaves arc toward the actual recipient. Parchment and gold fall back to the broken book.
+          const [tx, ty] = f.to ? centre(...f.to) : [x, y];
+          for (let i = 0; i < 9; i++) {
+            const p = Math.max(0, Math.min(1, t * 1.4 - i * .05));
+            const dx = f.to ? (tx - x) * p + Math.sin(i * 3) * tw * .2 * Math.sin(p * Math.PI) : Math.sin(i * 5) * tw * p * .55;
+            const dy = (ty - y) * p - th * (p * (1 - p) * (2 + i / 5) - (f.to ? 0 : .32 * p));
+            g.save(); g.translate(dx, dy); g.rotate(i + p * 4);
+            g.fillStyle = f.to ? (i % 2 ? "#8cf1b2" : "#d2f2dc") : i % 2 ? "#f3d88a" : "#fff0cf";
+            if (f.to) { g.beginPath(); g.ellipse(0, 0, tw * .062, tw * .026, 0, 0, 7); g.fill(); }
+            else g.fillRect(0, 0, tw * (i % 2 ? .038 : .08), th * .075);
+            g.restore();
+          }
+        } else {
+          g.lineWidth = Math.max(1.5, tw * .023);
+          for (const dir of [-1, 1]) {
+            g.strokeStyle = f.kind === "missedAccrual" && dir < 0 ? "#ec735e" : "#f3d88a";
+            const angle = dir * t * 2 * Math.PI;
+            g.beginPath(); g.arc(0, 0, tw * (.33 + dir * .048), angle, angle + Math.PI * 1.5); g.stroke();
+          }
+        }
+        g.restore();
+      }
+    }
     function drawActor(a, active) {
+      if (a.kind === "asset" && a.defeated) return;
       const { tw, th } = geo, fw = a.size?.w || 1, fh = a.size?.h || 1; const [cx, cy] = centre(a.x + (fw - 1) / 2, a.y + (fh - 1) / 2);
       if (a.status?.buried && !a.defeated) { g.save(); const mound = (FX && FX.MATERIAL_TINT && FX.MATERIAL_TINT[a.status.buried.material]) || "#71583d"; g.fillStyle = mound; g.beginPath(); g.ellipse(cx, cy + th * .12, tw * .36, th * .22, 0, Math.PI, 2 * Math.PI); g.fill(); g.fillStyle = "#d8cfae"; g.beginPath(); g.arc(cx - tw * .08, cy - th * .02, tw * .07, Math.PI, 2 * Math.PI); g.fill(); g.fillStyle = "#fff1c8"; g.font = `bold ${Math.round(tw*.16)}px sans-serif`; g.textAlign = "center"; g.fillText("Buried", cx, cy + th*.15); g.restore(); return; }
       // Tsukumogami: a settled or collapsed body flashes once, then only the map art remains.
@@ -5212,7 +5004,8 @@
           for (const frame of FXS.WARDEN_FREESTYLE) transformImage("fx/musical", frame.name);
         }
         const now = performance.now(), recent = U.poseUntil[a.id];
-        const pose = a.defeated || a.status?.playingDead ? (a.defeated && a.awakened && !a.settledBack ? "hurt" : "knocked-out") : a.status.guard ? "block"   // a collapse flashes hurt before the rubble; everything else falls as usual
+        const book = actorKey === "investment-ledger" && root.ConceptCombatInvestorLedger?.card(U.s, a, E.geometry);
+        const pose = book ? book.stage : a.defeated || a.status?.playingDead ? (a.defeated && a.awakened && !a.settledBack ? "hurt" : "knocked-out") : a.status.guard ? "block"   // a collapse flashes hurt before the rubble; everything else falls as usual
           : U.fxFrame?.poses?.[a.id] || (recent && recent.until > now ? recent.pose : (a.boss && a.conditions?.enraged ? "enraged" : a.status?.kneeling ? "knee" : (POSES ? POSES.idleFor(a, U.s?.rules?.ultimateChargeMax) : "idle")));
         // Alternates hold for one action (or one round for a standing pose), so a guard does not flicker between drawings.
         let img = resolvePose(actorKey, pose, `${a.id}:${recent && recent.until > now ? recent.until : U.s.round}`).img || poses?.[pose], transformScale = 1;
@@ -5241,6 +5034,16 @@
           const poseRatio = !drawCast && idleArt && pose !== "idle" && artH ? Math.min(1.5, Math.max(.35, artH / idleArt.naturalHeight)) : 1;
           const imageH = (pose === "knocked-out" && !a.boss ? tw * (asleepKaipo(a) ? .4 : .23) : tw * .568 * poseRatio) * (SPRITE_SCALE[actorKey] || ((a.size?.w || 1) > 1 || (a.size?.h || 1) > 1 ? BIG_UNIT_SCALE : 1)) * transformScale;   // a multi-tile unit with no scale of its own is drawn at the boss scale (Mala, 2026-10-27: wounded Gaia "is supposed to be larger")
           const imageW = drawCast ? 0 : imageH * artW / artH;
+          // Keep the small book and balance legible even over a plant's canopy.
+          if (book) {
+            const w = Math.min(tw * .72, imageW + tw * .15);
+            g.save();
+            g.fillStyle = "#12192dec";
+            g.strokeStyle = book.stage === "contested" || book.stage === "damaged" ? "#fa977b" : "#d4ae57";
+            g.lineWidth = Math.max(1, tw * .018);
+            roundRect(cx - w / 2, baseY - imageH - tw * .07, w, imageH + tw * .13, tw * .085);
+            g.fill(); g.stroke(); g.restore();
+          }
           const targetIsRight = U.facing[a.id] ?? aggroIsRight(a);
           const bodyArt = FXS?.bodyAura(a, U.s.rules), bodyImg = bodyArt ? transformImage(`auras/${bodyArt}`, "frame-1") : null;   // fx-sprites.js: power / communing aura behind the unit
           if (bodyImg) { const ah = imageH * 1.55, aw = ah * bodyImg.naturalWidth / bodyImg.naturalHeight; g.save(); g.globalAlpha = .62 + Math.sin(now / 260) * .14; g.drawImage(bodyImg, cx - aw / 2, baseY + ah * .06 - ah, aw, ah); g.restore(); }
@@ -5257,6 +5060,14 @@
             spriteLog("fx", bodyFrame.name, a);
           } else g.drawImage(drawImg, -imageW / 2, baseY - imageH, imageW, imageH);
           g.restore();
+          if (book) {
+            const x = cx + Math.min(tw * .28, imageW / 2), y = baseY - imageH, r = Math.max(8, tw * .116);
+            g.save(); g.fillStyle = "#f5d58b"; g.strokeStyle = "#211d29"; g.lineWidth = 1.5;
+            g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+            g.fillStyle = "#181729"; g.textAlign = "center"; g.textBaseline = "middle";
+            g.font = `800 ${Math.round(r * 1.16)}px ui-monospace, Menlo, monospace`;
+            g.fillText(String(a.capital), x, y + .5); g.restore();
+          }
           drawActorOverlays(a, active, cx, cy, h, tw, th);
           drawFxMarks(a,cx,cy,tw,th);
           return;
@@ -5624,7 +5435,7 @@
       if (!U.dialogueOn || !U.bubbles.length) return;
       const now = performance.now(); U.bubbles = U.bubbles.filter((b) => b.until > now);
       for (const b of U.bubbles.slice(-2)) {
-        const a = U.s.actors[b.actor]; if (!a || unseen(a.x, a.y) || (a.defeated && b.event !== "defeat")) continue;
+        const a = U.s.actors[b.actor]; if (!a || unseen(a.x, a.y) || (a.defeated && b.event !== "defeat" && b.event !== "last_words")) continue;
         const [cx, cy] = centre(a.x, a.y), font = textPx(Math.max(10, Math.min(14, geo.tw * .16)));
         g.font = `600 ${font}px -apple-system, sans-serif`; g.textAlign = "left"; g.textBaseline = "top";
         const head = headImage(b.heads || b.speaker, b.face), tx = head ? 54 : 9;
@@ -5655,7 +5466,7 @@
         const now = performance.now(), posing = Object.values(U.poseUntil).some((x) => x.until > now), actionCueActive = Object.values(U.actionCues).some((x) => x.until > now);
         const transforming = Object.values(U.transformAnimations).some(x => x && now - x.started < x.sequence.reduce((n, f) => n + f.ms, 0));
         const gaiaVeilActive = !!(U.s && GF?.veil(U.s));
-        if (U.closeup || (U.manifestAt && performance.now() - U.manifestAt < 250) || (U.fxFrame&&!U.fxFrame.done) || U.bubbles.some((b) => b.until > now) || (U.s && (U.s.pending || U.s.dreamSpace)) || gaiaVeilActive || posing || actionCueActive || transforming) U.raf = requestAnimationFrame(loop);
+        if (U.closeup || (U.s && U.ledgerMotion?.length) || (U.manifestAt && performance.now() - U.manifestAt < 250) || (U.fxFrame&&!U.fxFrame.done) || U.bubbles.some((b) => b.until > now) || (U.s && (U.s.pending || U.s.dreamSpace)) || gaiaVeilActive || posing || actionCueActive || transforming) U.raf = requestAnimationFrame(loop);
         // Smoke and fog breathe at about 8 frames a second while animation is Full (Fast and reduced motion draw them still); the same slow timer as weather.
         else if (U.s && !U.s.outcome && U.mode !== "setup" && U.fullAnimation && !params.fast && SMOKE && SMOKE.any(U.s)) { clearTimeout(U.weatherTimer); U.weatherTimer = setTimeout(() => { U.raf = requestAnimationFrame(loop); }, 120); }
         // Weather with an overlay keeps moving, but at about 8 frames a second: a full redraw every frame for rain alone is waste.
@@ -5832,6 +5643,8 @@
           return [...t.offers.flatMap(o => [{ id: `tally-accept:${o.from}`, label: `Accept ${o.name}'s terms · +${o.ap} AP ${o.when || "next turn"}`, off: false, help: o.help || `${o.ap} AP banked for your next turn; ${o.debt} AP falls due the turn after. No AP cost. Owing ${t.threshold} AP or more puts your highest-cost technique up as collateral.` },
             { id: `tally-decline:${o.from}`, label: `Decline ${o.name}'s terms`, off: false, help: "Turn the offer down. No AP cost, no penalty." }]),
             ...(t.owed ? [{ id: "tallySettle", label: `Settle your account · ${Math.min(p.tempo, t.owed)} AP (owe ${t.owed})`, off: p.tempo <= 0, help: `Pay AP now against what you owe: loans not yet due first, then tempo debt.${t.call ? " The Margin Call lands at the start of his next turn." : ""}${t.held ? ` ${t.heldName} is held as collateral until you owe less than ${t.threshold}.` : ""}` }] : [])]; })(),
+        ...(() => { const td = XM && !testBattle() && E.talkDownOptions ? E.talkDownOptions(U.s, controlledId(U.s)) : null;   // CVD2: his daughter, once he has fallen first
+          return td ? [{ id: "talkDown", label: `Talk Her Down · ${td.cost} AP a line`, off: td.off, help: `Speak to ${td.name} instead of fighting her. Each line costs ${td.cost} AP, and what you say matters. Three unkind lines in a row close the talk for this battle.` }] : []; })(),
         ...(() => { const po = E.parleyOptions ? E.parleyOptions(U.s, controlledId(U.s)) : { terms: [], offers: [] };   // Parley
           return [...po.offers.flatMap(o => [{ id: `accept:${o.from}`, label: `Accept ${o.name}'s terms`, off: false, help: "Accept their peace offer. They leave the battle at the end of the turn without being defeated; other opponents remain. No AP cost." }, { id: `decline:${o.from}`, label: `Decline ${o.name}'s terms`, off: false, help: "Reject their peace offer. Conversation with this person closes for the rest of this battle. No AP cost." }]),
             ...po.terms.map(o => ({ id: `terms:${o.target}`, label: `Terms with ${o.name} · ${o.cost} AP · ${Math.round(o.chance * 100)}%`, off: o.off, help: `${o.note ? `${o.note}. ` : ""}Negotiate a lasting peace with someone who has stood down. Success: they leave the battle at the end of the turn, and until then a willing foe can still be sealed. Failure closes conversation with them for this battle. Standing down alone does not win the battle. Costs ${o.cost} AP; current success chance ${Math.round(o.chance * 100)}%.${o.note ? ` ${o.note}` : ""}` }))]; })(),
@@ -6041,7 +5854,7 @@
       const s = U.s, p = controlledFighter(s), tooFar = (u) => u.id !== p.id && Math.max(Math.abs(u.x - p.x), Math.abs(u.y - p.y)) > 1;   // MEND/TEND are contact care (verbtech.js beside)
       if (U.menu === "tech" && p.status?.verse?.freeAp) return E.availableAbilities(s, controlledId(s)).filter((x) => x.id === p.status.verse.id).map((x) => ({ id: x.id, x, label: x.m.name, off: false }));   // a drawn line: only it can be delivered
       const verbs = U.menu === "tech" && VT, verbSpent = verbs ? VT.spentText(p) : null, verbNote = verbs && !verbSpent ? ` ${VT.usesLeft(p)} of ${VT.RULES.usesPerBattle} MEND, TEND or SALVAGE uses left this battle.` : "";
-      if (U.menu === "tech") return groupTech(p, [...contractRows(s,p),...E.availableAbilities(s, controlledId(s)).sort((a,b)=>Number(!!b.contract)-Number(!!a.contract)).map((x) => ({ id: x.id, x, label: x.m.name + (x.contract ? ` · ${x.contract.reason}` : "") + (x.blocked ? " · the sea takes it" : ""), ...(x.blocked ? { why: x.blocked } : {}), off: !x.affordable || (x.id === "adaptiveBrace" && !p.lastDamageType) })),
+      if (U.menu === "tech") return groupTech(p, [...contractRows(s,p),...E.availableAbilities(s, controlledId(s)).sort((a,b)=>Number(!!b.contract)-Number(!!a.contract)).map((x) => ({ id: x.id, x, label: x.m.name + (x.contract ? ` · ${x.contract.reason}` : "") + (x.held || x.heldPart ? " · held" : x.blocked ? " · the sea takes it" : ""), ...(x.blocked || x.heldPart ? { why: x.blocked || x.heldPart } : {}), off: !x.affordable || (x.id === "adaptiveBrace" && !p.lastDamageType) })),
         { id: "lens", ap: U.s.rules.actionCosts.utility, label: `Lens ▸ (${U.s.rules.actionCosts.utility} AP)`, off: p.tempo < U.s.rules.actionCosts.utility,
           why: `Pick a lens profile for each of your concepts. Costs ${U.s.rules.actionCosts.utility} AP; committed effects keep the lens they were cast with.` },   // Lens rides under Techniques (Mala, 2026-10-20)
         ...(PR ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => ({ id: `deathVision:${u.id}`, label: `Death-vision ▸ ${u.name} · heavy WP + dread`, off: p.tempo < PR.RULES.deathVisionAp || (p.pf || 0) < PR.RULES.deathVisionPf, why: "Heavy willpower + dread; zero LF. The far stronger are immune." })) : []),
@@ -6237,7 +6050,7 @@
     function renderCommands() {
       const s = U.s, el = $("ccCmd");
       if (s.outcome) {
-        el.innerHTML = `<div class="cc-title">Battle over</div>${TP && U.lastTapeId ? '<button type="button" class="cc-item" data-open-tape>Open Tape ▸</button>' : ""}${s.trial?.over && courtView() ? '<button type="button" class="cc-item" data-court-command>Trial verdict ▸</button>' : ""}${(s.mirror?.resolvable || []).map(trait => `<button type="button" class="cc-item" data-trauma="${esc(trait)}">Work through: ${esc(MIR?.data?.traumas?.[trait]?.becomes?.name || trait)}</button>`).join("")}${rushButtons(s) ?? abductionButtons(s) ?? `<button type="button" class="cc-item" data-cmd="again">Play again</button><button type="button" class="cc-item" data-cmd="exit">← Library</button>`}${abductionButtons(s) ? `<button type="button" class="cc-item" data-cmd="exit">← Library (stay taken)</button>` : ""}`;
+        el.innerHTML = `<div class="cc-title">Battle over</div>${TP && U.lastTapeId ? '<button type="button" class="cc-item" data-open-tape>Open Tape ▸</button>' : ""}${s.trial?.over && courtView() ? '<button type="button" class="cc-item" data-court-command>Trial verdict ▸</button>' : ""}${(s.mirror?.resolvable || []).map(trait => `<button type="button" class="cc-item" data-trauma="${esc(trait)}">Work through: ${esc(MIR?.data?.traumas?.[trait]?.becomes?.name || trait)}</button>`).join("")}${rushButtons(s) ?? abductionButtons(s) ?? christmasButtons(s) ?? `<button type="button" class="cc-item" data-cmd="again">Play again</button><button type="button" class="cc-item" data-cmd="exit">← Library</button>`}${abductionButtons(s) ? `<button type="button" class="cc-item" data-cmd="exit">← Library (stay taken)</button>` : ""}`;
         bindCmd(el); el.querySelector("[data-open-tape]")?.addEventListener("click", () => openTapes(U.lastTapeId)); el.querySelector("[data-court-command]")?.addEventListener("click", openCourt); el.querySelectorAll("[data-trauma]").forEach(b => b.onclick = () => act({ type: "resolveTrauma", actor: "player", trait: b.dataset.trauma })); return;
       }
       if (U.mode === "wait") { el.innerHTML = `<div class="cc-title">Opponents act…</div><div class="cc-muted">Watch the log for what each edge did.</div>`; return; }
@@ -6466,6 +6279,7 @@
       el.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = () => {
         if (b.dataset.cmd === "back") return back();
         if (b.dataset.cmd === "again") return showSetup();
+        if (b.dataset.cmd === "christmas") return startChristmas();
         if (b.dataset.cmd === "rushNext") return startSafely({ encounter: "bossRush", rushContinue: true });
         if (b.dataset.cmd === "escapeShip") return startSafely({ encounter: "escapeShip", opener: "player" });
         if (b.dataset.cmd === "exit") return opts.onExit && opts.onExit();
@@ -6506,6 +6320,7 @@
     }
     function choose(it, trigger) {
       if (U.villainHold) return;
+      if (U.christmasCard || U.film) return;
       if (!it || it.off) return;
       if (it.id === "familiars") return showFamiliarPicker(trigger || $("ccCmd").querySelector(".cc-item.on"), true);
       const s = U.s, p = controlledFighter(s);
@@ -6565,6 +6380,7 @@
         if (it.id === "aura") return root.ConceptCombatVows && !p.aura && s.dreamSpace?.owner !== p.id ? showVowCard("aura") : act({ type: "aura", actor: "player" });   // Vows
         if (it.id?.startsWith("treeant:")) return act({ type: "treeant", actor: "player", target: it.id.slice(8) });   // Treeant
         if (it.id?.startsWith("maxChannel:")) return act({ type: "maxChannel", actor: "player", target: it.id.slice(11) });   // MAX channel
+        if (it.id === "talkDown") return showTalkDown();   // CVD2
         if (it.id?.startsWith("terms:")) return act({ type: "terms", actor: "player", target: it.id.slice(6) });   // Parley
         if (it.id?.startsWith("tally-accept:") || it.id?.startsWith("tally-decline:")) return act({ type: "tallyTerms", actor: "player", target: it.id.split(":")[1], accept: it.id.startsWith("tally-accept:") });   // engine/tally.js
         if (it.id === "tallySettle") return act({ type: "tallySettle", actor: "player" });
@@ -6712,7 +6528,7 @@
         if (it.id === "audition" && !U.audRole && root.ConceptCombatVows) return showVowCard("role");   // role vows ride the audition
         if (it.id === "audition" && !U.audRole) return showAuditionCard(null);
         if (it.id !== "seedCapital") U.seedVow = undefined;
-        if (it.id === "seedCapital" && root.ConceptCombatVows && U.seedVow === undefined && !(p.vows || []).some((v) => v.on === "investment")) return showVowCard("investment", (v) => { U.seedVow = v; choose(it); });   // The Long Hold, Margin of Safety
+        if (it.id === "seedCapital" && root.ConceptCombatVows && U.seedVow === undefined && !root.ConceptCombatVows.live(s, p).some((v) => !v.broken)) return showVowCard("investment", (v) => { U.seedVow = v; choose(it); });   // The Long Hold, Margin of Safety
         U.prototypeSource = ""; U.recombineParts = ["", "", ""]; U.whatIfAs = "";
         const opts = { sectionAxis:U.sectionAxis, projectionProperty:U.projectionProperty, projectionAxis:U.projectionAxis, fragment:U.fragmentKind, fragmentId:U.fragmentId, montageParts:U.montageParts.filter(Boolean), prototypeSource:U.prototypeSource, recombineParts:U.recombineParts.filter(Boolean), whatIfAs:U.whatIfAs, ...(it.id === "seedCapital" && U.seedVow ? { vow: U.seedVow } : {}) };
         U.cureChoice = Object.keys(C.abilities[it.id]?.cureChoices || {})[0];
@@ -7199,7 +7015,39 @@
       return act(a);
     }
     function miseTile(at) { const M = U.mise; if (!M) return; M.slots[M.active].at = at; const next = M.slots.findIndex((sl) => !sl.at); if (next >= 0) M.active = next; render(); }
-    const giftAmount = (p, m) => Math.max(1, Math.min(4, Number(U.giftAmount) || 4, (p?.pf || 0) - (m?.cost || 0)));   // Directed Giving (Charity): the most you can afford, up to what you chose
+    // Funding and amount live on this cast. A lost ledger must never silently turn into a personal gift.
+    function giftTerms(s, p, m, sel) {
+      const pair = p.primary === "compound_interest" && p.secondary === "charity";
+      const offer = pair ? root.ConceptCombatCharity.capitalOffer(s, p) : null;
+      const capital = sel.giftSource === "capital";
+      const max = capital ? offer?.max || 0 : Math.min(4, Math.max(0, p.pf - m.cost));
+      const amount = capital && !offer?.exact ? undefined : Math.max(1, Math.min(max, Number(sel.giftAmount) || (capital ? 1 : 4)));
+      return { offer, capital, max, amount };
+    }
+    function fundingOptions(s, sel) {
+      if (sel.ability !== "directedGiving") return {};
+      const { capital, amount } = giftTerms(s, controlledFighter(s), sel.m, sel);
+      return capital ? { funding: "capital", ledgerId: sel.giftBook, amount } : { amount };
+    }
+    function directedGivingHtml(s, p, m, pv) {
+      const { offer, capital, max, amount } = giftTerms(s, p, m, U.sel);
+      const source = offer ? `<label>Give from <select data-special="giftSource">
+        <option value="personal" ${capital ? "" : "selected"}>My ΦF</option>
+        <option value="capital" ${capital ? "selected" : ""} ${offer.error ? "disabled" : ""}>Ledger${offer.book ? " · " + offer.book.capital + " capital" : ""}</option>
+      </select></label> ` : "";
+      const pick = amount == null ? "" : `<label>Give <select data-special="giftAmount" ${!max ? "disabled" : ""}>${[1,2,3,4].map(n =>
+        `<option value="${n}" ${amount === n ? "selected" : ""} ${n > max ? "disabled" : ""}>${n} ΦF</option>`).join("")}</select></label> `;
+      const sent = pv?.events?.find(e => e.kind === "gift" && e.ability === "directedGiving" && e.actor === p.id);
+      const name = sent && s.actors[sent.target]?.name;
+      const note = sent && name ? (capital
+        ? `${m.cost} ΦF fee. ${name} receives ${sent.amount} ΦF. ${offer.book.capital - sent.amount} capital remains.`
+        : `${m.cost} ΦF fee. ${name} receives ${sent.amount} ΦF. ${m.cost + sent.amount} in all.`)
+        : capital ? offer?.error || (amount == null
+        ? `${m.cost} ΦF fee. Up to ${max} capital goes to the recipient. Unused capital stays invested.`
+        : `${m.cost} ΦF fee. Spend ${amount} capital and leave ${offer.book.capital - amount} in the ledger.`)
+        : (max ? `${m.cost} ΦF fee, then up to ${amount} ΦF. At most ${m.cost + amount} in all.` : `You need at least ${m.cost + 1} ΦF to give from your own funds.`);
+      return `<div class="cc-gift-terms">${source}${pick}<small>${esc(note)}${!capital && offer?.error ? " " + esc(offer.error) : ""}</small></div>`;
+    }
     // Universal Beneficence (Charity, R-20261213-66): with more wounded in reach than it can help, click a lit ally to add or drop them; the three
     // most hurt start picked, so casting at once is still one click. Null when there is nothing to choose.
     function giftPick() {
@@ -7213,7 +7061,7 @@
       if (next.selected.length === g.selected.length) { flashTip(`${g.limit} is the most it can help. Drop someone first.`); return true; }
       U.sel.gift = next; render(); return true;
     }
-    function abilityAction(){return {type:"ability",actor:"player",ability:U.sel.ability,people:giftPick()?.selected,amount:U.sel.ability==="directedGiving"?giftAmount(controlledFighter(U.s),U.sel.m):undefined,cureChoice:C.abilities[U.sel.ability]?.cureChoices ? U.cureChoice : undefined,part:U.prunePart,gap:U.gap,sectionAxis:U.sectionAxis,projectionProperty:U.projectionProperty,projectionAxis:U.projectionAxis,fragment:U.fragmentKind,fragmentId:U.fragmentId,montageParts:U.montageParts.filter(Boolean),prototypeSource:U.prototypeSource,recombineParts:U.recombineParts.filter(Boolean),whatIfAs:U.whatIfAs,overclock:U.overclock,reveal:U.reveal,announce:!U.quickened&&(U.sel.m.tier==="ultimate"||U.sel.m.effect==="damage")&&U.announce,revelation:U.revelation||1,deception:!U.quickened&&U.sel.m.tier==="ultimate"&&U.announce&&U.deception,quickened:U.quickened||null,role:U.sel.ability==="audition"?U.audRole||null:null,vow:U.sel.ability==="audition"?U.audVow||null:U.sel.ability==="seedCapital"?U.seedVow||null:null,gear:U.sel.ability==="ulaula"?U.gearPick||2:null,surrender:U.sel.ability==="publicPromise"?U.promiseSurrender||"retreat":null,channel:U.sel.ability==="premeditation"?(U.channel||"nigredo"):undefined,namedChannel:U.sel.ability==="premeditation"?(U.channel||"nigredo"):undefined};}
+    function abilityAction(){return {type:"ability",actor:"player",ability:U.sel.ability,people:giftPick()?.selected,...fundingOptions(U.s,U.sel),cureChoice:C.abilities[U.sel.ability]?.cureChoices ? U.cureChoice : undefined,part:U.prunePart,gap:U.gap,sectionAxis:U.sectionAxis,projectionProperty:U.projectionProperty,projectionAxis:U.projectionAxis,fragment:U.fragmentKind,fragmentId:U.fragmentId,montageParts:U.montageParts.filter(Boolean),prototypeSource:U.prototypeSource,recombineParts:U.recombineParts.filter(Boolean),whatIfAs:U.whatIfAs,overclock:U.overclock,reveal:U.reveal,announce:!U.quickened&&(U.sel.m.tier==="ultimate"||U.sel.m.effect==="damage")&&U.announce,revelation:U.revelation||1,deception:!U.quickened&&U.sel.m.tier==="ultimate"&&U.announce&&U.deception,quickened:U.quickened||null,role:U.sel.ability==="audition"?U.audRole||null:null,vow:U.sel.ability==="audition"?U.audVow||null:U.sel.ability==="seedCapital"?U.seedVow||null:null,gear:U.sel.ability==="ulaula"?U.gearPick||2:null,surrender:U.sel.ability==="publicPromise"?U.promiseSurrender||"retreat":null,channel:U.sel.ability==="premeditation"?(U.channel||"nigredo"):undefined,namedChannel:U.sel.ability==="premeditation"?(U.channel||"nigredo"):undefined};}
     function renderDetail() {
       const s = U.s, el = $("ccDetail"), p = controlledFighter(s);
       if (s.outcome) { el.innerHTML = reportHtml(); bindReport(el); mountKeeper(el, "battleOver", { entryKey: U.s.receiptId || U.s.seed }); return; }   // Arantxa (S4b): the report keeps its keeper
@@ -7330,7 +7178,7 @@
       const cureControl = cureSelect ? `<label>${id === "quietInstruction" ? "Cue" : "Suggestion"} <select id="ccCureChoice">${Object.entries(cureSelect).map(([key, label]) => `<option value="${esc(key)}"${key === cureChoice ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></label>` : "";
       // Premeditation names one damage channel (GH2; Fiferail AD batch-1, LIES 3: the picker was missing, nothing set U.channel).
       const premControl = id === "premeditation" ? `<label>Named channel <select id="ccPremChannel">${Object.entries(C.damageTypes).map(([key, t]) => `<option value="${esc(key)}"${(U.channel || "nigredo") === key ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>` : "";
-      const gift = giftPick(), special = U.mode !== "target" ? "" : gift ? `<div class="cc-edge-note">Who to help, ${gift.selected.length} of ${gift.limit} picked. Press a name or its number, or click a lit ally on the board.</div><div class="cc-gift-pick" role="group" aria-label="Who to help">${gift.eligible.map((gid, i) => { const u = s.actors[gid], on = gift.selected.includes(gid); return `<button type="button" data-gift="${esc(gid)}" aria-pressed="${on}">${on ? "✓ " : ""}${i + 1}. ${esc(u.name)} · missing ${u.maxLF - u.lf} LF</button>`; }).join(" ")}</div>` : U.sel.ability==="directedGiving" ? `<label>Give <select data-special="giftAmount">${[1,2,3,4].map((n)=>`<option value="${n}" ${giftAmount(p,m)===n?"selected":""} ${p.pf < m.cost + n ? "disabled" : ""}>${n} ΦF</option>`).join("")}</select></label> <small>${m.cost} ΦF fee, then your gift: ${m.cost + giftAmount(p,m)} in all.</small>` : m.effect==="sectionCut" ? `<label>Cut axis <select data-special="sectionAxis"><option value="row" ${U.sectionAxis==="row"?"selected":""}>Row</option><option value="column" ${U.sectionAxis==="column"?"selected":""}>Column</option></select></label>` : m.effect==="project" ? `<label>Copy <select data-special="projectionProperty"><option value="height" ${U.projectionProperty==="height"?"selected":""}>Height</option><option value="surface" ${U.projectionProperty==="surface"?"selected":""}>Surface</option></select></label><label>Axis <select data-special="projectionAxis">${["north","east","south","west"].map(q=>`<option value="${q}" ${U.projectionAxis===q?"selected":""}>${q}</option>`).join("")}</select></label>${m.projectFragment?`<label>Held fragment <select data-special="fragmentId">${(p.heldFragments||[]).map(f=>`<option value="${esc(f.id)}" ${U.fragmentId===f.id?"selected":""}>${esc(f.kind)} · (${f.at?.join(",")||"held"})</option>`).join("")}</select></label>`:""}` : m.effect==="clip" ? `<label>Clip <select data-special="fragmentKind">${["cover","water","mulch","thorns","absorbOneLine","wallProtection10","membrane","growthStage"].map(q=>`<option value="${q}" ${U.fragmentKind===q?"selected":""}>${q}</option>`).join("")}</select></label>` : m.effect==="paste" ? `<label>Paste held <select data-special="fragmentId">${(p.heldFragments||[]).map(f=>`<option value="${esc(f.id)}" ${U.fragmentId===f.id?"selected":""}>${esc(f.kind)} · (${f.at?.join(",")||"held"})</option>`).join("")}</select></label>` : m.effect==="montage" ? `<div class="cc-edge-note">Photomontage records three techniques you have seen: delivery, area, and harm channel. Select each observed non-ultimate technique.</div>${[0,1,2].map(i=>`<label>Part ${i+1} <select data-montage="${i}"><option value="">Choose observed technique</option>${observed.map(q=>`<option value="${q.id}" ${U.montageParts[i]===q.id?"selected":""}>${esc(C.abilities[q.id].name)}</option>`).join("")}</select></label>`).join("")}` : "";
+      const gift = giftPick(), special = U.mode !== "target" ? "" : gift ? `<div class="cc-edge-note">Who to help, ${gift.selected.length} of ${gift.limit} picked. Press a name or its number, or click a lit ally on the board.</div><div class="cc-gift-pick" role="group" aria-label="Who to help">${gift.eligible.map((gid, i) => { const u = s.actors[gid], on = gift.selected.includes(gid); return `<button type="button" data-gift="${esc(gid)}" aria-pressed="${on}">${on ? "✓ " : ""}${i + 1}. ${esc(u.name)} · missing ${u.maxLF - u.lf} LF</button>`; }).join(" ")}</div>` : U.sel.ability==="directedGiving" ? directedGivingHtml(s,p,m,pv) : m.effect==="sectionCut" ? `<label>Cut axis <select data-special="sectionAxis"><option value="row" ${U.sectionAxis==="row"?"selected":""}>Row</option><option value="column" ${U.sectionAxis==="column"?"selected":""}>Column</option></select></label>` : m.effect==="project" ? `<label>Copy <select data-special="projectionProperty"><option value="height" ${U.projectionProperty==="height"?"selected":""}>Height</option><option value="surface" ${U.projectionProperty==="surface"?"selected":""}>Surface</option></select></label><label>Axis <select data-special="projectionAxis">${["north","east","south","west"].map(q=>`<option value="${q}" ${U.projectionAxis===q?"selected":""}>${q}</option>`).join("")}</select></label>${m.projectFragment?`<label>Held fragment <select data-special="fragmentId">${(p.heldFragments||[]).map(f=>`<option value="${esc(f.id)}" ${U.fragmentId===f.id?"selected":""}>${esc(f.kind)} · (${f.at?.join(",")||"held"})</option>`).join("")}</select></label>`:""}` : m.effect==="clip" ? `<label>Clip <select data-special="fragmentKind">${["cover","water","mulch","thorns","absorbOneLine","wallProtection10","membrane","growthStage"].map(q=>`<option value="${q}" ${U.fragmentKind===q?"selected":""}>${q}</option>`).join("")}</select></label>` : m.effect==="paste" ? `<label>Paste held <select data-special="fragmentId">${(p.heldFragments||[]).map(f=>`<option value="${esc(f.id)}" ${U.fragmentId===f.id?"selected":""}>${esc(f.kind)} · (${f.at?.join(",")||"held"})</option>`).join("")}</select></label>` : m.effect==="montage" ? `<div class="cc-edge-note">Photomontage records three techniques you have seen: delivery, area, and harm channel. Select each observed non-ultimate technique.</div>${[0,1,2].map(i=>`<label>Part ${i+1} <select data-montage="${i}"><option value="">Choose observed technique</option>${observed.map(q=>`<option value="${q.id}" ${U.montageParts[i]===q.id?"selected":""}>${esc(C.abilities[q.id].name)}</option>`).join("")}</select></label>`).join("")}` : "";
       const copyable = (bid) => { const dd = C.abilities[bid]; return dd && dd.tier === "basic" && (!dd.timing || dd.timing === "immediate") && !dd.announce && dd.effect === "damage" && dd.target === "enemy" && dd.area?.shape === "single" && Number.isFinite(dd.potency); };
       const innoSpecial = U.mode !== "target" ? "" : m.effect === "prototype" ? `<div class="cc-edge-note">Prototype copies one witnessed damaging basic at ×0.7, otherwise unmodified.</div><label>Copy <select data-inno="prototypeSource"><option value="">Choose witnessed basic</option>${observed.filter(q=>copyable(q.id)).map(q=>`<option value="${q.id}" ${U.prototypeSource===q.id?"selected":""}>${esc(C.abilities[q.id].name)}</option>`).join("")}</select></label>`
         : m.effect === "recombine" ? `<div class="cc-edge-note">Recombine fires readied damaging basics that share a delivery as one action, ×0.7 each. Two readies (three on Skunkworks).</div>${[0,1,2].map(i=>`<label>Part ${i+1} <select data-inno-recombine="${i}"><option value="">—</option>${abilities.filter(copyable).map(q=>`<option value="${q}" ${U.recombineParts[i]===q?"selected":""}>${esc(C.abilities[q].name)}</option>`).join("")}</select></label>`).join("")}`
@@ -7370,7 +7218,11 @@
         ${pv ? previewHtml(pv) : U.mode === "target" ? `<div class="cc-muted">${U.sel.tg.legal.length ? "Hover a ringed tile to preview the outcome." : "No legal target from here. Move, or change lens."}</div>` : ""}`;
       if(d.contract){const c=d.contract,st=x.contract,D=root.ConceptCombatContracts;el.insertAdjacentHTML("beforeend",`<section class="cc-contract-sheet"><h4>Written contract · ${esc(st?.reason||"Ready")}</h4><ol>${c.unlock.map((step,i)=>`<li>${i<(st?.index||0)?"✓ ":i===st?.index?"→ ":""}${esc(D.stepLabel(step,i===st?.index?st.count:0))}</li>`).join("")||"<li>No unlock prerequisites.</li>"}</ol><p>Cast: ${[c.cast.lf?c.cast.lf+" LF":"",c.cast.reaction?"reaction":"",c.cast.prepare?"20 AP preparation and one owner-turn wait":"",c.cast.ultimate?"full ultimate bar":"",c.cast.onlyType&&c.cast.onlyType!=="none"?"only "+D.specialties[c.cast.onlyType].name:""].filter(Boolean).map(esc).join(" · ")||"no additional sacrifices"}.</p><p>While active: ${[c.active.anchored?"remain on casting tile":"",c.active.concentration?"concentrate; another technique ends it":"",c.active.upkeep?c.active.upkeep+" extra ΦF upkeep":""].filter(Boolean).map(esc).join(" · ")||"no ongoing vow"}.</p><p>${c.reset==="once"?"Once per battle.":"After release, repeat the unlock chain."} Specialization: ${esc(D.specialties[c.specialization].name)}. Ongoing strength is earned after holding one owner turn.</p></section>`);}
       const rv = el.querySelector("#ccReveal"); if (rv && !rv.disabled) rv.onchange = () => { U.reveal = rv.checked; renderDetail(); };
-      el.querySelectorAll("[data-special],[data-montage],[data-inno],[data-inno-recombine]").forEach(q=>q.onchange=()=>{if(q.dataset.special)U[q.dataset.special]=q.value;if(q.dataset.montage!=null)U.montageParts[+q.dataset.montage]=q.value;if(q.dataset.inno)U[q.dataset.inno]=q.value;if(q.dataset.innoRecombine!=null)U.recombineParts[+q.dataset.innoRecombine]=q.value;const opts={sectionAxis:U.sectionAxis,projectionProperty:U.projectionProperty,projectionAxis:U.projectionAxis,fragment:U.fragmentKind,fragmentId:U.fragmentId,montageParts:U.montageParts.filter(Boolean),prototypeSource:U.prototypeSource,recombineParts:U.recombineParts.filter(Boolean),whatIfAs:U.whatIfAs};U.sel.tg=E.targeting(s,"player",id,opts);U.sel.m=U.sel.tg.m;render();});
+      el.querySelectorAll("[data-special],[data-montage],[data-inno],[data-inno-recombine]").forEach(q=>q.onchange=()=>{if(q.dataset.special === "giftSource") {
+        U.sel.giftSource = q.value; U.sel.giftAmount = undefined;
+        U.sel.giftBook = q.value === "capital" ? controlledFighter(s).activeLedgerId : undefined;
+      } else if (q.dataset.special === "giftAmount") U.sel.giftAmount = Number(q.value);
+      else if(q.dataset.special)U[q.dataset.special]=q.value;if(q.dataset.montage!=null)U.montageParts[+q.dataset.montage]=q.value;if(q.dataset.inno)U[q.dataset.inno]=q.value;if(q.dataset.innoRecombine!=null)U.recombineParts[+q.dataset.innoRecombine]=q.value;const opts={sectionAxis:U.sectionAxis,projectionProperty:U.projectionProperty,projectionAxis:U.projectionAxis,fragment:U.fragmentKind,fragmentId:U.fragmentId,montageParts:U.montageParts.filter(Boolean),prototypeSource:U.prototypeSource,recombineParts:U.recombineParts.filter(Boolean),whatIfAs:U.whatIfAs};U.sel.tg=E.targeting(s,controlledId(s),id,{...opts,...fundingOptions(s,U.sel)});U.sel.m=U.sel.tg.m;render();});
       el.querySelectorAll("[data-gift]").forEach((b) => b.onclick = () => toggleGift(b.dataset.gift));
       const cue = el.querySelector("#ccCureChoice");
       if (cue) cue.onchange = () => {
@@ -7557,7 +7409,7 @@
                 const boardSeeds = boardJob ? Board.settle(boardJob, boardRecord) : 0;
                 const scenarioBonusSeeds = SCN?.bonusFor(SCN?.tagOf(U.s) ?? null, { won: U.s.outcome.winner === "player", log: U.s.log || [], photos: Object.values(U.s.actors || {}).flatMap((a) => (a.tourist && a.tourist.photos) || []) }) ?? 0;   // S7 the mint (R-20261103-03 D8)
                 const boardCard = !testBattle() && boardJob?.card && Board.verify(boardJob, boardRecord).ok ? boardJob.card : null;   // Battle Cards (C6a): a constrained job pays its card in kind (test battles pay nothing)
-                const boardRoster = () => Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs)).map(([id]) => id);
+                const boardRoster = () => Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs)).map(([id]) => id);
                 const preNodes = (U.account.ownedNodes || []).length;
                 if (U.packSources && !U.wasTestBattle && !U.practiceBattle) U.account = { ...U.account, carried: currentPack(), packPrefs: currentPack() };   // Q1: only the packed copies still in hand go home and stay the default
                 const result = Loot.finishBattle(U.account, { winner: U.s.outcome.winner, mode: U.s.mode, scenario: SCN?.tagOf(U.s) ?? null, random: !!SCN?.isRandomBattle(U.s), arena: SCN?.arenaOf(U.s) ?? null, jackpotSeeds: E.jackpotMeter ? E.jackpotMeter(U.s) : 0, vowsKept, showboat: dopeVoid > 0 ? 0 : showboat, enemiesDefeated: defeated.filter(a => !a.monster).length, foes: defeated.filter((a) => !a.mirrorOf && !a.soulOf && !a.clone && !a.summon).map((a) => a.character).filter(Boolean),   // copies drop no relics
@@ -7616,6 +7468,7 @@
         // (focusedDreamTest above); a battle the AI played for you, or a labelled test or playground, does not count either.
         const court = A.settleCourt(U.account, U.s, { test: testBattle(), practice: U.practiceBattle });
         U.account = court.account; U.reward.lines.push(...court.lines);
+        if (XM && !testBattle() && !U.practiceBattle) { const now = new Date(), two = (n) => String(n).padStart(2, "0"); U.account = XM.recruit(U.account, U.s, `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`); }   // CVD2: the one dated record
         if (!testBattle()) {   // one definition of a test battle (1.3.458 audit)
           const won = A.recordVictories(U.account, A.beatenIn(U.s, C.characters), { mode: U.s.mode, encounter: U.s.encounter, round: U.s.round, seed: U.s.seed });
           U.account = won.account; U.reward.lines.push(...won.lines);
@@ -7715,6 +7568,12 @@
       const K = C.rules.companions?.kaipo, line = !K || !s?.kaipo ? "" : s.kaipo.waits ? K.waits : s.actors["companion-kaipo"]?.knockedOut ? K.wakes : ""; if (!line) return "";
       return `<div class="cc-kaipo"><img src="${esc(new URL(faceFile("kaipo", "happy"), document.baseURI).href)}" alt="Kaipo" width="56" height="56"><span>${esc(line)}</span></div>`;
     }
+    // The Christmas Event (christmas/encounter.js): one way in for its button, for playing it again, and for Redux.
+    function startChristmas() {
+      if (!U.packDraftDirty) U.packSelection = packPreference().ids;   // again from the result: the menu, which fills the pack from the last one, was never drawn
+      startSafely({ encounter: XM.ENCOUNTER, opener: "player" });
+    }
+    const christmasButtons = (s) => XM && s.encounter === XM.ENCOUNTER && !testBattle() ? `<button type="button" class="cc-item" data-cmd="christmas">Play the Christmas Event again</button><button type="button" class="cc-item" data-cmd="menu">Back to the main menu</button>` : null;
     // The boss rush's battle-over buttons (docs/boss-rush.md): Continue fighting after a win with another threat left;
     // after a loss or the clear, only Back to the main menu. null outside the rush.
     function rushButtons(s) {
@@ -8019,6 +7878,56 @@
       offerVillainSpeech(() => pump());
       return true;
     }
+    // A film over the waiting battle (cutscenes/film.js), once to a save. True while one is open.
+    function retireFilm() { if (!U.film) return; U.film.retire(); U.film = null; U.narrationHold = false; }
+    function playFilm(film, resume) {
+      retireFilm();
+      const FP = root.ConceptCombatFilm;
+      if (!FP || !film || U.filmsShown?.[film.id]) return false;   // once a battle, and again in the next one (R-20261220-16)
+      U.film = FP.open({ doc: host.ownerDocument, parent: host, film, test: testBattle(), muted: root.ConceptCombatTracks?.enabled() === false, calm: matchMedia("(prefers-reduced-motion: reduce)").matches }, () => {
+        U.film = null; U.narrationHold = false;
+        resume();
+      });
+      if (U.film) { U.narrationHold = true; (U.filmsShown ||= {})[film.id] = true; }
+      return !!U.film;
+    }
+    const christmasFilm = (when, resume) => playFilm(XM?.filmFor(U.s, when), resume);
+    // The Christmas Villain's three lines, once to a save, over the waiting battle (christmas/encounter.js). True while they are shown.
+    function retireChristmasCard() {
+      if (!U.christmasCard) return;
+      U.christmasCard.retire(); U.christmasCard = null; U.narrationHold = false;
+      const side = host.querySelector(".cc-side"); if (side) side.inert = false;
+    }
+    function christmasSpeech(resume) {
+      retireChristmasCard();
+      const arena = $("ccCanvas")?.parentElement;
+      if (!XM || !arena || testBattle() || !XM.speaks(U.account, U.s)) return false;
+      const side = host.querySelector(".cc-side");
+      U.narrationHold = true; if (side) side.inert = true;
+      U.christmasCard = XM.mount(arena.ownerDocument, arena, () => {
+        U.christmasCard = null; U.narrationHold = false; if (side) side.inert = false;
+        U.account = XM.hear(U.account); saveAccount();
+        showDialogueFrom(1);   // what was said as the fight opened ran out behind his card; from 1, as he has just done his own greeting
+        resume();   // the fight begins again, and now nobody has anything to say
+      });
+      return true;
+    }
+    // Talk Her Down (CVD2): the panel holds the board while it is up, says one line, and comes back with what that line did.
+    function showTalkDown(note, spoken) {
+      const arena = $("ccCanvas")?.parentElement, options = !testBattle() && E.talkDownOptions?.(U.s, controlledId(U.s)) || null;
+      if (!XM || !arena || U.christmasCard) return;
+      if (!spoken) spoken = XM.WORDS.open && !U.s.christmas?.talk ? [{ who: "her", text: XM.WORDS.open }] : [];
+      if (!options && (!spoken.length || note == null)) return;   // with nothing left to say now (the talk is over, or the line spent the turn) her answer still waits for Continue
+      const side = host.querySelector(".cc-side"), free = () => { U.christmasCard = null; U.narrationHold = false; if (side) side.inert = false; };
+      U.narrationHold = true; if (side) side.inert = true;
+      stopAi();   // a line that spent the turn has already set the next fighter going
+      U.christmasCard = XM.mountTalk(arena.ownerDocument, arena, options, note, (line) => {
+        free(); const from = U.s.log.length; act({ type: "talkDown", actor: "player", line });
+        const spoken = XM.reply(U.s.christmas?.talk), told = U.s.log.slice(from).filter((e) => e.kind === "parley" && (e.christmas || !spoken.length)).map((e) => e.text).join(" ");   // her words tell it better than the log does
+        showTalkDown(told, spoken);
+      }, () => { free(); draw(); pump(); }, spoken);   // pump: the next turn waited for her
+      if (!U.christmasCard) free();
+    }
     function showDisheartenedPopup(text, resume) {
       const arena = $("ccCanvas") && $("ccCanvas").parentElement;
       if (!arena || !text) { if (resume) resume(); return; }
@@ -8156,6 +8065,7 @@
       openFieldKit() { showAccount(); },   // the home page's Field Kit
       fightSecretWarrior() { if (!featuredSecret) return false; startSafely({ encounter: featuredSecret.ENCOUNTER, opener: "player" }); return true; },   // the home page's Fight Secret Warrior (Mala, 2026-10-28)
       bossRush() { if (!BR) return false; startSafely({ encounter: "bossRush", opener: "player" }); return true; },   // Redux's Boss Rush button (tools/web-build/play.js; loop 1a27761bc84): the setup menu's Boss Rush, alone
+      christmasEvent() { if (!XM) return false; startChristmas(); return true; },   // Redux's Christmas Event button: the setup menu's, alone
       backOut() {
         if (liveCourt?.open) { liveCourt.close(); return true; }
         if (root.ConceptCombatStoryUI?.leave()) return true;   // an open story: back to the Scenarios panel it was opened from
@@ -8174,7 +8084,7 @@
       },
       // Play duel scenes directly (attack or dodge), for checking the cutscene without staging a battle around it.
       previewCloseup(scenes) { if (U.s && scenes?.length) { openAttackPopup(scenes); animate(); } return !!U.closeup; },
-      destroy() { decisionInspector?.destroy(); U.destroyed = true; U.castStop?.(); clearTimeout(U.readTimer); clearTimeout(U.weatherTimer); cancelAnimationFrame(U.camRaf); clearTimeout(U.followHoldT); U.reading = null; ++U.llmEpoch; clearInterval(U.agentStatusTimer); clearTimeout(U.ultWatchTimer); U.narrationHold = false; root.ConceptCombatNarrator?.close(); stopAi(); Promise.resolve(opts.llmBridge?.stop?.()).catch(() => {}); U.llmConnection = null; cancelAnimationFrame(U.raf); ro.disconnect(); document.removeEventListener("keydown", onKey); document.removeEventListener("mouseup", endPan); host.innerHTML = ""; },
+      destroy() { decisionInspector?.destroy(); U.destroyed = true; retireFilm(); U.castStop?.(); clearTimeout(U.readTimer); clearTimeout(U.weatherTimer); cancelAnimationFrame(U.camRaf); clearTimeout(U.followHoldT); U.reading = null; ++U.llmEpoch; clearInterval(U.agentStatusTimer); clearTimeout(U.ultWatchTimer); U.narrationHold = false; root.ConceptCombatNarrator?.close(); stopAi(); Promise.resolve(opts.llmBridge?.stop?.()).catch(() => {}); U.llmConnection = null; cancelAnimationFrame(U.raf); ro.disconnect(); document.removeEventListener("keydown", onKey); document.removeEventListener("mouseup", endPan); host.innerHTML = ""; },
       useSocketAI(connection) {
         if (!U.s || U.s.outcome || !connection?.url || !connection?.token ||
             (connection.actorId && U.s.actors[connection.actorId]?.side !== "enemy")) return false;
@@ -8189,7 +8099,7 @@
       followAction: (a, before, logFrom) => followAction(a, before, logFrom),   // tests (tests/unit-follow.test.mjs): feeds a staged walk through the real Follow camera
       act: (a) => act(a),   // tests (Q1 pack preference): the same action dispatch the command menu calls, so a pack can be used, cooked or dropped without a menu walk
       ritualRows: () => ritualMenu(),   // the Rituals rows as the player would see them (tests: tests/gaia-capture-browser.test.mjs)
-      get board() { return { iso: !!isoCam, cam: U.cam ? { ...U.cam } : null, mode: U.mode, zoneTiles: U.zoneTilesShown || 0, tile: geo.tw, zoom: U.zoom, pan: [U.panX, U.panY], centre: (x, y) => centre(x, y), tileAt: (mx, my) => tileFromPoint(mx, my), sprites: spritesDrawn.slice(), manifesting: [...(U.manifesting || [])], poseSheets: Object.keys(poseSprites), cast: (U.cast || []).slice(), dressing: dressingDrawn, shelfTexture, groundTiles: groundDrawn, astralFloors: astralFloorsDrawn, groundSet: MAPD && U.s ? MAPD.groundSet(U.s.arena) : null, sceneKinds: isoCam ? [...new Set(isoCam.faces.map((f) => f.kind))] : [] }; },
+      get board() { return { bubbles: U.bubbles.filter((b) => b.until > performance.now()).map((b) => b.text), iso: !!isoCam, cam: U.cam ? { ...U.cam } : null, mode: U.mode, zoneTiles: U.zoneTilesShown || 0, tile: geo.tw, zoom: U.zoom, pan: [U.panX, U.panY], centre: (x, y) => centre(x, y), tileAt: (mx, my) => tileFromPoint(mx, my), sprites: spritesDrawn.slice(), manifesting: [...(U.manifesting || [])], poseSheets: Object.keys(poseSprites), cast: (U.cast || []).slice(), dressing: dressingDrawn, shelfTexture, groundTiles: groundDrawn, astralFloors: astralFloorsDrawn, groundSet: MAPD && U.s ? MAPD.groundSet(U.s.arena) : null, sceneKinds: isoCam ? [...new Set(isoCam.faces.map((f) => f.kind))] : [] }; },
 
     };
   }
@@ -8217,5 +8127,5 @@
       <ol class="cc-rush-roll">${names.map((n) => `<li><span aria-hidden="true">✓</span> ${esc(n)}</li>`).join("")}</ol>
       ${orbs.length ? `<p class="cc-rush-orbs"><b>Kept:</b> ${orbs.map(esc).join(" · ")}</p>` : ""}</section>`;
   }
-  root.ConceptCombatUI = { featuredSecret, sumoBossMarkup, sumoGyojiOpening, pickableConceptIds, lexiconSmall, lexiconText, lexiconMore, rushVictoryHtml, FOLLOW, followTarget, framePair, followable, camAt, camAlong, easeInOut, sceneMs, setPace, readingGapMs, createInspectorEngine, portraitSource, portraitMarkup, mindDuelMarkup, conversationMarkup, conversationScenes, learningScenes, auraPlacement: UI_auraPlacement, AURA_STANDING, FACE_ART, faceFile, SKY, skyFor, LEXICON_ART, lexiconOrder, statusMarks, WEATHER_ART, weatherTiles, heldPrices, HAZARD_ART, hazardFrame, SCENE_MS, menuBrief, menuRollover, apGate, apHead, freeFirstTag, defensiveResponsePrices, TEXT_SCENE_MS, DREAM_TIMELINE, dreamScenes, closeupScenes, boonScenes, arrivalScenes, eventScenes, pepTalkScenes, missedCallScenes, beliefScenes, heldBeliefScenes, BELIEF_TIMELINE, dodgeScene, DODGE_TIMELINE, scenePose, mount, modeAfterEngineAction, graphLayout, pickupPresentation, shouldFlipSprite, SPRITE_DIR };   // SPRITE_DIR: tools/check-sprite-facing.mjs
+  root.ConceptCombatUI = { featuredSecret, sumoBossMarkup, sumoGyojiOpening, pickableConceptIds, lexiconSmall, lexiconText, lexiconMore, rushVictoryHtml, FOLLOW, followTarget, framePair, followable, camAt, camAlong, easeInOut, sceneMs, setPace, readingGapMs, createInspectorEngine, get portraitSource() { return root.ConceptCombatUiSprites.portraitSource; }, portraitMarkup, mindDuelMarkup, conversationMarkup, conversationScenes, learningScenes, auraPlacement: UI_auraPlacement, AURA_STANDING, get FACE_ART() { return root.ConceptCombatUiSprites.FACE_ART; }, get faceFile() { return root.ConceptCombatUiSprites.faceFile; }, SKY, skyFor, LEXICON_ART, lexiconOrder, statusMarks, WEATHER_ART, weatherTiles, heldPrices, HAZARD_ART, hazardFrame, SCENE_MS, menuBrief, menuRollover, apGate, apHead, freeFirstTag, defensiveResponsePrices, TEXT_SCENE_MS, DREAM_TIMELINE, dreamScenes, closeupScenes, boonScenes, arrivalScenes, get eventScenes() { return root.ConceptCombatUiSprites.eventScenes; }, pepTalkScenes, missedCallScenes, beliefScenes, heldBeliefScenes, BELIEF_TIMELINE, dodgeScene, DODGE_TIMELINE, scenePose, mount, modeAfterEngineAction, graphLayout, pickupPresentation, get shouldFlipSprite() { return root.ConceptCombatUiSprites.shouldFlipSprite; }, get SPRITE_DIR() { return root.ConceptCombatUiSprites.SPRITE_DIR; } };   // SPRITE_DIR: tools/check-sprite-facing.mjs
 })(typeof self !== "undefined" ? self : this);

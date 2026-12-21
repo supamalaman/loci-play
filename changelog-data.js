@@ -3,6 +3,98 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.605",
+      "date": "2026-12-20",
+      "items": [
+        {
+          "kind": "changed",
+          "text": "A foe that breaks and runs can jump off a ledge to escape. Guards and scouts heading back get stuck behind ledges far less often.",
+          "shelf": "claude-ai-climb-jump-cj2-build"
+        },
+        {
+          "kind": "art",
+          "text": "The Oni, Kaiju and Dragon bosses have been redrawn in richer detail.",
+          "shelf": "claude-boss-style-cut"
+        },
+        {
+          "kind": "new",
+          "text": "the Christmas Villain and his daughter. He bills the richest fighter and collects when enraged; she guards him.",
+          "shelf": "claude-christmas-cvd1-build"
+        },
+        {
+          "kind": "new",
+          "text": "the Christmas Villain brings a wind-up toy. He or his daughter can build another, and they stop when he does.",
+          "shelf": "claude-christmas-cvd1t-build"
+        },
+        {
+          "kind": "new",
+          "text": "two short films play in the Christmas fight, as he arrives and when he falls. You can skip either one.",
+          "shelf": "claude-christmas-cvd1v-build"
+        },
+        {
+          "kind": "new",
+          "text": "When the Christmas Villain falls first, you can talk his daughter down. Be kind, and listen.",
+          "shelf": "claude-christmas-cvd2-build"
+        },
+        {
+          "kind": "new",
+          "text": "the Christmas Event has its own button. Take on the Christmas Villain and his daughter, as often as you like.",
+          "shelf": "claude-christmas-event-build"
+        },
+        {
+          "kind": "new",
+          "text": "Drift Ice, an arena where the wind carries the ice and everyone standing on it.",
+          "shelf": "claude-drift-ice-di1-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Aziza's restraint reward now needs a turn when you could really have used her way.",
+          "shelf": "claude-exile-t0r-build"
+        },
+        {
+          "kind": "new",
+          "text": "Gaia's moves now reshape the ground. When she says \"The ground remembers,\" get onto a wall top, bridge or berm.",
+          "shelf": "claude-gaia-moves-build"
+        },
+        {
+          "kind": "changed",
+          "text": "A hold now stops charges, dashes, tackles and flights, as it already stopped moving and jumping.",
+          "shelf": "claude-held-abilities-build"
+        },
+        {
+          "kind": "changed",
+          "text": "A held fighter can still vent steam, cover or heal an ally beside them. The menu says what the hold takes away.",
+          "shelf": "claude-held-part-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "A harmed soul no longer gives extra action points to a fighter whose turn was already short.",
+          "shelf": "claude-soul-ap-floor-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Dragon, the Kaiju and Gaia no longer hurt themselves with their own attacks. Expect more sweeps from the Kaiju.",
+          "shelf": "claude-wide-self-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "a fighter wrapped by Binding Wraps can no longer walk, jump or climb on the wrapped turn.",
+          "shelf": "claude-wrapped-held-build"
+        },
+        {
+          "kind": "new",
+          "text": "Talk Her Down unlocks Cycle Breaker. Spend a point per rank to cancel bill damage or save up to 20 AP on a loan.",
+          "shelf": "codex-christmas-cvd1p-build"
+        },
+        {
+          "kind": "new",
+          "text": "Play as The Investor. Plant a ledger, let it grow, and give from it to anyone in need.",
+          "shelf": "codex-investor-iv3a-build"
+        }
+      ],
+      "behindTheScenes": 4
+    },
+    {
       "version": "1.3.604",
       "date": "2026-12-19",
       "items": [
@@ -83,7 +175,7 @@
         },
         {
           "kind": "new",
-          "text": "Kaipo's Goodest Boy rally, tennis ball, treats, sit curl, and pack pictures.",
+          "text": "Once a battle, Kaipo can mend your whole side with Goodest Boy. He also sits when he curls up beside a resting friend.",
           "shelf": "grok-kaipo-ka2-build"
         },
         {
@@ -135,58 +227,6 @@
         }
       ],
       "behindTheScenes": 4
-    },
-    {
-      "version": "1.3.602",
-      "date": "2026-12-17",
-      "items": [
-        {
-          "kind": "fixed",
-          "text": "courts with dense tile overlays reuse the cached backdrop, and foreground occlusion edges stay soft.",
-          "shelf": "gemini-iso-cache-occlusion-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "the Instar shows its larval sheet in the Archive instead of a broken tile.",
-          "shelf": "muse-archive-sprites-build"
-        },
-        {
-          "kind": "changed",
-          "text": "the Cat-Owl unlocks by deed rather than token, and the roster and reward screens say so.",
-          "shelf": "muse-cat-owl-co2-build"
-        },
-        {
-          "kind": "new",
-          "text": "cherishing shows the Warden polishing his sword with words naming the item, then leaves by itself.",
-          "shelf": "muse-cherish-popup-build"
-        },
-        {
-          "kind": "new",
-          "text": "the player meets the squad the usual ways, including a member walking into a 1v1 random battle.",
-          "shelf": "muse-hit-squad-hs1a-build"
-        },
-        {
-          "kind": "new",
-          "text": "a Stance tab opens under martial arts, and the First Stance scenario teaches the rest.",
-          "shelf": "muse-kenjutsu-k5-build"
-        },
-        {
-          "kind": "changed",
-          "text": "the Manticore lesson's Omega Frogan fights at the teaching share, not full boss strength.",
-          "shelf": "muse-manticore-lf-build"
-        },
-        {
-          "kind": "changed",
-          "text": "the Observe drawer shows one Study Palace Rooms tab instead of a row per familiar.",
-          "shelf": "muse-observe-rooms-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "the Ring of Law win and round-limit lines now say what the code does.",
-          "shelf": "muse-ring-text-build"
-        }
-      ],
-      "behindTheScenes": 6
     }
   ]
 };

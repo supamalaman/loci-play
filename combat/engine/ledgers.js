@@ -257,7 +257,7 @@
       // Optional `chance` overrides the table; optional `tier` lets a situation roll again only when it is a higher tier than the last one rolled
       // (holy power seen at a deeper oath step), so a witness gets at most one roll per tier and never the same one twice.
       roll(s, a, key, chance, tier) {
-        const R = s.rules.inspiration; if (!R || !a || a.defeated || s.preview || a.wild || a.dream || a.ai === "dream") return false;
+        const R = s.rules.inspiration; if (!R || !a || a.defeated || s.preview || a.wild || a.toy || a.dream || a.ai === "dream") return false;
         const seen = (a.inspiredBy ||= {});
         if (tier === undefined) { if (seen[key]) return false; seen[key] = s.round || 1; }
         else { if (seen[key] !== undefined && tier <= seen[key]) return false; seen[key] = tier; }
@@ -270,7 +270,7 @@
       // A jam session rolls every time one fires (unlike roll's once-per-battle situations):
       // the table base plus per-joiner, capped. A per-actor session counter seeds each roll.
       rollSession(s, a, joiners) {
-        const R = s.rules.inspiration; if (!R || !a || a.defeated || s.preview || a.wild || a.dream || a.ai === "dream") return false;
+        const R = s.rules.inspiration; if (!R || !a || a.defeated || s.preview || a.wild || a.toy || a.dream || a.ai === "dream") return false;
         const n = (a.jamSessions = (a.jamSessions || 0) + 1);
         const chance = Math.min(R.jamCap ?? 0.95, (R.chance.jamSession ?? 0.15) + (R.jamPerJoiner ?? 0.40) * joiners);
         if (H.seededChance(`${s.seed}:inspiration:jamSession:${a.id}:${n}`) >= chance) return false;

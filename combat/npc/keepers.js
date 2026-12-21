@@ -88,6 +88,7 @@
     dive: w(null, "ui.js:showDive", ["showDive"], null, "a dive is silent: the lamp and the breath bar are the only voices (sunken ruins R1, claude-sunken-ruins-spec 4.1)"),
     story: w(null, "ui.js:showStory", ["showStory"], null, "Malaman tells his own story; no keeper speaks over him (story door ST1, claude-malaman-story-spec)"),
     disheartened: w(null, "ui.js:showDisheartenedPopup", ["showDisheartenedPopup"], null, "system notice at battle start (Disheartened, R-20261128-04): the Trial penalty in plain words before the fight, no keeper (1.3.583 merge)"),
+    christmasTalk: w(null, "ui.js:showTalkDown", ["showTalkDown"], null, "the Christmas Villain's daughter speaks for herself in it; no keeper speaks over her (Talk Her Down, CVD2)"),
     palace: w(null, "ui.js:showPalace", ["showPalace"], null, "residents speak for themselves in the topic panel; the hall keeps no keeper (mind palace MP1)"),
     museum: w("museumKeeper", "ui.js:showMuseum", ["showMuseum"], "S6"),   // Museum M2: the town door's panel; CK1: the Cyanotype Artist keeps it (R-20261203-46)
     familiarPicker: w("contextual", "ui.js:showFamiliarPicker", ["showFamiliarPicker"], "S6"),   // Familiar S3 (codex-familiar-s3-build rev 1): the familiar collection, opened from the field and from the battle's Familiars command; like the summon card, S6 names who speaks

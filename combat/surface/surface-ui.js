@@ -41,7 +41,7 @@
   // The foes a random encounter draws from (engine.js randomEncounterOptions' roster, same filter), minus the player's class.
   function foeRoster(C, mainCharacter) {
     return Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && id !== mainCharacter
-      && !ch.permanentAlly && !ch.randomEventOnly && Array.isArray(ch.configs)).map(([id]) => id).sort();
+      && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs)).map(([id]) => id).sort();
   }
   // The battle options a Forum start lays over the screen's own (ui.js start merges them last).
   function forumSetup(C, seed, mainCharacter, { teach = false } = {}) {

@@ -18,6 +18,12 @@
   var DELIVERY_RANK = { self: 0, contact: 0, placed: 1, line: 1, signal: 1, routed: 2, field: 2, composite: 2 };
 
   var PARTS = {
+    barbedGift: { riders: [] },   // the Christmas fight, CVD1
+    tinPunch: { riders: [] },   // a Wind-Up Toy, CVD1t
+    nightmareBeforeChristmas: { riders: ["fear", "dread"], mechanics: ["burningPaper"] },
+    invoice: { riders: ["christmasDebt"], channelAdd: ["reciprocal_obligation"], source: "boss:christmasVillain" },
+    lateFees: { riders: ["christmasDebt"], channelAdd: ["reciprocal_obligation"], source: "boss:christmasVillain" },
+    collections: { riders: [], channelAdd: ["reciprocal_obligation"], source: "boss:christmasVillain:enraged" },
     theMarkAnswers: { riders: ["markedLink", "lastSeen", "detectiveMarkTrace"] },
     whoAreYou: { riders: ["readRestraint", "peelRestraint"] },
     holdTheFlame: { riders: ["fixated", "wholeTurn"] },

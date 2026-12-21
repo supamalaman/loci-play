@@ -39,6 +39,20 @@
 .cc-villain-speech { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); z-index: 7; max-width: 34rem; padding: 16px 18px; pointer-events: auto; }
 .cc-villain-speech p { margin: 0 0 12px; font-size: max(var(--pn-text-floor), calc(15px * var(--pn-text-step))); line-height: 1.45; }
 .cc-villain-speech .cc-row { display: flex; gap: 8px; justify-content: flex-end; }
+.cc-film { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: #000; pointer-events: auto; }
+.cc-film-video, .cc-film-still { width: 100%; height: 100%; object-fit: contain; }
+.cc-film [hidden] { display: none; }
+.cc-film-row { position: absolute; right: 22px; bottom: 22px; display: flex; gap: 10px; }
+.cc-christmas-speech { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 7; width: min(34rem, calc(100% - 32px)); box-sizing: border-box; padding: 16px 18px; pointer-events: auto; }
+.cc-christmas-speech p { margin: 6px 0 12px; font-size: max(var(--pn-text-floor), calc(15px * var(--pn-text-step))); line-height: 1.45; }
+.cc-christmas-speech .cc-row { display: flex; gap: 8px; justify-content: flex-end; }
+.cc-christmas-talk { max-height: calc(100% - 24px); overflow: auto; }
+.cc-talk-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 8px; margin-bottom: 12px; }
+.cc-talk-lines button { text-align: left; min-height: 44px; }
+.cc-talk-lines button:disabled { opacity: .5; cursor: default; }
+.cc-talk-said p { margin: 6px 0; }
+.cc-talk-said p[data-christmas-who="you"] { opacity: .75; }
+.cc-talk-said p[data-christmas-who="you"]::before { content: "You: "; }
 
 /* FF-style windows: blue gradient panels, white border */
 .cc-windows { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(250px, 330px); gap: 10px; height: 260px; min-height: 260px; max-height: 260px; }
@@ -97,6 +111,12 @@
 .cc-facts span { font: max(var(--pn-text-floor), calc(11.5px * var(--pn-text-step))) ui-monospace, Menlo, monospace; background: #0b1030; border: 1px solid #3c4a85; border-radius: 4px; padding: 0 6px; }
 .cc-facts .cc-multi { border-color: #ef6f6c; color: #ffb4ad; }
 .cc-edge-note { font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); color: #e9c46a; margin: 3px 0; }
+.cc-gift-terms { display:flex; flex-wrap:wrap; gap:5px 12px; align-items:center; margin:6px 0; }
+.cc-gift-terms label { display:flex; align-items:center; gap:5px; font-weight:600; }
+.cc-gift-terms select { background:var(--pn-ground); color:var(--pn-text); border:1px solid var(--pn-accent); border-radius:5px; padding:3px; font:inherit; }
+.cc-gift-terms select:focus-visible { outline:2px solid var(--pn-focus); outline-offset:2px; }
+.cc-gift-terms select:disabled, .cc-gift-terms option:disabled { color:var(--pn-muted); border-color:var(--pn-line); }
+.cc-gift-terms small { flex-basis:100%; color:var(--pn-accent); font-size:inherit; line-height:1.3; }
 .cc-gift-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
 .cc-gift-pick button[aria-pressed="true"] { border-color: #8fd3a4; color: #d8f5e0; }
 .cc-edge-note a, .cc-why a, .cc-detail a { color: #e9c46a; }

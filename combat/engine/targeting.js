@@ -15,13 +15,17 @@
     const INS_ART = { has: (id) => !!(id && INS()?.ART_INSTRUMENT?.[id]) };   // JI1c: read from instruments.js ART_INSTRUMENT, the one list (a hand list here missed new arts)
 
     // ── targeting (shared by validation, preview and AI) ───────────────────
-    function areaTiles(s,a,m,tx,ty) { return rawAreaTiles(s,a,m,tx,ty).filter(([x,y])=>dreamCanReach(s,a,m,x,y)); }
+    // An area that starts from its caster (a radius or a line) leaves out every tile the caster stands on, not only its first
+    // one: a 2x2 boss is not caught in its own sweep or breath. Areas placed around an aimed tile still catch whoever is there.
+    const wide = (a) => (a.size?.w || 1) > 1 || (a.size?.h || 1) > 1;
+    const fromCaster = (m) => ["radius", "line"].includes(m.area.shape);
+    function areaTiles(s,a,m,tx,ty) { return rawAreaTiles(s,a,m,tx,ty).filter(([x,y])=>dreamCanReach(s,a,m,x,y)&&!(fromCaster(m)&&wide(a)&&H.coversTile(a,x,y))); }
     function rawAreaTiles(s, a, m, tx, ty) {
       const shp = m.area.shape;
       if (shp === "radius") {
         const out = [];
         for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
-          const d = dist(s, a.x, a.y, x, y); if (d > 0 && d <= m.area.radius) out.push([x, y]);
+          const [bx, by] = m.area.body ? nearTile(a, x, y) : [a.x, a.y], d = dist(s, bx, by, x, y); if (d > 0 && d <= m.area.radius) out.push([x, y]);   // body: measured from every tile of a wide caster (Late Fees)
         }
         return out;
       }
@@ -96,6 +100,7 @@
     function targetInner(s, a, m, tx, ty, action = {}) {
       if (tx != null && !dreamCanReach(s,a,m,tx,ty)) return {ok:false,error:"The sealed Dream Space blocks this technique. Only an applicable boundary-penetrating delivery can cross."};
       const fail = (error) => ({ ok: false, error });
+      { const no = H.ownFeetHold(s, a, m.ability) || (tx != null && dist(s, a.x, a.y, tx, ty) > (H.C.rules.heldPart[m.ability]?.reach ?? Infinity) ? H.bodyHold(s, a) : null); if (no) return fail(no); }   // a hold: no tile to offer, and no copy of it by Mimicry
       if (m.oncePerTurn && (a.onceTurns || {})[m.ability] === a.ownerTurns) return fail(`${m.name || "That technique"} can be used once per turn.`);
       if (m.oncePerBattle && (a.onceBattle || {})[m.ability]) return fail(`${m.name || "That technique"} can be used once per battle.`);   // J6: techniques are once a battle
       if (m.everyOtherTurn && (a.onceTurns || {})[m.ability] != null && a.ownerTurns - (a.onceTurns || {})[m.ability] < 2) return fail(`${m.name || "That technique"} must lapse a turn before it can be set again.`);   // J6r: stone breathes — never twice running
@@ -114,6 +119,7 @@
         }
         return { ok: true, tiles };
       }
+      { const g = H.GaiaMoves?.aim(s, a, m, tx, ty); if (g) return g; }   // Gaia: Tectonic takes the whole map, Spring Rise an open tile
       if (m.effect === "encounter") return H.EncounterRuntime?.aim(s, a, m, action, H) || fail("That technique is not in this fight.");
       if (m.effect === "cure") return H.States.cureTarget(s, a, m, actorAt(s, tx, ty), [tx, ty], action.cureChoice);
       // Resonant Heirlooms JI1: the instrument source gate runs before any generic targeting. It checks the

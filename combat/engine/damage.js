@@ -114,7 +114,7 @@
       tofu: { chance: 1.0, items: ["tofu"] },   // builder's pick: the guaranteed drop and its 1.0 rate (a "Should drop Tofu" direction is in no record a reviewer can read; Mala has not confirmed it)
     };
     function lootDrop(s, src, tgt) {
-      if (!tgt.character || tgt.knockedOut || tgt.boss || tgt.summon || tgt.beast || tgt.communed || tgt.companion) return;
+      if (!tgt.character || tgt.toy || tgt.knockedOut || tgt.boss || tgt.summon || tgt.beast || tgt.communed || tgt.companion) return;
       if (tgt.side !== "player" && tgt.side !== "enemy") return;
       const table = LOOT_TABLES[C.characters[tgt.character]?.lootTable] || (tgt.dream ? LOOT_TABLES.dream : LOOT_TABLES.fighter);
       s.lootN = (s.lootN || 0) + 1;
@@ -460,6 +460,7 @@
       if (ClassRuntime && src && inst && !opts.noRedirect) { const r = ClassRuntime.redirect(s, src, tgt, inst, classH()); if (r === null) return 0; tgt = r; }   // ClassRuntime: intercepts, departures
       if (tgt === aimed && !opts.noRedirect) tgt = stepBetweenReaction(s, src, aimed, inst);   // Step Between, the reaction: only if nothing already took the hit
       const tookFor = tgt !== aimed && tgt.side === aimed.side ? tgt.id : null;   // admiration: an intercept stepped in (deed fires below, only if the hit lands)
+      if (tookFor && potency > 0) H.Christmas?.steps(s, aimed, tgt);   // her words as she steps in for her father
       if (potency > 0 && H.prepaidEscape?.(s, src, tgt, inst) === "miss") return 0;   // prepaid escape (machine P4): the designated displacement fires before the hit lands
       if (H.monsterOf(inst)) potency = H.monsterPotency(src, tgt, inst, potency);   // Life Drain: what the gradient allows
       let mult = H.Observation?.damageBonus(s,src,tgt,inst) || 1; const notes = why.slice();
@@ -712,6 +713,12 @@
         }
         if (warded > 0 && w.perf && tgt.side === s.actors?.[w.perf.caster]?.side) INS_JI1()?.credit(s, w.perf, warded, H);   // JI1c True Performance: a refined ward's actual prevention credits its cast (not the 6 bank cap, not closed by a cash)
       }
+      // Preservation is part of the asset. Each new book absorbs four points across hits.
+      if (tgt.kind === "asset" && tgt.preservationLeft > 0 && dmg > 0) {
+        const n = Math.min(dmg, tgt.preservationLeft);
+        tgt.preservationLeft -= n; dmg -= n; warded += n;
+        notes.push(`Preservation absorbs ${n}. ${tgt.preservationLeft} left.`);
+      }
       const collageWard=activeTerrainEffect(s,"pastedFragment",tgt.x,tgt.y);
       if(opts.label !== "Burial" && collageWard?.fragment?.kind==="wallProtection10"&&dmg>0){const absorbed=Math.min(collageWard.fragment.value?.protection||10,dmg);dmg-=absorbed;collageWard.fragment.value.protection=(collageWard.fragment.value.protection||10)-absorbed;notes.push(`Pasted wall fragment absorbs ${absorbed} damage (${collageWard.fragment.value.protection} protection remains).`);if(collageWard.fragment.value.protection<=0)s.terrainEffects=s.terrainEffects.filter(e=>e!==collageWard);}
       if (opts.label !== "Burial" && covered && dmg > 0 && (tgt.perkMods?.ranks?.rootedStance || 0) > 0 && s.rootedStanceUsed?.[tgt.id] !== s.round) {
@@ -735,6 +742,10 @@
         else if (cover && dmg > cover.floor) { const cut = Math.min(cover.less, dmg - cover.floor); dmg -= cut; notes.push(`Forest spirit: −${cut} (its cover does not stack with a Napa totem).`); } }
       { const spiritTotem = opts.label !== "Burial" && dmg > 0 && Object.values(s.actors).find((u) => !u.defeated && u.companion?.guest && u.companion.key === "spirit_totem" && u.side === tgt.side && H.dist(s, u.x, u.y, tgt.x, tgt.y) <= 2);   // Spirit Totem (SH2): allies within 2 take 2 less, never below 1 (Napa's rule, read off the unit; stacks with Napa)
         if (spiritTotem && dmg > 1) { const cut = Math.min(2, dmg - 1); dmg -= cut; notes.push(`${spiritTotem.name}: −${cut} (it stands over ${tgt.name}).`); } }
+      if (dmg > 0 && src && H.Christmas?.holds(s, src, tgt)) { dmg = 0; notes.push(H.Christmas.family(src, tgt) ? (src.toy || tgt.toy ? "The toys and the family that made them never hurt each other." : "Father and daughter never hurt each other.") : `${src.name} will not hurt her.`); }
+      const christmasDebt = tgt.status?.christmasDebt || null;
+      const invoice = christmasDebt && opts.label !== "Burial" && dmg > 0 ? H.Christmas?.collect(s, tgt, inst, notes) : null;
+      if (invoice) dmg += invoice.add;
       let parachute = false;
       if (opts.label !== "Burial" && dmg > 0 && tgt.form?.learned && bossRules?.formBeforeApply) { const pb = bossRules.formBeforeApply(tgt, dmg); if (pb.release) { dmg = pb.dmg; parachute = true; tgt.parachuteUsed = true; notes.push("Golden Parachute: the form gives out before the founder does."); } }
       if (opts.label !== "Burial" && dmg > 0 && dmg >= tgt.lf && tgt.passives?.surviveLethalOnce && !tgt.bristleconeUsed) {
@@ -747,6 +758,7 @@
       }
       { const ll = opts.label !== "Burial" && dmg > 0 && dmg >= tgt.lf && tgt.lf > 0 && H.Communion?.totemAura?.(s, tgt, "longLife", H.dist);   // Noodle Totem, Long Life (T2): after the unit's own survive-at-1 effects above, once per totem
         if (ll) { dmg = Math.max(0, tgt.lf - 1); ll.host.totem = null; notes.push(`Long Life: the ${ll.totem.name} keeps ${tgt.name} standing at 1 LF, then goes back to sleep.`); } }
+      H.Christmas?.refund(tgt, christmasDebt, dmg, notes); H.Christmas?.struck(s, src, tgt, dmg);
       let sharedVictims = [];
       const burden = tgt.status.sharedBurden;
       if (opts.label !== "Burial" && dmg > 0 && burden?.expiresAt > tgt.ownerTurns) {
@@ -806,6 +818,7 @@
       if (tgt.lf === 0 && tgt.status?.submission && src && s.actors[tgt.status.submission.by]?.side === src.side) { tgt.lf = 1; notes.push("Pressed for a submission: the hunt is for surrender, not a kill."); }
       if (tgt.lf === 0 && before > 0 && H.RivalAims?.merciful?.(s, src, tgt)) { tgt.lf = 1; log(s, { kind: "spare", actor: src.id, target: tgt.id, text: `Beaten, not broken: ${tgt.name} stands at 1 LF.` }); }   // Rival Aims RA2: a fired mercy floors the bound side's hits at 1 LF (modes/rival-aims.js merciful)
       if (tgt.lf === 0 && summonRules?.Tandem?.unbound(tgt)) { tgt.lf = 1; notes.push("Unbound: it cannot be killed, only endured."); }   // Tandem T2c: the ordeal's tandem (summons/tandem-trial.js)
+      if (invoice?.spared) H.Christmas.spare(tgt, invoice.gold ? dmg : before - tgt.lf, notes);
       if (dmg > 0) H.Tourist?.hurt(s,tgt,dmg,H.touristH());
       if(before>tgt.lf) tgt.pain={v:Math.min(1,(tgt.pain?.v||0)*Math.pow(0.5,Math.max(0,s.round-(tgt.pain?.round||s.round)))+(before-tgt.lf)/(tgt.maxLF||30)),round:s.round};
       // (pocket model: snap-back is a concentration roll now — the soul channel in concentrationCheck below.)
@@ -900,7 +913,7 @@
       if (!s.preview && src && src.side === "player" && tgt.side === "player" && src.id !== tgt.id && before > tgt.lf) H.Rep?.noteDeed?.(s, "betrayal", { actor: src, target: tgt, why: `${src.name} turned on ${tgt.name}.` });
       if (tgt.kind === "asset" && tgt.lf <= 0 && !tgt.defeated) {   // Investor IV1: a destroyed ledger closes; nobody died, so no loot, grief or body
         const L = typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
-        L.closeLedger(s, tgt, { ...H, log }, `${tgt.name} is destroyed.`);
+        L.closeLedger(s, tgt, { ...H, log }, `${tgt.name} is destroyed.`, "destroyed");
       }
       if (tgt.lf <= 0 && !tgt.defeated && !gentleSpare(s, src, tgt) && !doNoHarmSpare(s, src, tgt, before) && !H.States?.beforeDefeat(s, tgt, classH()) && !H.transmigrate?.(s, tgt) && !TandemAnswer()?.keepUp(s, tgt) && !(!opts.bleedOut && TandemAnswer()?.offer(s, tgt, src, log))) {   // the Tamer wakes in his vessel   // Bonds: The Retinue Rises   // Martial Artist: zenkai survival (Mala, 2026-10-22)
         tgt.defeated = true; delete tgt.status.playingDead; tgt.defeatedBy = opts.label !== "Burial" && src && src.id !== tgt.id ? src.id : null; for (const e of (H.Sealing?.onSealerDown?.(s, tgt) || [])) log(s, { kind: "seal", actor: e.foe, text: e.text });   // the killer, for the corpse (ritual burial; revenge later)   // W2.3: a dead sealer's binds drop

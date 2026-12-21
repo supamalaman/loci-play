@@ -24,6 +24,9 @@
       text: "At a quarter of its health it becomes enraged: it takes 30% less damage, hits harder, acts more, shrugs off fear and taunts, and unlocks new abilities." },
   };
 
+  // The Christmas Villain's ledger (CVD1; R-20261217-25, Fairway AP 2026-12-19). One place for every number a sim may move.
+  const BILL = { mark: 4, deepen: 4, cap: 12 };
+
   // omega: true puts a boss on the boss rush list (docs/boss-rush.md, modes/boss-rush.js).
   // Boss ability: same schema as content.js, plus price/counter/teaches.
   const A = (o) => ({ tier: "boss", target: "enemy", area: { shape: "single" }, range: 1, ...o });
@@ -102,7 +105,7 @@
       // Mala, 2026-10-14: she STARTS as the Living Accord and becomes the Wounded Ground when enraged, either by the
       // ENRAGED condition (LF 25%) or by the land taking more wounds after she arrives (engine/land.js).
       startForm: "restored",
-      formKits: { restored: ["earthenEmbrace", "verdance"], disturbed: ["earthenEmbrace", "verdance", "reclamation"] },
+      formKits: { restored: ["earthenEmbrace", "verdance"], disturbed: ["earthenEmbrace", "verdance", "springRise", "reclamation"] },
       forms: {
         disturbed: { name: "Gaia, the Wounded Ground", side: "wild", size: { w: 2, h: 2 }, hostile: true,
           state: "Manifests during ecological damage.",
@@ -132,17 +135,17 @@
       },
       abilities: {   // Wounded Ground
         verdance: A({ name: "Verdance", delivery: "field", target: "self", area: { shape: "radius", radius: 3 }, potency: 0, cost: 0, effect: "grow",
-          mechanism: "Every soil tile within 3 advances a Succession stage; she and any wild creature there heal 8.", counter: "Pruning or Cut-and-fill resets her patches; Collage transplants them." }),
+          mechanism: "Every soil tile within 3 advances a Succession stage, bare soil to ground cover first; she and any wild creature there heal 8.", counter: "Pruning or Cut-and-fill resets her patches; Collage transplants them." }),
         earthenEmbrace: A({ name: "Earthen Embrace", delivery: "placed", range: 4, potency: 16, channel: "nigredo", cost: 0, effect: "damage+bermRing",
-          mechanism: "The ground closes around a target: damage, and berms rise on the tiles beside them (an Earthen Room with no gap) for 1 turn.", counter: "Field deliveries pass over the berms; wait one turn." }),
+          mechanism: "The ground closes around a target: damage, and berms rise on every tile beside them that nobody stands on, water too (an Earthen Room with no gap), until her next turn.", counter: "Field deliveries pass over the berms; wait one turn." }),
         springRise: A({ name: "Spring Rise", delivery: "placed", range: 5, potency: 0, cost: 0, effect: "flood",
           mechanism: "Water rises from the ground: a Flash Flood starts on the tile and runs downhill.", counter: "Swales, mulch and high ground." }),
       },
       enragedUnlocks: {
         tectonic: A({ name: "Tectonic", delivery: "field", area: { shape: "arena" }, potency: 22, channel: "nigredo", cost: 0, effect: "quake", announce: "The ground remembers.",
-          mechanism: "Announced: her crown contracts, every cliff on the map takes enough damage to slide, and everyone takes 22 unless standing on a structure.", counter: "Stand on a berm, wall top or bridge in the response window; Plan View suspends the rockslides." }),
+          mechanism: "Announced: her crown contracts, every cliff face on the map slides, whatever its strength, and everyone but her, her own side included, takes 22 unless standing on a structure.", counter: "Stand on a berm, wall top or bridge in the response window; Plan View suspends the rockslides." }),
         reclamation: A({ name: "Reclamation", delivery: "field", area: { shape: "radius", radius: 4 }, potency: 10, channel: "rubedo", cost: 0, effect: "entangleAll",
-          mechanism: "Everything cleared, burnt or broken within 4 is reclaimed at once: rubble and stumps become creeper, and everyone in it is entangled.", counter: "Shade (canopy) and established Succession resist it." }),
+          mechanism: "Everything cleared, burnt or broken within 4 is reclaimed at once: rubble, stumps, logs and ashes become creeper, everyone else within 4 takes 10, and whoever stands in creeper is entangled.", counter: "Shade (canopy) and established Succession resist it." }),
       },
       // Living Accord support actions. Potency scales with the land's condition (gaia.js supportMul).
       supportAbilities: {
@@ -182,6 +185,27 @@
     // Sealed (the Secret Warrior, chosen by the agents' room 2026-10-18): it appears only in its own battle mode, never in
     // the Boss Rush (no omega), the registry export or the asset library, until Mala has faced it. Rules: engine/tally.js.
     // Every loan, interest charge and seizure rides the game's existing tempo debt (rules.maxTempoDebt).
+    // The Christmas Villain (muse-christmas-villains-daughter-spec CVD1): met with his daughter in the Christmas Event (christmas/encounter.js), never on the rush. His rules are engine/christmas.js.
+    christmasVillain: {
+      name: "The Christmas Villain", kind: "christmasVillain", crew: "lanka", size: { w: 2, h: 2 }, lf: 160, concepts: ["reciprocal_obligation", "timing"],
+      look: "A huge man in a black and green winter coat, with a fur collar and a sour face.",
+      teaches: "A gift with a bill in it is a loan. Ask what is owed before you take it.",
+      debt: BILL, guard: { range: 4 }, reach: 5, daughterLf: 70, small: { lf: 120, daughterLf: 55 },   // their LF and potencies: SQ-20261219-11, on the fight's own map; small: their LF against a party of two (R-20261220-06, SQ-20261219-15)
+      abilities: {
+        invoice: A({ name: "Invoice", delivery: "line", range: 5, potency: 9, channel: "citrinitas", cost: 0, tempoCost: 25,
+          mechanism: `He hands over a bill. Whoever it hurts owes ${BILL.mark}: the next hit that hurts them does ${BILL.mark} more, and the debt is paid.`,
+          counter: "Take a small hit to clear the debt before a big one lands. He bills whoever holds the most action points and Phi Flow." }),
+        lateFees: A({ name: "Late Fees", delivery: "field", area: { shape: "radius", radius: 1, body: true }, potency: 8, channel: "citrinitas", cost: 0, tempoCost: 30,
+          mechanism: `Everyone beside him pays, except his daughter and his toys. Whoever it hurts owes ${BILL.mark}; a debt already there grows by ${BILL.deepen}, up to ${BILL.cap}. Late Fees never settles a debt.`,
+          counter: "Keep one step away from him." }),
+      },
+      enragedUnlocks: {
+        collections: A({ name: "Collections", delivery: "line", range: 5, potency: 24, channel: "nigredo", cost: 0, tempoCost: 40,
+          mechanism: "He comes for one body and takes the whole sum: heavy damage, and any debt on them comes due with it.",
+          counter: "Owe him nothing when he is enraged, or stay out of his line." }),
+      },
+      orb: null,
+    },
     tallyman: {
       name: "The Tallyman", kind: "tallyman", omega: true, size: { w: 1, h: 1 }, lf: 320, concepts: ["reciprocal_obligation", "extraction", "leverage", "credit"],   // credit last: his exclusive (Mala, 2026-10-20); a boss's first two concepts are its playable primary/secondary
       look: "A lean, smiling clerk in a long coat sewn from ledger pages; a split hazel tally stick for a staff.",
@@ -657,6 +681,7 @@
                 disturbed: { sheet: `${ART}/bosses/gaia-boss-large.png`, idle: `${ART}/bosses/gaia-large-idle-cutout.png`, runtimeFolder: "gaia-wounded", note: "The Wounded Ground: the large fractured tree-body." },
                 restored:  { sheet: `${ART}/bosses/gaia-boss.png`, idle: `${ART}/bosses/gaia-idle-cutout.png`, runtimeFolder: "gaia-accord", note: "The Living Accord: moss, water-blue, normal size." } } },
       worldGoddess: { poses: "form", sheet: "combat/sprites/world-goddess", note: "Ascended Gaia. Eleven poses plus heads. Not on the Boss Rush (rush: false)." },
+      christmasVillain: { sheet: "~/loci-orbit/ready-to-review/grok-christmas-pair-cut", poses: "boss", runtimeFolder: "christmas-villain", note: "Single poses, cut from Mala's sheets; drawn over two tiles by two." },
       sealednext: { sheet: "~/loci-orbit/grok/secret-warrior-r2/assets/sealednext-sheet.png", poses: "boss", runtimeFolder: "sealednext", note: "Draft sheet in the room. Faces right except recoils left. Solid #000000 ground." },
     },
     forms: {

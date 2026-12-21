@@ -48,7 +48,7 @@
     };
     // The podium is modelled, including both visible retaining-wall directions.
     for(let y=0;y<a.map.length;y++)for(let x=0;x<a.map[0].length;x++){
-      const ch=a.map[y][x],z=levelAt(a,x,y),color=ch===','||ch==='h'?palette.turf:ch==='T'||ch==='m'?palette.soil:ch==='w'||ch==='~'?palette.water:ch==='*'?'#8b7863':ch==='^'?'#7a8055':ch==='d'?'#6d4f33':palette.stone;
+      const ch=a.map[y][x],z=levelAt(a,x,y),color=ch===','||ch==='h'?palette.turf:ch==='T'||ch==='m'?palette.soil:ch==='w'||ch==='~'?palette.water:ch==='f'?palette.ice||'#bfe3ee':ch==='*'?'#8b7863':ch==='^'?'#7a8055':ch==='d'?'#6d4f33':palette.stone;
       const corners=[[x,y,z],[x+1,y,z],[x+1,y+1,z],[x,y+1,z]];
       // The sculpted deck replaces these top faces; drawing coplanar tile tops
       // through its small segments would produce false gaps in painter ordering.

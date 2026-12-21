@@ -676,6 +676,18 @@
       { strength: "The more units depend on it, the stronger it is.", weakness: "The platform is a single point of failure: remove the Tech Billionaire and every link drops." },
       { weakTo: "Inference exposing the dependency; focus fire on the hub.", strongAgainst: "Opponents who accept free buffs.", strongWith: "Longtermism is the door a later ally steps through. Pipeline left the house because a house holds three.", bypass: "Boundaries (links aren't ground routes).", negate: "Dependent abilities after Deprecate.", neutral: "Unlinked units." },
       { origin: "Grok roster (Sixfold codex), fleshed out by Claude 2026-10-08", art: "tech-billionaire", status: "playable", kit: ["onboard", "bridge", "lockIn", "deprecate", "platformShift"], rules: "classes/class-runtime.js" }),
+    // Money. "The power is what they own, or they are apprenticed to the person who owns it."
+    // His own principal pays today's recipient. Civic keeps a place running and Posterity gives to someone yet to come.
+    the_investor: C("the_investor", "The Investor", ["Compound Interest", "Charity"], ["Expertise", "Austerity", "Gratitude"],
+      [["the_allocator", "When spending ledger capital on Directed Giving, choose exactly 1 to 4. Only the useful amount leaves the book.", { trait: "stewardship" }],
+       ["circle_of_competence", "Planned for IV3b. A complete study will strengthen one Liquidation.", { planned: "IV3b needs observeComplete before Liquidation can gain 2 potency." }]],
+      { primaryBasic: "Seed Capital: plant a ledger and stay nearby for three accruals.", primaryRefined: "Liquidation: spend the ledger on a line from its tile.",
+        secondaryBasic: "Helping Hand: give up to 6 of your own Life Force.", secondaryRefined: "Directed Giving: transfer up to 4 ΦF, paying the fee separately." },
+      "The Giving Pledge: commit the ledger to relief. Planned for IV4.",
+      { strength: "Capital Preservation. After a partial gift the balance can grow again.", weakness: "Opportunity Cost. Once a battle a ledger that expires unused costs 15 AP next turn." },
+      { weakTo: "Pruning can erode the principal.", strongAgainst: "Inertia cannot stop accrual in range.", strongWith: "Preservation protects the first 4 LF of a ledger.",
+        bypass: "A gift incurs no Reciprocal Obligation.", negate: "A barrier can catch a Liquidation even after the capital is spent.", neutral: "A ledger cannot receive a gift." },
+      { origin: "An original Money crew tribute to long-term investing and philanthropy.", art: "the-investor", biology: ["keenSenses"] }),
     oil_billionaire: C("oil_billionaire", "Oil Billionaire", ["Extraction", "Diffusion"], ["Extraction", "Diffusion", "Inertia"],
       [["reserves", "Drilling stores barrels (3 at most). A barrel is spent buying someone out, or burned in a Gusher."], ["externalities", "Every extraction spills: the tile runs slick for 2 of his turns (start a turn on it and lose 10 action points; it burns)."]],
       { primaryBasic: "Drill: +1 barrel from open ground under or beside him; the tile runs slick.", primaryRefined: "Buy Out: pay barrels for an opponent within 4, who cannot refuse. A fighter is paid 15 action points, cannot hurt him for a turn and loses a protection; hired help fights for him for 2 turns.", secondaryBasic: "Spill: spread an existing slick one tile wider.", secondaryRefined: "Flare: light the slick; everyone standing in it burns." },
@@ -1485,7 +1497,7 @@
       { existingAbilities: { primaryBasic: "feint", primaryRefined: "feignedRetreat", secondaryBasic: "newConfiguration", secondaryRefined: "takeTheShape" }, origin: "Ramayana (Valmiki, Aranya Kanda); Surpanakha flee chain (cursor-surpanakha-flee-chain-spec)", art: "mutant-boar" }),
     // Tofu Yokai (Muse Berry BD hot-build, 2026-10-29): the pack anchor. Feints, vanishes, and wobbles through; every gift is a trick and every trick starts as a gift. Fights from concept kits; wobble in engine/damage.js, sample_tray in engine/conditions.js (SA4b2); merge staged.
     tofu_yokai: C("tofu_yokai", "Tofu Yokai", ["Deception", "Stealth"], ["Deception", "Stealth", "Inertia"],
-      [["wobble", "The first hit each round that would deal 6+ to the Yokai deals 2 less (min 0); soft curd absorbs.", { appliedBy: "web/combat/engine/damage.js ~724" }],
+      [["wobble", "The first hit each round that would deal 6+ to the Yokai deals 2 less (min 0); soft curd absorbs.", { appliedBy: "web/combat/engine/damage.js ~730" }],
        ["sample_tray", "Enemies ending their turn next to the Yokai smell the tofu: until they walk, jump or climb, their next attack must include it while they stay next to it (through the end of their next turn). Once per enemy per round.", { appliedBy: "web/combat/engine/conditions.js ~1474" }]],
       { primaryBasic: "Feint Gift: Feint (Deception kit), offered as a gift — the threat is the follow-up, not the touch.", primaryRefined: "False Tray: False Horizon (Deception kit) on the Yokai's tile: the tray is set where the enemy must step.", secondaryBasic: "Gone Like Steam: Vanish (Stealth kit): the boy is gone; only the smell of tofu remains.", secondaryRefined: "Curd-Smoke: Smoke Veil (Stealth kit): the pack shuffles behind the veil." },
       "Hundred-Night Vanishing: the Yokai and every ally within 2 Vanish; enemies that strike the empty tiles are Feinted. It needs both concepts: Deception's misdirection, Stealth's exit. Staged.",
@@ -1495,7 +1507,7 @@
     // Tofu Archer (Muse Berry BD hot-build, 2026-10-29): the eldest sister. Holds the shrine sill at range; the shot is set. Fights from concept kits; both passives wired in engine/damage.js (SA4b1); merge staged.
     tofu_archer: C("tofu_archer", "Tofu Archer", ["Sightline", "Threshold"], ["Sightline", "Threshold", "Deception"],
       [["sill_watch", "Ranged techniques gain +2 potency against enemies that walked, jumped or climbed this round.", { appliedBy: "web/combat/engine/damage.js ~384" }],
-       ["nigari_sets", "The first ranged hit each battle Slows its target 1 (the shot sets like curd).", { appliedBy: "web/combat/engine/damage.js ~860" }]],
+       ["nigari_sets", "The first ranged hit each battle Slows its target 1 (the shot sets like curd).", { appliedBy: "web/combat/engine/damage.js ~866" }]],
       { primaryBasic: "Threaded Shot: Clear Shot (Sightline kit), threaded between the shelves.", primaryRefined: "Survey the Sill: Survey Shot (Sightline kit); what it Reveals, the pack exploits.", secondaryBasic: "Trip the Sill: Trip Threshold (Threshold kit) on the enemy's path.", secondaryRefined: "Break the Sill: Tipping Point (Threshold kit): the held threshold breaks all at once." },
       "The Sill Holds: until your next turn, no enemy may cross the Archer's sightline; crossers take 8 and stop. It needs both concepts: Sightline's thread, Threshold's gate. Staged.",
       { strength: "The longer the sightline, the thinner the enemy: movers pay double.", weakness: "Needs the thread: smoke, dazzle and point-blank rushers tangle it." },
@@ -1504,7 +1516,7 @@
     // Tofu Warden (Muse Berry BD hot-build, 2026-10-29): the younger sister. The immovable gate. PROVISIONAL: her sheet hasn't dropped; theme follows the cutter. Fights from concept kits; press_cloth wired in engine/damage.js (SA4b1), gate_stands in engine/conditions.js (SA4b2); merge staged.
     tofu_warden: C("tofu_warden", "Tofu Warden", ["Boundary", "Inertia"], ["Boundary", "Inertia", "Threshold"],
       [["gate_stands", "An enemy that walks into a tile next to the Warden stops there; it cannot walk past her (jumps, climbs, pushes and flight pass).", { appliedBy: "web/combat/engine/conditions.js ~1454" }],
-       ["press_cloth", "Adjacent allies take 1 less from area damage (min 0).", { appliedBy: "web/combat/engine/damage.js ~730" }]],
+       ["press_cloth", "Adjacent allies take 1 less from area damage (min 0).", { appliedBy: "web/combat/engine/damage.js ~736" }]],
       { primaryBasic: "Extend the Gate: Fence Line (Boundary kit): the gate extends.", primaryRefined: "None Pass: Closed Domain (Boundary kit): none pass.", secondaryBasic: "Set the Feet: Anchor (Inertia kit): the gate sets its feet.", secondaryRefined: "Full Stop: Immovable (Inertia kit): the gate does not move, full stop." },
       "Press-Cloth Bastion: a 2-tile bastion around the Warden: allies inside cannot be Pushed and the Warden cannot be moved until your next turn. It needs both concepts: Boundary's wall, Inertia's mass. Staged.",
       { strength: "The ground it stands on is settled law: nothing passes, nothing moves it.", weakness: "The law ends at its reach: outrange it or go around." },
