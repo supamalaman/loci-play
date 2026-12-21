@@ -185,5 +185,14 @@
         305
       ]
     }
-  }
+  },
+  "idle_alpha_size_px": [
+    177,
+    277
+  ],
+  "content_height_px": 277,
+  "foot_point_px": [
+    92.5,
+    281
+  ]
 }

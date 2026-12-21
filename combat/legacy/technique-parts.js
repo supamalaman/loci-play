@@ -3436,6 +3436,7 @@
     helpingHand: {riders:["class:charity"]},
     directedGiving: {riders:["class:charity"]},
     universalBeneficence: {riders:["class:charity","announced"]},
+    theGivingPledge: {riders:["class:charity","class:investorLedger","announced"],requires:{pairs:[["compound_interest","charity"]]}},
     // Greek Hero GH1 (cursor-stoicism-greek-hero-spec): the five wired abilities; the staged hegemonikon gets its row with GH2
     amorFati: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
     innerCitadel: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},

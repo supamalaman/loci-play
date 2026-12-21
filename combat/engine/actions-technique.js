@@ -52,13 +52,15 @@
         if (!abilitiesOf(a).includes(act.ability) && !(a.passives?.instrumentArtIds || []).includes(act.ability)) return "That ability isn't available with this loadout.";   // JI1: instrument arts are granted by the focus record, beside the loadout list
         { const sea = H.fruitBlocked?.(s, a, act.ability, act) || H.tenantBlocked?.(s, a, act.ability, act) || H.ownFeetHold(s, a, act.ability); if (sea) return sea; }   // Sinkerfruit: damped by water, soaking or cuffs
         { const held = H.Tally?.heldReason(s, a, act.ability); if (held) return held; }   // collateral (engine/tally.js)
-        if (H.GaiaMoves?.announces(act.ability)) act = { ...act, announce: true };   // Gaia says so first, whoever casts it: the words promise a response window
+        if (ab(act.ability)?.mustAnnounce) act = { ...act, announce: true, revelation: 1 };   // The Pledge has a fixed line and no paid Revelation.
+        else if (H.GaiaMoves?.announces(act.ability)) act = { ...act, announce: true };   // Gaia says so first, whoever casts it: the words promise a response window
         if (Vows) { const no = Vows.gate(s, a, "ability", ab(act.ability), act, { log }); if (no) return no; }   // Vows: Single Mind, Burned Bridge; breakVow elects the breach
         if (Vows && act.ability === "audition") { const no = Vows.validate("role", act.vow, a, s.rules.inspiration, s); if (no) return no; }   // role vows ride the audition
         if (ab(act.ability)?.readings && !(a.controller === "player" || a.id === "player")) return "Only the player's own units seal a prophecy.";   // Prophecy S2 (spec T8): the AI never seals
         if (ab(act.ability)?.readings && H.Prophecy?.openFor(s, a.id)) return "You already hold an open prophecy: one at a time.";   // Prophecy S2: Augury's seals, refused before any cost
         const m = manifest(s, a, act.ability, act);
         if (act.ability === "universalBeneficence" && act.people != null) m.people = act.people;   // Charity: who the player picked to help
+        if (act.relief != null) m.relief = act.relief;   // The Giving Pledge: how much each person receives
         if (act.widen) { const no = widenRefusal(s, a, m, act); if (no) return no; }   // widening vows WV1: Broad Reading, only when the plain cast is idle
         { const L = (typeof module === "object" && module.exports ? (() => { try { return require("../investor/ledger.js"); } catch { return null; } })() : globalThis.ConceptCombatInvestorLedger);
           if (L && ["seedCapital", "liquidation", "criticalMass"].includes(act.ability)) { const no = L.refuse(s, a, act); if (no) return no;

@@ -182,8 +182,8 @@
     // Oil Billionaire (Muse's plug-in docs/oil-billionaire-build.md; built 2026-10-12, docs/oil-billionaire.md).
     // Mala, 2026-10-12: where the Tech Billionaire gets you to sign up, he forces his way in by buying people out.
     // His four techniques are his own (the spec mapped them onto the Maid's and the Hypebeast's). Rules: class-runtime.js (OIL).
-    // IV3a. The primary supplies the ultimate. Circle arrives in IV3b and the class merge in IV4.
-    the_investor: B(["seedCapital", "liquidation", "helpingHand", "directedGiving", "criticalMass"],
+    // IV3a. The primary supplies the ultimate. The class merge is The Giving Pledge (IV4). Circle arrives in IV3b.
+    the_investor: B(["seedCapital", "liquidation", "helpingHand", "directedGiving", "criticalMass", "theGivingPledge"],
       { primaryBasic: "seedCapital", primaryRefined: "liquidation", secondaryBasic: "helpingHand", secondaryRefined: "directedGiving" }, {
         the_allocator: { trait: "stewardship", trigger: "Pay for Directed Giving from the ledger", effect: { exactCapital: true }, bound: "Choose 1 to 4 capital and keep the rest growing", counter: "Move him more than 3 tiles from his ledger." },
       }, "the-investor", "brief"),

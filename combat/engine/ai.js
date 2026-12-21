@@ -430,6 +430,10 @@
       if (H.Kaiba?.is(a)) return traceAiReturn("aiDecide:L214", (H.Kaiba.decide(s, a, { moveOptions, apply, dist })));
       if (dc.kind === "turn" && H.Hires) { const h = H.Hires.aiAction(s, a); if (h && apply(s, h, { preview: true }).ok && !sightBlind(s, a, h)) return traceAiReturn("aiDecide:L215", (h)); if (a.hired?.kind === "mediator") return traceAiReturn("aiDecide:L215", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id })); }   // contracts in hand; a mediator never fights
       if (dc.kind !== "response" && H.Visitors?.is(a)) { const v = H.Visitors.advise(s, a, { moveOptions, apply, dist, RITUAL, chanted, log, Rites: H.Rites }); if (v) return traceAiReturn("aiDecide:L216", (v)); }   // visitors: mission first, war only if started (null falls through to ordinary AI)
+      if (dc.kind === "turn" && a.hitSquad === "grey") {
+        const g = H.hitSquadAdvise(s, a, apply);
+        if (g) return traceAiReturn("aiDecide:hitSquad", (g));
+      }
       // The Sage declares turns 0–1 (preview-guarded; invalid falls through to ordinary AI).
       if (dc.kind === "turn" && !a.defeated && Sage()) { const sg = Sage().decide(s, a);
         if (sg && apply(s, sg, { preview: true }).ok && !sightBlind(s, a, sg)) return traceAiReturn("aiDecide:sage", (sg)); }

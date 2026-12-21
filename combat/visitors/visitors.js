@@ -17,6 +17,31 @@
  const hostileTo=(s,side)=>!!s.visitors?.hostileTo.includes(side);
  // The specimen, if it is still on the field to take.
  const victimOf=(s)=>{const v=s.actors?.[s.visitors?.victimId];return v&&!v.defeated&&!v.escaped&&!v.notArrived?v:null;};
+ // HS1b: name the player's lead on arrival, independently of initiative.
+ // A visiting crew can land in the same battle. Keep its mark separate.
+ const isSquadGrey=u=>u?.hitSquad==="grey"&&u.side==="enemy"&&u.character==="visitor_grey";
+ const present=u=>u&&!u.defeated&&!u.notArrived&&!u.escaped;
+ function squadArrival(s,grey,H){
+  if(!isSquadGrey(grey)||!present(grey)||grey.squadSpecimen)return;
+  const lead=s.actors.player;
+  if(!present(lead)||lead.side!=="player")return;
+  grey.squadSpecimen=lead.id;
+  H.log(s,{kind:"faction",actor:grey.id,target:lead.id,
+   text:`They want ${lead.name}.`});
+ }
+ // Both the caster and a potential rescuer must be able to fight the other side.
+ // Parley and truces are temporary, so the faction ring alone cannot answer this.
+ function canFight(s,u,target,H){
+  if(!present(u)||!H.Instinct.standing(u)||u.lf<=0||u.routed||u.husk||u.status?.buried||u.status?.foldedAway)return false;
+  if(H.States?.blocksAll(s,u)||H.Kaipo?.is(u)||H.chanted(s,u.id)||H.Parley?.blocks(s,u,target))return false;
+  if(u.truceWith===target.id&&u.truceUntil>=s.round)return false;
+  const held=u.status?.detained;
+  if(held&&(held.until==null||held.until>=u.ownerTurns))return false;
+  return H.stanceFor(s,u,target)==="enemy";
+ }
+ function squadBreaker(s,grey,lead,H){
+  return s.order.some(id=>id!==lead.id&&s.actors[id]?.side===lead.side&&canFight(s,s.actors[id],grey,H));
+ }
  // Decided upon landing: one random live character sprite on the field, visitors excluded.
  // Summons and communed are sprites too, but the ship wants a person: characters only, never a boss.
  function pickVictim(s,H){
@@ -76,7 +101,19 @@
  // The retrieval chant: the player ritual's shape (hold still, take no damage, two turns) with no
  // weakening and no bead at the end — the specimen goes up into the ship instead.
  function canChant(s,grey,victimId,H){
-  if(!grey||grey.defeated||!is(grey)||isShip(grey)||isScientist(grey))return "Only a grey agent performs the retrieval.";
+  if(!grey||grey.defeated||isShip(grey)||isScientist(grey))return "Only a grey agent performs the retrieval.";
+  if(isSquadGrey(grey)){   // HS1b: the enemy-side chant over the player's lead, breaker standing
+   if(H.Rites.capture(grey))return "Already holding a chant.";
+   const lead=s.actors[grey.squadSpecimen];
+   if(!present(lead)||lead.side!=="player")return "The specimen is gone.";
+   if(lead.id!==victimId)return "The squad's grey chants over the player's lead alone.";
+   if(H.chanted?.(s,lead.id))return "Someone is already chanting over it.";
+   if(!H.Instinct.standing(lead)||!canFight(s,grey,lead,H))return "The agent cannot fight the specimen now.";
+   if(!squadBreaker(s,grey,lead,H))return "No one stands beside the lead to break it.";
+   if(H.dist(s,grey.x,grey.y,lead.x,lead.y)>H.RITUAL.range)return `The chant reaches ${H.RITUAL.range} tiles.`;
+   return null;
+  }
+  if(!is(grey))return "Only a grey agent performs the retrieval.";
   if(H.Rites.capture(grey))return "Already holding a chant.";
   const v=victimOf(s);
   if(!v)return "The specimen is gone.";
@@ -87,6 +124,11 @@
  }
  function chant(s,grey,victimId,H){
   const v=s.actors[victimId];
+  if(isSquadGrey(grey)){   // HS1b: held like a retrieval (suspension, breaking, turns) but taken, never shipped
+   H.Rites.beginCapture(s,grey,{monsterId:victimId,turnsLeft:CHANT_TURNS,visitor:true,squad:true},"hit-squad");
+   H.log(s,{kind:"ritual",actor:grey.id,target:victimId,tiles:[[v.x,v.y]],started:true,text:`${grey.name} begins the retrieval chant over ${v.name}.`,why:[`${v.name} hangs suspended: nothing can hit them and they cannot act. Break the agent's chant within ${CHANT_TURNS} of its turns or ${v.name} is lost.`]});
+   return;
+  }
   H.Rites.beginCapture(s,grey,{monsterId:victimId,turnsLeft:CHANT_TURNS,visitor:true},"visitor");
   H.log(s,{kind:"ritual",actor:grey.id,target:victimId,tiles:[[v.x,v.y]],started:true,text:`${grey.name} begins the retrieval chant over ${v.name}.`,why:[`${v.name} hangs suspended: nothing can hit them and they cannot act. Break the agent's chant within ${CHANT_TURNS} of its turns or ${v.name} goes up into the ship.`]});
  }
@@ -139,5 +181,5 @@
   for(const o of step.slice(0,4))if(H.apply(s,{type:"move",actor:a.id,to:o.to},{preview:true}).ok)return {type:"move",actor:a.id,to:o.to};
   return hold(s,a,H);
  }
- return { SIDE, GREY_LF, SHIP_LF, SCIENTIST_LF, CHANT_TURNS, is, isShip, isScientist, book, hostileTo, victimOf, pickVictim, specs, arrive, atWar, attacked, blocked, canChant, chant, depart, abduct, advise };
+ return { SIDE, GREY_LF, SHIP_LF, SCIENTIST_LF, CHANT_TURNS, is, isShip, isScientist, book, hostileTo, victimOf, pickVictim, squadArrival, specs, arrive, atWar, attacked, blocked, canChant, chant, depart, abduct, advise };
 });

@@ -513,6 +513,7 @@
       }
       H.Rites.setCapture(a, null);
       flushSacrifice(s, a);   // a death that waited on this channel opens its rite once the chant is done
+      if (capture.squad) { H.hitSquadTake(s, m, a); return checkOutcome(s); }   // hit squad HS1b: the lead is taken, never shipped; the Grey fights on
       if (visitor) { if (H.Visitors) H.Visitors.abduct(s, m, { log, Rites: H.Rites }); return checkOutcome(s); }   // Intergalactic visitors P1: up into the ship, not into a bead
       if (capture.gaia || m.kind === "gaia") return bindGaia(s, a, m);   // Gaia: bound as a summon, not a bead
       if (mind) {   // a monster of the mind: it leaves the field as a bead, and will come back tamed

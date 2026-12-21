@@ -182,6 +182,7 @@
         a.notArrived = false; a.defeated = false;
         log(s, { kind: "arrival", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} enters the battlefield at the start of round ${s.round}.` });
         H.RivalAims?.onArrival?.(s, a, H);
+        if (a.hitSquad === "grey") H.Visitors?.squadArrival(s, a, H);
       }
       H.houseRound(s);   // the house: dividend to its side's units beside it; rubble stays down (engine/houses.js)
       H.landRound(s);   // the land's wounds: Gaia may emerge (engine/land.js)

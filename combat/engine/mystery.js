@@ -30,6 +30,7 @@
       if ((spent[a.side] || 0) >= RULES(s).budget) return `Face-down budget spent (${RULES(s).budget} per side).`;
       const m = manifest(s, a, ability, { faceDown: true });   // faceDown: a set is not a cast here (Burlesque Dancer SA4c: a Spotlit or Teased set pays no tax and spends nothing)
       if (m.tier !== "ultimate" && m.effect !== "damage") return `${m.name} can't be set face-down: only ultimates and attacks can be announced on reveal.`;   // MCR-03: eligibility before charging
+      if (ab(ability)?.mustAnnounce) return `${m.name} is said aloud as it is given: it can't be set face-down.`;
       const mastered = !!s.rules.mastery && (a.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === s.rules.mastery.trait);
       if (m.tier === "ultimate" && !mastered && (a.ultimateCharge || 0) < s.rules.ultimateChargeMax) return `Setting ${m.name} needs a full ultimate bar (have ${a.ultimateCharge || 0}).`;   // MCR-04: the bar is validated (and paid) at set
       const detailTax = hasTrait(a, "attentionToDetail") && m.effect === "barrier" ? 5 : 0;

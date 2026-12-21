@@ -251,7 +251,7 @@
     // For the UI: every tile's legality for an ability, plus area/route for legal tiles.
     function targeting(s, id, abilityId, options = {}) {
       const a = s.actors[id]; const m = quotedManifest(s, a, abilityId, options);
-      const ledger = ["liquidation", "criticalMass"].includes(abilityId) ? s.actors[a.activeLedgerId] : null;
+      const ledger = ["liquidation", "criticalMass", "theGivingPledge"].includes(abilityId) ? s.actors[a.activeLedgerId] : null;
       const origin = ledger && !ledger.defeated ? { ...a, x: ledger.x, y: ledger.y } : a;
       const range = []; const legal = [];
       if (m.target === "self" && m.effect !== "barrier") {

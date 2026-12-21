@@ -221,6 +221,21 @@
       if (!foe || foe.boss || !HitSquad || CLAIMED.has(foe.character)) return;
       seatFromRoster(HitSquad.ROSTER, seed, foe);
     }
-    return { Factions, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup, cartoonFoe, hitSquadFoe, seatFromRoster, hitSquadRoster: HitSquad ? HitSquad.ROSTER : null, squadFieldable: HitSquad ? HitSquad.squadFieldable : null, callUpSubstitute: HitSquad ? HitSquad.callUpSubstitute : null };
+    // The real action checks the lead, breaker, range and cost for both callers.
+    // A Grey without a legal retrieval takes the ordinary combat path.
+    function hitSquadAdvise(s, a, apply) {
+      if (!a.squadSpecimen || a.controller === "player" || H.Rites.capture(a)) return null;
+      const act = { type: "visitorRitual", actor: a.id, target: a.squadSpecimen };
+      return apply(s, act, { preview: true }).ok ? act : null;
+    }
+    // Hit squad HS1b: a completed squad chant takes the lead off the field. No ship, no P2
+    // chain (s.abduction stays unset, the escape-ship guards keep today's rules); the Grey fights on.
+    function hitSquadTake(s, victim, grey) {
+      victim.defeated = true; victim.escaped = true; victim.noXp = true; victim.tempo = 0;
+      H.pactLeave?.(s, victim);   // a fall ends a live pact call (defeat-sites; no-ops without one)
+      victim.leaveReason = "taken by the squad's chant";
+      log(s, { kind: "ritual", actor: grey.id, target: victim.id, tiles: [[victim.x, victim.y]], text: `${victim.name} is taken: the chant closes and ${victim.name} is gone from the fight.`, why: ["The retrieval completed. Damage can break the chant before it ends."] });
+    }
+    return { Factions, hitSquadAdvise, hitSquadTake, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup, cartoonFoe, hitSquadFoe, seatFromRoster, hitSquadRoster: HitSquad ? HitSquad.ROSTER : null, squadFieldable: HitSquad ? HitSquad.squadFieldable : null, callUpSubstitute: HitSquad ? HitSquad.callUpSubstitute : null };
   })();
 });

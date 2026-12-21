@@ -352,7 +352,7 @@
         s.actors[a.id] = {
           id: a.id, character: a.character, ...(fixed ? { fixedIdentity: true } : {}), permanentAlly:!!ch.permanentAlly, name: a.name || ch.name, side: a.side || ch.side, sprite: a.sprite || ((a.side || ch.side) === "player" && typeof opts.spritePackages?.[a.character] === "string" && (ch.variants || [ch.sprite]).includes(opts.spritePackages[a.character]) ? opts.spritePackages[a.character] : null) || H.actorLook(s, a, ch, opts.seed) || allyLook(a, ch, opts.seed) || ch.sprite, ai: ch.ai || null,
           posture: ch.posture || Workflow?.postureFor(runtimeTraits) || "aggressive", selectedConfig, traits: runtimeTraits,
-          boss: a.boss || null, size: a.size || null, massive: !!a.boss, conditions: a.boss ? {} : undefined, titles: (a.titles || ch.titles || []).slice(), ...(a.orbit ? { orbit: a.orbit } : {}),   // W9.5: authored holders carry their titles in
+          boss: a.boss || null, ...(a.hitSquad ? { hitSquad: a.hitSquad } : {}), size: a.size || null, massive: !!a.boss, conditions: a.boss ? {} : undefined, titles: (a.titles || ch.titles || []).slice(), ...(a.orbit ? { orbit: a.orbit } : {}),   // W9.5: authored holders carry their titles in
           abilities: a.boss ? Object.keys(bossRules?.data?.bosses?.[a.boss]?.abilities || {}) : [],
           bossAbilityIds: a.boss ? (ch.bossAbilityIds || []).slice() : [],   // base kit only; enraged unlocks land via afterDamage
           aiAbilities: a.aiAbilities || ch.aiAbilities || null,
@@ -442,6 +442,7 @@
       if(opts.focusedDreamTest) { s.focusedDreamTest=true; s.actors.player.ultimateCharge=100; }
       log(s, { kind: "phase", text: `${opts.title || enc.name}. ${s.order.map((id) => s.actors[id].name).join(" → ")} (fixed initiative).` });
       H.hunterEntrance(s);
+      for (const actor of Object.values(s.actors)) if (actor.hitSquad === "grey") Visitors?.squadArrival(s, actor, H);
       for (const actor of Object.values(s.actors)) if (actor.selectedConfig) log(s, { kind: "loadout", actor: actor.id, text: `${actor.name} draws configuration ${actor.selectedConfig.label} (${actor.selectedConfig.id}) from their concept pool.` });
       if (s.randomEventSchedule.length) {
         log(s, { kind: "eventForecast", text: RandomEvents?.forecast(s.randomEventSchedule) || "Random mission events may occur at the opening, midpoint, and countdown." });

@@ -153,6 +153,7 @@ const Loci = (() => {
     const earned = acc && A?.titlesOf ? A.titlesOf(acc).slice(-1)[0] : null;   // titles are kept as earned; fall back to what the level has reached
     const title = earned?.name || (typeof earned === "string" ? earned : "") || ((A?.rules?.titles || []).filter((t) => level >= t.level).slice(-1)[0]?.name || "");
     const featuredSecret = window.ConceptCombatUI?.featuredSecret;
+    const xmasMod = window.ConceptCombatChristmas;   // the Christmas pair ships with the home page (index.html); without it there is no entry to offer
     const secretDone = !!(acc && featuredSecret && A?.secretsOf?.(acc).includes(featuredSecret.ENCOUNTER));
     const campaign = readStory(), story = campaign?.status === "active" ? "Resume" : campaign?.status === "won" || campaign?.status === "lost" ? "Review" : "Begin";
     $("ccHome").innerHTML = `<div class="cch-art"><img src="${esc(art)}" alt=""></div>
@@ -163,6 +164,7 @@ const Loci = (() => {
           <span>${acc ? `${acc.seeds ?? 0} Seeds · ${acc.wins || 0}/${acc.battles || 0} won` : "A new account starts at level 1"}</span></div>
         <div class="cch-actions">
           ${featuredSecret ? (secretDone ? `<button type="button" class="cch-go cch-secret" id="ccHomeSecret" disabled title="No new sealed fight yet">Fight Secret Warrior ▶<small>Coming soon...</small></button>` : `<button type="button" class="cch-go cch-secret" id="ccHomeSecret" title="The sealed fight, straight from the front page">Fight Secret Warrior ▶<small>a sealed fight</small></button>`) : ""}
+          ${xmasMod ? `<button type="button" class="cch-go cch-christmas" id="ccHomeChristmas" title="Fight the Christmas Villain and his daughter. Play it as often as you like.">❄ Christmas Event ▶<small>the villain and his daughter</small></button>` : ""}
           <button type="button" class="cch-go" id="ccHomeGo">Continue ▶<small>the town and every mode</small></button>
           <button type="button" id="ccHomeQuick" title="A random battle: arena, foes and weather all rolled">Quick battle</button>
           <button type="button" id="ccHomeStory" title="A branching campaign: evidence, a hearing, a verdict">${story} The Quiet House</button>
@@ -171,6 +173,8 @@ const Loci = (() => {
       </div>`;
     const secretButton = $("ccHomeSecret");
     if (secretButton && !secretDone) secretButton.onclick = () => duel("secret");
+    const xmasButton = $("ccHomeChristmas");
+    if (xmasButton) xmasButton.onclick = () => duel("christmas");
     $("ccHomeGo").onclick = () => duel();
     $("ccHomeQuick").onclick = () => duel("quick");
     $("ccHomeStory").onclick = campaignBoard;
@@ -238,7 +242,7 @@ const Loci = (() => {
     art[1].src = "combat/sprites/student/idle.png";
     draw();
   }
-  function duel(then) {   // then: "quick" opens the pack for a random battle, "kit" opens the Field Kit, "secret" starts the Secret Warrior fight (the home page's shortcuts)
+  function duel(then) {   // then: "quick" opens the pack for a random battle, "kit" opens the Field Kit, "secret" starts the Secret Warrior fight, "christmas" starts the Christmas Event (the home page's shortcuts)
     if (S.emergent) { S.emergent.destroy(); S.emergent = null; }
     if (S.engine) { S.engine.destroy(); S.engine = null; }
     if (S.duel) S.duel.destroy();
@@ -256,7 +260,7 @@ const Loci = (() => {
       S.duel = ConceptCombatUI.mount($("duelHost"), { onExit: library, onEncounterChange: setEncounterTitle, town: true,
         llmBridge: { start: (settings) => call("llmStart", settings?.provider || "fake", settings?.baseURL || "", settings?.model || ""),
           models: (baseURL) => call("llmModels", baseURL || ""), copyCommand: () => call("llmCopyCommand"), stop: () => call("llmStop") } });
-      if (then === "quick") S.duel.packBattle?.(); else if (then === "kit") S.duel.openFieldKit?.(); else if (then === "secret") S.duel.fightSecretWarrior?.();
+      if (then === "quick") S.duel.packBattle?.(); else if (then === "kit") S.duel.openFieldKit?.(); else if (then === "secret") S.duel.fightSecretWarrior?.(); else if (then === "christmas") S.duel.christmasEvent?.();
     } catch (error) {
       console.error("Concept Combat failed to start", error);
       $("duelHost").innerHTML = `<pre class="cc-start-error">Concept Combat failed to start: ${String(error?.stack || error).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}</pre>`;

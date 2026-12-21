@@ -78,6 +78,7 @@
   for (const key of ["golden-stag", "maricha-deer"]) { SPRITE_DIR[key] = key; SPRITE[key] = "#e0ad4e"; }   // Maricha's two golden deer (content.js marichaDeer looks)
   for (const key of ["cat-owl", "magical-slug", "monkey-companion"]) SPRITE_DIR[key] = key;   // FW1 familiars (cursor-familiar-art-wave-spec): the summon rows carry these hyphen folders as `sprite`
   for (const key of ["instar-larva", "instar-pupa", "instar-imago"]) SPRITE_DIR[key] = key;   // Character Archive 1a21b032f85: the Instar forms' sheets ship but had no registered package, so the Archive resolved them to null
+  SPRITE_DIR["ancestral-fox"] = "ancestral-fox"; SPRITE["ancestral-fox"] = "#cfe3ea";   // Ancestral Fox (shaman guest, loop 1a2971b7417): the sheet ships all six player poses, so the default pose list fits
   const SUMMON_SPRITES = ["the_king", "mitsuko", "inner_child", "perimeter_guardian", "napoleon", "kobe", "aristotle", "genghis_khan", "zherm", "little_king", "raven"];
   SUMMON_SPRITES.push("raven-flying");   // Raven R5: faces right, like the walking bird
   SUMMON_SPRITES.push("mosaic");   // Mosaic (T2a summon / Ordeal): faces right
@@ -113,12 +114,14 @@
   for (const folder of ["dragon-boss", "oni-boss", "kaiju-boss", "sealedr3", "sealednext"]) SPRITE_POSES[folder] = ["idle", "walk", "cast", "block", "punch", "enraged", "knocked-out"];
   for (const folder of ["golden-stag", "maricha-deer"]) SPRITE_POSES[folder] = ["idle", "walk"];   // a lure that never attacks: these and the recoil are all the drawings there are
   SPRITE_POSES["investment-ledger"] = ["idle", "accumulation", "compounding", "mature", "contested", "damaged"];
+  SPRITE_SCALE["ancestral-fox"] = 0.5;   // Ancestral Fox (loop 1a2971b7417): pinned to web/combat/sprites/ancestral-fox/size.json world_height 0.5 (FW1 precedent)
   SPRITE_SCALE["investment-ledger"] = .5;
   SPRITE_POSES["gold-form"] = ["idle", "walk", "cast", "block", "punch", "knocked-out", "knee", "hurt", "infatuated", "aura"];   // knight condition poses
   const SPRITE_FACES_RIGHT = Object.fromEntries(Object.keys(SPRITE_DIR).map((sprite) => [sprite, sprite === "warden" || sprite === "agi"]));
   SPRITE_FACES_RIGHT.greedigut = true;
   SPRITE_FACES_RIGHT.cryptobiosphere = true;
   SPRITE_FACES_RIGHT["aziza-tenant"] = true; SPRITE_FACES_RIGHT.kaipo = true;
+  SPRITE_FACES_RIGHT["ancestral-fox"] = true;   // Ancestral Fox (loop 1a2971b7417): all six sheets face right (eye-checked 2026-12-20; one drawing replicated per pose)
   SPRITE_FACES_RIGHT["golden-stag"] = SPRITE_FACES_RIGHT["maricha-deer"] = true;   // looked at on the sheet: idle, walk and the recoil all head right, and the recoil rears away to the left, from a foe on the right (golden-stag recoil mirrored, loop 1a2754b8c5a)
   SPRITE_FACES_RIGHT.triumvirate_hero = true;   // trio T3a: claude-triumvirate-cut's directional poses face right as drawn (its NOTE, Facing)   // Exile G1: claude-greedigut-cut, casts mirrored to face right with the rest (R-20261116-11)
   SPRITE_FACES_RIGHT["auditor-goblin"]=true; SPRITE_FACES_RIGHT.auditor_goblin=true;   // goblin W2 rev 1 (Bulwark IN stage return, item 3): the character key draws the same right-facing sheet

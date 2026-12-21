@@ -1,11 +1,12 @@
 "use strict";
 // Charity (The Investor IV2, claude-the-investor-spec): a gift of the giver's own Life Force or ΦF. Nothing is made: what arrives was paid.
-// Sub-module convention (classes/class-runtime.js): target and resolve return null/false unless the ability is one of these three.
+// Sub-module convention (classes/class-runtime.js): target and resolve return null/false unless the ability is one of these four.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatCharity = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const IDS = new Set(["helpingHand", "directedGiving", "universalBeneficence"]);
+  const IDS = new Set(["helpingHand", "directedGiving", "universalBeneficence", "theGivingPledge"]);
+  const Pledge = () => typeof module === "object" && module.exports ? require("../investor/pledge.js") : globalThis.ConceptCombatPledge;   // IV4: its own rules, this file's recipients
   const RULES = { hand: 6, uses: 2, given: [1, 4], field: { total: 12, each: 4, people: 3, ward: 4, radius: 3 }, frees: 4 };
   const missing = (u, k) => Math.max(0, k === "lf" ? (u.maxLF ?? u.lf) - u.lf : (u.maxPF ?? u.pf) - u.pf);
   const used = (a, id) => a.giftsGiven?.[id] || 0;
@@ -75,6 +76,7 @@
   }
   function target(s, a, m, tx, ty, H) {
     const id = m.id || m.ability; if (!IDS.has(id)) return null;
+    if (id === "theGivingPledge") return Pledge().target(s, a, m, tx, ty, H);
     const fail = (error) => ({ ok: false, error });
     if (id === "universalBeneficence") {
       if (!spare(a)) return fail("You have insufficient Life Force to give.");
@@ -127,6 +129,7 @@
   }
   function resolve(s, a, inst, H) {
     const id = inst.ability; if (!IDS.has(id)) return false;
+    if (id === "theGivingPledge") return Pledge().resolve(s, a, inst, H);
     if (id === "universalBeneficence") {
       let left = Math.min(RULES.field.total, spare(a)), given = 0;
       for (const t of helped(s, a, H, inst.people)) {
@@ -170,5 +173,5 @@
   }
   // The AI does not give yet (IV5 teaches it, R-20261213-68): 0 keeps a computer-run holder from throwing its own Life Force away.
   const aiValue = (s, a, cand) => (IDS.has(cand.ability) ? 0 : null);
-  return { RULES, IDS, choices, capitalOffer, canFund, target, resolve, aiValue, barred, missing };
+  return { RULES, IDS, choices, capitalOffer, canFund, target, resolve, aiValue, barred, missing, loosen };
 });

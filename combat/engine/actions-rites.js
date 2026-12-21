@@ -206,7 +206,7 @@
       },
       visitorRitual(s, a, act) {   // Intergalactic visitors P1: a grey begins the retrieval chant over the specimen
         if (!H.Visitors) return "The visitors are not here.";
-        const err = H.Visitors.canChant(s, a, act.target, { chanted, dist, RITUAL, Rites: H.Rites });
+        const err = H.Visitors.canChant(s, a, act.target, H);
         if (err) return err;
         const spendError = spendTempo(s, a, RITUAL.ap, "Retrieval chant"); if (spendError) return spendError;
         H.Visitors.chant(s, a, act.target, { log, Rites: H.Rites });

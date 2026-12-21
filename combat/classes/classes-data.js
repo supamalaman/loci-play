@@ -683,7 +683,7 @@
        ["circle_of_competence", "Planned for IV3b. A complete study will strengthen one Liquidation.", { planned: "IV3b needs observeComplete before Liquidation can gain 2 potency." }]],
       { primaryBasic: "Seed Capital: plant a ledger and stay nearby for three accruals.", primaryRefined: "Liquidation: spend the ledger on a line from its tile.",
         secondaryBasic: "Helping Hand: give up to 6 of your own Life Force.", secondaryRefined: "Directed Giving: transfer up to 4 ΦF, paying the fee separately." },
-      "The Giving Pledge: commit the ledger to relief. Planned for IV4.",
+      "The Giving Pledge: spend a ledger of 6 capital or more as relief for up to three wounded allies, 2 for each point. No new ledger after it.",
       { strength: "Capital Preservation. After a partial gift the balance can grow again.", weakness: "Opportunity Cost. Once a battle a ledger that expires unused costs 15 AP next turn." },
       { weakTo: "Pruning can erode the principal.", strongAgainst: "Inertia cannot stop accrual in range.", strongWith: "Preservation protects the first 4 LF of a ledger.",
         bypass: "A gift incurs no Reciprocal Obligation.", negate: "A barrier can catch a Liquidation even after the capital is spent.", neutral: "A ledger cannot receive a gift." },

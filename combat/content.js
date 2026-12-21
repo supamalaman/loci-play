@@ -2865,6 +2865,12 @@
         mechanism: st.mechanism, reveal: st.reveal, price: st.price, counter: st.counter, teaches: st.teaches };
       concepts.charity.abilities.push(id);
     }
+    // The Investor IV4: the pair's merge ultimate (investor/pledge.js). Spoken first every time, and the words add nothing to the gift.
+    if (concepts.compound_interest && concepts.charity && Kits.staged?.theGivingPledge && !abilities.theGivingPledge) {
+      const { prerequisites, potencyDefinition, newEffect, dependencies, channel, ...st } = Kits.staged.theGivingPledge;
+      abilities.theGivingPledge = { ...st, target: "tile", tempoCost: 50, potency: 0, damageType: "albedo", effect: "classEffect", effectCategory: "constructive", domains: ["action", "others"], classKind: null,
+        merge: true, pairOnly: true, pairs: [["compound_interest", "charity"]], mustAnnounce: true, flatAnnounce: true, areaText: "radius 3 around the tile you choose", reachText: "3 from your ledger" };
+    }
     // Prophecy S2 (muse-prophecy-spec; R-20261124-20): Augury's two techniques are castable rows here, riding prophecy/prophecy.js (S1).
     // Written Before, its ultimate, stays a staged kit row (not castable in S2). The readings are the resolver's: moves | acts.
     if (concepts.augury) {

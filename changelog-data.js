@@ -3,6 +3,38 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.606",
+      "date": "2026-12-21",
+      "items": [
+        {
+          "kind": "new",
+          "text": "Turn your investment into healing and wards for up to three allies. Preview each share before giving up the ledger for this battle.",
+          "shelf": "claude-investor-iv4-build"
+        },
+        {
+          "kind": "art",
+          "text": "Drift Ice shallows now read lighter than the deep channel in the isometric view.",
+          "shelf": "muse-ford-build"
+        },
+        {
+          "kind": "new",
+          "text": "Special Agent Grey can turn up in a random duel and name you as the squad’s specimen.",
+          "shelf": "muse-hit-squad-hs1b-build"
+        },
+        {
+          "kind": "changed",
+          "text": "low-level players are no longer mobbed by the hit squad.",
+          "shelf": "muse-squad-build"
+        },
+        {
+          "kind": "new",
+          "text": "the home page has a Christmas Event button that starts the villain fight.",
+          "shelf": "muse-xmas-event-btn-build"
+        }
+      ],
+      "behindTheScenes": 10
+    },
+    {
       "version": "1.3.605",
       "date": "2026-12-20",
       "items": [
@@ -205,28 +237,6 @@
         }
       ],
       "behindTheScenes": 6
-    },
-    {
-      "version": "1.3.603",
-      "date": "2026-12-18",
-      "items": [
-        {
-          "kind": "changed",
-          "text": "Gemini, the Warden and the Black Swan Warrior remember what they saw, and their cards show how they feel about you and why.",
-          "shelf": "codex-crew-standing-cs5-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Your standing with a crew can change who joins you in a random encounter, and the results show which standings changed.",
-          "shelf": "muse-cs3-build"
-        },
-        {
-          "kind": "new",
-          "text": "The web version's front page now has Secret Warrior and Boss Rush buttons.",
-          "shelf": "parbuckle-redux-fights-build"
-        }
-      ],
-      "behindTheScenes": 4
     }
   ]
 };
