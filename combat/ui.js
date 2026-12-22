@@ -7653,6 +7653,7 @@
       }
       const cueKey = `${U.s?.receiptId || "-"}:${U.s?.seed}:${U.s?.outcome?.round}`;   // once per result, even if finish() rebuilds U.reward
       const playRewardCues = () => { if (Tracks && U.reward && !cueSilent && U.cuedResult !== cueKey) { U.cuedResult = cueKey; for (const c of (U.reward.cues || [])) Tracks.cue(c.slot, c.opts || {}); } };   // Jinki cues sound once, when the result lands
+
       if (!U.narrationResultDone) {
         U.narrationResultDone = true;
         openNarration("result", () => { U.mode = "over"; render(); playRewardCues(); });
@@ -8022,6 +8023,8 @@
       });
     }
     const christmasFilm = (when, resume) => playFilm(XM?.filmFor(U.s, when), resume);
+    // The Christmas Epilogue (R-20261222-18): on a talked-down win her film plays from her panel's Continue, after the settle already saved the win. Resume pumps into finish(), which skips the settle and the already-shown film and draws the results. The test-battle and practice gates live here, next to recruit's.
+    const christmasEpilogue = (resume) => XM && !testBattle() && !U.practiceBattle ? playFilm(XM.filmFor(U.s, "after"), resume) : false;
     // The Christmas Villain's three lines, once to a save, over the waiting battle (christmas/encounter.js). True while they are shown.
     function retireChristmasCard() {
       if (!U.christmasCard) return;
@@ -8056,7 +8059,7 @@
         free(); const from = U.s.log.length; act({ type: "talkDown", actor: "player", line });
         const spoken = XM.reply(U.s.christmas?.talk), told = U.s.log.slice(from).filter((e) => e.kind === "parley" && (e.christmas || !spoken.length)).map((e) => e.text).join(" ");   // her words tell it better than the log does
         showTalkDown(told, spoken);
-      }, () => { free(); draw(); pump(); }, spoken);   // pump: the next turn waited for her
+      }, () => { free(); if (christmasEpilogue(() => pump())) return; draw(); pump(); }, spoken);   // her Continue starts her film when the win is already saved; resume pumps on into finish (R-20261222-18 rework)
       if (!U.christmasCard) free();
     }
     function showDisheartenedPopup(text, resume) {

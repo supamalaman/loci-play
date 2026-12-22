@@ -114,7 +114,7 @@
         a.lf = Math.max(H.summonRules?.Tandem?.unbound(a) ? 1 : toonFloor, a.lf - n);   // Tandem T2c: a Trial's unbound tandem bleeds but is never finished
         H.log(s, { kind: "bleed", actor: a.id, amount: n, tiles: [[a.x, a.y]], text: `${a.name} bleeds from their wounds (−${n} LF).` });
         H.concentrationCheck?.(s, a, lfBefore - a.lf);   // the LF actually lost: a tick held at a floor costs nothing, so nothing rolls (Heirlooms II HW1 own pass)
-        if (a.lf <= 0 && !H.States?.beforeDefeat(s, a, null)) {   // Reconstitution D7 (R-20261115-02): bleeding out routes through the same beforeDefeat call as the hit gate
+        if (a.lf <= 0 && !H.States?.beforeDefeat(s, a, H)) {   // Reconstitution D7 (R-20261115-02): bleeding out routes through the same beforeDefeat call as the hit gate
           a.defeated = true; H.log(s, { kind: "defeat", target: a.id, text: `${a.name} bleeds out from their wounds.` }); H.pactLeave?.(s, a); 
           { const Spirit = (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onDeath?.(s, a, null, H); }   // group spirit: a bleed-out is a fall like any other
           { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onDeath?.(s, a, H); }   // admiration: the first fall, an adjacent loss, an ordered fall

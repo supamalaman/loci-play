@@ -3,6 +3,23 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.609",
+      "date": "2026-12-22",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "Bleed-out and hidden-trap survivals (Mummy, Martial Artist) no longer crash the battle.",
+          "shelf": "loop-1a29f3bee8d-bleed-fix-build"
+        },
+        {
+          "kind": "new",
+          "text": "Win the Christmas Villain battle by talking his daughter down, and a short film, The Christmas Epilogue, follows her last words.",
+          "shelf": "muse-cutwater-epilogue-build"
+        }
+      ],
+      "behindTheScenes": 0
+    },
+    {
       "version": "1.3.608",
       "date": "2026-12-22",
       "items": [
@@ -110,38 +127,6 @@
         }
       ],
       "behindTheScenes": 6
-    },
-    {
-      "version": "1.3.606",
-      "date": "2026-12-21",
-      "items": [
-        {
-          "kind": "new",
-          "text": "Turn your investment into healing and wards for up to three allies. Preview each share before giving up the ledger for this battle.",
-          "shelf": "claude-investor-iv4-build"
-        },
-        {
-          "kind": "art",
-          "text": "Drift Ice shallows now read lighter than the deep channel in the isometric view.",
-          "shelf": "muse-ford-build"
-        },
-        {
-          "kind": "new",
-          "text": "Special Agent Grey can turn up in a random duel and name you as the squad’s specimen.",
-          "shelf": "muse-hit-squad-hs1b-build"
-        },
-        {
-          "kind": "changed",
-          "text": "low-level players are no longer mobbed by the hit squad.",
-          "shelf": "muse-squad-build"
-        },
-        {
-          "kind": "new",
-          "text": "the home page has a Christmas Event button that starts the villain fight.",
-          "shelf": "muse-xmas-event-btn-build"
-        }
-      ],
-      "behindTheScenes": 10
     }
   ]
 };

@@ -8,7 +8,7 @@
 //   recruit(account, state, day) → the account with the day she was talked down, written once
 //   speaks(account, state) → should his lines play over this battle?
 //   speechLines(account, rng) → all three LINES on first play; one random line on replay (R-20261221-40)
-//   filmFor(state, when)   → the film for this moment of the real battle, or null: "arrive" before his lines, "fall" when he is down and she still stands
+//   filmFor(state, when)   → the film for this moment of the real battle, or null: "arrive" before his lines, "fall" when he is down and she still stands, "after" once the player has won her over (R-20261222-18)
 //   mount(doc, parent, done, lines) → the card: Continue or Skip, then done() once
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("../bosses/boss-data.js"));
@@ -28,6 +28,8 @@
       alt: "At night, outside a tower, the Soldier and the Warden with his blade of ice face the Christmas Villain and his daughter." },
     fall: { id: "christmasFall", src: "combat/cutscenes/christmas-pt2.mp4", still: "combat/cutscenes/christmas-pt2.webp", title: "The Christmas Villain falls",
       alt: "The Christmas Villain is down on one knee on the ice. His daughter stands behind him, one hand raised." },
+    after: { id: "christmasEpilogue", src: "combat/cutscenes/christmas-epilogue.mp4", still: "combat/cutscenes/christmas-epilogue.webp", title: "The Christmas Epilogue",
+      alt: "Christmas night by the fire. The Warden laughs in his armchair, holding an ice pack, and the Christmas Villain's daughter laughs beside him, with two friends, a little robot and a sleeping cat." },
   };
   // recruitedOn: the day she was talked down, "YYYY-MM-DD". Written once and never moved (R-20261214-31); no bar is seeded.
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -66,7 +68,9 @@
     return [LINES[pick]];
   }
   function filmFor(state, when) {
-    if (!state?.christmas || state.outcome) return null;
+    if (!state?.christmas) return null;
+    if (when === "after") return state.outcome?.winner === "player" && state.christmas.talk?.recruited === true ? FILMS.after : null;   // R-20261222-18: the win is already recorded when finish() asks
+    if (state.outcome) return null;
     const up = (test) => Object.values(state.actors || {}).some((u) => test(u) && !u.defeated && !u.escaped && !u.notArrived);
     const his = up((u) => u.boss === BOSS), hers = up((u) => u.character === DAUGHTER);
     if (when === "arrive") return his ? FILMS.arrive : null;
