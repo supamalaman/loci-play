@@ -139,13 +139,17 @@
     // Tsukumogami: every non-anchor tile of a big awakened body's footprint must be open at the new anchor.
     function footOpen(s, mover, nx, ny, kind, goal, lets = null) {   // lets: only a walk passes it (engine.js paths): who may be walked past
       const w = mover.size?.w || 1, h = mover.size?.h || 1, kraken = isKraken(mover);
+      const hovering = kind === "move" && H.DragonMoves?.hovering(mover);
       if (kraken && !bodyWet(s, mover, nx, ny)) return false;   // the whole Kraken stays in the water: the sand is the wall
       for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
-        if (!dx && !dy) continue;   // the anchor passed the standard checks
         const tx = nx + dx, ty = ny + dy;
+        // A flood covers the ground under a boulder. Water is passable from the air, the boulder still blocks.
+        if (hovering && s.arena.objects?.some(o => o.x === tx && o.y === ty && o.blocksMove)) return false;
+        if (!dx && !dy) continue;   // the anchor passed the standard checks
         if (!inside(s, tx, ty) || !dreamSame(s, nx, ny, tx, ty)) return false;
         if (mover.awakened?.parts && heightAt(s, nx, ny) !== heightAt(s, tx, ty)) return false;
-        if (!kraken && (kind === "move" ? tileAt(s, tx, ty).blocksMove : tileAt(s, tx, ty).blocksRoute)) return false;   // a pool blocks walkers, never the Kraken
+        const overWater = hovering && waterAt(s, tx, ty);
+        if (!kraken && !overWater && (kind === "move" ? tileAt(s, tx, ty).blocksMove : tileAt(s, tx, ty).blocksRoute)) return false;
         const ob = barrierAt(s, tx, ty);
         if (kind !== "route-open" && ob && !ob.passable) return false;
         const oc = unitAt(s, tx, ty);
@@ -171,7 +175,7 @@
     const onRelicPath = (s, m, nx, ny) => !!m && !!s.terrainEffects?.length && !!H.States?.relicPathAt?.(s, m, nx, ny);   // Relic Path (Treasure Hunter TH1b): a tile of the mover's own live path (engine/states.js)
     const moveCost = (s, x, y, nx, ny, mover, flyer) => stepCost(s, x, y, nx, ny, flyer || (mover?.awakened || isKraken(mover) || hasTrailcraft(mover) || onRelicPath(s, mover, nx, ny) ? mover : null));
     function stepCost(s, x, y, nx, ny, mover = null) {
-      if (mover && ClassRuntime && ClassRuntime.flies(mover)) return 1;   // ClassRuntime: Flight ignores terrain movement costs
+      if (mover && (H.DragonMoves?.hovering(mover) || ClassRuntime?.flies(mover))) return 1;   // Storm Wings and Flight both clear the terrain.
       const dh = heightAt(s, nx, ny) - heightAt(s, x, y), terrain = tileAt(s, nx, ny);
       if (dh > -2 && onRelicPath(s, mover, nx, ny)) return 1;   // Relic Path (Treasure Hunter TH1b): his own path costs him 1 move point a tile whatever the ground, a climb of any height included (a drop of 2+ stays a Jump, below)
       if (dh >= 2 && !terrain.ramp && !tileAt(s, x, y).ramp) return Infinity;
@@ -188,11 +192,17 @@
     function movementTempoCost(s, a, route) {
       if (a.awakened) return 0;   // Tsukumogami: movement costs no tempo — the turn's price is the one action
       if (!route || route.length < 2) return 0;
+      const free = H.KaijuMoves?.steps(a) ?? 0;
+      if (free) {
+        if (route.length - 1 <= free) return 0;
+        route = route.slice(free);   // price the remaining steps on their own terrain
+      }
       const points = route.slice(1).reduce((sum, [nx, ny], i) => sum + stepCost(s, route[i][0], route[i][1], nx, ny, a), 0);
       const blur = H.blur(s, a);   // True Super Speed: half-price steps and no water surcharge while nothing holds the legs
-      const waterSteps = (ClassRuntime && ClassRuntime.flies(a)) || H.hasTrait(a, "treeWalker") || isKraken(a) || blur ? 0 : route.slice(1).reduce((sum, [nx, ny], i) => sum + (waterAt(s, route[i][0], route[i][1]) || waterAt(s, nx, ny) ? 1 : 0), 0);   // ClassRuntime: flyers skip the water surcharge; Tree Walkers too (anime batch); the kraken is native (no surcharge on its own ground)
+      const flying = H.DragonMoves?.hovering(a) || ClassRuntime?.flies(a);
+      const waterSteps = flying || H.hasTrait(a, "treeWalker") || isKraken(a) || blur ? 0 : route.slice(1).reduce((sum, [nx, ny], i) => sum + (waterAt(s, route[i][0], route[i][1]) || waterAt(s, nx, ny) ? 1 : 0), 0);   // ClassRuntime: flyers skip the water surcharge; Tree Walkers too (anime batch); the kraken is native (no surcharge on its own ground)
       // Planting is slow going: a step onto a living, walkable plant costs ×1.5 AP unless the mover is a hiker (or flies).
-      const PM = vegetation?.data?.rules?.plantMove, flying = !!(ClassRuntime && ClassRuntime.flies(a));
+      const PM = vegetation?.data?.rules?.plantMove;
       const hiker = !PM || flying || (a.traits || []).some(t => (typeof t === "string" ? t : t?.id) === PM.exemptTrait);
       const plantPoints = hiker ? 0 : route.slice(1).reduce((sum, [nx, ny], i) => sum + (plantUnderfoot(s, nx, ny) ? stepCost(s, route[i][0], route[i][1], nx, ny, a) : 0), 0);
       const effective = points + plantPoints * ((PM?.apMul || 1) - 1);
@@ -367,9 +377,18 @@
           H.refreshEncounterRuntimeInput(s);
         }
       }
+      if (s.terrainEffects?.length) H.KaijuMoves?.clear(s);   // fire or flood can pass before anyone steps here
       if (!opt.preview) delete s.preview;
       if (!opt.preview) Spirit()?.acted(s, action, H);
       if (s.outcome) Vows?.finishTeaVows(s, H);
+      // Buffs follow the original user across side changes and pocket stashes. Clones and later battles start empty.
+      if (s.itemBuffs) {
+        for (const id of Object.keys(s.itemBuffs)) {
+          const user = s.actors[id] || s.film?.saved?.actors?.[id];
+          if (!user || user.defeated || user.lf <= 0) delete s.itemBuffs[id];
+        }
+        if (s.outcome || !Object.keys(s.itemBuffs).length) delete s.itemBuffs;
+      }
       if (!opt.preview) ClassRuntime?.magenta?.reconcile?.(s, H);
       return { ok: true, state: s, events: s.log.slice(start) };
     }
@@ -388,7 +407,10 @@
     // jumping down costs them less.
     const strongGrip = (s, a) => { const g = s.rules.grapple.strongGrip; return g && a && hasTrait(a, g.trait) ? g : null; };
     const climbCost = (s, a) => Math.max(1, Math.round(s.rules.actionCosts.climb * (a.passives?.climbCostMul || 1) * (strongGrip(s, a)?.climbMul || 1) * (ClassRuntime?.aeroForce?.(a) === "lift" ? 0.02 : 1)) - 5 * (a.perkMods?.ranks?.handholds || 0));   // Four Forces Lift: climbs cost almost nothing. Handholds: 5 AP a rank, off the finished price
-    const jumpCost = (s, a) => Math.max(1, Math.round(s.rules.actionCosts.jump * (strongGrip(s, a)?.climbMul || 1)));
+    const jumpCost = (s, a) => {
+      const base = Math.max(1, Math.round(s.rules.actionCosts.jump * (strongGrip(s, a)?.climbMul || 1)));
+      return a && hasTrait(a, "vestibularAcuity") && !a.vestibularAcuityUsed ? Math.max(1, base - 10) : base;
+    };
     function squeeze(s, holder) {   // called as the holder's turn starts (turns.js)
       H.settleHolds(s);   // a hold whose holder or held was forced to another tile this round is already broken: no stale squeeze
       const g = strongGrip(s, holder); if (!g || holder.defeated) return;

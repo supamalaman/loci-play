@@ -419,6 +419,8 @@
     filterLungs: { name: "Filter Lungs", category: "biology", text: "Pit air was worse: bad air means nothing; smoke half.", open: true, planned: "Immune spores/stench/bad air; smoke damage ×0.5." },
     openVessel: { name: "Open Vessel", category: "biology", text: "Flesh is contested: grafts, mends, and riders all take twice as well — both ways.", difficulty: 2, planned: "Grafts/heals/possession ±2 both directions." },
     atlasBones: { name: "Atlas Bones", category: "biology", text: "Mapped in marrow: falls cost no LF (the stagger still lands).", open: true, planned: "Tree travel (chain D unlanded)." },
+    vestibularAcuity: { name: "Vestibular Acuity", category: "biology", open: true, text: "First committed Jump each battle costs −10 AP.", difficulty: 1 },
+    inertialAcclimation: { name: "Inertial Acclimation", category: "biology", text: "First collision damage taken each round is reduced by 2 LF.", difficulty: 1 },
   });
   const traitCategories = {
     // Swimmer is psychology, not biology (Mala, 2026-11-24, R-20261124-05: "it can be learned"): it can be imitated (a Sailor holds it),
@@ -432,7 +434,7 @@
       /* feats batch, 2026-10-27 */ "packMule", "fourArms",
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
-      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* the Christmas pair, CVD1t */ "toymaker", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody"],
+      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* the Christmas pair, CVD1t */ "toymaker", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody", /* Somatic Colossus T1 */ "vestibularAcuity", "inertialAcclimation"],
     psychology: ["theFare", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "afraidOfFalling", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",

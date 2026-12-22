@@ -183,6 +183,7 @@
     let dmg = amount * (ctx.damageMul || 1);
     if (ctx.destructive && isStructure(o)) dmg *= 2;   // the destructive quality (Anti-Urbanism): double to structures
     if (ctx.area) dmg *= V.rules.areaDamageToObjects;
+    if (o.type === "draftedWall" && ctx.wallMul) dmg *= ctx.wallMul;   // Resonance on a built wall
     const mat = V.rules.materials[o.material] || {};
     if (ctx.channel && mat[ctx.channel]) dmg *= mat[ctx.channel];
     if (o.trait === "woundSensitive" && o.status.wounded) dmg *= 2;

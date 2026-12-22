@@ -350,6 +350,14 @@
       }
       H.Instinct.restTick(s, a);   // Survival Instincts: the belt for the auto-end, the lie's knit, and its clock
       if (a.status.cornerAdvice && a.status.cornerAdvice.expiresAt < a.ownerTurns) a.status.cornerAdvice = null;
+      if (a.status.hover && a.status.hover.expiresAt <= a.ownerTurns) {   // Dragon storm wings: the hover ends audibly at its next turn
+        a.status.hover = null;
+        log(s, { kind: "expire", actor: a.id, text: `${a.name} comes down from the storm.` });
+      }
+      if (a.status.territory && a.status.territory.expiresAt <= a.ownerTurns) {   // Dragon hoard ward: the claimed ground releases after three turns
+        a.status.territory = null;
+        log(s, { kind: "expire", actor: a.id, text: `${a.name}'s hoard ward releases the ground.` });
+      }
       if (a.status.overwatch && a.status.overwatch.expiresAt <= a.ownerTurns) {   // Overwatch (Muse-2): an unanswered watch expires audibly — the held reaction stays spent
         a.status.overwatch = null;
         log(s, { kind: "expire", actor: a.id, text: `${a.name}'s Overwatch goes unanswered; nobody stepped inside.` });
@@ -560,6 +568,7 @@
         log(s, { kind: "drowning", actor: a.id, target: a.id, amount: lost, tiles: [[a.x, a.y]], text: `${a.name} is drowning and loses ${lost} LF.`, why: ["Drowning threatens 8 LF at turn start (escalating below the surface) until you recover footing, surface, or leave water."] });
         if (a.defeated || s.outcome) { H.deepDeathCheck?.(s); return; }
       }
+      if (s.terrainEffects?.length && H.KaijuMoves?.crawl(s, a, "starts a turn on")) return;
       // 2. expiries whose boundary is this owner's turn start
       expire(s, a);
       syncTrueFormFields(s);                                                    // true forms: imaginary friends, field expiry

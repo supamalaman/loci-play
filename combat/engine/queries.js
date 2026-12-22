@@ -260,7 +260,8 @@
       const relayFirst = m.potency > 0 ? ClassRuntime?.relayOrigins?.(s, a) || [] : [];
       for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
         const reach = effectiveRange(s, origin, m, x, y);
-        if (dist(s, origin.x, origin.y, x, y) <= reach && !(x === origin.x && y === origin.y && m.range !== 0)) range.push([x, y]);
+        const [ox, oy] = m.area?.body ? H.nearTile(origin, x, y) : [origin.x, origin.y];
+        if (dist(s, ox, oy, x, y) <= reach && !(x === ox && y === oy && m.range !== 0)) range.push([x, y]);
         const at = actorAt(s, x, y);
         if (Parley && at && (Parley.blocks(s, a, at) || Parley.reluctant?.(s, a, at))) continue;   // Parley: terms, talked down, distracted; Chef W4 AI reluctance (player units never filtered)
         const t = target(s, origin, m, x, y, options); if (t.ok) legal.push({ at: [x, y], tiles: t.tiles, route: t.route || null, section: t.section || null, borrowSource: t.borrowSource || null, dustFill: !!t.dustFill });

@@ -272,6 +272,7 @@
       if (!H.inside(s, x, y) || H.actorAt(s, x, y) || H.barrierAt?.(s, x, y)) return null;
       const tile = H.tileAt(s, x, y);
       if (tile.blocksMove || (tile.hazard || 0) > 0 || burningAt(s, x, y)) return null;
+      if (s.terrainEffects?.length && H.KaijuMoves?.larvaeAt(s, { x, y, size: u.size })) return null;
       if ((s.traps || []).some((tp) => !tp.spent && tp.x === x && tp.y === y)) return null;
       if ((s.arena.objects || []).some((o) => o.x === x && o.y === y && o.blocksMove)) return null;
       if (H.heightAt(s, x, y) < H.heightAt(s, u.x, u.y)) return null;
@@ -723,7 +724,12 @@
           if (live(holder) && !holder.defeated) { holder.notArrived = true; log(s, { kind: "state", actor: holder.id, text: `${holder.name} steps out of the world, held elsewhere.` }); }
         } else if (e.moveToAnchor) {   // Ajin R1 (Reserve Pattern): relocate to the holder's anchor when a traversable path of at most 2 tiles remains
           const anchor = anchorOf(s, holder), path = anchor && anchorPath(s, holder, anchor.x, anchor.y);
-          if (anchor && path) { holder.x = anchor.x; holder.y = anchor.y; H.breakHoldsApart?.(s, holder); log(s, { kind: "state", actor: holder.id, tiles: [[anchor.x, anchor.y]], text: `${holder.name} falls back to the anchor.` }); }
+          if (anchor && path) {
+            const from = [holder.x, holder.y];
+            holder.x = anchor.x; holder.y = anchor.y; H.breakHoldsApart?.(s, holder);
+            log(s, { kind: "state", actor: holder.id, tiles: [[anchor.x, anchor.y]], text: `${holder.name} falls back to the anchor.` });
+            if (s.terrainEffects?.length) H.KaijuMoves?.crawl(s, holder, "falls back onto", from);
+          }
           else log(s, { kind: "state", actor: holder.id, text: `${holder.name} reaches for the anchor, and it is out of reach.` });
         } else if (e.returnToAnchor) {   // Ajin R1 (Continuity Break): come back at the anchor, or stay defeated when it is blocked
           const anchor = anchorOf(s, holder);

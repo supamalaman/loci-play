@@ -31,9 +31,9 @@
     borate:     { name: "Borate treatment",    rarity: "uncommon", biomes: ["terrace", "grove"], effect: { wild: "borate" }, text: "Treats wood: termites ignore it and adjacent swarms flee." },
     noisemaker: { name: "Noisemaker",          rarity: "uncommon", biomes: [],                   effect: { wild: "noisemaker" }, text: "Startles unit monsters within 4: pigs flee." },
     // battle consumables. dropWeight: how often within its rarity (small heals are the most common drop)
-    bandage:       { name: "Bandage",           rarity: "common",   biomes: [], dropWeight: 6, effect: { heal: 10 }, text: "Heal 10 LF." },
-    firstAidKit:   { name: "First-aid kit",     rarity: "uncommon", biomes: [], dropWeight: 3, effect: { heal: 25 }, text: "Heal 25 LF." },
-    electrolytes:  { name: "Electrolyte drink", rarity: "common",   biomes: [], dropWeight: 3, effect: { phiForce: 8 }, text: "Restore 8 ΦF." },
+    bandage:       { name: "Bandage",           rarity: "common",   biomes: [], dropWeight: 6, buff: { kind: "wound", percent: 25 }, effect: { heal: 10 }, text: "Heal 10 LF." },
+    firstAidKit:   { name: "First-aid kit",     rarity: "uncommon", biomes: [], dropWeight: 3, buff: { kind: "clear" }, effect: { heal: 25 }, text: "Heal 25 LF." },
+    electrolytes:  { name: "Electrolyte drink", rarity: "common",   biomes: [], dropWeight: 3, buff: { kind: "strike", percent: 25 }, effect: { phiForce: 8 }, text: "Restore 8 ΦF." },
     surveyFlag:    { name: "Survey flag",       rarity: "uncommon", biomes: ["rim", "terrace"], effect: { observe: 1 }, text: "Reveal one enemy technique (a free Observe)." },
     sandbag:       { name: "Sandbag",           rarity: "uncommon", biomes: ["wetland", "quarry"], effect: { placeBarrier: { protection: 15, duration: 2 } }, text: "Place a 1-tile wall (15 protection, 2 turns)." },
     trailMix:      { name: "Trail mix",         rarity: "common",   biomes: [], dropWeight: 2, effect: { actionPoints: 25 }, text: "+25 action points this turn." },
@@ -71,7 +71,7 @@
     fishEggs: { name: "Fish eggs", rarity: "common", biomes: ["wetland"], dropWeight: 0.4, effect: { heal: 8 }, text: "Heal 8 LF." },
     seaweedWrap: { name: "Seaweed wrap", rarity: "common", biomes: ["wetland"], dropWeight: 0.4, effect: { heal: 6 }, text: "Heal 6 LF. A wrap of seaweed." },
     herbCup: { name: "Herb tea", rarity: "common", biomes: ["grove"], dropWeight: 0.4, effect: { phiForce: 6 }, text: "Restore 6 ΦF. A cup of herb tea." },
-    frostVial: { name: "Frost vial", rarity: "uncommon", biomes: ["rim"], dropWeight: 0.4, effect: { phiForce: 10 }, text: "Restore 10 ΦF." },
+    frostVial: { name: "Frost vial", rarity: "uncommon", biomes: ["rim"], dropWeight: 0.4, buff: { kind: "fire", percent: 50 }, effect: { phiForce: 10 }, text: "Restore 10 ΦF." },
     hedgeFlask: { name: "Hedge flask", rarity: "uncommon", biomes: ["grove"], dropWeight: 0.4, effect: { heal: 18 }, text: "Heal 18 LF." },
     // Flower jars (S2 data, S3 dew/bait live; muse-flower-jars-spec; D1 mapping stands, R-20261109-17). Lure/pollen/nosegay/tender/offering keys wire in S4-S5.
     lavenderJar: { name: "Lavender Jar", rarity: "common", biomes: ["grove", "terrace"], dropWeight: 0.4, effect: { heal: 8 }, text: "Heal 8 LF. Lavender buds for the pot." },
@@ -214,6 +214,17 @@
     supplyCrate: { name: "Supply crate", rarity: "uncommon", biomes: [], dropWeight: 0.4, outsideBattle: true, effect: { repair: "half" }, text: "Restore 50% of one gear piece's durability (rounded up). Parts and patience." },
     iceFlower: { name: "Ice flower", rarity: "common", biomes: ["rim"], dropWeight: 0.4, effect: { heal: 8 }, text: "Heal 8 LF. It melts on the tongue." },
   };
+
+  // Keep chart, hover, log and damage on the same numbers. Only these items share a buff slot.
+  for (const item of Object.values(consumables)) {
+    const b = item.buff;
+    if (!b) continue;
+    if (b.kind === "strike") b.text = `Your next Strike that gets through deals ${b.percent}% more damage.`;
+    if (b.kind === "wound") b.text = `Take ${b.percent}% less damage from the next hit that gets through.`;
+    if (b.kind === "clear") b.text = "Clears poison immediately.";
+    if (b.kind === "fire") b.text = `Take ${b.percent}% less damage from the next direct fire hit that gets through.`;
+    item.text += ` ${b.text} Replaces any active item buff.`;
+  }
 
   const equipment = {
     hardHat:        { name: "Hard hat",            slot: "head",  rarity: "common",    biomes: ["grove", "quarry"], passive: { fallingObjectDamageMul: 0.5 }, text: "Half damage from falling trunks, limbs and rockslides." },
@@ -671,6 +682,7 @@
     else if (e.heal) sentences.push(`Heals ${e.heal} LF.`);
     else if (e.healAdjacentAllies) sentences.push(`Heals ${e.healAdjacentAllies} LF to each hurt ally beside you.`);
     if (e.phiForce) sentences.push(`Restores ${e.phiForce} ΦF.`);
+    if (def?.buff) sentences.push(def.buff.text, "Replaces any active item buff.");
     if (e.actionPoints) sentences.push(`Gives +${e.actionPoints} action points this turn.`);
     if (e.refillGun) sentences.push("Refills a worn gun.");   // Gun system GU2: Spare magazine, from the effect so hover cannot drift
     if (e.ultCharge) sentences.push(`Adds ${e.ultCharge} ultimate charge${o.ultMax ? ` (the bar holds ${o.ultMax})` : ""}.`);
@@ -694,9 +706,10 @@
       : e.wild || e.placeBarrier || e.blockSightTiles ? (range ? `Click a tile within ${range} spaces.${e.placeBarrier ? " It must be an empty floor tile." : ""}` : "Click your own tile.")
       : "Used on you at once; there is no tile to pick.";
     const full = [];
-    if (e.heal && !e.phiForce) full.push(e.healAdjacentAllies ? "your LF is full and no ally beside you is hurt" : "your LF is full");
+    if (def?.buff?.kind === "clear") full.push("your LF is full and you are not poisoned");
+    else if (!def?.buff && e.heal && !e.phiForce) full.push(e.healAdjacentAllies ? "your LF is full and no ally beside you is hurt" : "your LF is full");
     if (e.heal && e.phiForce) full.push("your LF and ΦF are both full");
-    if (!e.heal && e.phiForce) full.push("your ΦF is full");
+    if (!def?.buff && !e.heal && e.phiForce) full.push("your ΦF is full");
     if (e.ultCharge) full.push("your ultimate bar is full");
     const detail = [e.repair ? how : `${ap == null ? "" : `Costs ${ap} AP. `}${how}`, full.length ? `Refused, with no AP spent, if ${full.join(" or if ")}.` : "",
       ap != null && o.tempo != null && o.tempo < ap ? `Not enough AP: it needs ${ap} and you have ${o.tempo}.` : ""].filter(Boolean).join(" ");

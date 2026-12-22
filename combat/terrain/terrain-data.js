@@ -31,7 +31,8 @@
     "^": { name: "thorn mat", moveCost: 2, blocksMove: false, sightHeight: 0, cover: 0, hazard: 3, tags: ["plant", "hazard", "soil"] },
     "i": { name: "ice sheet", moveCost: 1, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard", "ice"],
       breakable: { integrity: 24, under: "r", rubbleArt: "ice", collapseDamage: 6, materials: { nigredo: 1.25, rubedo: 1, citrinitas: 0.75, albedo: 0.5 } } },
-    "f": { name: "ice floe", moveCost: 1, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard", "ice", "floe"] },   // DI1: rides the wind over deep water (engine/conditions.js driftFloes)
+    "f": { name: "ice floe", moveCost: 1, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard", "ice", "floe"],
+      breakable: { integrity: 18, under: "~", rubbleArt: "ice", collapseDamage: 0, materials: { nigredo: 1.25, rubedo: 1, citrinitas: 0.75, albedo: 0.5 } } },   // DI2: a ground blow cracks it to open water; thin ice (sheet 24)
     "c": { name: "thin crust", moveCost: 1, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard"],
       breakable: { integrity: 24, under: "r", rubbleArt: "asphalt", collapseDamage: 6, materials: { nigredo: 1.25, rubedo: 1, citrinitas: 0.75, albedo: 0.5 } } },
     "d": { name: "wooden deck", moveCost: 1, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard", "wood", "structure"],

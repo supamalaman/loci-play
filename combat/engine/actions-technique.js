@@ -54,6 +54,7 @@
         { const held = H.Tally?.heldReason(s, a, act.ability); if (held) return held; }   // collateral (engine/tally.js)
         if (ab(act.ability)?.mustAnnounce) act = { ...act, announce: true, revelation: 1 };   // The Pledge has a fixed line and no paid Revelation.
         else if (H.GaiaMoves?.announces(act.ability)) act = { ...act, announce: true };   // Gaia says so first, whoever casts it: the words promise a response window
+        else if (H.DragonMoves?.announces(act.ability)) act = { ...act, announce: true };   // Dragon says so first, and says it honestly: inferno is announced, never deceptive
         if (Vows) { const no = Vows.gate(s, a, "ability", ab(act.ability), act, { log }); if (no) return no; }   // Vows: Single Mind, Burned Bridge; breakVow elects the breach
         if (Vows && act.ability === "audition") { const no = Vows.validate("role", act.vow, a, s.rules.inspiration, s); if (no) return no; }   // role vows ride the audition
         if (ab(act.ability)?.readings && !(a.controller === "player" || a.id === "player")) return "Only the player's own units seal a prophecy.";   // Prophecy S2 (spec T8): the AI never seals

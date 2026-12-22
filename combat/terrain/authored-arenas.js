@@ -798,7 +798,7 @@
         ]
       ]
     },
-    "note": "Ice floes on a deep channel. The wind carries every floe, and whoever stands on it, the same way. The shallow fords along the top and bottom edges are slow but always open.",
+    "note": "Ice floes on a deep channel. The wind carries every floe, and whoever stands on it, the same way. The shallow fords along the top and bottom edges are slow but always open. A hard blow breaks a floe tile to open water.",
     "waterAgenda": {
       "basin": {
         "2,0": true,

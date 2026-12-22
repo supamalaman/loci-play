@@ -110,13 +110,27 @@
           if (!inside(s, at[0], at[1]) || dist(s, a.x, a.y, at[0], at[1]) > range) return `Choose a tile within ${range} spaces.`;
           const hurtBeside = effect.healAdjacentAllies ? Object.values(s.actors).filter((u) => u.id !== a.id && u.side === a.side && !u.defeated && !u.notArrived && !u.status?.buried && u.lf < u.maxLF && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= 1) : [];
           const lfFull = effect.heal && a.lf >= a.maxLF, pfFull = effect.phiForce && a.pf >= a.maxPF;
-          if (lfFull && !hurtBeside.length && (!effect.phiForce || pfFull)) return "Life Force is already full.";
-          if (pfFull && !effect.heal) return "ΦF is already full.";
+          const buff = accountItem.buff;
+          const otherBenefit = buff && (buff.kind !== "clear" || a.status.poison);
+          if (lfFull && !otherBenefit && !hurtBeside.length && (!effect.phiForce || pfFull)) return "Life Force is already full.";
+          if (pfFull && !otherBenefit && !effect.heal) return "ΦF is already full.";
           if (effect.ultCharge && (a.ultimateCharge || 0) >= s.rules.ultimateChargeMax) return "Your ultimate charge is already full.";
           if (effect.placeBarrier && (actorAt(s, at[0], at[1]) || barrierAt(s, at[0], at[1]) || tileAt(s, at[0], at[1]).blocksMove)) return "Choose an empty floor tile for the sandbag.";
-          const useAp = Cooking()?.useCost(item, s.rules.actionCosts.utility, a) ?? s.rules.actionCosts.utility;   // better consumables cost less: food by preparation, the rest by rarity (account/cooking.js)
+          const useAp = Cooking()?.useCost(item, s.rules.actionCosts.utility, a) ?? s.rules.actionCosts.utility;   // food by preparation, other consumables 10 AP or 5 for legendary (account/cooking.js)
           const spendError = spendTempo(s, a, useAp, `Use ${accountItem.name}`); if (spendError) return spendError;
           a.inventory.splice(a.inventory.indexOf(item), 1);
+          // Only a paid use may replace the user's previous item buff. It belongs to this battle.
+          if (buff) {
+            const prior = accountItems.consumables[s.itemBuffs?.[a.id]];
+            const replaced = prior ? ` Replaces the effect of ${prior.name}.` : "";
+            let applied = buff.text;
+            if (buff.kind === "clear") {
+              if (s.itemBuffs) delete s.itemBuffs[a.id];
+              applied = a.status.poison ? "Poison cleared." : "No poison to clear.";
+              a.status.poison = null;
+            } else (s.itemBuffs ||= {})[a.id] = item;
+            log(s, { kind: "item", actor: a.id, text: `${accountItem.name}. ${applied}${replaced}` });
+          }
           if (effect.ultCharge) { const n = Math.min(effect.ultCharge, s.rules.ultimateChargeMax - (a.ultimateCharge || 0)); a.ultimateCharge = (a.ultimateCharge || 0) + n; log(s, { kind: "item", actor: a.id, text: `${accountItem.name}: +${n} ultimate charge.` }); }
           if (effect.heal && a.lf < a.maxLF) { const n = Math.min(effect.heal, a.maxLF - a.lf); a.lf += n; log(s, { kind: "item", actor: a.id, text: `${accountItem.name} restores ${n} LF.` }); }
           if (effect.phiForce && a.pf < a.maxPF) { const n = Math.min(effect.phiForce, a.maxPF - a.pf); a.pf += n; log(s, { kind: "item", actor: a.id, text: `${accountItem.name} restores ${n} ΦF.` }); }

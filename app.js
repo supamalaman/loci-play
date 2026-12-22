@@ -251,6 +251,7 @@ const Loci = (() => {
     const setEncounterTitle = (id) => {
       if (!duelTitle) return;
       duelTitle.textContent = (id === "secretWarriorNext" || id === window.ConceptCombatUI?.featuredSecret?.ENCOUNTER) ? "Secret Warrior · 1 vs 1 · sealed fight"
+        : id === "hitSquadTeam" ? "The Team Fight · Hit Squad"
         : id === "gapCourt"
         ? "The Gap Court · 1 vs 2 · challenge · provisional rules"
         : "First Wall · 1 vs 1 · practice · provisional rules";

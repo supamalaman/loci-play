@@ -140,7 +140,8 @@
     }
     if (phase === "result") {
       const winner = ctx.report && ctx.report.outcome && ctx.report.outcome.winner;
-      const line = beat.result && beat.result[winner];
+      const raw = beat.result && beat.result[winner];
+      const line = typeof raw === "function" ? raw(ctx) : raw;   // a scenario may end its lines on the battle: Break-Up says whether a floe broke
       if (!line) return null;
       if (spokenCovers(ctx.spoken, line)) return null;
       return present({ id: beat.id + "-result", title: beat.title, text: line });
@@ -152,7 +153,7 @@
     const bits = [];
     for (const beat of Object.values(BEATS)) {
       if (beat.text) bits.push(fullText(beat));
-      if (beat.result) bits.push(...Object.values(beat.result));
+      if (beat.result) for (const line of Object.values(beat.result)) if (typeof line === "string") bits.push(line);   // function lines resolve per battle, so no static text to check
     }
     return bits;
   }

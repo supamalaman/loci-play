@@ -274,6 +274,11 @@
       explain: "The burst feeds the same water volume as runoff. The agenda warns you before it releases, then moves the water along the terrain." },
     { id: "wat-ford-1", topic: "Water", prompt: "A shallow ford lets you cross the channel. What does it still cost?", choices: ["Movement to cross the shallow stones", "Your ultimate charge", "A new ability slot"], answer: 0,
       explain: "A ford stays shallow. Entering its submerged stones costs extra movement, and normal water action-point costs still apply. Check the marked current before ending your turn there." },
+    // ── drift ice DI2 (mechanism: floes ride the Trade wind; a hard blow breaks tiles to open water at integrity 18; a 1-tile remnant is an ice cake carrying 9)
+    { id: "drift-floe-1", topic: "Drift Ice", prompt: "A placed blow lands on a floe tile. When does the tile break to open water?", choices: ["When its tracked damage reaches 18", "On the first hit, always", "Only while the wind blows"], answer: 0,
+      explain: "Floe ice has integrity 18: every blow adds its damage to the tile, and at 18 the tile becomes open water — and whatever stood on it goes swimming." },
+    { id: "drift-cake-1", topic: "Drift Ice", prompt: "A broken floe leaves a single tile standing. Why is that remnant already cracked?", choices: ["An ice cake carries 9 damage, so 9 more breaks it", "The wind weakens lone tiles", "It refreezes whole each round"], answer: 0,
+      explain: "A one-tile remnant is an ice cake: cracked already, it breaks for 9 more. Crack it again and it is gone." },
   ];
   return { questions };
 });

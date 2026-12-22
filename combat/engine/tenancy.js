@@ -62,7 +62,7 @@
       if (back > 0) a.tempo = (a.tempo || 0) + back;
       log(s, { kind: "move", actor: a.id, path: [from, [tx, ty]], text: `${a.name} walks the way ${nameOf(t.id)} lends to (${tx},${ty})${back > 0 ? `: ${back} AP come back at ${t.label}` : ""}.`,
         why: ["A tenant's lent way: a step, not a leap. It provokes nothing; what is on the tile you land on still happens."] });
-      H.applyEntryEffects?.(s, a, a, tx, ty);
+      H.applyEntryEffects?.(s, a, a, tx, ty, "enters", from);
     }
 
     function tenantRent(s, a) {

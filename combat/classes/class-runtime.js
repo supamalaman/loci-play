@@ -1770,8 +1770,8 @@
       return;
     }
     second.tempo -= 10;
-    second.x = best[0]; second.y = best[1];
-    H.applyEntryEffects?.(s, second, second, best[0], best[1], "steps to");
+    const from = [second.x, second.y]; second.x = best[0]; second.y = best[1];
+    H.applyEntryEffects?.(s, second, second, best[0], best[1], "steps to", from);
     H.log(s, { kind: "move", actor: second.id, tiles: [best], text: `${second.name} steps to (${best[0]},${best[1]}) for 10 AP.` });
   }
 
@@ -2698,11 +2698,11 @@
       }
       case "warpRelocate": {   // Warp Metric WM1 (Slip Bubble): arrive without crossing; the debt lands next turn
         const d = Math.max(Math.abs(tx - a.x), Math.abs(ty - a.y));
-        const sx0 = Math.sign(tx - a.x), sy0 = Math.sign(ty - a.y);
+        const from = [a.x, a.y], sx0 = Math.sign(tx - a.x), sy0 = Math.sign(ty - a.y);
         a.x = tx; a.y = ty; a.warpHeading = [sx0, sy0]; a.warpTurn = a.ownerTurns; a.relocatedRound = s.round;   // OT1: stamp for Orgonite Charm ×1.25; WM4: the last heading, for the held-heading composition (T-WM4d); the turn of the cast, for the AI's one warp a turn
         const debt = warpDebt(s, a, ((s.rules.warp && s.rules.warp.debtPerSquare) || 5) * d * d);
         say(`${a.name} slips through the warp to (${tx},${ty}) without crossing the ground between (${debt} AP owed next turn).`, [`Exotic debt: 5 AP per tile, squared, taken at the next turn start (banked AP included), never more than ${s.rules.maxTempoDebt} owed in all. The destination's hazards and traps still apply.`]);
-        H.applyEntryEffects?.(s, a, a, tx, ty, "slips to");
+        H.applyEntryEffects?.(s, a, a, tx, ty, "slips to", from);
         break;
       }
       case "warpRun": {   // Warp Metric WM3 (Alcubierre Run): the line is named now and cannot be changed; she lands at her next turn start (warpRunLand)
@@ -2739,7 +2739,7 @@
         }
         const debt = warpDebt(s, a, ((s.rules.warp && s.rules.warp.carryPerSquare) || 10) * d * d);
         say(`${a.name} carries the bubble to (${tx},${ty})${carried.length ? `, and ${carried.map((u) => u.name).join(", ")} ${carried.length > 1 ? "come" : "comes"} too` : ""} (${debt} AP owed next turn).`, [`Exotic debt: 10 AP per tile, squared, taken at the next turn start (banked AP included). Everyone beside ${a.name} is carried to the matching tile if it is open, friend or foe; a carried enemy is moved by force. The destination's hazards and traps still apply.`]);
-        H.applyEntryEffects?.(s, a, a, tx, ty, "slips to");
+        H.applyEntryEffects?.(s, a, a, tx, ty, "slips to", [tx - dx, ty - dy]);
         break;
       }
       case "foldPanel": {   // Mountain Fold interim: a folded panel, 0.25 one-sided cover, 2 rounds (Track A wear path)
@@ -3943,7 +3943,7 @@
     if (stop > 0) { a.x = lx; a.y = ly; a.warpHeading = [run.sx, run.sy]; }   // WM4: the last heading (T-WM4d)
     const debt = warpDebt(s, a, Math.min(R.runDebtCap ?? 100, Math.round((R.runDebtPerSquare ?? 1.5) * stop * stop)));
     say(short ? `${a.name} stops short at (${lx},${ly}): a wall stands on the line.` : `${a.name} arrives at (${lx},${ly}).`, [`Alcubierre Run: ${stop} tile${stop === 1 ? "" : "s"} travelled; ${debt} AP of exotic debt comes out of this turn.`]);
-    if (stop > 0) H.applyEntryEffects?.(s, a, a, lx, ly, "arrives at");
+    if (stop > 0) H.applyEntryEffects?.(s, a, a, lx, ly, "arrives at", run.origin);
     if (a.defeated || s.outcome) return;   // a hazard on the landing tile can end her: a fallen runner releases nothing
     const base = (R.shockBase ?? 4) + (R.shockPerTile ?? 3) * stop, hits = [];
     for (let i = 1; i <= (R.shockTiles ?? 3); i++) {

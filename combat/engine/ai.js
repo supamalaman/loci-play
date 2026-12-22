@@ -677,7 +677,7 @@
       if (dc.kind === "turn" && ClassRuntime?.mise) { const mr = ClassRuntime.mise.aiRenew(s, a, classH()) || ClassRuntime.mise.aiPrepare(s, a, classH()); if (mr && apply(s, mr, { preview: true }).ok) return traceAiReturn("aiDecide:mise", (mr)); }   // Mise en Place: a holder keeps a fading station fresh, bounded (mise/mise.js aiRenew)
       if (dc.kind === "turn" && ClassRuntime?.homology) { const ha = ClassRuntime.homology.aiAct(s, a, classH()); if (ha && apply(s, ha, { preview: true }).ok) return traceAiReturn("aiDecide:homology", (ha)); }   // Homology: a fighter with the comparative trait compares what it has witnessed, then prepares an ally (graph/homology-rules.js aiAct)
       // A loan is a scored alternative. Other special actions and legacy fights keep priority.
-      const special = H.Greedigut?.aiAction(s, a) || H.Cryptobiosphere?.aiAction(s, a) || H.GaiaMoves?.aiAction(s, a) || H.Christmas?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a));
+      const special = H.Greedigut?.aiAction(s, a) || H.Cryptobiosphere?.aiAction(s, a) || H.GaiaMoves?.aiAction(s, a) || H.KaijuMoves?.aiAction(s, a) || H.DragonMoves?.aiAction(s, a) || H.Christmas?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a));
       const termWorth = special && H.Tally?.termWorth(s, special);
       if (special && !termWorth) return traceAiReturn("aiDecide:L371", special);
       let immediateRemoval = null;
@@ -2803,7 +2803,7 @@
       const taste = TA && cand.type === "ability" && a.adhdChain?.ability ? Object.entries(TA.variety || {}).reduce((n, [k, v]) => hasTrait(a, k) ? n + v : n, 0) : 0;
       const variety = taste ? (a.adhdChain.ability === cand.ability ? -taste : taste) : 0;   // ADHD: something new appeals, the same again bores
       return dmg - self * 1.5 - cost * 0.3 - reserveCost(s, a, cand, cost) + variety + (pv.answerCost || 0) * (AM?.costWeight ?? 1) + (cand.announce ? 2 : 0) + spite - heed + playful + bait + curiousBonus(s, id, cand) + setupBo + rgBo + readyUlt + foundBonus
-        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + traceAiTerm("sumoRing", sumoRingValue(s, a, pv)) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0) + rivalChannelScore(s, a, cand) + rivalInterruptBonus(s, a, cand, pv);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe; RA3: channel tag and interrupt weight
+        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + traceAiTerm("drowning", drownValue(s, a, pv)) + traceAiTerm("sumoRing", sumoRingValue(s, a, pv)) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0) + rivalChannelScore(s, a, cand) + rivalInterruptBonus(s, a, cand, pv);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe; RA3: channel tag and interrupt weight
     }
     // ── In-match lessons (Mala, 2026-10-14: "AI should learn during the match if an attack is effective or not AND
     // understand why"). What a preview already shows (a Shield Wall across a line, a resistance in the damage sum) is
@@ -2912,7 +2912,9 @@
       const queued = s.water?.surge?.some(e => e.round === s.round + 1 && e.tiles.some(at => at[0] === x && at[1] === y));
       const route = !a.status.anchor && H.previewCurrent(s, [x, y], a.id);
       const drift = route && H.waterState(s, ...route.to, false).standing ? W.drift : 0;
-      return depth + drift + (queued && !H.isFord(s, x, y) ? W.surge : 0);
+      // DI2: a cracked floe is deep water waiting to happen. Cracked here means damage at or above half integrity (9 of 18): the next full blow breaks it, so standing there is never the safe square for a unit that cannot swim it.
+      const crackedFloe = (!gills && s.arena.map[y]?.[x] === "f" && ((s.arena.terrainDamage || {})[`${x},${y}`] || 0) >= 18 / 2) ? W.depth : 0;
+      return depth + drift + (queued && !H.isFord(s, x, y) ? W.surge : 0) + crackedFloe;
     }
     // Sumo S1: a foe the action rings out (read from its preview) is worth a kill. Its own side needs no veto here: the step-out check runs
     // on the preview, so a move or shove that puts one of its own out already shows as that fighter defeated.
@@ -2926,6 +2928,25 @@
         if (after.ringOut && after.side !== actor.side) value += R.ringOut ?? 40;
       }
       return value;
+    }
+    // DI2, breaking: a preview in which a foe newly has Drowning scores +8 times waterAi.displacement (an ally, -8 times),
+    // whatever the cause — a cracked floe breaking under them, not only a shove. Units the preview moved are skipped here;
+    // pushedWaterValue already prices their drowning, so counting them again would pay the same Drowning twice.
+    function drownValue(s, actor, pv) {
+      const W = s.rules.waterAi;
+      if (!W || !s.arena.waterAgenda) return 0;
+      const moved = new Set((pv.events || []).filter(e => e.kind === "move" && e.forced && e.direction !== "current").map(e => e.actor));
+      let value = 0;
+      for (const [id, after] of Object.entries(pv.state.actors || {})) {
+        if (moved.has(id)) continue;
+        const before = s.actors[id];
+        if (!before || !after || after.defeated || after.notArrived || H.Tourist?.is(after)) continue;
+        if (!!after.status.drowning === !!before.status.drowning) continue;
+        const ally = after.side === actor.side;
+        if (!ally && !waterHostile(s, actor, before)) continue;
+        value += (ally ? -1 : 1) * (after.status.drowning ? 8 : 0) * (1 - (pv.hidden?.[id] || 0));
+      }
+      return value * W.displacement;
     }
     function pushedWaterValue(s, actor, pv) {
       const W = s.rules.waterAi;

@@ -26,6 +26,11 @@
   function squadFieldable(playerCount) {
     return Math.max(1, Math.min(5, playerCount || 1));
   }
+  // Match engine.js notArrived. An event ally at the opening fights from round one.
+  // An ally due later cannot call a team down on a player who starts alone.
+  function onPlayerSideAtStart(p) {
+    return p.side === "player" && !(Number.isInteger(p.arrivesRound) && p.arrivesRound > 1);
+  }
   // The bench in play (HS2): when a departure empties a seat, the retired member leaves on
   // tape evidence and the AP calls up the sub. Pure: the live ROSTER never changes here —
   // the first evolution that persists a new version is HS3's. The called-up Thief meets on
@@ -43,5 +48,19 @@
       changes: [...(roster.changes || []), { retired: retiredId, calledUp: sub.id, tape }],
     };
   }
-  return { ROSTER, squadFieldable, callUpSubstitute };
+  // The team fight (HS4): one opening line for both meetings, composed from the
+  // live roster so HS3's evolution renames nothing by hand. `names` are display
+  // names in team order; callers read them off their own character table.
+  function squadLine(roster, names) {
+    if (!roster || typeof roster.version !== "number" || typeof roster.tape !== "string" || roster.tape.length < 1) throw new Error("squadLine: a versioned roster with a tape is required");
+    if (!Array.isArray(names) || names.length < 1 || names.some((n) => typeof n !== "string" || n.length < 1)) throw new Error("squadLine: display names in team order are required");
+    return `Squad ${roster.version}, called by ${roster.tape}: ${names.join(", ")}.`;
+  }
+  // Display names in team order: the character table's name, else the member id
+  // with words capitalized (boss-tallyman reads as Tallyman, matching spec prose).
+  function squadNames(roster, characters) {
+    if (!roster || !Array.isArray(roster.members)) throw new Error("squadNames: a roster with members is required");
+    return roster.members.map((m) => (characters && characters[m.character] && characters[m.character].name) || String(m.id).replace(/(^|_)([a-z])/g, (match, p, c) => (p ? " " : "") + c.toUpperCase()));
+  }
+  return { ROSTER, squadFieldable, callUpSubstitute, squadLine, squadNames, onPlayerSideAtStart };
 });

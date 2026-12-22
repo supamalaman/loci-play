@@ -7,8 +7,9 @@
 //   hear(account)          → the account with his arrival lines written as played
 //   recruit(account, state, day) → the account with the day she was talked down, written once
 //   speaks(account, state) → should his lines play over this battle?
+//   speechLines(account, rng) → all three LINES on first play; one random line on replay (R-20261221-40)
 //   filmFor(state, when)   → the film for this moment of the real battle, or null: "arrive" before his lines, "fall" when he is down and she still stands
-//   mount(doc, parent, done) → the card: Continue or Skip, then done() once
+//   mount(doc, parent, done, lines) → the card: Continue or Skip, then done() once
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("../bosses/boss-data.js"));
   else root.ConceptCombatChristmas = factory(root.ConceptCombatBossData);
@@ -57,7 +58,13 @@
         { id: DAUGHTER, character: DAUGHTER, side: "enemy", at: AT.daughter.slice(), maxLF: daughterLf }] };
   }
 
-  const speaks = (account, state) => !record(account).heard && Object.values(state?.actors || {}).some((u) => u.boss === BOSS && !u.defeated && !u.notArrived);
+  const speaks = (_account, state) => Object.values(state?.actors || {}).some((u) => u.boss === BOSS && !u.defeated && !u.notArrived);
+  function speechLines(account, rng = Math.random) {
+    if (!record(account).heard) return LINES.slice();
+    const r = typeof rng === "function" ? rng() : Math.random();
+    const pick = Math.floor(Math.max(0, Math.min(0.999999999, r)) * LINES.length);
+    return [LINES[pick]];
+  }
   function filmFor(state, when) {
     if (!state?.christmas || state.outcome) return null;
     const up = (test) => Object.values(state.actors || {}).some((u) => test(u) && !u.defeated && !u.escaped && !u.notArrived);
@@ -65,8 +72,9 @@
     if (when === "arrive") return his ? FILMS.arrive : null;
     return when === "fall" && state.christmas.villainFellFirst === true && !his && hers ? FILMS.fall : null;
   }
-  function mount(doc, parent, done) {
+  function mount(doc, parent, done, lines = LINES) {
     if (!doc || !parent) { done(); return null; }
+    const shown = Array.isArray(lines) && lines.length ? lines : LINES;
     const box = doc.createElement("div");
     box.className = "cc-card cc-christmas-speech";
     box.setAttribute("role", "dialog"); box.setAttribute("aria-label", BD.bosses[BOSS].name);
@@ -75,9 +83,9 @@
     const line = box.querySelector("[data-christmas-line]"), next = box.querySelector("[data-christmas-next]");
     let i = 0, closed = false;
     const close = () => { if (closed) return; closed = true; box.remove(); done(); };
-    next.onclick = () => { i += 1; if (i < LINES.length) line.textContent = LINES[i]; else close(); };
+    next.onclick = () => { i += 1; if (i < shown.length) line.textContent = shown[i]; else close(); };
     box.querySelector("[data-christmas-skip]").onclick = close;
-    line.textContent = LINES[0];
+    line.textContent = shown[0];
     parent.appendChild(box);
     try { next.focus(); } catch { /* no focus in a bare document */ }
     return { el: box, close, retire() { closed = true; box.remove(); } };
@@ -138,5 +146,5 @@
     try { (rows.querySelector("button:not([disabled])") || back).focus(); } catch { /* no focus in a bare document */ }
     return { el: box, retire() { closed = true; box.remove(); } };
   }
-  return { BOSS, DAUGHTER, ARENA, ENCOUNTER, AT, LINES, record, meet, hear, recruit, battleOptions, speaks, FILMS, filmFor, mount, mountTalk, WORDS, reply };
+  return { BOSS, DAUGHTER, ARENA, ENCOUNTER, AT, LINES, record, meet, hear, recruit, battleOptions, speaks, speechLines, FILMS, filmFor, mount, mountTalk, WORDS, reply };
 });

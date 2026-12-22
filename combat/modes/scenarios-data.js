@@ -35,7 +35,7 @@
 //   lendConcept: conceptId, lendPrimary: conceptId      concepts lent as the player's secondary / primary for this battle only (Prophecy S2; Chef W2); never an unlock
 //   quiet: true                                        a quiet duel: no rolled ally, no event arrivals (participants or schedule); weather stands. Teaching duels (SC22+).
 //   objective: { kind }                                 required; slice 1 has only "classic" (no deadline field)
-//   text: { open, mid: { when, text }, result: { player, enemy, none } }   same beats as a theme (Arantxa narrates them); when: { round } | { houseOwned } | { firstFall } | { foeHolds: trigger | true }; `none` is the
+//   text: { open, mid: { when, text }, result: { player, enemy, none } }   same beats as a theme (Arantxa narrates them); a result line may be a function of the narrator ctx (Break-Up ends on whether a floe broke); when: { round } | { houseOwned } | { firstFall } | { foeHolds: trigger | true }; `none` is the
 //                                                      round-limit ending (winner "none"), which a theme has no line for
 // Spec note: SCENARIOS.md 3.1-3.2 say every scenario carries a clock of at most 14, sections 4 and 12 say a premise-only classic one has
 // none (it ends by the default branch, rules.standoff and maxRounds). Slice 1 follows 4 and 12: these two have no deadline.
@@ -51,6 +51,7 @@
   // Law enforcement is the police the engine already sends in response to harm (and the federal theme's cast), not a night crew.
   const LAW = ["policeOfficer", "police_officer", "fbi_agent", "tactical_operative"];
 
+  const brokeFloes = (ctx) => (ctx && ctx.state && ctx.state.arena && ctx.state.arena.floeBreaks || 0) > 0;   // DI2 Break-Up: the ending says whether a floe broke, whatever the winner (Parcel EX return)
   const SCENARIOS = {
     threeLayersDown: { id: "threeLayersDown", name: "Three Layers Down", minTier: 1, weight: 1, arenas: ["warfareField"], quiet: true, site: "crashSite",
       foes: { fixed: ["scientist"] }, objective: { kind: "classic" },
@@ -1125,6 +1126,34 @@
         result: { player: "The Magistrate yields the field. Check Your record in the Codex to see what the court kept.",
           enemy: "The Magistrate holds the field. Open Your record in the Codex to check the charges.",
           none: "The hearing ends with the bout. Your record in the Codex shows what remains open." } } },
+    // Hit squad HS4 (muse-hit-squad-spec#HS4): the team fight. chainOnly: the roll
+    // never draws it (rotation shares are pinned), so the reviewers and sims
+    // choose it by id; apply() seats the live roster capped by squadFieldable
+    // (team size follows her side, company required) and names the live version
+    // and tape in the opening line. The rare random hook in
+    // engine/encounters.js fields the same five over a plain roll.
+    hitSquadTeam: { id: "hitSquadTeam", name: "The Team Fight", minTier: 2, weight: 1,
+      arenas: "any", chainOnly: true, foes: { squad: true, boss: { "boss-tallyman": "tallyman" } }, objective: { kind: "classic" },
+      text: {
+        open: "Squad 1, called by Log 10: Tallyman, Mangaka, Monkey King, Special Agent Grey, Bard.",
+        mid: { when: { round: 3 }, text: "Five hunters, one call each. Read which habit is being hunted and refuse its price.",
+          short: "One call per hunter. Read which habit is being hunted and refuse its price." },
+        result: { player: "The squad falls back to study the tape. They will come again with a proposal.",
+          enemy: "The squad stands over the field. The tape gets a new Log.",
+          none: "Both sides step back. The tape stays open." } } },
+    breakUp: { id: "breakUp", name: "Break-Up", minTier: 2, weight: 1,   // teaching breaking floes (DI2, claude-drift-ice-spec "Break-Up"): the player and a surveyor archer ally (R-20261221-58, ranger sprite) against two foes who board floe C; crack C under them, or ride B to meet them. Uncatalogued, no SC number; appended last: the termination split names scenarios, so no other scenario moves; tier 2 so the pinned tier-1 lists stay as they are
+      arenas: ["driftIce"],
+      weather: "windy",
+      foes: { fixed: ["soldier", "soldier"], at: [[11, 1], [12, 1]], holdTurns: 2 },
+      companion: { character: "surveyor", at: [1, 3] },
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Two foes have boarded floe C, and your surveyor walks in beside you with her bow. The Trade wind carries every floe — and everyone standing on it — the same way; the shallow fords along the top and bottom edges are slow but always open. Crack the ice under them with a placed or area blow: a light hit only cracks it, a harder one drops the tile to open water, and whoever stands on it goes swimming. Or ride floe B to meet them.",
+        mid: { when: { round: 3 }, text: "Hit the floe they stand on. A light blow only cracks a tile — crack it again and it breaks; a one-tile remnant is already cracked, and breaks for 9 more." },
+        result: { player: (ctx) => brokeFloes(ctx) ? "The floe broke under them, and the sea kept what it took." : "Both soldiers are down, and the floes held.",
+          enemy: (ctx) => brokeFloes(ctx) ? "They held the floe, and the sea kept what the ice gave it." : "They held the floe.",
+          none: (ctx) => brokeFloes(ctx) ? "The rounds run out on broken water." : "The rounds run out with the floes still whole." } } },
   };
 
   return { SCENARIOS, LAW };

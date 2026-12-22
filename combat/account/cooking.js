@@ -6,7 +6,7 @@
 //     `field` recipes (roast one raw thing, steep a tea); cooks (COOKS below) make every recipe there too.
 //   Using a consumable costs less AP the better it is (Mala, 2026-10-25: "a well prepared meal should be easy to eat (low AP)
 //     same for high quality consumables in general"): food by preparation (raw 30, ready 20, dish 10), anything else by
-//     rarity (common 20, uncommon 15, rare 10, legendary 5).
+//     rarity (common 10, uncommon 10, rare 10, legendary 5).
 //   Termination: a recipe consumes all of its inputs and makes one item; no output is an input of a recipe that makes what
 //     it was made from (tests/cooking.test.mjs walks the recipe graph), and the AI never cooks.
 (function (root, factory) {
@@ -40,7 +40,7 @@
   const PLANT_TAGS = ["herb", "flower", "greens"];
   const rules = {
     eatAp: { raw: 30, ready: 20, dish: 10 },   // AP to eat or drink, by preparation: the better prepared, the quicker to eat
-    useAp: { common: 20, uncommon: 15, rare: 10, legendary: 5 },   // AP to use any other consumable, by rarity
+    useAp: { common: 10, uncommon: 10, rare: 10, legendary: 5 },   // AP to use any other consumable, by rarity
     cookAp: { field: 20, full: 35 },            // AP for the Cook action in battle; free at camp
     // Cooks make full recipes in battle (Mala: "Chefs, Hot Pot Berserker, Hedge Witch etc can cook full recipes in battle").
     cooks: { characters: ["hedge_witch", "shaman", "hot_pot_berserker", "chef"], concepts: ["herbal_medicine", "traditional_medicine"] },

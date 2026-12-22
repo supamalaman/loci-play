@@ -147,7 +147,8 @@
     const k = key(x, y);
     const total = ((a.terrainDamage || {})[k] || 0) + dmg;
     if (total < b.integrity) {
-      events.push({ kind: "note", at: [x, y], amount: dmg, text: `The ${t.name} at (${x},${y}) cracks (${Math.min(total, b.integrity)}/${b.integrity}).` });
+      const cake = a.map[y]?.[x] === "f" && DIRS.every(([dx, dy]) => a.map[y + dy]?.[x + dx] !== "f");   // a 1-tile floe: no orthogonal neighbour is ice
+      events.push({ kind: "note", at: [x, y], amount: dmg, text: `The ${t.name} at (${x},${y}) cracks (${Math.min(total, b.integrity)}/${b.integrity}${cake ? ", an ice cake" : ""}).` });
       return { ...a, terrainDamage: { ...a.terrainDamage, [k]: total } };
     }
     a = setTile(a, x, y, b.under, null);

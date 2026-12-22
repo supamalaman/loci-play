@@ -15,13 +15,16 @@
     const INS_ART = { has: (id) => !!(id && INS()?.ART_INSTRUMENT?.[id]) };   // JI1c: read from instruments.js ART_INSTRUMENT, the one list (a hand list here missed new arts)
 
     // ── targeting (shared by validation, preview and AI) ───────────────────
-    // An area that starts from its caster (a radius or a line) leaves out every tile the caster stands on, not only its first
+    // An area that starts from its caster (a radius, a line or Dragon breath) leaves out every tile the caster stands on, not only its first
     // one: a 2x2 boss is not caught in its own sweep or breath. Areas placed around an aimed tile still catch whoever is there.
     const wide = (a) => (a.size?.w || 1) > 1 || (a.size?.h || 1) > 1;
-    const fromCaster = (m) => ["radius", "line"].includes(m.area.shape);
+    const dragonBreath = (m) => m.ability === "boss_dragon_fireBreath" && m.area.shape === "cone";
+    const fromCaster = (m) => ["radius", "line", "cone"].includes(m.area.shape);
     function areaTiles(s,a,m,tx,ty) { return rawAreaTiles(s,a,m,tx,ty).filter(([x,y])=>dreamCanReach(s,a,m,x,y)&&!(fromCaster(m)&&wide(a)&&H.coversTile(a,x,y))); }
     function rawAreaTiles(s, a, m, tx, ty) {
       const shp = m.area.shape;
+      if (dragonBreath(m)) return H.DragonMoves.breathTiles(s, a, tx, ty, m.area.length);
+      if (m.area.body && m.area.length) return H.KaijuMoves.fan(s, a, m.area, tx, ty);
       if (shp === "radius") {
         const out = [];
         for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
@@ -123,7 +126,8 @@
         }
         return { ok: true, tiles };
       }
-      { const g = H.GaiaMoves?.aim(s, a, m, tx, ty); if (g) return g; }   // Gaia: Tectonic takes the whole map, Spring Rise an open tile
+      if (m.ability === "boss_kaiju_molt" && !a.conditions?.enraged) return fail("Molt needs an enraged Kaiju.");
+      { const g = H.GaiaMoves?.aim(s, a, m, tx, ty) || H.DragonMoves?.aim(s, a, m, tx, ty); if (g) return g; }   // Gaia: Tectonic takes the whole map, Spring Rise an open tile; Dragon: no re-ward, no dive beyond 6
       if (m.effect === "encounter") return H.EncounterRuntime?.aim(s, a, m, action, H) || fail("That technique is not in this fight.");
       if (m.effect === "cure") return H.States.cureTarget(s, a, m, actorAt(s, tx, ty), [tx, ty], action.cureChoice);
       // Resonant Heirlooms JI1: the instrument source gate runs before any generic targeting. It checks the
@@ -394,9 +398,10 @@
         { const no = hideRefusal(s, a, m, occ, action); if (no) return fail(no); }   // SA4d Golden Hide
         return { ok: true, tiles: areaTiles(s, a, m, tx, ty), route, targets: [occ.id] };
       }
-      // line / contact
+      // line / contact. A body field starts at the edge facing the chosen tile.
       const range = effectiveRange(s, a, m, tx, ty);
-      if (dist(s, a.x, a.y, tx, ty) > range) return fail(`Out of range (${range}).`);
+      const [ox, oy] = m.area?.body ? nearTile(a, tx, ty) : [a.x, a.y];
+      if (dist(s, ox, oy, tx, ty) > range) return fail(`Out of range (${range}).`);
       if (m.target === "enemy" && (!seen || (seen.side === a.side && !(H.isMonster(a) && a.drawback === "mindless" && occ.id !== a.summoner) && !ClassRuntime?.magenta?.betrayLegal?.(s, a, occ)))) return fail("Choose an opponent.");   // Magenta (R-20261124-15): unique biggest-threat ally; mindless Zombie bites its own side too
       if (m.target === "enemy" && occ && Parley && !occ.wild) { const no = Parley.blocks(s, a, occ); if (no) return fail(no); }   // Parley: talked down refuses before payment, like Strike
       if (tx === a.x && ty === a.y) return fail("Choose another tile.");

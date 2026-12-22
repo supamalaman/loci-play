@@ -115,7 +115,7 @@
     onLine.sort((p, q) => p.d - q.d);
     const best = onLine.find((o) => !concealed(o.u))?.u || null;
     if (best) {
-      best.status.exposed = { owner: raven.id, expiresAt: (best.ownerTurns || 0) + 1, why: "Spirit Raven marked it on its line: incoming damage ×1.25." };
+      best.status.exposed = { owner: best.id, by: raven.id, expiresAt: (best.ownerTurns || 0) + 1, why: "Spirit Raven marked it on its line: incoming damage ×1.25." };
       say(s, H, raven, `${raven.name} marks ${best.name} on its line${seen.length ? ` and reveals ${seen.map((u) => u.name).join(", ")}` : ""}.`,
         ["Exposed for 1 round.", "It sees 5 tiles along each straight and diagonal line, not a room."]);
     } else if (seen.length) {

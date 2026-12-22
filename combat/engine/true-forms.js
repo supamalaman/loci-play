@@ -667,6 +667,7 @@
       H.summonRules?.Trial?.keep(s, log);   // Tandem T2c: a Trial's unbound tandem is never out of the fight, whatever path took it down
       H.summonRules?.Tandem?.checkMoltTriggers(s, { log });   // Tandem T5a: a fall by any path (a bleed, heat) is witnessed; a user cornered by a price
       H.astralDeathLink?.(s);   // the death-link resolves before the outcome is read: a fallen soul takes its body
+      if (s.wild?.length) H.releaseOrphanedChants(s);   // even a fatal hit that passes concentration ends the chant
       H.deepDeathCheck?.(s);   // Sunken Ruins BD1: if the deep pocket's opener fell/left, close the map and bring everyone up alive
       H.Instinct?.autoEnd(s);   // Survival Instincts: a lie ends when its side has no other standing unit; first, before any branch below can end the battle
       if (s.outcome) { H.deepDeathCheck?.(s, true); return; }

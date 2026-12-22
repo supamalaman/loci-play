@@ -290,6 +290,10 @@
   const sky = (s) => (s?.weatherState && s.rules?.time && s.time?.phase === "night" && !s.dreamSpace?.weather ? { ...s.weatherState, night: true } : s?.weatherState);
   const effective = (state, field) => (field?.type === "dreamSpace" && field.weather ? { ...state, id: field.weather } : state);
 
-  return { investigatePlace, rollWeather, advance, microclimate, modifier, endOfTurn, describe, windClass,
+  // The frost vial answers these same direct attacks in any weather, including a boss's prefixed move.
+  const fireRule = CD.modifiers.find(rule => rule.id === "rainDouses");
+  const isFireMove = (ability) => !!(ability && fireRule && matches(fireRule, ability));
+
+  return { isFireMove, investigatePlace, rollWeather, advance, microclimate, modifier, endOfTurn, describe, windClass,
     placeDeck, observePlace, grantsFrom, weatherFamiliarity, cardShare, forecast, visibleMicro, dreamWeather, effective, sky, data: CD };
 });

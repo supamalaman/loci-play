@@ -371,6 +371,22 @@
         if (why) log(s, { kind: "effect", actor: u.id, tiles: [[u.x, u.y]], text: `${u.name} loses ${s.rules.stance.names[st.line]}: ${why}.` });
       }
     }
+    // After shields, before lethal saves. A fully absorbed hit spends neither fighter's item.
+    function itemHit(s, src, tgt, inst, amount, notes) {
+      if (!s.itemBuffs || amount <= 0) return amount;
+      const held = (u) => u && !u.defeated && s.actors[u.id] === u && accountItems?.consumables?.[s.itemBuffs[u.id]];
+      const spend = (u, item, sign) => {
+        const before = amount;
+        amount = roundFn(s)(before * (100 + sign * item.buff.percent) / 100);
+        delete s.itemBuffs[u.id];
+        notes.push(`${item.name} (${u.name}) ${before} → ${amount} damage.`);
+      };
+      const attack = held(src), cover = held(tgt);
+      // Shoot borrows the Strike damage path. A bow's line Strike is still a Strike.
+      if (src !== tgt && inst?.ability === "strike" && !inst.gunShot && attack?.buff?.kind === "strike") spend(src, attack, 1);
+      if (cover?.buff?.kind === "wound" || (cover?.buff?.kind === "fire" && Climate?.isFireMove(inst))) spend(tgt, cover, -1);
+      return amount;
+    }
     function hit(s, src, tgt, inst, potency, why, opts = {}) { const potency0 = potency;
       if (watched && potency > 0 && src?.id === watched.by && tgt && tgt.id !== src.id) watched.struck += 1;   // aimed and delivered: warded, guarded or refused, it counts, as an ordinary attack's target does (settleClassCharge)
       const sealedHit = s.film?.kind === "banquet" || opts.label === "Burial";   // the Chef's table is sealed: every landed hit inside is direct, with or without an inst (no guard, established guard, ward or godly agility)
@@ -399,6 +415,9 @@
       if(!opts.bleedOut && ((src?.permanentAlly && tgt.side==="player") || (tgt.permanentAlly && src?.side==="player")))return 0;
       if (!opts.revealField && !opts.bleedOut && src?.x != null && !dreamCanReach(s,src,inst,tgt.x,tgt.y)) {
         log(s,{kind:"dreamSpace",actor:src.id,target:tgt.id,text:`The sealed dream stops ${inst?.name || "the attack"} from reaching ${tgt.name}.`}); return 0;
+      }
+      if (!opts.bleedOut && tgt?.status?.hover && inst?.delivery === "contact") {   // Dragon storm wings: contact cannot reach it; lines and fields still can
+        log(s, { kind: "effect", actor: src?.id || null, target: tgt.id, text: `${src?.name || "The blow"} passes under ${tgt.name}: the Storm Wings hold it out of reach.`, why: ["Hovering: contact cannot reach it; lines and fields still can."] }); return 0;
       }
       if (Parley && potency > 0 && src && s.actors[src.id] === src) { const no = Parley.blocks(s, src, tgt); if (no) { log(s, { kind: "parley", actor: src.id, target: tgt.id, text: `${src.name} holds back from ${tgt.name}.`, why: [no] }); return 0; } }   // Parley
       if (tgt?.character === "kaiba") {   // the cat cannot be harmed (the civilians noticed anyway, above)
@@ -435,9 +454,10 @@
         if (tgt.wild) {
         const summonMul = tgt.summoned ? (src?.passives?.summonDamageDealtMul || 1) : 1;
         if (!inst?.restrained && potency > 0 && (Vows ? Vows.restraintMul(s, src) : 1) !== 1) potency = Vows.restrainPotency(potency);   // Stunning Restraint prices wild-monster hits too
-        const amount = Math.max(0, roundFn(s)(potency * summonMul));
-        const causes = summonMul !== 1 ? [...why, `Non-believer deals ×${summonMul} damage to a summoned creature.`] : why;
-        const r = wildRules.hurtMonster(wildSnapshot(s), tgt.id, amount, src && s.actors[src.id] === src ? src.id : null);
+        const causes = summonMul !== 1 ? [...why, `Non-believer deals ×${summonMul} damage to a summoned creature.`] : why.slice();
+        const base = Math.max(0, roundFn(s)(potency * summonMul));
+        const amount = tgt.form === "unit" ? itemHit(s, src, tgt, inst, base, causes) : base;
+        const r = wildRules.hurtMonster(wildSnapshot(s), tgt.id, amount, src && s.actors[src.id] === src ? src.id : null, inst?.wildHoldRounds);
         saveWildWorld(s, r.world);
         // Touching a spined thing: a strike or a contact technique against it poisons the one who touched it.
         const spined = wildRules.data.monsters[tgt.kind]?.poison;
@@ -471,6 +491,7 @@
       if(mult>1)notes.push(`Discernment: ${H.Observation.discoveries(s,src,tgt.id)} discoveries, damage ×${mult.toFixed(2)}.`);
       const flatFr = potency > 0 && tgt.boss && s.bossRush && bossRules?.flatResist ? bossRules.flatResist(tgt) : null, flatPierced = !!flatFr && (!!inst?.piercing || (inst?.damageType || opts.damageType) === "albedo"), flatHolds = !!flatFr && !flatPierced;   // a flat hide (the Oni) is x0.1 whatever else the boss wears: the enraged mass does not stack on it (Mala, 2026-10-31: "oni should be flat")
       if (tgt.boss && bossRules && !flatHolds) { const bossMul = bossRules.damageTakenMul(tgt); if (bossMul !== 1) { mult *= bossMul; notes.push(`${tgt.name}'s enraged mass resists damage ×${bossMul}.`); } }
+      { const terr = tgt?.status?.territory; if (potency > 0 && terr && terr.expiresAt > tgt.ownerTurns && terr.tiles?.some(([x, y]) => x >= tgt.x && x < tgt.x + (tgt.size?.w || 1) && y >= tgt.y && y < tgt.y + (tgt.size?.h || 1))) { mult *= 0.75; notes.push(`${tgt.name} stands its hoarded ground: inside its territory it takes 25% less damage.`); } }   // Dragon hoard ward: lure it out
       if (flatFr) { if (flatPierced) notes.push(`Piercing: ${tgt.name}'s hide cannot turn it.`); else { mult *= flatFr.mul; notes.push(`${tgt.name}: ${flatFr.text}`); } }
       if (s.sealedFight && tgt.boss === "sealednext" && s.sealedFight.takenMul && s.sealedFight.takenMul !== 1) { mult *= s.sealedFight.takenMul; notes.push(`The turn after the water leaves, blows against ${tgt.name} are ×${s.sealedFight.takenMul}.`); }
       const damageType = inst?.damageType || opts.damageType || "nigredo";
@@ -746,6 +767,7 @@
       const christmasDebt = tgt.status?.christmasDebt || null;
       const invoice = christmasDebt && opts.label !== "Burial" && dmg > 0 ? H.Christmas?.collect(s, tgt, inst, notes) : null;
       if (invoice) dmg += invoice.add;
+      if (opts.label !== "Burial") dmg = itemHit(s, src, tgt, inst, dmg, notes);
       let parachute = false;
       if (opts.label !== "Burial" && dmg > 0 && tgt.form?.learned && bossRules?.formBeforeApply) { const pb = bossRules.formBeforeApply(tgt, dmg); if (pb.release) { dmg = pb.dmg; parachute = true; tgt.parachuteUsed = true; notes.push("Golden Parachute: the form gives out before the founder does."); } }
       if (opts.label !== "Burial" && dmg > 0 && dmg >= tgt.lf && tgt.passives?.surviveLethalOnce && !tgt.bristleconeUsed) {
@@ -1010,7 +1032,7 @@
       if (!half && !target.defeated && !H.eatShock(s, target, "stagger")) target.status.stagger = { label: "Stagger", owner: target.id, expiresAt: target.ownerTurns + H.staggerTurns(target) };
       if (!half && !target.defeated && target.id === (s.modeSetup?.hero || "player")) (s.dreamRecent ||= {}).heroStaggered = true;   // ambient dreams hear the hero stagger
     }
-    function applyEntryEffects(s, source, target, x, y, cause = "enters") {
+    function applyEntryEffects(s, source, target, x, y, cause = "enters", from = null) {
       H.Contracts?.moved(s,target,x,y);
       // A step breaks a chant whatever carries the unit (a flyer's or a golden form's early return below used to keep it).
       const capture = H.Rites.capture(target);
@@ -1025,9 +1047,10 @@
       if (target.dance?.form === "flame" && target.dance.role === "keeper") H.FireDance?.breakDance(s, target, "The keeper moved.");   // Fire Dance D1 (§Design 3): the keeper stays put
       if (target.dance?.form === "lava") H.FireDance?.onMoved(s, target);   // Fire Dance D2: a link leaving adjacency breaks the ring
       eatMushroom(s, target, x, y);                                            // true forms: Zherm's Sporefall
-      if (target.form?.golden) return;
+      if (target.form?.golden || (cause === "enters" && H.DragonMoves?.hovering(target))) return;
       if (ClassRuntime && ClassRuntime.onEntry(s, target, x, y, cause, H.waterAt(s, x, y), classH())) return;   // ClassRuntime: flyers pass over hazards; knocked into water = grounded
       springTraps(s, source, target, x, y); if (target.defeated) return;
+      if (s.terrainEffects?.length && H.KaijuMoves?.crawl(s, target, cause, from)) return;
       const terrain = tileAt(s, x, y);
       const fold = H.foldAt ? H.foldAt(s, x, y) : null;   // Folding: paper muffles the hazard, and feet wear the paper
       if (fold && !target.defeated) { fold.protection -= 2;

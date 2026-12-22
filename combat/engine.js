@@ -38,7 +38,7 @@
   else root.ConceptCombat = factory(Observation, Tourist, root.ConceptCombatPostures, root.ConceptCombatPresident, Sight, Belief, GraphLive, ClassRuntime, root.ConceptCombatDirector, RandomEvents, Climate, Auras, Parley, Bonds, Vows, MaidSystems, Workflow, UtilityAI, Communion, Traps, Tsukumogami, Imitation, EmergentIdeas, EnemySummons, MindDuel, root.ConceptCombatConversion, root.ConceptCombatCourtroom, root.ConceptCombatDispatch, root.ConceptCombatPresence, root.ConceptCombatDebt, root.ConceptCombatSealing, root.ConceptCombatVisitors, (root.ConceptCombatBuild && root.ConceptCombatBuild.version) || "dev");
 })(typeof self !== "undefined" ? self : this, function (Observation = null, Tourist = null, Postures = null, President = null, Sight = null, Belief = null, GraphLive = null, ClassRuntime = null, Director = null, RandomEvents = null, Climate = null, Auras = null, Parley = null, Bonds = null, Vows = null, MaidSystems = null, Workflow = null, UtilityAI = null, Communion = null, Traps = null, Tsukumogami = null, Imitation = null, EmergentIdeas = null, EnemySummons = null, MindDuel = null, Conversion = null, Courtroom = null, Dispatch = null, Presence = null, Debt = null, Sealing = null, Visitors = null, BUILD = "dev") {
   // The engine's parts, in install order (web/combat/engine/). Node requires them; the pages load them as scripts first.
-  const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","christmas","christmas-toys","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","gaia-moves","anime-orbit","instinct","injury","cards","wheelhouse","encounters"].map((name) => typeof module === "object" && module.exports
+  const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","christmas","christmas-toys","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","gaia-moves","kaiju-moves","dragon-moves","anime-orbit","instinct","injury","cards","wheelhouse","encounters"].map((name) => typeof module === "object" && module.exports
     ? require("./engine/" + name + ".js") : globalThis.ConceptCombatEngineParts[name.replace(/-([a-z])/g, (_m, ch) => ch.toUpperCase())]), Affinity = typeof module === "object" && module.exports ? require("./vows/affinity.js") : globalThis.ConceptCombatAffinity, VK = typeof module === "object" && module.exports ? require("./vows/vowkit.js") : globalThis.CombatVowKit;   // W4.5-6: vow-drive audit + declaration kit
 
 
@@ -58,11 +58,13 @@
     if (bossRules?.data?.bosses) for (const [bossId, bossDef] of Object.entries(bossRules.data.bosses)) {
       const ids = [], baseIds = [];
       for (const [key, source] of Object.entries({ ...bossDef.abilities, ...bossDef.enragedUnlocks })) {
-        const id = `boss_${bossId}_${key}`, concept = bossDef.concepts[0], self = source.target === "self" || source.delivery === "self";
-        const area = source.area?.shape ? { ...source.area, ...(source.area.shape === "cone" ? { shape: "line" } : {}) } : { shape: "single" };
+        const id = `boss_${bossId}_${key}`, concept = source.concept || bossDef.concepts[0], self = source.target === "self" || source.delivery === "self";
+        const dragonBreath = bossId === "dragon" && key === "fireBreath";
+        const area = source.area?.shape ? { ...source.area, ...(source.area.shape === "cone" && !source.area.body && !dragonBreath ? { shape: "line" } : {}) } : { shape: "single" };
         C.abilities[id] = { name: source.name, concepts: [concept], tier: source.announce ? "ultimate" : "refined", announce: source.announce || null,
           delivery: self ? "self" : source.delivery === "line" ? "line" : source.delivery === "routed" ? "routed" : "field",
-          target: self ? "self" : "enemy", effect: source.effect?.startsWith("damage") && source.potency > 0 ? "damage" : self || ["territory", "lineImmune", "illusions", "swap", "hover", "heal+speed"].includes(source.effect) ? "guard" : "damage",
+          target: self || source.centered ? "self" : "enemy", ...(source.oncePerBattle ? { oncePerBattle: true } : {}),
+          effect: source.shed ? source.effect : source.effect?.startsWith("damage") && source.potency > 0 ? "damage" : self || ["territory", "lineImmune", "illusions", "swap", "hover"].includes(source.effect) ? "guard" : "damage",
           area, range: area.radius || area.length || source.range || 7, routeBudget: source.routeBudget || 0,
           potency: source.potency || 0, cost: 0, tempoCost: source.tempoCost || (source.potency >= 20 ? 45 : 30),
           damageType: source.channel || "nigredo", knockback: source.knockback || 0, duration: source.duration || null,
@@ -511,9 +513,12 @@
       else if (before !== now) log(s, { kind: "time", phase: now, flip: true, text: now === "night" ? `Night falls (round ${s.round}).` : `Dawn breaks (round ${s.round}).` });
       const nightfall = now === "night" && (s.round <= 1 || before !== now), dawn = now === "day" && before === "night";
       if (dawn && wildRules) {
-        const leaving = (s.wild || []).filter((m) => s.nightWildIds.includes(m.id));
-        for (const m of leaving) log(s, { kind: "wildFlee", actor: m.id, tiles: m.x != null ? [[m.x, m.y]] : [], text: `${m.name} slips away at dawn.` });
-        if (leaving.length) s.wild = s.wild.filter((m) => !s.nightWildIds.includes(m.id));
+        s.wild = (s.wild || []).filter(m => {
+          if (!s.nightWildIds.includes(m.id)) return true;
+          const ev = wildRules.atDawn(m, s.round);
+          if (ev) log(s, { kind: ev.kind, actor: m.id, tiles: [[m.x, m.y]], text: ev.text });
+          return !ev || ev.kind === "wildStrain";
+        });
         s.nightWildIds = [];
       }
       if (nightfall && wildRules?.randomEventWave && s.arena?.map && !s.christmas) {
@@ -613,6 +618,7 @@
     const traitKey = (trait) => String(typeof trait === "string" ? trait : trait?.id || trait?.name || "").toLowerCase().replace(/[^a-z]/g, "");
     const cannotSwim = (a) => !!(a?.passives?.cantSwim || a?.passives?.cannotSwim || (a?.traits || []).some(t => ["cantswim", "cannotswim"].includes(traitKey(t))));
     const refreshDrowning = (...args) => H.refreshWaterDrowning(...args);
+    const refreshFloes = (...args) => H.refreshFloes?.(...args);
     function gradeableSoil(s, x, y) {
       if (!inside(s, x, y) || ![",", "m"].includes(surfaceAt(s, x, y))) return false;
       if (tileAt(s, x, y).blocksMove || barrierAt(s, x, y) || actorAt(s, x, y)) return false;
@@ -708,15 +714,16 @@
         ? Math.max(0, ((Tsukumogami?.data?.rules?.moveBySize || [])[a.awakened.size] ?? 3) + (H_hasTrait(a, "light") ? 1 : 0) - (H_hasTrait(a, "rigid") ? 1 : 0) - H.tangleCut(a))
         : Math.max(H.moveFloor(a), Math.floor(s.rules.moveBudget/((a.status.slowStart&&a.status.slowStart.expiresAt>a.ownerTurns?2:1)*(a.status.slimed?.expiresAt>a.ownerTurns?2:1))) - (a.status.stagger ? 1 : 0) - H.slowCut(a) - H.tangleCut(a) + (a.status.moveAdd?.expiresAt>a.ownerTurns ? a.status.moveAdd.amount : 0) + (a.pathwayPromise ? 2 : 0) + H.Instinct.move(a) + (ClassRuntime ? ClassRuntime.moveMods(a).budgetAdd : 0) + (a.passives?.moveBudgetAdd || 0) + (s.rules.cybernetic && H_hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.move : 0) + (s.rules.ascended && H_hasTrait(a, s.rules.ascended.trait) ? s.rules.ascended.move : 0) + (Auras ? Auras.moveBudgetAdd(s, a, auraH()) : 0) + (Bonds ? Bonds.moveBudgetAdd(s, a) : 0) + (H.Communion?.totemAura?.(s, a, "move", dist)?.def.move || 0) + (flowFull(s, a) ? s.rules.flowState?.moveAdd || 0 : 0));
       const band = H.soulBand(a);
-      return !base || band.band === "husk" ? 0 : Math.max(1, base - band.moveCut);
+      return !base || band.band === "husk" ? 0 : Math.max(1, base - band.moveCut) + (H.KaijuMoves?.steps(a) ?? 0);
     };
     // Stable Dijkstra for weighted movement; route topology stays unit-cost BFS-shaped.
     function paths(s, fromX, fromY, budget, kind, goal) {
       const prev = new Map([[key(fromX, fromY), null]]); const d = new Map([[key(fromX, fromY), 0]]);
       const q = [{ at: [fromX, fromY], cost: 0 }];
-      const flyer = kind === "move" && ClassRuntime && ClassRuntime.flies(actorAt(s, fromX, fromY)) ? actorAt(s, fromX, fromY) : null;   // ClassRuntime: Flight
       const mover = actorAt(s, fromX, fromY);   // hoisted: the swim check, self-exclusion and big-body pathing share it
-      const big = H.sized(mover);
+      const hovering = kind === "move" && H.DragonMoves?.hovering(mover);
+      const flyer = kind === "move" && (hovering || ClassRuntime?.flies(mover)) ? mover : null;
+      const big = hovering || H.sized(mover) || (kind === "move" && !!mover?.conditions?.enraged?.shed);   // Molt grants steps, never passage through a wall
       while (q.length) {
         q.sort((a, b) => a.cost - b.cost); const { at: [x, y], cost: dd } = q.shift();
         if (dd !== d.get(key(x, y)) || dd >= budget) continue;
@@ -726,15 +733,19 @@
           const t = tileAt(s, nx, ny);
           if (kind === "move") {
             const waterTile = H.waterAt(s, nx, ny), currentWater = H.waterAt(s, x, y);
-            const canSwim = !cannotSwim(mover), escapingWater = currentWater && !waterTile;
+            const canSwim = !cannotSwim(mover), escapingWater = currentWater && !waterTile && !hovering;
             if (t.blocksMove && !(waterTile && (canSwim || flyer || H.waterRun === mover?.id)) && !escapingWater) continue;
           } else if (t.blocksRoute) continue;   // "route-open" = route ignoring barriers
           if (kind !== "move" && Math.abs(heightAt(s, nx, ny) - heightAt(s, x, y)) >= 2 && !H.usableRamp(s, x, y, nx, ny)) continue;
           const obstacle = barrierAt(s, nx, ny);
           if (kind !== "route-open" && obstacle && !obstacle.passable) continue;
           const occ = unitAt(s, nx, ny);
-          if (occ && occ.id !== mover?.id && !(kind === "move" && H.lets(occ)) && !(goal && goal[0] === nx && goal[1] === ny)) continue;
-          if (big && !H.footOpen(s, mover, nx, ny, kind, goal, H.lets)) continue;   // a big body (woken or a sized summon) fits its whole footprint through
+          // Storm Wings clears ground costs, not units. Check all four body tiles, including along the route.
+          if (occ && occ.id !== mover?.id) {
+            const allowed = (kind === "move" && H.lets(occ)) || (goal && goal[0] === nx && goal[1] === ny);
+            if (hovering || !allowed) continue;
+          }
+          if (big && !H.footOpen(s, mover, nx, ny, kind, hovering ? null : goal, hovering ? null : H.lets)) continue;
           const garden=(s.terrainEffects||[]).some(e=>e.kind==="rainGarden"&&e.tiles.includes(k)&&s.actors[e.owner]?.ownerTurns<e.expiresAt);
           const dam=(s.terrainEffects||[]).some(e=>e.kind==="checkDam"&&e.x===nx&&e.y===ny&&s.actors[e.owner]?.ownerTurns<e.expiresAt);
           const thornTax=kind==="route"&&(s.terrainEffects||[]).some(e=>e.kind==="thorn"&&e.tiles?.some(([tx,ty])=>tx===nx&&ty===ny)&&s.actors[e.owner]?.ownerTurns<e.expiresAt&&s.actors[e.owner]?.side!==actorAt(s,fromX,fromY)?.side);
@@ -1099,7 +1110,7 @@
     function runWildEnvironment(s) {
       if (!wildRules || s.outcome) return;
       for(const u of s.wild||[])if(u.status?.soothed?.wildUntil<s.round)delete u.status.soothed;
-      for (const m of s.wild || []) if (m.suspended && !chanted(s, m.id)) delete m.suspended;   // C18: a chant with no living channeler holds nothing
+      H.releaseOrphanedChants(s);   // C18: a chant with no living channeler holds nothing
       const w = wildSnapshot(s);
       if (modeRules && s.modeSetup) w.allowAppearances = modeRules.appearancesAllowed(s.modeSetup, { round: s.round, units: w.units, wild: w.wild });
       if (s.christmas) w.allowAppearances = false;   // the Christmas fight has a fixed line-up (R-20261219-43): nothing wanders in
@@ -1196,7 +1207,7 @@
       hasSight, heightAt, inside, insightRules, keepDreamPositions, key, lensOf, line, liveSummon, log, manifest, mapgen, mirrorRules, modeRules,
       moveBudgetFor, ownerOfConcept, paths, pickupRules, planViewActive, plantUnderfoot, presidentCanRecognize, presidentContext,
       presidentEffects, presidentRules, presidentUnits, processRandomEvents, proficiencyFor, progress, rangeEnvelope,
-      recordBattleMirrorOutcome, recordEarthMoved, recordMirrorEvent, refreshDrowning, replay, report, reserveSlotsFor, restoreRandomTerrain,
+      recordBattleMirrorOutcome, recordEarthMoved, recordMirrorEvent, refreshDrowning, refreshFloes, replay, report, reserveSlotsFor, restoreRandomTerrain,
       runWildEnvironment, saveWildWorld, settleHomeward, spendTempo, summonProfile, summonReadiness, springTraps, structures, summonQuestions, summonRules,
       summonTrueFormTestOptions, surfaceAt, syncPickup, syncPresidentUnit, terrainData, tileAt, traitKey, unitAt, unitOccupied, updateWildTelegraphs,
       vegetation, weatherTileValue, wildRules, wildSnapshot
@@ -1238,7 +1249,7 @@
       abilitiesOf: (s, id) => abilitiesOf(s.actors[id]), riteDraws: (def) => H.riteDraws(def), decider, aiAction, inspectAiAction: (s, options) => H.withAiTrace(() => aiAction(s), options), replay, answerTransfer, progress, report, canRecover: (s, a) => H.canRecover(s, a), snapBackReady: (s, a) => H.snapBackReady(s, a), bodyStyle: (a) => H.bodyStyle(a), wakeTally: (s) => H.wakeTally(s), recordWake: (s) => H.recordWake(s), mysteryFoeView: (s, side) => H.mysteryFoeCount(s, side), mysteryOwnView: (s, side) => (s.mystery?.[side] || []).map((c) => ({ ...c })),
       previewCurrent: (s,at,actor) => H.previewCurrent(s,at,actor),
       // For tests and sims: land a hit or a stun through the real pipeline, and read the monster context.
-      testEntry: (s, srcId, unitId, x, y) => { const u = s.actors[unitId]; u.x = x; u.y = y; applyEntryEffects(s, s.actors[srcId], u, x, y, "is forced into"); },
+      testEntry: (s, srcId, unitId, x, y) => { const u = s.actors[unitId], from = [u.x, u.y]; u.x = x; u.y = y; applyEntryEffects(s, s.actors[srcId], u, x, y, "is forced into", from); },
       weatherTileValue, demonstratedTraits,
       // The land's wounds (engine/land.js), for tests and sims.
       land: { wound: (s, id, kind, n) => H.landWound(s, s.actors[id], kind, n), control: (s, id) => H.groundControl(s, s.actors[id]), round: (s) => H.landRound(s),

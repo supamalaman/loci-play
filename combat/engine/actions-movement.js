@@ -84,13 +84,15 @@
         ClassRuntime?.fox?.flankStep(s, a, route, (r) => movementTempoCost(s, a, r), H);   // Flanking Order (FS1): the first step toward the objective is refunded
         if (H.waterRunner(s, a)) a.waterRunning = true;   // True Super Speed: deep tiles crossed mid-run start no drowning (conditions.js refreshWaterDrowning)
         a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; a.walkedThisTurn = (a.walkedThisTurn || 0) + route.length - 1; const traversed = [from];
+        const hovering = H.DragonMoves?.hovering(a);
         for (const [x, y] of route.slice(1)) {
           const prev = [a.x, a.y]; a.x = x; a.y = y; traversed.push([x, y]);
+          if (a.conditions?.enraged?.shed) H.KaijuMoves.stepped(a);
           if (H.hasTrait(a, "slimeBody") && !(ClassRuntime && ClassRuntime.flies(a))) H.seedSlime(s, a, prev[0], prev[1]);
-          if (H.slimeAt?.(s, x, y, a.id) && H.coatSlimed?.(s, a)) log(s, { kind: "status", actor: a.id, text: `${a.name} is slimed by the trail: movement halved; Strikes, items and most techniques cost half again as much.` });   // Snail Knight K3: stepping in slime coats a non-owner
+          if (!hovering && H.slimeAt?.(s, x, y, a.id) && H.coatSlimed?.(s, a)) log(s, { kind: "status", actor: a.id, text: `${a.name} is slimed by the trail: movement halved; Strikes, items and most techniques cost half again as much.` });   // Snail Knight K3: stepping in slime coats a non-owner
           const drop = heightAt(s, prev[0], prev[1]) - heightAt(s, x, y);
-          if (drop > 0) applyFall(s, a, a, heightAt(s, prev[0], prev[1]), heightAt(s, x, y), true, "walking");
-          applyEntryEffects(s, a, a, x, y);
+          if (!hovering && drop > 0) applyFall(s, a, a, heightAt(s, prev[0], prev[1]), heightAt(s, x, y), true, "walking");
+          applyEntryEffects(s, a, a, x, y, "enters", prev);
           if (a.awakened && !a.defeated) {   // Tsukumogami trample: walkable objects on newly-entered tiles take objectDamagePerTile
             const was = new Set(footprint({ ...a, x: prev[0], y: prev[1] }).map(([qx, qy]) => qx + "," + qy));
             for (const [qx, qy] of footprint(a)) {
@@ -168,8 +170,9 @@
         if (tileAt(s, tx, ty).blocksMove || (barrierAt(s, tx, ty) && !barrierAt(s, tx, ty).passable) || unitAt(s, tx, ty)) return "The landing tile is blocked.";
         if (sized(a) && !footOpen(s, a, tx, ty, "move")) return "The landing has no room for the whole body.";   // TS-01: a big body must fit its footprint where it lands
         const from = [a.x, a.y], fromHeight = heightAt(s, a.x, a.y), spend = spendTempo(s, a, jumpCost(s, a), "Jump"); if (spend) return spend;
+        if (H.hasTrait(a, "vestibularAcuity") && !a.vestibularAcuityUsed) a.vestibularAcuityUsed = true;
         a.x = tx; a.y = ty; a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
-        applyFall(s, a, a, fromHeight, heightAt(s, tx, ty), true, "jumping"); applyEntryEffects(s, a, a, tx, ty);
+        applyFall(s, a, a, fromHeight, heightAt(s, tx, ty), true, "jumping"); applyEntryEffects(s, a, a, tx, ty, "enters", from);
         if (!a.defeated) provokeOpportunity(s, a, from, [tx, ty]);
         if (!a.defeated && ClassRuntime?.arctic) ClassRuntime.arctic.lineEnd(s, a, classH());   // AG1 (T3b): a jump that lands inside the frost line is bitten too
         log(s, { kind: "jump", actor: a.id, path: [from, [tx, ty]], text: `${a.name} jumps down ${drop} levels to (${tx},${ty}).` });
@@ -187,7 +190,7 @@
         const spendError = spendTempo(s, a, climbCost, "Climb"); if (spendError) return spendError;
         const from = [a.x, a.y], rise = heightAt(s, tx, ty) - heightAt(s, a.x, a.y); a.x = tx; a.y = ty; a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
         log(s, { kind: "climb", actor: a.id, path: [from, [tx, ty]], text: `${a.name} climbs ${rise} levels to (${tx},${ty}); the climb uses the main action.` });
-        applyEntryEffects(s, a, a, tx, ty);
+        applyEntryEffects(s, a, a, tx, ty, "enters", from);
         if (!a.defeated) provokeOpportunity(s, a, from, [tx, ty]);
         if (!a.defeated && ClassRuntime?.arctic) ClassRuntime.arctic.lineEnd(s, a, classH());   // AG1: a climb that ends inside the frost line is bitten too
       },

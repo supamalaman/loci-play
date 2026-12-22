@@ -245,7 +245,8 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     && (W.monsters[h.kind].eats?.[m.kind] || (mine.fears || []).includes(h.kind)) && apart(h, m) <= (HUNT().fearRange ?? 4)); };
   function huntFor(w, m) {
     const def = W.monsters[m.kind]; if (!def.eats || eating(w, m)) return null;
-    const reach = def.seekPrey ?? def.seekUnits ?? HUNT().seekRange ?? 6,   // seekPrey (W2): a kind that hunts farther than it bothers people (the flock)
+    // A meal out of reach must not displace an adjacent bite while held.
+    const reach = wildHeld(m, w.round) ? 1 : (def.seekPrey ?? def.seekUnits ?? HUNT().seekRange ?? 6),   // seekPrey (W2): a kind that hunts farther than it bothers people (the flock)
       d = (p) => apart(p, m);
     const meals = wildLive(w).filter((p) => p !== m && def.eats[p.kind] && d(p) <= reach)
       .sort((a, b) => def.eats[b.kind] / d(b) - def.eats[a.kind] / d(a) || (a.id < b.id ? -1 : 1));
@@ -265,7 +266,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   function scavengeFor(w, m) {
     if (m.kind !== "wolf" || eating(w, m)) return null;
     const def = W.monsters[m.kind], d = (r) => man(r.x, r.y, m.x, m.y);
-    const reach = def.seekUnits ?? HUNT().seekRange ?? 6;
+    const reach = wildHeld(m, w.round) ? 1 : (def.seekUnits ?? HUNT().seekRange ?? 6);
     const fresh = (w.remains || []).filter((r) => r.until >= w.round && d(r) <= reach)
       .sort((a, b) => d(a) - d(b) || (a.id < b.id ? -1 : 1));
     const r = fresh[0];
@@ -383,10 +384,40 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     }
     return null;
   }
+  // R-20261219-59. A wild unit acts in the environment phase. A wild turn spent eating still counts. Birth and capture skip
+  // the turn, but the round still passes. As in engine/conditions.js, a tangle includes its expiry turn, a root
+  // or lock excludes it, and a wrap names one turn. Reading a tell never consumes a turn.
+  function wildHeld(m, round) {
+    const s = m.status, n = (m.ownerTurns || 0) + 1;
+    if (s?.wrapped?.forTurn === n || s?.rooted?.expiresAt > n || s?.lockMove?.expiresAt > n) return true;
+    const e = s?.entangled;
+    const live = e?.wildUntil != null ? e.wildUntil >= round : e?.expiresAt >= n;
+    const cut = typeof e === "number" ? e : live ? e.lostMove : 0;
+    return cut > 0 && cut >= W.monsters[m.kind].move;
+  }
+  function ageWildHolds(m, round, acted) {
+    const s = m.status;
+    // Overgrowth uses rounds, even during the birth round or a capture chant.
+    if (s?.entangled?.wildUntil <= round) {
+      // Recheck the pig's injury on release. A past scare or skittish roll never carries forward.
+      if (s.entangled.strained && !m.fleeing && !m.done) pigFlight(m);
+      delete s.entangled;
+    }
+    if (!acted || !s || !(s.wrapped || s.rooted || s.lockMove || (s.entangled && s.entangled.wildUntil == null))) return;
+    const n = m.ownerTurns = (m.ownerTurns || 0) + 1;
+    if (s.wrapped?.forTurn <= n) delete s.wrapped;
+    if (s.rooted?.expiresAt <= n + 1) delete s.rooted;
+    if (s.lockMove?.expiresAt <= n + 1) delete s.lockMove;
+    if (typeof s.entangled === "number" || s.entangled?.expiresAt <= n) delete s.entangled;
+  }
   function telegraph(w) {
     return w.wild.map((m) => {
       const def = W.monsters[m.kind];
       if (m.form === "unit" && eating(w, m)) return { id: m.id, kind: m.kind, tiles: [], text: `${def.name} is eating.` };
+      if (m.form === "unit" && wildHeld(m, w.round)) {
+        if (def.leap && inCover(w, m)) return { id: m.id, kind: m.kind, hidden: true, tiles: [], text: "Something in the grass is held in place." };
+        return { id: m.id, kind: m.kind, tiles: [], text: `${def.name} is held in place.` };
+      }
       if (m.form === "unit" && def.leap && inCover(w, m)) { const t = targetFor(w, m); return { id: m.id, kind: m.kind, hidden: true, tiles: t ? [t.tile] : [], text: t ? `Something moves in the grass, heading for ${t.why} at (${(t.at || t.tile).join(",")}).` : "Something moves in the grass." }; }   // W3: the ambusher in cover has no name
       if (m.form === "unit") { const t = targetFor(w, m); return { id: m.id, kind: m.kind, tiles: t ? [t.tile] : [], text: t ? `${def.name} is heading for ${t.why} at (${(t.at || t.tile).join(",")}).` : `${def.name} is wandering.` }; }
       if (m.form === "front") { const path = floodPath(w, m); return { id: m.id, kind: m.kind, tiles: path, text: `${def.name} will run ${path.length} tile${path.length === 1 ? "" : "s"} downhill.` }; }
@@ -445,10 +476,11 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   function actUnit(w, m, events) {
     if (m.fed) { if (eating(w, m)) return; delete m.fed; }   // a fed hunter rests on its kill (D2), then hunts again
     if (w.remains?.some((r) => r.until < w.round)) w.remains = w.remains.filter((r) => r.until >= w.round);   // W4: stale remains stop drawing scavengers
-    if (scatter(w, m, events)) return;
+    const held = wildHeld(m, w.round);
+    if (!held && scatter(w, m, events)) return;
     const def = W.monsters[m.kind], t = targetFor(w, m), fromCover = !!def.leap && inCover(w, m);
     let leapt = false, amb = 1;
-    if (def.leap && t) {   // W3: the pounce. From up to `leap` tiles it lands beside its target instead of walking
+    if (!held && def.leap && t) {   // W3: the pounce. From up to `leap` tiles it lands beside its target instead of walking
       const tgt = t.wild ? w.wild.find((x) => x.id === t.wild && !x.done && x.lf > 0) : living(w).find((u) => u.id === t.unit);
       const distance = tgt && man(tgt.x, tgt.y, m.x, m.y);
       const land = distance > 1 && distance <= def.leap ? leapTo(w, m, [tgt.x, tgt.y]) : null;
@@ -476,7 +508,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     }
     if (!t) return;
     const goal = (x, y) => x === t.tile[0] && y === t.tile[1];
-    const r = leapt ? null : route(w, [m.x, m.y], goal, 99, !!def.waterOnly, !!def.deepWater, m);
+    const r = held || leapt ? null : route(w, [m.x, m.y], goal, 99, !!def.waterOnly, !!def.deepWater, m);
     if (r) {
       const from = [m.x, m.y];
       let budget = def.move, steps = 0;
@@ -587,6 +619,25 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     const ev = spawn(w, "flashFlood", at, reason);
     return { world: w, events: [ev] };
   }
+  // Dragon fire is cast directly, like Gaia's Reclamation (R-20261221-28).
+  // A full wild side stops ordinary arrivals and items. The Dragon creates or extends one field.
+  function igniteFuel(world, tiles, reason) {
+    const w = clone(world), events = [], added = [];
+    let field = active(w, "brushfire");
+    for (const [x, y] of tiles) {
+      if (!isFuel(w, x, y) || (field && K(x, y) in field.tiles)) continue;
+      if (!field) {
+        events.push(spawn(w, "brushfire", [x, y], reason));
+        field = active(w, "brushfire");
+      } else {
+        addTile(field, x, y);
+        added.push([x, y]);
+      }
+    }
+    if (added.length) events.push({ kind: "note", tiles: added, text: "The fire takes a new front." });
+    return { world: w, events };
+  }
+
   // Gaia's Reclamation: creeper on these tiles, in the field that is there or a new one.
   function overgrow(world, tiles, reason) {
     const w = clone(world), events = [], on = (x, y) => w.wild.some((m) => m.kind === "creeper" && K(x, y) in m.tiles);
@@ -803,10 +854,13 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return { world: w, events: events.concat(fleeing(w)) };
   }
   // Damage to a unit monster from any combatant (engine hook).
-  function hurtMonster(world, id, amount, by = null) {
+  function hurtMonster(world, id, amount, by = null, holdRounds = 0) {
     const w = clone(world), m = w.wild.find((x) => x.id === id), events = [];
     if (!m || m.form !== "unit") return { world: w, events };
     hurtIn(w, m, amount, by, events);
+    // R-20261221-47. An animal can bolt on the very hit that puts down roots.
+    if (amount > 0 && !m.done && holdRounds > 0)
+      (m.status ||= {}).entangled = { lostMove: 99, wildUntil: w.round + holdRounds - 1 };
     return { world: w, events: events.concat(fleeing(w)) };
   }
   // The body of a hurt, in place (hurtMonster clones; the hunt runs inside the environment phase's own copy).
@@ -836,10 +890,43 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
         events.push({ kind: "loot", target: m.id, item, tiles: [[m.x, m.y]], text: `${name} spills from the fallen ${m.name} at (${m.x},${m.y}).` });
       }
     }
-    else if (m.kind === "feralPig" && m.lf <= 0.4 * m.maxLF) m.fleeing = "badly hurt";
+    else pigFlight(m);
+  }
+  const injuryFlight = { feralPig: "badly hurt", wolf: "hurt, it slinks off" };
+  function pigFlight(m) {
+    if (m.kind === "feralPig" && m.lf <= 0.4 * m.maxLF) m.fleeing = injuryFlight[m.kind];
   }
 
   // ── flee / end ───────────────────────────────────────────────────────────
+  // R-20261221-47 and -54. A chant suspends action. The bell at dawn does not
+  // lift a hold. A defeat or somebody driving the animal off still takes it out.
+  function departure(m, round) {
+    const def = W.monsters[m.kind], who = { id: m.id, monster: m.kind };
+    if (!m.done && m.fleeing !== "startled" && m.fleeing !== "borate") {
+      if (m.suspended) return null;
+      if (m.form === "unit" && wildHeld(m, round)) {
+        delete m.fleeing;
+        const hold = m.status.entangled;
+        if (!hold?.wildUntil || hold.strained) return null;
+        hold.strained = true;
+        return { ...who, kind: "wildStrain", text: `${def.name} strains against the roots.` };
+      }
+      if (m.dawnDue) return { ...who, kind: "wildFlee", at: [m.x, m.y], text: `${m.name} slips away at dawn.` };
+    }
+    return { ...who, kind: m.done ? "wildEnd" : "wildFlee", text: `${def.name} ${m.done ? "is gone" : "flees"}: ${m.done || m.fleeing}.` };
+  }
+  function atDawn(m, round) {
+    m.dawnDue = true;
+    return departure(m, round);
+  }
+
+  // A chant may outlast the last root. Settle a waiting departure before the
+  // next action, including a night visitor whose channeler has just fallen.
+  function afterChant(m, round) {
+    if (m.fleeing && m.fleeing === injuryFlight[m.kind] && m.lf > 0.4 * m.maxLF) delete m.fleeing;
+    return m.dawnDue || m.fleeing || m.done ? departure(m, round) : null;
+  }
+
   function fleeing(w) {
     const events = [];
     for (const m of [...w.wild]) {
@@ -849,12 +936,14 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
         if (!wood && !prey(w).some((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits)) m.fleeing = "nothing left to eat";
       }
       if (m.kind === "brushfire" && !Object.keys(m.tiles).length) m.done = m.done || "burned out";
-      if (m.kind === "wolf" && !m.fleeing && m.lf <= m.maxLF * 0.4) m.fleeing = "hurt, it slinks off";   // the pig rule (PROTOTYPES.md)
+      if (m.kind === "wolf" && !m.fleeing && m.lf <= m.maxLF * 0.4) m.fleeing = injuryFlight[m.kind];   // the pig rule (PROTOTYPES.md)
       if (m.kind === "ducks" && !m.fleeing && !waterTiles(w).some(([x, y]) => man(x, y, m.x, m.y) <= W.monsters.ducks.seekWater) && !prey(w).some((u) => man(u.x, u.y, m.x, m.y) <= W.monsters.ducks.seekUnits)) m.fleeing = "no water near, it wanders off";
       if (m.kind === "nettleCaterpillar" && !m.fleeing && !m.done && !m.curled && !edible(w).length && !living(w).some((u) => u.plant)) m.fleeing = "nothing left to eat";
-      if (m.fleeing || m.done) {
-        w.wild = w.wild.filter((x) => x !== m);
-        events.push({ kind: m.done ? "wildEnd" : "wildFlee", id: m.id, monster: m.kind, text: `${def.name} ${m.done ? "is gone" : "flees"}: ${m.done || m.fleeing}.` });
+      if (m.fleeing || m.done || m.dawnDue) {
+        const ev = departure(m, w.round);
+        if (!ev) continue;
+        if (ev.kind !== "wildStrain") w.wild = w.wild.filter((x) => x !== m);
+        events.push(ev);
       }
     }
     return events;
@@ -976,10 +1065,12 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     w.bait = w.bait.filter((b) => b.untilRound >= w.round);
     for (const m of [...w.wild]) {
       if (!w.wild.includes(m) || m.done) continue;   // eaten earlier this phase (the food web): it does not act
-      if (m.summoned && m.born >= w.round) continue; // newly called creatures begin acting next round
-      if (m.suspended) continue;                     // held in a capture ritual's chant (engine.js C18)
+      if ((m.summoned && m.born >= w.round) || m.suspended) {   // first act next round, or after the C18 capture chant
+        ageWildHolds(m, w.round, false);
+        continue;
+      }
       if (m.form === "unit") poisonTick(m, events);   // R-20261130-15: a poisoned wild creature loses LF at the start of its act (engine/conditions.js applyPoison)
-      if (m.form === "unit") actUnit(w, m, events);
+      if (m.form === "unit") { actUnit(w, m, events); ageWildHolds(m, w.round, true); }
       else if (m.kind === "flashFlood") actFlood(w, m, events);
       else { const act = (((W.fields || {})[m.kind] || {}).act); if (act === "fire") actFire(w, m, events); else if (act === "creeper") actCreeper(w, m, events); else if (act === "spread") { dormancyTick(w, m, events); actSpread(w, m, events); } }
     }
@@ -1014,5 +1105,5 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return { seed, round, arena, units: units.map((u) => ({ ...u })), wild: [], wet: {}, treated: [], bait: [], recent: {}, spawnCounts: {} };
   }
 
-  return { newWorld, useItem, telegraph, environmentPhase, appearances, summonMonster, randomEventWave, clearTiles, startFlood, overgrow, hurtMonster, scavenging, frontier, floodPath, underwaterSpawnTiles, data: W };
+  return { newWorld, useItem, telegraph, atDawn, afterChant, environmentPhase, appearances, summonMonster, randomEventWave, clearTiles, startFlood, overgrow, igniteFuel, hurtMonster, scavenging, frontier, floodPath, underwaterSpawnTiles, data: W };
 });

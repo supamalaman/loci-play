@@ -6,6 +6,8 @@
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).encounters = install;
 })(typeof self !== "undefined" ? self : this, function install(H) {
   const { C, key, terrainData, mapgen, vegetation, modeRules, bossRules, RandomEvents, Visitors, clone } = H;
+  const HSQD = typeof module === "object" && module.exports ? require("../modes/hit-squad-data.js") : (typeof self !== "undefined" ? self : this).ConceptCombatHitSquad || null;   // HS4: the live roster (the factions pattern below)
+  const HSBD = typeof module === "object" && module.exports ? require("../bosses/boss-data.js") : (typeof self !== "undefined" ? self : this).ConceptCombatBossData || null;   // HS4: the Tallyman's boss stats, wired or not
   function randomEncounterOptions(seed, playerLoadout = {}, terrainChoice = "random", eventContext = {}) {
     let state = (seed >>> 0) || 0x6d2b79f5;
     const next = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state; };
@@ -64,6 +66,31 @@
       Object.assign(out, { mode: scenario.objective, rollWeather: true, scenario,
         startingActor: scenario.theyOpen ? participants[1].id : "player",
         title: `Random scenario: ${objName} · ${scenario.terrain} · ${count} opponent${count === 1 ? "" : "s"}${scenario.ally ? ` · with ${C.characters[scenario.ally]?.name || scenario.ally}` : ""} · ${scenario.theyOpen ? "they move first" : "you move first"}` });
+    }
+    // Hit squad HS4: the rare random team fight. R-20261220-33: with company aboard at level 30+,
+    // one roll in twenty-five fields the squad instead of the rolled foes — team
+    // size follows her side capped at five, on its own hash so no stream moves.
+    // The opening names the live roster version and tape (hit-squad-data.js).
+    if (HSQD && HSQD.ROSTER && eventContext.allowTeamMeeting !== false && typeof eventContext.accountLevel === "number" && eventContext.accountLevel >= 30) {
+      const hsSide = participants.filter(HSQD.onPlayerSideAtStart).length;
+      const hsHash = ((seed ^ 0x85ebca6b) >>> 0) % 25;
+      if (hsSide > 1 && !participants.some((p) => p.boss) && hsHash === 0) {
+        const hsTeam = HSQD.ROSTER.members.slice(0, Math.min(HSQD.ROSTER.members.length, HSQD.squadFieldable(hsSide)));
+        const hsEs = (arenaData && arenaData.spawns && arenaData.spawns.enemy) || [];
+        const hsSpots = [[7, 0], [7, 2], [7, 4], [6, 1], [6, 3]];
+        const hsNames = HSQD.squadNames(HSQD.ROSTER, C.characters).slice(0, hsTeam.length);
+        const hsFoes = hsTeam.map((m, i) => {
+          const hsAt = (hsEs[i] || hsSpots[i] || [7, 2]).slice();
+          const hsBase = { id: "random-foe-" + (i + 1), character: m.character, side: "enemy", at: hsAt, maxLF: ({ 2: 55, 3: 38, 4: 30, 5: 24 })[hsTeam.length], hitSquad: m.id };
+          if (m.character === "boss-tallyman" && HSBD && HSBD.bosses && HSBD.bosses.tallyman) return { ...hsBase, boss: "tallyman", size: { ...HSBD.bosses.tallyman.size }, maxLF: HSBD.bosses.tallyman.lf, startingLF: HSBD.bosses.tallyman.lf };
+          return hsBase;
+        });
+        for (let i = participants.length - 1; i >= 1; i--) { const p = participants[i]; if (p.side === "enemy" && (/^random-foe-/.test(p.id) || p.eventRole === "reinforcement")) participants.splice(i, 1); }   // R-20261221-22: the squad replaces the rolled foes and no reinforcements join
+        out.randomEventSchedule = (out.randomEventSchedule || []).filter((e) => e.type !== "reinforcements");   // their arrival log lines go with them; allies, weather and the rest stand
+        participants.splice(1, 0, ...hsFoes);
+        out.title = `The Team Fight · ${hsTeam.length} opponent${hsTeam.length === 1 ? "" : "s"}`;   // R-20261221-22: the title shows the squad's count, not the roll's
+        out.theme = { id: "scenario-hitSquadTeam", title: "The Team Fight", text: HSQD.squadLine(HSQD.ROSTER, hsNames) };   // HS4: the opening is the only new string
+      }
     }
     return out;
   }

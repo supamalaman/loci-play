@@ -31,6 +31,8 @@
   const COOLDOWN = { blocked: 4, eased: 10, easedWeight: 0.4 };
   const MAX_RECENT = 10;
   const LF_BY_COUNT = { 1: 100, 2: 55, 3: 38, 4: 30 };            // engine.js randomEncounterOptions maxLF by foe count (a test pins this copy)
+  const HSQ = (() => { try { if (typeof require === "function") return require("./hit-squad-data.js"); } catch (e) {} if (typeof globalThis !== "undefined") return globalThis.ConceptCombatHitSquad || null; return null; })();   // HS4: the live roster (the factions pattern in engine/factions.js)
+  const HSBD = (() => { try { if (typeof require === "function") return require("../bosses/boss-data.js"); } catch (e) {} if (typeof globalThis !== "undefined") return globalThis.ConceptCombatBossData || null; return null; })();   // HS4: the Tallyman's live boss stats
   const SKIP_ARENAS = (a) => a.interior || a.setPiece;            // the ship and Heart Court are reached by mission, never rolled
 
   // Same hash as modes/themed-battles.js (a test pins that the theme roll through it matches), on tags of our own.
@@ -172,7 +174,7 @@
   const designedIds = (G) => Object.keys(G?.arenas || {}).filter((id) => id !== "warfareField" && !SKIP_ARENAS(G.arenas[id]));
   // D9, map no-repeat: the designed arena fought last battle weighs 0 in the next arena draw (a generated map is never "the same").
   function prepare(base, seed, ctx = {}) {
-    if ((base?.participants || []).some((p) => p.boss === "tallyman")) return base;   // his seed is left exactly as the engine rolled it: no new map, no re-placed spawns
+    if ((base?.participants || []).some((p) => p.boss === "tallyman" && !p.hitSquad)) return base;   // only the lone road boss keeps his map. A team follows the usual cooldown.
     if (!base || !ctx.lastArena || !ctx.G || base.arenaData?.id !== ctx.lastArena || !base.arenaData?.id) return base;
     const options = ["random", "random", "random", ...designedIds(ctx.G).filter((id) => id !== ctx.lastArena)];   // the engine's draw: generated x3, each designed map x1
     return reArena(base, options[Math.floor(hash(seed, "map:norepeat") * options.length)], seed, ctx);
@@ -372,6 +374,46 @@
     return { ...arena, objects };
   }
 
+  // R-20261221-08. Only the chosen fight recruits contacts. Keep later allies
+  // on their schedule, without also seating them at the opening.
+  function squadCompany(base, S, ctx) {
+    const parts = base.participants || [], player = parts.find((p) => p.id === "player");
+    if (!player || !base.arenaData) return parts;
+    const arena = base.arenaData, chars = ctx.characters || ctx.C?.characters || {};
+    const rolled = parts.filter((p) => p !== player && HSQ.onPlayerSideAtStart(p));
+    const rest = parts.filter((p) => !HSQ.onPlayerSideAtStart(p));
+    const stays = parts.filter((p) => !/^random-foe-/.test(p.id) && p.eventRole !== "reinforcement");
+    const used = new Set([ctx.mainCharacter, ...stays.map((p) => p.character), ...HSQ.ROSTER.members.map((m) => m.character)]);
+    const taken = new Set(stays.filter((p) => p.at).map((p) => K(...p.at)));
+    const feuds = ctx.rules?.factions?.feuds || [];
+    const crews = new Set([ctx.mainCharacter, ...stays.filter((p) => p.side === "player").map((p) => p.character)].map((id) => chars[id]?.subfaction));
+    const [px, py] = player.at;
+    const tiles = [];
+    for (const [y, row] of (arena.map || []).entries()) for (let x = 0; x < row.length; x++) {
+      if (!taken.has(K(x, y)) && walkable(arena, ctx, x, y)) tiles.push([x, y]);
+    }
+    const distance = ([x, y]) => Math.abs(x - px) + Math.abs(y - py);
+    tiles.sort((a, b) => distance(a) - distance(b));
+    const seats = [];
+    function seat(character, companion) {
+      if (rolled.length + seats.length >= 4 || !tiles.length || !chars[character] || used.has(character)) return;
+      const crew = chars[character].subfaction;
+      if (feuds.some(([a, b]) => (a === crew && crews.has(b)) || (b === crew && crews.has(a)))) return;
+      const preferred = companion?.at || arena.spawns?.player?.[1 + rolled.length + seats.length];
+      const i = preferred ? tiles.findIndex(([x, y]) => x === preferred[0] && y === preferred[1]) : -1;
+      const [at] = tiles.splice(i < 0 ? 0 : i, 1);
+      used.add(character);
+      crews.add(crew);
+      seats.push({ id: "squad-ally-" + (seats.length + 1), character, side: "player", at,
+        ...(companion?.lf != null ? { startingLF: companion.lf } : {}) });
+    }
+    if (S.companion) seat(S.companion.character, S.companion);
+    const first = seats.length;
+    const contacts = ctx.RandomEvents?.knownAllies?.({ characters: chars }, { ...ctx, foughtBeside: ctx.foughtBeside || [] }, stays);
+    for (const id of contacts?.allies || []) seat(id);
+    return [player, ...seats.slice(0, first), ...rolled, ...seats.slice(first), ...rest];
+  }
+
   // foes.build (Out of the Shadow): the named config of that class, fixed for this battle: no config roll and no wheelhouse swap (engine.js eventLoadout).
   const buildOf = (S, character, ctx) => {
     const cfg = (ctx.characters?.[character]?.configs || []).find((c) => c.id === S.foes?.build?.[character]);
@@ -390,18 +432,27 @@
     if (groups && groups.length < S.foes.groups) return base;   // too few crews that can stand apart: the roll stays as it was
     const fixedList = !rolled && !warfare && !S.foes.groups && Array.isArray(S.foes.fixed) ? S.foes.fixed.filter((id) => typeof id === "string" && id) : [];   // teaching (SC22+): exact characters, no draw; loadouts and tiles ride E.create defaults and spawns
     const fixed = fixedList.length ? fixedList : null;
+    const squadLive = S.foes?.squad ? HSQ?.ROSTER : null;
+    if (S.foes?.squad && (!squadLive || base.participants.some((p) => p.boss))) return base;
+    const company = squadLive ? squadCompany(base, S, ctx) : null;
+    const squadSide = company?.filter(HSQ?.onPlayerSideAtStart).length;
+    const squadIds = squadLive ? squadLive.members.slice(0, Math.min(squadLive.members.length, HSQ.squadFieldable(squadSide))).map((m) => m.character) : null;
+    if (squadIds && squadIds.length < 2) return base;
+    if (company) base = { ...base, participants: company };
     const unbound = !rolled && !warfare && !groups && !fixed && typeof S.foes.unbound === "string" ? S.foes.unbound : null;
     const boundTandem = !rolled && !warfare && !groups && typeof S.foes.bound === "string" ? S.foes.bound : null;   // Tandem T5a: an Answer Trial; the tandem fights bound beside the player (summons/tandem-trial.js placeBound)   // Tandem T2c: the only foe is that tandem, unbound; the engine stands it on the field (summons/tandem-trial.js place)
     const sideOf = (character) => (groups ? groups.find((g) => g.ids.includes(character)).crew : "enemy");
-    const ids = warfare ? [] : groups ? groups.flatMap((g) => g.ids) : fixed ? fixed.slice() : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((p) => p.character) : unbound ? [] : pickFoes(S, base, seed, tier, ctx).ids;
-    let n = warfare ? (base.participants || []).filter((p) => p.side === "enemy").length : ids.length, maxLF = LF_BY_COUNT[n];
+    const ids = warfare ? [] : groups ? groups.flatMap((g) => g.ids) : fixed ? fixed.slice() : squadIds ? squadIds : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((p) => p.character) : unbound ? [] : pickFoes(S, base, seed, tier, ctx).ids;
+    let n = warfare ? (base.participants || []).filter((p) => p.side === "enemy").length : ids.length, maxLF = LF_BY_COUNT[n] || 24;   // HS4: five share 24 apiece (a test pins the 1-4 table, not this fallback)
     const foes = warfare ? [] : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((f) => ({ ...f, maxLF, ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) })) : ids.map((character, i) => ({ id: `random-foe-${i + 1}`, character, side: sideOf(character), at: null, maxLF: S.foes?.lf?.[character] ?? maxLF, ...buildOf(S, character, ctx), ...(S.foes?.traits?.[character] ? { traits: S.foes.traits[character].slice() } : {}), ...(S.foes?.boss?.[character] ? { boss: S.foes.boss[character] } : {}), ...(S.foes?.look?.[character]?.name ? { name: S.foes.look[character].name } : {}), ...(S.foes?.look?.[character]?.sprite ? { sprite: S.foes.look[character].sprite } : {}), ...(S.foes?.rivalAim?.[character] ? { rivalAim: JSON.parse(JSON.stringify(S.foes.rivalAim[character])) } : {}), ...(S.foes?.aims?.[character] ? { rivalAim: JSON.parse(JSON.stringify(S.foes.aims[character])) } : {}), ...(typeof S.foes?.tool === "string" ? { tool: S.foes.tool } : S.foes?.tool?.[character] ? { tool: S.foes.tool[character] } : {}), ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) }));   // foes.traits: a scenario grants a class a trait (Spilled Pot); foes.aggressive: Hostage Hall; foes.lf: a drawn class's own maximum LF in place of the shared LF_BY_COUNT share (Big Game, R-20261123-43); foes.rivalAim: RA4 teaching / roster aims; foes.aims: DB2 Design-Build, a character id with a row gets it as rivalAim
+    if (squadIds) squadLive.members.slice(0, squadIds.length).forEach((m, i) => { const tb = m.character === "boss-tallyman" && HSBD && HSBD.bosses && HSBD.bosses.tallyman; foes[i] = { ...foes[i], hitSquad: m.id, ...(tb ? { maxLF: tb.lf, startingLF: tb.lf } : {}) }; });   // HS4: the meeting marks its member like the singles hook; the Tallyman keeps his live boss LF
     const others = warfare ? base.participants : (base.participants || []).filter((p) => !/^random-foe-/.test(p.id));
     let out = warfare ? { ...base } : { ...base, participants: [others[0], ...foes, ...others.slice(1)] };   // the player first, the foes, then the ally and event arrivals (the engine's order)
+    if (squadIds && !warfare) out = { ...out, participants: out.participants.filter((p) => !(p.side === "enemy" && p.eventRole === "reinforcement")), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => e.type !== "reinforcements") };   // R-20261221-22: the squad replaces the rolled foes and no reinforcements join (their arrival log lines go with them)
     // The original company is gone. Only an authored welcome (Word Travels) can replace its line.
     if (S.quiet || warfare) out.allyNote = null;
     if (S.quiet && !warfare) out = { ...out, participants: (out.participants || []).filter((p) => !p.eventActor && p.id !== "random-ally-1"), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => e.type === "weather"), scenario: { ...(out.scenario || {}), ally: null } };   // teaching: a quiet duel — no ally, no event arrivals; weather stands
-    if (S.companion && !warfare) out = { ...out, participants: [...out.participants, { id: "random-ally-1", character: S.companion.character, side: "player", startingLF: S.companion.lf, ...(S.companion.at ? { pinnedAt: S.companion.at.slice() } : {}) }] };   // C3t (Across the Field): `at` puts the companion on a named tile, not beside the player
+    if (S.companion && !warfare && !squadIds) out = { ...out, participants: [...out.participants, { id: "random-ally-1", character: S.companion.character, side: "player", startingLF: S.companion.lf, ...(S.companion.at ? { pinnedAt: S.companion.at.slice() } : {}) }] };   // C3t (Across the Field): `at` puts the companion on a named tile, not beside the player
     if (S.test) out = { ...out, testMenu: true };   // crew standing CS3 (Word Travels): a teaching battle keeps nothing, like the test menu
     if (S.crewRep && typeof S.crewRep === "object") {   // crew standing CS3: the scenario seeds the standings (Word Travels: Wilds 80, Court 20)
       out = { ...out, seedCrewRep: { ...S.crewRep } };
@@ -553,7 +604,7 @@
       rules.aiLedger = merged;
     }
     const sc = out.scenario, terrain = sc?.terrain || arenaName(out.arenaData, out.arenaData?.id, ctx);
-    const title = unbound || boundTandem ? `The Trial: ${S.name} · ${terrain} · you move first` : `Random scenario: ${S.name} · ${terrain} · ${n} opponent${n === 1 ? "" : "s"}${sc?.ally ? ` · with ${ctx.characters?.[sc.ally]?.name || sc.ally}` : ""} · ${sc?.theyOpen ? "they move first" : "you move first"}`;
+    const title = unbound || boundTandem ? `The Trial: ${S.name} · ${terrain} · you move first` : `${squadIds ? "" : "Random scenario: "}${S.name} · ${terrain} · ${n} opponent${n === 1 ? "" : "s"}${sc?.ally ? ` · with ${ctx.characters?.[sc.ally]?.name || sc.ally}` : ""} · ${sc?.theyOpen ? "they move first" : "you move first"}`;
     const aimLabel = (() => {   // RA4: battle preview line "Opposing aim: <label>" when the scenario authors a rival aim
       const table = S.foes && typeof S.foes === "object" ? S.foes.rivalAim : null;
       if (!table || typeof table !== "object") return null;
@@ -561,8 +612,19 @@
       return null;
     })();
     const done = { ...out, title, mode: objective.kind === "classic" ? (S.mode || "classic") : "scenario", scenarioBattle: S.id, rules,
-      theme: { id: `scenario-${S.id}`, title: S.name, text: S.text.open, mid: S.text.mid.text, result: { ...S.text.result }, ...(aimLabel ? { opposingAim: aimLabel } : {}) } };
+      theme: { id: `scenario-${S.id}`, title: S.name, text: squadIds ? HSQ.squadLine(squadLive, HSQ.squadNames(squadLive, ctx.characters).slice(0, squadIds.length)) : S.text.open, mid: squadIds && n < 5 ? S.text.mid.short : S.text.mid.text, result: { ...S.text.result }, ...(aimLabel ? { opposingAim: aimLabel } : {}) } };
     return done;
+  }
+
+  // Town Hall promises a team. A road boss or a solo party keeps its own roll untouched.
+  // Try another seed only for the explicit choice, never for random battles or jobs.
+  function drawTeam(roll, seed, ctx) {
+    for (let i = 0; i < 64; i++) {
+      const draw = (seed + i) >>> 0;
+      const fight = apply(roll(draw), "hitSquadTeam", draw, ctx);
+      if (fight?.scenarioBattle === "hitSquadTeam") return fight;
+    }
+    throw new Error("No ally was available for The Team Fight. Try again.");
   }
 
   function midDue(theme, state) {
@@ -598,8 +660,9 @@
   // The cooldown's memory: only battles the Random Encounter button made (history entries flagged `random`), newest last; a campaign or test
   // battle between two random ones does not reset it. `scenario` holds a scenario id, "theme:<id>" or "plain".
   const recentTags = (history) => (history || []).filter((h) => h && h.random).slice(-MAX_RECENT).map((h) => h.scenario || "plain");
-  const isRandomBattle = (state) => tagOf(state) !== null;
+  // The chosen squad fight keeps its history label without advancing the random rotation.
+  const isRandomBattle = (state) => tagOf(state) !== null && state?.rules?.scenario?.id !== "hitSquadTeam";
   const arenaOf = (state) => state?.arena?.id || (state?.arena?.generated ? "generated" : null);
 
-  return { SHARE, TIER_WINS, COOLDOWN, SCENARIOS, hash, tierOf, coolFactor, candidates, CHAIN_MAP, CHAIN_ODDS, chainFor, choose, prepare, apply, midDue, tagOf, arenaOf, recentTags, isRandomBattle, bonusFor };
+  return { SHARE, TIER_WINS, COOLDOWN, SCENARIOS, hash, tierOf, coolFactor, candidates, CHAIN_MAP, CHAIN_ODDS, chainFor, choose, prepare, apply, drawTeam, midDue, tagOf, arenaOf, recentTags, isRandomBattle, bonusFor };
 });

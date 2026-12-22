@@ -38,7 +38,7 @@
     function refreshWaterDrowning(s,a,cause="water opens beneath them",surprise=false) {
       if(!a || a.defeated || a.notArrived || a.waterRunning)return;   // waterRunning: a speedster mid-run over deep water (the move action sets and clears it)
       if(H.astralRegionOf?.(s,a.x,a.y)==="deep")return;   // Sunken Ruins BD1: deep breath drowning ticks on its own clock, never cleared by dry seabed tiles
-      const wet=H.waterAt(s,a.x,a.y) && !H.ClassRuntime?.flies(a), at=H.key(a.x,a.y);
+      const wet=H.waterAt(s,a.x,a.y) && !H.ClassRuntime?.flies(a) && !H.DragonMoves?.hovering(a), at=H.key(a.x,a.y);
       const depth=wet ? (H.surfaceAt(s,a.x,a.y)==="~"?"deep":"shallow") : "dry";
       const opened=wet && (a.waterContact!==at || (a.waterDepth==="shallow" && depth==="deep"));
       if(!wet || opened)a.waterSafeAt=null;
@@ -363,6 +363,48 @@
       const plan = floePlan(s);
       if (plan.length) log(s, { kind: "drift", tiles: plan.flatMap((p) => p.tiles), text: `The wind may carry the floes ${windName(plan[0].by)} next round (${plan[0].weather}): ${plan[0].steps} tile${plan[0].steps === 1 ? "" : "s"}.` });
     }
+    // DI2: after the ground breaks floe tiles open, re-derive the bodies, lose what the sea took, and mark new ice cakes.
+    // A floe is re-read, never authored: each remaining group keeps its id, each split-off group is a new floe from next round.
+    function refreshFloes(s, events = []) {
+      for (const ev of events) {
+        if (ev.kind !== "bridgeFall" || ev.swept || !ev.at) continue;   // swept = a bridge over deep water (structures.js), not ice
+        const [x, y] = ev.at;
+        if (s.arena.map[y]?.[x] !== "~") continue;   // only a collapse to open water takes what stood there
+        s.arena.floeBreaks = (s.arena.floeBreaks || 0) + 1;   // DI2: the endings count broken floes, whatever the winner
+        if (s.arena?.waterAgenda) {
+          const W = agendaWater(s), k = H.key(x, y);
+          W.sources ||= {}; W.depth ||= {};
+          W.sources[k] = 3; W.depth[k] = 3;
+          if (W.painted) delete W.painted[k];
+        }
+        const lost = [];
+        for (const [get, set, name] of [
+          [() => s.arena.pickups, (v) => { s.arena.pickups = v; }, (o) => o.item || "pickup"],
+          [() => s.arena.objects, (v) => { s.arena.objects = v; }, (o) => o.name || "object"],
+          [() => s.traps, (v) => { s.traps = v; }, (o) => `${o.kind || "trap"}`],
+          [() => s.barriers, (v) => { s.barriers = v; }, () => "barrier"],
+        ]) {
+          const hit = (get() || []).filter((o) => o.x === x && o.y === y);
+          if (hit.length) { set((get() || []).filter((o) => o.x !== x || o.y !== y)); lost.push(...hit.map(name)); }
+        }
+        if (lost.length) H.log(s, { kind: "effect", tiles: [[x, y]], text: `The sea takes ${lost.join(", ")} at (${x},${y}).`, why: ["A floe tile that breaks to open water keeps nothing it carried."] });
+      }
+      if (!s.arena?.map?.some((r) => r.includes(FLOE))) { s.floes = []; return; }   // no floe tiles, no floes: never keep bodies for water
+      const before = new Map((s.floes || []).map((f) => [f.id, new Set(f.tiles.map(([x, y]) => H.key(x, y)))]));
+      s.floes = floesOf(s);
+      for (const tiles of before.values()) {
+        const parts = new Set();
+        for (const f of s.floes) if (f.tiles.some(([x, y]) => tiles.has(H.key(x, y)))) parts.add(f.id);
+        if (parts.size > 1) H.log(s, { kind: "terrain", tiles: s.floes.filter((f) => parts.has(f.id)).flatMap((f) => f.tiles), text: `The floe splits: ${parts.size} pieces.` });
+      }
+      s.arena.terrainDamage = s.arena.terrainDamage || {};
+      for (const f of s.floes) {   // an ice cake: a 1-tile remnant holds one rider and drifts like any floe; cracked already, it breaks for 9 more
+        if (f.tiles.length !== 1) continue;
+        const k = H.key(...f.tiles[0]);
+        if ((s.arena.terrainDamage[k] || 0) < 9) H.log(s, { kind: "terrain", tiles: [f.tiles[0]], text: "It is only an ice cake now (under 20 m): it cracks fast." });
+        s.arena.terrainDamage[k] = Math.max(s.arena.terrainDamage[k] || 0, 9);
+      }
+    }
     function driftWater(s, W) {
       if (W.driftRound !== s.round) return;
       const drift = (x, y, actorId) => {
@@ -486,15 +528,28 @@
         text: "Currents may drag units downstream next round.",
         why: warned.map(({ from, to }) => `(${from.join(",")}) → (${to.join(",")})`) });
     }
+    function releaseOrphanedChants(s) {
+      for (const m of s.wild || []) if (m.suspended && !chanted(s, m.id)) releaseWildChant(s, m);
+    }
+    function releaseWildChant(s, m) {
+      delete m.suspended;
+      const ev = wildRules?.afterChant(m, s.round);
+      if (!ev) return;
+      log(s, { kind: ev.kind, actor: m.id, tiles: [[m.x, m.y]], text: ev.text });
+      if (ev.kind === "wildStrain") return;
+      s.wild = s.wild.filter(w => w !== m);
+      s.wildTelegraphs = (s.wildTelegraphs || []).filter(t => t.id !== m.id);
+    }
     function endRitual(s, a, how) {
       const capture = H.Rites.capture(a);
       if (!capture) return;
       const visitor = !!capture.visitor;
-      const m = (s.wild || []).find(w => w.id === capture.monsterId); if (m) delete m.suspended;   // a dream creature's stasis is the chant itself (chanted), nothing to clear
+      const m = (s.wild || []).find(w => w.id === capture.monsterId);   // a dream creature's stasis is the chant itself (chanted), nothing to clear
       const held = m || s.actors[capture.monsterId], heldTile = held ? [[held.x, held.y]] : [];   // both ends, so break effects play on both (RITUAL_FEEDBACK.md)
       H.Rites.setCapture(a, null);
       H.Rites.recordCapture(s, a, how, { [how]: true });
       log(s, { kind: "ritual", actor: a.id, tiles: [[a.x, a.y], ...heldTile], ended: how, text: how === "broken" ? `${a.name}'s ${visitor ? "retrieval chant" : "capture ritual"} breaks under the blow.` : how === "moved" ? `${a.name} moves and the ${visitor ? "retrieval chant" : "capture ritual"} collapses.` : visitor ? `${a.name}'s chant fizzles: the specimen is gone.` : `${a.name}'s ritual fizzles: the monster is gone.` });
+      if (m && !chanted(s, m.id)) releaseWildChant(s, m);
       flushSacrifice(s, a);   // a death that waited on this channel opens its rite now, before the same blow can break it
     }
     function ritualTick(s, a, finish = false) {
@@ -1885,7 +1940,7 @@
       return { gun: { item: g.name, shots: cap, cap, range: g.range, ...(p.gun?.cap > 0 ? {} : { drawn: true }) } };
     };
     const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; return frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
-    return { floesOf, floePlan, driftFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,
+    return { floesOf, floePlan, driftFloes, refreshFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, releaseOrphanedChants, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, communeHpMul, communeWhy, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

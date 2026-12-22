@@ -1831,6 +1831,8 @@
       U.character.lens ||= {};
       const priorEncounter = U.setupEncounter || params.encounter || U.setupOpts?.encounter || "firstWall";
       const encounter = priorEncounter === "randomEncounter" || priorEncounter === XM?.ENCOUNTER ? "firstWall" : priorEncounter;
+      const teamFight = SCN?.SCENARIOS?.hitSquadTeam;
+      const teamNote = "Face the Hit Squad on a drawn battlefield. Companions and past allies can join you. The hunters match your starting side, up to five.";
       U.setupEncounter = encounter;
       const narrationPref = params.narration || store.get("loci:combat:narration", "");
       const prof = E.progress({ xp: 0, level: 1 }, U.profile.xp || 0);
@@ -1843,11 +1845,12 @@
       const testBattles = TEST_BATTLES.filter((t) => !t.teachOnly || U.teachMode);   // the Sage demo shows behind the Teach toggle
       ov.innerHTML = `<div class="cc-card cc-setup">
         <h2>Concept Combat</h2>
-        <details class="cc-menu-section" id="ccScenariosPanel" ${U.setupPanels.scenarios?"open":""}><summary><span aria-hidden="true">▦</span> Scenarios <small>${esc({firstWall:"First Wall",gapCourt:"The Gap Court",rosterScrimmage:"Build a scenario",warfare:"Warfare",bossRush:"Boss Rush"}[encounter]||encounter)}</small></summary><div class="cc-menu-body">
+        <details class="cc-menu-section" id="ccScenariosPanel" ${U.setupPanels.scenarios?"open":""}><summary><span aria-hidden="true">▦</span> Scenarios <small>${esc({firstWall:"First Wall",gapCourt:"The Gap Court",hitSquadTeam:teamFight?.name,rosterScrimmage:"Build a scenario",warfare:"Warfare",bossRush:"Boss Rush"}[encounter]||encounter)}</small></summary><div class="cc-menu-body">
         ${root.ConceptCombatStoryUI?.door(U.account) || ""}
         <label>Encounter <select id="ccEncounter">
           <option value="firstWall" ${encounter === "firstWall" ? "selected" : ""}>First Wall · practice · 1 vs 1</option>
           <option value="gapCourt" ${encounter === "gapCourt" ? "selected" : ""}>The Gap Court · challenge · 1 vs 2</option>
+          ${teamFight ? `<option value="hitSquadTeam" ${encounter === teamFight.id ? "selected" : ""}>${esc(teamFight.name)} · Hit Squad · up to 5 vs 5</option>` : ""}
           <option value="rosterScrimmage" ${encounter === "rosterScrimmage" ? "selected" : ""}>Build a scenario · choose fighters</option>
           <option value="warfare" ${encounter === "warfare" ? "selected" : ""}>Warfare · three factions · large map</option>
           ${BR ? `<option value="bossRush" ${encounter === "bossRush" ? "selected" : ""}>Boss Rush · Omega threats in a row${BR.bestBadge(U.account) ? ` · best ${esc(BR.bestBadge(U.account))}` : ""}</option>` : ""}
@@ -1863,7 +1866,7 @@
               <button type="button" id="ccDiscoverModels">Discover models</button><small id="ccModelStatus">Supports LM Studio or Ollama's OpenAI-compatible API.</small></div>
           </div><small class="cc-muted">Live agent pauses if a reply is missed; you choose when built-in AI takes over. Local model and test providers use automatic fallback.</small></section>` : ""}
         <label>Terrain <select id="ccTerrain"><option value="random">Random · generated from the full terrain set</option>${Object.entries(D?.arenas || {}).map(([id, a]) => `<option value="${esc(id)}">${esc(a.name)}</option>`).join("")}</select></label>
-        <p class="cc-muted" id="ccEncounterNote">${encounter === "secretWarriorNext" && SN ? esc(SN.note) : encounter === "secretWarrior" && SW ? esc(SW.note) : encounter === "bossRush" ? `Omega threats, one after another on the Warfare Field: ${BR ? BR.list().map(e => e.name).join(", ") : "the bosses"}. Bring one ally for the whole run. Win to continue; a loss ends the run. Clear the list for a Boss Rush badge.` : encounter === "warfare" ? "Three factions collide on the 15×9 Warfare Field: you and a companion, two seeded-config opponents, and wild animals. No alliances between factions; only one can remain." : encounter === "firstWall"
+        <p class="cc-muted" id="ccEncounterNote">${encounter === teamFight?.id ? teamNote : encounter === "secretWarriorNext" && SN ? esc(SN.note) : encounter === "secretWarrior" && SW ? esc(SW.note) : encounter === "bossRush" ? `Omega threats, one after another on the Warfare Field: ${BR ? BR.list().map(e => e.name).join(", ") : "the bosses"}. Bring one ally for the whole run. Win to continue; a loss ends the run. Clear the list for a Boss Rush badge.` : encounter === "warfare" ? "Three factions collide on the 15×9 Warfare Field: you and a companion, two seeded-config opponents, and wild animals. No alliances between factions; only one can remain." : encounter === "firstWall"
           ? "Practice one idea at a time: place a Shield Wall across the Student’s straight-line Filter Bolt."
           : encounter === "rosterScrimmage" ? "Choose one NPC opponent and optionally bring an NPC companion. Each NPC draws a seeded configuration from their personal concept pool."
           : "Two opponents combine routed and selective attacks. Keep moving, read each delivery, and use the concept map when needed."}</p>
@@ -1892,7 +1895,7 @@
           <div><b style="color:${SPRITE.pathfinder}">Pathfinder</b>: Alternate Pathway. Routed attacks travel around walls.</div>
           <div><b style="color:${SPRITE.sieve}">Sieve</b>: Selectivity. Line bolts that pick parries apart; Membranes on allies.</div>
         </div>
-        <fieldset id="ccOpener" ${encounter === "firstWall" ? "hidden" : ""}><legend>Who opens</legend>
+        <fieldset id="ccOpener" ${encounter === "firstWall" || encounter === teamFight?.id ? "hidden" : ""}><legend>Who opens</legend>
           <label class="cc-inline"><input type="radio" name="ccOpen" value="player" checked> ${esc(C.characters[mainClass()].name)}</label>
           <label class="cc-inline"><input type="radio" name="ccOpen" value="pathfinder"> Pathfinder</label></fieldset>
         ${TEACH ? `<label class="cc-inline" title="Enemies sometimes stop to share a quote from your Readwise library or an idea from a landscape master (Wisdom), or to ask you a question (Inquiry). It changes nothing about who wins."><input id="ccTeachMode" type="checkbox" ${U.teachMode ? "checked" : ""}> Teach mode · Wisdom and Inquiries during battle</label>` : ""}
@@ -1994,16 +1997,22 @@
       $("ccBestiary")?.addEventListener("click", () => showBestiary("setup"));
       $("ccExit").onclick = () => opts.onExit && opts.onExit();
       if ($("ccBackToTown")) $("ccBackToTown").onclick = () => { U.menuView = "town"; showSetup(); };
+      // The chosen squad fight has its own objective and arena draw. Keep the other settings for when the player switches back.
+      const squadSetup = (id) => {
+        for (const input of ["ccGameMode", "ccTerrain"]) $(input).closest("label").hidden = id === teamFight?.id;
+      };
+      squadSetup(encounter);
       $("ccEncounter").onchange = (ev) => {
+        squadSetup(ev.target.value);
         U.setupEncounter = ev.target.value;
-        $("ccScenariosPanel").querySelector("summary small").textContent={firstWall:"First Wall",gapCourt:"The Gap Court",rosterScrimmage:"Build a scenario",warfare:"Warfare",bossRush:"Boss Rush",secretWarrior:"Secret Warrior",secretWarriorNext:"Secret Warrior"}[ev.target.value];
+        $("ccScenariosPanel").querySelector("summary small").textContent={firstWall:"First Wall",gapCourt:"The Gap Court",hitSquadTeam:teamFight?.name,rosterScrimmage:"Build a scenario",warfare:"Warfare",bossRush:"Boss Rush",secretWarrior:"Secret Warrior",secretWarriorNext:"Secret Warrior"}[ev.target.value];
         const advanced = ev.target.value === "gapCourt";
         if (opts.onEncounterChange) opts.onEncounterChange(ev.target.value);
         $("ccOpener").hidden = !advanced;
         $("ccRosterSetup").hidden = ev.target.value !== "rosterScrimmage";
         $("ccGameMode").disabled = ev.target.value === "warfare" || ev.target.value === "bossRush" || ev.target.value === "secretWarrior" || ev.target.value === "secretWarriorNext";
         if ($("ccRushAllyRow")) $("ccRushAllyRow").hidden = ev.target.value !== "bossRush" && ev.target.value !== "secretWarrior";
-        $("ccEncounterNote").textContent = ev.target.value === "secretWarriorNext" && SN ? SN.note : ev.target.value === "secretWarrior" && SW ? SW.note : ev.target.value === "bossRush" ? `Omega threats, one after another on the Warfare Field: ${BR ? BR.list().map(e => e.name).join(", ") : "the bosses"}. Bring one ally for the whole run. Win to continue; a loss ends the run. Clear the list for a Boss Rush badge.`
+        $("ccEncounterNote").textContent = ev.target.value === teamFight?.id ? teamNote : ev.target.value === "secretWarriorNext" && SN ? SN.note : ev.target.value === "secretWarrior" && SW ? SW.note : ev.target.value === "bossRush" ? `Omega threats, one after another on the Warfare Field: ${BR ? BR.list().map(e => e.name).join(", ") : "the bosses"}. Bring one ally for the whole run. Win to continue; a loss ends the run. Clear the list for a Boss Rush badge.`
           : ev.target.value === "warfare"
           ? "Three factions collide on the 15×9 Warfare Field: you and a companion, two seeded-config opponents, and wild animals. Only one faction can remain."
           : advanced
@@ -3138,6 +3147,13 @@
     }
     // A new battle starts the camera clean: no stale ease target, pause, hold or deferred frame from the last battle on this mount.
     function resetFollow() { cancelAnimationFrame(U.camRaf); U.camRaf = null; clearTimeout(U.followHoldT); U.followHoldT = null; U.cam = null; U.followPaused = false; U.followForce = false; U.followAfter = null; U.followStamp = null; syncFollowBar(); }
+    // A scenario named as the encounter (?autostart&encounter=thePratfall, commissioning SA4a) draws like a
+    // randomly drawn scenario: the engine has no C.encounters row for it, so a classic setup throws reading
+    // the encounter (loop 1a2191921bd). Returns null when the encounter is not a scenario id.
+    function scenarioForcedOpts(E, SCN, buildBase, scn, encounter, seed, opener) {
+      if (!encounter || !SCN || !SCN.SCENARIOS || !SCN.SCENARIOS[encounter] || typeof SCN.apply !== "function") return null;
+      return { ...SCN.apply(buildBase(), encounter, seed, scn), startingActor: opener || "player" };
+    }
     function start(o) {
       root.ConceptCombatCartoon?.clearCache?.();   // AB1b: a new fight drops disposable cartoon textures
       const ov = $("ccOverlay");
@@ -3150,7 +3166,8 @@
       const encounter = (o && o.encounter) || (o && o.randomEncounter ? "randomEncounter" : null) || (ov.querySelector("#ccEncounter") || {}).value || "firstWall";
       const privateMode = secretModeFor(encounter);
       const escape = encounter === "escapeShip";
-      const gameMode = encounter === "warfare" ? "warfare" : encounter === "bossRush" || encounter === XM?.ENCOUNTER || encounter === "secretWarrior" || privateMode ? "classic" : escape ? "escape" : ov.querySelector("#ccGameMode")?.value || "classic";
+      const squadFight = encounter === "hitSquadTeam" && !o?.randomEncounter;
+      const gameMode = encounter === "warfare" ? "warfare" : squadFight || encounter === "bossRush" || encounter === XM?.ENCOUNTER || encounter === "secretWarrior" || privateMode ? "classic" : escape ? "escape" : ov.querySelector("#ccGameMode")?.value || "classic";
       if (opts.onEncounterChange) opts.onEncounterChange(encounter);
       const preset = o && typeof o.loadout === "string" ? LOADOUTS[o.loadout] : null;
       const created = preset ? { ...U.character, ...preset } : U.character;
@@ -3179,7 +3196,7 @@
       // Boss rush: Continue fighting carries the run on; anything else starts a new one with a fresh seed.
       if (rush && !o?.rushContinue) U.rushAlly = ov.querySelector("#ccRushAlly")?.value ?? U.rushAlly ?? "";   // the ally is chosen once per run
       if (rush) { U.rush = o?.rushContinue && U.rush && U.rush.index < U.rush.ids.length ? U.rush : BR.begin((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0, { ally: U.rushAlly || null }); U.rushOutcome = null; }
-      const seed = sealed ? sealed.seed : rush ? BR.battleOptions(U.rush).seed : rosterMode || christmas || encounter === "warfare" || escape || (o && o.randomEncounter) ? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) : 0;
+      let seed = sealed ? sealed.seed : rush ? BR.battleOptions(U.rush).seed : squadFight || rosterMode || christmas || encounter === "warfare" || escape || (o && o.randomEncounter) ? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) : 0;
       const terrainPicker = ov.querySelector("#ccTerrain");
       const terrainChoice = (terrainPicker || {}).value || "random";
       const practice = !!o?.setupOpts?.focusedDreamTest;
@@ -3201,13 +3218,16 @@
       const themeRoll = chosen?.kind === "theme" ? chosen.id : null;   // themed battles: the roll keeps the hero side, terrain and weather
       U.theme = null; U.themeMidShown = false; U.dispatchPlayed = false; U.filmsShown = {};
       U.villainOffered = false; U.villainFailed = false; U.villainLogAt = 0; U.villainHold = false;
-      const rolled = () => { const b = E.randomEncounterOptions(seed, playerLoadout, terrainChoice, { ...knownPeople(), everything: !!o.everything, mainCharacter:mainClass(), crewRep: { ...(U.account.crewRep || {}) }, accountLevel: U.account?.level }); return SCN ? SCN.prepare(b, seed, scnCtx()) : b; };   // prepare: the map used last battle is skipped once; crewRep: the save's standing weighs the starting ally (CS3); accountLevel: the hit squad waits for 15 (loop 1a297793175)
+      const rolled = (drawSeed = seed) => { const b = E.randomEncounterOptions(drawSeed, playerLoadout, terrainChoice, { ...knownPeople(), everything: squadFight || !!o?.everything, mainCharacter:mainClass(), crewRep: { ...(U.account.crewRep || {}) }, accountLevel: U.account?.level, allowTeamMeeting: chosen?.kind === "plain" }); return SCN ? SCN.prepare(b, drawSeed, scnCtx()) : b; };   // prepare: the map used last battle is skipped once; crewRep: the save's standing weighs the starting ally (CS3); R-20261220-33: singles at 15, teams only on plain rolls at 30
       U.setupOpts = christmas ? { ...XM.battleOptions({ seed, main: mainClass() }), loadouts: { player: playerLoadout }, ...(G ? { arenaData: V ? V.populate(G.designed(XM.ARENA), { seed }) : G.designed(XM.ARENA) } : {}) } : o && o.randomEncounter ? (o.tandemTrial ? SM.Trial.options(o.tandemTrial, seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : o.emissaryTrial ? root.ConceptCombatRoomOfTrials.emissaryBattleOptions(seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : themeRoll ? THB.apply(rolled(), themeRoll, seed) : chosen?.kind === "scenario" ? SCN.apply(rolled(), chosen.id, seed, { ...scnCtx(), tier: chosen.tier }) : rolled())
-        : { encounter, startingActor: opener, seed, randomizeNPCs: rosterMode || encounter === "warfare", participants: presetParticipants || undefined, loadouts: { player: playerLoadout }, ...(warfareWild ? { initialWild: warfareWild } : {}), ...(resolvedArena ? { arenaData: resolvedArena } : {}) };
+        : squadFight ? SCN.drawTeam(rolled, seed, scnCtx())
+        : scenarioForcedOpts(E, SCN, rolled, scnCtx(), encounter, seed, opener) || { encounter, startingActor: opener, seed, randomizeNPCs: rosterMode || encounter === "warfare", participants: presetParticipants || undefined, loadouts: { player: playerLoadout }, ...(warfareWild ? { initialWild: warfareWild } : {}), ...(resolvedArena ? { arenaData: resolvedArena } : {}) };
+      if (squadFight) seed = U.setupOpts.seed;
       if (o && o.tandemTrial && !U.setupOpts) throw new Error("The Trial could not be set up on this seed. Try again.");   // Tandem T2c: Trial.options found no seed the scenario takes (startSafely restores the account)
       if (o && o.emissaryTrial && !U.setupOpts) throw new Error("The chamber could not be set up on this seed. Try again.");   // RT1b: emissaryBattleOptions found no seed the scenario takes (same restore)
       if (encounter === "warfare" && !(o && o.randomEncounter)) Object.assign(U.setupOpts, E.warfareEventOptions(seed, { ...knownPeople(), mainCharacter: mainClass() }));   // scaled-up events, aggressive reinforcements
       U.setupOpts.mode = (o && o.randomEncounter && U.setupOpts.mode) || gameMode;
+      if (!squadFight && U.setupOpts.theme?.id === "scenario-hitSquadTeam") opts.onEncounterChange?.("hitSquadTeam");
       U.theme = U.setupOpts.theme || null;   // themed battle: Arantxa narrates its open, mid-fight and result beats
       if (rush) { const r = BR.battleOptions(U.rush); Object.assign(U.setupOpts, { bossRush: true, title: r.title, startingActor: r.startingActor }); }
       if (sealed) {
@@ -4443,6 +4463,8 @@
       for (const mark of s.growthMarks || []) if (s.actors.player && mark.side === s.actors.player.side) o.marks.push({ at: [mark.x, mark.y], kind: "growth" });
       if (s.astral?.ready) { o.marks.push({ at: s.astral.portal, kind: "portal" }); for (const e of Object.values(s.astral.entries || {})) o.marks.push({ at: e.real, kind: "portal" }); }
       for(const e of s.terrainEffects||[])if(s.actors[e.owner]?.ownerTurns<e.expiresAt&&["sectionCut","projection","planView","pastedFragment","statute","exileGate","cryptoSpore"].includes(e.kind))for(const at of e.tiles||[])o.marks.push({at,kind:e.kind});
+      for (const e of s.terrainEffects || []) if (e.kind === "kaijuLarvae" && s.round < e.expiresRound)
+        for (const at of e.tiles) o.marks.push({ at, kind: e.kind, label: "LARVAE" });
       const attended=controlledFighter(s)?.focus && s.actors[controlledFighter(s).focus.target];
       if(attended&&!attended.defeated)o.marks.push({at:[attended.x,attended.y],kind:"focus"});
       if (s.pending) for (const t of s.pending.announcedTiles || s.pending.inst?.announcedTiles || s.pending.inst?.tiles || []) o.fill.set(k(t), "rgba(255,80,80,.38)");   // same order as the response panel (line ~304): some pending attacks carry no tiles
@@ -4736,10 +4758,17 @@
         if (unseen(m.at[0], m.at[1])) continue;
         onGround(m.at[0], m.at[1], (px, py) => {
         g.save(); g.beginPath(); roundRect(px + 3, py + 3, tw - 6, th - 6, 5); g.clip();
-        g.strokeStyle = m.kind === "focus" ? "rgba(211,182,111,.95)" : m.kind === "growth" ? "rgba(154,181,109,.9)" : m.kind === "sectionCut" ? "rgba(128,184,218,.9)" : m.kind === "projection" ? "rgba(217,161,197,.9)" : m.kind === "planView" ? "rgba(250,230,150,.8)" : m.kind === "pastedFragment" ? "rgba(217,161,197,.9)" : m.kind === "corpse" ? "rgba(140,120,110,.85)" : m.kind === "grave" ? "rgba(200,190,160,.95)" : m.kind === "statute" ? "rgba(59,91,169,.9)" : m.kind === "exileGate" ? "rgba(214,175,55,.95)" : m.kind === "cryptoSpore" ? "rgba(150,190,110,.95)" : m.kind === "portal" ? "rgba(190,140,255,.95)" : m.kind === "mise" ? "rgba(201,162,74,.95)" : "rgba(244,162,97,.75)"; g.lineWidth = 2;
+        g.strokeStyle = m.kind === "focus" ? "rgba(211,182,111,.95)" : m.kind === "growth" ? "rgba(154,181,109,.9)" : m.kind === "sectionCut" ? "rgba(128,184,218,.9)" : m.kind === "projection" ? "rgba(217,161,197,.9)" : m.kind === "planView" ? "rgba(250,230,150,.8)" : m.kind === "pastedFragment" ? "rgba(217,161,197,.9)" : m.kind === "corpse" ? "rgba(140,120,110,.85)" : m.kind === "grave" ? "rgba(200,190,160,.95)" : m.kind === "statute" ? "rgba(59,91,169,.9)" : m.kind === "exileGate" ? "rgba(214,175,55,.95)" : m.kind === "kaijuLarvae" ? "#ffbc55" : m.kind === "cryptoSpore" ? "rgba(150,190,110,.95)" : m.kind === "portal" ? "rgba(190,140,255,.95)" : m.kind === "mise" ? "rgba(201,162,74,.95)" : "rgba(244,162,97,.75)"; g.lineWidth = 2;
         for (let i = -th; i < tw; i += 9) { g.beginPath(); g.moveTo(px + i, py + th); g.lineTo(px + i + th, py); g.stroke(); }
         g.restore();
-        if (m.label) { g.fillStyle = "#f5e6b8"; g.font = `700 ${Math.round(tw * .13)}px ui-monospace, Menlo`; g.textAlign = "center"; g.fillText(m.label, px + tw / 2, py + th * .92); }
+        if (m.kind === "kaijuLarvae") {
+          g.save();
+          g.fillStyle = "#271708"; g.fillRect(px + tw * .1, py + th * .65, tw * .8, th * .29);
+          g.fillStyle = "#ffe299"; g.font = `bold ${Math.max(8, Math.round(th * .2))}px Menlo, monospace`;
+          g.textAlign = "center"; g.textBaseline = "middle";
+          g.fillText(m.label, px + tw / 2, py + th * .8, tw * .74);
+          g.restore();
+        } else if (m.label) { g.fillStyle = "#f5e6b8"; g.font = `700 ${Math.round(tw * .13)}px ui-monospace, Menlo`; g.textAlign = "center"; g.fillText(m.label, px + tw / 2, py + th * .92); }
         });
       }
       for (const at of s.modeSetup?.exits || []) {
@@ -7800,6 +7829,11 @@
       if (unseen(t[0], t[1])) return "Unseen";
       const a = E.geometry.actorAt(s, ...t), b = E.geometry.barrierAt(s, ...t), tile = E.geometry.tileAt(s, ...t);
       const parts = [`(${t[0]},${t[1]}) ${tile.name}${tile.blocksMove ? " · blocks movement" : ""}${tile.blocksSightAtHeight >= 3 && tile.cover >= 1 ? " · full line cover" : tile.blocksSightAtHeight ? ` · sight profile ${tile.blocksSightAtHeight}` : " · sight passes"}`];
+      const larvae = s.terrainEffects?.find(e => e.kind === "kaijuLarvae" && e.expiresRound > s.round && e.tiles.some(([x, y]) => x === t[0] && y === t[1]));
+      if (larvae) {
+        const left = larvae.expiresRound - s.round;
+        parts.push(`Crawling larvae · ${larvae.damage} LF on entry or at turn start · ${left} round${left === 1 ? "" : "s"} left · Burn or flood to clear.`);
+      }
       const below = belowMarks().find((m) => m.x === t[0] && m.y === t[1]); if (below) parts.push(`${below.name} · ${below.how}`);
       const siteLayer = s.site?.stacks?.[t.join(",")]?.[0]; if (siteLayer) parts.push(`Site: ${siteLayer.name}`);
       if (U.mode === "target" && U.sel?.tg) { const legal = U.sel.tg.legal.find(row => row.at[0] === t[0] && row.at[1] === t[1]); if (legal?.borrowSource) parts.push(`Borrow soil from (${legal.borrowSource.join(",")}) · +2 ΦF · +10 AP.`); if (legal?.dustFill) parts.push("Dust to Soil: form this fill from airborne dust."); }
@@ -7997,15 +8031,16 @@
     function christmasSpeech(resume) {
       retireChristmasCard();
       const arena = $("ccCanvas")?.parentElement;
-      if (!XM || !arena || testBattle() || !XM.speaks(U.account, U.s)) return false;
+      if (!XM || !arena || testBattle() || U.christmasSpeechBattle === U.s || !XM.speaks(U.account, U.s)) return false;
       const side = host.querySelector(".cc-side");
       U.narrationHold = true; if (side) side.inert = true;
       U.christmasCard = XM.mount(arena.ownerDocument, arena, () => {
         U.christmasCard = null; U.narrationHold = false; if (side) side.inert = false;
+        U.christmasSpeechBattle = U.s;
         U.account = XM.hear(U.account); saveAccount();
         showDialogueFrom(1);   // what was said as the fight opened ran out behind his card; from 1, as he has just done his own greeting
         resume();   // the fight begins again, and now nobody has anything to say
-      });
+      }, XM.speechLines?.(U.account));
       return true;
     }
     // Talk Her Down (CVD2): the panel holds the board while it is up, says one line, and comes back with what that line did.

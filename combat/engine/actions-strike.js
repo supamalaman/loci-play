@@ -253,7 +253,8 @@
         log(s, { kind: "act", actor: a.id, target: unit?.id || null, emergentIdea: "fulcrumThrow", tiles: [[px, py], land], text: `${a.name} lifts ${thing} and throws ${unit ? "them" : "it"} to (${land.join(",")})${struck ? `, into ${struck.name}` : ""}.`, why: ["Fulcrum Throw: Timing + Leverage held together."] });
         if (unit) {
           if (held) unit.status.grappled = null;
-          unit.x = land[0]; unit.y = land[1]; applyEntryEffects(s, a, unit, land[0], land[1], "is thrown onto");
+          const from = [unit.x, unit.y];
+          unit.x = land[0]; unit.y = land[1]; applyEntryEffects(s, a, unit, land[0], land[1], "is thrown onto", from);
           ClassRuntime?.hunterForcedMove?.(s, a, unit, classH());   // Big Game Hunter: a throw knocks Charged loose (merge spec H3a)
           if (unit.side !== a.side && !unit.defeated) hit(s, a, unit, inst, T.damage * (held ? T.heldMul : 1), [`Thrown: ${T.damage} base${held ? `, ×${T.heldMul} out of a hold` : ""}.`]);
         } else { obj.x = land[0]; obj.y = land[1]; }

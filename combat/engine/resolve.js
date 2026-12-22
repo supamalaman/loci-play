@@ -11,7 +11,7 @@
     const { EmergentIdeas, C, CRAFT, ClassRuntime, DIRS, MaidSystems, Performers, Postures, ab, actorAt, addStun, applyEntryEffects, applyFall, areaRecipients,
       areaTiles, barrierAt, bossRules, classH, clone, conceptName, createSuccessionPatch, dist, disturbSuccession, dreamCanReach, edgeUsed, findOpp,
       footprint, hasTrait, heightAt, hit, inside, insightRules, keepDreamPositions, key, line, lineStop, log, manifest, negateAtBarrier, opponentsOn, patchAt,
-      paths, pickupRules, presidentContext, presidentEffects, presidentRules, presidentUnits, recordEarthMoved, refreshDrowning, resolvePrune,
+      paths, pickupRules, presidentContext, presidentEffects, presidentRules, presidentUnits, recordEarthMoved, refreshDrowning, refreshFloes, resolvePrune,
       schedule, setPatchStage, settleDeferredCharge, settleHomeward, strikeTarget, structures, surfaceAt, syncPresidentUnit, target, tileAt, unitAt, vegetation, visageGaze, waterAt,
       wildRules } = H;
     const seededChance = (...args) => H.seededChance(...args);   // late binding: queries installs after resolve
@@ -19,6 +19,15 @@
     const INS = () => (typeof module === "object" && module.exports ? (() => { try { return require("../workshop/instruments.js"); } catch { return null; } })() : globalThis.ConceptCombatWorkshopInstruments) || null;   // Resonant Heirlooms JI1
     const SN1A2 = () => (typeof module === "object" && module.exports ? (() => { try { return require("../mythic-plants/sammu.js"); } catch { return null; } })() : globalThis.ConceptCombatSammu) || null;   // Šammu SN1a2: Tend, Borrowed Years, the reactive Sleeve (lazy per call, like the sap line: the page may load this part first)
     const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
+    const slamHit = (s, src, victim, inst, baseDmg, whyLines, opts) => {
+      let dmg = baseDmg;
+      if (dmg > 0 && hasTrait(victim, "inertialAcclimation") && victim.inertialAcclimationRound !== s.round) {
+        victim.inertialAcclimationRound = s.round;
+        dmg = Math.max(0, dmg - 2);
+        whyLines = [...whyLines, "Inertial Acclimation absorbs 2 LF of the first collision this round."];
+      }
+      return hit(s, src, victim, inst, dmg, whyLines, opts);
+    };
 
     // Bastion Collapse (Mala and Muse, 2026-10-15): count the boundaries within the area's reach of the caster, at most
     // fold.cap: each barrier and each ward (consumed), each solid wall tile or blocking object (counted, left standing),
@@ -52,7 +61,7 @@
       why.push(`Folds ${counted} boundar${counted === 1 ? "y" : "ies"} (${barriers.length} barrier${barriers.length === 1 ? "" : "s"}, ${warded.length} ward${warded.length === 1 ? "" : "s"}, ${walls} wall tile${walls === 1 ? "" : "s"}${region ? `, ${edges} dream edge` : ""}; at most ${F.cap}): ${F.base} + ${F.per} x ${counted}.`);
       return { ...inst, potency: F.base + F.per * counted + (inst.plainCup || 0) };
     }
-    function resolveAbility(s, a, inst) {
+    function resolveAbility(s, a, inst, areaHooks = null) {
       if(H.Contracts&&!H.Contracts.allowed(s,a,inst)){log(s,{kind:"contract",actor:a.id,text:"The copied effect cannot bypass its written contract."});inst.refused=true;return;}
       if (!s.preview) H.fruitSoak?.(s, inst);   // Sinkerfruit: a technique that moves water soaks the eaters it reaches
       const ink = a.riteAugment?.checked?.[inst.ability] && a.riteAugment.charges > 0;
@@ -81,7 +90,7 @@
       inst = { ...inst, tiles: inst.tiles.filter(([x,y])=>dreamCanReach(s,a,inst,x,y)), targets: (inst.targets || []).filter(id=>!s.actors[id] || dreamCanReach(s,a,inst,s.actors[id].x,s.actors[id].y)) };
       const beforeDream = s.dreamSpace?.region ? clone(s) : null;
       H.Christmas?.before(s,a,inst);   // CVD1 (engine/christmas.js)
-      try { return resolveDreamAbility(s,a,inst); } finally { if(beforeDream) keepDreamPositions(s,beforeDream); Performers?.afterTechnique(s,a,inst,classH()); ClassRuntime?.shardback?.shardRainBerms?.(s,a,inst,H,log); if(!s.preview) ClassRuntime?.attendantPulse?.(s,a,inst,classH()); H.Tally?.afterResolve(s,a,inst); H.GaiaMoves?.after(s,a,inst); H.Christmas?.after(s,a,inst); if(!s.preview) H.Longtermism?.afterTechnique(s,a,inst); }
+      try { return resolveDreamAbility(s,a,inst,areaHooks); } finally { if(beforeDream) keepDreamPositions(s,beforeDream); Performers?.afterTechnique(s,a,inst,classH()); ClassRuntime?.shardback?.shardRainBerms?.(s,a,inst,H,log); if(!s.preview) ClassRuntime?.attendantPulse?.(s,a,inst,classH()); H.Tally?.afterResolve(s,a,inst); H.GaiaMoves?.after(s,a,inst); H.Christmas?.after(s,a,inst); if(!s.preview) H.Longtermism?.afterTechnique(s,a,inst); }
     }
     function resolveScribedEffects(s,a,inst){
       let recipients=(inst.targets||[]).map(id=>s.actors[id]||(s.wild||[]).find(w=>w.id===id)).filter(t=>t&&!t.defeated&&(t.side!==a.side||inst.target==="ally")&&(inst.delivery==="line"||!H.Instinct.hidden(a,t)));   // a committed single-target hit passes over a lying foe
@@ -117,7 +126,7 @@
         }
       }
     }
-    function resolveDreamAbility(s, a, inst) {
+    function resolveDreamAbility(s, a, inst, areaHooks = null) {
       const ledgerTarget = inst.aim && actorAt(s, ...inst.aim);
       if (ledgerTarget?.kind === "asset" && ledgerTarget.ledgerOwner && !ledgerTarget.defeated && ((["tick", "rewind"].includes(inst.ability) && ledgerTarget.side === a.side) || (inst.ability === "clinch" && ledgerTarget.side !== a.side))) {
         const L = typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
@@ -140,7 +149,7 @@
       // every boss effect to damage/guard. If the adapter ever preserves custom effects,
       // prefer inst.effect === "visage".
       if (inst.ability === "boss_emissary_unbearableVisage") { visageGaze(s, a, inst.tiles); return; }
-      { const t = H.Greedigut?.resolve(s, a, inst, why) || H.Cryptobiosphere?.resolve(s, a, inst) || H.GaiaMoves?.resolve(s, a, inst) || H.Tally?.resolve(s, a, inst, why); if (t === true) return; if (t) inst = t; }   // Exile G1 Notice; CB2 spore/root/curl/knit; the ledger boss (engine/tally.js)
+      { const t = H.Greedigut?.resolve(s, a, inst, why) || H.Cryptobiosphere?.resolve(s, a, inst) || H.GaiaMoves?.resolve(s, a, inst) || H.KaijuMoves?.resolve(s, a, inst) || H.DragonMoves?.resolve(s, a, inst) || H.Tally?.resolve(s, a, inst, why); if (t === true) return; if (t) inst = t; }   // Exile G1 Notice; CB2 spore/root/curl/knit; the ledger boss (engine/tally.js); Dragon: the ward, the wings, the fires
       if (inst.ability === "bastionCollapse" && ab(inst.ability)?.fold) inst = bastionFold(s, a, inst, why);   // Bastion Collapse: the boundaries in reach set its weight
       if (inst.effect === "imaginedRehearsal") {
         a.status.imaginedRehearsal = { label: "Pictured arrival", owner: a.id, hints: C.rules.imagination.rehearsalHints, expiresAt: a.ownerTurns + 1 };
@@ -654,10 +663,31 @@
       if(inst.effect==="overgrowth"){
         const onTiles=new Set((inst.tiles||[]).map(([x,y])=>x+","+y));
         const meal=s.film?.kind==="banquet"?(typeof module==="object"&&module.exports?require("../banquet/banquet.js"):globalThis.ConceptCombatBanquet):null;   // the Chef's table: an accepted guest is not rooted by her host's side (spec 5d G2)
-        const foes=Object.values(s.actors).filter(u=>!u.defeated&&!u.status?.buried&&u.side!==a.side&&onTiles.has(u.x+","+u.y)&&!meal?.pairHolds(s,a,u));
-        resolveAbility(s,a,{...inst,effect:"damage"});
+        const enemy = u => u.side !== a.side;
+        const foes=Object.values(s.actors).filter(u=>!u.defeated&&!u.status?.buried&&enemy(u)&&onTiles.has(u.x+","+u.y)&&!meal?.pairHolds(s,a,u));
+        // R-20261221-46. areaRecipients already checks every footprint tile. Its wild targets
+        // are proxies with side "wild", and each hit replaces s.wild. Keep ids across those hits.
+        const caught = new Set();
+        resolveAbility(s, a, { ...inst, effect: "damage", wildHoldRounds: ab("overgrowth").wildHoldRounds }, {
+          includeTarget(t) {
+            if (!t.wild) return enemy(t);
+            const m = s.wild.find(u => u.id === t.id);
+            return m && !m.done && m.lf > 0 && enemy(m);
+          },
+          // An earlier hit can break a chant. A sealed dream can still turn away a covered tile.
+          onWildHit(id) { caught.add(id); }
+        });
         let rooted=0,seeded=0;
         for(const u of foes){const t=s.actors[u.id]; if(!t||t.defeated) continue; t.status.entangled={lostMove:99,expiresAt:t.ownerTurns+1}; rooted++;}
+        if (caught.size) {
+          for (const m of s.wild) {
+            if (!caught.has(m.id) || m.done || m.lf <= 0) continue;
+            rooted++;
+          }
+          // Retire cached routes at once. Preserve unrelated warnings, including water surges.
+          const tells = wildRules.telegraph(H.wildSnapshot(s)).filter(t => caught.has(t.id));
+          s.wildTelegraphs = s.wildTelegraphs.filter(t => !caught.has(t.id)).concat(tells);
+        }
         for(const [x,y] of inst.tiles||[]) if(!actorAt(s,x,y)&&seedThorn(s,a,x,y,{dmg:3,duration:2,slow:false})) seeded++;
         log(s,{kind:"effect",actor:a.id,tiles:inst.tiles,text:`Overgrowth keeps ${rooted} and seeds ${seeded} tiles.`,why:["Entangled: no movement until it clears."]});
         return;
@@ -705,7 +735,7 @@
       }
       if(inst.effect==="ambush"){
         const enemy=Object.values(s.actors).filter(t=>!t.defeated&&t.side!==a.side).sort((x,y)=>dist(s,a.x,a.y,x.x,x.y)-dist(s,a.x,a.y,y.x,y.y))[0];let moved=0;
-        if(enemy){const P=paths(s,a.x,a.y,3,"move"),choices=[...P.dist.entries()].map(([k,n])=>{const to=k.split(",").map(Number);return {to,n,d:dist(s,to[0],to[1],enemy.x,enemy.y)}}).sort((x,y)=>y.d-x.d||y.n-x.n);const pick=choices.find(x=>x.n>0);if(pick){const route=P.pathTo(...pick.to)||[];let prev=[a.x,a.y];for(const [x,y] of route.slice(1)){a.x=x;a.y=y;moved++;applyEntryEffects(s,a,a,x,y,"retreats through");prev=[x,y];if(a.defeated)break;}a.moved=moved>0;}}
+        if(enemy){const P=paths(s,a.x,a.y,3,"move"),choices=[...P.dist.entries()].map(([k,n])=>{const to=k.split(",").map(Number);return {to,n,d:dist(s,to[0],to[1],enemy.x,enemy.y)}}).sort((x,y)=>y.d-x.d||y.n-x.n);const pick=choices.find(x=>x.n>0);if(pick){const route=P.pathTo(...pick.to)||[];let prev=[a.x,a.y];for(const [x,y] of route.slice(1)){a.x=x;a.y=y;moved++;applyEntryEffects(s,a,a,x,y,"retreats through",prev);prev=[x,y];if(a.defeated)break;}a.moved=moved>0;}}
         if(!a.defeated)a.status.ambush={owner:a.id,potency:inst.potency*inst.mult,expiresAt:a.ownerTurns+(inst.duration||1),hit:[]};
         log(s,{kind:"effect",actor:a.id,tiles:[[a.x,a.y]],text:`${a.name} feigns a retreat${moved?` of ${moved} tiles`:""}; anyone who moves closer before their next turn risks the ambush.`});return;
       }
@@ -722,18 +752,18 @@
             if(u&&u!==a){if(u.side!==a.side&&!u.defeated){passed.push(u.id);strikeTarget(s,a,u,inst,inst.potency*inst.mult,[...why,CD.stopAtFirst?"Propulsion stops beside the first enemy on its line.":"Full Throttle passes over and strikes everyone on its line."]);}
               if(CD.stopAtFirst)break;continue;}   // an ally or a struck enemy: Propulsion stops here, Full Throttle flies over them
             land=[x,y];}
-          if(land[0]!==a.x||land[1]!==a.y){a.x=land[0];a.y=land[1];applyEntryEffects(s,a,a,land[0],land[1],CD.passOver?"lands at":"dashes to");}
+          if(land[0]!==a.x||land[1]!==a.y){const from=[a.x,a.y];a.x=land[0];a.y=land[1];applyEntryEffects(s,a,a,land[0],land[1],CD.passOver?"lands at":"dashes to",from);}
           log(s,{kind:"move",actor:a.id,tiles:[[a.x,a.y]],text:`${a.name} ${CD.soarOver?`soars the line${passed.length?`, striking ${passed.length}`:""}`:CD.passOver?`flies the line${passed.length?`, striking ${passed.length}`:""}`:"dashes in a straight line"}${stopped?" and stops at an obstacle":""}.`,why:[CD.soarOver?"Nothing but the edge ends a Soaring Strike.":CD.passOver?"Nothing but a wall or the edge ends Full Throttle.":"Propulsion goes straight until something is in the way."]});return;
         }
         for(let i=1;i<=4;i++){const x=a.x+dx,y=a.y+dy;if(!inside(s,x,y)){stopped=true;break;}const wall=barrierAt(s,x,y),tile=tileAt(s,x,y);
-          if(tile.blocksMove||(wall&&!wall.passable)){hit(s,a,a,null,6,["The charge collides with a blocking wall."],{label:"Collision",damageType:"nigredo"});stopped=true;break;}
+          if(tile.blocksMove||(wall&&!wall.passable)){slamHit(s,a,a,null,6,["The charge collides with a blocking wall."],{label:"Collision",damageType:"nigredo"});stopped=true;break;}
           const u=actorAt(s,x,y);
           if (u?.status?.buried) { stopped=true; break; }
           if(u&&u.side===a.side&&u!==a&&inst.ability==="landslide"){log(s,{kind:"move",actor:a.id,target:u.id,tiles:[[a.x,a.y]],text:`${a.name} halts before ${u.name}: the slope spares its own.`,why:["Landslide strikes every foe — allies are never entered, struck, or thrown."]});stopped=true;break;}   // J6; gated on Landslide at merge (Pantry): other charges, such as the Unstoppable ultimate, keep their shipped behaviourr: allies end the charge untouched
-          if(u){const anchored=!!(u.status.anchor||u.status.immovable);if(anchored){hit(s,a,u,inst,6,["An anchored or immovable body stops the charge; both collide."],{label:"Collision",damageType:"nigredo"});hit(s,u,a,null,6,["The charge meets an immovable body."],{label:"Collision",damageType:"nigredo"});stopped=true;break;}
-            strikeTarget(s,a,u,inst,inst.potency*inst.mult,why);const sx=dy,sy=-dx,nx=u.x+sx,ny=u.y+sy;if(inside(s,nx,ny)&&!actorAt(s,nx,ny)&&!tileAt(s,nx,ny).blocksMove&&!barrierAt(s,nx,ny)){u.x=nx;u.y=ny;log(s,{kind:"move",actor:a.id,target:u.id,tiles:[[nx,ny]],text:`${u.name} is thrown aside to (${nx},${ny}).`,why:["The charge throws victims aside; a blocked landing collides instead."]});applyEntryEffects(s,a,u,nx,ny,"is thrown to");}else hit(s,a,u,null,6,["The sideways throw meets an obstacle."],{label:"Collision",damageType:"nigredo"});
+          if(u){const anchored=!!(u.status.anchor||u.status.immovable);if(anchored){slamHit(s,a,u,inst,6,["An anchored or immovable body stops the charge; both collide."],{label:"Collision",damageType:"nigredo"});slamHit(s,u,a,null,6,["The charge meets an immovable body."],{label:"Collision",damageType:"nigredo"});stopped=true;break;}
+            strikeTarget(s,a,u,inst,inst.potency*inst.mult,why);if(H.DragonMoves?.hovering(u)){stopped=true;break;}const sx=dy,sy=-dx,nx=u.x+sx,ny=u.y+sy;if(inside(s,nx,ny)&&!actorAt(s,nx,ny)&&!tileAt(s,nx,ny).blocksMove&&!barrierAt(s,nx,ny)){const from=[u.x,u.y];u.x=nx;u.y=ny;log(s,{kind:"move",actor:a.id,target:u.id,tiles:[[nx,ny]],text:`${u.name} is thrown aside to (${nx},${ny}).`,why:["The charge throws victims aside; a blocked landing collides instead."]});applyEntryEffects(s,a,u,nx,ny,"is thrown to",from);}else slamHit(s,a,u,null,6,["The sideways throw meets an obstacle."],{label:"Collision",damageType:"nigredo"});
           }
-          a.x=x;a.y=y;applyEntryEffects(s,a,a,x,y,"charges through");if(a.defeated)break;
+          const from=[a.x,a.y];a.x=x;a.y=y;applyEntryEffects(s,a,a,x,y,"charges through",from);if(a.defeated)break;
         }
         log(s,{kind:"move",actor:a.id,tiles:[[a.x,a.y]],text:`${a.name} completes the straight charge${stopped?" against an obstacle":""}.`,why:["The charge advances tile by tile; walls, anchored targets, and immovable targets end it."]});return;
       }
@@ -772,7 +802,7 @@
       if(inst.effect==="fly"){   // J6 Short Flight: the landing was validated at aim time; the sky between is free
         const [x,y]=inst.tiles[0]||[];
         if(x==null||!inside(s,x,y)||actorAt(s,x,y)||tileAt(s,x,y).blocksMove||barrierAt(s,x,y)){log(s,{kind:"miss",actor:a.id,text:`${a.name} cannot land there; the flight fizzles.`});return;}
-        const from=[a.x,a.y];a.x=x;a.y=y;applyEntryEffects(s,a,a,x,y,"lands at");
+        const from=[a.x,a.y];a.x=x;a.y=y;applyEntryEffects(s,a,a,x,y,"lands at",from);
         log(s,{kind:"move",actor:a.id,tiles:[[x,y]],text:`${a.name} flies from (${from[0]},${from[1]}) to (${x},${y}).`,why:["Short Flight ignores terrain, height, and walls between — but must land on open ground."]});return;
       }
       if(inst.effect==="rally"){   // J6 Rally: the noble soul lends its voice (capped, like all earned Inspiration)
@@ -785,7 +815,7 @@
         const t=s.actors[inst.targets[0]];
         if(!t||t.defeated||t===a||t.status?.immovable||t.status?.anchor){log(s,{kind:"miss",actor:a.id,text:`${a.name}'s plot twist finds no one to turn.`});return;}
         const [ax,ay]=[a.x,a.y];a.x=t.x;a.y=t.y;t.x=ax;t.y=ay;ClassRuntime?.hunterForcedMove?.(s,a,t,classH());   // Big Game Hunter: a swap is a forced move on t (merge spec H3a); the caster moved herself
-        applyEntryEffects(s,a,a,a.x,a.y,"twists to");applyEntryEffects(s,a,t,t.x,t.y,"is twisted to");
+        applyEntryEffects(s,a,a,a.x,a.y,"twists to",[ax,ay]);applyEntryEffects(s,a,t,t.x,t.y,"is twisted to",[a.x,a.y]);
         log(s,{kind:"move",actor:a.id,target:t.id,tiles:[[a.x,a.y],[t.x,t.y]],text:`${a.name} and ${t.name} trade places: the plot twists.`,why:["Plot Twist rewrites two positions at once; anchored bodies refuse."]});return;
       }
       if(inst.effect==="coronate"){   // J6 Coronation: the crown outranks the cap
@@ -1248,7 +1278,7 @@
       }
       if (inst.ability === "dohyoEdge" && !s.outcome) { if (s.modeSetup?.mode === "sumo") { a.status.edgeStance = { label: "Dohyō Edge", owner: a.id, expiresAt: a.ownerTurns + 2 }; log(s, { kind: "effect", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} digs in at the dohyō edge: shoves move them one tile less for two turns.` }); } else log(s, { kind: "effect", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} looks for the clay's edge and finds none: Dohyō Edge needs a sumo bout.` }); }   // Sumo S2: a self stance; the knock path reads it
       const recipients = areaRecipients(s, a, inst, inst.tiles, true);
-      const targets = recipients.targets;
+      const targets = areaHooks?.includeTarget ? recipients.targets.filter(areaHooks.includeTarget) : recipients.targets;
       if (targets.length > 1) s.stats.multiHits += 1;
       if (!targets.length) log(s, { kind: "miss", actor: a.id, text: `${inst.name} hits no one.`, why: ["Nobody stands on the committed tiles."] });
       const auditAreaInst=inst;
@@ -1256,7 +1286,9 @@
         const inst=ClassRuntime?.auditor.forTarget(auditAreaInst,t)||auditAreaInst;
         const lfBefore = t.lf;
         const splash = splashMult(t, inst);
-        strikeTarget(s, a, t, inst, inst.potency * inst.mult * splash.mult, splash.why ? why.concat(recipients.why, [splash.why]) : why.concat(recipients.why));
+        const dealt = strikeTarget(s, a, t, inst, inst.potency * inst.mult * splash.mult, splash.why ? why.concat(recipients.why, [splash.why]) : why.concat(recipients.why));
+        if (t.wild && dealt > 0) areaHooks?.onWildHit?.(t.id);
+        if (inst.ability === "boss_kaiju_wingDrone") H.KaijuMoves.shake(s, a, t);
         if (inst.seedLodge && t.lf < lfBefore) lodgeSeeds(s, a, t, inst);
         if (inst.seedThorn && t.lf < lfBefore && seedThorn(s, a, t.x, t.y, inst.seedThorn)) log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${inst.seedThorn.label || "Thorns"} spring up where ${inst.name} struck (${t.x},${t.y}).`, why: [`Entering the tile deals ${inst.seedThorn.dmg}.`] });
         if (inst.knockback && !t.defeated && !s.outcome) knock(s, a, t, inst.knockback, inst, "push");
@@ -1404,9 +1436,9 @@
     function applyTerrainDamage(s, source, inst) {
       const definition = ab(inst.ability);
       if (vegetation && s.arena.objects?.length) {
-        const area = ["radius", "plus", "line"].includes(inst.area.shape) && inst.delivery !== "line";
+        const area = (["radius", "plus", "line"].includes(inst.area.shape) || inst.ability === "boss_dragon_fireBreath") && inst.delivery !== "line";
         let result = null;
-        if (area) result = vegetation.areaImpact(moduleArena(s.arena), inst.tiles, inst.potency * inst.mult, { from: [source.x,source.y], channel: inst.damageType, damageMul: source.passives?.objectDamageMul || 1, destructive: !!inst.destructive });
+        if (area) result = vegetation.areaImpact(moduleArena(s.arena), inst.tiles, inst.potency * inst.mult, { from: [source.x,source.y], channel: inst.damageType, wallMul: inst.wallMul, damageMul: source.passives?.objectDamageMul || 1, destructive: !!inst.destructive });
         else if (inst.delivery === "placed") {
           let arena = moduleArena(s.arena), events = [];
           for (const [x,y] of inst.tiles) { const obj = arena.objects.find(o => o.x === x && o.y === y); if (obj) { const r = vegetation.attackObject(arena, obj.id, inst.potency * inst.mult, { from: [source.x,source.y], channel: inst.damageType, damageMul: source.passives?.objectDamageMul || 1, destructive: !!inst.destructive }); arena = r.arena; events.push(...r.events); } }
@@ -1421,7 +1453,7 @@
         if (control >= 1) log(s, { kind: "terrain", actor: source.id, tiles: inst.tiles, text: `${source.name} knows this ground: a controlled strike, and the dirt is left whole.` });
         else {
           const arena = moduleArena(s.arena), r = structures.groundImpact(arena, inst.holdCliffs ? inst.tiles.filter(([x, y]) => !structures.cliffInfo(arena, x, y)) : inst.tiles, inst.potency * inst.mult * (source.passives?.groundDamageMul || 1) * (1 - control), { from: [source.x,source.y], channel: inst.damageType, destructive: !!inst.destructive });
-          s.arena = engineArena(r.arena); applyTerrainEvents(s, source, r.events);
+          s.arena = engineArena(r.arena); applyTerrainEvents(s, source, r.events); refreshFloes(s, r.events);
           const solid = r.events.find(ev => ev.solid)?.solid || 0;
           if (solid) H.landWound(s, source, "groundTile", solid * (1 - control), inst.tiles);
         }
@@ -1636,7 +1668,7 @@
         place(nx, ny);
         log(s, { kind: "move", actor: t.id, forced: true, direction, path: [inst.from, inst.to], text: direction === "pressure" ? `The pressure moves ${t.name} to (${nx},${ny}).` : `The current drags ${t.name} downstream to (${nx},${ny}).` });
         applyFall(s, null, t, heightAt(s, x, y), heightAt(s, nx, ny), false, direction === "pressure" ? "shoved" : "carried by the current");
-        if (!t.defeated) applyEntryEffects(s, null, t, nx, ny, "is carried into");
+        if (!t.defeated) applyEntryEffects(s, null, t, nx, ny, "is carried into", inst.from);
         checkOw(x, y);
         return;
       }
@@ -1646,7 +1678,8 @@
       }
       if (t.id === a.id) { log(s, { kind: "note", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} shoves against themselves and goes nowhere.`, why: ["A shove needs someone else to push against."] }); return; }   // zero-vector displacement is undefined; decline it instead of inventing a self-collision
       const sign = direction === "pull" ? -1 : 1;
-      const [hx, hy] = t.wild || t.beast ? H.nearTile(t, a.x, a.y) : [t.x, t.y], [ox, oy] = a.beast ? H.nearTile(a, hx, hy) : [a.x, a.y];   // a beast wider than one tile (the Kraken) is shoved from the side that was hit, not from its corner
+      const slam = inst?.ability === "boss_kaiju_carapaceSlam";
+      const [hx, hy] = t.wild || t.beast || slam ? H.nearTile(t, a.x, a.y) : [t.x, t.y], [ox, oy] = a.beast || slam ? H.nearTile(a, hx, hy) : [a.x, a.y];   // a beast wider than one tile (the Kraken) is shoved from the side that was hit, not from its corner
       const dx = Math.sign(hx - ox) * sign, dy = Math.sign(hy - oy) * sign;
       let [sx, sy] = Math.abs(hx - ox) >= Math.abs(hy - oy) ? [dx, 0] : [0, dy];
       if (waterPull) {
@@ -1673,50 +1706,50 @@
       }
       if (footBlock) {
         log(s, { kind: "slam", actor: a.id, target: t.id, tiles: footprint(t), text: `${t.name} braces: its whole body would not fit at (${nx},${ny}); ${s.rules.slamDamage} LF collision damage.`, why: ["A woken body is moved footprint-whole; terrain or a barrier inside the new footprint stops the shove."] });
-        hit(s, a, t, null, s.rules.slamDamage, ["Collision with an obstacle inside the landing footprint."], { label: "Slam", damageType: "nigredo" });
+        slamHit(s, a, t, null, s.rules.slamDamage, ["Collision with an obstacle inside the landing footprint."], { label: "Slam", damageType: "nigredo" });
         rebound(s.rules.slamDamage);
       } else if (occupant) {
         log(s, { kind: "slam", actor: a.id, target: t.id, text: `${t.name} collides with ${occupant.name}; both take ${s.rules.collisionDamage} LF.`, why: ["An occupied landing tile converts forced movement into a collision."] });
-        hit(s, a, t, null, s.rules.collisionDamage, ["Collision from forced movement."], { label: "Collision", damageType: "nigredo" });
+        slamHit(s, a, t, null, s.rules.collisionDamage, ["Collision from forced movement."], { label: "Collision", damageType: "nigredo" });
         rebound(s.rules.collisionDamage);
-        if (!occupant.defeated) hit(s, t, occupant, null, s.rules.collisionDamage, ["Collision from forced movement."], { label: "Collision", damageType: "nigredo" });
+        if (!occupant.defeated) slamHit(s, t, occupant, null, s.rules.collisionDamage, ["Collision from forced movement."], { label: "Collision", damageType: "nigredo" });
       } else if (inside(s, nx, ny) && vegetation && s.arena.objects?.some((o) => o.x === nx && o.y === ny)) {
         const obj = s.arena.objects.find((o) => o.x === nx && o.y === ny);
         const r = vegetation.collide(moduleArena(s.arena), obj.id, n, { from: [t.x, t.y], channel: "nigredo", damageMul: a.passives?.objectDamageMul || 1 });
         s.arena = engineArena(r.arena); applyTerrainEvents(s, a, r.events);
         if (!r.unitMovesIn) {
           log(s, { kind: "slam", actor: a.id, target: t.id, tiles: [[nx, ny]], text: `${t.name} slams into ${vegetation.label(obj)}; ${s.rules.slamDamage} LF collision damage.`, why: ["The map object absorbs the shove and remains in the landing tile."] });
-          hit(s, a, t, null, s.rules.slamDamage, [`Collision with ${vegetation.label(obj)}.`], { label: "Slam", damageType: "nigredo" });
+          slamHit(s, a, t, null, s.rules.slamDamage, [`Collision with ${vegetation.label(obj)}.`], { label: "Slam", damageType: "nigredo" });
           rebound(s.rules.slamDamage);
         } else {
           const fromHeight = heightAt(s, t.x, t.y); place(nx, ny);
           if (r.crashedThrough) {   // Mala, 2026-10-16: thrown through infrastructure, feel the infrastructure (half its remaining HP)
             const dmg = Math.max(1, Math.ceil((obj.hp ?? obj.maxHp ?? 0) * (s.rules.crashThroughShare ?? 0.5)));
             log(s, { kind: "move", actor: t.id, forced: true, path: [[nx - sx * n, ny - sy * n], [nx, ny]], text: `${t.name} crashes through the ${vegetation.label(obj)} to (${nx},${ny}): ${dmg} LF.` });
-            hit(s, a, t, null, dmg, [`Crashing through ${vegetation.label(obj)} (${obj.hp ?? obj.maxHp} HP).`], { label: "Crash", damageType: "nigredo" });
+            slamHit(s, a, t, null, dmg, [`Crashing through ${vegetation.label(obj)} (${obj.hp ?? obj.maxHp} HP).`], { label: "Crash", damageType: "nigredo" });
           } else
             log(s, { kind: "move", actor: t.id, forced: true, path: [[nx - sx * n, ny - sy * n], [nx, ny]], text: `${t.name} is shoved through the damaged ${vegetation.label(obj)} to (${nx},${ny}).` });
           applyFall(s, a, t, fromHeight, heightAt(s, nx, ny), false, direction === "pull" ? "pulled" : "shoved");
-          applyEntryEffects(s, a, t, nx, ny, "is forced into");
+          applyEntryEffects(s, a, t, nx, ny, "is forced into", [nx - sx * n, ny - sy * n]);
           checkOw(nx - sx * n, ny - sy * n);
         }
       } else if (inside(s, nx, ny) && tileAt(s, nx, ny).blocksMove && !waterAt(s, nx, ny)) {
         log(s, { kind: "slam", actor: a.id, target: t.id, tiles: [[nx, ny]], text: `${t.name} slams into ${tileAt(s, nx, ny).name}; ${s.rules.slamDamage} LF collision damage.`, why: ["A blocking terrain face stops the shove."] });
-        hit(s, a, t, null, s.rules.slamDamage, ["Collision with blocking terrain."], { label: "Slam", damageType: "nigredo" });
+        slamHit(s, a, t, null, s.rules.slamDamage, ["Collision with blocking terrain."], { label: "Slam", damageType: "nigredo" });
         rebound(s.rules.slamDamage);
       } else if (inside(s, nx, ny) && barrierAt(s, nx, ny) && !barrierAt(s, nx, ny).passable) {
         log(s, { kind: "slam", actor: a.id, target: t.id, tiles: [[nx, ny]], text: `${t.name} slams against a blocking barrier; ${s.rules.slamDamage} LF collision damage.`, why: [`The ${direction} is stopped by a blocking barrier.`] });
-        hit(s, a, t, null, s.rules.slamDamage, ["Collision with a blocking barrier."], { label: "Slam", damageType: "nigredo" });
+        slamHit(s, a, t, null, s.rules.slamDamage, ["Collision with a blocking barrier."], { label: "Slam", damageType: "nigredo" });
         rebound(s.rules.slamDamage);
       } else if (inside(s, nx, ny) && heightAt(s, nx, ny) - heightAt(s, t.x, t.y) >= 2) {
         log(s, { kind: "slam", actor: a.id, target: t.id, tiles: [[nx, ny]], text: `${t.name} slams against a higher ledge; ${s.rules.slamDamage} LF collision damage.`, why: ["A ledge face stops the shove; the target remains on the near side."] });
-        hit(s, a, t, null, s.rules.slamDamage, ["Collision with a higher ledge."], { label: "Slam", damageType: "nigredo" });
+        slamHit(s, a, t, null, s.rules.slamDamage, ["Collision with a higher ledge."], { label: "Slam", damageType: "nigredo" });
         rebound(s.rules.slamDamage);
       } else if (inside(s, nx, ny) && (!barrierAt(s, nx, ny) || barrierAt(s, nx, ny).passable)) {
         const fromHeight = heightAt(s, t.x, t.y); place(nx, ny);
         log(s, { kind: "move", actor: t.id, forced: true, direction, path: [[nx - sx * n, ny - sy * n], [nx, ny]], text: `${t.name} is ${direction === "pull" ? "pulled" : "shoved"} to (${nx},${ny}).` });
         applyFall(s, a, t, fromHeight, heightAt(s, nx, ny), false, direction === "pull" ? "pulled" : "shoved");
-        applyEntryEffects(s, a, t, nx, ny, "is forced into");
+        applyEntryEffects(s, a, t, nx, ny, "is forced into", [nx - sx * n, ny - sy * n]);
         checkOw(nx - sx * n, ny - sy * n);
       } else if (!inside(s, nx, ny) && s.modeSetup?.mode === "sumo" && !s.film && (t.side === "player" || t.side === "enemy") && H.modeRules?.markRingOut) log(s, { kind: "ringOut", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: H.modeRules.markRingOut(t, a.id, true) });   // Sumo S1: shoved off the map is out of the ring
       else log(s, { kind: "note", actor: t.id, text: `${t.name} is pinned: nowhere to be ${direction === "pull" ? "pulled" : "shoved"}.` });
@@ -1792,7 +1825,7 @@
       ClassRuntime?.hunterForcedMove?.(s, a, t, classH());   // Big Game Hunter: an enemy's move knocks Charged loose (H3a); an ally's never does
       if (t.status?.establishedGuard) { t.status.establishedGuard = null; log(s, { kind: "effect", actor: t.id, text: `${t.name} is moved: Established Guard resets.` }); }
       log(s, { kind: "move", actor: t.id, forced: true, direction: "carry", path: [from, [tx, ty]], text: `${t.name} is carried to (${tx},${ty}).` });
-      if (!t.defeated) applyEntryEffects(s, a, t, tx, ty, "is carried to");
+      if (!t.defeated) applyEntryEffects(s, a, t, tx, ty, "is carried to", from);
       const overwatch = () => forcedOverwatch(s, t, from[0], from[1]);   // Overwatch fires on a unit carried into a watched ring, like any forced move (R-20261201-48)
       if (opts.after) opts.after.push(overwatch); else overwatch();   // a carrying pocket settles every landing first, so a watcher carried with her stands at her new tile when the ring is read
       return true;

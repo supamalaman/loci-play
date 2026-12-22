@@ -430,7 +430,7 @@
         const [tx, ty] = inst.tiles?.[0] || [a.x, a.y], from = [a.x, a.y];
         a.x = tx; a.y = ty; a.moved = true; markFeat(s, a, "locus.walk");
         log(s, { kind: "move", actor: a.id, path: [from, [tx, ty]], text: `${a.name} walks the rooms to the mark at (${tx},${ty}).`, why: ["Locusfruit, Ripe: a step to any tile you ended a turn on, no line needed. It provokes nothing, but what is on the tile you land on still happens."] });
-        H.applyEntryEffects?.(s, a, a, tx, ty);
+        H.applyEntryEffects?.(s, a, a, tx, ty, "enters", from);
         return true;
       }
       if (id === "memoryPalace") {
@@ -479,7 +479,7 @@
         const [tx, ty] = inst.tiles?.[0] || [a.x, a.y], from = [a.x, a.y];
         a.x = tx; a.y = ty; a.moved = true; markFeat(s, a, "mist.vapour");
         log(s, { kind: "move", actor: a.id, path: [from, [tx, ty]], text: `${a.name} steps through the fog to (${tx},${ty}).`, why: ["Mistfruit, Ripe: from fog to fog within 4 tiles, no line needed. It is a step: it provokes nothing."] });
-        H.applyEntryEffects?.(s, a, a, tx, ty);
+        H.applyEntryEffects?.(s, a, a, tx, ty, "enters", from);
         return true;
       }
       return false;
