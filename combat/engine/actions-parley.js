@@ -12,6 +12,7 @@
   return (function () {
     const { Bonds, Courtroom, MindDuel, Parley, classH, log, spendTempo } = H;
     const { Orders, talkCost, talkedTooFast } = K;
+    Parley?.useDealQuote?.((s, sub, delta) => H.Rep.quoteRep(s, sub, delta));
     const family = {
       declineOrder(s,a) {
         const order=a.pendingOrder;if(!order)return "There is no Executive Direction to decline.";
@@ -86,7 +87,7 @@
       },
       answerTerms(s, a, act) {   // Parley: accept or decline a talkative NPC's terms (no AP)
         if (!Parley) return "Parley is unavailable.";
-        return Parley.answerOffer(s, a, s.actors[act.target], !!act.accept, { log }) || undefined;
+        return Parley.answerOffer(s, a, s.actors[act.target], !!act.accept, { log, partWays: H.partWays, Rep: H.Rep }) || undefined;
       },
       mediate(s, a, act) {   // a hired mediator asks one enemy for a truce (engine/hires.js)
         return H.Hires.mediate(s, a, act) || undefined;
@@ -105,9 +106,10 @@
         { const no = H.Vows?.refuses(s, a, "parley"); if (no) return no; }   // Anonymous Benefactor (Charity)
         const t = s.actors[act.target];
         if (!t || t.defeated || H.Instinct.hidden(a, t)) return "There's no one to talk to.";
+        if (!Parley.talkReady(s, a) || Parley.locked(s, a.id, t.id)) return "Talk is closed for now.";
         const spend = spendTempo(s, a, talkCost(a, "talk", Parley.rules.npcTalkCost), "Talk"); if (spend) return spend;
         if (talkedTooFast(s, a, t, "talk")) { log(s, { kind: "parley", actor: a.id, target: t.id, fizzled: true, text: `${a.name} talks too fast and it goes past ${t.name}.`, why: ["Speed-Talker: half the action points, and it lands 85% as often."] }); return; }
-        const out = Parley.npcTalk(s, a, t, { log, MindDuel });
+        const out = Parley.npcTalk(s, a, t, { log, MindDuel, Factions: H.Factions });
         H.spreadByTalk?.(s, a, t);   // contagious ideas: a carrier's talk is a vector (faith)
         if (out === "talk" && MindDuel) { const opened = MindDuel.openDuel(s, a.id, t.id, { log, Parley }); if (opened) return opened; }
       },

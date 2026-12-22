@@ -49,10 +49,17 @@
       return ch?.subfaction === "rogues" && ch.standingKey === key && ch.values ? ch : null;
     }
     function repOf(s, sub) { const v = s?.crewRep?.[sub]; return Number.isFinite(v) && standingMeta(sub) ? v : REP_NEUTRAL; }
+    function quoteRep(s, sub, delta) {
+      const crew = standingMeta(sub);
+      if (!crew || !Number.isFinite(delta) || Math.round(delta) === 0) return null;
+      const had = repOf(s, sub), now = repClamp(had + delta);
+      return { sub, crew: crew.name, delta: now - had, had, now };
+    }
     function addRep(s, sub, delta, why) {   // returns the change that stuck (0 when clamped, unknown, or a group of Independents)
       const crew = standingMeta(sub);
-      if (!s || !crew || !Number.isFinite(delta) || Math.round(delta) === 0) return 0;
-      const had = repOf(s, sub), now = repClamp(had + delta); if (now === had) return 0;
+      const quote = s && quoteRep(s, sub, delta);
+      if (!quote?.delta) return 0;
+      const { had, now } = quote;
       (s.crewRep ||= {})[sub] = now;
       // Save only the latest explanation for a change that stuck. The rest of the log stays in this battle.
       if (crew.standingKey) (s.crewRepWhy ||= {})[sub] = why ? String(why) : `${crew.name} standing ${had} → ${now}.`;
@@ -730,6 +737,6 @@
       const wIds = Object.values(s.actors || {}).filter((u) => !u.defeated && u.id !== tp.owner && H.Traps.known(u, tp) && (u.id === unit.id || hasSight(s, u.x, u.y, x, y))).map((u) => u.id);
       return wIds.length ? noteDeed(s, "trap", { actor: s.actors[tp.owner], witnessIds: wIds, why: `${unit.name} stepped into your trap.` }) : 0;
     }
-    return { Sites, Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, exportKnowledgeCarry, Rep: { repOf, addRep, witnesses, rememberWitnesses, noteDeed, applyValuedDeed, trapSprung, allyFell, settle } };
+    return { Sites, Multitudes, Inspiration, PostHuman, Exposure, Support, Rites, carryOrder, exportKnowledgeCarry, Rep: { repOf, addRep, quoteRep, witnesses, rememberWitnesses, noteDeed, applyValuedDeed, trapSprung, allyFell, settle } };
   })();
 });

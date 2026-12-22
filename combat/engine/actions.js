@@ -125,8 +125,10 @@
     // Why a unit cannot move at all, whatever the destination (shared by `move` and Scramble so the two cannot drift).
     // ── movement costs (moved verbatim from engine.js core, tsukumogami cap K3 2026-10-29)
     // A big body that must fit its whole footprint where it moves or lands: a woken Tsukumogami, or a sized summon (MX2: the
-    // two-tile Max Genghis Khan), or a Kraken, wild or tamed (R-20261213-53). Big bosses keep their own rules (they are none of these).
-    const sized = (u) => !!u && !!(u.awakened || u.summon || isKraken(u)) && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1);
+    // two-tile Max Genghis Khan), or a big beast, wild or tamed: the Kraken (R-20261213-53), the Sasquatch (sasquatch-remainder S1,
+    // D2 R-20261129-33). Big bosses keep their own rules (they are none of these). The water rule stays the Kraken's alone (isKraken).
+    const bigBeast = (u) => !!(u.beast || u.wild || (u.form === "unit" && H.wildRules?.data?.monsters?.[u.kind]));
+    const sized = (u) => !!u && !!(u.awakened || u.summon || isKraken(u) || bigBeast(u)) && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1);
     // Where a MAX form's bigger body goes (MX2: the Khan's winged rhino, 2x1): east of him, else west; null = no room, and
     // the channel is refused before anything is spent. Open = inside, walkable, no water, no closed barrier, no unit, the
     // same dream side and astral region. Never a squeeze or an overlap. The action and the menu ask this one question.
@@ -160,7 +162,7 @@
       const size = H.wildRules?.data?.monsters?.[kind]?.size; if (!size) return undefined;
       for (let dy = 0; dy < size.h; dy++) for (let dx = 0; dx < size.w; dx++) {
         const u = { id: null, kind, size }, ax = x - dx, ay = y - dy;
-        if (inside(s, ax, ay) && !unitAt(s, ax, ay) && !(barrierAt(s, ax, ay) && !barrierAt(s, ax, ay).passable) && footOpen(s, u, ax, ay, "move")) return [ax, ay];
+        if (inside(s, ax, ay) && (isKraken(u) || !tileAt(s, ax, ay).blocksMove) && !unitAt(s, ax, ay) && !(barrierAt(s, ax, ay) && !barrierAt(s, ax, ay).passable) && footOpen(s, u, ax, ay, "move")) return [ax, ay];   // the corner too: a walker's corner is never set on a pillar (S1); a pool is the Kraken's water
       }
       return null;
     }

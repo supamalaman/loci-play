@@ -600,7 +600,7 @@
       llmEnabled: !!opts.llmBridge && !!params.socket, llmConnection: null, llmFailed: false, llmReady: true, llmSeq: 0, llmAbort: null, llmPaused: false, llmError: "", llmEpoch: 0, llmActorId: null, agentSessionUsed: false, llmBattleId: `loci-${Date.now().toString(36)}`, destroyed: false,
       report: null, reward: null, answered: null, deception: false, overclock: 0, quickened: "", prunePart: "foliage", gap: "north", sectionAxis:"row", projectionProperty:"height", projectionAxis:"east", fragmentKind:"cover", fragmentId:null, montageParts:["","",""], prototypeSource:"", recombineParts:["","",""], whatIfAs:"", observeInvest: 20, insightTarget: null, bubbles: [], packSelection: [], potSelection: [], pendingSummon: null, dialogueOn: store.get("loci:combat:dialogue", true), profile: store.get(PROFILE_KEY, { xp: 0, level: 1 }) };
     for (const name of UI_PARTS) Object.assign(U, root.ConceptCombatUiParts[name](U));
-    const { SPRITE, PLAYER_POSES, SPRITE_DIR, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, SPRITE_POSES, SPRITE_FACES_RIGHT, FACE_ART, asleepKaipo, faceFile, portraitSource, shouldFlipSprite, trueFormSummary, eventScenes } = root.ConceptCombatUiSprites;
+    const { SPRITE, PLAYER_POSES, SPRITE_DIR, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, SPRITE_POSES, SPRITE_FACES_RIGHT, FACE_ART, asleepKaipo, faceFile, portraitSource, shouldFlipSprite, trueFormSummary, eventScenes, isWardenSkin, wardenPose } = root.ConceptCombatUiSprites;
     // The stall's persuasion (FAME.md E2). account.self is { version, seed, traits } with no passives, so the Fame level never reached the haggle through it; this hands
     // Parley.persuasion the same fameAdd passive a battle unit carries (Fame F1). Level 0 passes the self untouched.
     const stallTalk = () => { if (!PY) return null; const self = U.account.self, fl = FM ? FM.levelFor(U.account) : 0; return PY.persuasion(fl > 0 ? { ...self, passives: { ...(self?.passives || {}), fameAdd: fl } } : self); };
@@ -949,13 +949,24 @@
       return { pose: "idle", img: poseSprites[spriteKey]?.idle || null };
     }
     const transformImages = new Map();
-    function transformImage(folder, frame) {
+    function transformImage(folder, frame, { retry = true } = {}) {
       const key = `${folder}/${frame}`;
       if (!transformImages.has(key)) {
         const img = new Image(); img.src = new URL(`combat/sprites/${key}.png`, document.baseURI).href;
-        img.onload = () => { if (U.s) draw(); }; img.onerror = () => transformImages.delete(key); transformImages.set(key, img);
+        img.onload = () => { if (U.s) draw(); };
+        if (retry) img.onerror = () => transformImages.delete(key);
+        transformImages.set(key, img);
       }
       const img = transformImages.get(key); return img.complete && img.naturalWidth ? img : null;
+    }
+    // Both views draw the same seeded move. Until its own file decodes the
+    // ordinary punch or block remains available, including in reduced motion.
+    function wardenDrawing(key, pose, unit) {
+      const move = wardenPose(key, pose, unit, U.s.seed, U.actions);
+      if (!move) return null;
+      // Keep a failed optional drawing cached, or Guard will retry on every frame.
+      const img = transformImage(move.folder, move.frame, { retry: false });
+      return img && { img, height: move.height, path: `${move.folder}/${move.frame}` };
     }
     const headImages = new Map();
     function headImage(speaker, face) {
@@ -3510,15 +3521,38 @@
       popup.classList.toggle("is-cast",phase>=(dodging?T.attack:300));popup.classList.toggle("is-hit",!dodging&&phase>=850);popup.classList.toggle("is-leaving",phase>=leaveAt);
       // Dodge order: vacated (in transit) → the attack misses the empty square → landed.
       popup.classList.toggle("is-vacated",dodging&&phase>=T.vacate);popup.classList.toggle("is-miss",dodging&&phase>=T.miss);popup.classList.toggle("is-landed",dodging&&phase>=T.land);
-      const setPose=(element,unit,pose,ability=null)=>{const key=unit.form?.golden?"gold-form":unit.form?.formId==="one_with_nature"?"gaia-form":unit.sprite;const folder=SPRITE_DIR[key]||(key==="gaia-form"?key:null);if(element&&folder){const special=ability&&POSES?.special?POSES.special(ability):null;const rp=resolvePose(key,pose,`${c.started}:${index}:${unit.id}`,special).pose;const url=`combat/sprites/${folder}/${rp}.png`;if(element.getAttribute("src")!==url)element.setAttribute("src",url);const prev=element.dataset.special;if(prev){element.classList.remove("cc-duel-special",`cc-duel-special-${prev}`);delete element.dataset.special;}if(special&&rp===special){element.classList.add("cc-duel-special",`cc-duel-special-${special}`);element.dataset.special=special;}}};
+      const duelSprite = (unit) => unit.form?.golden ? "gold-form" : unit.form?.formId === "one_with_nature" ? "gaia-form" : unit.sprite;
+      const setPose = (element, unit, pose, ability = null) => {
+        const key = duelSprite(unit);
+        const folder = SPRITE_DIR[key] || (key === "gaia-form" ? key : null);
+        if (!element || !folder) return;
+        const special=ability&&POSES?.special?POSES.special(ability):null;
+        const art = !special && (!ability || ability === "strike") && wardenDrawing(key, pose, unit);
+        const rp = art ? null : resolvePose(key, pose, `${c.started}:${index}:${unit.id}`, special).pose;
+        const url = `combat/sprites/${art ? art.path : folder + "/" + rp}.png`;
+        if (element.getAttribute("src") !== url) element.setAttribute("src", url);
+        if (art) element.dataset.standingHeight = art.height;
+        else delete element.dataset.standingHeight;
+        const prev = element.dataset.special;
+        if (prev) { element.classList.remove("cc-duel-special", `cc-duel-special-${prev}`); delete element.dataset.special; }
+        if (special && rp === special) { element.classList.add("cc-duel-special", `cc-duel-special-${special}`); element.dataset.special = special; }
+      };
       setPose(popup.querySelector(".attacker img"),scene.source,phase>=(dodging?T.attack:300)?scene.pose:"idle",scene.ability);
       if(dodging){setPose(popup.querySelector(".dodger img"),scene.dodger.before,phase>=T.land?"idle":phase>=T.vacate?"dodge":"idle");}
-      else popup.querySelectorAll(".defender img").forEach((img,i)=>{const t=scene.targets[i];setPose(img,t.before,phase>=850?(POSES?POSES.hitPose({defeated:t.after.defeated,status:t.before.status,warded:t.warded,amount:t.amount}):t.after.defeated?"knocked-out":"block"):"idle");});
+      else popup.querySelectorAll(".defender img").forEach((img, i) => {
+        const t = scene.targets[i];
+        // A Warden can choose Guard in the response window. It was absent in
+        // the snapshot before the reply but already reduced the incoming hit.
+        const guarding = t.after.status?.guard && isWardenSkin(duelSprite(t.before), t.before);
+        const pose = POSES ? POSES.hitPose({ defeated:t.after.defeated, status:t.before.status, guarding, warded:t.warded, amount:t.amount })
+          : t.after.defeated ? "knocked-out" : "block";
+        setPose(img, t.before, phase >= 850 ? pose : "idle");
+      });
       // Every pose shares idle's pixel scale; horizontal knockout art must stay low.
       popup.querySelectorAll("img.cc-duel-art").forEach(img=>{
         if(img.dataset.special)return;   // special art keeps its class height (ratio-scaled), not the canvas ratio
-        const idle=poseSprites[img.dataset.key]?.idle;
-        if(idle?.naturalHeight && img.naturalHeight) img.style.height=`${Math.max(1,img.closest(".cc-duel-figure").clientHeight-5)*img.naturalHeight/idle.naturalHeight}px`;
+        const standing = Number(img.dataset.standingHeight) || poseSprites[img.dataset.key]?.idle?.naturalHeight;
+        if (standing && img.naturalHeight) img.style.height = `${Math.max(1,img.closest(".cc-duel-figure").clientHeight-5)*img.naturalHeight/standing}px`;
       });
     }
     function closeAttackPopup() {
@@ -4010,6 +4044,7 @@
       }
       if (U.reading) { if (!U.readTimer) startReading(); return; }   // a pump from elsewhere never advances a wait already running
       if (U.s.outcome) return finish();
+      if (snailKnightEntrance()) return;
       if (U.theme && !U.themeMidShown && (THB?.midDue(U.theme, U.s) || SCN?.midDue(U.theme, U.s))) { U.themeMidShown = true; return openNarration("mid", () => pump()); }   // themed battle: its one mid-fight beat
       if (U.s.law && U.s.law.dispatch && (U.s.law.dispatch.pending || U.s.law.dispatch.autoArrived) && !U.dispatchPlayed) { U.dispatchPlayed = true; return playDispatch(() => pump()); }   // dispatch cutscene: three beats, then boots on the ground
       if (U.teachCard && showTeachCard()) return;   // Teach mode: the fight waits for the card
@@ -5006,10 +5041,12 @@
         }
         const now = performance.now(), recent = U.poseUntil[a.id];
         const book = actorKey === "investment-ledger" && root.ConceptCombatInvestorLedger?.card(U.s, a, E.geometry);
-        const pose = book ? book.stage : a.defeated || a.status?.playingDead ? (a.defeated && a.awakened && !a.settledBack ? "hurt" : "knocked-out") : a.status.guard ? "block"   // a collapse flashes hurt before the rubble; everything else falls as usual
+        const striking = a.status.guard && recent?.until > now && recent.pose === "punch" && wardenPose(actorKey, recent.pose, a, U.s.seed, U.actions);
+        const pose = book ? book.stage : a.defeated || a.status?.playingDead ? (a.defeated && a.awakened && !a.settledBack ? "hurt" : "knocked-out") : a.status.guard && !striking ? "block"   // a collapse flashes hurt before the rubble; everything else falls as usual
           : U.fxFrame?.poses?.[a.id] || (recent && recent.until > now ? recent.pose : (a.boss && a.conditions?.enraged ? "enraged" : a.status?.kneeling ? "knee" : (POSES ? POSES.idleFor(a, U.s?.rules?.ultimateChargeMax) : "idle")));
         // Alternates hold for one action (or one round for a standing pose), so a guard does not flicker between drawings.
-        let img = resolvePose(actorKey, pose, `${a.id}:${recent && recent.until > now ? recent.until : U.s.round}`).img || poses?.[pose], transformScale = 1;
+        const move = wardenDrawing(actorKey, pose, a);
+        let img = move?.img || resolvePose(actorKey, pose, `${a.id}:${recent && recent.until > now ? recent.until : U.s.round}`).img || poses?.[pose], transformScale = 1;
         const animation = U.transformAnimations[a.id];
         if (animation) {
           let elapsed = now - animation.started, frame = null;
@@ -5032,7 +5069,7 @@
           const artW = art.naturalWidth || art.width, artH = art.naturalHeight || art.height;
           // Poses share idle's pixel scale (as in the duel scene), so a low pose like knockback stays low instead of being stretched to standing height.
           const idleArt = !animation && poses?.idle?.naturalHeight ? poses.idle : null;
-          const poseRatio = !drawCast && idleArt && pose !== "idle" && artH ? Math.min(1.5, Math.max(.35, artH / idleArt.naturalHeight)) : 1;
+          const poseRatio = !drawCast && idleArt && pose !== "idle" && artH ? Math.min(1.5, Math.max(.35, artH / (move?.height || idleArt.naturalHeight))) : 1;
           const imageH = (pose === "knocked-out" && !a.boss ? tw * (asleepKaipo(a) ? .4 : .23) : tw * .568 * poseRatio) * (SPRITE_SCALE[actorKey] || ((a.size?.w || 1) > 1 || (a.size?.h || 1) > 1 ? BIG_UNIT_SCALE : 1)) * transformScale;   // a multi-tile unit with no scale of its own is drawn at the boss scale (Mala, 2026-10-27: wounded Gaia "is supposed to be larger")
           const imageW = drawCast ? 0 : imageH * artW / artH;
           // Keep the small book and balance legible even over a plant's canopy.
@@ -5529,7 +5566,10 @@
       if (t.id === "player" && !t.soulOf) panel.insertAdjacentHTML("beforeend", gearLine());
       if (FM?.respectTier && t.passives?.bossRespect > 0) panel.insertAdjacentHTML("beforeend", `<div class="cc-muted cc-gear-line"><b>Respect</b> ${t.passives.bossRespect} (${esc(FM.respectTier(t.passives.bossRespect))})</div>`);   // Respect (FAME.md 12.6): public, like LF
       panel.insertAdjacentHTML("beforeend", wantedLine(t));
-      if (PR) panel.insertAdjacentHTML("beforeend", `<div class="cc-muted cc-gear-line"><b>Beauty</b> ${PR.beautyOf(t)} · <b>Will</b> ${t.willpower ?? 10}/${t.maxWillpower ?? 10}</div>`);
+      if (PR) {
+        const note = PR.willNote(U.s, t);
+        panel.insertAdjacentHTML("beforeend", `<div class="cc-muted cc-gear-line"><b>Beauty</b> ${PR.beautyOf(t)} · <b>Will</b> ${t.willpower ?? 10}/${t.maxWillpower ?? 10}${note ? `<br>${esc(note)}` : ""}</div>`);
+      }
       if (DB && (DB.book(U.s, t.id).owed > 0 || U.s.debtVisits?.[t.id])) { const b = DB.book(U.s, t.id); panel.insertAdjacentHTML("beforeend", `<div class="cc-muted cc-gear-line"><b>Debt</b> ${b.owed}${b.lender ? ` (${(DB.LENDERS.find((l) => l.id === b.lender) || {}).name || b.lender})` : ""}${U.s.debtVisits?.[t.id] ? " · visit due" : ""}${U.s.round <= b.frozenUntil ? " · frozen" : ""}</div>`); }
       { const downs = E.mysteryOwnView(U.s, t.side).filter((c) => c.unitId === t.id);   // Mystery tray: own side sees all, foe sees the side count only
         const foeCount = t.side === "player" ? 0 : E.mysteryFoeView(U.s, t.side).count;
@@ -5567,7 +5607,7 @@
       }
       const eventNow = s.randomEventSchedule?.find(e => e.round === s.round);
       const nextEvent = s.randomEventSchedule?.find(e => !e.resolved);
-      $("ccBanner").innerHTML = s.outcome ? `<b>${s.outcome.winner === "player" ? "Victory" : s.outcome.winner === "enemy" ? "Defeat" : "Stopped"}</b><span class="cc-pip">Seeds ${U.account.seeds}</span>`
+      $("ccBanner").innerHTML = s.outcome ? `<b>${s.outcome.parted ? "Parted" : s.outcome.winner === "player" ? "Victory" : s.outcome.winner === "enemy" ? "Defeat" : "Stopped"}</b><span class="cc-pip">Seeds ${U.account.seeds}</span>`
         : `<span>Round ${s.round} · ${esc(s.arena.name)}${s.film?.kind === "banquet" ? " (the battle holds its breath)" : ""}</span><b style="color:${SPRITE[a.sprite] || "#e5e7eb"}">${esc(a.name)}${d.kind === "response" ? " · responding" : d.kind === "mind" ? " · arguing" : d.kind === "banquet" ? " · choosing" : "'s turn"}</b>` +
           `<span class="cc-pip" title="Persistent account currency">Seeds ${U.account.seeds}</span>` +
           (Board && U.account.board?.accepted ? `<span class="cc-pip" title="Contract: ${esc(Board.describe((U.account.board.postings || []).find((m) => m.id === U.account.board.accepted) || { condition: "gone", payout: 0 }, U.account))}">📋 Contract</span>` : "") +
@@ -5647,7 +5687,15 @@
         ...(() => { const td = XM && !testBattle() && E.talkDownOptions ? E.talkDownOptions(U.s, controlledId(U.s)) : null;   // CVD2: his daughter, once he has fallen first
           return td ? [{ id: "talkDown", label: `Talk Her Down · ${td.cost} AP a line`, off: td.off, help: `Speak to ${td.name} instead of fighting her. Each line costs ${td.cost} AP, and what you say matters. Three unkind lines in a row close the talk for this battle.` }] : []; })(),
         ...(() => { const po = E.parleyOptions ? E.parleyOptions(U.s, controlledId(U.s)) : { terms: [], offers: [] };   // Parley
-          return [...po.offers.flatMap(o => [{ id: `accept:${o.from}`, label: `Accept ${o.name}'s terms`, off: false, help: "Accept their peace offer. They leave the battle at the end of the turn without being defeated; other opponents remain. No AP cost." }, { id: `decline:${o.from}`, label: `Decline ${o.name}'s terms`, off: false, help: "Reject their peace offer. Conversation with this person closes for the rest of this battle. No AP cost." }]),
+          return [...po.offers.flatMap(o => {
+            const pass = o.kind === "pass";
+            return [
+              { id: `accept:${o.from}`, label: pass ? `Let ${o.name} pass` : `Accept ${o.name}'s terms`, off: false,
+                help: pass ? o.help : "Accept their peace offer. They leave the battle at the end of the turn without being defeated. Other opponents remain. No AP cost." },
+              { id: `decline:${o.from}`, label: pass ? `Refuse ${o.name} passage` : `Decline ${o.name}'s terms`, off: false,
+                help: "Keep fighting. Conversation with this person closes for the rest of the battle. No AP cost or penalty." }
+            ];
+          }),
             ...po.terms.map(o => ({ id: `terms:${o.target}`, label: `Terms with ${o.name} · ${o.cost} AP · ${Math.round(o.chance * 100)}%`, off: o.off, help: `${o.note ? `${o.note}. ` : ""}Negotiate a lasting peace with someone who has stood down. Success: they leave the battle at the end of the turn, and until then a willing foe can still be sealed. Failure closes conversation with them for this battle. Standing down alone does not win the battle. Costs ${o.cost} AP; current success chance ${Math.round(o.chance * 100)}%.${o.note ? ` ${o.note}` : ""}` }))]; })(),
         ...(DS && s.dreamSpace?.owner === p.id ? [{ id: "wakeDream", label: `Wake from the dream · free · keeps ${p.ultimateCharge ?? 0} ULT`, off: !!p.aura?.burning, why: p.aura?.burning ? "The folded aura is already burning the dream out: it ends next turn." : "End your Dream Space now. Dreams fade and summons are let go, as when the clock runs out. The bar keeps what is left." }] : []),
         ...(() => { const k = Object.values(s.actors).find(u => u.character === "kaiba" && !u.defeated && !u.escaped && !u.kaiba?.asleep);   // Kaiba
@@ -5717,7 +5765,15 @@
         { id: "meditate", ap: 40, label: `Meditate · 40 AP · +${(p.traits || []).some((t) => (t.id || t) === "contemplative") ? 35 : (p.traits || []).some((t) => (t.id || t) === "restless") ? 15 : 25} ULT`, off: p.tempo < 40 || p.ultimateCharge >= s.rules.ultimateChargeMax || p.guardUsedThisTurn || p.lastMeditateTurn === p.ownerTurns,
           why: "Turn action points into ultimate charge. No Guard in the same turn." },
         ...(PR ? [{ id: "declarePresence", label: `Declare intent: Presence · ${PR.RULES.declareAp} AP`, off: p.tempo < PR.RULES.declareAp || !!(s.presence && !s.presence.shattered), why: "Zero blows. Break every enemy to willpower 0, then take a knee (Rest). Dealing LF shatters it." }] : []),
-        ...(PR ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => ({ id: `display:${u.id}`, label: `Display ▸ ${u.name} · ${PR.pressure(p, u)} WP`, off: p.tempo < PR.RULES.displayAp || (p.pf || 0) < PR.RULES.displayPf, why: `Willpower pressure, zero LF, +1 shine. Foe will: ${u.willpower ?? 10}/${u.maxWillpower ?? 10}.` })) : []),
+        ...(PR ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated && !u.notArrived && !u.status?.playingDead).map((u) => {
+          const { no, sight, loss } = PR.displayAim(s, p, u, E.geometry);
+          const cost = Math.round(PR.RULES.displayAp * E.costMul(s, p.id));
+          const effect = sight ? "Press their will without dealing LF." : "Out of sight. No willpower lost.";
+          const shine = (p.status?.displayBeauty || 0) >= PR.RULES.displayBeautyCap ? "Shine is full." : `Gain 1 shine up to ${PR.RULES.displayBeautyCap}.`;
+          return { id: `display:${u.id}`, label: `Display ▸ ${u.name} · ${loss} WP`,
+            off: !!no || p.tempo < cost || (p.pf || 0) < PR.RULES.displayPf,
+            why: no || `${effect} ${shine} Will ${u.willpower ?? 10}/${u.maxWillpower ?? 10}. ${cost} AP, ${PR.RULES.displayPf} ΦF.` };
+        }) : []),
         ...(PR ? [{ id: "takeKnee", label: "Take a knee · win by presence", off: !PR.objectiveMet(s), why: PR.objectiveMet(s) ? "Every enemy broken, zero blows: kneel and the fight is yours." : "Break every standing enemy to willpower 0 with 0 LF dealt first." }] : []),
         ...(DB ? DB.LENDERS.map((L) => { const b = DB.book(s, "player"); const noOrc = L.unit && !Object.values(s.actors).some((u) => u.side === "enemy" && !u.defeated); const off = s.round <= b.frozenUntil || b.borrowedRound === s.round || b.owed + DB.RULES.principal > L.cap || noOrc || (U.account?.debt || 0) > 0; return { id: `borrow:${L.id}`, label: `Borrow ▸ ${L.name} · ${Math.round(L.rate * 100)}% · cap ${L.cap}`, off, why: `+${DB.RULES.borrowTempo} tempo, +${DB.RULES.borrowPf} ΦF now; owes ${DB.RULES.principal} compounding. ${noOrc ? "Needs local muscle standing." : (U.account?.debt || 0) > 0 ? "Indebted: clear the ledger first." : "Once per turn."}` }; }) : []),
         ...(DB && DB.book(s, "player").owed > 0 ? [{ id: "repayDebt", label: `Repay the book · ${DB.repayCost(DB.book(s, "player"))} Seeds`, off: (s.seeds ?? 0) < DB.repayCost(DB.book(s, "player")), why: `Owes ${DB.book(s, "player").owed}; banks ask double.` }] : []),
@@ -5858,7 +5914,10 @@
       if (U.menu === "tech") return groupTech(p, [...contractRows(s,p),...E.availableAbilities(s, controlledId(s)).sort((a,b)=>Number(!!b.contract)-Number(!!a.contract)).map((x) => ({ id: x.id, x, label: x.m.name + (x.contract ? ` · ${x.contract.reason}` : "") + (x.held || x.heldPart ? " · held" : x.blocked ? " · the sea takes it" : ""), ...(x.blocked || x.heldPart ? { why: x.blocked || x.heldPart } : {}), off: !x.affordable || (x.id === "adaptiveBrace" && !p.lastDamageType) })),
         { id: "lens", ap: U.s.rules.actionCosts.utility, label: `Lens ▸ (${U.s.rules.actionCosts.utility} AP)`, off: p.tempo < U.s.rules.actionCosts.utility,
           why: `Pick a lens profile for each of your concepts. Costs ${U.s.rules.actionCosts.utility} AP; committed effects keep the lens they were cast with.` },   // Lens rides under Techniques (Mala, 2026-10-20)
-        ...(PR ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => ({ id: `deathVision:${u.id}`, label: `Death-vision ▸ ${u.name} · heavy WP + dread`, off: p.tempo < PR.RULES.deathVisionAp || (p.pf || 0) < PR.RULES.deathVisionPf, why: "Heavy willpower + dread; zero LF. The far stronger are immune." })) : []),
+        ...(PR ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => {
+          const no = PR.aimRefusal(p, u);
+          return { id: `deathVision:${u.id}`, label: `Death-vision ▸ ${u.name} · heavy WP + dread`, off: !!no || p.tempo < PR.RULES.deathVisionAp || (p.pf || 0) < PR.RULES.deathVisionPf, why: no || "Heavy willpower + dread; zero LF. The far stronger are immune." };
+        }) : []),
         ...(VT ? Object.values(s.actors).filter((u) => !u.defeated && u.kind !== "asset" && u.side === p.side && ((u.lf ?? 0) < (u.maxLF ?? 0) || ["head", "arms", "legs"].some((z) => (u.injuries?.[z]?.g || 0) > 0))).flatMap((u) => {
           const zones = ["head", "arms", "legs"].filter((z) => (u.injuries?.[z]?.g || 0) > 0), hurt = (u.lf ?? 0) < (u.maxLF ?? 0);
           const mendAp = VT.mendApFor(p), heal = VT.mendHealFor(p);
@@ -5924,7 +5983,7 @@
         ...(E.emergentIdeas(s, controlledId(s)).some((x) => x.id === "fulcrumThrow") ? (() => { const T = s.rules.emergentIdeas.fulcrumThrow, can = throwPickTargeting().legal.length > 0;
           return [{ id: "throw", throwPick: true, off: p.tempo < T.ap || !can, label: `Fulcrum Throw · ${T.ap} AP · lift, then throw up to ${T.range} tiles`,
             why: `Timing + Leverage. Lift a unit or a loose object beside you and throw it. A thrown opponent takes ${T.damage} (×${T.heldMul} out of a hold); whoever it lands on takes ${T.impact}, or ${T.objectDamage} from an object.${can ? "" : " Nothing beside you can be lifted."}` }]; })() : []),
-        ...(s.rules.submission ? Object.values(s.actors).filter((t) => !t.defeated && t.side !== p.side && !t.status?.submission && t.status?.grappled && t.status.grappled.untilRound >= s.round && t.status.grappled.owner === controlledId(s)).flatMap((t) => {
+        ...(s.rules.submission ? Object.values(s.actors).filter((t) => !t.defeated && t.side !== p.side && !PR?.aimRefusal(p, t) && !t.status?.submission && t.status?.grappled && t.status.grappled.untilRound >= s.round && t.status.grappled.owner === controlledId(s)).flatMap((t) => {
           const R = s.rules.submission, canFinish = (p.ultimateCharge || 0) >= s.rules.ultimateChargeMax || (p.inspiration || 0) >= 1;   // Submission (docs/submission.md)
           return [{ id: `submit:${t.id}`, submitOn: t.id, off: p.tempo < R.pressAp, label: `Press the submission on ${t.name} · ${R.pressAp} AP`, why: `Start the struggle. Each round your grapple, plus how long you have held, against ${t.name}'s strength and grapple: reach +${R.meter} and they submit (spared, out of the fight); −${R.meter} and they break free. Your ultimate bar drains ${R.ultDrain} a round while it lasts, and ${R.maxRounds} rounds is the most anyone can hold on.` },
             ...(((p.ultimateCharge || 0) >= s.rules.ultimateChargeMax && (p.inspiration || 0) >= 1)   // both ways to pay: one row each (Mala, 2026-10-26: Inspiration may pay and keep the bar)
@@ -6385,7 +6444,7 @@
         if (it.id?.startsWith("terms:")) return act({ type: "terms", actor: "player", target: it.id.slice(6) });   // Parley
         if (it.id?.startsWith("tally-accept:") || it.id?.startsWith("tally-decline:")) return act({ type: "tallyTerms", actor: "player", target: it.id.split(":")[1], accept: it.id.startsWith("tally-accept:") });   // engine/tally.js
         if (it.id === "tallySettle") return act({ type: "tallySettle", actor: "player" });
-        if (it.id?.startsWith("accept:") || it.id?.startsWith("decline:")) return act({ type: "answerTerms", actor: "player", target: it.id.split(":")[1], accept: it.id.startsWith("accept:") });
+        if (it.id?.startsWith("accept:") || it.id?.startsWith("decline:")) return act({ type: "answerTerms", actor: "player", target: it.id.slice(it.id.indexOf(":") + 1), accept: it.id.startsWith("accept:") });
         if (it.id === "stretchLeash") return act({ type: "stretchLeash", actor: p.id, summon: it.summonId });   // Tandem T2c
         if (it.id?.startsWith("rewriteProgram:")) return act({ type: "rewriteTandemProgram", actor: p.id, summon: it.summonId, program: it.programId });   // Tandem T3
         if (it.id === "orderSummonUltimate") {
@@ -6886,16 +6945,19 @@
     }
     // reach: how far this action lands. A Strike uses the striker's reach (the Reach trait: 2); a Grapple always needs contact.
     // Fulcrum Throw (emergent-ideas.js): first what to lift (a unit or a loose object beside you), then where it goes.
+    // Strike, Shoot, Grapple and both steps of a throw share the direct-aim
+    // rule with the engine. Check the whole footprint, including an occupied tile.
+    const barredAim = (s, p, at) => p.shakenWill && PR?.aimRefusal(p, E.geometry.actorAt(s, ...at));
     function throwPickTargeting() {
       const s = U.s, p = controlledFighter(s), T = s.rules.emergentIdeas.fulcrumThrow;
       const range = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [p.x + dx, p.y + dy]);
       const liftable = ([x, y]) => Object.values(s.actors).some((a) => !a.defeated && a.id !== p.id && a.x === x && a.y === y && !a.massive && !a.boss) || (s.arena.objects || []).some((o) => o.x === x && o.y === y && T.liftable.includes(o.type));
-      return { range, legal: range.filter(liftable).map((at) => ({ at, tiles: [at] })) };
+      return { range, legal: range.filter(at => liftable(at) && !barredAim(s, p, at)).map((at) => ({ at, tiles: [at] })) };
     }
     function throwAtTargeting(pick) {
       const s = U.s, p = controlledFighter(s), R = s.rules.emergentIdeas.fulcrumThrow.range, range = [];
       for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const at = [p.x + dx, p.y + dy]; if ((dx || dy) && E.geometry.dist(s, p.x, p.y, at[0], at[1]) <= R && !(at[0] === pick[0] && at[1] === pick[1]) && at[0] >= 0 && at[1] >= 0 && at[0] < s.arena.w && at[1] < s.arena.h) range.push(at); }
-      return { range, legal: range.map((at) => ({ at, tiles: [at] })) };
+      return { range, legal: range.filter(at => !barredAim(s, p, at)).map((at) => ({ at, tiles: [at] })) };
     }
     // An aimed shot costs and misses what an aimed Strike does (R-20261213-22): the Aim rows set one aim for both.
     const shotAp = (s) => s.rules.actionCosts.strike + (U.strikeAim ? s.rules.injury.aimAp : 0);
@@ -6903,7 +6965,7 @@
     // The aim rows grey out when every opponent in reach of a Strike, or of a loaded gun, was just hurt by an aimed hit; with one still open they stay, and the engine refuses the other. A hidden foe is left out: an open row must not give them away.
     function aimHoldLine(s, id) {
       const J = root.ConceptCombatInjury, a = s.actors[id]; if (!J || !a) return null;
-      const reach = Math.max(E.strikeRange(s, id), a.gun?.shots > 0 ? a.gun.range : 0), near = Object.values(s.actors).filter((u) => u.side !== a.side && !u.defeated && !root.ConceptCombatStealth?.concealed(u) && E.geometry.dist(s, a.x, a.y, u.x, u.y) <= reach);
+      const reach = Math.max(E.strikeRange(s, id), a.gun?.shots > 0 ? a.gun.range : 0), near = Object.values(s.actors).filter((u) => u.side !== a.side && !u.defeated && !PR?.aimRefusal(a, u) && !root.ConceptCombatStealth?.concealed(u) && E.geometry.dist(s, a.x, a.y, u.x, u.y) <= reach);
       return near.length && near.every((u) => J.aimHeld(s, u)) ? J.aimHeldText(near[0]) : null;
     }
     function strikeTargeting(reach = E.strikeRange(U.s, controlledId(U.s))) {
@@ -6918,7 +6980,7 @@
       // A data center that is not the player's side's: the one object a Strike can hit (docs/data-center.md).
       // Any object in reach can be struck (Mala, 2026-10-14), except a building your own side placed.
       for (const o of s.arena.objects || []) if (o.hp > 0 && !o.dead && !(s.actors[o.owner || o.tower?.owner]?.side === p.side) && range.some(([x, y]) => x === o.x && y === o.y) && !legal.some((q) => q.at[0] === o.x && q.at[1] === o.y)) legal.push({ at: [o.x, o.y], tiles: [[o.x, o.y]] });
-      return { range, legal };
+      return { range, legal: p.shakenWill ? legal.filter(l => !barredAim(s, p, l.at)) : legal };
     }
     // Shared two-step selection: click the first unit, then a second or the first again.
     function beginAdditionalTargetPick(first, candidates) {
@@ -6944,6 +7006,7 @@
         return flashTip(U.throwArmed ? "Not a reachable dodge-throw tile (land within 6 of the attacker)." : "Not a reachable reposition tile.");
       }
       if (U.mode === "target" && U.sel) {
+        if (U.sel.strike) { const no = barredAim(s, controlledFighter(s), at); if (no) return flashTip(no); }
         if (U.sel.throwPick) { U.sel = { strike: true, throwAt: true, pick: at, tg: throwAtTargeting(at) }; U.cursor = at; return render(); }   // Fulcrum Throw: what to lift, then where
         if (U.sel.throwAt) return act({ type: "throw", actor: "player", pick: U.sel.pick, at });
         if (U.sel.grapple) return act({ type: "grapple", actor: "player", target: at });
@@ -7416,14 +7479,14 @@
                 playerDamaged: U.s.log.some((e) => e.kind === "damage" && boardSides[e.target] === "player" && (e.amount || 0) > 0),
                 playerUlts: U.s.log.filter((e) => e.kind === "act" && boardSides[e.actor] === "player" && C.abilities[e.ability]?.tier === "ultimate").length,
                 ...(A.deedsFrom ? A.deedsFrom(U.s) : {}) };   // interaction perks S0: the deed fields (persuaded, sealed, weather, verbs, cook, commune, boss)
-                const boardJob = Board && U.account.board?.accepted ? (U.account.board.postings || []).find((m) => m.id === U.account.board.accepted) : null;
+                const boardJob = !U.s.outcome.parted && Board && U.account.board?.accepted ? (U.account.board.postings || []).find((m) => m.id === U.account.board.accepted) : null;
                 const boardSeeds = boardJob ? Board.settle(boardJob, boardRecord) : 0;
-                const scenarioBonusSeeds = SCN?.bonusFor(SCN?.tagOf(U.s) ?? null, { won: U.s.outcome.winner === "player", log: U.s.log || [], photos: Object.values(U.s.actors || {}).flatMap((a) => (a.tourist && a.tourist.photos) || []) }) ?? 0;   // S7 the mint (R-20261103-03 D8)
+                const scenarioBonusSeeds = U.s.outcome.parted ? 0 : SCN?.bonusFor(SCN?.tagOf(U.s) ?? null, { won: U.s.outcome.winner === "player", log: U.s.log || [], photos: Object.values(U.s.actors || {}).flatMap((a) => (a.tourist && a.tourist.photos) || []) }) ?? 0;   // S7 the mint (R-20261103-03 D8)
                 const boardCard = !testBattle() && boardJob?.card && Board.verify(boardJob, boardRecord).ok ? boardJob.card : null;   // Battle Cards (C6a): a constrained job pays its card in kind (test battles pay nothing)
                 const boardRoster = () => Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs)).map(([id]) => id);
                 const preNodes = (U.account.ownedNodes || []).length;
                 if (U.packSources && !U.wasTestBattle && !U.practiceBattle) U.account = { ...U.account, carried: currentPack(), packPrefs: currentPack() };   // Q1: only the packed copies still in hand go home and stay the default
-                const result = Loot.finishBattle(U.account, { winner: U.s.outcome.winner, mode: U.s.mode, scenario: SCN?.tagOf(U.s) ?? null, random: !!SCN?.isRandomBattle(U.s), arena: SCN?.arenaOf(U.s) ?? null, jackpotSeeds: E.jackpotMeter ? E.jackpotMeter(U.s) : 0, vowsKept, showboat: dopeVoid > 0 ? 0 : showboat, enemiesDefeated: defeated.filter(a => !a.monster).length, foes: defeated.filter((a) => !a.mirrorOf && !a.soulOf && !a.clone && !a.summon).map((a) => a.character).filter(Boolean),   // copies drop no relics
+                const result = Loot.finishBattle(U.account, { winner: U.s.outcome.winner, parted: !!U.s.outcome.parted, mode: U.s.mode, scenario: SCN?.tagOf(U.s) ?? null, random: !!SCN?.isRandomBattle(U.s), arena: SCN?.arenaOf(U.s) ?? null, jackpotSeeds: E.jackpotMeter ? E.jackpotMeter(U.s) : 0, vowsKept, showboat: dopeVoid > 0 ? 0 : showboat, enemiesDefeated: defeated.filter(a => !a.monster).length, foes: defeated.filter((a) => !a.mirrorOf && !a.soulOf && !a.clone && !a.summon).map((a) => a.character).filter(Boolean),   // copies drop no relics
           bingoHeads, monstersDefeated, correctAnswers: (U.answered?.correct ? 1 : 0) + (U.s.summonCorrectAnswers || 0), round: U.s.round, foughtBeside, royalTribute: U.s.royalTribute || null,
           pvSeeds: pv.seeds, pvXp: pv.xp, pvCredits: pv.credits, pvMarks: pv.marks, pvLines: pv.lines, boardSeeds, scenarioBonusSeeds, titleTransfer, weighing, dopeLines, convertMarks: U.s.convertMarks || [], fragments: U.s.fragments || [], ruins: E.astral?.ruinsResult ? E.astral.ruinsResult(U.s) : null,   // Sunken Ruins BD3: reads pay win or lose, finds on a win
           receiptId: U.s.receiptId || `battle-${U.s.seed}-${U.s.round}-${Date.now()}`, petDogs: (!testBattle() && !U.practiceBattle && A.petDogsFrom) ? A.petDogsFrom(U.s) : [] },   // PD2: surviving pet recruits settle by receipt + wild id (account.js awardBattle)
@@ -7445,7 +7508,7 @@
             U.account = { ...U.account, dive };
           }
         }
-        if (CardsLoot && Cardbook && !testBattle()) {   // Battle Cards (C6a): a battle can leave a card; a constrained board job pays its card in kind (test battles: neither)
+        if (CardsLoot && Cardbook && !testBattle() && !U.s.outcome.parted) {   // Battle Cards (C6a): a battle can leave a card; a constrained board job pays its card in kind (test battles: neither)
           const cs = CardsLoot.settleCard(U.account, { winner: U.s.outcome.winner, foes: defeated.filter((a) => !a.mirrorOf && !a.soulOf && !a.clone && !a.summon).map((a) => a.character).filter(Boolean), persuaded: Object.values(U.s.actors).filter((a) => a.persuaded && a.side !== "player" && a.character).map((a) => ({ character: a.character, name: a.name })) }, { seed: U.s.seed });
           for (const id of [cs.card, cs.relic, boardCard, ...(cs.gifts || [])]) if (id) U.account = Cardbook.grant(U.account, id, 1);
           if (cs.seen) U.account = { ...U.account, cardbook: { ...(U.account.cardbook || {}), seen: { ...((U.account.cardbook || {}).seen || {}), ...cs.seen } } };
@@ -7455,7 +7518,7 @@
         if (!testBattle()) U.account = root.ConceptCombatKeeperMemory?.noteBattle(U.account, { encounter: U.s.encounter, winner: U.s.outcome.winner }) || U.account;   // Rama remembers the Town Hall encounter you lost (npc/keepers.js rematch)
         if (U.packedVessels && SL && U.s.vessels) { SL.returnPouch(U.account.vessels || (U.account.vessels = { shard: 0, bead: 0, orb: 0 }), U.s.vessels); U.packedVessels = false; }   // vessel economy: unspent pouch vessels go home (packed battles only; thin-air pouches dissolve)
         if (root.ConceptCombatFruit && !testBattle() && !U.practiceBattle) { const hp = U.s.actors[U.s.modeSetup?.hero || "player"], ff = root.ConceptCombatFruit.settleFeats(U.account, { feats: U.s.fruitFeats || [], shapes: U.s.fruitShapes || [], won: U.s.outcome.winner === "player", shaped: !!(hp?.status?.hideShape && hp.status.hideShape.expiresAt > hp.ownerTurns), drained: !!U.s.fruitDrained, struck: !!U.s.fruitStruck }); U.account = ff.account; U.reward.lines.push(...ff.lines); }   // Sinkerfruit respec S1a: feats count in real battles only (off unless FR.RULES.respec)
-        if (root.ConceptCombatFruit && !testBattle()) { const fs = root.ConceptCombatFruit.settleFruit(U.account, { hunterDown: A.beaten(U.s.actors.hunter), hunterName: U.s.actors.hunter?.name || "a hunter", lost: U.s.outcome.winner !== "player", submitted: !!U.s.actors.player?.submitted, bossesDown: !U.practiceBattle && U.s.outcome.winner === "player" ? Object.values(U.s.actors).filter((u) => u.boss && A.beaten(u) && u.side !== "player").length : 0, studyNotes: U.s.fruitStudyNotes || null }); U.account = fs.account; U.reward.lines.push(...fs.lines); }   // OP1 §6-8: installments share today's tally (stall first), then the purse, the claim, the raise; Perfect Recall S6c: battle study notes land on the account
+        if (root.ConceptCombatFruit && !testBattle()) { const fs = root.ConceptCombatFruit.settleFruit(U.account, { hunterDown: A.beaten(U.s.actors.hunter), hunterName: U.s.actors.hunter?.name || "a hunter", lost: !U.s.outcome.parted && U.s.outcome.winner !== "player", submitted: !!U.s.actors.player?.submitted, bossesDown: !U.practiceBattle && U.s.outcome.winner === "player" ? Object.values(U.s.actors).filter((u) => u.boss && A.beaten(u) && u.side !== "player").length : 0, studyNotes: U.s.fruitStudyNotes || null }); U.account = fs.account; U.reward.lines.push(...fs.lines); }   // OP1 §6-8: installments share today's tally (stall first), then the purse, the claim, the raise; Perfect Recall S6c: battle study notes land on the account
         if (!testBattle() && !U.practiceBattle && U.s.crewRep && typeof U.s.crewRep === "object") U.account = { ...U.account, crewRep: { ...(U.account.crewRep || {}), ...U.s.crewRep }, crewRepWhy: { ...U.account.crewRepWhy, ...U.s.crewRepWhy } };   // Reputation R1b (R-20261130-39): the battle's standing goes back to the save, before the exile settle below so an exorcism's halving is kept
         if (root.ConceptCombatTenancy && U.s.tenancy && !U.s.actors[U.s.tenancy.host]?.tenant?.borrowed && !testBattle() && !U.practiceBattle) { const hp = U.s.actors[U.s.tenancy.host], t = hp?.tenant, ts = root.ConceptCombatTenancy.settle(U.account, { won: U.s.outcome.winner === "player", heldBack: !!t?.heldBack, uses: t?.uses, usesMax: t?.usesMax, exorcised: !!U.s.tenancy?.exorcised }); U.account = ts.account; U.reward.lines.push(...ts.lines); }   // Exile tenancy (T0a): +4 a battle housed, +3 restraint
         if (MK && !testBattle()) { const mt = MK.tickMarket(U.account, { won: U.s.outcome.winner === "player" }); U.account = mt.account; U.reward.lines.push(...mt.lines); }   // vessel economy: the market-day turns on real battles (parts inflow, floods reset, campaign ticks, orders refresh)
@@ -7493,7 +7556,7 @@
             if (bv.ok) { U.account.board.accepted = null; U.account.board.done = (U.account.board.done || 0) + 1; if (A.noteDeeds) U.account = A.noteDeeds(U.account, { boardJobs: 1 }).account; }   // perks S0: a finished Board job is a deed
             U.reward.lines.push(bv.ok ? `Contract complete: ${Board.describe(boardJob, U.account)}.` : `Contract open: ${Board.describe(boardJob, U.account)} — ${bv.reason}`);
           }
-          if (Board) U.account = Board.refresh(U.account, { seed: U.s.seed, fame: FM ? FM.levelFor(U.account) : 0, roster: boardRoster() });
+          if (Board) U.account = Board.refresh(U.account, { seed: U.s.seed, parted: !!U.s.outcome.parted, fame: FM ? FM.levelFor(U.account) : 0, roster: boardRoster() });
           if (LB && U.s.legacy) {   // cultural legacy: traditions performed grow, idle ones decay, notes fill the journal, new patterns may be founded
             const boss = U.s.outcome.winner === "player" ? Object.values(U.s.actors).find((u) => u.boss && A.beaten(u)) : null;
             const st = LB.settle(U.account.legacy, U.s, { battle: U.s.legacy.battle, hero: "player", heroName: U.s.actors.player?.name || "you", successionClaim: boss ? boss.name : null, C });
@@ -7609,11 +7672,12 @@
     function reportHtml() {
       const mode = secretModeFor(U.s.encounter);
       const r = U.report, tr = transferOf(); if (!r) return "";
-      const title = r.outcome.winner === "player" ? "Victory" : r.outcome.winner === "wild" ? "Wild victory" : r.outcome.winner === "enemy" ? "Enemy victory" : "Draw";
+      const title = r.outcome.parted ? "Parted" : r.outcome.winner === "player" ? "Victory" : r.outcome.winner === "wild" ? "Wild victory" : r.outcome.winner === "enemy" ? "Enemy victory" : "Draw";
       const sealedEnd = mode?.ending?.(U.s) || "";
       const nextSceneTitle = ({ courtyard: "The Hearing", lastVerdict: "The Last Verdict" })[U.campaignResult?.nextScene];
       const campaignContinueLabel = nextSceneTitle ? `Next Vignette: ${nextSceneTitle} →` : "Return to campaign";
       return `${rushVictoryHtml(U.rushOutcome, BR, C, U.s)}<div class="cc-title">${title} in ${r.rounds} rounds</div>
+        ${r.outcome.parted ? `<p>${esc(r.outcome.reason)}</p>` : ""}
         ${kaipoHello(U.s)}
         ${r.decisive ? `<div><b>Decisive interaction:</b> ${esc(r.decisive.id)} (${esc(r.decisive.type)}). ${esc(r.decisive.example)}</div>` : ""}
         ${r.missed.length ? `<div><b>Missed opportunity:</b> ${esc(r.missed[0])}</div>` : ""}
@@ -7740,7 +7804,9 @@
       const siteLayer = s.site?.stacks?.[t.join(",")]?.[0]; if (siteLayer) parts.push(`Site: ${siteLayer.name}`);
       if (U.mode === "target" && U.sel?.tg) { const legal = U.sel.tg.legal.find(row => row.at[0] === t[0] && row.at[1] === t[1]); if (legal?.borrowSource) parts.push(`Borrow soil from (${legal.borrowSource.join(",")}) · +2 ΦF · +10 AP.`); if (legal?.dustFill) parts.push("Dust to Soil: form this fill from airborne dust."); }
       if (a?.status?.buried) { const names={m:"mulch",",":"turf",w:"mud","~":"mud","^":"thorn mat","*":"rubble"}, b=a.status.buried, n=s.rules.grading.burial.damage[b.material] || 4; parts.push(`Buried under ${names[b.material] || b.material}: ${n} LF a turn; free in ${Math.max(0,b.freeAt-a.ownerTurns)} turns.`); }
-      parts.push(`Height ${E.geometry.heightAt(s, ...t)} · move cost ${tile.moveCost}${tile.cover ? ` · ${Math.round(tile.cover * 100)}% cover` : ""}${tile.hazard ? ` · ${tile.hazard} LF entry hazard` : ""}${tile.tpz ? " · TPZ protected" : ""}`);
+      const height = E.geometry.heightAt(s, ...t);
+      parts.push(`Height ${height} · move cost ${tile.moveCost}${tile.cover ? ` · ${Math.round(tile.cover * 100)}% cover` : ""}${tile.hazard ? ` · ${tile.hazard} LF entry hazard` : ""}${tile.tpz ? " · TPZ protected" : ""}`);
+      if (height === -1) parts.push("Water runs here");
       if (Climate && s.weatherState) {
         const placeKey = s.placeObservation?.key, deck = placeKey && s.insight?.decks?.[placeKey], know = placeKey && s.insight?.knowledge?.player?.[placeKey];
         const grants = deck && know ? Climate.grantsFrom(deck, know) : {};
@@ -7901,6 +7967,25 @@
       });
       if (U.film) { U.narrationHold = true; (U.filmsShown ||= {})[film.id] = true; }
       return !!U.film;
+    }
+    // K5. The standalone viewer writes the same flag on Skip or finish. A retreat just retires the film.
+    function snailKnightEntrance() {
+      if (U.snailIntroSeen || testBattle()) return false;
+      const battle = U.s;
+      const opposed = Object.values(battle.actors).some(a => a.character === "snail_knight" && !a.defeated && !a.notArrived && E.stance(battle, "player", a.id) === "enemy");
+      if (!opposed) return false;
+      const key = "cutscene.snail-knight.seen";
+      if (store.get(key, false)) return false;
+      return playFilm({
+        id: "snailKnightEntrance", title: "The Snail Knight arrives",
+        src: "combat/cutscenes/snail-knight-entrance.mp4", still: "combat/sprites/snail-knight/idle.png",
+        alt: "The Snail Knight in his armor."
+      }, () => {
+        if (U.destroyed || U.s !== battle) return;
+        U.snailIntroSeen = true;
+        store.set(key, 1);
+        pump();
+      });
     }
     const christmasFilm = (when, resume) => playFilm(XM?.filmFor(U.s, when), resume);
     // The Christmas Villain's three lines, once to a save, over the waiting battle (christmas/encounter.js). True while they are shown.

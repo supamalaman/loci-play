@@ -16,7 +16,7 @@
       return { name: live?.name || t.units[id]?.name || fallback, src: (live && portrait?.(live)) || (vm.practice ? art(sprite) : null) };
     };
     const seats = [
-      { role: "bench", name: t.magistrate ? "The Magistrate" : "Local judge", src: art(t.magistrate ? "magistrate/heads/neutral.png" : "archivist/idle.png") },
+      { role: "bench", name: t.magistrate ? "The Magistrate" : "Local judge", src: art(t.magistrate ? "magistrate/idle.png" : "archivist/idle.png") },
       { role: "dock", side: "defense", ...identity(t.accusedId, "The accused", "neo-warden/idle.png") },
       { role: "prosecutor", side: "prosecution", ...identity(t.prosecutorId, "Court prosecutor", "police-officer/idle.png") },
       { role: "witness", ...(witness ? identity(witness.id, witness.name, "student/idle.png") : { name: "Empty" }) },
@@ -28,7 +28,7 @@
 
   function courtroom(vm) {
     return `<section class="cc-court-stage" aria-label="Courtroom">
-      ${cast(vm).map((seat) => `<figure class="cc-court-seat" data-court-seat="${seat.role}" ${seat.speaking ? 'data-current="true"' : ""}>
+      ${cast(vm).map((seat) => `<figure class="cc-court-seat" data-court-seat="${seat.role}" ${seat.speaking ? 'data-current="true" aria-current="true"' : ""}>
         <div class="cc-court-person">${seat.src ? `<img src="${esc(seat.src)}" alt="">` : '<span class="cc-court-empty" aria-hidden="true"></span>'}</div>
         <figcaption><span>${names[seat.role]}${seat.player ? ' <b class="cc-court-you">You</b>' : ""}</span><strong>${esc(seat.name)}</strong></figcaption>
       </figure>`).join("")}

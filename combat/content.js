@@ -2304,6 +2304,21 @@
       why: "Yuddha Kanda: felled by the Shakti, he lies still until Hanuman brings the mountain.",
       gate: { blocks: ["all"], reason: "he is felled" }, clock: { counts: "ownerTurns", n: 2 }, mods: [{ on: "taken", mult: 0.25 }],
       breakers: [{ healed: 10, do: [{ scene: { title: "Lakshmana Rises", line: "The herb mountain's breath reaches him, and Lakshmana stands." } }] }] },
+    // Ajin R1 (ready-to-review/claude-ajin-specs RECONSTITUTION.md; dispenser claude-ajin-specs#R1): the caster marks an
+    // anchor while still standing; a lethal blow then holds them off the board at 1 LF instead of killing them. They return
+    // at the anchor on their next turn (26 LF, 50 AP, temporary buffs left behind), or stay defeated when it is blocked. Only
+    // the mechanics are here: the abilities that ready these states come with the kit slices.
+    continuityBreak: { name: "Continuity Break", text: "Readied once a battle: the blow that would kill the caster leaves them reconstituting at 1 LF instead.",
+      why: "An Ajin reforms around the anchor: death is a relocation.",
+      hidden: true, triggers: [{ on: "lethal", limit: 1, do: [{ grant: "reconstituting", to: "self" }, { offBoard: true }, { remove: "continuityBreak" }] }] },
+    reconstituting: { name: "Reconstituting", text: "Held off the board at 1 LF: cannot act, still counts. Returns at the anchor on the next own turn (26 LF, 50 AP, temporary buffs left behind), or stays defeated when the anchor is blocked.",
+      why: "An Ajin reforms around the anchor: death is a relocation.",
+      gate: { blocks: ["all"], reason: "they are reconstituting elsewhere" }, clock: { counts: "ownerTurns", n: 1 },
+      triggers: [{ on: "turnStart", do: [{ returnToAnchor: true }] }] },
+    reservePattern: { name: "Reserve Pattern", text: "Readied for a turn: the next cracking hit (10 or more) heals 10 and relocates the holder to the anchor when a path of at most 2 tiles remains.",
+      why: "The reserve waits behind the mark: struck hard, the caster falls back to it.",
+      hidden: true, clock: { counts: "ownerTurns", n: 1 },
+      triggers: [{ on: "hit", if: { minDamage: 10 }, limit: 1, do: [{ healLF: 10 }, { moveToAnchor: true }] }] },
     // Jatayu (Mala, 2026-10-24; docs/jatayu-build.md). He arrives late by design (circling for one turn, then he comes down hard), and
     // when he falls he marks whoever killed him (he lived long enough to tell Rama which way Ravana went).
     jatayuAloft: { name: "Circling", text: "High above the field: he does nothing his first turn, then comes down hard (x1.3 dealt for 2 rounds).",

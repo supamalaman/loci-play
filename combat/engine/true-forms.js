@@ -641,7 +641,20 @@
       if (a.side === "posthuman") return !a.defeated && !a.notArrived && !!H.PostHuman.threatens(s, "player");   // Post-Humanity holds the battle open only against a player it is at war with
       return !a.defeated || !!a.notArrived;
     }
+    // Passing ends the encounter without defeating, persuading or removing the standing fighters.
+    function partWays(s, npc, player, reason) {
+      const kind = s.rules?.scenario?.objective?.kind;
+      const conceded = kind && kind !== "classic";
+      if (conceded) reason += " You gave up the objective.";
+      s.outcome = { winner: "none", round: s.round, parted: true, reason, by: npc.id,
+        ...(conceded ? { objectiveMet: false, objectiveWinner: npc.side } : {}) };
+      s.phase = "over";
+      H.Parley.pruneOffers(s);
+      log(s, { kind: "outcome", actor: player.id, target: npc.id, text: reason });
+      recordBattleMirrorOutcome(s);
+    }
     function checkOutcome(s) {
+      H.Parley?.pruneOffers?.(s);
       H.Kaipo?.settle(s);   // first: whatever put him at 0 LF, he is asleep
       const fighters = Object.values(s.actors).filter((u) => !H.Kaipo?.is(u));   // who can hold a side up: never Kaipo
       // Ingredient totems: a host that falls loses its totem at once, so a revive never brings it back (Fathom AD batch 5).
@@ -677,8 +690,9 @@
         return;
       }
       if (s.randomEventSchedule?.length) {
-        const playerSide = fighters.filter(a => a.side === "player" && !a.defeated && !a.notArrived && !a.husk);
-        const enemySide = Object.values(s.actors).filter(a => a.side === "enemy" && !a.defeated && !a.notArrived && !a.persuaded && !a.husk);   // Parley: standing down opens terms; only coming to terms takes them out. An empty husk does not hold the battle.
+        const heldOff = (a) => a.states?.reconstituting && !a.defeated;   // Ajin R1: a caster held off the board still counts while the state holds
+        const playerSide = fighters.filter(a => a.side === "player" && !a.defeated && (!a.notArrived || heldOff(a)) && !a.husk);
+        const enemySide = Object.values(s.actors).filter(a => a.side === "enemy" && !a.defeated && (!a.notArrived || heldOff(a)) && !a.persuaded && !a.husk);   // Parley: standing down opens terms; only coming to terms takes them out. An empty husk does not hold the battle.
         const roaming = Object.values(s.actors).filter(a => a.eventActor && a.side !== "player" && a.side !== "enemy" && a.side !== "visitors" && a.side !== "hero" && !a.defeated && !a.notArrived);   // visitors and heroes never hold the battle open (civilian precedent); villains do
         const pendingHeroes = Object.values(s.actors).some(a => a.eventRole === "superhero" && a.notArrived && !a.defeated);
         const hostileDream = Object.values(s.actors).some(a => a.dream?.source === "randomEvent" && !a.defeated);
@@ -758,6 +772,6 @@
 
     return { tendPlants, leashAction, trueFormFieldAt, syncTrueFormFields, applyTrueFormReveal, runTrueFormTechnique, applyTrueFormEffects, eatMushroom, fullCourtPressOptions,
       riseOnDeath, broodReady, broodCandidate, callBrood, broodOpen, broodTile, spiritGone, featherRiftCandidate, openFeatherRift, resolveFeatherRift, broodBeadDrop, broodHeld, closeDreamSummons, closeDreamTreeants, finishDreamUltimate, checkDreamCollapse, resolveDreamRound, registerDreamActor, resolveRandomDreamRift, resolveDreamAppearances, advance, communeAlly, awakenAlly, standFootprint, settleTsukumogami, applyGaiaBoons,
-      rootFallenPlants, checkOutcome, holdsOpen, sideKey };
+      rootFallenPlants, partWays, checkOutcome, holdsOpen, sideKey };
   })();
 });

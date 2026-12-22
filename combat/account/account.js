@@ -265,6 +265,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const combat = (result.winner === "player" ? rules.victoryXp : 0) + (result.enemiesDefeated || 0) * rules.xpPerDefeat
       + (result.monstersDefeated || 0) * rules.xpPerMonster;
     const learning = (result.correctAnswers || 0) * perAnswer + (result.pvXp || 0);   // W4.4: kept vows pay XP like answered questions — full value, never loss-shared
+    if (result.parted) return Math.round(combat * share) + learning;   // Keep earlier defeats and study, with no loss minimum.
     if (result.winner === "player") return combat + learning;
     return Math.max(rules.minLossXp, Math.round(combat * share) + learning);
   }
@@ -289,7 +290,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       perkPoints: (account.perkPoints || 0) + Math.max(0, gained), titles: [...(account.titles || []), ...newTitles],
       inspiration: (account.inspiration || 0) + muse,
       battles: account.battles + 1, wins: account.wins + (result.winner === "player" ? 1 : 0),
-      history: [...account.history, { mode: result.mode || null, winner: result.winner, xp, round: result.round ?? null, scenario: result.scenario ?? null, arena: result.arena ?? null, ...(result.random ? { random: true } : {}) }].slice(-50),
+      history: [...account.history, { mode: result.mode || null, winner: result.winner, ...(result.parted ? { parted: true } : {}), xp, round: result.round ?? null, scenario: result.scenario ?? null, arena: result.arena ?? null, ...(result.random ? { random: true } : {}) }].slice(-50),
       foughtBeside: [...new Set([...(account.foughtBeside || []), ...(result.foughtBeside || [])])],
     };
     if (BondLedger()) next.bonds = BondLedger().noteBattle(next, result.foughtBeside).bonds || next.bonds;   // Bonds B1: fought beside a character you have met is one `battle` memory, once (spec 1.2)

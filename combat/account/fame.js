@@ -53,7 +53,7 @@
   function eventsFrom(s, characters = {}) {
     const out = s?.outcome;
     if (!s || s.focusedDreamTest) return [];
-    if (out?.winner !== "player") return out && foughtDirty(s) ? [{ row: "dirty", key: "dirty", name: "the field" }] : [];   // a dirty fight costs Fame, won or lost
+    if (out?.parted || out?.winner !== "player") return out && foughtDirty(s) ? [{ row: "dirty", key: "dirty", name: "the field" }] : [];   // a dirty fight costs Fame, won or lost
     const actors = Object.values(s.actors || {}), sideOf = (id) => s.actors?.[id]?.side;
     const foeSide = (a) => ["enemy", "posthuman"].includes(a.side) || (s.mode === "melee" && a.side !== "player" && a.side !== "civilian" && a.side !== "bystander");
     const real = (a) => characters[a.character] && !a.boss && !a.summon && !a.summonBinding && !a.companion && !a.beast && !a.monster && !a.dream && !a.wild && !a.communed && (!a.escaped || !!a.persuaded) && !a.notArrived;

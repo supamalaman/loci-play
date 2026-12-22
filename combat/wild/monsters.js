@@ -52,8 +52,10 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   const ringOf = (m) => big(m) ? body(m).flatMap(([x, y]) => DIRS.map(([dx, dy]) => [x + dx, y + dy])).filter(([x, y]) => !covers(m, x, y)) : DIRS.map(([dx, dy]) => [m.x + dx, m.y + dy]);   // every tile a body touches
   const unitAt = (w, x, y) => living(w).find((u) => covers(u, x, y)) || null;
   const wildAt = (w, x, y) => w.wild.find((m) => m.form === "unit" && covers(m, x, y)) || null;
-  // Can a big water body lie with its corner at (x, y)? Every tile wet, and nobody else on any of them.
-  const lies = (w, m, x, y, wet = (px, py) => ["w", "~"].includes(w.arena.map[py]?.[px])) => body(m, x, y).every(([px, py]) => { const o = unitAt(w, px, py) || wildAt(w, px, py); return wet(px, py) && (!o || o.id === m.id); });
+  // Can a big body lie with its corner at (x, y)? Every tile its ground (water for a swimmer, the Kraken; walkable land for
+  // anyone else, the Sasquatch, S1), and nobody else on any of them.
+  const swims = (m) => !!(m?.waterOnly || W.monsters[m?.kind]?.waterOnly);
+  const lies = (w, m, x, y, ground = swims(m) ? (px, py) => ["w", "~"].includes(w.arena.map[py]?.[px]) : (px, py) => walkable(w, px, py)) => body(m, x, y).every(([px, py]) => { const o = unitAt(w, px, py) || wildAt(w, px, py); return ground(px, py) && (!o || o.id === m.id); });
   const objAt = (w, x, y) => (w.arena.objects || []).find((o) => o.x === x && o.y === y) || null;
   const walkable = (w, x, y) => inside(w.arena, x, y) && !D.terrain[w.arena.map[y][x]].blocksMove && !(objAt(w, x, y) || {}).blocksMove;
 
@@ -134,9 +136,9 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     if (!def || def.form !== "unit") return { world: w, events: [], error: "Only unit-form monsters can be summoned." };
     if (!canAppear(w, kind)) return { world: w, events: [], error: "That monster is already present or the wild side is full." };
     const occupied = !Array.isArray(at) || unitAt(w, at[0], at[1]) || wildAt(w, at[0], at[1]);
-    if (def.size) {   // a big body called onto a tile lies whichever way fits over it
-      const room = Array.isArray(at) && body(def, 0, 0).map(([dx, dy]) => [at[0] - dx, at[1] - dy]).find(([x, y]) => lies(w, def, x, y, (px, py) => wetCell(w, px, py)));
-      if (!room) return { world: w, events: [], error: `The ${def.name.toLowerCase()} must be called into water, with open water two tiles by two.` };
+    if (def.size) {   // a big body called onto a tile lies whichever way fits over it: in water for a swimmer, on open ground for a walker
+      const room = Array.isArray(at) && body(def, 0, 0).map(([dx, dy]) => [at[0] - dx, at[1] - dy]).find(([x, y]) => lies(w, def, x, y, def.waterOnly ? (px, py) => wetCell(w, px, py) : undefined));
+      if (!room) return { world: w, events: [], error: def.waterOnly ? `The ${def.name.toLowerCase()} must be called into water, with open water two tiles by two.` : `The ${def.name} needs open ground two tiles by two.` };
       at = room;
     } else if (def.waterOnly) {
       if (occupied || !wetCell(w, at[0], at[1]))
@@ -150,16 +152,20 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   const active = (w, kind) => w.wild.find((m) => m.kind === kind);
   const canAppear = (w, kind) => W.monsters[kind]?.ready !== false && !active(w, kind) && w.wild.length < W.rules.maxActive;   // ready: false waits for its art
 
-  function edgeTileNear(w, [tx, ty], salt = null) {
+  function edgeTileNear(w, [tx, ty], salt = null, kind = null) {
     // Anchored spawns (bait, Gaia's provoker: no salt) stay nearest by design.
     // Ambient spawns pass a kind salt and draw uniformly from eligible edge tiles (seeded).
-    const open = [];
+    // A big kind (the Sasquatch, S1) passes its kind: its list is corners whose whole body lies on the land and touches the edge.
+    let open = [];
     const h = w.arena.map.length, wd = w.arena.landW ?? w.arena.map[0].length;   // wilds spawn on the land, never the astral pocket
     for (let y = 0; y < h; y++) for (let x = 0; x < wd; x++) {
       if (x && y && x < wd - 1 && y < h - 1) continue;
       if (!walkable(w, x, y) || unitAt(w, x, y) || wildAt(w, x, y)) continue;
       open.push([x, y]);
     }
+    const def = kind ? W.monsters[kind] : null;
+    if (big(def)) { const seen = new Set();
+      open = open.flatMap(([x, y]) => body(def, 0, 0).map(([dx, dy]) => [x - dx, y - dy])).filter(([x, y]) => !seen.has(K(x, y)) && seen.add(K(x, y)) && body(def, x, y).every(([px, py]) => px >= 0 && py >= 0 && px < wd && py < h) && lies(w, def, x, y)); }
     if (!open.length) return null;
     if (salt == null) {
       let best = null;
@@ -353,14 +359,18 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       return m.x === nest[0] && m.y === nest[1] ? null : { tile: nest.slice(), why: "its nest" };
     }
     if (m.kind === "sasquatch") {   // docile until provoked: hurt, or an intruder on its home ground
+      // Two by two (S1): it heads for the corner where its body lies beside the one it wants, as the Kraken does; beside them already, it stays and slams.
+      const go = (u, why) => { if (!big(m) || apart(u, m) <= 1) return { unit: u.id, tile: [u.x, u.y], why };
+        const r = route(w, [m.x, m.y], (x, y) => apart({ x, y, size: m.size }, u) === 1, 99, false, false, m);
+        return { unit: u.id, tile: r ? r.path[r.path.length - 1] : [u.x, u.y], at: [u.x, u.y], why }; };
       const grudge = m.provoked && living(w).find((u) => u.id === m.target);   // the one who tried to collar it, wherever they go
-      if (grudge) return { unit: grudge.id, tile: [grudge.x, grudge.y], why: "the one who tried to tame it" };
+      if (grudge) return go(grudge, "the one who tried to tame it");
       const home = m.home || [m.x, m.y], hurt = m.lf < m.maxLF;
-      const near = (u) => man(u.x, u.y, m.x, m.y);
+      const near = (u) => apart(u, m);
       const intruder = prey(w).filter((u) => man(u.x, u.y, home[0], home[1]) <= def.territory).sort((a, b) => near(a) - near(b) || (a.id < b.id ? -1 : 1))[0];
       if (hurt || intruder) {
         const u = intruder || prey(w).filter((v) => near(v) <= def.seekUnits).sort((a, b) => near(a) - near(b) || (a.id < b.id ? -1 : 1))[0];
-        if (u) return { unit: u.id, tile: [u.x, u.y], why: intruder ? "the intruder on its ground" : "the one that hurt it" };
+        if (u) return go(u, intruder ? "the intruder on its ground" : "the one that hurt it");
       }
       return m.x === home[0] && m.y === home[1] ? null : { tile: home.slice(), why: "its ground" };
     }
@@ -546,9 +556,24 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
         damageUnit(w, victim, def.strike, def.channel, [m.x, m.y], events, def.knockback, "Gaia's ground-shaking strike:", m.kind, m.id);
     }
     if (m.kind === "sasquatch" && t.unit) {   // never flees (skittish 0): running afoul of it is harrowing; walking home it lets bystanders be
-      const victim = DIRS.map(([dx, dy]) => biteAt(w, m.x + dx, m.y + dy)).filter(Boolean).sort((a, b) => (a.id === t.unit ? -1 : b.id === t.unit ? 1 : a.id < b.id ? -1 : 1))[0];
+      // The wild student (claude-sasquatch-remainder-spec S3, D1 R-20261129-33, option A R-20261221-16): a technique it learned by
+      // watching replaces the slam, at its own range, potency and damage type, at most once every 2 rounds, never an ultimate, and
+      // no ΦF (wild units have none). It lands as a wild hit, so delivery counters (a basin, a reaction) and line of fire do not apply.
+      const foe = living(w).find((u) => u.id === t.unit);
+      const ready = (m.learnedUseRound == null || w.round - m.learnedUseRound >= 2) && !(m.status?.soothed?.wildUntil >= w.round);   // a soothed one holds its attack (engine.js runWildEnvironment), so it does not throw either
+      const tech = foe && ready && (m.learned || []).map((id) => [id, (w.techniques || {})[id]])
+        .find(([, d]) => d && d.tier !== "ultimate" && d.target === "enemy" && d.potency > 0 && man(foe.x, foe.y, ...nearest(m, foe.x, foe.y)) <= d.range);
+      if (tech) {
+        const [id, d] = tech;
+        m.learnedUseRound = w.round;
+        events.push({ kind: "wildTechnique", id: m.id, ability: id, target: foe.id, tiles: [nearest(m, foe.x, foe.y), [foe.x, foe.y]],
+          text: `The Sasquatch uses ${d.name} — it learned that by watching.` });   // a genius learns from any caster it sees, foe or friend
+        damageUnit(w, foe, d.potency, d.damageType, nearest(m, foe.x, foe.y), events, 0, `${d.name}:`, m.kind, m.id);
+        return;
+      }
+      const victim = ringOf(m).map(([x, y]) => biteAt(w, x, y)).filter(Boolean).sort((a, b) => (a.id === t.unit ? -1 : b.id === t.unit ? 1 : a.id < b.id ? -1 : 1))[0];   // anyone beside any of its tiles (S1)
       const dense = (m.traits || []).includes("denseMuscle");
-      if (victim) damageUnit(w, victim, def.strike * (dense ? 2 : 1), def.channel, [m.x, m.y], events, def.knockback, dense ? "The Sasquatch slams (dense muscle ×2):" : "The Sasquatch slams:", m.kind, m.id);
+      if (victim) damageUnit(w, victim, def.strike * (dense ? 2 : 1), def.channel, nearest(m, victim.x, victim.y), events, def.knockback, dense ? "The Sasquatch slams (dense muscle ×2):" : "The Sasquatch slams:", m.kind, m.id);
     }
   }
 
@@ -885,7 +910,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     { const kr = W.monsters.kraken.appear[0], open = underwaterSpawnTiles(w, "kraken");
       if (w.round >= kr.round && open.length) tryKind("kraken", "inWater", open[Math.floor(roll(w, "kraken", "where") * open.length)], "a kraken rises from the deep"); }
     for (const kind of ["wolf", "moa", "sasquatch", "chicken", "tiger"]) { const r = W.monsters[kind].appear[0];
-      if (w.round >= r.round && r.biomes.includes(w.arena.archetype)) tryKind(kind, "roundAtLeast", edgeTileNear(w, [w.arena.map[0].length - 1, Math.floor(w.arena.map.length / 2)], kind), kind === "wolf" ? "a howl, and a pariah dog trots in" : kind === "moa" ? "a moa stalks in and settles on a nest" : kind === "chicken" ? "a rooster crows, and a feral flock struts in" : kind === "tiger" ? "the grass goes still, and a tiger slips in" : "something huge steps out of the treeline"); }
+      if (w.round >= r.round && r.biomes.includes(w.arena.archetype)) tryKind(kind, "roundAtLeast", edgeTileNear(w, [w.arena.map[0].length - 1, Math.floor(w.arena.map.length / 2)], kind, kind), kind === "wolf" ? "a howl, and a pariah dog trots in" : kind === "moa" ? "a moa stalks in and settles on a nest" : kind === "chicken" ? "a rooster crows, and a feral flock struts in" : kind === "tiger" ? "the grass goes still, and a tiger slips in" : "something huge steps out of the treeline"); }
     const disturbance = w.arena.map.join("").split("").filter((c) => c === "*").length + debris.length + (w.disturbed || 0);
     if (disturbance >= W.monsters.creeper.appear[0].atLeast) {
       const soil = []; w.arena.map.forEach((r, y) => [...r].forEach((c, x) => { if ([",", "m"].includes(c) && !objAt(w, x, y) && !unitAt(w, x, y)) soil.push([x, y]); }));

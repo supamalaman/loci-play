@@ -70,6 +70,10 @@
     }
     // Returns { ok, error, tiles, route, targets } for using ability m from actor a at (tx,ty).
     function target(s, a, m, tx, ty, action = {}) {
+      if (a?.shakenWill && tx != null && m.target !== "self") {
+        const no = H.Presence?.aimRefusal(a, actorAt(s, tx, ty));
+        if (no) return { ok: false, error: no };
+      }
       const entr = a && !a._entrFlip && a.status?.entranced && (a.status.entranced.until == null || a.status.entranced.until >= a.ownerTurns);
       const loosed = !entr && a && !a._entrFlip && H.States?.anySide(a);   // Cure: a loosed unit chooses with allegiance off (a side no one shares)
       const real = entr || loosed ? a.side : null;

@@ -12,7 +12,7 @@
 //   declare(s, H, id)                → opens s.presence { declarer, declRound }
 //   noteLf(s, H, srcId, dealt)       → shatters on the declarer's LF (hands + commanded)
 //   objectiveMet(s)                  → all standing enemies broken, 0 LF, unshattered
-//   breakWill(s, H, foe, by)         → stand-down + inspiration tithe + log
+//   breakWill(s, H, foe, by)         → stand down or shake for one turn, award inspiration
 //   roundHook(s, H)                  → the held declarer opens the round
 //   kneel(s, H, id)                  → personal victory by presence (overawed)
 (function (root, factory) {
@@ -23,6 +23,7 @@
   const Orders = () => { try { return (typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders) || null; } catch { return null; } };
   const RULES = {
     declareAp: 20, displayAp: 25, displayPf: 2, deathVisionAp: 40, deathVisionPf: 6, kneeAp: 10,
+    shakenAp: 25, safeRounds: 2,
     displayBase: 2, displayBeautyCap: 3, breachAp: 25,
     deathVisionBase: 5, deathVisionMaxWpGap: 4, mindlessCap: 1, bypassBeauty: 3,
   };
@@ -66,17 +67,88 @@
     const foes = standingFoes(s, p.declarer);
     return foes.length > 0 && foes.every((u) => (u.willpower ?? 10) <= 0);
   }
+  // HS5. The local seat and its allies keep playing. An explicitly human opposing side
+  // has the same protection. A normal AI opponent still stands down for Presence.
+  function playsOn(s, t) {
+    // The neutral sim has no implicit human side. An explicit controller
+    // still carries their allies, whichever side names the setup uses.
+    return (!s.rules?.evenSides && t.side === "player") || Object.values(s.actors).some(u => u.side === t.side && u.controller === "player");
+  }
+  // Keep these alongside willpower. Cleansing a removable status must not
+  // cancel the recovery at turn end or strip the two safe rounds.
+  const protectedWill = (s, t) => t.willSafeThrough != null && s.round <= t.willSafeThrough;
+  function aimRefusal(a, t) {
+    if (!a?.shakenWill || !t || a.shakenWill.by !== t.id) return null;
+    return `${a.name} is shaken and cannot attack or aim a technique at ${t.name} this turn.`;
+  }
+  function willNote(s, t) {
+    const shaken = t.shakenWill;
+    if (shaken) {
+      const name = s.actors[shaken.by]?.name || "the fighter who broke their will";
+      const when = shaken.active ? "this turn" : "next turn";
+      const reward = shaken.rewarded ? `${name} gains 1 inspiration.` : "No inspiration gained.";
+      return `Shaken. ${RULES.shakenAp} fewer AP ${when}. Cannot attack or aim a technique at ${name} until it ends. Can still move, guard, observe, help allies or fight others. Half will returns at turn end, then ${RULES.safeRounds} rounds safe from Presence breaks. ${reward}`;
+    }
+    if (protectedWill(s, t)) return `Safe from another Presence break through round ${t.willSafeThrough}.`;
+    return t.status?.brokenWill && t.standDownUntil >= s.round ? "Will broken. Standing down." : "";
+  }
+  // The next owner turn pays once, before a fast fighter splits their budget.
+  function startShaken(s, H, a) {
+    const mark = a.shakenWill;
+    if (!mark || mark.active) return;
+    mark.active = true;
+    const loss = Math.min(RULES.shakenAp, Math.max(0, a.tempo));
+    a.tempo -= loss;
+    H.log(s, { kind: "presence", phase: "shakenTurn", apLost: loss, actor: a.id, target: mark.by, text: `${a.name} is shaken and opens with ${loss} fewer AP. ${s.actors[mark.by]?.name || "The breaker"} is off limits until turn end.` });
+  }
+  function endShaken(s, H, a) {
+    // A speedster can hold the rest of this turn's AP for a second beat.
+    // A break between beats still waits for the next whole owner turn.
+    if (!a?.shakenWill?.active || a.secondBeat || a.defeated) return;
+    delete a.shakenWill;
+    a.willpower = Math.max(1, Math.ceil((a.maxWillpower ?? 10) / 2));
+    a.willSafeThrough = s.round + RULES.safeRounds;
+    H.log(s, { kind: "presence", phase: "recoverWill", safeThrough: a.willSafeThrough, actor: a.id, text: `${a.name} regains half their will (${a.willpower}/${a.maxWillpower ?? 10}). Safe from another Presence break through round ${a.willSafeThrough}.` });
+  }
+  // Predict the same +1 shine the action adds before it applies pressure.
+  function displayPressure(a, t, step = 1) {
+    const shine = Math.max(0, Math.min(step, RULES.displayBeautyCap - (a.status?.displayBeauty || 0)));
+    const beauty = beautyOf(a) + shine;
+    const p = RULES.displayBase + Math.max(0, beauty - beautyOf(t)) + (t.status?.dread ? 2 : 0);
+    return isMindless(t) && beauty < RULES.bypassBeauty ? Math.min(p, RULES.mindlessCap) : p;
+  }
+  // Share the target preview with the order, including shine with no sight.
+  function displayAim(s, a, t, geometry) {
+    const no = aimRefusal(a, t) || (geometry.dist(s, a.x, a.y, t.x, t.y) > 6 ? "Display needs them within 6." : null);
+    const sight = !no && geometry.hasSight(s, a.x, a.y, t.x, t.y);
+    const remaining = Math.max(0, (t.willpower ?? 10) - (protectedWill(s, t) ? 1 : 0));
+    return { no, sight, loss: sight ? Math.min(displayPressure(a, t), remaining) : 0 };
+  }
+  function press(s, t, amount) {
+    const before = t.willpower ?? 10;
+    t.willpower = Math.min(before, Math.max(protectedWill(s, t) ? 1 : 0, before - amount));
+    return before - t.willpower;
+  }
   function breakWill(s, H, foe, by) {
-    if (!foe || foe.defeated || foe.status?.brokenWill) return false;
+    if (!foe || foe.defeated || foe.status?.brokenWill || foe.shakenWill || protectedWill(s, foe)) return false;
     foe.status = foe.status || {};
-    foe.status.brokenWill = { by, round: s.round };
-    foe.standDownUntil = 9999;   // broken: out of the fight, like the mind-duel loser who stands down
     const dec = s.actors[by];
-    if (dec && !dec.defeated) dec.inspiration = Math.max(dec.inspiration || 0, Math.min(s.rules?.inspiration?.cap ?? 3, (dec.inspiration || 0) + 1));   // a gain never trims a crown above the cap (J6)
-    H.log(s, { kind: "presence", actor: by, target: foe.id, text: `${foe.name} breaks: willpower 0. They stand down; ${dec?.name || "the presenter"} takes +1 inspiration.` });
+    const before = dec?.inspiration || 0;
+    if (dec && !dec.defeated) dec.inspiration = Math.max(before, Math.min(s.rules?.inspiration?.cap ?? 3, before + 1));   // J6: a gain never trims a crown
+    const rewarded = !!dec && dec.inspiration > before;
+    if (playsOn(s, foe)) {
+      foe.shakenWill = { by, rewarded };
+      H.log(s, { kind: "presence", phase: "shaken", actor: by, target: foe.id, text: `${foe.name} loses their will. ${willNote(s, foe)}` });
+    } else {
+      const reward = rewarded ? `${dec.name} gains 1 inspiration.` : "No inspiration gained.";
+      foe.status.brokenWill = { by, round: s.round };
+      foe.standDownUntil = 9999;
+      H.log(s, { kind: "presence", phase: "standDown", actor: by, target: foe.id, text: `${foe.name} breaks: willpower 0. They stand down. ${reward}` });
+    }
     return true;
   }
   function roundHook(s, H) {
+    for (const a of Object.values(s.actors)) if (a.willSafeThrough != null && !protectedWill(s, a)) delete a.willSafeThrough;
     const p = state(s);
     if (!p || p.shattered) return;
     const d = s.actors[p.declarer];
@@ -97,5 +169,5 @@
     H.log(s, { kind: "presence", actor: id, text: s.outcome.text });
     return { ok: true };
   }
-  return { RULES, beautyOf, pressure, isMindless, declare, noteLf, objectiveMet, breakWill, roundHook, kneel };
+  return { RULES, aimRefusal, willNote, protectedWill, startShaken, endShaken, displayPressure, displayAim, press, beautyOf, pressure, isMindless, declare, noteLf, objectiveMet, breakWill, roundHook, kneel };
 });

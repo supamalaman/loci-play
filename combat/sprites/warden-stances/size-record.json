@@ -1,0 +1,268 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "Warden\u2019s Martial Arts Stance Sheet.png",
+ "poses": {
+  "aikido.png": {
+   "pixel_size": [
+    235,
+    219
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    231,
+    215
+   ],
+   "foot_point_px": [
+    117.5,
+    215
+   ],
+   "sha256": "fb414e4649113018859f33e5448b267165102fb97289b9e8b3ce7a018af1ec60"
+  },
+  "bjj.png": {
+   "pixel_size": [
+    230,
+    187
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    226,
+    183
+   ],
+   "foot_point_px": [
+    115.0,
+    183
+   ],
+   "sha256": "a42655bbb551e4314fc9b1be9fb11c7538309d66b90fbeaac3bb4e32715fdb4f"
+  },
+  "boxing.png": {
+   "pixel_size": [
+    192,
+    241
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    188,
+    237
+   ],
+   "foot_point_px": [
+    96.0,
+    237
+   ],
+   "sha256": "7d4ddc4d385982c00176672ec0824da743eba641bd39f7d0403d1779bebebaef"
+  },
+  "capoeira.png": {
+   "pixel_size": [
+    269,
+    216
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    265,
+    212
+   ],
+   "foot_point_px": [
+    134.5,
+    212
+   ],
+   "sha256": "124237b1d3f985f6d15bb7efdea36259d4aa95cefc8aa30b3b56cf08878f4e91"
+  },
+  "filipino-kali.png": {
+   "pixel_size": [
+    253,
+    219
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    249,
+    215
+   ],
+   "foot_point_px": [
+    126.5,
+    215
+   ],
+   "sha256": "857a225915bbdaa2819ea35e366d98a19e5f8595667976728ad1c9f407cc59bd"
+  },
+  "jeet-kune-do.png": {
+   "pixel_size": [
+    214,
+    211
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    210,
+    207
+   ],
+   "foot_point_px": [
+    107.0,
+    207
+   ],
+   "sha256": "ea2bf5dd3053ba5166ec23d1dc21166a8171ee9a1405adce94c1b1ed95cb2c1c"
+  },
+  "judo.png": {
+   "pixel_size": [
+    220,
+    207
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    216,
+    203
+   ],
+   "foot_point_px": [
+    110.0,
+    203
+   ],
+   "sha256": "178e5bb416f833059e5bee1874b8e68c81792e7e4cfeb16e4df56586a9f5c972"
+  },
+  "karate.png": {
+   "pixel_size": [
+    252,
+    214
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    248,
+    210
+   ],
+   "foot_point_px": [
+    126.0,
+    210
+   ],
+   "sha256": "0ee5c0cd98e9f7aaef675033e13865b215d913a3f0ed10f28dc97a40e360beef"
+  },
+  "krav-maga.png": {
+   "pixel_size": [
+    210,
+    208
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    206,
+    204
+   ],
+   "foot_point_px": [
+    105.0,
+    204
+   ],
+   "sha256": "27d5ed5ca039005760db4ad493f79abc4a0c51a1309d11ea3375fef059a53097"
+  },
+  "kung-fu.png": {
+   "pixel_size": [
+    260,
+    198
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    256,
+    194
+   ],
+   "foot_point_px": [
+    130.0,
+    194
+   ],
+   "sha256": "f74aa0b3f8cdf84335aacab1f5a93bf48f4b9d030206f6e38975af057014d353"
+  },
+  "muay-thai.png": {
+   "pixel_size": [
+    167,
+    242
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    163,
+    238
+   ],
+   "foot_point_px": [
+    83.5,
+    238
+   ],
+   "sha256": "f907177ca77fcbb3e70b4e1c48ab9c3354a60d9d1ccac819d5f8335c0f5febe5"
+  },
+  "shaolin.png": {
+   "pixel_size": [
+    279,
+    208
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    275,
+    204
+   ],
+   "foot_point_px": [
+    139.5,
+    204
+   ],
+   "sha256": "050508667f1dc01429367cda51a448144b2b002c1a7eea56596475bfe302fb87"
+  },
+  "silat.png": {
+   "pixel_size": [
+    266,
+    209
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    262,
+    205
+   ],
+   "foot_point_px": [
+    133.0,
+    205
+   ],
+   "sha256": "d4172f81fb21d963a694fc1e8e9903fa8c3c3179106d7a3a528ca38e2ec0a171"
+  },
+  "taekwondo.png": {
+   "pixel_size": [
+    186,
+    242
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    182,
+    238
+   ],
+   "foot_point_px": [
+    93.0,
+    238
+   ],
+   "sha256": "1a0b9e4f71ab61dd0899202bac838572270da8f99c7bd6159f42a7c2fd4bb6b2"
+  },
+  "wrestling.png": {
+   "pixel_size": [
+    220,
+    177
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    216,
+    173
+   ],
+   "foot_point_px": [
+    110.0,
+    173
+   ],
+   "sha256": "de77ecc9b6cc2b7b6076163b1d5f2d60f3d86f6472bf129bfc45a0ea2ed21bc6"
+  }
+ },
+ "world_height": 1.0,
+ "world_height_source": "The Warden in combat is a person, at the same world height as his regular poses (R-20261220-42)."
+}

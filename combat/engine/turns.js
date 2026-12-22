@@ -432,6 +432,7 @@
       const bankHeld = ClassRuntime?.Teleology?.holdsRetro(a) && (a.bankedTempo || 0) > 0;   // Echo Return: the bank waits for its release
       const banked = bankHeld ? 0 : a.bankedTempo, debtPaid = Math.min(a.tempoDebt || 0, Math.max(0, firstBudget + banked - tallyFloor));
       a.tempoDebt = Math.max(0, (a.tempoDebt || 0) - debtPaid); a.tempo = firstBudget + banked - debtPaid; a.tempoCapacity = Math.max(1, a.tempo); if (!bankHeld) a.bankedTempo = 0;
+      if (a.returnAp != null) { a.tempo = a.returnAp; a.tempoCapacity = Math.max(1, a.returnAp); a.returnAp = null; }   // Ajin R1: a reconstituted caster acts on 50 AP, not the turn income
       if (a.boss && a.conditions?.enraged) { const bonus=bossRules?.data?.conditions?.enraged?.mods?.apPerTurnAdd || 0; a.tempo+=bonus; a.tempoCapacity+=bonus; if(bonus)log(s,{kind:"tempo",actor:a.id,text:`Enraged force adds ${bonus} AP to ${a.name}'s turn.`}); }
       if (ClassRuntime?.turnBudget) ClassRuntime.turnBudget(s, a, classH());   // Hypebeast: aura, hype field, Cultural Moment (rules.hype)
       if (a.status?.woozy) { const w = a.status.woozy; if (w.left > 0) { const lost = Math.min(a.tempo, w.apLoss || 25); a.tempo -= lost; w.left -= 1; log(s, { kind: "tempo", actor: a.id, text: `${a.name} is woozy from surgery: ${lost} fewer AP this turn.` }); } else a.status.woozy = null; }   // the Lab's anaesthetic (account/surgery.js)
@@ -610,6 +611,7 @@
         a.secondary = a.pendingSwap; a.pendingSwap = null;
         log(s, { kind: "swap", actor: a.id, text: `${a.name}'s new secondary, ${conceptName(a.secondary)}, is now usable.` });
       }
+      H.Presence?.startShaken(s, H, a);
       splitBeat(s, a);   // True Super Speed SS4: half now, half in the second beat
       if (s.film?.kind === "cardDuel" && !s.preview && CardGame()?.onDuelTurnStart(s, a, { wasStunned: cardStunned }, H)) return;
       if (a.tempo <= 0 && s.film?.kind !== "cardDuel") { log(s, { kind: "tempo", actor: a.id, text: `${a.name} has no action points after debt and turn-start effects; the turn passes.` }); endTurn(s); }
@@ -722,6 +724,7 @@
       if (s.gradingChanged?.length) { H.beginGradeSettle(s, a); return; }
       if (a?.digOutAtEnd) { a.digOutAtEnd = false; H.freeGradeBurial(s, a); }
       if (a?.status?.dugOut && a.ownerTurns >= a.status.dugOut.until) a.status.dugOut = null;
+      H.Presence?.endShaken(s, H, a);
       if (isBeat(s)) {   // True Super Speed SS4: beat 2 ends without the owner turn's end upkeep
         if (a?.beatNo === 1) { a.beatNo = 0; log(s, { kind: "turn-end", actor: a.id, text: `${a.name} ends the second beat.` }); }
         return roundTail(s);
@@ -752,6 +755,7 @@
       ClassRuntime?.chef?.turnEnd(s, a, log);   // Chef W6: Guest Right heals 2 at the receiver's turn end
       if (s.law?.dispatch?.pending && H.Dispatch) { s.law.dispatch.autoArrived = true; H.Dispatch.arrive(s, H); }   // no UI played the call (sims, headless): the officers still come
       if (a) { a._unspent = a._heldAtEnd ?? a.tempo; a._heldAtEnd = null; }   // W5.3: heat reads banked-first (stall zeroes tempo before this runs)
+      if (a && !a.defeated) a.lfMark = a.lf;   // Reconstitution R1: Emergency Regrowth reads the LF at the end of the caster's previous turn (8 lost, 6 under the vow)
       armEstablishedGuard(s, a);
       Performers?.endTurn(s,a);
       Stealth?.endTurn(s,a);

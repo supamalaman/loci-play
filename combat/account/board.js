@@ -87,10 +87,13 @@
     return out;
   }
   function state(a) { return (a.board ||= { postings: [], accepted: null, lastIds: [], done: 0 }); }
-  function refresh(account, { seed = 1, roster = [], fame = 0 } = {}) {
+  function refresh(account, { seed = 1, roster = [], fame = 0, parted = false } = {}) {
     const b = state(account), battles = account.battles || 0, cap = postingCap(account);
     b.lastIds = b.postings.map((p) => p.id);
-    const kept = b.postings.find((p) => p.id === b.accepted && p.expiresAt > battles);
+    // Passage pays no contract. Keep the last live attempt without reviving expired work.
+    const active = b.postings.find((p) => p.id === b.accepted);
+    const kept = parted && active?.expiresAt === battles ? { ...active, expiresAt: battles + 1 }
+      : active?.expiresAt > battles ? active : null;
     if (b.accepted && !kept) b.accepted = null;   // the accepted job rotted off the board (no back-pay, no penalty)
     const fresh = generate({ seed: `${seed}:b${battles}`, battles, lastIds: b.lastIds, roster, fame, level: account.level || 1, postings: cap })
       .filter((p) => p.id !== b.accepted && !sameHead(kept, p)).slice(0, cap - (kept ? 1 : 0));

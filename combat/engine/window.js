@@ -375,7 +375,7 @@
       if (inst.convene) return opts;
       const throwAp = Math.ceil(H.Injury.dodgeCost(s, d, H.speedDodge(s, d, 50 * starReactionTax(s, d, inst.owner))) * (H.slimedCostMul ? H.slimedCostMul(s, d) : 1));   // a dodge-throw is a dodge: maimed legs double it too, and a blurred speedster's is as free as their dodge; slime prices the throw but holds do not (loop#1a250f6c82c)
       const canPayThrow = hasReflexes(d) && !grappled(s, d) && atk && !atk.defeated && (d.id === currentId(s) ? d.tempo >= throwAp : (d.tempoDebt || 0) + throwAp <= s.rules.maxTempoDebt);
-      if (!watching && canPayThrow) for (const [k, n] of P.dist) if (n > 0) { const [x, y] = k.split(",").map(Number); const safe = !area.has(k);
+      if (!watching && canPayThrow && !H.Presence?.aimRefusal(d, atk)) for (const [k, n] of P.dist) if (n > 0) { const [x, y] = k.split(",").map(Number); const safe = !area.has(k);
         if ((safe || !freeRead) && dist(s, x, y, atk.x, atk.y) <= 6) opts.push({ kind: "dodgeThrow", to: [x, y], safe, apCost: throwAp }); }
       return opts.concat(reactive);
     }
@@ -439,6 +439,7 @@
         if (opt.safe) ClassRuntime?.mma?.counterHoldAnswer(s, d, s.actors[p.attacker], p.inst, H);   // MMA Alternate SA4c2: Counter Hold answers a dodged contact attack
         log(s, { kind: "respond", actor: id, response: "reposition", safe: !!opt.safe, apCost: dodgeAp, text: `${d.name} dodges to (${d.x},${d.y})${p.inst.convene ? (opt.safe ? ", beyond the court’s reach" : ", still in the court’s reach") : (opt.safe ? ", out of the announced area" : ", still inside the area")}; ${dodgeAp ? `${dodgeAp} AP ${spendsNow ? "spent now" : hasAgility(d, s) ? "debt-free (godly agility)" : "charged as next-turn tempo debt"}` : "no action points"}${freeRead ? "; free reaction" : "; reaction spent"}.` });
       } else if (act.response === "dodgeThrow") {
+        { const no = H.Presence?.aimRefusal(d, s.actors[p.inst.owner]); if (no) return no; }
         const opt = responseOptions(s, d, p.inst).find((o) => o.kind === "dodgeThrow" && o.to[0] === (act.to || [])[0] && o.to[1] === act.to[1]);
         if (!opt) return "A dodge-throw needs Insane Reflexes, the attacker within 6 of where you land, and 50 AP (debt limit included).";
         const spendsNow = d.id === currentId(s), throwAp = opt.apCost ?? 50;

@@ -291,7 +291,7 @@
         const beads = a.beads || [], bead = beads[act.index ?? 0]; if (!bead) return "You have no bead to release.";
         const [tx, ty] = act.at || [];
         if (!inside(s, tx, ty) || Math.max(Math.abs(a.x - tx), Math.abs(a.y - ty)) > 1 || (tx === a.x && ty === a.y)) return "Release the bead on a tile beside you.";
-        const room = H.bigBeastRoom(s, bead.kind, tx, ty); if (room === null) return "The kraken needs open water two tiles by two.";
+        const room = H.bigBeastRoom(s, bead.kind, tx, ty); if (room === null) return bead.kind === "kraken" ? "The kraken needs open water two tiles by two." : `The ${bead.name || "beast"} needs open ground two tiles by two.`;   // the Sasquatch is big on land (S1)
         if (!room && (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && H.coversTile(w, tx, ty)))) return "That tile is not open.";
         const spendError = spendTempo(s, a, RITUAL.beadAp, "Release bead"); if (spendError) return spendError;
         beads.splice(beads.indexOf(bead), 1);
@@ -304,7 +304,7 @@
         const once = `${a.id}:${learned.key}`; if ((s.beastCalled ||= {})[once]) return `${learned.name} has answered once this battle already.`;
         const [tx, ty] = act.at || [];
         if (!inside(s, tx, ty) || Math.max(Math.abs(a.x - tx), Math.abs(a.y - ty)) > 1 || (tx === a.x && ty === a.y)) return "Call it to a tile beside you.";
-        const room = H.bigBeastRoom(s, learned.kind, tx, ty); if (room === null) return "The kraken needs open water two tiles by two.";
+        const room = H.bigBeastRoom(s, learned.kind, tx, ty); if (room === null) return learned.kind === "kraken" ? "The kraken needs open water two tiles by two." : `The ${learned.name || "beast"} needs open ground two tiles by two.`;   // the Sasquatch is big on land (S1)
         if (!room && (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && H.coversTile(w, tx, ty)))) return "That tile is not open.";
         const profile = summonRules ? summonProfile(s, a.id) : { apCost: 80, phiCost: 8, active: [], maxActive: 1 };   // the price of any summon (Dream discounts ride summonProfile)
         // PD2: a named Pariah Dog is a Familiar, not a bead beast: it takes the normal Familiar slot, which

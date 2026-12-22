@@ -4,14 +4,14 @@
 //   • Talk (an Insight action, unlocked by observing e.g. a Curious target) can make the target stand down.
 //   • While someone stands down, "Come to terms" opens: try to agree to end the conflict. It doesn't always work; when
 //     they decide it has to be fought, talk is locked between those two for the rest of the battle.
-//   • Talkative NPCs talk at the player. A successful talk means the player can't make hostile moves against them for
+//   • NPCs talk from traits and side pressure. A successful talk means the player can't make hostile moves against them for
 //     2 turns, and they offer terms the player may accept or decline (declining locks talk, just as their refusal does).
 //     Or they distract: the player can only target them. Annoying makes distractions likelier and longer.
 //   • Stubborn units resist standing down and coming to terms; Agreeable ones lean in. Persuasive characters (actors,
 //     politicians, leaders, lawyers, natural deceivers) talk better.
 //   • Come to terms with every enemy left standing → non-lethal victory: Enemy Persuaded.
 //
-// State lives on s.parley = { locked: {"a|b": round}, holds: {"attacker>target": untilRound}, offers: {npcId: {to, until}},
+// State lives on s.parley = { locked: {"a|b": round}, holds: {"attacker>target": untilRound}, offers: {npcId: {to, until, kind, fromSide, toSide}}, made: {npcId: {kind: true}},
 // lastTalk: {npcId: round} }; persuaded units carry a.persuaded = { with, round }; distracted ones a.distracted = { by, until }.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(() => require("../bonds/bonds.js"));
@@ -21,8 +21,10 @@
     termsCost: 15,              // AP to try coming to terms with someone standing down
     npcTalkCost: 20, npcTalkRange: 5, npcTalkCooldown: 2,
     npcTalkWant: 0.35, npcTalkWantAnnoying: 0.6,   // chance per turn a talkative NPC opens its mouth instead of fighting
+    npcTalkBias: { outnumbered: 0.18, winning: 0.08, persuasive: 0.08, agreeable: 0.12,
+      fearful: 0.16, proud: 0.2, brave: 0.2, ceiling: 0.9 },
     holdRounds: 2,              // a successful NPC talk: no hostile moves against them for 2 of your turns
-    offerRounds: 2,
+    offerRounds: 2, dealRep: 5,
     distractRounds: 1, distractRoundsAnnoying: 2, annoyingApTax: 10,
     standingMost: 0.15,         // a crew at standing 100 adds this to the chance of terms, one at 0 takes it away (R-20261122-21)
   };
@@ -297,16 +299,106 @@
     return ok;
   }
 
-  // Talkative NPCs: whether this turn they talk instead of fighting, and at whom.
-  function npcTalkTarget(s, npc, dist, preacher = false) {   // preacher: a believer talks without being talkative (engine/ai.js trait acts)
-    if (!(has(npc, "talkative") || preacher) || npc.persuaded || standingDown(s, npc)) return null;
+  // O1 changes the desire to speak, never persuasion odds. The speaker
+  // knows only the assessment Spirit actually made for its side this round.
+  function talkWant(s, npc, preacher) {
+    const traits = traitsOf(npc), bias = rules.npcTalkBias;
+    const floor = traits.has("talkative") || preacher
+      ? (traits.has("annoying") ? rules.npcTalkWantAnnoying : rules.npcTalkWant) : 0;
+    const read = s.spirit?.[npc.side], stance = read?.round === s.round ? read?.stance : null;
+    let want = floor;
+    if (stance === "outnumbered") want += bias.outnumbered;
+    else {
+      if (stance === "winning") want += bias.winning;
+      if (traits.has("proud")) want -= bias.proud;
+      if (traits.has("brave")) want -= bias.brave;
+    }
+    if (traits.has("persuasive")) want += bias.persuasive;
+    if (traits.has("agreeable")) want += bias.agreeable;
+    if (traits.has("fearful") && hp(npc) < 1) want += bias.fearful;
+    return { floor, want: clamp(want, floor, bias.ceiling) };
+  }
+  // Talk and Offers O2. Only an actual offer spends a kind. A failed attempt,
+  // distraction or Mind Duel still uses the ordinary talk cooldown.
+  const OFFER_LINES = {
+    pass: "{foe}: Stand aside and I take what I came for. Nobody else gets hurt.",
+    parted: "You stand aside. {foe} takes what it came for."
+  };
+  const offerLine = (id, u) => OFFER_LINES[id].replace("{foe}", () => name(u));
+  const objective = s => s.rules?.scenario?.objective?.kind;
+  const pursuing = (s, npc) => npc.side === "enemy" && !!objective(s) && objective(s) !== "classic";
+  const mayPass = (s, npc) => npc.side === "villain" || pursuing(s, npc);
+  function offerKind(s, npc) {
+    const used = s.parley?.made?.[npc.id] || {};
+    if (used.pass || !mayPass(s, npc)) return used.standDown ? null : "standDown";
+    if (used.standDown) return "pass";
+    const read = s.spirit?.[npc.side], bias = rules.npcTalkBias;
+    const pass = read?.round === s.round && read.stance === "outnumbered" ? bias.outnumbered : 0;
+    const peace = (has(npc, "agreeable") ? bias.agreeable : 0) + (has(npc, "fearful") && hp(npc) < 1 ? bias.fearful : 0);
+    return pass > peace ? "pass" : "standDown";
+  }
+  // A speaker can spend one offer of each kind per battle. The two invitations
+  // (joinAlly and joinYou) have distinct keys, independent of the recipient.
+  function recordOffer(s, npc, kind) {
+    const used = (P(s).made ||= {})[npc.id] ||= {};
+    if (used[kind]) return false;
+    used[kind] = true;
+    return true;
+  }
+  function makeOffer(s, npc, t, kind, H) {
+    if (!recordOffer(s, npc, kind)) return null;
+    const offer = s.parley.offers[npc.id] = { to: t.id, until: s.round + rules.offerRounds, kind, fromSide: npc.side, toSide: t.side };
+    if (kind === "pass" && npc.side === "villain" && H.Factions) {
+      // Keep the hunted crew from the moment of the offer. Never charge a bystander.
+      const forced = npc.forceTargetUntil >= s.round && s.actors[npc.forceTarget];
+      const hunted = forced && !forced.defeated && !forced.notArrived && forced.side === t.side ? forced : t;
+      const up = H.Factions.standingKey(npc), down = H.Factions.standingKey(hunted);
+      if (up !== down) offer.crews = { up, down };
+    }
+    return offer;
+  }
+  // Like useStanding above, keep the engine's ledger out of a standalone Parley.
+  // The same quote is read on display and acceptance, even if a crew just reached its limit.
+  let quoteRep = null;
+  const useDealQuote = fn => { quoteRep = fn; };
+  function dealChanges(s, o) {
+    if (!o.crews || !quoteRep) return [];
+    return [quoteRep(s, o.crews.up, rules.dealRep), quoteRep(s, o.crews.down, -rules.dealRep)].filter(r => r?.delta);
+  }
+  function passHelp(s, npc, o) {
+    const standing = dealChanges(s, o).map(r => `${r.crew} ${r.delta > 0 ? "+" : "−"}${Math.abs(r.delta)}`);
+    const loss = objective(s) && objective(s) !== "classic" ? " You give up the objective." : "";
+    const rep = standing.length ? " Reputation changes by " + standing.join(", ") + "." : "";
+    return `Let ${name(npc)} pass and take what they came for. The battle ends without a winner.${loss} No loot, Fame or scenario prize. No XP for foes still standing. Open contracts stay open.${rep} No AP cost.`;
+  }
+  function validOffer(s, npc, o) {
+    const t = o && s.actors[o.to];
+    return !!(o && t && npc && !s.outcome && o.until >= s.round && !npc.defeated && !npc.persuaded && !npc.notArrived &&
+      !npc.escaped && !npc.husk && !t.defeated && !t.notArrived && !t.escaped && !t.husk && npc.side !== t.side &&
+      (o.fromSide == null || o.fromSide === npc.side) && (o.toSide == null || o.toSide === t.side) &&
+      !locked(s, npc.id, t.id) && (o.kind !== "pass" || mayPass(s, npc)));
+  }
+  function pruneOffers(s) {
+    if (!s.parley?.offers) return;
+    for (const [id, o] of Object.entries(s.parley.offers)) if (!validOffer(s, s.actors[id], o)) delete s.parley.offers[id];
+  }
+  function talkReady(s, npc) {
     const last = s.parley?.lastTalk?.[npc.id];
-    if (last != null && s.round - last < rules.npcTalkCooldown) return null;
+    return !npc.summon && !npc.persuaded && !standingDown(s, npc) && !!offerKind(s, npc) &&
+      (last == null || s.round - last >= rules.npcTalkCooldown);
+  }
+  function npcTalkTarget(s, npc, dist, preacher = false, committed = null) {   // preacher: a believer talks without being talkative (engine/ai.js trait acts)
+    if (!talkReady(s, npc)) return null;
     if (npc.tempo < rules.npcTalkCost) return null;
     const t = Object.values(s.actors).find((u) => u.id === "player" && !u.defeated && u.side !== npc.side);
-    if (!t || locked(s, npc.id, t.id) || language(npc, t) || language(t, npc) || dist(s, npc.x, npc.y, t.x, t.y) > rules.npcTalkRange) return null;
-    const want = has(npc, "annoying") ? rules.npcTalkWantAnnoying : rules.npcTalkWant;
-    return roll(s.seed, `wantTalk:${npc.id}:${s.round}`) < want ? t : null;
+    if (!t || dist(s, npc.x, npc.y, t.x, t.y) > rules.npcTalkRange) return null;
+    const { floor, want } = talkWant(s, npc, preacher);
+    if (!want) return null;
+    const draw = roll(s.seed, `wantTalk:${npc.id}:${s.round}`);
+    // Keep every old talker roll. Extra openings yield to a ready combat commitment.
+    if (draw >= want || (draw >= floor && committed?.(s, npc))) return null;
+    // Reverse check covers the speaker's own refusal, the lock and the return language.
+    return language(npc, t) || cannotTalk(s, t, npc) ? null : t;
   }
   function npcTalkOdds(npc, t) {
     const talk = clamp(0.3 + persuasion(npc) + lean(t, 0.2, 0.15), 0.05, 0.7);
@@ -314,13 +406,21 @@
     return { talk, distract };
   }
   function npcTalk(s, npc, t, H) {
+    if (!talkReady(s, npc) || locked(s, npc.id, t.id)) return "nothing";
+    const kind = offerKind(s, npc);
     P(s).lastTalk[npc.id] = s.round;
     const { talk, distract } = npcTalkOdds(npc, t), r = roll(s.seed, `npcTalk:${npc.id}>${t.id}:${s.round}`);
+    if (r < talk && kind === "pass") {
+      const offer = makeOffer(s, npc, t, kind, H);
+      H.log(s, { kind: "parley", actor: npc.id, target: t.id, offer: kind, text: offerLine(kind, npc),
+        why: [passHelp(s, npc, offer), "Decline for free and close talk for this battle."] });
+      return "pass";
+    }
     if (r < talk && H.MindDuel) return "talk";   // Mind duel: the handler opens a battle of minds instead of the old hold+offer
     if (r < talk) {
       const holdRounds = has(t, "perfectConcentration") ? (s.rules?.concentration?.perfect?.holdRounds ?? rules.holdRounds) : rules.holdRounds;
       s.parley.holds[`${t.id}>${npc.id}`] = s.round + holdRounds;
-      s.parley.offers[npc.id] = { to: t.id, until: s.round + rules.offerRounds };
+      makeOffer(s, npc, t, kind, H);
       H.log(s, { kind: "parley", actor: npc.id, target: t.id, text: `${name(npc)} talks ${name(t)} down: no hostile moves against ${name(npc)} for ${holdRounds} turn${holdRounds === 1 ? "" : "s"}. ${name(npc)} offers to come to terms.`,
         why: ["Accept to end the fight with them (they leave it); decline and talk is closed between you for the rest of the battle."] });
       return "talk";
@@ -342,7 +442,14 @@
   }
   function answerOffer(s, a, npc, accept, H) {
     const offer = s.parley?.offers?.[npc?.id];
-    if (!offer || offer.to !== a.id || offer.until < s.round) return "There's no offer to answer.";
+    if (!validOffer(s, npc, offer) || offer.to !== a.id) return "There's no offer to answer.";
+    if (accept && offer.kind === "pass") {
+      const changes = dealChanges(s, offer);
+      const reason = offerLine("parted", npc);
+      for (const { sub, delta } of changes) H.Rep.addRep(s, sub, delta, reason);
+      H.partWays(s, npc, a, reason);
+      return null;
+    }
     if (accept) {
       persuade(s, npc, a);
       H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} accepts. ${name(a)} and ${name(npc)} come to terms. ${outNow(s, npc)}` });
@@ -384,7 +491,11 @@
         out.terms.push({ target: t.id, name: name(t), chance: termsChance(s, a, t), cost: rules.termsCost, off: a.tempo < rules.termsCost || w.unforgiving, note });
       }
       const o = s.parley?.offers?.[t.id];
-      if (o && o.to === a.id && o.until >= s.round && !t.persuaded) out.offers.push({ from: t.id, name: name(t) });
+      if (o?.to === a.id && validOffer(s, t, o)) {
+        const option = { from: t.id, name: name(t), kind: o.kind || "standDown" };
+        if (o.kind === "pass") option.help = passHelp(s, t, o);
+        out.offers.push(option);
+      }
     }
     return out;
   }
@@ -397,5 +508,5 @@
   // Immortal: still knocked out like anyone, but never dies (no kill for Assassinate; the win is non-lethal).
   const isImmortal = (u) => has(u, "immortal") || IMMORTALS.has(u?.character);
   return { rules, COMPANY, COMPANY_BY_RANK, stillFighting, companyMul, useValence, valenceOf, valenceAdd, useStanding, standingAdd, SECRET_ENCOUNTERS, UNREASONABLE_TRAITS, WIN_OVER_THRESHOLD, reasonable, reluctant, winOver, fondHint, PERSUADERS, DUTY, IMMORTALS, isImmortal, speech, language, cannotTalk, willingness, fallenAllies, persuasion, persuasionBreakdown, traitsOf, talkChance, resolveTalk, termsChance, persuade, canTerms, comeToTerms, npcTalkTarget, npcTalkOdds, npcTalk,
-    answerOffer, blocks, options, locked, lock, allPersuaded, standingDown };
+    answerOffer, blocks, options, locked, lock, allPersuaded, standingDown, useDealQuote, pruneOffers, recordOffer, talkReady };
 });

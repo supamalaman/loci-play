@@ -23,7 +23,8 @@
   const hash = (text) => { let h = 2166136261; for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
   const roll = (text) => (hash(text) % 1000) / 1000;
   const tkey = (t) => `${t.x},${t.y}:${t.ownerSide || "?"}`;
-  const live = (traps, x, y) => (traps || []).filter((t) => !t.spent && t.x === x && t.y === y);
+  // Ajin R1: an anchor (kind "anchor") is a visibly marked tile, not a trap — it never springs.
+  const live = (traps, x, y) => (traps || []).filter((t) => !t.spent && t.kind !== "anchor" && t.x === x && t.y === y);
   // Does this unit already know the trap is there?
   const known = (unit, t) => !!(unit?.trapSeen && unit.trapSeen[tkey(t)]) || t.hidden < rules.knownBelow || t.ownerSide === unit?.side;
   const traitIds = (unit) => (unit?.traits || []).map((t) => (typeof t === "string" ? t : t?.id));

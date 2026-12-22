@@ -679,6 +679,21 @@
       const then = def.clock?.then; remove(s, holder, def.id, "it has run its course");
       if (then) run(s, holder, inst, def, then, {});
     }
+    // Ajin R1: the holder's anchor — a visibly marked trap entry (kind "anchor") that never springs. Planted with
+    // the mark, it waits for the relocation and the return; nothing else reads it.
+    const anchorOf = (s, holder) => (s.traps || []).find((t) => t.kind === "anchor" && t.owner === holder.id && !t.spent) || null;
+    // A traversable path of at most 2 tiles from the holder to the tile: open ground only (the relicReach rule).
+    function anchorPath(s, holder, tx, ty) {
+      const ak = (x, y) => `${x},${y}`, prev = new Map([[ak(holder.x, holder.y), null]]); let edge = [[holder.x, holder.y]];
+      const open = (x, y, fx, fy) => { if (!H.inside(s, x, y) || (H.dreamSame && !H.dreamSame(s, fx, fy, x, y)) || H.tileAt(s, x, y).blocksMove || H.actorAt(s, x, y) || H.unitAt?.(s, x, y)) return false;
+        const b = H.barrierAt(s, x, y); return !(b && !b.passable) && H.heightAt(s, fx, fy) - H.heightAt(s, x, y) < 2; };
+      for (let n = 0; n < 2 && edge.length; n++) { const next = [];
+        for (const [x, y] of edge) for (const [dx, dy] of H.DIRS) { const nx = x + dx, ny = y + dy; if (prev.has(ak(nx, ny)) || !open(nx, ny, x, y)) continue; prev.set(ak(nx, ny), [x, y]); next.push([nx, ny]); }
+        edge = next; }
+      if (!prev.has(ak(tx, ty))) return null;
+      const out = []; for (let cur = [tx, ty]; cur && !(cur[0] === holder.x && cur[1] === holder.y); cur = prev.get(ak(cur[0], cur[1]))) out.unshift(cur);
+      return out;
+    }
     function run(s, holder, inst, def, effects, ctx) {
       for (const e of effects || []) {
         if (e.healLF != null && live(holder) && holder.lf > 0) {
@@ -704,6 +719,23 @@
           if (holder.routed && live(holder)) { delete holder.routed; log(s, { kind: "state", actor: holder.id, text: `${holder.name} breathes, and the fear lets go.` }); }
         } else if (e.leave) {   // Cure: the holder leaves the battle (the same fields as the leaveBattle effect, actions.js)
           if (live(holder)) { holder.defeated = true; holder.escaped = !e.noXp; holder.noXp = !!e.noXp; holder.leaveReason = e.reason; Spirit()?.onExit?.(s, holder, H); log(s, { kind: "state", actor: holder.id, text: e.reason || `${holder.name} leaves.` }); }
+        } else if (e.offBoard) {   // Ajin R1 (Continuity Break): the holder leaves the map but is not defeated — pending, still counts while held
+          if (live(holder) && !holder.defeated) { holder.notArrived = true; log(s, { kind: "state", actor: holder.id, text: `${holder.name} steps out of the world, held elsewhere.` }); }
+        } else if (e.moveToAnchor) {   // Ajin R1 (Reserve Pattern): relocate to the holder's anchor when a traversable path of at most 2 tiles remains
+          const anchor = anchorOf(s, holder), path = anchor && anchorPath(s, holder, anchor.x, anchor.y);
+          if (anchor && path) { holder.x = anchor.x; holder.y = anchor.y; H.breakHoldsApart?.(s, holder); log(s, { kind: "state", actor: holder.id, tiles: [[anchor.x, anchor.y]], text: `${holder.name} falls back to the anchor.` }); }
+          else log(s, { kind: "state", actor: holder.id, text: `${holder.name} reaches for the anchor, and it is out of reach.` });
+        } else if (e.returnToAnchor) {   // Ajin R1 (Continuity Break): come back at the anchor, or stay defeated when it is blocked
+          const anchor = anchorOf(s, holder);
+          if (!anchor || H.actorAt(s, anchor.x, anchor.y) || H.unitAt?.(s, anchor.x, anchor.y)) {
+            holder.defeated = true; H.pactLeave?.(s, holder); Spirit()?.onDeath?.(s, holder, null, H);
+            log(s, { kind: "defeat", target: holder.id, text: `${holder.name} cannot find the anchor, and stays defeated.` });
+          } else {
+            for (const id of Object.keys(holder.states || {})) if (defOf(id)?.clock) remove(s, holder, id, "the return leaves it behind");   // temporary buffs end; clockless vows stay
+            holder.x = anchor.x; holder.y = anchor.y; holder.notArrived = false;
+            holder.lf = Math.min(26, holder.maxLF); holder.returnAp = 50;
+            log(s, { kind: "state", actor: holder.id, tiles: [[anchor.x, anchor.y]], text: `${holder.name} reconstitutes at the anchor: 26 LF, 50 AP.` });
+          }
         } else if (e.dropTreasure) {   // Treasure Hunter (TH1): the carried treasure falls as a pickup beside the holder (either side may take it)
           dropTreasure(s, holder, inst);
         } else if (e.log) say(s, holder, def, inst, e.log);

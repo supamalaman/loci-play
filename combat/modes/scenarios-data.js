@@ -237,6 +237,20 @@
         result: { player: "The shot is taken. Nobody tells him what it cost.", enemy: "The forest keeps the picture, and so does he, somewhere.",
           none: "The forest keeps its quiet, and the clock runs out." } } },
 
+    // The wild student's teaching scenario (claude-sasquatch-remainder-spec S3): a Sasquatch close by in a grove, watching from the
+    // first round. Learning is the live genius roll (insight.js GENIUS), so the text promises only what follows if it learned.
+    theStudent: { id: "theStudent", name: "The Student", minTier: 3, weight: 1,
+      arenas: ["banyanGrove"],
+      foes: "roll", count: [1, 1],
+      wild: [{ kind: "sasquatch" }],
+      objective: { kind: "classic" },
+      bonus: { seeds: 8 },
+      text: {
+        open: "Something in the trees is watching how you fight. Whatever you show it, it may show you back.",
+        mid: { when: { round: 4 }, text: "It is learning the techniques it sees. One it has learned, it may throw at whoever it is angry with, if they are in reach, at most every other round." },
+        result: { player: "You leave the grove, and it goes on watching.", enemy: "The grove keeps the fight, and the Sasquatch keeps what it saw.",
+          none: "The grove goes quiet, and the watcher goes back into the trees." } } },
+
     linerOnTheShoal: { id: "linerOnTheShoal", name: "The Liner on the Shoal", minTier: 1, weight: 1,
       arenas: ["canalGarden"], wreckLesson: true, quiet: true,
       foes: { fixed: ["student"], holdTurns: 2 },

@@ -292,14 +292,16 @@
         for (let x = 0; x < s.arena.w; x++) for (const y of [0, s.arena.h - 1]) if (free(x, y)) edge.push([x, y]);
         for (let y = 1; y < s.arena.h - 1; y++) for (const x of [0, s.arena.w - 1]) if (free(x, y)) edge.push([x, y]);
         edge.sort((p, q) => Math.max(Math.abs(p[0] - hero.x), Math.abs(p[1] - hero.y)) - Math.max(Math.abs(q[0] - hero.x), Math.abs(q[1] - hero.y)) || p[0] - q[0] || p[1] - q[1]);
-        if (!edge.length) continue;
         const def = M[plan.kind];
-        const beast = H.beadBeast(s, hero, { kind: plan.kind, name: def.name, maxLF: def.lf }, edge[0]);
+        // A big friend (the Sasquatch, two by two: sasquatch-remainder S1) comes in only where its whole body fits beside an edge tile; else it does not come this battle.
+        const at = def?.size ? edge.map(([x, y]) => H.bigBeastRoom(s, plan.kind, x, y)).find(Boolean) : edge[0];
+        if (!at) { if (def.size) H.log(s, { kind: "wildFriend", tiles: [], text: `There is not room for the ${def.name} here.` }); continue; }
+        const beast = H.beadBeast(s, hero, { kind: plan.kind, name: def.name, maxLF: def.lf }, at);
         beast.lf = def.lf; beast.maxLF = def.lf; beast.beast.tamed = true; beast.beast.turnsLeft = null; beast.beast.friend = true;
         beast.tamed = { owner: hero.id, round: s.round, friend: true }; beast.permanentAlly = true;
         if (plan.kind === "sasquatch" && s.sasquatchId) beast.individualId = s.sasquatchId;
         if ((def.traits || []).length) beast.traits = def.traits.slice();
-        H.log(s, { kind: "tame", actor: beast.id, target: hero.id, tiles: [edge[0]], ok: true, text: `The trees split: a ${def.name} you once won over crashes onto the field at ${hero.name}'s side. It fights for you this battle.`,
+        H.log(s, { kind: "tame", actor: beast.id, target: hero.id, tiles: [at], ok: true, text: `The trees split: a ${def.name} you once won over crashes onto the field at ${hero.name}'s side. It fights for you this battle.`,
           why: [`A remembered friend: ${Math.round(def.friend.chance * 100)}% a battle once you have tamed one.`] });
       }
     }

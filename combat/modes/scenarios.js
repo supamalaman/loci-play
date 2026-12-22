@@ -319,8 +319,15 @@
       for (let i = 0; i < (pack.count || 1); i++) {
         const anchor = pack.closeTo && (result.initialWild || []).find((u) => u.kind === pack.closeTo), d = (q) => Math.abs(Math.abs(q[0] - anchor.x) + Math.abs(q[1] - anchor.y) - (pack.gap || 0));   // closeTo: the spot nearest an animal already laid (at `gap` tiles when given)
         const spots = pack.near === "cover" ? onCover() : nearTo ? beside(nearTo) : [], room = (q) => Math.min(99, ...(result.participants || []).filter((u) => u.at).map((u) => Math.abs(q[0] - u.at[0]) + Math.abs(q[1] - u.at[1])));   // else away from every fighter, so the scene has room to play
-        const at = !spots.length ? (pack.far ? farSpot(A, ctx, taken, result.participants) : foeSpot(A, ctx, taken, null)) : anchor ? spots.slice().sort((p, q) => d(p) - d(q))[0] : spots.slice().sort((p, q) => room(q) - room(p))[0]; taken.add(K(...at));
-        units.push({ id: `wild-${pack.kind}-0-${i + 1}`, kind: pack.kind, form: def.form, name: def.name, reason: pack.reason || (pack.kind === "sasquatch" ? "waiting in the trees" : "down from the ridge for the same reason you came"), born: 0, x: at[0], y: at[1], lf: def.lf, maxLF: def.lf, status: {}, ...(def.sprite ? { sprite: def.sprite } : {}),
+        let at = !spots.length ? (pack.far ? farSpot(A, ctx, taken, result.participants) : foeSpot(A, ctx, taken, null)) : anchor ? spots.slice().sort((p, q) => d(p) - d(q))[0] : spots.slice().sort((p, q) => room(q) - room(p))[0];
+        if (def.size) {   // a big body (the Sasquatch, two by two: sasquatch-remainder S1) is laid where all of it fits: the fitting corner nearest the chosen tile
+          const fits = (x, y) => { for (let dy = 0; dy < def.size.h; dy++) for (let dx = 0; dx < def.size.w; dx++) { const tx = x + dx, ty = y + dy; if (!walkable(A, ctx, tx, ty) || taken.has(K(tx, ty)) || (A.objects || []).some((o) => o.x === tx && o.y === ty && o.blocksMove)) return false; } return true; };
+          const corners = []; A.map.forEach((row, y) => [...row].forEach((_, x) => { if (fits(x, y)) corners.push([x, y]); }));
+          const best = corners.sort((p, q) => Math.abs(p[0] - at[0]) + Math.abs(p[1] - at[1]) - (Math.abs(q[0] - at[0]) + Math.abs(q[1] - at[1])) || p[1] - q[1] || p[0] - q[0])[0];
+          if (!best) continue;   // no room two by two on this map: the scene goes without it
+          at = best; for (let dy = 0; dy < def.size.h; dy++) for (let dx = 0; dx < def.size.w; dx++) taken.add(K(at[0] + dx, at[1] + dy));
+        } else taken.add(K(...at));
+        units.push({ id: `wild-${pack.kind}-0-${i + 1}`, kind: pack.kind, form: def.form, name: def.name, reason: pack.reason || (pack.kind === "sasquatch" ? "waiting in the trees" : "down from the ridge for the same reason you came"), born: 0, x: at[0], y: at[1], lf: def.lf, maxLF: def.lf, status: {}, ...(def.sprite ? { sprite: def.sprite } : {}), ...(def.size ? { size: { ...def.size } } : {}),
           ...(pack.kind === "moa" ? { nest: at.slice() } : {}), ...(pack.kind === "sasquatch" ? { home: at.slice() } : {}), ...(["sasquatch", "kraken"].includes(pack.kind) ? { traits: (def.traits || []).slice() } : {}) });   // the fields wild/monsters.js spawn() sets
       }
       result = { ...result, initialWild: [...(result.initialWild || []), ...units] };

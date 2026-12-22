@@ -1495,44 +1495,153 @@ button.cc-gold:focus-visible { outline: 2px solid #fff6d8; outline-offset: 2px; 
 .cc-court-dialog::backdrop { background: #100e16d9; }
 .cc-court-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .cc-court-header h2, .cc-court-practice h2 { margin: 0; }
-.cc-court-mode, .cc-court-seat figcaption span { color: #f0cb91; font-size: .8em; font-weight: 700; letter-spacing: .06em; }
-.cc-court-mode { margin: 0 0 4px; }
+.cc-court-mode { color: var(--pn-accent); font-size: .8em; font-weight: 700; letter-spacing: .06em; margin: 0 0 4px; }
 .cc-court-layout { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+/* The painting always keeps its 1200 × 1044 proportions. The grid can grow below it
+   for a long name or large type without stretching the wood away from the people. */
 .cc-court-stage {
+  --room: url("law/art/courtroom.webp");
+  --scene: 87cqi;
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: space-between;
-  padding: clamp(10px, 2vw, 20px);
-  gap: 10px;
+  grid-template-columns: 30.2% 39.6% 30.2%;
+  align-items: start;
   border: 1px solid #96684b;
   border-radius: 8px;
+  background: var(--pn-ground);
+  overflow: hidden;
+}
+.cc-court-stage::before {
+  content: "";
+  grid-area: 1 / 1 / 2 / -1;
+  height: var(--scene);
   background:
+    var(--room) center / 100% 100% no-repeat,
     linear-gradient(90deg, transparent 45%, #653a32 45% 55%, transparent 55%) left bottom / 100% 42% no-repeat,
     repeating-linear-gradient(0deg, #58443d 0 2px, #715a4c 2px 21px) left bottom / 100% 42% no-repeat,
     repeating-linear-gradient(90deg, #3f2e31 0 12%, #574043 12% 14%, #392e35 14% 26%);
 }
-.cc-court-seat { min-width: 0; margin: 0; text-align: center; }
-.cc-court-seat[data-court-seat="bench"] { grid-row: 1; grid-column: 1 / -1; width: min(190px, 70%); justify-self: center; }
-.cc-court-seat[data-court-seat="dock"] { grid-row: 2; grid-column: 1; }
-.cc-court-seat[data-court-seat="prosecutor"] { grid-row: 2; grid-column: 3; }
-.cc-court-seat[data-court-seat="witness"] { grid-row: 2; grid-column: 2; }
-.cc-court-person { position: relative; height: clamp(56px, 15vw, 118px); display: grid; place-items: end center; }
-.cc-court-person img { position: absolute; inset: 0; width: 100%; height: 100%; object-position: center bottom; object-fit: contain; filter: drop-shadow(0 3px 4px #0009); }
-.cc-court-empty { width: clamp(20px, 5vw, 32px); height: 47%; border: 2px solid #90654c; border-radius: 6px 6px 0 0; background: #543e3c; }
+.cc-court-seat {
+  --rim: .734;
+  --wood: .218;
+  --width: 22.2cqi;
+  --person: .48;
+  display: grid;
+  grid-row: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: calc(var(--rim) * var(--scene)) 0 6px;
+  text-align: center;
+}
+.cc-court-seat[data-court-seat="bench"] {
+  grid-column: 1 / -1;
+  --x: 50%; --rim: .491; --wood: .166; --width: 36.4cqi; --person: .25;
+  --front: inset(49% 31.6% 34% 31.6%);
+}
+.cc-court-seat[data-court-seat="dock"] { grid-column: 1; --x: 15.1%; --front: inset(72.4% 73.6% 4.2% 4%); }
+.cc-court-seat[data-court-seat="prosecutor"] { grid-column: 3; --x: 84.9%; --front: inset(72.4% 3.8% 4.2% 73.4%); }
+.cc-court-seat[data-court-seat="witness"] {
+  grid-column: 2;
+  --x: 50%; --width: 21cqi; --person: .59;
+  --front: inset(72.4% 39% 4.2% 39%);
+}
+.cc-court-person, .cc-court-seat .cc-court-you {
+  position: absolute;
+  left: var(--x);
+  width: var(--width);
+  transform: translateX(-50%);
+}
+.cc-court-person { top: calc(var(--person) * var(--scene)); height: calc(.30 * var(--scene)); }
+.cc-court-person img { width: 100%; height: 100%; object-fit: contain; object-position: center 75%; filter: drop-shadow(0 2px 4px var(--pn-ground)) brightness(1.06); }
+.cc-court-seat[data-court-seat="witness"] img { object-position: center top; }
+.cc-court-seat[data-court-seat="witness"] .cc-court-person { z-index: 2; }
+/* A second pass of the same art covers the feet. Each stand has a solid fallback
+   in case the picture is missing. The witness is in front of the bench. */
+.cc-court-seat::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--scene);
+  background: var(--pn-surface) var(--room) center / 100% 100% no-repeat;
+  clip-path: var(--front);
+  z-index: 1;
+  pointer-events: none;
+}
+.cc-court-seat[data-court-seat="witness"]::before { z-index: 3; }
+.cc-court-seat[data-current] figcaption {
+  outline: 2px solid var(--pn-accent);
+  box-shadow: 0 0 16px 1px var(--pn-accent);
+}
 .cc-court-seat figcaption {
-  min-height: 3em;
-  padding: 5px 3px 7px;
-  border: 1px solid #a07855;
-  border-top: 4px solid #be966c;
-  border-radius: 2px 2px 5px 5px;
-  background: linear-gradient(#573a32,#33242a);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(var(--wood) * var(--scene));
+  width: min(calc(100% - 6px), max(var(--width), 6.5em));
+  z-index: 4;
+  border-radius: 6px;
+  padding: 4px 1px;
+  margin: auto;
+  color: var(--pn-text);
+  text-shadow: 0 1px 2px var(--pn-ground), 0 0 4px var(--pn-ground);
+  font: 700 max(var(--pn-text-floor), calc(13px * var(--pn-text-step)))/1.18 system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
-.cc-court-seat[data-court-seat="bench"] figcaption { box-shadow: 0 6px 0 #261b21, 0 10px 0 #715947; margin-bottom: 8px; }
-.cc-court-seat[data-court-seat="dock"] figcaption { background: repeating-linear-gradient(90deg, #493138 0 15px, #523a3b 15px 16px); }
-.cc-court-seat[data-current] figcaption { outline: 2px solid #f2cc89; outline-offset: 1px; }
-.cc-court-seat strong { display: block; margin-top: 2px; font-size: .92em; }
-.cc-court-seat .cc-court-you { color: #17232a; background: #e8ca94; font: 700 max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) system-ui, sans-serif; padding: 1px 4px; border-radius: 3px; letter-spacing: normal; }
+.cc-court-seat figcaption span {
+  color: var(--pn-accent);
+  font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step)));
+  letter-spacing: .025em;
+}
+.cc-court-seat strong { font-weight: 700; }
+.cc-court-seat[data-court-seat="bench"] figcaption {
+  width: var(--width);
+  padding: 0 0 calc(.059 * var(--scene));
+}
+.cc-court-seat:has(.cc-court-you) figcaption { padding-top: .7em; }
+.cc-court-seat .cc-court-you {
+  width: auto;
+  top: calc(var(--rim) * var(--scene));
+  transform: translate(-50%, -50%);
+  color: var(--pn-ground);
+  background: var(--pn-accent);
+  padding: 1px 5px;
+  border-radius: 3px;
+  letter-spacing: normal;
+  text-shadow: none;
+}
+@container (width < 28em) {
+  .cc-court-seat[data-court-seat="bench"] figcaption span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .cc-court-seat[data-court-seat="bench"] figcaption { width: max(var(--width), 7.8em); }
+  .cc-court-seat figcaption span { letter-spacing: normal; }
+}
+/* Let small stands share the space between them. Keep the full judge's name
+   above the witness, even at the largest text setting. */
+@container (width < 20em) {
+  .cc-court-seat[data-court-seat="dock"] { margin-right: -3cqi; }
+  .cc-court-seat[data-court-seat="prosecutor"] { margin-left: -3cqi; }
+  .cc-court-seat[data-court-seat="witness"] { margin-inline: 3.2cqi; --person: .604; }
+  .cc-court-seat figcaption {
+    width: calc(100% - 6px);
+    padding-inline: 0;
+    font: 700 max(var(--pn-text-floor), calc(12px * var(--pn-text-step)))/1.2 Arial, sans-serif;
+  }
+}
+.cc-overlay:has(> .cc-court-practice) {
+  padding: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.cc-overlay > .cc-card.cc-court-practice { width: min(940px, 100%); max-height: 100%; }
+@media (max-width: 420px) {
+  .cc-court-dialog, .cc-card.cc-court-practice { padding: 8px; }
+}
 .cc-court-docket h3 { margin: 0 0 6px; }
 .cc-court-docket .cc-pt-count small { display: block; margin: 3px 0 0; color: #c0b5c6; }
 .cc-court-docket [aria-current] { border-color: #cfa973; background: #332b34; }
@@ -1550,9 +1659,7 @@ button.cc-gold:focus-visible { outline: 2px solid #fff6d8; outline-offset: 2px; 
 .cc-court-queued { color: #f0cb91; }
 @media (max-width: 660px) {
   .cc-court-layout { grid-template-columns: minmax(0, 1fr); }
-  .cc-court-stage { gap: 7px; }
   .cc-card.cc-court-practice { width: 100%; }
-  .cc-court-seat figcaption { font-size: max(var(--pn-text-floor), calc(13px * var(--pn-text-step))); }
 }
 
 /* Sumo S3: the featured bout's existing life and stance state. */

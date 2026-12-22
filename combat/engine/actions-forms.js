@@ -174,26 +174,26 @@
       displayPresence(s, a, act) {   // W2.1: Talk ▸ Display — willpower pressure, zero LF, +1 shine
         if (!Presence) return "Presence is unavailable.";
         const t = s.actors[act.target];
-        if (!t || t.defeated || t.side !== "enemy" || H.Instinct.hidden(a, t)) return "Display needs a standing enemy.";
+        const opponent = a.side === "enemy" ? "player" : a.side === "player" ? "enemy" : null;
+        if (!t || !opponent || t.side !== opponent || t.defeated || t.notArrived || H.Instinct.hidden(a, t)) return "Display needs a standing enemy.";
+        const aim = Presence.displayAim(s, a, t, H);
+        if (aim.no) return aim.no;
         const ap = Math.round(Presence.RULES.displayAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
         if ((a.tempo || 0) < ap) return `Display needs ${ap} tempo.`;
         if ((a.pf || 0) < Presence.RULES.displayPf) return `Display needs ${Presence.RULES.displayPf} ΦF.`;
-        if (dist(s, a.x, a.y, t.x, t.y) > 6) return "Display needs them within 6.";
         a.tempo -= ap; a.pf -= Presence.RULES.displayPf;
         a.status = a.status || {};
         a.status.displayBeauty = Math.min(Presence.RULES.displayBeautyCap, (a.status.displayBeauty || 0) + 1);
-        if (!hasSight(s, a.x, a.y, t.x, t.y)) { log(s, { kind: "presence", actor: a.id, target: t.id, text: `${a.name} shines unseen: muted. (+1 beauty still.)` }); return; }
-        let p = Presence.pressure(a, t);
-        if (t.status?.dread) p += 2;   // dread rider: fear makes awe land harder
-        if (Presence.isMindless(t) && Presence.beautyOf(a) < Presence.RULES.bypassBeauty) p = Math.min(p, Presence.RULES.mindlessCap);
-        t.willpower = Math.max(0, (t.willpower ?? 10) - p);
-        log(s, { kind: "presence", actor: a.id, target: t.id, text: `${a.name} displays: ${t.name} takes ${p} willpower pressure (${t.willpower}/${t.maxWillpower ?? 10}). Zero LF.` });
-        if (t.willpower <= 0) Presence.breakWill(s, H, t, a.id);
+        if (!aim.sight) { log(s, { kind: "presence", actor: a.id, target: t.id, text: `${a.name} shines unseen. No willpower lost. Shine ${a.status.displayBeauty}/${Presence.RULES.displayBeautyCap}.` }); return; }
+        const p = Presence.press(s, t, aim.loss);
+        log(s, { kind: "presence", phase: "display", pressure: p, actor: a.id, target: t.id, text: `${a.name} displays: ${t.name} takes ${p} willpower pressure (${t.willpower}/${t.maxWillpower ?? 10}). Zero LF.` });
+        if (p > 0 && t.willpower <= 0) Presence.breakWill(s, H, t, a.id);
       },
       deathVision(s, a, act) {   // W2.1: Techniques ▸ Death-vision — heavy willpower + dread; the far stronger are immune
         if (!Presence) return "Presence is unavailable.";
         const t = s.actors[act.target];
         if (!t || t.defeated || t.side !== "enemy") return "Death-vision needs a standing enemy.";
+        { const no = Presence.aimRefusal(a, t); if (no) return no; }
         if ((t.maxWillpower ?? 10) > (a.maxWillpower ?? 10) + Presence.RULES.deathVisionMaxWpGap) return "Far too strong to awe: Death-vision finds no purchase.";
         const ap = Math.round(Presence.RULES.deathVisionAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
         if ((a.tempo || 0) < ap) return `Death-vision needs ${ap} tempo.`;
@@ -201,11 +201,10 @@
         if (dist(s, a.x, a.y, t.x, t.y) > 6) return "Death-vision needs them within 6.";
         if (!hasSight(s, a.x, a.y, t.x, t.y)) return "Unseen: no presence without eyes on you.";
         a.tempo -= ap; a.pf -= Presence.RULES.deathVisionPf;
-        const p = Presence.RULES.deathVisionBase + Math.max(0, Presence.beautyOf(a) - Presence.beautyOf(t));
-        t.willpower = Math.max(0, (t.willpower ?? 10) - p);
+        const p = Presence.press(s, t, Presence.RULES.deathVisionBase + Math.max(0, Presence.beautyOf(a) - Presence.beautyOf(t)));
         t.status = t.status || {}; t.status.dread = { by: a.id, untilRound: s.round + 1 };
         log(s, { kind: "presence", actor: a.id, target: t.id, text: `${a.name} shows ${t.name} death: ${p} willpower + dread (awe lands +2 while it lasts). Zero LF.` });
-        if (t.willpower <= 0) Presence.breakWill(s, H, t, a.id);
+        if (p > 0 && t.willpower <= 0) Presence.breakWill(s, H, t, a.id);
       },
       takeKneePresence(s, a, act) {   // W2.1: Rest ▸ Take a knee — all broken, zero blows: victory by presence
         if (!Presence) return "Presence is unavailable.";

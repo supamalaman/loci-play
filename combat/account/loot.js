@@ -153,6 +153,7 @@
   }
 
   function rollDrops(account, result, { seed = 0, biome = null } = {}) {
+    if (result.parted) return [];   // Stand aside: no loss roll, relic, or tribute drop.
     const D = I.dropRules, a = withBags(account);
     let rolls = 0;
     if (result.winner === "player") rolls = D.rollsOnWin + Math.floor((result.enemiesDefeated || 0) / D.extraRollPerEnemies) + (D.modeBonusRolls[result.mode] || 0);
@@ -190,6 +191,7 @@
     return names.length ? [`Bounty for ${names.join(" and ")}: ${seedsFor(account, result) - seedsFor(account, { ...result, foes: [] })} of those Seeds.`] : [];
   }
   function seedsFor(account, result) {
+    if (result.parted) return 0;
     const S = I.seedRules;
     const base = (result.winner === "player" ? S.victory : 0) + (result.enemiesDefeated || 0) * S.perEnemy
       + (result.monstersDefeated || 0) * S.perMonster + (result.correctAnswers || 0) * S.perCorrectAnswer;
@@ -459,8 +461,8 @@
     if (result.convertMarks?.length) {   // W1.4: edit-flips mark forgery + cruelty (C4: the game remembers)
       a = { ...a, marks: [...(a.marks || []), ...result.convertMarks].slice(-50) };
     }
-    const board = MINT ? MINT.capped("board", result.boardSeeds || 0) : { seeds: 0, flag: null };   // W4.2 faucet (W4.1 cap): missions pay through the mint
-    const scenario = MINT ? MINT.capped("scenario", result.scenarioBonusSeeds || 0) : { seeds: 0, flag: null };   // S7 faucet (R-20261103-03 D8): scenario bonuses pay through the mint
+    const board = !result.parted && MINT ? MINT.capped("board", result.boardSeeds || 0) : { seeds: 0, flag: null };   // W4.2 faucet (W4.1 cap): missions pay through the mint
+    const scenario = !result.parted && MINT ? MINT.capped("scenario", result.scenarioBonusSeeds || 0) : { seeds: 0, flag: null };   // S7 faucet (R-20261103-03 D8): scenario bonuses pay through the mint
     const seeds = seedsFor(account, result) + (result.winner === "player" ? result.jackpotSeeds || 0 : 0) + board.seeds + scenario.seeds;   // W5.3: the table's pot pays the winner only
     a = unpack({ ...a, seeds: a.seeds + seeds }, withBags(account).carried);   // unused carried items go home
     let bingoLines = [];   // I-02 / S2: foe Bingo payouts when the battle result names heads.

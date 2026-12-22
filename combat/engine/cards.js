@@ -78,6 +78,14 @@
     }
     const spawnsFish = (card) => card.effects.some((e) => e.key === "spawnFish");
     const formsLavaRing = (card) => card.effects.some((e) => e.key === "lavaRing");
+    // Shaken stops a hostile choice, including a new seal that can root its
+    // target. A triggered set or an earlier prophecy resolves normally.
+    const hostileEffect = e => RIP_VICTIM.includes(e.key) || e.key === "pullTowardWater";
+    function cardRefusal(a, t, card) {
+      if (!a.shakenWill || card.target !== "foe") return false;
+      const hostile = card.effects.some(hostileEffect) || card.readings?.some(r => r.effects.some(hostileEffect));
+      return hostile && H.Presence.aimRefusal(a, t);
+    }
     function targetsOf(s, a, card) {
       const range = card.range || dat().rules.defaultRange, c = card.condition, out = [];
       if (card.kind === "field") {   // C4: a zone is centred on any tile within the zone reach of its owner, in the same Dream region (CARDS.md 4.4)
@@ -115,7 +123,7 @@
       const reach = c.id === "foeWithin" ? Math.min(range, c.n) : range;
       for (const t of foesOf(s, a)) {
         if (card.line ? !onLine(s, a, t, reach) : dist(s, a.x, a.y, t.x, t.y) > reach) continue;
-        if (!visibleFoe(s, a, t)) continue;
+        if (!visibleFoe(s, a, t) || cardRefusal(a, t, card)) continue;
         if (c.id === "foeLfBelow" && !(foeFrac(t) < c.n)) continue;
         out.push([t.x, t.y]);
       }
@@ -403,6 +411,10 @@
         if (!target) return "Choose a target.";
         if (!Array.isArray(target) || !legal.some((p) => p[0] === target[0] && p[1] === target[1])) return what;
       } else if (card.target === "foe" || card.target === "tile") {
+        if (a.shakenWill && Array.isArray(target)) {
+          const no = cardRefusal(a, H.actorAt(s, target[0], target[1]), card);
+          if (no) return no;
+        }
         const legal = targetsOf(s, a, card);
         if (!legal.length) {
           if (card.target === "tile" && spawnsFish(card)) return (s.fish || []).length >= fishCap(s) ? "The water is fished out." : "No open water there.";

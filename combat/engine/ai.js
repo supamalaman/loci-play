@@ -379,6 +379,30 @@
     // killFoe: the foe set kill-beats-all counts (killBeatsAll below): parley partners, truces, civilians and wilds are not foe kills.
     const killFoe = (s, a, t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t)));
     const removesFoe = (st, after, a) => Object.values(st.actors).some((t) => killFoe(st, a, t) && after.actors[t.id] && !H.Instinct.standing(after.actors[t.id]));
+    // Listening and parley consult the same seeded choice. A card must
+    // never name someone this speaker would refuse to approach.
+    // A new opening, including an early Listening card, must not break a prepared
+    // exchange or displace a legal strike on an active data center.
+    function fightCommitted(s, a) {
+      const strike = siegeStrike(s, a);
+      return (strike && apply(s, strike, { preview: true }).ok) || !!heldReveal(s, a);
+    }
+    function activeTraits(a) {
+      const traits = a.traits || [];
+      return (a.traitsOff || a.states) ? traits.filter((t) => !H.States?.traitIgnored(a, typeof t === "string" ? t : t?.id)) : traits;
+    }
+    function talkAction(s, a) {
+      // Listening comes before Cure switches sides for targeting. Read that same
+      // side here, with no pressure from the old team or motive from a peeled trait.
+      const speaker = (a.states || a.traitsOff) ? {
+        ...a, side: H.States?.anySide(a) ? H.States.anySideOf(a) : a.side, traits: activeTraits(a),
+      } : a;
+      const preach = (ledgerOn(s, speaker, "traitActs")?.preach || []).some((t) => hasTrait(speaker, t));
+      const t = Parley.npcTalkTarget(s, speaker, dist, preach, fightCommitted);
+      if (!t) return null;
+      const talk = { type: "parley", actor: a.id, target: t.id };
+      return apply(s, talk, { preview: true }).ok ? talk : null;
+    }
     function aiDecide(s) {
       Coach()?.reset?.(s);   // FT4: what the coach read of this state object last time is stale
       const dc = decider(s); if (!dc) return traceAiReturn("aiDecide:L204", (null));
@@ -414,10 +438,11 @@
         const f = exchangeFinisher(s, a, a.heldExchange.victim);
         if (f) return traceAiReturn("aiDecide:exchangeFinish", f);
       }
-      if (dc.kind === "turn" && Parley && H.Cards && !a.persuaded) {   // C6b: Listening before the talk, on the same person they would talk to
-        const preach = (ledgerOn(s, a, "traitActs")?.preach || []).some((t) => hasTrait(a, t));
-        const talkTo = Parley.npcTalkTarget(s, a, dist, preach);
-        const ear = talkTo && H.Cards.listeningPlay(s, a, talkTo);
+      const entrancedNow = a.status?.entranced && (a.status.entranced.until == null || a.status.entranced.until >= a.ownerTurns);
+      // While entranced they will either stall or switch sides below.
+      if (dc.kind === "turn" && Parley && H.Cards && !a.persuaded && !entrancedNow) {   // C6b: Listening before a legal talk
+        const talk = talkAction(s, a);
+        const ear = talk && H.Cards.listeningPlay(s, a, s.actors[talk.target]);
         if (ear && apply(s, ear, { preview: true }).ok) return traceAiReturn("aiDecide:listening", ear);
       }
       if (dc.kind === "turn" && H.Cards) { const pick = H.Cards.aiPick(s, a); if (pick && apply(s, pick.act, { preview: true }).ok) { traceAiTerm("cardNecessity", pick.necessity); traceAiTerm("cardGoal", pick.goal); return traceAiReturn("aiDecide:cards", pick.act); } }   // Battle Cards (C5): one card, then the ordinary action on the next call; the one-card stamp stops a second
@@ -461,7 +486,6 @@
         const foes = Object.values(s.actors).filter((u) => !u.defeated && !H.Instinct.lying(u) && !u.notArrived && u.side !== a.side && u.side !== "bystander" && dist(s, a.x, a.y, u.x, u.y) <= 10);
         const pick = H.bossRules.aiFormChoice(a, foes); if (pick) return traceAiReturn("aiDecide:L235", ({ type: "enterForm", actor: a.id, form: pick.form, vow: pick.vow }));
       }
-      const entrancedNow = a.status?.entranced && (a.status.entranced.until == null || a.status.entranced.until >= a.ownerTurns);
       if (entrancedNow && !Object.values(s.actors).some((u) => u.side === a.side && !u.defeated && u.id !== a.id))
         return traceAiReturn("aiDecide:L239", ({ type: "end", actor: a.id }));   // entranced with no one to turn on: stands and stalls
       if (entrancedNow) { a._entrFlip = a.side; a.side = a.side === "player" ? "enemy" : "player"; }   // restored in aiAction; targeting sees the marker and skips its own flip
@@ -657,10 +681,9 @@
       const termWorth = special && H.Tally?.termWorth(s, special);
       if (special && !termWorth) return traceAiReturn("aiDecide:L371", special);
       let immediateRemoval = null;
-      if (Parley && !a.persuaded) {   // Parley: talkative NPCs still obey sealed membranes and action costs.
-        const preach = (ledgerOn(s, a, "traitActs")?.preach || []).some((t) => hasTrait(a, t));   // trait acts: a believer speaks up for the faith even if not talkative
-        const talkTo = Parley.npcTalkTarget(s, a, dist, preach), talk = talkTo && { type: "parley", actor: a.id, target: talkTo.id };
-        if (talk && apply(s, talk, { preview: true }).ok) return traceAiReturn("aiDecide:L375", (talk));
+      if (Parley && !a.persuaded) {   // Parley still obeys sealed membranes and action costs.
+        const talk = talkAction(s, a);
+        if (talk) return traceAiReturn("aiDecide:L375", (talk));
       }
       if ((a.standDownUntil && a.standDownUntil >= s.round) || a.persuaded) {   // Parley: persuaded units are out of the fight
         if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L378", ({ type: "guard", actor: a.id }));
@@ -686,12 +709,9 @@
       // unfired at the next round start (salvage over silence) or when the reveal kills now (lethal-now), and never into nothing. The reveal is
       // free (prepaid at set) and does not end the turn, so the ordinary decide follows on the next call.
       // RIK R1, the exchange: the reveal itself is chosen with the held-card commitment below (S3 and R1).
-      if (dc.kind === "turn" && s.rules.mystery?.ai && (H.mysteryOwnCount?.(s, a.id, "manual") || 0) > 0) {
-        const tries = revealTries(s, a), ro = bestReveal(tries), salvage = (H.mysterySalvageCount?.(s, a.id) || 0) > 0;
-        if (ro?.kill) return traceAiReturn("aiDecide:heldReveal", ({ ...ro.act, why: "for the kill" }));
-        const ex = exchangeReveal(s, a, tries);
-        if (ex) return traceAiReturn("aiDecide:exchange", ex);
-        if (ro && salvage) return traceAiReturn("aiDecide:heldReveal", ({ ...ro.act, why: "before it fades" }));
+      if (dc.kind === "turn") {
+        const reveal = heldReveal(s, a);
+        if (reveal) return traceAiReturn(reveal.exchange ? "aiDecide:exchange" : "aiDecide:heldReveal", reveal);
       }
       // AI Sight I1: a walk and its act are one plan. The walk half carries its paired act
       // (act.plan, focus-pattern); apply() stores it on the actor, so aiDecide never writes state
@@ -943,6 +963,16 @@
       plainBest = best; if (best) best.runner = runner;   // FT4: the plain argmax keeps its runner-up for the reason line
       if (best && (best.cand.type === "scramble" || best.cand.type === "playDead") && bestReal && bestReal.sc >= 8) best = bestReal;   // Survival Instincts: nothing strong on offer, or it escapes
       if (hold && held && held.sc > 0) { if (aiTrace) traceAiEvent("override", { reason: "held-commitment", action: held.cand, to: held.to, value: held.sc }); best = held; }   // Exposure: a Dutiful unit keeps to his wall while there is something worth doing there
+      // HS5: finish a foe first. A walk to Display must also leave room
+      // for the ready Cry for Vengeance here (including solo, R-20261115-52).
+      if (best?.cand.type === "displayPresence") {
+        const cry = best.to && bestStay?.cand.ability === "cryForVengeance" && bestStay.sc > 0;
+        const first = bestRemoval || (cry && bestStay);
+        if (first) {
+          if (aiTrace) traceAiEvent("override", { reason: bestRemoval ? "display-yields-to-removal" : "display-yields-to-cry", previous: best.cand, action: first.cand, to: first.to, value: first.sc });
+          best = first;
+        }
+      }
       if (best && CALLS.has(best.cand.type) && bestRemoval) { if (aiTrace) traceAiEvent("override", { reason: "call-yields-to-removal", previous: best.cand, action: bestRemoval.cand, to: bestRemoval.to, value: bestRemoval.sc }); best = bestRemoval; }   // K2 rework (R-20261115-40): kill-beats-all holds over a familiar or dream call
       if (LA && scored.length && !(hold && held && held.sc > 0)) {   // a kept hold is a vow, not a score: lookahead never breaks it
         for (const o of scored.filter((x) => x.sc > 0).sort((x, y) => y.sc - x.sc).filter((x, i, all) => all.findIndex((y) => (y.cand.ability || y.cand.item || y.cand.summon || y.cand.type) === (x.cand.ability || x.cand.item || x.cand.summon || x.cand.type) && JSON.stringify(y.cand.target) === JSON.stringify(x.cand.target)) === i).slice(0, 4)) {
@@ -1079,6 +1109,11 @@
     const siegeOf = (s, a) => { if (!s.rules.dataCenter?.aggro || a.wild || a.routed) return null;
       for (const c of ClassRuntime?.centers?.(s) || []) if (c.agi && c.side !== a.side && c.agi.id !== a.id && c.agi.side !== a.side && H.PostHuman.atWar(s, a, c.agi) && H.Civilian.atWar(s, a, c.agi) && (H.Visitors?.atWar(s, a, c.agi) ?? true) && H.Factions.atWar(s, a, c.agi)) return c.o;
       return null; };
+    function siegeStrike(s, a) {
+      const o = siegeOf(s, a);
+      if (!o || a.status?.soothed || dist(s, a.x, a.y, o.x, o.y) > H.strikeRange(s, a) || a.tempo < s.rules.actionCosts.strikeMin) return null;
+      return { type: "strike", actor: a.id, target: [o.x, o.y], effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) };
+    }
     // guardOf: the building this unit defends. Its builder, and the AGI he released for as long as it is on his side.
     const guardOf = (s, a) => { const G = s.rules.dataCenter?.guard; if (!G) return null;
       const c = (ClassRuntime?.centers?.(s) || []).find((c) => c.owner.id === a.id || (c.agi?.id === a.id && a.side === c.side)); return c ? c.o : null; };
@@ -1198,14 +1233,28 @@
       if (!out.some((c) => (isBlow(c) || c.type === "ability") && foeAt(c.target))) return "noAttack";
       return null;
     }
+    // HS5. A singer or Glamour user pressures a visible opponent only if the
+    // current budget can finish the break. Each Display shines before it lands.
+    function displayValue(s, a, t) {
+      const P = H.Presence;
+      if (!P || !t || t.side !== (a.side === "enemy" ? "player" : "enemy") || !seen(s, t.id) || t.notArrived ||
+          a.status?.soothed || P.protectedWill(s, t) || t.shakenWill || t.status?.brokenWill ||
+          !P.displayAim(s, a, t, H).loss) return -1;
+      let will = t.willpower ?? 10;
+      const ap = Math.round(P.RULES.displayAp * H.costMul(s, a));
+      for (let step = 1; step <= 3 && step * ap <= a.tempo && step * P.RULES.displayPf <= a.pf; step++) {
+        will -= P.displayPressure(a, t, step);
+        if (will <= 0) return 30 / step + (hasTrait(a, "resonantVoice") ? 3 : 0);
+      }
+      return -1;
+    }
     function candidates(s, id, keepObservation = false, withObservation = true) {
       const a = s.actors[id]; const out = [];
       if (a.status?.buried) return [{ type: "digOut", actor: id }];
       if((a.learned||[]).some(id=>ab(id)?.contract))for(const x of availableAbilities(s,id)){const c=x.contract;if(c?.next?.kind==="invoke"&&!c.spent&&a.tempo>=10)out.push({type:"contractSpeak",actor:id,ability:x.id,words:c.next.words});if(c?.canPrepare&&a.tempo>=20)out.push({type:"contractPrepare",actor:id,ability:x.id});}
       if (dreamerCan(s, a)) out.push({ type: "dreamSpace", actor: id });
       out.push(...totemWakes(s, a));   // ingredient totems T2: an Animist or Kitchen Animism holder may wake an ingredient (scored from need)
-      { const o = siegeOf(s, a); if (o && !a.status?.soothed && dist(s, a.x, a.y, o.x, o.y) <= H.strikeRange(s, a) && a.tempo >= s.rules.actionCosts.strikeMin)
-          out.push({ type: "strike", actor: id, target: [o.x, o.y], effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) }); }
+      { const strike = siegeStrike(s, a); if (strike) out.push(strike); }
       // Drone towers (docs/agent-swarm.md): an opposing tower's anchor in Strike range is something to break.
       if (!a.status?.soothed && !a.wild && a.tempo >= s.rules.actionCosts.strikeMin) for (const o of anchorsOf(s, a)) if (dist(s, a.x, a.y, o.x, o.y) <= H.strikeRange(s, a))
         out.push({ type: "strike", actor: id, target: [o.x, o.y], effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });
@@ -1222,6 +1271,10 @@
       // allies can't turn (strikes and hostile abilities forbid friendly fire engine-wide).
       const apexFoe = Object.values(s.actors).find((u) => !u.defeated && u.character === "agi" && u.takeoff?.transcended && u.id !== a.id && u.side !== a.side && H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u) && (H.Visitors?.atWar(s, a, u) ?? true) && H.Factions.atWar(s, a, u)) || null;   // Post-Humanity: only a faction at war with it fears it
       if (apexFoe && foes.some((t) => t.id === apexFoe.id)) foes = foes.filter((t) => t.id === apexFoe.id);
+      if (H.Presence && !a.summon && !a.dream && (a.side === "enemy" || a.side === "player") &&
+          s.rules.aiLedger?.displayPresence !== false && (a.character === "bard" || a.primary === "glamour" || a.secondary === "glamour")) {
+        for (const t of foes) if (displayValue(s, a, t) > 0) out.push({ type: "displayPresence", actor: id, target: t.id });
+      }
       out.push(...H.houseOptions(s, a));
       out.push(...(H.tamerOptions?.(s, a) || []));   // the Animal Tamer: tame, mark a vessel (engine/tamer.js)   // engine/houses.js: buy, invest (top up, or take the majority)
       if (id !== "player" && H.aiWantsMyol?.(s, a)) out.push({ type: "myol", actor: id, fromAi: true });   // W5.1: gamblers buy back the sting
@@ -1563,6 +1616,14 @@
     // card is not worth a wound to the setter's own side or a crime). Null when no try qualifies (re-validation refused, nothing to hit): silence.
     // RIK R1 splits it in two so the exchange reads the same tries: revealTries (every qualifying try, with its settled state) and bestReveal.
     const settleNone = (st) => { for (let n = 0; st.phase === "response" && n < 16; n++) { const who = decider(st)?.actor; const q = who && apply(st, { type: "respond", actor: who, response: "none" }, { preview: true }); if (!q?.ok) break; st = q.state; } return st; };
+    function heldReveal(s, a) {
+      if (!s.rules.mystery?.ai || !(H.mysteryOwnCount?.(s, a.id, "manual") > 0)) return null;
+      const tries = revealTries(s, a), ro = bestReveal(tries);
+      if (ro?.kill) return { ...ro.act, why: "for the kill" };
+      const ex = exchangeReveal(s, a, tries);
+      if (ex) return ex;
+      return ro && H.mysterySalvageCount?.(s, a.id) > 0 ? { ...ro.act, why: "before it fades" } : null;
+    }
     function revealTries(s, a) {
       const out = [];
       for (const target of [...setOutlook(s, a).map((t) => [t.x, t.y]), null]) {
@@ -1719,7 +1780,7 @@
     // kills, its own health, allies' health, beasts hurt, knowledge, charge). Only the deviation from a neutral unit is
     // added, so a unit with no mapped trait scores exactly as before. rules.traitMotives = false turns it off (a sim arm).
     const MOTIVE = { kill: 12, scale: 1 };
-    const motivesOf = (s, a) => (s.rules.traitMotives === false || !H.UtilityAI ? {} : H.UtilityAI.personalityFor([...((a.traitsOff || a.states) ? (a.traits || []).filter((t) => !H.States?.traitIgnored(a, typeof t === "string" ? t : t?.id)) : (a.traits || [])), ...(H.stateTraits?.(s, a) || [])]).weightMul);   // Cure: a peeled or unmasked restraint trait motivates nothing   // + state traits (the Tamer's fear and delusion)
+    const motivesOf = (s, a) => (s.rules.traitMotives === false || !H.UtilityAI ? {} : H.UtilityAI.personalityFor([...activeTraits(a), ...(H.stateTraits?.(s, a) || [])]).weightMul);   // Cure: a peeled or unmasked restraint trait motivates nothing   // + state traits (the Tamer's fear and delusion)
     // AI Sight T1 (claude-ai-sight-spec): `position` and `objective` had trait rows in ai/utility.js and no reader where an
     // action is scored. position scales the protection term in rawScore(); objective scales the escape mode's goal pull in
     // the decide loop's moveValue (the exit for the escaping side, the interdict post for the enemy). Only the difference
@@ -2333,6 +2394,7 @@
       return v;
     }
     function rawScore(s, id, cand) {
+      if (cand.type === "displayPresence") return displayValue(s, s.actors[id], s.actors[cand.target]);
       if (cand.type === "reloadGun") return reloadValue(s, id, cand);
       if(cand.type==="recoverWater")return H.waterRecovery(s,s.actors[id])?.allowed ? 18 : -1;
       if (cand.type === "surface") {

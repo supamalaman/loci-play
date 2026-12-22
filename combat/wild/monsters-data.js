@@ -224,10 +224,10 @@
       basis: "Gigantopithecus blacki was the largest primate that ever lived, three metres of ape in the Pleistocene forests of Asia; the last of its kind vanished some 215,000 years ago as the forests shifted. The Sasquatch of story stands where the fossil record stops: something huge, watchful, and almost never seen.",
       teaches: "It watches before it acts, and what it watches it learns: do not show it your best techniques. Respect its ground and it will let you leave. Reach for it and miss, and it comes for you; win it over and it is yours for life.",
       counters: ["pathway", "selectivity"],
-      lf: 220, move: 4, strike: 14, knockback: 1, territory: 3, seekUnits: 8, skittish: 0,
+      lf: 220, move: 4, strike: 14, knockback: 1, territory: 3, seekUnits: 8, skittish: 0, size: { w: 2, h: 2 },   // two tiles by two, every tile on open ground (R-20261103-06 call 1; sasquatch-remainder S1)
       traits: ["genius", "denseMuscle"], loyal: true, tameFail: "provoked", pack: false,
       friend: { chance: 0.05, fromRound: 2, toRound: 5 },   // once tamed, it may come to your aid in a later battle (Mala, 2026-10-19)
-      appear: [{ when: "roundAtLeast", round: 4, biomes: ["grove", "rim", "quarry"], chance: 0.07 }], ends: ["LF 0"],
+      appear: [{ when: "roundAtLeast", round: 4, biomes: ["grove", "rim", "quarry"], chance: 0.08 }], ends: ["LF 0"],   // 8% (R-20261103-06 call 6)
     },
     // Wild Food Web W3 (claude-wild-food-web-spec sections 4.5 and 5; Thole BD, 2026-11-11; numbers provisional, the spec's "about"):
     // the ambush predator. It pounces from up to `leap` tiles (wild/monsters.js leapTo) and, starting its phase in turf or mulch,

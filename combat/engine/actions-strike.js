@@ -85,6 +85,7 @@
         { const [lx, ly] = act.target || []; const leash = H.summonRules?.Tandem?.aimRefusal(s, a, lx, ly, dist); if (leash) return leash; }   // Tandem T1: a strike answers to the leash and the strain too
         if (act.target && actorAt(s, ...act.target)?.status?.buried) return "That unit is buried and cannot be targeted.";
         const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || (s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty)) ? { ...s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty)), wild: true, side: "wild", status: {} } : null);
+        { const no = H.Presence?.aimRefusal(a, t); if (no) return no; }
         if (act.aim) {
           if (!["head", "arms", "legs"].includes(act.aim)) return "Aim at head, arms, or legs.";
           if (!t || t.wild || t.defeated) return "Called shots need a standing opponent.";
@@ -215,6 +216,7 @@
         const G = s.rules.grapple;
         if (a.status?.soothed) return "Soothed: hostile actions are unavailable this turn.";
         const [tx, ty] = act.target || [], t = actorAt(s, tx, ty);
+        { const no = H.Presence?.aimRefusal(a, t); if (no) return no; }
         if (!t || t.side === a.side || t.defeated || H.Instinct.hidden(a, t)) return "Grapple needs an adjacent opponent.";
         if (Parley) { const no = Parley.blocks(s, a, t); if (no) return no; }
         if ((H.Injury?.gradeOf(a, "arms") || 0) === 2) return "Maimed arms can't grapple: techniques only.";
@@ -236,6 +238,7 @@
         if (!(dist(s, a.x, a.y, px, py) === 1)) return "Lift something on a tile beside you.";
         const unit = H.Instinct.hidden(a, actorAt(s, px, py)) ? null : actorAt(s, px, py), obj = unit ? null : s.arena.objects.find((o) => o.x === px && o.y === py && T.liftable.includes(o.type) && (o.hp == null || o.hp > 0));
         if (!unit && !obj) return "There is nothing there to lift.";
+        if (a.shakenWill) { const no = H.Presence.aimRefusal(a, unit) || H.Presence.aimRefusal(a, actorAt(s, tx, ty)); if (no) return no; }
         if (unit && (unit.massive || unit.boss)) return `${unit.name} is too large to lift.`;
         if (unit && unit.side !== a.side && Parley) { const no = Parley.blocks(s, a, unit); if (no) return no; }
         if (!inside(s, tx, ty) || dist(s, a.x, a.y, tx, ty) > T.range || (tx === a.x && ty === a.y) || (tx === px && ty === py)) return `Throw to another tile within ${T.range}.`;
@@ -257,7 +260,11 @@
         if (struck && struck.side !== a.side && !struck.defeated) hit(s, a, struck, inst, unit ? T.impact : T.objectDamage, [unit ? `Struck by a thrown body: ${T.impact}.` : `Struck by a thrown ${obj.type}: ${T.objectDamage}.`]);
       },
       // Break a hold (rules.grapple.break). Certain, and dearer than the action points the hold took.
-      pressSubmission(s, a, act) { if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; } return H.pressSubmission(s, a, act); },   // W1.3: no brawling in court; Submission (engine/conditions.js; docs/submission.md)   // Submission (engine/conditions.js; docs/submission.md)
+      pressSubmission(s, a, act) {
+        if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; }
+        if (a.shakenWill && act.target) { const no = H.Presence.aimRefusal(a, actorAt(s, ...act.target)); if (no) return no; }
+        return H.pressSubmission(s, a, act);
+      },   // W1.3: no brawling in court. Submission is in engine/conditions.js.
       breakGrapple(s, a) {
         const G = s.rules.grapple;
         if (!grappled(s, a)) return `${a.name} is not held.`;

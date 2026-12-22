@@ -1,0 +1,183 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "Capoeira Warden Pixel Sprite Sheet.png",
+ "poses": {
+  "armada.png": {
+   "pixel_size": [
+    320,
+    278
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    316,
+    274
+   ],
+   "foot_point_px": [
+    160.0,
+    274
+   ],
+   "sha256": "7166b0998e75808353c321c39dfb2dfde7517bbba9f5a0314037ec21ab648ad6"
+  },
+  "au-batido.png": {
+   "pixel_size": [
+    312,
+    334
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    308,
+    330
+   ],
+   "foot_point_px": [
+    156.0,
+    330
+   ],
+   "sha256": "f32988da9e93017ed3c951202c10e709f7a1a4b3a10d328c0b48decda2728bae"
+  },
+  "au.png": {
+   "pixel_size": [
+    324,
+    328
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    320,
+    324
+   ],
+   "foot_point_px": [
+    162.0,
+    324
+   ],
+   "sha256": "e24d62eeb1190481f4ab051b5034cc64a4f2e2b68f5a331902b8b1780135dae8"
+  },
+  "esquiva.png": {
+   "pixel_size": [
+    320,
+    209
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    316,
+    205
+   ],
+   "foot_point_px": [
+    160.0,
+    205
+   ],
+   "sha256": "45760e86cb215490cc54d7142479ff7e2f49e30f902931bf8db275dedfbf0d73"
+  },
+  "ginga.png": {
+   "pixel_size": [
+    285,
+    285
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    281,
+    281
+   ],
+   "foot_point_px": [
+    142.5,
+    281
+   ],
+   "sha256": "6600e130dbfee0ba559f2903795fcad56a40e135462ffd71cd08108f3e4f78d2"
+  },
+  "martelo.png": {
+   "pixel_size": [
+    304,
+    292
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    300,
+    288
+   ],
+   "foot_point_px": [
+    152.0,
+    288
+   ],
+   "sha256": "455a866141e7969d2a8c4407a809f80cc1d29a85e6d0b9219dcc1ba8a0abd7b3"
+  },
+  "meia-lua-de-frente.png": {
+   "pixel_size": [
+    305,
+    340
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    301,
+    336
+   ],
+   "foot_point_px": [
+    152.5,
+    336
+   ],
+   "sha256": "c8f854fd125e14cdb5154c9bbfbc748c90a3a31a1b18a0aadb479a24613a74ca"
+  },
+  "negativa.png": {
+   "pixel_size": [
+    324,
+    185
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    320,
+    181
+   ],
+   "foot_point_px": [
+    162.0,
+    181
+   ],
+   "sha256": "b8d666dad18b579302270f14832d3c4a8d869de70aaa90bd2e1004289b687c59"
+  },
+  "queda-de-rins.png": {
+   "pixel_size": [
+    324,
+    236
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    320,
+    232
+   ],
+   "foot_point_px": [
+    162.0,
+    232
+   ],
+   "sha256": "221c206aa92a2352d37cb5f6ace36add583333c5863b9f8f10ac991266216f98"
+  },
+  "rabo-de-arraia.png": {
+   "pixel_size": [
+    330,
+    279
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    326,
+    275
+   ],
+   "foot_point_px": [
+    165.0,
+    275
+   ],
+   "sha256": "135a667eb59aa1ede1ed3b7bd2010d12306605dffca6eeec35291eb0cd1c90d9"
+  }
+ },
+ "world_height": 1.0,
+ "world_height_source": "The Warden in combat is a person, at the same world height as his regular poses (R-20261220-42)."
+}

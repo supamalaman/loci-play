@@ -287,6 +287,32 @@
     const prefix = sprite === "mosaic" || sprite === "aziza-tenant" || sprite === "kaipo" || sprite === "cat-owl" || sprite === "magical-slug" || sprite === "the-investor" ? "portrait" : "face";
     return `combat/sprites/${sprite}/${prefix}-${pick}.png`;
   };
+  // R-20261220-42. Each extra sheet was cut at its own scale. The standing height
+  // keeps a crouch low and a high kick high, including on the small Classic package.
+  const moves = (folder, height, names) => names.split(" ").map(frame => ({ folder, frame, height }));
+  const wardenStrikes = [
+    ...moves("warden-capoeira", 285, "armada au-batido martelo meia-lua-de-frente rabo-de-arraia"),
+    ...moves("warden-krav-maga", 322, "aggressive-entry elbow-strike knee-strike palm-strike parry-counter"),
+    ...moves("warden-muay-thai", 303, "clinch-knee cross jab lead-elbow low-kick rear-elbow roundhouse-kick teep-kick")
+  ];
+  const wardenBlocks = moves("warden-stances", 242, "aikido bjj boxing capoeira filipino-kali jeet-kune-do judo karate krav-maga kung-fu muay-thai shaolin silat taekwondo wrestling");
+
+  // An action's place in the committed tape survives redraws, a response and replay.
+  // No animation clocks and no draw from the battle RNG. A grapple also routes to
+  // punch, so only admit an actual Strike here.
+  function isWardenSkin(key, unit) {
+    return unit.character === "warden" && (key === "neo-warden" || key === "warden");
+  }
+  function wardenPose(key, slot, unit, seed, actions) {
+    if (!isWardenSkin(key, unit)) return null;
+    if (slot !== "punch" && slot !== "block") return null;
+    const attack = slot === "punch";
+    const index = actions.findLastIndex(a => a.actor === unit.id && (attack || a.type === "guard" || a.response === "guard" || C.abilities[a.ability]?.effect === "guard"));
+    if (attack && actions[index]?.type !== "strike") return null;
+    const set = attack ? wardenStrikes : wardenBlocks;
+    const variant = root.ConceptCombatPoses.variant(slot, set.length, `${seed}:${unit.id}:${index}`);
+    return set[variant === slot ? 0 : Number(variant.slice(slot.length + 1)) - 1];
+  }
   // One portrait contract for arguments and conversations: never borrow another unit's face.
   function portraitSource(unit, expression="speaking") {
     const key=unit?.form?.golden?"gold-form":unit?.form?.formId==="one_with_nature"?"gaia-form":unit?.sprite || W?.data?.monsters?.[unit?.kind]?.sprite;
@@ -294,7 +320,7 @@
     const idle=folder?`combat/sprites/${folder}/idle.png`:null, face=faceFile(folder || key,expression);
     return {src:face || idle,idle,isFace:!!face,key};
   }
-  root.ConceptCombatUiSprites = { SPRITE, TRUE_FORM_SPRITES, MAX_SPRITES, PLAYER_POSES, SPRITE_DIR, TREEANT_SPRITES, CARD_FAMILIARS, SUMMON_SPRITES, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, SPRITE_POSES, SPRITE_FACES_RIGHT, shouldFlipSprite, FACE_ART, asleepKaipo, faceFile, portraitSource, trueFormSummary, eventScenes };
+  root.ConceptCombatUiSprites = { SPRITE, TRUE_FORM_SPRITES, MAX_SPRITES, PLAYER_POSES, SPRITE_DIR, TREEANT_SPRITES, CARD_FAMILIARS, SUMMON_SPRITES, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, SPRITE_POSES, SPRITE_FACES_RIGHT, shouldFlipSprite, FACE_ART, asleepKaipo, faceFile, portraitSource, trueFormSummary, eventScenes, isWardenSkin, wardenPose };
   // Keep any fieldNoteCard ui.js already registered (VM load is ui.js then parts). Do not replace the bag.
   root.ConceptCombatUiParts = { sprites: function install() { return {}; } };
 })(typeof self !== "undefined" ? self : this);

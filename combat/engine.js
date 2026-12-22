@@ -237,7 +237,7 @@
           text: `${unit.name} ${verb} at (${x},${y}): ${before - unit.lf} LF.`,
           why: [`Set by ${s.actors[tp.owner]?.name || "someone"}. ${aware && !helpless ? "Knowing does not save you; only staying off does." : `It was ${Math.round(tp.hidden * 100)}% hidden.`}`] });
         H.Rep?.trapSprung?.(s, tp, unit, x, y);
-        H.concentrationCheck?.(s, unit, before - unit.lf); if (unit.lf <= 0 && !unit.defeated) { unit.defeated = true; log(s, { kind: "defeat", target: unit.id, text: `${unit.name} is defeated by a hidden trap.` }); H.pactLeave(s, unit); { const Spirit = (typeof module === "object" && module.exports ? require("./spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onDeath?.(s, unit, tp.owner ?? null, H); } { const OD = typeof module === "object" && module.exports ? require("./spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onDeath?.(s, unit, H); } checkOutcome(s); }
+        H.concentrationCheck?.(s, unit, before - unit.lf); if (unit.lf <= 0 && !unit.defeated && !H.States?.beforeDefeat(s, unit, null)) { unit.defeated = true; log(s, { kind: "defeat", target: unit.id, text: `${unit.name} is defeated by a hidden trap.` }); H.pactLeave(s, unit); { const Spirit = (typeof module === "object" && module.exports ? require("./spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onDeath?.(s, unit, tp.owner ?? null, H); } { const OD = typeof module === "object" && module.exports ? require("./spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onDeath?.(s, unit, H); } checkOutcome(s); }   // Reconstitution D7 (R-20261115-02): trap damage routes through the same beforeDefeat call as the hit gate, so survival rules answer it
       }
       // C26 spotting: from beside a hidden trap you may notice it; spotted traps are shown and known.
       for (const tp of (s.traps || []).filter(t => !t.spent && (t.x !== x || t.y !== y) && Math.max(Math.abs(t.x - x), Math.abs(t.y - y)) <= 1)) {
@@ -984,13 +984,21 @@
     }
     const currentId = (s) => s.order[s.turnIndex];
     function wildSnapshot(s) {
+      // The wild student (claude-sasquatch-remainder-spec S3, R-20261221-16): wild/monsters.js cannot read ability rows, so the
+      // snapshot carries the numbers of each technique a wild unit has learned. Read only; saveWildWorld does not keep it.
+      const techniques = {};
+      for (const m of s.wild || []) for (const id of m.learned || []) {
+        const d = ab(id); if (!d || techniques[id]) continue;
+        techniques[id] = { name: d.name || id, tier: d.tier || null, target: d.target || null, range: d.range || 1, potency: d.potency || 0,
+          damageType: d.damageType || C.conceptDamageTypes[(d.concepts || [])[0]] || "nigredo" };
+      }
       return { seed: s.seed, round: s.round, arena: moduleArena(s.arena),
         units: Object.values(s.actors).map((a) => ({ id: a.id, side: a.side, x: a.x, y: a.y, lf: a.lf, maxLF: a.maxLF, defeated: a.defeated, status: clone(a.status), ...(a.communed ? { plant: true } : {}), ...(a.boss === "gaia" ? { gaia: true } : {}), ...H.bodySnap(a) })),
         dams: (s.terrainEffects||[]).filter(e=>e.kind==="checkDam"&&s.actors[e.owner]?.ownerTurns<e.expiresAt).map(e=>key(e.x,e.y)),
         gardens: (s.terrainEffects||[]).filter(e=>e.kind==="rainGarden"&&s.actors[e.owner]?.ownerTurns<e.expiresAt).flatMap(e=>e.tiles), drains: (s.terrainEffects||[]).filter(e=>(e.kind==="drainage"||e.kind==="loadPath")&&s.actors[e.owner]?.ownerTurns<e.expiresAt).flatMap(e=>(e.tiles||[]).map(([x,y])=>key(x,y))),   // drains share the line: engine.js stays under its 1500-line budget (engine-parts.test.mjs)
         wild: clone(s.wild), wet: clone(s.wildWet), treated: s.wildTreated.slice(), bait: clone(s.wildBait), recent: clone(s.wildRecent), spawnCounts: clone(s.wildSpawnCounts), remains: clone(s.wildRemains || []),
         gaiaInvoked: !!s.gaiaInvoked, gaiaAwakeningPending: !!s.gaiaAwakeningPending, gaiaProvokedBy: s.gaiaProvokedBy || null,
-        ...(s.sasquatchId ? { sasquatchId: s.sasquatchId } : {}) };
+        ...(s.sasquatchId ? { sasquatchId: s.sasquatchId } : {}), techniques };
     }
     function saveWildWorld(s, w) {
       s.arena = engineArena(w.arena); s.wild = clone(w.wild); s.wildWet = clone(w.wet); s.wildTreated = w.treated.slice(); s.wildBait = clone(w.bait); s.wildRecent = clone(w.recent); s.wildSpawnCounts = clone(w.spawnCounts || {}); s.wildRemains = clone(w.remains || []);   // W4: kill remains ride the snapshot both ways
