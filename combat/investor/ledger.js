@@ -64,6 +64,7 @@
     const before = ledger.capital;
     const next = Math.min(CAPITAL_CAP, before + Math.floor(before * rateOf(ledger)));
     ledger.capital = next;
+    if (next > before && !s.preview && owner.snowball?.book === ledger.id) owner.snowball.grew = true;
     if (spendTick) ledger.accrualsLeft = Math.max(0, ledger.accrualsLeft - 1);
     ledger.slowAccrual = false;
     ledger.lastProcessedOwnerTurn = owner.ownerTurns;
@@ -86,9 +87,28 @@
     return { grew: true, before, capital: next };
   }
 
+  // Only the hero's current, actually grown ledger counts. A spent but blocked shot earns nothing.
+  function spentWell(s, ledger) {
+    const progress = s.actors[ledger.ledgerOwner]?.snowball;
+    if (!s.preview && progress?.book === ledger.id && progress.grew) progress.spent = true;
+  }
+
+  // A lethal hit checks the scenario before H.hit returns. Hold the empty-field loss until we know
+  // whether this particular investment actually cost the foe Life Force. A ward can absorb it all.
+  function investmentHit(s, ledger, target, hit) {
+    const progress = s.actors[ledger.ledgerOwner]?.snowball;
+    if (s.preview || progress?.book !== ledger.id || !progress.grew || progress.spent) return hit();
+    const before = target.lf;
+    progress.resolving = true;
+    try { hit(); }
+    finally { delete progress.resolving; }
+    if (target.lf < before) spentWell(s, ledger);
+  }
+
   function closeLedger(s, ledger, H, why, event = "close") {
     if (!ledger || ledger.defeated) return;
     const remaining = ledger.capital;
+    if (event === "pledge") spentWell(s, ledger);   // pledge.resolve has already verified a positive allocation to wounded allies
     ledger.defeated = true; H?.pactLeave?.(s, ledger); // asset leaves without leaving a pact behind
     ledger.lf = 0;
     ledger.capital = 0;
@@ -122,6 +142,8 @@
     s.actors[id] = ledger;
     for (const [book, empty] of [["disclosures", {}], ["knowledge", {}], ["observedAbilities", []]]) if (s[book]) s[book][id] = empty;   // the page reads these for every unit that is not on the player's side
     a.activeLedgerId = id;
+    if (s.rules?.scenario?.objective?.snowball && a.id === (s.modeSetup?.hero || "player") && !s.preview)
+      a.snowball = { book: id, grew: false, spent: false };
     H?.log?.(s, { kind: "ledger", event: "placement", actor: a.id, target: id, capital, tiles: [[x, y]], text: `${a.name} plants an Investment Ledger at (${x},${y}) with ${capital} capital (${lf} LF).`,
       why: ["One active ledger; two originations a battle. Capital is not ΦF."] });
     return ledger;
@@ -235,7 +257,7 @@
           if (b && !b.passable) return true;
           const t = H.actorAt?.(s, x, y);
           if (t && t.side !== a.side && !isAsset(t) && !t.defeated) {
-            H.hit(s, a, t, { ...inst, name: "Liquidation", ability: "liquidation", concept: "compound_interest", delivery: "line" }, pot, [`Liquidation: ${pot} nigredo.`], { label: "Liquidation", damageType: "nigredo" });
+            investmentHit(s, ledger, t, () => H.hit(s, a, t, { ...inst, name: "Liquidation", ability: "liquidation", concept: "compound_interest", delivery: "line" }, pot, [`Liquidation: ${pot} nigredo.`], { label: "Liquidation", damageType: "nigredo" }));
             return false;
           }
         }
@@ -272,7 +294,7 @@
       const share = i === targets.length - 1 ? left : Math.min(CRITICAL_PER_CAP, Math.floor(total / targets.length));
       const pot = Math.min(CRITICAL_PER_CAP, share);
       left -= pot;
-      H.hit(s, a, targets[i], inst, pot, [`Critical Mass: ${pot} of ${total}.`], { label: "Critical Mass", damageType: "nigredo" });
+      investmentHit(s, ledger, targets[i], () => H.hit(s, a, targets[i], inst, pot, [`Critical Mass: ${pot} of ${total}.`], { label: "Critical Mass", damageType: "nigredo" }));
     }
     inst.effect = "none";
     return null;
@@ -322,7 +344,7 @@
   return {
     card, CAPITAL_CAP, OPERATIONAL_RANGE, CONTEST_RANGE, BASE_LF, MARGIN_LF, START_CAPITAL, LONG_HOLD_START,
     LIQUIDATION_BASE, LIQUIDATION_CAP, CRITICAL_NEED, CRITICAL_PER_CAP, ACCRUALS, EXPIRE_AT_OWNER_TURN,
-    isAsset, ledgerOf, makeLedger, closeLedger, ownerTurnStart, onOwnerDefeated, onSideChange,
+    isAsset, ledgerOf, makeLedger, closeLedger, spentWell, ownerTurnStart, onOwnerDefeated, onSideChange,
     refuse, resolveSeed, resolveLiquidation, resolveCriticalMass, onHit, accrueOnce, advanceAccrualNow, applyConstraint,
     productive, contested, spendCapitalGate,
   };

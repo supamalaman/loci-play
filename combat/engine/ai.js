@@ -221,12 +221,27 @@
       const step = responseOptions(s, d, s.pending.inst).find((option) => option.kind === "reposition" && option.safe);
       return step ? { type: "respond", actor: d.id, response: "reposition", to: step.to } : { type: "respond", actor: d.id, response: "none" };
     };
+    // A line protects another fighter and needs no AP. Its value is position, not LF.
+    // Only count a shove the defender knows about. Do not look through an unrevealed shot.
+    function answerLine(s, d, opts) {
+      const rope = opts.find(o => o.ability === "throw_a_line");
+      if (!rope) return null;
+      const mate = s.actors[rope.coverFor], shot = s.pending.inst;
+      const brace = !mate.status.anchor && shot.knockback > 0 && s.disclosures?.[shot.owner]?.[shot.ability];
+      const to = H.drawLanding(s, mate, d.x, d.y);
+      if (brace || (to && dist(s, ...to, d.x, d.y) < dist(s, mate.x, mate.y, d.x, d.y))) {
+        return { type: "respond", actor: d.id, response: "technique", ability: rope.ability, target: rope.target };
+      }
+      return { type: "respond", actor: d.id, response: "none" };
+    }
     const publicAnswer = (st, who, root) => {
       const d = st.actors[who], inst = st.pending?.inst; if (!d || !inst) return { type: "respond", actor: who, response: "none" };
       if (inst.convene) return answerCourt(st, d);
       if (inst.submissionFinish) return { type: "respond", actor: who, response: responseOptions(st, d, inst).length ? "breakHold" : "none" };   // fight the finish whenever it can
       const opts = faithfulResponses(st, d, responseOptions(st, d, inst)), seen = seenAnswers(root, who);
       const known = opts.filter((o) => o.kind !== "technique" || seen.has(o.ability) || !!st.disclosures?.[who]?.[o.ability]);
+      const rescue = answerLine(st, d, known);
+      if (rescue) return rescue;
       const react = reactChoice(st, d, known), asReact = react && { type: "respond", actor: who, response: "technique", ability: react.ability, target: react.target };
       if (st.pending.reactive && !(opts.some((o) => o.kind === "guard") && sawDodge(root, who))) return asReact || { type: "respond", actor: who, response: "none" };   // a speedster's window offers Guard and the dodge; the model uses them only for a unit it has seen dodge
       { const DG = st.rules.reactiveDefense?.ai?.dodge; if (DG?.on && (!DG.sides || DG.sides.includes(d.side))) return defendChoice(st, d, known, react); }
@@ -403,6 +418,91 @@
       const talk = { type: "parley", actor: a.id, target: t.id };
       return apply(s, talk, { preview: true }).ok ? talk : null;
     }
+    const InvestorLedger = () => typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
+    const Gift = () => typeof module === "object" && module.exports ? require("../classes/charity.js") : globalThis.ConceptCombatCharity;
+    const investment = (id) => id === "seedCapital" || id === "liquidation" || id === "criticalMass";
+    const visibleFoe = (s, a, t) => !!t && !t.notArrived && !t.escaped && t.kind !== "asset" && t.side !== "bystander"
+      && seen(s, t.id) && !H.Instinct.hidden(a, t) && killFoe(s, a, t) && H.Factions.atWar(s, a, t) && H.hasSight(s, a.x, a.y, t.x, t.y);
+
+    // The Snowball alternates a window to invest or shoot with a rush at the investment.
+    // The students use ordinary moves and strikes, including the real costs and barriers.
+    function snowballTurn(s, a) {
+      const end = { type: "end", actor: a.id };
+      const hero = s.actors[s.modeSetup?.hero || "player"], book = s.actors[hero?.activeLedgerId];
+      if (a === hero) {
+        // Play toward the loan's objective before unrelated moves from the hero's usual loadout.
+        // Stay in support range until real accrual. Fall back to normal play if a foe contests it
+        // or the loan has no productive target. The ordinary chooser supplies and prices each cast.
+        if (book && !book.defeated && !a.snowball?.grew)
+          return book.accrualsLeft && InvestorLedger().productive(s, a, book, H).ok ? end : null;
+        const pay = !!(book && !book.defeated);
+        const advances = (c) => !pay ? c.ability === "seedCapital"
+          : c.ability === "liquidation" || c.ability === "criticalMass" || c.ability === "theGivingPledge"
+            || (c.ability === "directedGiving" && c.funding === "capital");
+        const offers = candidates(s, a.id, false, false).filter(advances)
+          .map(c => ({ c, value: score(s, a.id, c) })).filter(row => row.value > 0).sort((u, v) => v.value - u.value);
+        return offers.find(({ c }) => apply(s, c, { preview: true }).ok)?.c || null;
+      }
+      if (!book || book.defeated || !H.hasSight(s, a.x, a.y, book.x, book.y)) return end;
+      const point = [book.x, book.y], gap = ([x, y]) => dist(s, x, y, ...point), press = s.round % 2 === 0;
+      const here = gap([a.x, a.y]);
+      if (press && here <= H.strikeRange(s, a) && a.tempo >= s.rules.actionCosts.strikeMin) {
+        const strike = { type: "strike", actor: a.id, target: point, effort: Math.min(a.tempo, s.rules.actionCosts.strike) };
+        if (apply(s, strike, { preview: true }).ok) return strike;
+      }
+      const aim = (at) => Math.abs(gap(at) - (press ? 1 : 3));
+      const steps = moveOptions(s, a.id).filter((m) => aim(m.to) < aim([a.x, a.y]))
+        .sort((u, v) => aim(u.to) - aim(v.to) || u.tempoCost - v.tempoCost);
+      for (const { to } of steps) {
+        const move = { type: "move", actor: a.id, to };
+        if (apply(s, move, { preview: true }).ok) return move;
+      }
+      return end;
+    }
+
+    function investmentScore(s, a, cand) {
+      const L = InvestorLedger();
+      if (!cand.target || L.refuse(s, a, cand)) return -1;
+      const [x, y] = cand.target, goal = s.rules.scenario?.objective;
+      const left = Math.min(goal?.deadline ?? Infinity, s.rules.maxRounds ?? Infinity) - s.round;
+      const foes = Object.values(s.actors).filter((t) => visibleFoe(s, a, t));
+      const near = (i, j) => Math.min(Infinity, ...foes.map((t) => dist(s, i, j, t.x, t.y)));
+      if (cand.ability === "seedCapital") {
+        const site = tileAt(s, x, y), gap = near(x, y);
+        if (left < 1 || actorAt(s, x, y) || !site || site.blocksMove || site.hazard > 0 || gap <= L.CONTEST_RANGE) return -1;
+        if (near(a.x, a.y) <= 1 && a.lf <= a.maxLF * 0.4) return -1;
+        const reach = ab("liquidation").range, future = Math.min(left, L.ACCRUALS);
+        const target = foes.some((t) => dist(s, x, y, t.x, t.y) <= reach && H.hasSight(s, x, y, t.x, t.y));
+        // Keep a tile of breathing room but favour a line that can pay next turn.
+        return 7 + 3 * future + (hasTrait(a, "stewardship") ? 3 : 0) + (target ? 7 : 0)
+          - (gap <= 2 ? 6 : 0) - dist(s, a.x, a.y, x, y) - (near(a.x, a.y) <= 1 ? 9 : 0);
+      }
+      const book = L.ledgerOf(s, a.id), t = actorAt(s, x, y);
+      if (!book || !foes.includes(t)) return -1;
+      const field = cand.ability === "criticalMass";
+      if (!field) {
+        // A closed barrier consumes the capital without a hit. Value only the first visible foe on a line.
+        for (const [i, j] of H.line(book.x, book.y, x, y).slice(1)) {
+          const wall = H.barrierAt(s, i, j);
+          if (wall && !wall.passable) return -1;
+          if (i === x && j === y) break;
+          if (foes.includes(actorAt(s, i, j))) return -1;
+        }
+      }
+      const urgent = near(book.x, book.y) <= 2 || book.lf <= book.maxLF / 2 || book.expireAtOwnerTurn <= a.ownerTurns + 1
+        || dist(s, a.x, a.y, book.x, book.y) >= L.OPERATIONAL_RANGE || near(a.x, a.y) <= 1 || left <= 0;
+      const second = field && cand.targets?.length === 2 ? s.actors[cand.targets[1]] : null;
+      if (second && !foes.includes(second)) return -1;
+      // Critical Mass divides its double-capital pool before applying the cap to each recipient.
+      const hit = field ? Math.min(L.CRITICAL_PER_CAP, second ? book.capital : book.capital * 2)
+        : Math.min(L.LIQUIDATION_CAP, L.LIQUIDATION_BASE + book.capital + (a.circleOfCompetenceBonus || 0));
+      const finish = hit >= t.lf || (second && hit >= second.lf), extra = second ? hit : 0;
+      const ready = book.mature || !book.accrualsLeft || (goal?.snowball && a.snowball?.grew);
+      if (goal?.snowball && !a.snowball?.grew) return -1;
+      if (!finish && !urgent && !ready && !extra) return -1;
+      return hit * 1.55 + extra + (finish ? 48 : 0) + (urgent ? 12 : 0) + (ready ? 9 : 0);
+    }
+
     function aiDecide(s) {
       Coach()?.reset?.(s);   // FT4: what the coach read of this state object last time is stale
       const dc = decider(s); if (!dc) return traceAiReturn("aiDecide:L204", (null));
@@ -427,6 +527,11 @@
         return traceAiReturn("aiDecide:L211", ({ type: "resolveSummonUltimate", actor: a.id }));
       if (dc.kind === "turn" && a.status?.detained && (a.status.detained.until == null || a.status.detained.until >= a.ownerTurns)) return traceAiReturn("aiDecide:L212", ({ type: "end", actor: a.id }));   // Detained: beforeAbility, Strike and Move all refuse (previews skip those checks), but end/stall stay open — bank it and wait (end auto-stalls when tempo remains)
       if (dc.kind === "turn" && H.States?.blocksAll(s, a)) return traceAiReturn("aiDecide:states", ({ type: "end", actor: a.id }));   // States: shut out of everything but ending the turn
+      if (dc.kind === "turn" && s.rules.scenario?.objective?.snowball
+          && (a.id === (s.modeSetup?.hero || "player") || (a.side === "enemy" && a.id.startsWith("random-foe-")))) {
+        const lesson = snowballTurn(s, a);
+        if (lesson) return traceAiReturn("aiDecide:snowball", lesson);
+      }
       const privateChoice = dc.kind === "turn" && s.encounterRuntime && H.EncounterRuntime?.choose?.(s, H, t => seen(s, t.id) && killFoe(s, a, t));
       if (privateChoice) return privateChoice;
       if (dc.kind === "turn" && a.dance?.form === "flame" && a.dance.role === "keeper" && a.dance.sustainedRound !== s.round && H.FireDance?.isHolder(a) && apply(s, { type: "flameSustain", actor: a.id }, { preview: true }).ok) return traceAiReturn("aiDecide:flameSustain", ({ type: "flameSustain", actor: a.id }));   // Fire Dance D1 (T9): holder AI sustains an active Flame Dance
@@ -471,6 +576,8 @@
         if(s.pending.inst.audienceOnly) return traceAiReturn("aiDecide:L220", (opts.some(o=>o.kind==="lookAway")?{type:"respond",actor:a.id,response:"lookAway"}:{type:"respond",actor:a.id,response:"none"}));
         if (s.pending.inst.ability === "arrest" && H.Dispatch?.wantsTrial(s, a) && opts.some((o) => o.kind === "kneel")) return traceAiReturn("aiDecide:arrestKneel", ({ type: "respond", actor: a.id, response: "kneel" }));   // cuffs coming and the docket open: kneel and claim trial
         if (switchOn(s, a, "foeMemory")) { const prefer = {}; for (const e of s.log) if (e.kind === "answered" && e.target === a.id && e.worked && e.ability) (prefer[e.attackAbility] ||= {})[e.ability] = 1.25; s.foeBrief = { for: a.id, prefer }; }   // foe-memory: earlier this battle, this answer worked against this technique
+        const rescue = answerLine(s, a, opts);
+        if (rescue) return traceAiReturn("aiDecide:throwLine", rescue);
         const react = reactChoice(s, a, opts), asReact = react && { type: "respond", actor: a.id, response: "technique", ability: react.ability, target: react.target };
         if (s.pending.reactive && !opts.some((o) => o.kind === "guard")) return traceAiReturn("aiDecide:L223", (asReact || { type: "respond", actor: a.id, response: "none" }));   // unannounced: a reactive technique or nothing (a blurred speedster is offered Guard and the dodge too: SS2)
         { const DG = s.rules.reactiveDefense?.ai?.dodge; if (DG?.on && (!DG.sides || DG.sides.includes(a.side))) return traceAiReturn("aiDecide:L224", (defendChoice(s, a, opts, react))); }   // priced: a dodge has to be worth its action points
@@ -1370,7 +1477,16 @@
         // readied same-delivery pair/triple, and a dead basic under What If aims once per known shape. Copies score
         // through the normal preview path (the candidate carries its parts), so only What If needs an explicit value.
         const innoCopyable = (bid) => { const d = ab(bid); return d && d.tier === "basic" && (!d.timing || d.timing === "immediate") && !d.announce && d.effect === "damage" && d.target === "enemy" && d.area?.shape === "single" && Number.isFinite(d.potency); };
+        if (investment(x.id) && InvestorLedger().refuse(s, a, { ability: x.id })) continue;
         const innoVariants = () => {
+          if (x.id === "directedGiving") {
+            const variants = [{ opts: {}, tg: targeting(s, id, x.id) }], offer = Gift().capitalOffer(s, a);
+            if (!offer.error) {
+              const opts = { funding: "capital", ledgerId: offer.book.id };
+              variants.push({ opts, tg: targeting(s, id, x.id, opts) });
+            }
+            return variants;
+          }
           if (x.id === "prototype") return (s.observedAbilities?.[id] || []).filter(innoCopyable)
             .map((src) => ({ opts: { prototypeSource: src }, tg: targeting(s, id, x.id, { prototypeSource: src }) })).filter((v) => v.tg.legal.length);
           if (x.id === "recombine") {
@@ -1386,6 +1502,12 @@
           // per role by potency); Final Chapter may quote ultimates up to its montageUlts. Before this the AI never cast either.
           // Clip and Juxtapose (Lantern, 2026-10-18, for the Mangaka's Sampler): Clip aims once per fragment kind it could
           // take; Juxtapose once per held fragment. Before this the AI only ever tried Clip on cover and never pasted.
+          if (x.id === "anchor" && H.hasMooring(a) && a.inspiration >= 1) {
+            const close = H.lineCrew(s, a, 1, true);
+            if (H.lineCrew(s, a, 2).some(u => !u.status.anchor && !close.includes(u))) {
+              return [{ opts: { wideMooring: true }, tg: targeting(s, id, x.id) }];
+            }
+          }
           const cureChoices = ab(x.id)?.cureChoices;
           if (cureChoices) return Object.keys(cureChoices).map((cureChoice) => ({ opts: { cureChoice }, tg: targeting(s, id, x.id, { cureChoice }) })).filter((v) => v.tg.legal.length);
           if (x.id === "fourForces") return ["thrust", "drag", "lift", "weight"].map((force) => ({ opts: { force }, tg: targeting(s, id, x.id) })).filter((v) => v.tg.legal.length);   // the Aviator picks a force
@@ -1415,7 +1537,23 @@
           if (apexFoe && vh && (l.at[0] !== apexFoe.x || l.at[1] !== apexFoe.y)) continue;   // fear aggro: hostile aims only at the AGI
           if (ward && vh && (l.at[0] !== ward.x || l.at[1] !== ward.y) && tg.legal.some((q) => q.at[0] === ward.x && q.at[1] === ward.y)) continue;   // Exposure: a Steward aims at whoever hurt his plant, when this technique can reach them
           if (vh) { const occ = H.actorAt(s, l.at[0], l.at[1]); if (occ && !(H.PostHuman.atWar(s, a, occ) && H.Civilian.atWar(s, a, occ) && (H.Visitors?.atWar(s, a, occ) ?? true) && H.Factions.atWar(s, a, occ))) continue; }   // Post-Humanity and civilians: no AI starts that fight, and they start none
-          out.push({ type: "ability", actor: id, ability: x.id, target: l.at, overclock, announce: aiAnnounce(s, a, x, l, foes, heldUlt), ...opts });
+          const cast = { type: "ability", actor: id, ability: x.id, target: l.at, overclock, announce: aiAnnounce(s, a, x, l, foes, heldUlt), ...opts };
+          if (investment(x.id)) {
+            if (x.id === "criticalMass") {
+              const first = actorAt(s, ...l.at);
+              if (!visibleFoe(s, a, first)) continue;
+              cast.targets = [first.id];
+              const second = foes.find((t) => t !== first && visibleFoe(s, a, t)
+                && Math.abs(t.x - l.at[0]) + Math.abs(t.y - l.at[1]) <= 2);
+              if (second) {
+                const split = { ...cast, targets: [first.id, second.id] };
+                if (investmentScore(s, a, split) > investmentScore(s, a, cast)) cast.targets = split.targets;
+              }
+            }
+            if (investmentScore(s, a, cast) < 0) continue;
+          }
+          if ((x.id === "helpingHand" || x.id === "directedGiving") && actorAt(s, ...l.at)?.side !== a.side) continue;
+          out.push(cast);
         }
       }
       // The Maid's cart (classes/class-runtime.js cartOf): standing beside an allied Maid, take an item out of it.
@@ -2119,6 +2257,11 @@
     // Collaborative (hot builds trio T3a, the Triumvirate Hero's table): alliesNear n = at least n standing allies within 3 of him;
     // allyLow = a standing ally within 3 below half LF.
     const alliesWithin3 = (s, a) => Object.values(s.actors || {}).filter((u) => !!u && u.id !== a.id && !u.defeated && !u.notArrived && u.side === a.side && dist(s, a.x, a.y, u.x, u.y) <= 3);
+    Object.assign(driveChecks, {
+      hasMooring: (s, a) => H.hasMooring(a),
+      alliesAdjacent: (s, a, n) => H.lineCrew(s, a, 1, true).length >= n,
+      foesWithin2: (s, a, n) => H.breakwaterLayout(s, a).foes.length >= n,
+    });
     Object.assign(driveChecks, { alliesNear: (s, a, n) => alliesWithin3(s, a).length >= (n || 1), allyLow: (s, a) => alliesWithin3(s, a).some((u) => u.lf < u.maxLF / 2) });
     // Ground Keeper (Shardback F5b): thorn soil is the ground she graded (a.graded, class-runtime Shardback); the checks read that map.
     const onSoil = (a, u) => !!u && !!a.graded?.[`${u.x},${u.y}`];
@@ -2149,6 +2292,7 @@
         if (!driveWhenHolds(checks, s, a, cand, table.when)) continue;
         const entry = table[cand.ability];
         if (!entry || typeof entry.bonus !== "number") continue;
+        if (trait === "stubborn" && !H.abilitiesOf(a).includes(cand.ability)) continue;
         if (!driveWhenHolds(checks, s, a, cand, entry.when)) continue;
         total += entry.bonus;
       }
@@ -2411,6 +2555,7 @@
       }
 
       const a = s.actors[id];
+      if (cand.type === "ability" && investment(cand.ability)) return investmentScore(s, a, cand);
       { const v = H.States?.aiValue(s, a, cand); if (v != null) return v; }   // States: an ability's def.states.ai (a Remind is worth a lot)
       if (cand.type === "convene") return ClassRuntime?.law?.aiValue(s, a, cand, H) ?? 0;
       if(cand.type==="contractSpeak"||cand.type==="contractPrepare")return apply(s,cand,{preview:true}).ok?Math.min(16,4+(ab(cand.ability).potency||ab(cand.ability).protection||0)*.3):-1;
@@ -2606,7 +2751,17 @@
         let kb = 0;
         if (m0.potency > 0) { const pvK = preview(s, cand);   // kill-beats-all reaches class kits too: a Monkey ult that ends the fight fires
           if (pvK.ok) kb = killBeatsAll(s, a, pvK, (d, t) => (cand.announce && (t.reaction > 0 || t.freeReactionVs === a.id || t.status?.guard) ? 0.5 : 1)); }
-        return ClassRuntime.aiValue(s, a, cand, classH()) * 1.8 - m0.cost * 0.2 + playfulTarget(s, a, cand) + kb + (H.traitDriveBonus?.(s, a, cand) || 0);   // ClassRuntime (values sit on the damage scale); TD1: trait-drive reaches class techniques
+        const runtime = classH();
+        if (cand.ability === "directedGiving") runtime.manifest = manifest;   // include the quoted fee after class and season discounts
+        return ClassRuntime.aiValue(s, a, cand, runtime) * 1.8 - m0.cost * 0.2 + playfulTarget(s, a, cand) + kb + (H.traitDriveBonus?.(s, a, cand) || 0);   // ClassRuntime (values sit on the damage scale); TD1: trait-drive reaches class techniques
+      }
+      if (cand.type === "ability" && cand.ability === "breakwater") {
+        const { stones, foes } = H.breakwaterLayout(s, a);
+        return 2 * foes.length - 4 * (4 - stones.length) + H.traitDriveBonus(s, a, cand);
+      }
+      if (cand.type === "ability" && cand.ability === "makeFast") {
+        const line = [a, ...H.lineCrew(s, a, 3).slice(0, 3)];
+        return line.some(u => u.status?.drowning) ? 18 : (line.length - 1) * 4;
       }
       if (ClassRuntime && cand.type === "ability") { const v = ClassRuntime.aiValueShared(s, a, cand, ab(cand.ability)?.effect, classH()); if (v != null) {
         if (cavalryClosing(s, a) && ["berm", "barrier", "contourBerm", "bermRing"].includes(ab(cand.ability)?.effect)) return 0;

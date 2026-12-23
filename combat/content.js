@@ -459,7 +459,13 @@
       // `when` is a named context check ("name" or ["name", arg]) or a list of them, all ANDed; omitted means always.
       // A trait-level `when` gates every entry (`when` is reserved: no technique is named that). `on: false` switches
       // it off everywhere. Generic checks live with the dispatcher; per-trait checks ride their part (fruitTraitChecks).
-      traitDrive: { on: true, fruitbound: { when: ["hasFruit"],
+      traitDrive: { on: true,
+        stubborn: {
+          anchor: { bonus: 8, when: ["hasMooring", ["alliesAdjacent", 1]] },
+          breakwater: { bonus: 12, when: [["foesWithin2", 2]] },
+          bioswale: { bonus: 6, when: [["foesWithin2", 1]] }
+        },
+        fruitbound: { when: ["hasFruit"],
         windTheSpring: { bonus: 5, when: [["coilsLt", 2], ["foeNear", 3]] },
         mainspring: { bonus: 16, when: [["coilsGte", 2], ["foeNear", 2]] },
         fogBank: { bonus: 14, when: ["noOwnFog", ["foeNear", 6]] },
@@ -1369,11 +1375,13 @@
   if (abilities.publicPromise) { abilities.publicPromise.delivery = "placed"; abilities.publicPromise.range = 6; }
   if (abilities.swornIn) abilities.swornIn.duration = 3;
   for (const id of ["pioneerPatch", "nurseLog", "oldGrowth"]) effectCategoryByAbility[id] = id === "oldGrowth" ? "constructive" : "conditional";
+  const lateKitLinks = [];
   for (const [id, ability] of Object.entries(playableKits)) {
     if (ability.signatureOnly) continue;   // a species signature (Breadfruit Hurl) is granted by communion, not by holding its concept
     for (const concept of ability.concepts || []) {
       const list = concepts[concept]?.abilities;
-      if (list && !list.includes(id)) list.push(id);
+      if (!list) lateKitLinks.push([concept, id]);
+      else if (!list.includes(id)) list.push(id);
     }
   }
   for (const [id, ability] of Object.entries(abilities)) ability.effectCategory = effectCategoryByAbility[id] || ability.effectCategory || "uncategorized";
@@ -2460,7 +2468,7 @@
     spoken: { name: "Already spoken to", hidden: true, text: "One suggestion or one order a battle: this one has had theirs.", why: "Marks a subject that has taken its one suggestion or latent order this battle." },
     heard: { name: "Already steadied", hidden: true, text: "One calming word each, a battle.", why: "Marks a unit that has had its one steadying word this battle." },
     calm: { name: "Calm", text: "A calm voice: they will not break.", why: "A steady word: for a little while, fear does not take them.", clock: { counts: "ownerTurns", n: 2 } },
-    // Battle Cards C4 (CARDS.md 4.4 and 4.5; docs/cards-art.md): the four equips and four zones of the starter set, data only. All hidden: the card's name must not reach a public
+    // Battle Cards C4 (CARDS.md 4.4 and 4.5; docs/cards-art.md): the starter equips and zones, plus The Mosaic and The Instar (loop#1a29d8de118), data only. All hidden: the card's name must not reach a public
     // log line (the damage note "<name> x0.8" would), so a unit shows them only to a side that has Observed it. An equip's clock counts the holder's own turns; a zone row's count is
     // set by the zone's sweep (Cards.sweep) to the zone's rounds left, and the row's own clock is the backstop. Numbers live in cards-data.js; these rows carry the same ones.
     "equip:thornguardWrap": { name: "Thornguard Wrap", hidden: true, group: "cardEquip", cardMod: "taken", text: "Takes 20% less damage for 3 turns; ends after 30 damage.", why: "A battle card: an equip, one a unit at a time.",
@@ -2471,6 +2479,10 @@
       clock: { counts: "ownerTurns", n: 3 }, triggers: [{ on: "turnStart", do: [{ healLF: 4 }] }] },
     "equip:ironbarkCoat": { name: "Ironbark Coat", hidden: true, group: "cardEquip", cardMod: "taken", text: "Takes 25% less damage for 3 turns; while it lasts, one lethal blow leaves it at 1 LF.", why: "A battle card: an equip, one a unit at a time.",
       mods: [{ on: "taken", mult: 0.75 }], clock: { counts: "ownerTurns", n: 3 } },
+    "equip:tarotMosaic": { name: "The Mosaic", hidden: true, group: "cardEquip", cardMod: "both", text: "Takes 25% less damage and deals 30% more damage for 3 turns.", why: "A battle card: an equip, one a unit at a time.",
+      mods: [{ on: "taken", mult: 0.75 }, { on: "dealt", mult: 1.3 }], clock: { counts: "ownerTurns", n: 3 } },
+    "equip:tarotInstar": { name: "The Instar", hidden: true, group: "cardEquip", text: "Heals 4 LF at the start of each of its turns for 3 turns; while it lasts, one lethal blow leaves it at 1 LF.", why: "A battle card: an equip, one a unit at a time.",
+      clock: { counts: "ownerTurns", n: 3 }, triggers: [{ on: "turnStart", do: [{ healLF: 4 }] }] },
     // One save a battle across every lethal-save equip (CARDS.md section 17): each such equip grants this beside its own row, so the survive.js record `state:cardLethal:0`
     // is shared. The def clock never binds: every grant passes the equip's own turns as count, and both count the holder's turns from the same grant, so the save ends
     // exactly when the equip does; a replacing equip without a save removes it (engine/cards.js). The log line names no card.
@@ -2598,7 +2610,7 @@
     anime_protagonist: "cosmic", arantxa: "cosmic", astronaut: "cosmic", starfarer: "cosmic", teleporter: "cosmic", visitor_grey: "cosmic", visitor_scientist: "cosmic", visitor_ship: "cosmic",
     the_investor: "money", oil_billionaire: "money", student: "money", tech_billionaire: "money",
     super_hero: "masks", super_heroine: "masks", super_villain: "masks", telekinetic_hero: "masks", vesper: "masks",   // Vesper Vale MK1 (muse-vesper-arrival-spec): Masks seat; T-C1 pins it
-    deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", teal_eel: "wake", remora_adventurer: "wake", mech_jellyfish: "wake", kraken: "wake",   // R5: dive-only guardians; wake with the other sea bodies
+    deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", bear_anchor: "wake", teal_eel: "wake", remora_adventurer: "wake", mech_jellyfish: "wake", kraken: "wake",   // R5: dive-only guardians; wake with the other sea bodies
     hanuman: "ayodhya", jambavan: "ayodhya", rama: "ayodhya", lakshmana: "ayodhya", sita: "ayodhya", jatayu: "ayodhya", ravana: "lanka", maricha: "lanka", kumbhakarna: "lanka", indrajit: "lanka", mandodari: "lanka", surpanakha: "lanka",
     hot_pot_berserker: "interdimensional",
     arctic_guardian: "wilds",   // AG1: "A beast, or a person whose partner in the fight is a living thing outside the city": her partner is the frost wolf
@@ -2943,9 +2955,9 @@
         configs: [{ id: `${cls}-1`, label: `${concepts[p].name} + ${concepts[sec].name}`, primary: p, secondary: sec, reserve: [], lens: {} }],
         primary: p, secondary: sec, reserve: [], lens: { [p]: "balanced", [sec]: "balanced" } };
     }
-    // IV3a, R-20261213-68. A player can take the seat now. IV5 opens generated seats after teaching the AI both concepts.
+    // IV5, R-20261213-68. The same kit is now available to generated opponents and allies.
     if (characters.the_investor) Object.assign(characters.the_investor, {
-      playerOnly: true, traits: ["keenSenses", "stubborn", "stewardship"], wheelhouse: "austerity", wheelhouseEnabled: true,
+      traits: ["keenSenses", "stubborn", "stewardship"], wheelhouse: "austerity", wheelhouseEnabled: true,
       stagedWheelhouse: ["expertise", "gratitude"], reserve: ["austerity"], conceptPool: ["compound_interest", "charity", "austerity"],
       configs: [{ id: "the_investor-1", label: "Compound Interest + Charity", primary: "compound_interest", secondary: "charity", reserve: ["austerity"], lens: {} }],
     });
@@ -3049,6 +3061,12 @@
     if (characters.chitin_bishop) Object.assign(characters.chitin_bishop, { traits: ["theLook", "entrainer", "gentleHand"], wheelhouse: "resonance", wheelhouseEnabled: true, reserve: ["resonance"], conceptPool: ["glamour", "focus", "resonance"], configs: [{ id: "bishop-main", label: "Glamour + Focus", primary: "glamour", secondary: "focus", reserve: ["resonance"], lens: {} }, { id: "bishop-dome", label: "Glamour + Resonance", primary: "glamour", secondary: "resonance", reserve: ["focus"], lens: {} }] });   // Chitin Bishop (hot-build cuts F4): The Look, Entrainer, Gentle Hand and the Resonance wheelhouse
     if (characters.seedkeeper) characters.seedkeeper.traits = ["cacheMinded", "hardy", "posterity"];   // Seedkeeper (Codex, 2026-10-24): 4 caches, Hardy vs field, first bury cheap
     if (characters.ferryman) characters.ferryman.traits = ["strongBack", "tollkeeper", "theFare"];   // Ferryman (Codex, 2026-10-24): range 5 + holds first displacement; The Fare gives 2 battle-long ward once per ally; first crossing free, later Tollkeeper tolls 12
+    // AV1 follows the Fox's staging rule. AV3 supplies the sheet and opens the roster.
+    if (characters.bear_anchor) {
+      Object.assign(characters.bear_anchor, { randomEventOnly: true, traits: ["heavyBones", "stubborn", "protective"],
+        wheelhouse: "load_distribution", wheelhouseEnabled: true, reserve: ["load_distribution"], conceptPool: ["swale", "inertia", "load_distribution"] });
+      delete characters.bear_anchor.configs;
+    }
     if (characters.pearl_diver) characters.pearl_diver.traits = ["breathHolder", "tideReader", "theDeep"];   // Pearl Diver (Codex, 2026-10-24): long conceal + holds first displacement, +1 swale range; The Deep opens an underwater map and refunds Drown by other basins, bounded by paid ΦF and capacity
     // Posterity suit warriors (Mala, 2026-11-04): three traits each (physio / psych / value). No touchedByMagic: technology is not magic. Artist credit follows the cut.
     if (characters.orgonite_trooper) Object.assign(characters.orgonite_trooper, { traits: ["heavyArmor", "dutiful", "steward"], artist: "@ManavuArt" });
@@ -3109,7 +3127,12 @@
     mon("chillingWail", "Chilling Wail", "boundary", { delivery: "field", target: "self", area: { shape: "radius", radius: 2 }, range: 0, potency: 6, damageType: "citrinitas" }, "Everyone within 2 takes 6 and loses 10 AP next turn.");
     mon("broodBite", "Brood Bite", "diffusion", { delivery: "contact", target: "enemy", area: { shape: "single" }, range: 1, potency: 8, damageType: "citrinitas" }, "8 citrinitas to an adjacent target.");
   }
-  if (concepts.inference) concepts.inference.abilities.push("theMarkAnswers");
+  // Class concepts like Inference and Load Distribution appear after the kits.
+  // Add their missing menu entries without changing the pair that unlocks them.
+  for (const [concept, id] of lateKitLinks) {
+    const list = concepts[concept]?.abilities;
+    if (list && !list.includes(id)) list.push(id);
+  }
   const represented = (edges) => (edges || []).filter(e => (e.source === "section" || e.target === "section" || e.source === "collage" || e.target === "collage")
       && (concepts[e.source] || e.source === "*") && (concepts[e.target] || e.target === "*"))
     .map(e => ({ ...e, status: implementedRepresentationEdges.has(e.id) ? "known" : "draft", exceptions: e.exceptions || [], origin: "graph" }));

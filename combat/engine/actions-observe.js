@@ -150,7 +150,7 @@
         const opt = H.journalOptions(s, a).find((o) => o.technique === act.technique);
         if (!opt) return "Note a technique a foe used this battle, from someone still in sight (once per technique a round).";
         if (!(a.reaction > 0)) return "Taking notes spends your reaction, and it is already spent this round.";
-        a.reaction -= 1; (s.journalNotes ||= []).push({ technique: opt.technique, name: opt.name, round: s.round, quality: 1 });
+        a.reaction -= 1; (s.journalNotes ||= []).push({ technique: opt.technique, name: opt.name, round: s.round, quality: 1 + (a.passives?.studyNoteQualityAdd || 0) });   // MSK2: the worn Scholar's Notebook doubles the note
         log(s, { kind: "effect", actor: a.id, text: `${a.name} notes ${opt.name} in the journal.`, why: ["Three notes complete a study (the Magistrate's Codex)."] });
       },
       investigate(s, a, act) {   // Investigate (spec INVESTIGATE.md): all remaining AP on one look, deepest first; the turn ends and the reaction is spent
@@ -541,14 +541,7 @@
           else if (effect.kind === "apLoss") target.insightApLoss = effect.fraction;
           else if (effect.kind === "loseReaction") target.reaction = 0;
           else if (effect.kind === "nextActionCostAdd" || effect.kind === "makeItWait") target.nextActionCostAdd = effect.amount || 25;
-          else if (effect.kind === "allegiance") {
-            target.side = effect.side;
-            H.mysteryMigrate?.(s, target);   // MCR-06: face-down cards follow their setter (transfer, never strand)
-            if (target.dream?.key && effect.side === "player") {
-              if (!s.mirror.dreamsBefriended.includes(target.dream.key)) s.mirror.dreamsBefriended.push(target.dream.key);
-              recordMirrorEvent(s, { kind: "dream", monster: target.dream.key, via: "holdGaze" });
-            }
-          }
+          else if (effect.kind === "allegiance") applyAllegiance(s, target, effect.side);
           else if (effect.kind === "standDown") target.standDownUntil = s.round + effect.rounds;
           else if (effect.kind === "convert" && Conversion) {   // W1.4: the flip resolves here (Talk ▸ Convert): one act, then out
             const r = Conversion.resolveFlip(s, H, a, target, effect.mode);
@@ -807,6 +800,15 @@
           });
       } },
     };
+    function applyAllegiance(s, target, side) {
+      target.side = side;
+      H.mysteryMigrate?.(s, target);   // MCR-06: face-down cards follow their setter (transfer, never strand)
+      if (target.dream?.key && side === "player") {
+        if (!s.mirror.dreamsBefriended.includes(target.dream.key)) s.mirror.dreamsBefriended.push(target.dream.key);
+        recordMirrorEvent(s, { kind: "dream", monster: target.dream.key, via: "holdGaze" });
+      }
+    }
+    H.applyAllegiance = applyAllegiance;
     H.observeFree = observeFree;
     H.actionCards ||= {};
     for (const type of Object.keys(cards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-observe.js)`);

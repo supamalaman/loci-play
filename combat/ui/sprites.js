@@ -70,6 +70,8 @@
   for (const key of TREEANT_SPRITES) SPRITE_DIR[key] = key;
   const CARD_FAMILIARS = ["ember-moth", "hedge-sprite", "gatepost-sentry", "stone-warden", "pair-of-lanterns", "long-memory"];   // Battle Cards C3: the summon cards' familiars (keys match their sprite folders and their card art keys)
   for (const key of CARD_FAMILIARS) SPRITE_DIR[key] = key;
+  const WILD_SPRITES = ["termites", "feral-pig", "nettle-caterpillar", "ducks", "porgy", "kraken", "pariah-dog", "wild-chicken", "moa", "bengal-tiger"];   // loop#1a2a065b07f: every wild unit sprite (monsters-data.js; keys match their folders). gaia-wounded and sasquatch were already listed above. Without a row the Tourist's postcard falls back to a club symbol.
+  for (const key of WILD_SPRITES) SPRITE_DIR[key] = key;
   SPRITE["the-investor"] = SPRITE.the_investor = "#d4ae57";
   SPRITE["investment-ledger"] = "#f3d88a";
   SPRITE_DIR.control = "control";   // benchmark instrument (docs/control.md); its sheet faces right (eye-checked 2026-11-07, reversing the 2026-10-20 call), so it is in SPRITE_FACES_RIGHT below
@@ -128,6 +130,7 @@
   SPRITE_FACES_RIGHT["magenta-trickster"]=true; SPRITE_FACES_RIGHT.magenta_trickster=true;   // Magenta Trickster MT1: consume cursor-magenta-trickster-cut
   for (const key of ["treasure-hunter", "treasure_hunter", "golden-relic-hunter"]) SPRITE_FACES_RIGHT[key] = true;   // Treasure Hunter TH1: both sheets face right (eye-checked at the 1.3.568 merge, Gangway IN; tools/check-sprite-facing.mjs VERIFIED)
   for (const key of CARD_FAMILIARS) { SPRITE_FACES_RIGHT[key] = true; SPRITE[key] ||= "#e9a23b"; }   // the sheets draw them facing right (unreviewed: the Cutter's NOTE)
+  for (const key of ["ducks", "kraken", "moa", "nettle-caterpillar", "termites", "feral-pig", "porgy", "pariah-dog", "wild-chicken", "bengal-tiger"]) SPRITE_FACES_RIGHT[key] = true;   // loop#1a2a065b07f: all ten wild sheets face right — first five eye-checked 2026-12-23 (kraken is front-view, drawn as cut, Archbishop precedent), second five eye-checked by Bightline EX on idle+walk (exam-bightline/sheets.png, return 1a2a0cbe7f9); porgy punch is drawn left, which the row cannot change. tools/check-sprite-facing.mjs VERIFIED
   for (const sprite of [...SUMMON_SPRITES,...TRUE_FORM_SPRITES,...MAX_SPRITES,"mitsuko-true-form"]) SPRITE_FACES_RIGHT[sprite] = true;
   for (const sprite of ["cat-owl", "magical-slug", "monkey-companion"]) SPRITE_FACES_RIGHT[sprite] = true;   // FW1: the cut NOTEs: directional poses face right, dodge and knockback left
   SPRITE_FACES_RIGHT["dream-frankenstein"] = true;   // the 1.3.561 re-cut (cursor-frankenstein-recut) faces right; eye-checked at the ship (Bowline IN)

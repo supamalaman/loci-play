@@ -2046,7 +2046,11 @@
       }).join("");
       ov.innerHTML = `<div class="cc-card cc-bestiary"><header><div><h2>Bestiary <small>${bestiaryEntries.length} field and dream threats</small></h2><p class="cc-muted">Study what each creature represents, what it teaches, and the concepts that can answer it.</p></div><button type="button" id="ccBestiaryClose">Back</button></header><div class="cc-bestiary-grid">${cards}</div></div>`;
       $("ccBestiaryClose").onclick = () => { ov.hidden=true; if(returnMode==="setup") showSetup(); else { U.mode=returnMode; render(); pump(); } };
-      mountKeeper(ov, "bestiary");   // Jatayu (S1)
+      const pg = A.claimPipNotebook && Loot && !testBattle() && !U.saveBroken ? A.claimPipNotebook(U.account, Loot) : null;
+      if (pg?.granted) { U.account = pg.account; saveAccount(); }
+      const ps = pg ? pg.status : (A.pipStatus ? A.pipStatus(U.account, Loot) : null);
+      mountKeeper(ov, "bestiary", ps ? { pipLeft: ps.left, pipOwned: ps.owned, pipClaimed: ps.claimed, pipJustGranted: !!pg?.granted } : {});   // Pip (MSK2, R-20261221-50)
+      if (pg?.granted) root.ConceptCombatKeeperUI?.say?.("buy");
     }
     // The Workshop (Mala, 2026-10-30: "The Workshop is kind of confusing"; docs in the spec claude-workshop-clarity-spec): an umbrella
     // landing with three benches (the Concept Tree, the Scribing desk, the Kiln). The Kiln stays in Ledger House; the landing links to it.
@@ -5924,7 +5928,7 @@
     // (engine/actions.js useItem). itemAp is the base price (the row label; heldPrices scales labels itself). itemCost is
     // the price the engine takes: in a Contact Reading hold every price is scaled, so greying, the "Not enough AP" reason
     // and the help text all read itemCost and agree with each other and with spendTempo.
-    function itemAp(id) { const u = U.s.rules.actionCosts.utility, e = Loot.data.consumables[id]?.effect; return !Cook || !e || e.wild || e.hire ? u : Cook.useCost(id, u, U.s.actors.player); }   // the eater's Culinary Training prices the label too
+    function itemAp(id) { const u = U.s.rules.actionCosts.utility, e = Loot.data.consumables[id]?.effect, pr = U.s.actors.player?.perkMods?.ranks?.packrat || 0, pack = (b) => (pr > 0 ? Math.min(b, Math.max(5, b - 2 * pr)) : b); return !Cook || !e || e.wild || e.hire ? pack(u) : Cook.useCost(id, u, U.s.actors.player); }   // the eater's Culinary Training and Packrat price the label too
     function itemHeldMul() { return E.costMul(U.s, controlledId(U.s)) || 1; }
     function itemCost(id) { return Math.round(itemAp(id) * itemHeldMul()); }
     function digAp() { return Math.round(U.s.rules.actionCosts.utility * itemHeldMul()); }   // Q2: the utility price as spendTempo charges it (a hold doubles it)
@@ -7580,6 +7584,7 @@
           }
           if (FM?.respectLines) U.reward.lines.push(...FM.respectLines(U.account, won.fresh));   // Respect (FAME.md 12.6, slice R-a): a first win over a boss
           if (A.noteDeeds) { const dd = A.noteDeeds(U.account, boardRecord, { test: testBattle() }); U.account = dd.account; U.reward.lines.push(...dd.lines); }   // interaction perks S0: deeds, real battles only
+          if (A.recordStudied && !U.practiceBattle) U.account = A.recordStudied(U.account, A.studiedIn(U.s), { test: testBattle(), practice: !!U.practiceBattle });   // MSK2 (R-20261221-50): Pip counts different opponents/creatures studied in real battles only
           if (Board && boardJob) {
             const bv = Board.verify(boardJob, boardRecord);
             if (bv.ok) { U.account.board.accepted = null; U.account.board.done = (U.account.board.done || 0) + 1; if (A.noteDeeds) U.account = A.noteDeeds(U.account, { boardJobs: 1 }).account; }   // perks S0: a finished Board job is a deed

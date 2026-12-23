@@ -67,7 +67,13 @@
   const trained = (unit) => (unit?.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === rules.culinaryTraining.trait);
   const ironStomach = (unit) => (unit?.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === "ironStomach");
   const prepOfUnit = (id, unit) => { const p = FOOD[id]?.prep; return ironStomach(unit) && p === "raw" ? "ready" : p; };   // LH4: raw food at the prepared-food AP price; Culinary Training still stacks
-  const useCost = (id, fallback, unit = null) => (FOOD[id] ? Math.max(trained(unit) ? rules.culinaryTraining.floor : 0, rules.eatAp[prepOfUnit(id, unit)] - (trained(unit) ? rules.culinaryTraining.foodApLess : 0)) : rules.useAp[I?.consumables?.[id]?.rarity] ?? fallback);
+  const useCost = (id, fallback, unit = null) => {
+    const base = FOOD[id]
+      ? Math.max(trained(unit) ? rules.culinaryTraining.floor : 0, rules.eatAp[prepOfUnit(id, unit)] - (trained(unit) ? rules.culinaryTraining.foodApLess : 0))
+      : rules.useAp[I?.consumables?.[id]?.rarity] ?? fallback;
+    const pr = unit?.perkMods?.ranks?.packrat || 0;
+    return pr > 0 ? Math.min(base, Math.max(5, base - 2 * pr)) : base;
+  };
   function isCook(unit) {
     if (!unit) return false;
     if (rules.cooks.characters.includes(unit.character)) return true;

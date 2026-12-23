@@ -94,7 +94,7 @@
         const accountItem = accountItems?.consumables?.[item];
         if (accountItem && !accountItem.effect?.wild) {
           const effect = accountItem.effect || {};
-          if (effect.hire) return H.Hires.call(s, a, item, accountItem) || undefined;   // a merc contract or a letter of safe conduct (engine/hires.js)
+          if (effect.hire) { const err = H.Hires.call(s, a, item, accountItem); if (err) return err; (s.usedItemsLog ||= []).push({ actor: a.id, item }); return; }   // a merc contract or a letter of safe conduct (engine/hires.js)
           if (effect.rejuvenate) {   // SN1b: Šammu nikitti, the eaten mouthful (mythic-plants/sammu.js). Gates above
             const SH = typeof module === "object" && module.exports ? require("../mythic-plants/sammu.js") : globalThis.ConceptCombatSammu;   // resolve.js and turns.js read the same module the same way
             if (!SH) return `${accountItem.name} cannot be used in a fight.`;
@@ -103,6 +103,7 @@
             const useAp = Cooking()?.useCost(item, s.rules.actionCosts.utility, a) ?? s.rules.actionCosts.utility;   // legendary: 5 AP, the normal door's price
             const spendError = spendTempo(s, a, useAp, `Use ${accountItem.name}`); if (spendError) return spendError;
             SH.applyEat(s, a, item, pv.thief, { log, Injury: H.Injury, hermitCharge });
+            (s.usedItemsLog ||= []).push({ actor: a.id, item });
             return;
           }
           if (!Object.keys(effect).some((k) => USABLE.has(k))) return `${accountItem.name} cannot be used in a fight.`;   // flower-jars S2: unwired keys refuse instead of consuming silently
@@ -143,6 +144,7 @@
           if (effect.autoCorrectQuestion) { s.summonQuestionBoost += effect.autoCorrectQuestion; log(s, { kind: "item", actor: a.id, text: `${accountItem.name} guarantees your next summon question.` }); }
           hermitCharge(s, a, "eat");   // Eat Good: a consumed consumable
           Orders?.()?.onEat(s, a, item);   // Crossings K1: eating a dish an ally served is a deed (onEat skips previews)
+          (s.usedItemsLog ||= []).push({ actor: a.id, item });
           return;
         }
         if (!wildRules || !pickupRules) return "Items are unavailable.";
@@ -150,10 +152,12 @@
         const itemRange = wildRules.data.items[wildKey]?.range;
         if (itemRange == null) return `${accountItem?.name || pickupRules.sources?.[item]?.name || item}: no use in a fight.`;   // feathers are a crafting material (loop 1a222d1b1a1)
         if (!inside(s, at[0], at[1]) || dist(s, a.x, a.y, at[0], at[1]) > itemRange) return `Choose a tile within ${itemRange} spaces.`;
-        const spendError = spendTempo(s, a, s.rules.actionCosts.utility, "Use item"); if (spendError) return spendError;
+        const packratAp = (u, base) => { const pr = u?.perkMods?.ranks?.packrat || 0; return pr > 0 ? Math.min(base, Math.max(5, base - 2 * pr)) : base; };
+        const spendError = spendTempo(s, a, packratAp(a, s.rules.actionCosts.utility), "Use item"); if (spendError) return spendError;
         a.inventory.splice(a.inventory.indexOf(item), 1);
         const result = wildRules.useItem(wildSnapshot(s), item, at); saveWildWorld(s, result.world);
         for (const ev of result.events) log(s, { kind: ev.kind, actor: a.id, tiles: ev.at ? [ev.at] : ev.tiles, text: ev.text || ev.kind });
+        (s.usedItemsLog ||= []).push({ actor: a.id, item });
         checkOutcome(s);
       },
       catchFish(s, a, act) {   // dream fish (engine/conditions.js fishRound): from beside the water, or standing in it
@@ -226,9 +230,11 @@
           return wildRules?.data?.items?.[effect?.wild || item]?.range ?? 0;
         };
         const itemCost = (item) => {
+          const pr = a?.perkMods?.ranks?.packrat || 0;
+          const packratAp = (base) => (pr > 0 ? Math.min(base, Math.max(5, base - 2 * pr)) : base);
           const effect = accountItems?.consumables?.[item]?.effect;
-          if (effect && !effect.wild) return Cooking()?.useCost(item, s.rules.actionCosts.utility, a) ?? s.rules.actionCosts.utility;
-          return s.rules.actionCosts.utility;
+          if (effect && !effect.wild && !effect.hire) return Cooking()?.useCost(item, s.rules.actionCosts.utility, a) ?? packratAp(s.rules.actionCosts.utility);
+          return packratAp(s.rules.actionCosts.utility);
         };
         const push = (act) => {
           const rowKey = `${act.item}:${act.target ? act.target.join(",") : "null"}`;

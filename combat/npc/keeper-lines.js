@@ -233,5 +233,13 @@
     ["neutral", "return", "Back again. The plinths are as you left them."],
     ["neutral", "idle", "Light fades what it touches. That is why we keep things."],
   ]);
-  return { LINES: { rama, sita, jatayu, tallyman, jambavan, hermes, ravana, lakshmana, gambler, pioneer, talisman, kaikeyi, magistrate, starfarer, freemason, arantxa, smith, madScientist, owl, museum } };
+  // MSK2 rework 3 (R-20261221-50): Pip keeps the Bestiary window; zero digits/number words, exact count lives in chip H20.
+  const pip = bank("pip", [
+    ["neutral", "first", "Margin notes welcome. I catalogue creatures here; I do not fight them."],
+    ["neutral", "return", "Back with field notes? Let us see what you have studied."],
+    ["neutral", "idle", "A good note saves a bruise next time you meet the creature."],
+    ["happy", "buy", "Earned properly. My Scholar's Notebook is yours now; keep writing in the margins."],
+    ["neutral", "fold:bestiary", "Read what each creature means, not only what it does."],
+  ]);
+  return { LINES: { rama, sita, jatayu, tallyman, jambavan, hermes, ravana, lakshmana, gambler, pioneer, talisman, kaikeyi, magistrate, starfarer, freemason, arantxa, smith, madScientist, owl, museum, pip } };
 });

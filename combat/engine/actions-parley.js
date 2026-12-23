@@ -106,10 +106,10 @@
         { const no = H.Vows?.refuses(s, a, "parley"); if (no) return no; }   // Anonymous Benefactor (Charity)
         const t = s.actors[act.target];
         if (!t || t.defeated || H.Instinct.hidden(a, t)) return "There's no one to talk to.";
-        if (!Parley.talkReady(s, a) || Parley.locked(s, a.id, t.id)) return "Talk is closed for now.";
+        if (!Parley.talkReady(s, a, t) || Parley.locked(s, a.id, t.id)) return "Talk is closed for now.";
         const spend = spendTempo(s, a, talkCost(a, "talk", Parley.rules.npcTalkCost), "Talk"); if (spend) return spend;
         if (talkedTooFast(s, a, t, "talk")) { log(s, { kind: "parley", actor: a.id, target: t.id, fizzled: true, text: `${a.name} talks too fast and it goes past ${t.name}.`, why: ["Speed-Talker: half the action points, and it lands 85% as often."] }); return; }
-        const out = Parley.npcTalk(s, a, t, { log, MindDuel, Factions: H.Factions });
+        const out = Parley.npcTalk(s, a, t, { log, MindDuel, Factions: H.Factions, Orders: Orders(), applyAllegiance: H.applyAllegiance });
         H.spreadByTalk?.(s, a, t);   // contagious ideas: a carrier's talk is a vector (faith)
         if (out === "talk" && MindDuel) { const opened = MindDuel.openDuel(s, a.id, t.id, { log, Parley }); if (opened) return opened; }
       },

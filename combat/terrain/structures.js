@@ -139,10 +139,11 @@
   }
 
   function hitBreakableFloor(a, x, y, potency, ctx, events) {
-    const t = D.terrain[Tch(a, x, y)];
+    const ch = Tch(a, x, y);
+    const t = D.terrain[ch];
     const b = t && t.breakable;
     if (!b) return null;
-    const mul = (ctx.channel && b.materials && b.materials[ctx.channel]) || 1;
+    const mul = ((ctx.channel && b.materials && b.materials[ctx.channel]) || 1) * (ch === "f" && ctx.floeMul ? ctx.floeMul : 1);
     const dmg = Math.round(potency * mul) * (ctx.destructive && (t.tags || []).includes("structure") ? 2 : 1);
     const k = key(x, y);
     const total = ((a.terrainDamage || {})[k] || 0) + dmg;

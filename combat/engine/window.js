@@ -80,8 +80,43 @@
           `Paid: the full ultimate bar, ${inspired ? "1 Inspiration for the ΦF" : `${m.cost} ΦF`}, the round's reaction and ${apCost} AP${now ? "" : " as next-turn tempo debt"}.`] });
       (s.pending.answers ||= []).push({ defender: d.id, ability: opt.ability });
     }
+    // Throw a Line measures range to the ally under attack. The Bear herself can stand near the shooter.
+    // Rescuers stand off the marked tiles. Add them at impact, even if the target
+    // cannot answer. A delayed technique's first warning only sets the schedule.
+    function lineRescuers(s, inst, defenders) {
+      if (inst.effect !== "damage" || inst.area?.shape !== "single") return [];
+      return Object.values(s.actors).filter(u => u.character === "bear_anchor" && !defenders.includes(u) &&
+        reactiveOptions(s, u, inst).some(o => o.ability === "throw_a_line")).map(u => u.id);
+    }
+    function finishRescue(s, p, a, mark) {
+      if (p.inst.thrownLine && !s.outcome) {
+        const { owner, target } = p.inst.thrownLine, rescuer = s.actors[owner], mate = s.actors[target];
+        if (rescuer && mate && !rescuer.defeated && !mate.defeated &&
+            s.log.slice(mark).some(e => e.kind === "damage" && e.target === mate.id && e.actor === a.id)) {
+          // The catch stops the attack, never the voluntary ride back. Leave an unused catch intact.
+          const catchLine = mate.status.anchor?.lineBy === owner ? mate.status.anchor : null;
+          if (catchLine) delete mate.status.anchor;
+          H.drawOneTile(s, rescuer, mate, rescuer.x, rescuer.y);
+          if (catchLine && !mate.defeated && !mate.status.anchor) mate.status.anchor = catchLine;
+        }
+      }
+    }
+    function lineAnswer(s, d, inst) {
+      if (d.character !== "bear_anchor" || inst.thrownLine || d.notArrived || d.status?.buried ||
+          inst.ability === "strike" || inst.delivery === "contact" || inst.effect !== "damage" ||
+          !(inst.potency > 0) || inst.area?.shape !== "single") return null;
+      const atk = s.actors[inst.owner];
+      if (!atk || atk.side === d.side) return null;
+      const mate = opponentsOn(s, atk, inst.tiles, false).find(u => u !== d && !u.notArrived && u.side === d.side);
+      if (!mate || mate.status?.buried || !H.dreamSame(s, d.x, d.y, mate.x, mate.y) ||
+          dist(s, atk.x, atk.y, ...H.nearTile(mate, atk.x, atk.y)) < (RD(s)?.minRange ?? 2)
+          || dist(s, d.x, d.y, ...H.nearTile(mate, d.x, d.y)) > 3) return null;
+      return { kind: "technique", ability: "throw_a_line", name: "Throw a Line", coverFor: mate.id, target: [mate.x, mate.y], apCost: 0, pf: 0 };
+    }
     function reactiveOptions(s, d, inst, truth = false) {
       const R = RD(s); if (!R?.enabled || !d || d.defeated || inst.directHit || s.film?.kind === "banquet" || s.film?.kind === "cardDuel" || inst.quickened || inst.audienceOnly || !(d.reaction > 0)) return [];   // the Chef's table and Card Game: no reaction inside
+      const rescue = lineAnswer(s, d, inst);
+      if (rescue) return [rescue];
       if (!inst.announced && !seesItComing(s, d, inst)) return [];
       const atk = s.actors[inst.owner], out = [], shown = shownDelivery(s, d, inst, truth);   // the delivery the defender believes (truth: what it would see unfooled)
       const targeted = opponentsOn(s, atk, inst.tiles, false).some((u) => u.id === d.id);
@@ -156,7 +191,8 @@
       if (d.timing === "delayed" || !(inst.potency > 0) || (eff !== "damage" && d.effect !== "recombine") || !["enemy", "tile"].includes(tgt)) return false;   // an attack aimed at a unit, or at tiles you stand on
       const targets = opponentsOn(s, a, inst.tiles, false);
       const cover = [];   // W1c: Fixed Gaze covers an ally of a target (reactiveOptions offers it; only it)
-      for (const t of targets) for (const g of Object.values(s.actors)) if (g.side === t.side && g.id !== t.id && !g.defeated && !g.notArrived && !targets.some((u) => u.id === g.id) && !cover.some((u) => u.id === g.id) && dist(s, g.x, g.y, t.x, t.y) <= 2) cover.push(g);
+      for (const t of targets) for (const g of Object.values(s.actors)) if (g.side === t.side && g.id !== t.id && !g.defeated && !g.notArrived && !targets.some((u) => u.id === g.id) && !cover.some((u) => u.id === g.id) &&
+          (dist(s, g.x, g.y, t.x, t.y) <= 2 || lineAnswer(s, g, inst))) cover.push(g);
       for (const t of targets) for (const o of Object.values(s.actors)) {   // Clown SA4a: a Clown within 4 of an attacked ally may Fold them away from a ranged 2+ shot
         if (o.side !== t.side || o.id === t.id || o.defeated || o.notArrived || targets.some((u) => u.id === o.id) || cover.some((u) => u.id === o.id)) continue;
         if ((o.character === "clown" || (o.primary === "folding" && o.secondary === "collage")) && dist(s, o.x, o.y, t.x, t.y) <= 4) cover.push(o);
@@ -205,6 +241,15 @@
       (s.pending.answers ||= []).push({ defender: d.id, ability: opt.ability });
     }
     function castReaction(s, d, opt, attack) {
+      if (opt.ability === "throw_a_line") {
+        const mate = s.actors[opt.coverFor];
+        d.reaction -= 1;
+        mate.status.anchor ||= { label: "Anchor", owner: mate.id, expiresAt: mate.ownerTurns + 1, lineBy: d.id };
+        attack.thrownLine = { owner: d.id, target: mate.id };
+        log(s, { kind: "respond", actor: d.id, target: mate.id, ability: opt.ability, response: "technique", apCost: 0,
+          text: `${d.name} uses Throw a Line to steady ${mate.name}, spending one reaction.` });
+        return;
+      }
       if (H.ab(opt.ability)?.answer) return castAnswer(s, d, opt, attack);
       if (opt.ability === "guestPortion") return castPortion(s, d, opt, attack);
       const m = H.manifest(s, d, opt.ability);
@@ -357,6 +402,7 @@
       if (inst.directHit || s.film?.kind === "banquet" || s.film?.kind === "cardDuel") return [];   // the Chef's table, Card Game, or Drunken Monkey Style: no guard, no dodge inside
       const freeRead = d.freeReactionVs === inst.owner;
       const reactive = inst.convene || inst.grab ? [] : reactiveOptions(s, d, inst);
+      if (s.pending?.rescuers?.includes(d.id)) return reactive.filter(o => o.ability === "throw_a_line");
       if (s.pending?.reactive && !nothingSudden(s, d, inst)) return reactive;   // unannounced: only a reactive technique answers it (a blurred speedster answers it in full: SS2)
       if (d.reaction <= 0 && !freeRead) return [];
       const watching = d.status.overwatch?.expiresAt > d.ownerTurns;   // Overwatch (Muse-2): the held reaction is spent — no guard, no dodge (reactive techniques still answer)
@@ -384,6 +430,13 @@
       const defenders = inst.audienceOnly ? inst.audienceIds.map(id=>s.actors[id]).filter(Boolean) : opponentsOn(s, a, announcedTiles, false).filter((t) => !H.Instinct.lying(t));   // a lying unit gets no response window
       s.phase = "response";
       s.pending = { inst, attacker: a.id, defenders: defenders.map((t) => t.id), responded: [], lookedAway: [], announcedTiles };
+      if (inst.timing !== "delayed" && d.timing !== "delayed") {
+        const rescuers = lineRescuers(s, inst, defenders);
+        if (rescuers.length) {
+          s.pending.rescuers = rescuers;
+          s.pending.defenders.push(...rescuers);
+        }
+      }
       const message = inst.deception ? `I can only reach ${inst.claimedRange} tiles.` : d.announce || `Here comes ${inst.name}.`;
       log(s, { kind: "announce", actor: a.id, tiles: announcedTiles, text: inst.audienceOnly ? `${a.name} performs ${inst.name} for an audience.` : `${a.name} ${["ANNOUNCES", "ANNOUNCES", "EXPLAINS", "SHOWS EVERYTHING OF"][inst.revelation || 1]} ${inst.name}: “${message}”`,
         why: [inst.audienceOnly ? "Only the named target receives the technique. Each visible audience member may spend a reaction to look away before the signal affects them." : inst.deception ? `Declared reach: ${inst.claimedRange} tiles. The amber envelope marks the announced threat area.` : inst.cardRip ? "A hidden card, torn open by an Observe: announced like an attack but with no power boost, and the Observer may answer it." : `${d.tier === "ultimate" || inst.tier === "ultimate" || inst.summonUltimateOrder ? "Announced ultimate" : "Announced attack"} ×${inst.revelationMul ?? s.rules.announceMultiplier}${(inst.revelation || 1) > 1 ? ` (${s.rules.revelation.names[inst.revelation]}: the more you give away, the harder it hits, and the more a reader can use)` : ""} (applied once). Committed area and cost are fixed now.`,
@@ -415,6 +468,7 @@
       const d = s.actors[id];
       if (d.soulless && act.response !== "none") return "The body lies soulless and cannot answer.";
       if ((H.Injury?.gradeOf(d, "head") || 0) === 2 && act.response !== "none") return "Too dazed to answer (maimed head: no reactions).";
+      if (p.rescuers?.includes(d.id) && act.response !== "none" && !(act.response === "technique" && act.ability === "throw_a_line")) return "Throw a Line or let the attack land.";
       if (p.inst.gradeCollapse && !["reposition", "none"].includes(act.response)) return "Dodge clear or take the collapse.";
       if (p.inst.convene && !["reposition", "none"].includes(act.response)) return "Answer the summons by dodging or appearing in court.";
       const freeRead = !p.inst.gradeCollapse && d.freeReactionVs === p.attacker;
@@ -524,7 +578,9 @@
       log(s, { kind: "resolve", actor: a.id, text: `${p.inst.name} resolves on its committed tiles.` });
       if (p.inst.deception) for (const observer of Object.keys(s.knowledge)) if (s.knowledge[observer][a.id]) s.knowledge[observer][a.id].abilities[p.inst.ability] = true;
       if (p.resume) {   // a delayed effect at someone's turn start: finish it, then the rest of that turn start
+        const mark = s.log.length;
         resolveDelayed(s, p.attacker, p.inst);
+        finishRescue(s, p, a, mark);
         if (!s.outcome) continueTurnStart(s);
         return;
       }
@@ -538,6 +594,7 @@
       const mark = s.log.length;
       ClassRuntime?.referentFollow?.(s, a, p.inst, H);
       resolveAbility(s, a, p.inst);
+      finishRescue(s, p, a, mark);
       ClassRuntime?.turnStep?.(s, a, p.inst, H);
       H.finishDreamUltimate(s, a, p.inst);
       // Did each answer work? Both sides learn from it (ai.js lessons): the attacker that this target answers this kind of
@@ -565,6 +622,6 @@
       else maybeEndTurn(s, a);
     }
 
-    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, openReactionWindow, openGrabWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow, lfRefuse, lfPay };   // lfRefuse/lfPay: the class hook's borrowPerform (engine.js) pays an echo's LF price through these too (Ajin L1b)
+    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, lineRescuers, openReactionWindow, openGrabWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow, lfRefuse, lfPay };   // lfRefuse/lfPay: the class hook's borrowPerform (engine.js) pays an echo's LF price through these too (Ajin L1b)
   })();
 });

@@ -1154,6 +1154,20 @@
         result: { player: (ctx) => brokeFloes(ctx) ? "The floe broke under them, and the sea kept what it took." : "Both soldiers are down, and the floes held.",
           enemy: (ctx) => brokeFloes(ctx) ? "They held the floe, and the sea kept what the ice gave it." : "They held the floe.",
           none: (ctx) => brokeFloes(ctx) ? "The rounds run out on broken water." : "The rounds run out with the floes still whole." } } },
+    // IV5. The loan ends with the battle. The two students close on even rounds and leave an opening on odd rounds.
+    snowball: { id: "snowball", name: "The Snowball", minTier: 1, weight: 1,
+      arenas: ["tilesetCourt"], phase: "day", weather: "sunny", quiet: true, startAt: [3, 4],
+      lendPrimary: "compound_interest", lendConcept: "charity",
+      foes: { fixed: ["student", "student"], at: [[7, 4], [8, 5]] },
+      companion: { character: "soldier", at: [3, 5], lf: 25 },
+      clear: [[3, 4], [3, 5], [4, 4], [5, 4], [6, 4], [7, 4], [8, 5]],
+      objective: { kind: "survive", snowball: true, hero: true, deadline: 5, exact: true, onDeadline: "lose" },
+      text: {
+        open: "You have five rounds. Use Seed Capital on a free tile and stay within three tiles. Keep foes away until the ledger grows, then hit a foe with Liquidation or spend its capital helping an ally. If both students fall before your investment pays off, you lose the lesson.",
+        mid: { when: { round: 2 }, text: "The students close in on even rounds and give you space on odd rounds. A foe beside the ledger can stop its growth. Look for a clear line from the ledger to your target." },
+        result: { player: "You kept the investment safe until it grew and put the capital to work.",
+          enemy: "The lesson slipped away. Keep the ledger close and spend after it grows.",
+          none: "Time ran out before the investment paid off." } } },
   };
 
   return { SCENARIOS, LAW };

@@ -104,9 +104,44 @@
         return targetInner(s, a, m, tx, ty, action);
       } finally { if (entr || loosed) a.side = real; }
     }
+    // Anchor and Voice. Measure a large body from the nearest occupied tile.
+    // The Soldier also knows Anchor. Only Mooring shares it with the crew (R-20261222-04).
+    const hasMooring = a => !!ClassRuntime?.builds?.[a.character]?.passives?.mooring;
+    function lineCrew(s, a, reach, adjacent = false) {
+      const mates = [];
+      for (const u of Object.values(s.actors)) {
+        if (u === a || u.side !== a.side || u.defeated || u.notArrived || u.status?.buried ||
+            !H.dreamSame(s, a.x, a.y, u.x, u.y)) continue;
+        const [x, y] = nearTile(u, a.x, a.y), distance = dist(s, a.x, a.y, x, y);
+        if (distance <= reach || (adjacent && Math.max(Math.abs(x - a.x), Math.abs(y - a.y)) === 1)) mates.push({ u, distance });
+      }
+      return mates.sort((l, r) => l.distance - r.distance || (l.u.id < r.u.id ? -1 : 1)).map(entry => entry.u);
+    }
+    // Use one foe check for targeting, the actual surge, Backwash and the AI.
+    // A truce recorded on either partner protects both through its final round.
+    function waveFoe(s, a, u) {
+      return !!u && u.side !== a.side && !u.defeated && !u.notArrived && !u.status?.buried &&
+        u.side !== "bystander" && !H.Tourist?.is(u) && !H.Kaipo?.is(u) &&
+        !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) &&
+        H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u) && (H.Visitors?.atWar(s, a, u) ?? true) &&
+        H.Factions.atWar(s, a, u) && !Parley?.blocks(s, a, u) && H.dreamSame(s, a.x, a.y, u.x, u.y);
+    }
+    function breakwaterLayout(s, a) {
+      const stones = DIRS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) =>
+        inside(s, x, y) && H.dreamSame(s, a.x, a.y, x, y) &&
+        !tileAt(s, x, y).blocksMove && !H.unitAt(s, x, y) && !barrierAt(s, x, y)
+        && !(s.arena.objects || []).some(o => o.x === x && o.y === y));
+      const foes = Object.values(s.actors).filter(u => waveFoe(s, a, u) &&
+        dist(s, a.x, a.y, ...nearTile(u, a.x, a.y)) <= 2);
+      return { stones, foes };
+    }
     function targetInner(s, a, m, tx, ty, action = {}) {
       if (tx != null && !dreamCanReach(s,a,m,tx,ty)) return {ok:false,error:"The sealed Dream Space blocks this technique. Only an applicable boundary-penetrating delivery can cross."};
       const fail = (error) => ({ ok: false, error });
+      if (m.effect === "breakwater") {
+        const { stones, foes } = breakwaterLayout(s, a);
+        if (!stones.length && !foes.length) return fail("No room for the sea to break.");
+      }
       { const no = H.ownFeetHold(s, a, m.ability) || (tx != null && dist(s, a.x, a.y, tx, ty) > (H.C.rules.heldPart[m.ability]?.reach ?? Infinity) ? H.bodyHold(s, a) : null); if (no) return fail(no); }   // a hold: no tile to offer, and no copy of it by Mimicry
       if (m.oncePerTurn && (a.onceTurns || {})[m.ability] === a.ownerTurns) return fail(`${m.name || "That technique"} can be used once per turn.`);
       if (m.oncePerBattle && (a.onceBattle || {})[m.ability]) return fail(`${m.name || "That technique"} can be used once per battle.`);   // J6: techniques are once a battle
@@ -423,6 +458,6 @@
     const bodySnap = (a) => a.awakened ? { awakened: true, size: { w: a.size?.w || 1, h: a.size?.h || 1 } }
       : a.beast && a.size ? { size: { w: a.size.w, h: a.size.h }, ...(a.beast.kind === "kraken" ? { waterOnly: true } : {}) } : {};
 
-    return { areaTiles, rawAreaTiles, effectiveRange, target, nearTile, bodySnap, bodies: { coversTile: H.coversTile, nearTile, footprint: H.footprint } };
+    return { areaTiles, rawAreaTiles, effectiveRange, target, breakwaterLayout, waveFoe, hasMooring, lineCrew, nearTile, bodySnap, bodies: { coversTile: H.coversTile, nearTile, footprint: H.footprint } };
   })();
 });

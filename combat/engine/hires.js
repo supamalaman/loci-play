@@ -44,7 +44,9 @@
       if (!rules) return "Nobody answers that.";
       if (book(s).called[`${a.side}:${kind}`]) return `Your side has already called ${kind === "merc" ? "a merc" : "a mediator"} this battle.`;
       const who = answerer(s, a, kind); if (!who) return "Nobody is free to answer.";
-      const spendError = H.spendTempo(s, a, s.rules.actionCosts.utility, `Use ${def.name}`); if (spendError) return spendError;
+      const baseAp = s.rules.actionCosts.utility, pr = a.perkMods?.ranks?.packrat || 0;
+      const ap = pr > 0 ? Math.min(baseAp, Math.max(5, baseAp - 2 * pr)) : baseAp;
+      const spendError = H.spendTempo(s, a, ap, `Use ${def.name}`); if (spendError) return spendError;
       a.inventory.splice(a.inventory.indexOf(item), 1);
       book(s).called[`${a.side}:${kind}`] = s.round;
       book(s).pending.push({ kind, owner: a.id, character: who, round: s.round + (rules.delay ?? 1) });

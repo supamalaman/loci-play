@@ -3403,6 +3403,8 @@
     slapstickTrip: {riders:["class:clown","knockback"],requires:{pairs:[["folding","collage"]]}},
     propComedy: {riders:["class:clown","line","damage"],requires:{pairs:[["folding","collage"]]}},
     kitchenSink: {riders:["class:clown","announced","spread:radius"],requires:{pairs:[["folding","collage"]]}},
+    breakwater: {riders:["immovable","knockback","announced"],requires:{pairs:[["swale","inertia"]]}},
+    makeFast: {riders:["class:bear_anchor","announced","spread:radius"],requires:{pairs:[["swale","load_distribution"]]}},
     jackInTheBox: {riders:["class:clown","announced","spread:radius"],requires:{pairs:[["folding","deception"]]}},
     spotlight: {riders:["class:dancer","tax","inspiration"],requires:{pairs:[["tension","glamour"],["tension","lyricism"]]}},   // Burlesque Dancer SA4c
     tease: {riders:["class:dancer","tax","spread:radius"],requires:{pairs:[["tension","glamour"],["tension","lyricism"]]}},

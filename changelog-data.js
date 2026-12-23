@@ -3,6 +3,53 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.610",
+      "date": "2026-12-23",
+      "items": [
+        {
+          "kind": "new",
+          "text": "Floe Breaker, a perk you unlock by breaking two ice floes in real battles: +25% damage to ice floe tiles per rank.",
+          "shelf": "claude-drift-ice-di2p-build"
+        },
+        {
+          "kind": "new",
+          "text": "Winning foes can now try to talk your AI allies into switching sides (\"Join our side.\").",
+          "shelf": "claude-talk-offer-o3-build"
+        },
+        {
+          "kind": "new",
+          "text": "Meet the Investor in random fights. In The Snowball, grow a ledger and spend it on a hit or a gift within five rounds.",
+          "shelf": "codex-investor-iv5-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Mosaic now cuts damage taken and raises damage dealt, and The Instar now heals each turn, as their cards say.",
+          "shelf": "loop-1a29d8de118-equip-promise-rework1-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Photos of wild animals now show the animal, and wild animals face the right way on the map.",
+          "shelf": "loop-1a2a065b07f-pigphoto-build"
+        },
+        {
+          "kind": "new",
+          "text": "Breakwater Mason — your breakwater stones are set deeper: +3 HP per rank.",
+          "shelf": "muse-av1p-build"
+        },
+        {
+          "kind": "new",
+          "text": "Pip keeps the Bestiary now. Observe or Investigate five different opponents in real battles to earn his Scholar's Notebook.",
+          "shelf": "muse-masks-and-scholar-msk2-rework2-build"
+        },
+        {
+          "kind": "new",
+          "text": "Packrat perk reduces battle item AP cost by 2 per rank (never below 5).",
+          "shelf": "muse-useful-items-u1p-build"
+        }
+      ],
+      "behindTheScenes": 5
+    },
+    {
       "version": "1.3.609",
       "date": "2026-12-22",
       "items": [
@@ -75,58 +122,6 @@
         }
       ],
       "behindTheScenes": 10
-    },
-    {
-      "version": "1.3.607",
-      "date": "2026-12-21",
-      "items": [
-        {
-          "kind": "changed",
-          "text": "The Sasquatch now stands two tiles by two, squeezes only where all of it fits, and turns up a little more often.",
-          "shelf": "claude-sasquatch-s1-build"
-        },
-        {
-          "kind": "new",
-          "text": "A wild Sasquatch can throw a technique it learned by watching at whoever angered it, every other round instead of its slam, at one target.",
-          "shelf": "claude-sasquatch-s3-build"
-        },
-        {
-          "kind": "new",
-          "text": "Hover over a trench to see where water can run.",
-          "shelf": "codex-grading-g3-build"
-        },
-        {
-          "kind": "new",
-          "text": "If a rival's Display breaks your will, you keep your turn with 25 fewer AP and can't target that rival until the turn ends.",
-          "shelf": "codex-hit-squad-hs5-build"
-        },
-        {
-          "kind": "new",
-          "text": "The courtroom has a painted bench and witness stand. Look for the outline to see who is speaking.",
-          "shelf": "codex-painted-courtroom-build"
-        },
-        {
-          "kind": "new",
-          "text": "The first time the Snail Knight faces you, you can watch his entrance or skip straight to the fight.",
-          "shelf": "codex-snail-knight-k5-build"
-        },
-        {
-          "kind": "new",
-          "text": "An outnumbered foe may try talking its way out of a fight. Summoned fighters leave the talking to others.",
-          "shelf": "codex-talk-offer-o1-build"
-        },
-        {
-          "kind": "new",
-          "text": "A villain can ask you to let them pass. See what you give up before you agree, or refuse for free and keep fighting.",
-          "shelf": "codex-talk-offer-o2-build"
-        },
-        {
-          "kind": "new",
-          "text": "In Neo and Classic, the Warden varies his guard and mixes kicks, punches, knees and elbows. Purple Neon keeps its own drawings.",
-          "shelf": "codex-warden-poses-build"
-        }
-      ],
-      "behindTheScenes": 6
     }
   ]
 };

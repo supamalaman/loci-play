@@ -2,7 +2,7 @@
 // States (Mala, 2026-10-24; docs/state-kit.md): one table of conditions a unit can be in, read by one resolver.
 // The table is C.states in content.js (numbers live in content.js), one row per state, data only:
 //
-//   { name, text, why, hidden?, group?, cardMod?: "taken" | "dealt" (a card's row: strongest-wins per unit per direction, never multiplies another card row),
+//   { name, text, why, hidden?, group?, cardMod?: "taken" | "dealt" | "both" (a card's row: strongest-wins per unit per direction, never multiplies another card row),
 //     gate?:     { blocks: ["all" | "move" | "guard" | "ability" | "ultimate" | "ability:<id>" | "channel:<damageType>"], except?: [abilityId], reason? },
 //     clock?:    { counts: "ownerTurns" | "rounds" | "hits" | "manual", n, then?: [effect] },
 //     mods?:     [{ on: "taken" | "dealt", family?: damageType | [damageType], mult }],
@@ -806,7 +806,7 @@
         each(u, (st, def) => {
           for (const m of def.mods || []) {
             if (m.on !== on || (m.family && ![].concat(m.family).includes(damageType))) continue;
-            if (def.cardMod === on) { if (!best || Math.abs(m.mult - 1) > Math.abs(best.mult - 1)) best = { mult: m.mult, def, st }; continue; }
+            if (def.cardMod === on || def.cardMod === "both") { if (!best || Math.abs(m.mult - 1) > Math.abs(best.mult - 1)) best = { mult: m.mult, def, st }; continue; }
             const eff = flipMult(st, m.mult); mult *= eff;
             if (!quiet(def, st)) notes.push(flippedNow(st) ? `${def.name} ×${eff} (flipped).` : `${def.name} ×${m.mult}.`);
           }

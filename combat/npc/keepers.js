@@ -34,7 +34,8 @@
     rama: { name: "Rama", role: "Town Hall", windows: ["townHall"], art: std("rama"), voice: "calm, formal, fair", lines: "rama", hook: "H02", perk: null, wired: true, slice: "S0",
       rematch: ["firstWall", "gapCourt", "rosterScrimmage", "warfare", "bossRush"] },   // the public Town Hall encounters a loss is remembered for (the secret ones never are)
     sita: { name: "Sita", role: "Home", windows: ["home"], art: std("sita"), voice: "gentle, practical", lines: "sita", hook: "H03", perk: null, wired: true, slice: "S1" },
-    jatayu: { name: "Jatayu", role: "The Archive", windows: ["archive", "bestiary", "traitWeb", "studioRoster", "studioSheet", "crewWall", "artLibrary", "bondLedger"], art: std("jatayu"), voice: "old, exact, patient", lines: "jatayu", hook: "H04", perk: null, wired: true, slice: "S1" },
+    jatayu: { name: "Jatayu", role: "The Archive", windows: ["archive", "traitWeb", "studioRoster", "studioSheet", "crewWall", "artLibrary", "bondLedger"], art: std("jatayu"), voice: "old, exact, patient", lines: "jatayu", hook: "H04", perk: null, wired: true, slice: "S1" },
+    pip: { name: "Pip", role: "The Bestiary", windows: ["bestiary"], art: { status: "live", folder: "pip", pattern: "portrait-{x}.png", map: { neutral: "neutral", happy: "smirk", angry: "annoyed", sad: "judgy", surprised: "focused" }, fallback: "idle" }, voice: "curious, crisp, bookish", lines: "pip", hook: "H20", perk: null, wired: true, slice: "MSK2" },   // MSK2 rework 3 (R-20261221-50): Pip is a civilian townsperson who keeps the Bestiary; Jatayu keeps the Archive and his other windows
     tallyman: { name: "The Tallyman", role: "Ledger House", windows: ["ledgerHouse"], art: std("neo-warden-tallyman", "portrait-{x}.png"), voice: "courteous, exact, a little grim", lines: "tallyman", hook: "H05", perk: null, wired: true, owes: true, slice: "S1", counters: { shop: "pioneer", gear: "smith", kiln: "talisman", stall: "kaikeyi" } },
     pioneer: { name: "Pioneer", role: "Field shop", windows: ["ledgerHouse"], art: std("pioneer"), voice: "cheerful, practical", lines: "pioneer", hook: "H06", perk: "P1", wired: true, slice: "S3" },
     smith: { name: "The Smith", role: "Gear and repair", windows: ["ledgerHouse"], art: std("smith"), voice: "terse, proud of the work", lines: "smith", hook: "H07", perk: "P2", wired: true, slice: "S5" },   // placeholder name (D6); faces landed by the Cutter (S5): he speaks at the Ledger House Gear counter
@@ -62,7 +63,7 @@
     townWalk: w("madScientist", "ui.js:1074", ["showTown"], "S5"),
     townHall: w("rama", "ui.js:1181", ["showSetup"], "S0"),
     home: w("sita", "ui.js:1236", ["showSetup"], "S1"), archive: w("jatayu", "ui.js:1255", ["showSetup"], "S1"),
-    bestiary: w("jatayu", "ui.js:1374", ["showBestiary"], "S1"), traitWeb: w("jatayu", "ui.js:1573", ["showTraitWeb"], "S1"),
+    bestiary: w("pip", "ui.js:2038", ["showBestiary"], "MSK2"), traitWeb: w("jatayu", "ui.js:1573", ["showTraitWeb"], "S1"),
     studioRoster: w("jatayu", "ui.js:1903", ["showStudio"], "S1"), studioSheet: w("jatayu", "ui.js:1938", ["showStudio"], "S1"),
     crewWall: w("jatayu", "ui.js:1854", ["showStudio"], "S1"), artLibrary: w("jatayu", "ui.js:1801", ["showStudio"], "S1"),
     ledgerHouse: w("tallyman", "ui.js:1681", ["showAccount"], "S1"),

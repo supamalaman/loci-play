@@ -138,8 +138,28 @@
       log(s, { kind: "turn", actor: a.id, text: opening && !a.secondBeat && held === opening && !a.ownerTurns ? `${a.name} is quick off the mark: half a turn before their own.` : `${a.name} moves again: the second beat.` });
       log(s, { kind: "tempo", actor: a.id, text: `${a.name} has ${held} action points.` });
     }
+    // A fallen owner takes no more turns. Count only the time left on her own
+    // ropes and stones, without ticking any other status or the actor herself.
+    function ageUnattendedGear(s) {
+      for (const u of Object.values(s.actors)) {
+        const rope = u.status?.makeFast;
+        if (!rope) continue;
+        const owner = s.actors[rope.owner];
+        if (!owner || (owner.defeated && --rope.expiresAt <= owner.ownerTurns)) {
+          delete u.status.makeFast;
+          if (!u.defeated) log(s, { kind: "expire", actor: u.id, text: `${u.name}'s rope goes slack.` });
+        }
+      }
+      if (!s.arena.objects?.some(o => o.type === "breakwaterStone")) return;
+      s.arena.objects = s.arena.objects.filter(o => {
+        if (o.type !== "breakwaterStone") return true;
+        const owner = s.actors[o.owner];
+        return owner && (!owner.defeated || --o.expiresAt >= owner.ownerTurns);
+      });
+    }
     function beginRound(s) {
       s.round += 1;
+      if (s.round > 1) ageUnattendedGear(s);
       if (s.round === 1) H.RivalAims?.battleStart?.(s, H);
       if (s.encounterRuntime) {
         H.EncounterRuntime?.settle(s, H);
@@ -531,9 +551,11 @@
           const src = s.actors[ev.owner];
           log(s, { kind: "delayed", actor: ev.owner, tiles: ev.inst.tiles, text: `Turn-start trigger: ${src.name}'s ${ev.inst.name} arrives at the start of ${a.name}'s turn.` });
           const defenders = opponentsOn(s, src, ev.inst.tiles);
-          if (defenders.some((d) => d.reaction > 0)) {
+          const rescuers = H.lineRescuers(s, ev.inst, defenders);
+          if (rescuers.length || defenders.some((d) => d.reaction > 0)) {
             s.phase = "response";
-            s.pending = { inst: ev.inst, attacker: ev.owner, defenders: defenders.map((d) => d.id), responded: [], resume: true };
+            s.pending = { inst: ev.inst, attacker: ev.owner, defenders: defenders.map((d) => d.id).concat(rescuers), responded: [], resume: true };
+            if (rescuers.length) s.pending.rescuers = rescuers;
             log(s, { kind: "announce", actor: ev.owner, tiles: ev.inst.tiles, text: `${ev.inst.name} is landing on the marked tiles.`,
               why: defenders.map((d) => d.reaction > 0 ? `${d.name} may spend the reaction to guard or reposition up to ${H.Injury.dodgeReach(s, d)} tiles.` : `${d.name} has no reaction left.`) });
             return skipUnable(s);
@@ -559,7 +581,9 @@
       H.deepBreathTick?.(s, a);
       for (const unit of Object.values(s.actors)) H.speedSync(s, unit);   // True Super Speed: a slow or a stagger that ran out above gives the blur back (every unit, so the first turn of a battle marks them all)
       if (a.status.drowning && hasTrait(a, "gills")) a.status.drowning = null;
-      if (a.status.drowning && a.status.drowning.nextTickAtOwnerTurn <= a.ownerTurns) {
+      // Drowning is checked before the turn-start status sweep. Check the owner's clock here too.
+      const rope = a.status.makeFast, tied = rope && s.actors[rope.owner]?.ownerTurns < rope.expiresAt;
+      if (a.status.drowning && !tied && a.status.drowning.nextTickAtOwnerTurn <= a.ownerTurns) {
         a.status.drowning.nextTickAtOwnerTurn = a.ownerTurns + 1;
         const deepMul = a.status.drowning.deep || 1;
         const drownLF = Math.round(8 * deepMul * (a.passives?.drowningDamageMul || 1));   // Supers who sink like a stone drown faster; deep drowning escalates 8 -> 16 -> 24 (BD1)
@@ -678,6 +702,10 @@
     }
     function expire(s, a) {
       const n = a.ownerTurns;
+      if (s.arena.objects?.some(o => o.type === "breakwaterStone" && o.owner === a.id && n > o.expiresAt)) {
+        s.arena.objects = s.arena.objects.filter(o => o.type !== "breakwaterStone" || o.owner !== a.id || n <= o.expiresAt);
+        log(s, { kind: "expire", actor: a.id, text: a.name + "'s Breakwater stones settle back into the ground." });
+      }
       // Entangled runs on the victim's clock: expiresAt names the last held turn, tangleCut reads
       // ownerTurns <= expiresAt, and the clear below fires at ownerTurns > expiresAt. A wild number joins
       // that clock here: held this turn, cleared at the next start. The wild save (engine.js saveWildWorld)

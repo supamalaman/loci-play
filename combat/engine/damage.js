@@ -371,6 +371,13 @@
         if (why) log(s, { kind: "effect", actor: u.id, tiles: [[u.x, u.y]], text: `${u.name} loses ${s.rules.stance.names[st.line]}: ${why}.` });
       }
     }
+    // A crew stays tied if the captain falls, whether to a direct hit or her
+    // share of one. Each new round spends a remaining turn (turns.js).
+    function releaseOwnedStatuses(s, fallen) {
+      for (const t of Object.values(s.actors)) for (const k of Object.keys(t.status)) {
+        if (k !== "makeFast" && t.status[k]?.owner === fallen.id) t.status[k] = null;
+      }
+    }
     // After shields, before lethal saves. A fully absorbed hit spends neither fighter's item.
     function itemHit(s, src, tgt, inst, amount, notes) {
       if (!s.itemBuffs || amount <= 0) return amount;
@@ -782,14 +789,21 @@
         if (ll) { dmg = Math.max(0, tgt.lf - 1); ll.host.totem = null; notes.push(`Long Life: the ${ll.totem.name} keeps ${tgt.name} standing at 1 LF, then goes back to sleep.`); } }
       H.Christmas?.refund(tgt, christmasDebt, dmg, notes); H.Christmas?.struck(s, src, tgt, dmg);
       let sharedVictims = [];
+      // Make Fast shares one post-mitigation hit per crew and round. Reuse the linked damage
+      // path below so members get the same pain, concentration, defeat and pact bookkeeping.
+      const rope = tgt.status.makeFast, captain = rope && s.actors[rope.owner];
+      const lashed = captain && captain.ownerTurns < rope.expiresAt && captain.makeFastRound !== s.round;
       const burden = tgt.status.sharedBurden;
-      if (opts.label !== "Burial" && dmg > 0 && burden?.expiresAt > tgt.ownerTurns) {
-        const members = Object.values(s.actors).filter(u => !u.defeated && u.side === tgt.side && u.status.sharedBurden?.group === burden.group && u.status.sharedBurden.expiresAt > u.ownerTurns);
+      if (opts.label !== "Burial" && dmg > 0 && (lashed || burden?.expiresAt > tgt.ownerTurns)) {
+        const members = Object.values(s.actors).filter(u => !u.defeated && u.side === tgt.side && (lashed
+          ? u.status.makeFast?.owner === captain.id && u.status.makeFast.expiresAt > captain.ownerTurns
+          : u.status.sharedBurden?.group === burden.group && u.status.sharedBurden.expiresAt > u.ownerTurns));
         if (members.length > 1) {
           const total = dmg, each = Math.floor(total / members.length), extra = total % members.length;
-          const shareOf = new Map(members.map((u, i) => [u.id, each + (i < extra ? 1 : 0)]));
+          if (lashed) captain.makeFastRound = s.round;
+          const shareOf = new Map(members.map((u, i) => [u.id, each + (lashed ? (u === tgt ? extra : 0) : (i < extra ? 1 : 0))]));
           // Mitsuko MAX (MX1): a carried link sends its most-hurt member's share to the carrier (never the other way).
-          const carrier = burden.carrier && members.find(u => u.id === burden.carrier);
+          const carrier = !lashed && burden.carrier && members.find(u => u.id === burden.carrier);
           const weakest = carrier && members.filter(u => u !== carrier).sort((a, b) => a.lf / (a.maxLF || 1) - b.lf / (b.maxLF || 1) || (a.id < b.id ? -1 : 1))[0];
           const carried = !!(weakest && shareOf.get(weakest.id) > 0);
           if (carried) {
@@ -805,10 +819,10 @@
             if (potency > 0 && beforeShare > u.lf) u.ego = Math.min(1, Math.max(0, (u.ego ?? 0.5) - (mult >= 0.99 ? 0.12 : 0.03)));   // C7 ego
             if(beforeShare>u.lf) u.pain={v:Math.min(1,(u.pain?.v||0)*Math.pow(0.5,Math.max(0,s.round-(u.pain?.round||s.round)))+(beforeShare-u.lf)/(u.maxLF||30)),round:s.round};
             log(s, { kind: "damage", actor: src?.id || null, target: u.id, at: [u.x,u.y], amount: beforeShare-u.lf, damageType,
-              text: carried && u === carrier ? `${u.name} carries ${beforeShare-u.lf} LF of the blow through the link, ${weakest.name}'s share included.` : `${u.name} shares ${beforeShare-u.lf} LF of the blow through ${summonRules?.data?.summons?.mitsuko?.name || "Mitsuko"}'s link.`,
+              text: lashed ? `${u.name} takes ${beforeShare - u.lf} LF of the blow through Make Fast.` : carried && u === carrier ? `${u.name} carries ${beforeShare-u.lf} LF of the blow through the link, ${weakest.name}'s share included.` : `${u.name} shares ${beforeShare-u.lf} LF of the blow through ${summonRules?.data?.summons?.mitsuko?.name || "Mitsuko"}'s link.`,
               why: [`${total} post-mitigation LF was split among ${members.length} linked allies${carried ? `; ${carrier.name} took ${weakest.name}'s share` : ""}.`] });
           });
-          notes.push(`Shared Burden distributes ${total} damage across ${members.length} linked allies.`);
+          notes.push(`${lashed ? "Make Fast" : "Shared Burden"} distributes ${total} damage across ${members.length} linked allies.`);
         }
       }
       { const red = opts.label === "Burial" ? 0 : (summonRules?.Tandem?.damageReduction?.(tgt) || 0); if (red > 0 && dmg > 0) { dmg = Math.max(1, dmg - red); notes.push(`Carapace: -${red} damage.`); } }   // Tandem T4: hardened carapace
@@ -973,7 +987,7 @@
         if (tgt.summon?.order) { tgt.summon.order = null; tgt.summon.holdPosition = false; log(s, { kind: "summonOrder", actor: tgt.id, text: `${tgt.name}'s committed ultimate is cancelled because the summon fell before its next turn.` }); }
         if (tgt.dream?.key) recordMirrorEvent(s, { kind: "dream", monster: tgt.dream.key, via: "defeat" });
         s.barriers = s.barriers.filter((b) => b.owner !== tgt.id);
-        for (const t of Object.values(s.actors)) for (const k of Object.keys(t.status)) if (t.status[k] && t.status[k].owner === tgt.id) t.status[k] = null;
+        releaseOwnedStatuses(s, tgt);
         for (const ev of s.scheduled.filter((e) => e.owner === tgt.id)) log(s, { kind: "cancel", text: `${tgt.name}'s pending ${ev.inst.name} is cancelled (its owner fell).` });
         s.scheduled = s.scheduled.filter((e) => e.owner !== tgt.id);
         checkOutcome(s);
@@ -981,12 +995,12 @@
       if (tgt.defeated && src && tgt.kind !== "asset") H.fruitKilled?.(s, src, tgt, inst);   // Sinkerfruit (respec S1b): a kill the engine let stand, with the borrowed move
       if (src && tgt && src.id !== tgt.id && s.actors[src.id]) H.mysteryAttacked?.(s, tgt, src, before - tgt.lf);   // MCR-02: springs only after the damage/survival/defeat decision is final (defeated victims don't spring)
       for (const u of sharedVictims) if (u.lf <= 0 && !u.defeated) {
-        u.defeated = true; H.pactLeave(s, u); delete u.status.playingDead; if (Parley && Parley.isImmortal(u)) u.knockedOut = true; log(s, { kind: "defeat", target: u.id, text: `${u.name} is ${u.knockedOut ? "knocked out" : "defeated"} through Shared Burden.` });
+        u.defeated = true; H.pactLeave(s, u); delete u.status.playingDead; if (Parley && Parley.isImmortal(u)) u.knockedOut = true; log(s, { kind: "defeat", target: u.id, text: `${u.name} is ${u.knockedOut ? "knocked out" : "defeated"} through ${lashed ? "Make Fast" : "Shared Burden"}.` });
         { const Spirit = (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onDeath?.(s, u, null, H); }   // group spirit: killerless death still shocks a leaderless side
         { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onDeath(s, u, H); }
         lootDrop(s, null, u);   // killerless death: ground delivery only
         s.barriers = s.barriers.filter(b => b.owner !== u.id);
-        for (const t of Object.values(s.actors)) for (const statusKey of Object.keys(t.status)) if (t.status[statusKey]?.owner === u.id) t.status[statusKey] = null;
+        releaseOwnedStatuses(s, u);
       }
       // Exposed detonates a mark early at half strength (Muse-2 interactions): the opening spends the threshold before it matures.
       const exposedMark = tgt.status.exposed && src?.id !== (tgt.status.exposed.by ?? tgt.status.exposed.owner), crossedHalf = before >= tgt.maxLF * 0.5 && tgt.lf < tgt.maxLF * 0.5;
@@ -1105,6 +1119,11 @@
         const swaleEdge = findOpp("swale", inst.concept, "negates", "line");
         s.barriers = s.barriers.filter((x) => x !== b);
         if (swaleEdge) edgeUsed(s, swaleEdge.id);
+        if (owner?.character === "bear_anchor" && !owner.defeated && b.concept === "swale" &&
+            inst.delivery === "line" && H.waveFoe(s, owner, src)) {
+          H.Inspiration.cash(s, owner, "Backwash!");
+          H.drawOneTile(s, owner, src, b.x, b.y);
+        }
         log(s, { kind: "negate", actor: src.id, text: `${inst.name} is absorbed by ${owner.name}'s Bioswale at (${b.x},${b.y}); the basin is spent.`, why: [`The swale absorbs exactly one opposing line delivery crossing its tile${swaleEdge ? ` [${swaleEdge.id}]` : ""}; it does not stop movement or routed delivery.`], edge: swaleEdge?.id });
         if (b.returnFraction > 0 && !src.defeated) hit(s, owner, src, null, potency * b.returnFraction,
           [`Overflow Channel redirects ${Math.round(b.returnFraction * 100)}% of the absorbed delivery back to its source.`], { label: "Overflow Return", damageType: inst.damageType });

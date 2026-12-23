@@ -789,6 +789,10 @@
       rules: { bd_line: ["Eyes up here, darling."], bd_hurt: ["Careful. They paid to see that."] },
       events: { encounter: ["Eyes up here, darling."], attack: ["And... reveal."], hurt: ["Careful. They paid to see that."], rethink: ["New number. Same room."], defeat: ["Fine. Bring the house lights up."] },
       faces: { encounter: "happy", attack: "surprised", hurt: "angry", rethink: "angry", defeat: "sad" } },
+    bear_anchor: { name: "The Bear, Anchor", voice: "A low, steady call that carries across water. She gives her crew short orders, even when she is hurt.",
+      rules: { ba_line: ["Everyone on the line. Nobody goes over"], ba_hurt: ["Still here."] },
+      events: { encounter: ["#ba_line#."], attack: ["Plant your feet."], hurt: ["#ba_hurt#"], rethink: ["Take up the slack."], defeat: ["Let the rope go."] },
+      faces: { encounter: "happy", attack: "angry", hurt: "angry", rethink: "surprised", defeat: "sad" } },
     fox_strategist: { name: "The Fox Strategist", voice: "Quiet, amused, always a move ahead; she speaks to her pieces, rarely to you, and never raises her voice.",   // FS1: the roster voice invariant (dialogue.test); faces come with FS2's art
       rules: { fx_line: ["Everyone, that one."], fx_hurt: ["You hit a fox. Which one, though?"] },
       events: { encounter: ["Everyone, that one."], attack: ["Now, while it looks away."], hurt: ["You hit a fox. Which one, though?"], rethink: ["New order. Same board."], defeat: ["Well played. Keep the pieces safe."] } },

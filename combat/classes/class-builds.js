@@ -472,6 +472,14 @@
       tollkeeper: { trigger: "a passenger owes", effect: { tollAp: 12 }, bound: "12 instead of 10", counter: "Cross once: the first is free." },
       the_fare: { trigger: "Ferry an ally", effect: { ward: 2 }, bound: "once per ally per battle; keep a stronger ward", counter: "Break the ward or bypass it." },
     }, "ferryman"),
+    // AV1. Brief until AV3 brings the cut and opens the roster.
+    bear_anchor: B(["checkDam", "bioswale", "anchor", "immovable", "breakwater"],
+      { primaryBasic: "checkDam", primaryRefined: "bioswale", secondaryBasic: "anchor", secondaryRefined: "immovable" }, {
+        mooring: { trigger: "cast Anchor", effect: { anchorAllies: 1, inspirationReach: 2 }, bound: "one use per ally until its next turn, no stacking", counter: "Separate her crew before she braces." },
+        backwash: { trigger: "her basin absorbs an enemy line", effect: { pull: 1, inspiration: 1 }, bound: "once per basin, Inspiration once a round", counter: "Shoot around the basin or brace first." },
+        quick_dam: { trigger: "first Check Dam of her turn", effect: { pfCost: 0 }, bound: "AP still due", counter: "Cross with a direct attack." },
+        throw_a_line: { trigger: "a ranged attack from 2 or farther targets an ally within 3", effect: { anchor: 1, pullAfterHit: 1 }, bound: "spends her reaction, damage still applies", counter: "Close to contact or attack an area." },
+      }, "bear-anchor", "brief"),
     // Pearl Diver (Swale + Stealth, 2026-10-24): shape the water, strike from it, burst it.
     pearl_diver: B(["checkDam", "bioswale", "descent", "undertow", "drown"], { primaryBasic: "checkDam", primaryRefined: "bioswale" }, {
       breath_holder: { trigger: "concealed by descent, or shoved", effect: { concealAdd: 1, resistFirst: true }, bound: "quiet +1 turn; first displacement held", counter: "Shove twice; wait out the quiet." },

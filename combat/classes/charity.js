@@ -159,6 +159,7 @@
       if (offer) {
         const book = offer.book;
         book.capital -= n; book.productiveSpent = true; book.mature = false;
+        if (t.side === a.side) Ledger().spentWell(s, book);
         H.log(s, { kind: "ledger", event: "withdrawal", actor: a.id, target: book.id, amount: n, capital: book.capital,
           text: `${a.name} withdraws ${n} capital for Directed Giving. ${book.capital} remains.` });
         if (!book.capital) Ledger().closeLedger(s, book, H, `${book.name} closes empty.`, "depleted");
@@ -171,7 +172,48 @@
     settled(s, a, t, n, lf ? "lf" : "pf", inst, H, text, [thief ? "Manufactured Choice redirects the gift and is spent." : "Nothing is owed for this gift."]);
     return true;
   }
-  // The AI does not give yet (IV5 teaches it, R-20261213-68): 0 keeps a computer-run holder from throwing its own Life Force away.
-  const aiValue = (s, a, cand) => (IDS.has(cand.ability) ? 0 : null);
+  // Score the resources that can settle, not nominal amounts. Personal gifts must leave a fighting reserve.
+  function aiValue(s, a, cand, H) {
+    const id = cand.ability;
+    if (!IDS.has(id)) return null;
+    const care = steward(a) ? 2 : 0;
+    const urgent = (t) => t.lf <= Math.max(12, t.maxLF * 0.30);
+    const unsafe = (n) => a.lf - n < Math.max(8, a.maxLF * 0.25);
+    if (id === "theGivingPledge") {
+      const p = Pledge().plan(s, a, cand.target, H, cand.relief);
+      if (p.error) return -1;
+      const saved = p.rows.reduce((n, r) => n + r.heals, 0);
+      const danger = p.rows.some((r) => urgent(s.actors[r.id]));
+      if (saved < 6 && !danger) return -1;
+      const wait = p.book.accrualsLeft && p.book.lf > p.book.maxLF / 2 && !danger ? 4 : 0;
+      return saved + care + (danger ? 11 : 0) + p.rows.reduce((n, r) => n + r.ward * 0.4, 0) - wait;
+    }
+    if (id === "universalBeneficence") {
+      const to = helped(s, a, H, cand.people);
+      const amount = Math.min(RULES.field.total, to.reduce((n, t) => n + Math.min(RULES.field.each, missing(t, "lf")), 0));
+      if (!amount || unsafe(amount) || (to.length < 2 && !to.some(urgent))) return -1;
+      return amount + care + (to.some(urgent) ? 6 : 0);
+    }
+    const t = cand.target && H.actorAt(s, ...cand.target);
+    if (barred(a, t) || t.side !== a.side || used(a, id) >= RULES.uses) return -1;
+    if (id === "helpingHand") {
+      const n = Math.min(handCap(s, a), missing(t, "lf"));
+      if (!n || unsafe(n) || (!urgent(t) && (n < 4 || a.lf / a.maxLF <= t.lf / t.maxLF))) return -1;
+      return n + care + (urgent(t) ? 10 : 0);
+    }
+    const capital = cand.funding === "capital", offer = capital && capitalOffer(s, a);
+    if (capital && (offer.error || offer.book.id !== cand.ledgerId)) return -1;
+    const fee = H.manifest?.(s, a, id, cand)?.cost ?? H.ability(id).cost;
+    const n = Math.min(missing(t, "pf"), RULES.given[1], capital ? offer.max : a.pf - fee);
+    if (n <= 0) return -1;
+    const enables = (t.learned || []).some((key) => {
+      const cost = H.ability(key)?.cost;
+      return cost > t.pf && cost <= t.pf + n;
+    });
+    if (!enables && t.pf > t.maxPF / 3) return -1;
+    if (!capital && a.pf - fee - n < 3) return -1;
+    const expiring = capital && (!offer.book.accrualsLeft || offer.book.lf <= offer.book.maxLF / 2);
+    return n + care + (enables ? 7 : 3) + (expiring ? 4 : 0) - (capital && !expiring ? 2 : 0);
+  }
   return { RULES, IDS, choices, capitalOffer, canFund, target, resolve, aiValue, barred, missing, loosen };
 });

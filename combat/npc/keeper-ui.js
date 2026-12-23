@@ -108,6 +108,14 @@
       if (facts.packFree > 0) return `${plural(facts.packFree, "pack slot", "pack slots")} empty. The Field Kit fills them.`;
       return null;
     },
+    // H20 Pip (MSK2 rework 3, R-20261221-50): how many different opponents/creatures remain to Study for the Scholar's Notebook.
+    H20({ facts }) {
+      if (!facts) return null;
+      if (facts.pipJustGranted) return "Pip hands you the Scholar's Notebook: Study notes recorded while worn count double.";
+      if (facts.pipOwned || facts.pipClaimed) return "Scholar's Notebook received. Study notes recorded while worn count double.";
+      if (facts.pipLeft > 0) return `Observe or Investigate ${plural(facts.pipLeft, "more different opponent or creature", "more different opponents or creatures")} in real battles for the Scholar's Notebook.`;
+      return "Ready for the Scholar's Notebook.";
+    },
   };
 
   // A counter keeper for a window's named counter (S3: the Field Kit's shop, gear, kiln, stall sections), or null: an unknown

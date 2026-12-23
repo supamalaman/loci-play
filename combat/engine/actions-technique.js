@@ -159,7 +159,11 @@
         if (!internal?.prepaid && !freeFirst && a.pf < m.cost && !inspired) return `Needs ${m.cost} ΦF (have ${a.pf}).`;
         const widenApart = m.widened && (internal?.prepaid || freeFirst || inspired);   // widening vows WV1: the broad reading's +pfAdd is always ΦF, paid apart when the base cost is prepaid (a face-down card, R-20261201-68), free or paid by Inspiration
         if (widenApart && a.pf < m.widened.pfAdd) return `Reading ${m.name} broadly needs ${m.widened.pfAdd} ΦF more (have ${a.pf}).`;
-        const inspirationPrice = ab(act.ability)?.inspirationPrice || 0;   // a Crescendo's price (hotbuilds W1c): Inspiration, read off the def (no manifest carry)
+        if (act.wideMooring) {
+          if (!H.hasMooring(a) || act.ability !== "anchor" || internal?.prepaid) return "Only the Bear can widen Mooring as she casts Anchor.";
+          m.wideMooring = true;
+        }
+        const inspirationPrice = m.wideMooring ? 1 : ab(act.ability)?.inspirationPrice || 0;   // a Crescendo's price (hotbuilds W1c): Inspiration, read off the def (no manifest carry)
         if (!internal?.prepaid && inspirationPrice > 0 && (a.inspiration || 0) < inspirationPrice) return `Needs ${inspirationPrice} Inspiration (have ${a.inspiration || 0}).`;
         if (!internal?.prepaid && m.lfPrice && a.lf <= m.lfPrice) return `${m.name} costs ${m.lfPrice} LF: you need more than that left (have ${a.lf}).`;   // an ability's LF price (Ajin L1; the pattern of the rite cut at ~1334): the caster must stay above 0 LF
         if (!s.preview && m.tier === "ultimate") H.Inspiration.witness(s, a, "seesUltimate", a.id);
@@ -180,6 +184,7 @@
         if (widenApart) a.pf -= m.widened.pfAdd;   // widening vows WV1: the base cost went another way; the broad reading's extra is ΦF (R-20261129-06, R-20261201-68)
         ClassRuntime?.ma?.paid(a, m);   // Ma: a discount once used is gone
         ClassRuntime?.arctic?.paid(a, m);   // Rune Ready: stamped for this turn
+        if (m.quickDam) a.quickDamTurn = a.ownerTurns;
         ClassRuntime?.fox?.paid(a, m);   // Quick Orders: stamped for this turn
         if (m.teaFocusUsed && a.status?.teaFocus) delete a.status.teaFocus;
         if (inspirationPrice > 0 && !internal?.prepaid) { H.Inspiration.spend(s, a, inspirationPrice); log(s, { kind: "inspiration", actor: a.id, spent: inspirationPrice, text: `${a.name} spends ${inspirationPrice} Inspiration on ${m.name}.`, why: ["A Crescendo's price is paid on cast, beside AP and ΦF (never a perform)."] }); }

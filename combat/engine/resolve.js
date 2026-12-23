@@ -61,6 +61,24 @@
       why.push(`Folds ${counted} boundar${counted === 1 ? "y" : "ies"} (${barriers.length} barrier${barriers.length === 1 ? "" : "s"}, ${warded.length} ward${warded.length === 1 ? "" : "s"}, ${walls} wall tile${walls === 1 ? "" : "s"}${region ? `, ${edges} dream edge` : ""}; at most ${F.cap}): ${F.base} + ${F.per} x ${counted}.`);
       return { ...inst, potency: F.base + F.per * counted + (inst.plainCup || 0) };
     }
+    function braceUntilNextTurn(a) {
+      a.status.immovable = { owner: a.id, expiresAt: a.ownerTurns + 1 };
+      a.status.slowStart = { owner: a.id, expiresAt: a.ownerTurns + 2 };
+    }
+    // A pull along a rope or a spent basin uses a single open tile and cannot turn into a slam.
+    function drawLanding(s, t, x, y) {
+      if (t.defeated || t.status.anchor || t.status.immovable?.expiresAt > t.ownerTurns) return;
+      const to = line(t.x, t.y, x, y)[1];
+      if (!to || !inside(s, ...to) || !H.dreamSame(s, t.x, t.y, ...to) ||
+          tileAt(s, ...to).blocksMove || barrierAt(s, ...to) ||
+          (unitAt(s, ...to) && unitAt(s, ...to) !== t) || s.arena.objects?.some(o => o.x === to[0] && o.y === to[1]) ||
+          (H.sized(t) && !H.footOpen(s, t, ...to, "move"))) return;
+      return to;
+    }
+    function drawOneTile(s, owner, t, x, y) {
+      const to = drawLanding(s, t, x, y);
+      if (to) knock(s, owner, t, 1, { from: [t.x, t.y], to }, "current");
+    }
     function resolveAbility(s, a, inst, areaHooks = null) {
       if(H.Contracts&&!H.Contracts.allowed(s,a,inst)){log(s,{kind:"contract",actor:a.id,text:"The copied effect cannot bypass its written contract."});inst.refused=true;return;}
       if (!s.preview) H.fruitSoak?.(s, inst);   // Sinkerfruit: a technique that moves water soaks the eaters it reaches
@@ -722,7 +740,7 @@
         log(s,{kind:"effect",actor:a.id,target:id,tiles:[[t.x,t.y]],text:`${a.name} gives ${t.name} their Undivided Attention for ${inst.duration||2} turns.`,why:["Attacks on this target ×1.5 and ignore partial cover and parries; other targets cannot be selected. Other enemies deal ×1.25 damage."]});return;
       }
       if(inst.effect==="immovable"){
-        a.status.immovable={owner:a.id,expiresAt:a.ownerTurns+1};a.status.slowStart={owner:a.id,expiresAt:a.ownerTurns+2};
+        braceUntilNextTurn(a);
         log(s,{kind:"effect",actor:a.id,text:`${a.name} becomes Immovable until their next turn; movement is halved on that turn.`,why:["Forced displacement is cancelled and Nigredo · impact damage is reduced by 20% while set."]});return;
       }
       if(inst.effect==="mimic"){
@@ -738,6 +756,32 @@
         if(enemy){const P=paths(s,a.x,a.y,3,"move"),choices=[...P.dist.entries()].map(([k,n])=>{const to=k.split(",").map(Number);return {to,n,d:dist(s,to[0],to[1],enemy.x,enemy.y)}}).sort((x,y)=>y.d-x.d||y.n-x.n);const pick=choices.find(x=>x.n>0);if(pick){const route=P.pathTo(...pick.to)||[];let prev=[a.x,a.y];for(const [x,y] of route.slice(1)){a.x=x;a.y=y;moved++;applyEntryEffects(s,a,a,x,y,"retreats through",prev);prev=[x,y];if(a.defeated)break;}a.moved=moved>0;}}
         if(!a.defeated)a.status.ambush={owner:a.id,potency:inst.potency*inst.mult,expiresAt:a.ownerTurns+(inst.duration||1),hit:[]};
         log(s,{kind:"effect",actor:a.id,tiles:[[a.x,a.y]],text:`${a.name} feigns a retreat${moved?` of ${moved} tiles`:""}; anyone who moves closer before their next turn risks the ambush.`});return;
+      }
+      if (inst.effect === "breakwater") {
+        const { stones, foes } = H.breakwaterLayout(s, a);
+        const mason = a.perkMods?.ranks?.breakwaterMason || 0, stoneHp = 10 + 3 * mason;   // AV1p: Breakwater Mason sets the stones deeper (+3 HP per rank; foes and allies hold no ranks, so theirs stay 10)
+        for (const [x, y] of stones) (s.arena.objects ||= []).push({
+          id: "stone-" + (++s.seq), type: "breakwaterStone", name: a.name + "'s Breakwater Stone",
+          tags: ["structure"], side: a.side, owner: a.id, x, y, hp: stoneHp, maxHp: stoneHp, cover: 0.5,
+          blocksMove: true, moveCost: 0, material: "stone", expiresAt: a.ownerTurns + 3
+        });
+        log(s, { kind: "effect", actor: a.id, tiles: stones, text: `${a.name} raises Breakwater. The surge drives nearby foes back.` });
+        for (const foe of foes) {
+          if (a.defeated || s.outcome) break;
+          if (foe.defeated || foe.status.anchor || foe.status.immovable?.expiresAt > foe.ownerTurns) continue;
+          knock(s, a, foe, 1, inst);
+        }
+        if (!a.defeated) braceUntilNextTurn(a);
+        return;
+      }
+      if (inst.effect === "makeFast") {
+        const crew = [a, ...H.lineCrew(s, a, 3).slice(0, 3)];
+        for (const member of Object.values(s.actors)) if (member.status?.makeFast?.owner === a.id) delete member.status.makeFast;
+        // An owner-tagged status expires at the start of turn three, after two full turns.
+        for (const member of crew) member.status.makeFast = { label: "Make Fast", owner: a.id, expiresAt: a.ownerTurns + 3 };
+        log(s, { kind: "effect", actor: a.id, tiles: crew.map(u => [u.x, u.y]),
+          text: `${a.name} lashes ${crew.map(u => u.name).join(", ")} together. They stay afloat and share the first hit each round.` });
+        return;
       }
       if(inst.effect==="charge"){
         const [tx,ty]=inst.aim||[],dx=Math.sign(tx-a.x),dy=Math.sign(ty-a.y);let stopped=false;
@@ -1106,6 +1150,13 @@
       if (inst.effect === "anchor") {
         const duration = inst.duration || 1;
         a.status.anchor = { label: "Anchor", owner: a.id, expiresAt: a.ownerTurns + duration, counterforce: inst.counterforce };
+        if (H.hasMooring(a)) {
+          for (const mate of H.lineCrew(s, a, inst.wideMooring ? 2 : 1, true)) {
+            if (mate.status.anchor) continue;
+            mate.status.anchor = { label: "Anchor", owner: mate.id, expiresAt: mate.ownerTurns + 1 };
+            log(s, { kind: "effect", actor: a.id, target: mate.id, text: `Mooring holds ${mate.name} against one forced move.` });
+          }
+        }
         log(s, { kind: "effect", actor: a.id, text: `${a.name} anchors their position for ${duration} owner turn${duration === 1 ? "" : "s"}.`, why: ["The next forced displacement is cancelled; LF damage is not reduced."] });
         if(a.character==="soldier"){
           const threats=Object.values(s.actors).filter(t=>!t.defeated&&t.side!==a.side).sort((u,v)=>dist(s,a.x,a.y,u.x,u.y)-dist(s,a.x,a.y,v.x,v.y));
@@ -1452,8 +1503,11 @@
         const control = H.groundControl(s, source);
         if (control >= 1) log(s, { kind: "terrain", actor: source.id, tiles: inst.tiles, text: `${source.name} knows this ground: a controlled strike, and the dirt is left whole.` });
         else {
-          const arena = moduleArena(s.arena), r = structures.groundImpact(arena, inst.holdCliffs ? inst.tiles.filter(([x, y]) => !structures.cliffInfo(arena, x, y)) : inst.tiles, inst.potency * inst.mult * (source.passives?.groundDamageMul || 1) * (1 - control), { from: [source.x,source.y], channel: inst.damageType, destructive: !!inst.destructive });
+          const floeMul = 1 + 0.25 * (source.perkMods?.ranks?.floeBreaker || 0);
+          const arena = moduleArena(s.arena), r = structures.groundImpact(arena, inst.holdCliffs ? inst.tiles.filter(([x, y]) => !structures.cliffInfo(arena, x, y)) : inst.tiles, inst.potency * inst.mult * (source.passives?.groundDamageMul || 1) * (1 - control), { from: [source.x,source.y], channel: inst.damageType, destructive: !!inst.destructive, floeMul });
+          const beforeBreaks = s.arena.floeBreaks || 0;
           s.arena = engineArena(r.arena); applyTerrainEvents(s, source, r.events); refreshFloes(s, r.events);
+          for (let i = 0; i < (s.arena.floeBreaks || 0) - beforeBreaks; i++) log(s, { kind: "deed", deed: "floeBreaks", actor: source.id, text: `${source.name} breaks a floe.` });
           const solid = r.events.find(ev => ev.solid)?.solid || 0;
           if (solid) H.landWound(s, source, "groundTile", solid * (1 - control), inst.tiles);
         }
@@ -1704,6 +1758,12 @@
         for (let fy = 0; fy < (t.size?.h || 1) && !occupant; fy++) for (let fx = 0; fx < (t.size?.w || 1) && !occupant; fx++) { const u = inside(s, nx + fx, ny + fy) ? unitAt(s, nx + fx, ny + fy) : null; if (u && u.id !== t.id) occupant = u; }
         if (!occupant) footBlock = true;
       }
+      // Breakwater honours all shove resistances above. Only a blocked landing hurts the pushed foe.
+      if (inst?.effect === "breakwater" && (footBlock || occupant || !inside(s, nx, ny) ||
+          tileAt(s, nx, ny).blocksMove || barrierAt(s, nx, ny) || s.arena.objects?.some(o => o.x === nx && o.y === ny))) {
+        slamHit(s, a, t, inst, 6, ["Breakwater leaves no room for the shove."], { label: "Collision", damageType: "nigredo" });
+        return;
+      }
       if (footBlock) {
         log(s, { kind: "slam", actor: a.id, target: t.id, tiles: footprint(t), text: `${t.name} braces: its whole body would not fit at (${nx},${ny}); ${s.rules.slamDamage} LF collision damage.`, why: ["A woken body is moved footprint-whole; terrain or a barrier inside the new footprint stops the shove."] });
         slamHit(s, a, t, null, s.rules.slamDamage, ["Collision with an obstacle inside the landing footprint."], { label: "Slam", damageType: "nigredo" });
@@ -1831,6 +1891,6 @@
       return true;
     }
     const resolveAbilityOuter = (s, a, inst) => { let r; const did = H.watchUse(a, () => { r = resolveAbility(s, a, inst); }, () => H.settleClassCharge(s, a, inst, { struck: 0, served: true })); H.settleClassCharge(s, a, inst, did); if (!inst?.refused) arcaneRider(s, a, inst); return r; };   // a refused cast (contract, sealed dream) carries no rider
-    return { seedThorn, lodgeSeeds, sproutSeeds, resolveAbility: resolveAbilityOuter, resolveDreamAbility, moduleArena, engineArena, applyTerrainEvents, applyTerrainDamage, strikeObject, knock, carry, seedSlime, slimeAt };
+    return { seedThorn, lodgeSeeds, sproutSeeds, resolveAbility: resolveAbilityOuter, resolveDreamAbility, moduleArena, engineArena, applyTerrainEvents, applyTerrainDamage, strikeObject, knock, drawLanding, drawOneTile, carry, seedSlime, slimeAt };
   })();
 });

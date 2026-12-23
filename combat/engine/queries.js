@@ -239,6 +239,11 @@
         m.cost = Math.max(1, m.cost - off);
         if (commit) ClassRuntime.austerity.onRation?.(s, a, H);
       }
+      if (id === "checkDam" && a.character === "bear_anchor" && a.quickDamTurn !== a.ownerTurns) {
+        m.cost = 0;
+        m.quickDam = true;
+        m.notes.push("Quick Dam waives the first Check Dam's ΦF this turn. AP still applies.");
+      }
       if (m.cost > 0 && ClassRuntime?.fox?.quickOrders(a, id)) { m.cost = 0; m.quickOrders = true; }
       const ma = ClassRuntime?.ma?.discount(a) || 0;
       if (ma && m.cost > 0) { m.cost = Math.max(0, m.cost - ma); m.maDiscounted = true; }
@@ -246,7 +251,7 @@
     }
     function quotedManifest(s, a, id, options) {
       const m = manifest(s, a, id, options);
-      return id === "directedGiving" ? applyCastDiscounts(s, a, id, m) : m;
+      return id === "directedGiving" || (id === "checkDam" && a.character === "bear_anchor") ? applyCastDiscounts(s, a, id, m) : m;
     }
     // For the UI: every tile's legality for an ability, plus area/route for legal tiles.
     function targeting(s, id, abilityId, options = {}) {

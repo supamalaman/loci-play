@@ -309,7 +309,7 @@
     let want = floor;
     if (stance === "outnumbered") want += bias.outnumbered;
     else {
-      if (stance === "winning") want += bias.winning;
+      if (stance === "winning") want += bias.winning + (traits.has("greedy") || traits.has("ambitious") ? bias.winning : 0);
       if (traits.has("proud")) want -= bias.proud;
       if (traits.has("brave")) want -= bias.brave;
     }
@@ -328,8 +328,12 @@
   const objective = s => s.rules?.scenario?.objective?.kind;
   const pursuing = (s, npc) => npc.side === "enemy" && !!objective(s) && objective(s) !== "classic";
   const mayPass = (s, npc) => npc.side === "villain" || pursuing(s, npc);
-  function offerKind(s, npc) {
+  function offerKind(s, npc, t = null) {
     const used = s.parley?.made?.[npc.id] || {};
+    if (t && t.id !== "player" && t.side === "player") {   // O3: the ask is for one of the player's allies; talk at anyone else keeps its old rules
+      const read = s.spirit?.[npc.side];
+      return !used.joinAlly && read?.round === s.round && read.stance === "winning" ? "joinAlly" : null;
+    }
     if (used.pass || !mayPass(s, npc)) return used.standDown ? null : "standDown";
     if (used.standDown) return "pass";
     const read = s.spirit?.[npc.side], bias = rules.npcTalkBias;
@@ -382,33 +386,79 @@
     if (!s.parley?.offers) return;
     for (const [id, o] of Object.entries(s.parley.offers)) if (!validOffer(s, s.actors[id], o)) delete s.parley.offers[id];
   }
-  function talkReady(s, npc) {
+  function talkReady(s, npc, t = null) {
     const last = s.parley?.lastTalk?.[npc.id];
-    return !npc.summon && !npc.persuaded && !standingDown(s, npc) && !!offerKind(s, npc) &&
+    return !npc.summon && !npc.persuaded && !standingDown(s, npc) && !!offerKind(s, npc, t) &&
       (last == null || s.round - last >= rules.npcTalkCooldown);
   }
+  // O3 rework 2 (Bightline EX return + R-20261222-41): say who CAN be bought, so new kinds stay loyal by default.
+  // Buyable: a hired blade that carries no stay flag, or an ordinary fighter with a character of their own and none
+  // of the stay flags. Mirrors, ledgers, beasts, called dreams, summons and the rest never reach the question.
+  // One predicate feeds both the targeting below and the weighing, so the two can never drift apart again.
+  function canBeBought(u) {
+    if (!u || u.defeated) return false;
+    if (u.character === "kaipo" || u.kaipo || u.summon || u.summonBinding || u.communed || u.companion || u.tamed || u.beast || u.mirrorOf
+      || u.ledgerOwner || u.permanentAlly || u.controller === "player" || u.soulOf || u.safeConduct
+      || u.hired?.kind === "kin" || u.awakened || u.landArrival || u.category === "hero") return false;
+    return !!(u.hired || u.character);
+  }
+  function joinAllyTarget(s, npc, dist) {
+    const read = s.spirit?.[npc.side];
+    if (read?.round !== s.round || read.stance !== "winning" || s.parley?.made?.[npc.id]?.joinAlly) return null;
+    const allies = Object.values(s.actors).filter((u) => u && u.id !== "player" && u.side === "player" && npc.side !== "player"
+      && !u.notArrived && !u.escaped && !u.husk && !u.persuaded && canBeBought(u)
+      && dist(s, npc.x, npc.y, u.x, u.y) <= rules.npcTalkRange && !language(npc, u) && !cannotTalk(s, u, npc) && !locked(s, npc.id, u.id));
+    allies.sort((a, b) => hp(a) - hp(b));
+    return allies[0] || null;
+  }
   function npcTalkTarget(s, npc, dist, preacher = false, committed = null) {   // preacher: a believer talks without being talkative (engine/ai.js trait acts)
-    if (!talkReady(s, npc)) return null;
     if (npc.tempo < rules.npcTalkCost) return null;
-    const t = Object.values(s.actors).find((u) => u.id === "player" && !u.defeated && u.side !== npc.side);
-    if (!t || dist(s, npc.x, npc.y, t.x, t.y) > rules.npcTalkRange) return null;
+    const ally = joinAllyTarget(s, npc, dist);
+    const p = Object.values(s.actors).find((u) => u.id === "player" && !u.defeated && u.side !== npc.side);
+    const t = ally && talkReady(s, npc, ally) ? ally
+      : (p && talkReady(s, npc, p) && dist(s, npc.x, npc.y, p.x, p.y) <= rules.npcTalkRange && !language(npc, p) && !cannotTalk(s, p, npc) ? p : null);
+    if (!t) return null;
     const { floor, want } = talkWant(s, npc, preacher);
     if (!want) return null;
     const draw = roll(s.seed, `wantTalk:${npc.id}:${s.round}`);
     // Keep every old talker roll. Extra openings yield to a ready combat commitment.
     if (draw >= want || (draw >= floor && committed?.(s, npc))) return null;
-    // Reverse check covers the speaker's own refusal, the lock and the return language.
-    return language(npc, t) || cannotTalk(s, t, npc) ? null : t;
+    return t;
   }
   function npcTalkOdds(npc, t) {
     const talk = clamp(0.3 + persuasion(npc) + lean(t, 0.2, 0.15), 0.05, 0.7);
     const distract = clamp((has(npc, "annoying") ? 0.45 : 0.25), 0, 0.9 - talk);
     return { talk, distract };
   }
+  function weighJoinAlly(s, npc, ally, H) {
+    if (!canBeBought(ally)) return false;   // O3 rework 2: the stay rule lists who can be bought, never who cannot — mirrors, ledgers, beasts and called dreams stay loyal by default (same predicate as the targeting)
+    const player = s.actors?.player;
+    const forPlayer = (H.Orders?.respectOf?.(s, player?.id, ally.id) ?? 0)
+      + (H.Orders?.trustOf?.(s, player?.character, ally.character) ?? 0)
+      + Math.max(0, valenceOf(s, ally, player));
+    const forFoe = valenceOf(s, ally, npc) + (has(ally, "greedy") ? 2 : 0) + (has(npc, "persuasive") ? 1 : 0);
+    return forFoe > forPlayer;
+  }
   function npcTalk(s, npc, t, H) {
-    if (!talkReady(s, npc) || locked(s, npc.id, t.id)) return "nothing";
-    const kind = offerKind(s, npc);
+    if (!talkReady(s, npc, t) || locked(s, npc.id, t.id)) return "nothing";
+    const kind = offerKind(s, npc, t);
     P(s).lastTalk[npc.id] = s.round;
+    if (kind === "joinAlly") {
+      recordOffer(s, npc, "joinAlly");
+      const askLine = `${name(npc)} turns to ${name(t)}: "Join our side."`;
+      H.log(s, { kind: "parley", actor: npc.id, target: t.id, speaker: npc.id, recipient: t.id, line: askLine, offer: "joinAlly", text: askLine });
+      if (weighJoinAlly(s, npc, t, H)) {
+        if (H.applyAllegiance) H.applyAllegiance(s, t, npc.side);
+        else t.side = npc.side;
+        const yesLine = `${name(t)} joins ${name(npc)}'s side.`;
+        H.log(s, { kind: "parley", actor: t.id, target: npc.id, speaker: t.id, recipient: npc.id, line: yesLine, offer: "joinAlly", accepted: true, text: yesLine });
+      } else {
+        lock(s, npc.id, t.id);
+        const noLine = `${name(t)} looks at you and stays.`;
+        H.log(s, { kind: "parley", actor: t.id, target: npc.id, speaker: t.id, recipient: npc.id, line: noLine, offer: "joinAlly", accepted: false, text: noLine });
+      }
+      return "joinAlly";
+    }
     const { talk, distract } = npcTalkOdds(npc, t), r = roll(s.seed, `npcTalk:${npc.id}>${t.id}:${s.round}`);
     if (r < talk && kind === "pass") {
       const offer = makeOffer(s, npc, t, kind, H);

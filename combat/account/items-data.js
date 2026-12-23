@@ -253,6 +253,7 @@
     palaceKey:      { name: "Palace key",          slot: "charm", rarity: "rare",      biomes: [], passive: { summonDurationAdd: 1 }, text: "Summons stay 1 turn longer." },
     lehuaLei:       { name: "Lehua lei",           slot: "charm", rarity: "legendary", biomes: [], passive: { startingUltimateCharge: 40, maxLFAdd: 10 }, text: "Start battles with 40% ultimate charge and +10 max LF." },
     bristleconeRing:{ name: "Bristlecone ring",    slot: "charm", rarity: "legendary", biomes: ["quarry", "rim"], passive: { surviveLethalOnce: true }, text: "Once per battle, survive a lethal hit at 1 LF (strip-bark)." },
+    scholarsNotebook:{ name: "Scholar's Notebook", slot: "charm", rarity: "legendary", biomes: [], questOnly: true, passive: { studyNoteQualityAdd: 1 }, text: "Study notes recorded while worn count double. A bat scholar's field journal, full of margin questions." },   // MSK2 (muse-masks-and-scholar-spec T4; rework 3 R-20261221-50): legendary charm, earned once from Pip after Studying 5 different opponents or creatures in real battles
 
     // Fine clothes (W4.3): work-gear fights, fine clothes SPEAK. Same slots,
     // same ladder, same wear — new voice (glamour!). Sprites pending from
