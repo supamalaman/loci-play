@@ -157,8 +157,65 @@
         return owner && (!owner.defeated || --o.expiresAt >= owner.ownerTurns);
       });
     }
+    // The turn order roll (R-20261222-49, -56): one roll for each fighter when the battle starts, kept all battle. 2d6, +2 for a quick
+    // body (either speed trait, never both), -2 in heavy armour. One list, highest first; a tie goes to the player's side, then to a
+    // seeded draw. Whoever has not arrived yet doesn't roll and waits at the end; a summon already out stands right after its summoner.
+    // Only a battle whose options say rollInitiative comes here. Returns the opening log line's words.
+    function rollFor(s, id) {
+      const u = s.actors[id], chance = (part) => H.seededChance(`${s.turnRoll.seed}:initiative:${id}:${part}`), dice = [1, 2].map((n) => 1 + Math.floor(chance(n) * 6));
+      const quick = traitOn(u, "insaneReflexes") || traitOn(u, "fleetFooted") ? 2 : 0, heavy = traitOn(u, "heavyArmor") ? 2 : 0;
+      return s.turnRoll.rolls[id] = { total: dice[0] + dice[1] + quick - heavy, dice, quick, heavy, tie: chance("tie") };
+    }
+    const sooner = (s, a, b) => { const A = s.turnRoll.rolls[a], B = s.turnRoll.rolls[b], mine = (id) => (s.actors[id]?.side === "player" ? 1 : 0); return B.total - A.total || mine(b) - mine(a) || B.tie - A.tie; };
+    function rollOrder(s, seed, lead = null) {
+      const rolls = (s.turnRoll = { seed, rolls: {} }).rolls;
+      const present = [], late = [], brought = [];
+      for (const id of s.order) (s.actors[id].notArrived ? late : s.actors[id].summon ? brought : present).push(id);
+      for (const id of present) rollFor(s, id);
+      s.order = present.sort((a, b) => sooner(s, a, b));
+      for (const id of brought) s.order.splice(s.order.indexOf(s.actors[id].summon.owner) + 1, 0, id);
+      s.order.push(...late); s.turnRoll.order = s.order.slice();   // the order as rolled: what round 2 goes back to when one side leads round 1, and what a fight tape replays
+      if (lead) { s.turnRoll.lead = lead; s.turnRoll.leading = true; const leads = (id) => s.actors[id].side === lead && !s.actors[id].notArrived; s.order = [...s.order.filter(leads), ...s.order.filter((id) => !leads(id))]; }
+      const name = (id) => s.actors[id].name;
+      return { text: `${s.order.map((id) => (rolls[id] ? `${name(id)} ${rolls[id].total}` : name(id))).join(" → ")} (turn order rolled${lead ? "; they move first in round 1" : ""})`,
+        // Only your own side's dice are spelled out: a foe's bonus would name a trait you have not found yet.
+        why: s.order.filter((id) => rolls[id] && s.actors[id].side === "player").map((id) => { const r = rolls[id]; return `${name(id)} rolled ${r.dice[0]} and ${r.dice[1]}${r.quick ? ", +2 for being quick" : ""}${r.heavy ? ", −2 for heavy armor" : ""}.`; }) };
+    }
+    // A fighter set down after the roll but before round 1 (a Trial's unbound tandem) rolls into its place. Returns its total, or null in a battle that did not roll.
+    function rollIn(s, id) {
+      if (!s.turnRoll) return null;
+      const { total } = rollFor(s, id), order = s.order.filter((o) => o !== id);
+      const at = order.findIndex((o) => (s.turnRoll.rolls[o] ? sooner(s, id, o) < 0 : s.actors[o]?.notArrived));
+      order.splice(at < 0 ? order.length : at, 0, id); s.order = order; s.turnRoll.order = order.slice();
+      return total;
+    }
+    // Whoever a fighter brings into a battle acts right after them, on either side (R-20261222-61, -64). Whoever comes on their own joins the end.
+    function standAfter(s, id, by) {
+      const now = s.order[s.turnIndex] === by ? s.turnIndex : s.order.indexOf(by);   // a second beat brings them in after that beat
+      if (s.turnRoll) (s.turnRoll.by ||= {})[id] = by;
+      if (now < 0) { s.order.push(id); return; }
+      s.order.splice(now + 1, 0, id); if (now < s.turnIndex) s.turnIndex += 1;
+    }
+    const BRINGS = ["summon", "companion", "beast", "communed", "awakened", "cameo", "hired", "summonBinding"];   // where a fighter keeps the name of whoever brought them
+    const broughtBy = (s, id) => { const u = s.actors[id], key = BRINGS.find((k) => u?.[k]?.owner); return s.turnRoll.by?.[id] ?? u?.soulOf ?? (key ? u[key].owner : null); };
+    // "They move first" is round 1 only: from round 2 the rolled list stands, with whoever joined in round 1 placed once by the arrival rule.
+    // A pocket (film, table, card duel) opened in round 1 closes in round 1, so it never brings that round's list back (R-20261223-05).
+    function backToRoll(s) {
+      if (!s.turnRoll?.leading || s.round < 2) return;
+      delete s.turnRoll.leading;
+      const here = [...new Set(s.order)],   // once each: a second beat or an extra turn from round 1 is not a second place
+         order = s.turnRoll.order.filter((id) => here.includes(id)), joined = here.filter((id) => !order.includes(id));
+      const brought = joined.filter((id) => here.includes(broughtBy(s, id))), alone = joined.filter((id) => !brought.includes(id));
+      order.push(...alone);
+      for (let left = brought.reverse(), was = -1; left.length && left.length !== was;) {   // the last to come stands closest, as when they came; someone brought by a newcomer waits for them
+        was = left.length; left = left.filter((id) => { const at = order.indexOf(broughtBy(s, id)); if (at < 0) return true; order.splice(at + 1, 0, id); return false; });
+        if (left.length === was) order.push(...left);
+      }
+      s.order = order;
+    }
     function beginRound(s) {
       s.round += 1;
+      backToRoll(s);
       if (s.round > 1) ageUnattendedGear(s);
       if (s.round === 1) H.RivalAims?.battleStart?.(s, H);
       if (s.encounterRuntime) {
@@ -274,7 +331,7 @@
     // Only an actual turn takes an opening override, applies transient losses and logs them.
     function turnIncome(s, a, starting = false) {
       const opening = starting && !s.openingTempoUsed[a.id] ? s.openingTempo[a.id] : undefined;
-      const base = Number.isFinite(opening) ? opening : H.Greedigut?.is(a) ? (H.Greedigut.POOL || 60) : H.Tourist?.is(a) ? 80 : s.rules.actionPointsPerTurn;
+      const base = Number.isFinite(opening) ? opening : H.Greedigut?.is(a) ? (H.Greedigut.POOL || 60) : H.Tourist?.is(a) ? 80 : H.Pip?.is(a) ? ((H.Pip.RULES?.studyCostAp ?? 25) + 20) : s.rules.actionPointsPerTurn;   // CC1 rework 2: Pip's walk is paced — one study plus two steps a turn, so the way home across the map takes the four studies
       let budget = base + (a.perkApAdd || 0);
       if (starting && a.seaLegsAp) {
         budget += a.seaLegsAp;
@@ -956,7 +1013,7 @@
       const def=summonRules.data.summons[actor.summon.key];
       const effect=actor.summon.maxForm ? def?.maxForm?.revealEffect : def?.trueForm?.revealEffect;
       if(!effect) return;
-      const enemies=Object.values(s.actors).filter(u=>!u.defeated && u.lf>0 && u.side!==actor.side && !H.Tourist?.is(u) && H.astralSameRegion(s,actor.x,actor.y,u.x,u.y));   // reveal fields do not cross to the astral plane (or back)
+      const enemies=Object.values(s.actors).filter(u=>!u.defeated && u.lf>0 && u.side!==actor.side && !H.Tourist?.is(u) && !H.Pip?.is(u) && H.astralSameRegion(s,actor.x,actor.y,u.x,u.y));   // reveal fields do not cross to the astral plane (or back)
       if(effect.kind==="dazzle") for(const enemy of enemies) {
         const success=seededChance(`${s.seed}:${actor.id}:${actor.summon.owner}:${s.round}:dazzle:${enemy.id}`)<effect.chance;
         if(success) enemy.dazzleApLoss=Math.max(enemy.dazzleApLoss || 0,effect.fraction);
@@ -986,7 +1043,7 @@
       }
     }
 
-    return { beginRound, patchAt, createSuccessionPatch, setPatchStage, advanceSuccessionRound, disturbSuccession, turnIncome, startTurn, continueTurnStart,
+    return { beginRound, rollOrder, rollIn, standAfter, patchAt, createSuccessionPatch, setPatchStage, advanceSuccessionRound, disturbSuccession, turnIncome, startTurn, continueTurnStart,
       refreshEncounterRuntimeInput, summonSnapshot, applySummonUltimateEffects, expire, endTurn, revealDreamSummons, applyRevealEffect, armDrilledPucks };
   })();
 });

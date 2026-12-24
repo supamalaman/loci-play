@@ -128,27 +128,19 @@
     const w = words.lines[l.line] || {}, her = l.as === "early" ? words.early : l.as === "again" ? words.again : w.her;
     return [w.you && { who: "you", text: w.you }, ...[talk.closed && !talk.recruited ? words.closes : her, l.beat && words.beats[l.beat - 1], l.warn && words.warn, ...(talk.recruited ? words.joins : [])].map((text) => text && { who: "her", text })].filter(Boolean);
   }
-  // The Talk panel (CVD2): what may be said to her now. options: engine/christmas.js talkOptions(); note: what the last line did; spoken: reply() lines; say(id) or leave() once.
-  // With options null it is her last word: the spoken lines and Continue.
-  function mountTalk(doc, parent, options, note, say, leave, spoken = []) {
-    if (!doc || !parent || (!options && !spoken.length)) return null;
-    const box = doc.createElement("div"), el = (tag, text) => { const n = doc.createElement(tag); if (text) n.textContent = text; return n; };
-    box.className = "cc-card cc-christmas-speech cc-christmas-talk";
-    box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Talk Her Down");
-    let closed = false; const once = (f) => { if (closed) return; closed = true; box.remove(); f(); };
-    const rows = el("div"), foot = el("div"), back = el("button", options ? "Back to the fight" : "Continue"), status = el("p", note || (options ? `Each line costs ${options.cost} AP.` : "")), talk = el("div");
-    talk.className = "cc-talk-said"; talk.setAttribute("aria-live", "polite");
-    for (const t of spoken) { const p = el("p", t.text); p.dataset.christmasWho = t.who; talk.appendChild(p); }
-    status.setAttribute("aria-live", "polite"); status.dataset.christmasNote = ""; rows.className = "cc-talk-lines"; foot.className = "cc-row";
-    for (const l of options?.lines || []) {
-      const words = WORDS.lines[l.id]?.you || l.label, b = el("button", l.said ? `${words} · said` : words); b.type = "button"; b.dataset.christmasSay = l.id; b.disabled = l.off; b.onclick = () => once(() => say(l.id)); rows.appendChild(b);
-    }
-    back.type = "button"; back.dataset.christmasLeave = ""; back.onclick = () => once(leave); foot.appendChild(back);
-    box.append(el("b", options ? `Talk to ${options.name}` : BD.names?.[DAUGHTER] || "The Christmas Villain's Daughter"), ...(spoken.length ? [talk] : []), ...(status.textContent ? [status] : []), ...(options ? [rows] : []), foot);
-    box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); once(leave); } });
-    parent.appendChild(box);
-    try { (rows.querySelector("button:not([disabled])") || back).focus(); } catch { /* no focus in a bare document */ }
-    return { el: box, retire() { closed = true; box.remove(); } };
+  // The Talk panel (CVD2), in the talk box (dialogue/talk-box.js, D2). options: engine/christmas.js talkOptions(); note: what the last line did;
+  // spoken: reply() lines; say(id) or leave() once. With options null it is her last word: the spoken lines, then on with the fight.
+  // stage: { open: the talk box's mount, you and her: { name, head() }, reducedMotion, blip }, all from ui.js.
+  function mountTalk(doc, parent, options, note, say, leave, spoken = [], stage = {}) {
+    if (!doc || !parent || !stage.open || (!options && !spoken.length)) return null;
+    const box = stage.open(doc, parent, { className: "cc-christmas-talk", label: "Talk Her Down", lines: spoken, reducedMotion: stage.reducedMotion, blip: stage.blip,
+      cast: { you: { ...stage.you, side: "left" }, her: { ...stage.her, name: BD.names?.[DAUGHTER] || "The Christmas Villain's Daughter", side: "right" } },
+      note: note || (options ? `Each line costs ${options.cost} AP.` : ""), leaveText: options ? "Back to the fight" : "Skip",
+      choices: options && options.lines.map((l) => { const words = WORDS.lines[l.id]?.you || l.label; return { id: l.id, text: l.said ? `${words} · said` : words, off: l.off }; }),
+      on: { say, leave } });
+    for (const b of box.el.querySelectorAll("[data-talk-choice]")) b.dataset.christmasSay = b.dataset.talkChoice;
+    box.el.querySelector(".cc-talk-leave").dataset.christmasLeave = ""; box.el.querySelector(".cc-talk-note").dataset.christmasNote = "";
+    return box;
   }
   return { BOSS, DAUGHTER, ARENA, ENCOUNTER, AT, LINES, record, meet, hear, recruit, battleOptions, speaks, speechLines, FILMS, filmFor, mount, mountTalk, WORDS, reply };
 });

@@ -141,7 +141,7 @@
       (s.knowledge[other.id] ||= {})[ally.id] ||= { secondary: false, lens: false, abilities: {} };
       s.knowledge[ally.id][other.id] = { secondary: false, lens: false, abilities: {} };
     }
-    s.order.splice(s.turnIndex + 1, 0, ally.id);
+    H.standAfter(s, ally.id, a.id);   // not "after whoever is acting": Gaia's rescuer steps in on her attacker's turn (IN2)
     payPending(s, a, ally);
     // quietDoor: a concealed holder brings a concealed traveler, for what is left of the holder's cover.
     const cover = a.status?.concealed;

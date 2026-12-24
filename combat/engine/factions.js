@@ -130,12 +130,12 @@
     };
     // Faction stance (Mala, 2026-10-24): what the rings and labels show. Same side is allied;
     // otherwise the subject is the viewer's enemy iff it is at war with them — the same four-gate
-    // chain the AI and damage use (PostHuman, Civilian, Visitors, Factions). Tourists are never
-    // anyone's enemy. Truces and parley are temporary states, not stance, so they do not move the ring.
+    // chain the AI and damage use (PostHuman, Civilian, Visitors, Factions). Passers-by (the
+    // Tourist, Pip) are never anyone's enemy. Truces and parley are temporary states, not stance, so they do not move the ring.
     function stanceFor(s, viewer, subject) {
       if (!viewer || !subject) return "neutral";
       if (viewer.id === subject.id || subject.side === viewer.side) return "ally";
-      if (H.Tourist?.is(subject) || H.Tourist?.is(viewer)) return "neutral";
+      if (subject.side === "bystander" || viewer.side === "bystander" || H.Tourist?.is(subject) || H.Tourist?.is(viewer)) return "neutral";
       const war = (H.PostHuman?.atWar(s, subject, viewer) ?? true) && H.Civilian.atWar(s, subject, viewer)
         && (H.Visitors?.atWar(s, subject, viewer) ?? true) && Factions.atWar(s, subject, viewer);
       return war ? "enemy" : "neutral";

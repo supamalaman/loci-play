@@ -65,6 +65,7 @@
   const BR = root.ConceptCombatBossRush || null;   // modes/boss-rush.js: the Omega list, each fight's setup, the record
   const TOWN = root.ConceptCombatTown || null;   // town/town.js: the walkable town that opens the menu screens (docs/town-hub.md)
   const XM = root.ConceptCombatChristmas || null;   // christmas/encounter.js: the Christmas Villain and his daughter, behind their own button (R-20261220-14)
+  const XC = root.ConceptCombatCataclysm || null;   // cataclysm/encounter.js: Protect Pip, behind its own button (muse-cartoon-cataclysm-spec#CC1)
   const SW = root.ConceptCombatSecretWarrior || null;   // modes/secret-warrior.js: the Tallyman's own fight (revealed 2026-10-20)
   const SN = root.ConceptCombatSecretWarriorNext || null;
   const featuredSecret = root.ConceptCombatEncounterRuntime?.featuredEncounter || SN;
@@ -1925,7 +1926,8 @@
           <div><b style="color:${SPRITE.sieve}">Sieve</b>: Selectivity. Line bolts that pick parries apart; Membranes on allies.</div>
         </div>
         <fieldset id="ccOpener" ${encounter === "firstWall" || encounter === teamFight?.id ? "hidden" : ""}><legend>Who opens</legend>
-          <label class="cc-inline"><input type="radio" name="ccOpen" value="player" checked> ${esc(C.characters[mainClass()].name)}</label>
+          <label class="cc-inline"><input type="radio" name="ccOpen" value="rolled" checked> Rolled</label>
+          <label class="cc-inline"><input type="radio" name="ccOpen" value="player"> ${esc(C.characters[mainClass()].name)}</label>
           <label class="cc-inline"><input type="radio" name="ccOpen" value="pathfinder"> Pathfinder</label></fieldset>
         ${TEACH ? `<label class="cc-inline" title="Enemies sometimes stop to share a quote from your Readwise library or an idea from a landscape master (Wisdom), or to ask you a question (Inquiry). It changes nothing about who wins."><input id="ccTeachMode" type="checkbox" ${U.teachMode ? "checked" : ""}> Teach mode · Wisdom and Inquiries during battle</label>` : ""}
         <div class="cc-row"><button type="button" class="cc-primary" id="ccStart">Play scenario ▶ <kbd>Enter</kbd></button></div>
@@ -1955,7 +1957,7 @@
         <aside class="cc-natural-allies" aria-label="Natural allies"><h3>Natural allies</h3>${naturalAllies().map(a=>`<span class="cc-ally-icon" tabindex="0" title="${esc(a.reason)}">${spriteImg(a.sprite,a.name,"cc-ally-sprite")}<span>${esc(a.name)}</span></span>`).join("")||`<small>No natural allies recorded</small>`}${C.rules.allyLock?`<small>Allies are earned. The ones you earn appear here.</small>`:""}</aside>
         </div>
         <details class="cc-menu-section" id="ccIndexPanel" ${U.setupPanels.index?"open":""}><summary><span aria-hidden="true">▤</span> The Index</summary><div class="cc-menu-body cc-index-links"><button type="button" id="ccStudioMenu">♙ Character library</button><button type="button" id="ccCrewsMenu">◈ Crews</button><button type="button" id="ccAssetsMenu">▧ Art library</button><button type="button" id="ccBestiaryMenu">♧ Bestiary</button><button type="button" id="ccTapesMenu" title="Your last finished battles, newest first">▷ Fight Tapes</button><button type="button" id="ccGraphMenu">◇ Concept map</button><button type="button" id="ccTraitWebMenu">◎ Trait relationships</button><button type="button" id="ccWorkshopMenu">✦ Workshop · three benches</button></div></details>
-        <div class="cc-menu-actions"><label class="cc-test-battles" title="Practice and test battles. Nothing in them is saved."><span class="cc-sr">Test battles</span><select id="ccTestBattle" aria-label="Test battles"><option value="">⚗ Test battles…</option>${testBattles.map(t=>`<option id="${t.id}" value="${t.id}" title="${esc(t.title)}">${esc(t.label)}</option>`).join("")}</select></label><button type="button" class="cc-primary" id="ccRandomEncounter" title="Roll scenario, terrain, opponents and events with your selected main character">⚔ Random Encounter</button>${SCN?.chainFor?.(acceptedPosting()) ? `<button type="button" class="cc-primary cc-work-job" id="ccWorkJob" title="Fight the accepted contract's own battle">⚔ Work the job</button>` : ""}<button type="button" id="ccCustomGame" title="Build a scenario: pick your opponent and companion, then play">✎ Custom Game</button><button type="button" id="ccBossRush" title="Fight Omega threats in a row on the Warfare Field">☠ Boss Rush</button>${XM ? `<button type="button" id="ccChristmas" title="Fight the Christmas Villain and his daughter. Play it as often as you like.">❄ Christmas Event${XM.record(U.account).recruited ? " · she has joined you" : ""}</button>` : ""}</div>
+        <div class="cc-menu-actions"><label class="cc-test-battles" title="Practice and test battles. Nothing in them is saved."><span class="cc-sr">Test battles</span><select id="ccTestBattle" aria-label="Test battles"><option value="">⚗ Test battles…</option>${testBattles.map(t=>`<option id="${t.id}" value="${t.id}" title="${esc(t.title)}">${esc(t.label)}</option>`).join("")}</select></label><button type="button" class="cc-primary" id="ccRandomEncounter" title="Roll scenario, terrain, opponents and events with your selected main character">⚔ Random Encounter</button>${SCN?.chainFor?.(acceptedPosting()) ? `<button type="button" class="cc-primary cc-work-job" id="ccWorkJob" title="Fight the accepted contract's own battle">⚔ Work the job</button>` : ""}<button type="button" id="ccCustomGame" title="Build a scenario: pick your opponent and companion, then play">✎ Custom Game</button><button type="button" id="ccBossRush" title="Fight Omega threats in a row on the Warfare Field">☠ Boss Rush</button>${XM ? `<button type="button" id="ccChristmas" title="Fight the Christmas Villain and his daughter. Play it as often as you like.">❄ Christmas Event${XM.record(U.account).recruited ? " · she has joined you" : ""}</button>` : ""}${XC ? `<button type="button" id="ccCataclysm" title="Protect Pip on his research trip. Play it as often as you like.">✎ ${XC.BUTTON}</button>` : ""}</div>
         <button type="button" id="ccExit" hidden>← Library</button>
         ${U.townOn ? `<button type="button" id="ccBackToTown">← Town</button>` : ""}
       </div>`;
@@ -1989,6 +1991,7 @@
       $("ccCustomGame").onclick = () => { const sel = $("ccEncounter"); if (sel) { sel.value = "rosterScrimmage"; sel.onchange?.({ target: sel }); } const p = $("ccScenariosPanel"); if (p) { p.open = true; U.setupPanels.scenarios = true; } flashTip("Custom Game: pick your fighters, then Play scenario."); };
       if ($("ccBossRush")) $("ccBossRush").onclick = () => startSafely({ encounter: "bossRush", opener: "player" });
       if ($("ccChristmas")) $("ccChristmas").onclick = startChristmas;
+      if ($("ccCataclysm")) $("ccCataclysm").onclick = startCataclysm;
       $("ccSocketOpponent")?.addEventListener("change", ev => { U.llmEnabled = ev.target.checked; $("ccSocketSettings").hidden = !ev.target.checked; });
       $("ccSocketProvider")?.addEventListener("change", ev => { U.llmSettings.provider = ev.target.value; $("ccLocalModelSettings").hidden = ev.target.value !== "openai"; store.set("loci:llm:settings", U.llmSettings); });
       $("ccSocketEndpoint")?.addEventListener("change", ev => { U.llmSettings.baseURL = ev.target.value.trim(); store.set("loci:llm:settings", U.llmSettings); });
@@ -2605,7 +2608,7 @@
           ${fb.unlocks.map((u) => `<p class="cc-muted">At ${u.at}: ${esc(u.what)}</p>`).join("")}
           ${BK ? `<p><button type="button" id="ccSheetBusk">Town square</button></p>` : ""}</section>` : "";
       const rb = FM?.respectBlock ? FM.respectBlock(U.account) : null;   // Respect (FAME.md 12.6, slice R-a): beside Fame, being feared beside being liked
-      const respectHtml = rb ? `<section class="cc-gaia-regard cc-sheet-social" id="ccSheetRespect"><h3>Respect</h3><p>${esc(rb.line)}</p><p class="cc-muted">Every new boss you beat raises it; a rematch does not.</p></section>` : "";
+      const respectHtml = rb ? `<section class="cc-gaia-regard cc-sheet-social" id="ccSheetRespect"><h3>Respect</h3><p>${esc(rb.line)}</p><p class="cc-muted">${esc(rb.how || FM.respectHow())}</p></section>` : "";
       ov.innerHTML = `<div class="cc-card cc-sheet" role="dialog" aria-label="Character sheet"><header><div><!-- slot: a keeper's face goes here (S6 names who speaks; none until then) --><h2>Character sheet</h2><p class="cc-muted">${esc(main.name)}${main?.gun ? ` · ${esc(gunCardNote(main))}` : ""} · Level ${U.account.level} · ${U.account.xp} XP · ${U.account.wins}/${U.account.battles} wins · ${U.account.unlocked.length} summons unlocked${titles.length ? ` · ${titles.map(esc).join(", ")}` : ""}${fb ? ` · <span id="ccSheetChip">Fame ${fb.level} · ${esc(fb.tier)}</span>` : ""}</p></div>
           <button type="button" id="ccSheetBack">Back</button><button type="button" id="ccSheetLedger">Ledger House</button><button type="button" id="ccSheetPalace">Mind Palace</button></header>
         ${fameHtml}${respectHtml}${gaiaBlock()}<div id="ccSheetBodyWrap">${imitationBlock()}${bodyBlock()}</div><div id="ccSheetGrowth">${perksBlock()}${victoriesBlock()}${stakesBlock()}</div>${wearingCard()}</div>`;
@@ -3188,7 +3191,8 @@
       root.ConceptCombatCartoon?.clearCache?.();   // AB1b: a new fight drops disposable cartoon textures
       const ov = $("ccOverlay");
       const load = o && o.loadout ? o.loadout : "be";
-      const opener = o && o.opener ? o.opener : (ov.querySelector("input[name=ccOpen]:checked") || {}).value || "player";
+      const asked = o?.opener ? null : (ov.querySelector("input[name=ccOpen]:checked") || {}).value || "rolled";   // Who opens, on the setup screen: Rolled unless someone is named
+      const opener = o?.opener || (asked === "rolled" ? "player" : asked);
       const lens = Object.fromEntries(Object.entries(C.concepts).map(([id, c]) => [id, c.lens.default]));
       Object.assign(lens, U.setupLenses);
       ov.querySelectorAll("select[data-lens]").forEach((sel) => { lens[sel.dataset.lens] = sel.value; });
@@ -3197,7 +3201,7 @@
       const privateMode = secretModeFor(encounter);
       const escape = encounter === "escapeShip";
       const squadFight = encounter === "hitSquadTeam" && !o?.randomEncounter;
-      const gameMode = encounter === "warfare" ? "warfare" : squadFight || encounter === "bossRush" || encounter === XM?.ENCOUNTER || encounter === "secretWarrior" || privateMode ? "classic" : escape ? "escape" : ov.querySelector("#ccGameMode")?.value || "classic";
+      const gameMode = encounter === "warfare" ? "warfare" : encounter === XC?.ENCOUNTER ? "scenario" : squadFight || encounter === "bossRush" || encounter === XM?.ENCOUNTER || encounter === "secretWarrior" || privateMode ? "classic" : escape ? "escape" : ov.querySelector("#ccGameMode")?.value || "classic";
       if (opts.onEncounterChange) opts.onEncounterChange(encounter);
       const preset = o && typeof o.loadout === "string" ? LOADOUTS[o.loadout] : null;
       const created = preset ? { ...U.character, ...preset } : U.character;
@@ -3252,6 +3256,7 @@
       U.setupOpts = christmas ? { ...XM.battleOptions({ seed, main: mainClass() }), loadouts: { player: playerLoadout }, ...(G ? { arenaData: V ? V.populate(G.designed(XM.ARENA), { seed }) : G.designed(XM.ARENA) } : {}) } : o && o.randomEncounter ? (o.tandemTrial ? SM.Trial.options(o.tandemTrial, seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : o.emissaryTrial ? root.ConceptCombatRoomOfTrials.emissaryBattleOptions(seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : themeRoll ? THB.apply(rolled(), themeRoll, seed) : chosen?.kind === "scenario" ? SCN.apply(rolled(), chosen.id, seed, { ...scnCtx(), tier: chosen.tier }) : rolled())
         : squadFight ? SCN.drawTeam(rolled, seed, scnCtx())
         : scenarioForcedOpts(E, SCN, rolled, scnCtx(), encounter, seed, opener) || { encounter, startingActor: opener, seed, randomizeNPCs: rosterMode || encounter === "warfare", participants: presetParticipants || undefined, loadouts: { player: playerLoadout }, ...(warfareWild ? { initialWild: warfareWild } : {}), ...(resolvedArena ? { arenaData: resolvedArena } : {}) };
+      if (encounter === XC?.ENCOUNTER && U.setupOpts) U.setupOpts.encounter = encounter;   // Protect Pip: the battle carries its encounter (the scenario apply keeps the rolled base's randomEncounter, which blinds the film and replay buttons)
       if (squadFight) seed = U.setupOpts.seed;
       if (o && o.tandemTrial && !U.setupOpts) throw new Error("The Trial could not be set up on this seed. Try again.");   // Tandem T2c: Trial.options found no seed the scenario takes (startSafely restores the account)
       if (o && o.emissaryTrial && !U.setupOpts) throw new Error("The chamber could not be set up on this seed. Try again.");   // RT1b: emissaryBattleOptions found no seed the scenario takes (same restore)
@@ -3268,6 +3273,12 @@
       // A test or playground brings its own loadout; what he has equipped still goes in with him (it was being dropped).
       const wearing = (L) => L ? { ...L, player: { ...(L.player || {}), passives: { ...playerLoadout.passives, ...(L.player?.passives || {}) }, ...(playerLoadout.cards && !L.player?.cards ? { cards: playerLoadout.cards } : {}) } } : null;
       if (o?.setupOpts) U.setupOpts = { ...U.setupOpts, ...o.setupOpts, loadouts: wearing(o.setupOpts.loadouts) || U.setupOpts.loadouts };
+      // The game's own battles roll for turn order (R-20261222-78). A start from the page's address, the campaign's three fights among them, keeps its
+      // list, and so do the Test menu, practice, a fight marked fixedInitiative (Forum's first lesson among them; R-20261223-05), a named opener on the setup screen, and every battle on a page opened with ?keepOrder (tests). A caller that says rollInitiative itself is obeyed.
+      if (U.setupOpts.rollInitiative === undefined && !(asked && asked !== "rolled") && !params.keepOrder && !o?.scripted && !practice && !testBattle() && !U.setupOpts.fixedInitiative) {
+        U.setupOpts.rollInitiative = true;
+        if (!U.setupOpts.seed) U.setupOpts.rollSeed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;   // First Wall and the Gap Court always use seed 0: a fresh one for the roll alone, so their maps stay put
+      }
       if (U.setupOpts.devPlayground) openDecisionInspector();
       decisionInspector?.reset(encounter === "secretWarrior" || !!privateMode || encounter === "bossRush");
       U.llmEnabled = !!opts.llmBridge && !!ov.querySelector("#ccSocketOpponent")?.checked;
@@ -3374,7 +3385,7 @@
       // Disheartened (R-20261128-04): dropLoading and openNarration both clear narrationHold, so the popup
       // waits until after those, then holds pump until OK.
       const beginFight = () => {
-        if (christmasFilm("arrive", beginFight) || christmasSpeech(beginFight)) return;
+        if (christmasFilm("arrive", beginFight) || cataclysmFilm("arrive", beginFight) || christmasSpeech(beginFight)) return;
         const afterPopup = () => offerVillainSpeech(() => pump());
         if (U.disheartenedPopup) {
           const text = U.disheartenedPopup; U.disheartenedPopup = null;
@@ -3443,6 +3454,8 @@
       const key=communeArt(unit.form?.golden?"gold-form":unit.form?.formId==="one_with_nature"?"gaia-form":unit.sprite), tkey=tsukumogamiArt(key);
       if((unit.communed||unit.awakened)&&tkey&&!SPRITE_DIR[tkey]&&SPRITE_FOLDERS.has(tkey))loadSpritePackage(tkey);
       const folder=SPRITE_DIR[tkey] || (tkey==="gaia-form"?tkey:null) || W?.data?.monsters?.[unit.kind]?.sprite;
+      const field=folder?null:HAZARD_ART[unit.kind];   // fire, flood and the ground plants have no body: the picture the map draws for them, a moss at its fullest
+      if(field)return `<img class="cc-duel-art" data-key="" src="combat/sprites/${field.folder}/${field.stages?.full||"idle"}.png" alt="${esc(unit.name)}">`;
       if(!folder)return spriteImg(tkey,unit.name,"cc-duel-art");
       const big=(unit.size?.w||1)>1||(unit.size?.h||1)>1;   // a multi-tile unit stands taller in the scene too (Mala, 2026-10-27, wounded Gaia)
       const special=ability&&POSES?.special?POSES.special(ability):null;
@@ -4233,7 +4246,7 @@
       if (!voice || !U.dialogueOn || !U.s) return;
       const now = performance.now(); if (bubblesRun(now)) U.bubbles = U.bubbles.filter((b) => b.until > now);
       for (const line of voice.lines(U.s, { from, to: U.s.log.length })) {
-        const entry = { ...line, at: now };
+        const entry = { ...line, at: U.bubblesHeldAt ?? now };   // said while a scene holds the bubbles: queued on their stopped clock
         U.bubbles = TALK ? TALK.enqueue(U.bubbles, entry) : U.bubbles.concat([{ ...entry, until: now + 2500 }]);
       }
       if (U.bubbles.length) animate();
@@ -4479,12 +4492,14 @@
       g.font = `700 ${textPx(11)}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "top"; g.lineWidth = 3; g.strokeStyle = "#151822"; g.fillStyle = "#fff";
       g.strokeText(style.name, 0, r); g.fillText(style.name, 0, r); g.restore();
     }
+    const liveNotice = (s) => { const n = s.greedigut?.notice, by = n && s.actors[n.by]; return by && !by.defeated ? n : null; };
     function overlays() {
       const o = { fill: new Map(), ring: new Set(), path: null, line: null, marks: [] };
       const s = U.s; if (!s) return o;
       { let zt = 0; for (const z of (E.cards?.zoneTiles ? E.cards.zoneTiles(s) : [])) for (const t of z.tiles) { o.fill.set(k(t), "rgba(255,0,255,.24)"); zt++; } U.zoneTilesShown = zt; }   // Battle Cards C4: a field card's zone lies on the ground in magenta, the one colour no other fill uses; set first so a target ring or an area preview over it still wins
       // committed delayed effects + announced areas are always visible
       for (const ev of s.scheduled) if (ev.inst.tiles) for (const t of ev.inst.tiles) o.marks.push({ at: t, kind: "delayed", who: s.actors[ev.trigger.actor].name });
+      if (liveNotice(s)) for (const at of s.greedigut.notice.tiles) o.marks.push({ at, kind: "notice", tag: s.round >= s.greedigut.notice.landAt ? "NOTICE NOW" : "NOTICE" });   // Greedigut's mark stays on the tile, not on the fighter
       for (const c of s.corpses || []) o.marks.push({ at: [c.x, c.y], kind: "corpse" });   // ritual burial
       for (const t of miseView()) o.marks.push({ at: [t.x, t.y], kind: "mise", label: `${(s.actors[t.beneficiary]?.name || "?").slice(0, 7)}: ${(t.technique === "strike" ? "Strike" : C.abilities[t.technique]?.name || t.technique).slice(0, 10)} ${t.lock?.length ? "…" : `${t.fresh}%`}` });   // Mise en Place: public stations
       if (miseOn() && U.mise?.ability === U.sel.ability) for (const sl of U.mise.slots) if (sl.at) o.fill.set(k(sl.at), "rgba(201,162,74,.38)");
@@ -4779,7 +4794,7 @@
           const still = size > 1 && wildSprite(m.kind, "idle"), tall = still && still.naturalHeight ? still.naturalHeight : img.naturalHeight;   // every pose on the idle's pixel scale
           const scale = size > 1 ? tw * .568 * BIG_UNIT_SCALE / tall : Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight) * kindScale, dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
           g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = pose === "knocked-out" ? .76 : 1;
-          if (shouldFlipSprite(m.kind, U.facing[m.id] ?? true)) { g.translate(cx, 0); g.scale(-1, 1); }
+          if (shouldFlipSprite(m.kind, U.facing[m.id] ?? true)) { g.translate(2 * cx, 0); g.scale(-1, 1); }   // mirrored about its own middle, so it stays over its shadow
           g.drawImage(img, cx - dw / 2, cy + th * (.08 + (size > 1 && FOOT_DROP[m.kind] || 0)) - dh, dw, dh); g.restore();
         } else {
           const glyph = m.kind === "feralPig" ? "🐗" : m.kind === "porgy" ? "🐟" : "🐜";
@@ -4893,6 +4908,12 @@
         g.restore();
       }
       if (cam) isoFlush(cam, guides);
+      for (const m of o.marks) if (m.tag && !unseen(m.at[0], m.at[1])) {   // the word last and upright, under the feet and life bar: whoever is marked is standing on it
+        const [cx, cy] = centre(...m.at), h = Math.max(11, Math.round(tw * .15)), top = cy + th * .32 + 7;
+        g.save(); g.font = `bold ${h - 2}px Menlo, monospace`; g.textAlign = "center"; g.textBaseline = "middle";
+        const w = g.measureText(m.tag).width + 8; g.fillStyle = "#271708"; g.fillRect(cx - w / 2, top, w, h + 2);
+        g.fillStyle = "#ffe299"; g.fillText(m.tag, cx, top + h / 2 + 1); g.restore();
+      }
       drawLedgerMotion(tw, th, unseen);
       // TA3: attack-drone sorties over the board (draw-only; clock is performance.now).
       try {
@@ -5563,14 +5584,15 @@
       for (const [bx, by] of [[x - 1, y - 1], [x + w - 7, y - 1], [x - 1, y + h - 7], [x + w - 7, y + h - 7]]) { g.fillStyle = "#110d0a"; g.fillRect(bx, by, 8, 8); g.fillStyle = "#b59673"; g.fillRect(bx + 1, by + 1, 6, 6); g.fillStyle = "#7c6047"; g.fillRect(bx + 3, by + 3, 4, 4); }
       if (tailX != null) [[10, 0], [6, 3], [2, 6]].forEach(([tw, dy]) => { g.fillStyle = "#110d0a"; g.fillRect(tailX - tw / 2 - 1, y + h + dy, tw + 2, 4); g.fillStyle = "#b59673"; g.fillRect(tailX - tw / 2, y + h + dy - 1, tw, 3); });
     }
-    // The bubbles' clock stands still while a scene holds the battle. False while it does; on the first look after it, the lines go on from there.
+    // The bubbles' clock stands still while a scene holds the battle or an attack scene covers it. False while it does; on the first look after it, the lines go on from there.
     function bubblesRun(now) {
-      if (U.narrationHold) { U.bubblesHeldAt ??= now; return false; }
+      if (U.narrationHold || U.closeup) { U.bubblesHeldAt ??= now; return false; }
       if (U.bubblesHeldAt != null) { if (TALK) U.bubbles = TALK.later(U.bubbles, now - U.bubblesHeldAt); U.bubblesHeldAt = null; if (U.bubbles.length) setTimeout(() => { if (!U.destroyed) animate(); }, 0); }   // after this frame: a draw may be the one asking, and one loop is enough
       return true;
     }
     function drawSpeechBubbles() {
-      const now = performance.now(); if (!bubblesRun(now) || !TALK || !U.dialogueOn || !U.bubbles.length) return;
+      let now = performance.now(); const running = bubblesRun(now); if ((!running && U.narrationHold) || !TALK || !U.dialogueOn || !U.bubbles.length) return;
+      if (!running) now = U.bubblesHeldAt;   // behind an attack scene the bubbles stay as they were, and go on when it closes
       U.bubbles = U.bubbles.filter((b) => b.until > now);
       const reducedMotion = !U.fullAnimation || !!root.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches, loud = TALK.volume(root.localStorage), opts = { soundOff: !loud, reducedMotion }, placed = [];
       for (const b of TALK.visible(U.bubbles, now, opts)) {
@@ -6217,7 +6239,7 @@
     function renderCommands() {
       const s = U.s, el = $("ccCmd");
       if (s.outcome) {
-        el.innerHTML = `<div class="cc-title">Battle over</div>${TP && U.lastTapeId ? '<button type="button" class="cc-item" data-open-tape>Open Tape ▸</button>' : ""}${s.trial?.over && courtView() ? '<button type="button" class="cc-item" data-court-command>Trial verdict ▸</button>' : ""}${(s.mirror?.resolvable || []).map(trait => `<button type="button" class="cc-item" data-trauma="${esc(trait)}">Work through: ${esc(MIR?.data?.traumas?.[trait]?.becomes?.name || trait)}</button>`).join("")}${rushButtons(s) ?? abductionButtons(s) ?? christmasButtons(s) ?? `<button type="button" class="cc-item" data-cmd="again">Play again</button><button type="button" class="cc-item" data-cmd="exit">← Library</button>`}${abductionButtons(s) ? `<button type="button" class="cc-item" data-cmd="exit">← Library (stay taken)</button>` : ""}`;
+        el.innerHTML = `<div class="cc-title">Battle over</div>${TP && U.lastTapeId ? '<button type="button" class="cc-item" data-open-tape>Open Tape ▸</button>' : ""}${s.trial?.over && courtView() ? '<button type="button" class="cc-item" data-court-command>Trial verdict ▸</button>' : ""}${(s.mirror?.resolvable || []).map(trait => `<button type="button" class="cc-item" data-trauma="${esc(trait)}">Work through: ${esc(MIR?.data?.traumas?.[trait]?.becomes?.name || trait)}</button>`).join("")}${rushButtons(s) ?? abductionButtons(s) ?? christmasButtons(s) ?? cataclysmButtons(s) ?? `<button type="button" class="cc-item" data-cmd="again">Play again</button><button type="button" class="cc-item" data-cmd="exit">← Library</button>`}${abductionButtons(s) ? `<button type="button" class="cc-item" data-cmd="exit">← Library (stay taken)</button>` : ""}`;
         bindCmd(el); el.querySelector("[data-open-tape]")?.addEventListener("click", () => openTapes(U.lastTapeId)); el.querySelector("[data-court-command]")?.addEventListener("click", openCourt); el.querySelectorAll("[data-trauma]").forEach(b => b.onclick = () => act({ type: "resolveTrauma", actor: "player", trait: b.dataset.trauma })); return;
       }
       if (U.mode === "wait") { el.innerHTML = `<div class="cc-title">Opponents act…</div><div class="cc-muted">Watch the log for what each edge did.</div>`; return; }
@@ -6453,6 +6475,7 @@
         if (b.dataset.cmd === "back") return back();
         if (b.dataset.cmd === "again") return showSetup();
         if (b.dataset.cmd === "christmas") return startChristmas();
+        if (b.dataset.cmd === "cataclysm") return startCataclysm();
         if (b.dataset.cmd === "rushNext") return startSafely({ encounter: "bossRush", rushContinue: true });
         if (b.dataset.cmd === "escapeShip") return startSafely({ encounter: "escapeShip", opener: "player" });
         if (b.dataset.cmd === "exit") return opts.onExit && opts.onExit();
@@ -7769,6 +7792,12 @@
       startSafely({ encounter: XM.ENCOUNTER, opener: "player" });
     }
     const christmasButtons = (s) => XM && s.encounter === XM.ENCOUNTER && !testBattle() ? `<button type="button" class="cc-item" data-cmd="christmas">Play the Christmas Event again</button><button type="button" class="cc-item" data-cmd="menu">Back to the main menu</button>` : null;
+    // The Cartoon Cataclysm (cataclysm/encounter.js): one way in for its button, for playing it again, and for Redux.
+    function startCataclysm() {
+      if (!U.packDraftDirty) U.packSelection = packPreference().ids;   // again from the result: the menu, which fills the pack from the last one, was never drawn
+      startSafely({ encounter: XC.ENCOUNTER, opener: "player" });
+    }
+    const cataclysmButtons = (s) => XC && s.encounter === XC.ENCOUNTER && !testBattle() ? `<button type="button" class="cc-item" data-cmd="cataclysm">Protect Pip again</button><button type="button" class="cc-item" data-cmd="menu">Back to the main menu</button>` : null;
     // The boss rush's battle-over buttons (docs/boss-rush.md): Continue fighting after a win with another threat left;
     // after a loss or the clear, only Back to the main menu. null outside the rush.
     function rushButtons(s) {
@@ -7960,6 +7989,7 @@
       if (AU) for (const o of Object.values(s.actors)) if (o.aura && !o.defeated && (o.aura.imbued || E.geometry.dist(s, o.x, o.y, ...t) <= AU.rules.radius + (o.aura.radiusAdd || 0))) {   // Auras: rings are visible, so public
         const pr = AU.profileFor(o.aura.concept); parts.push(`◌ Inside ${o.name}'s ${pr.name} (stage ${o.aura.stage}/4) · ${pr.text}`);
       }
+      { const n = liveNotice(s); if (n?.tiles.some((q) => k(q) === k(t))) parts.push(`⏱ ${s.actors[n.by].name}'s Notice lands here at the end of ${s.round >= n.landAt ? "this" : "the next"} round, on ${s.actors[n.hostId]?.name || "its host"} or an ally of theirs. Step off and it misses.`); }
       for (const ev of s.scheduled) if (ev.inst.tiles && ev.inst.tiles.some((q) => k(q) === k(t))) parts.push(`⏱ ${ev.inst.name} lands at ${s.actors[ev.trigger.actor].name}'s turn start`);
       return parts.map(esc).join("<br>") + card + (a ? wantedLine(a) : "");
     }
@@ -8116,6 +8146,7 @@
     const christmasFilm = (when, resume) => playFilm(XM?.filmFor(U.s, when), resume);
     // The Christmas Epilogue (R-20261222-18): on a talked-down win her film plays from her panel's Continue, after the settle already saved the win. Resume pumps into finish(), which skips the settle and the already-shown film and draws the results. The test-battle and practice gates live here, next to recruit's.
     const christmasEpilogue = (resume) => XM && !testBattle() && !U.practiceBattle ? playFilm(XM.filmFor(U.s, "after"), resume) : false;
+    const cataclysmFilm = (when, resume) => playFilm(XC?.filmFor(U.s, when), resume);
     // The Christmas Villain's three lines, once to a save, over the waiting battle (christmas/encounter.js). True while they are shown.
     function retireChristmasCard() {
       if (!U.christmasCard) return;
@@ -8137,6 +8168,12 @@
       }, XM.speechLines?.(U.account));
       return true;
     }
+    // Who stands on either side of the talk box, and how it moves and sounds here (dialogue/talk-box.js). The faces are the bubbles' own.
+    function talkStage(you, her) {
+      const part = (u) => ({ name: u?.name, head: () => u ? bubbleHead(u, "neutral") : null });
+      return { open: TALK?.mount, you: part(you), her: part(her), reducedMotion: !U.fullAnimation || !!root.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
+        blip: (name) => { const loud = TALK.volume(root.localStorage); if (loud) blip(TALK.pitchFor(name), loud); } };
+    }
     // Talk Her Down (CVD2): the panel holds the board while it is up, says one line, and comes back with what that line did.
     function showTalkDown(note, spoken) {
       const arena = $("ccCanvas")?.parentElement, options = !testBattle() && E.talkDownOptions?.(U.s, controlledId(U.s)) || null;
@@ -8150,7 +8187,7 @@
         free(); const from = U.s.log.length; act({ type: "talkDown", actor: "player", line });
         const spoken = XM.reply(U.s.christmas?.talk), told = U.s.log.slice(from).filter((e) => e.kind === "parley" && (e.christmas || !spoken.length)).map((e) => e.text).join(" ");   // her words tell it better than the log does
         showTalkDown(told, spoken);
-      }, () => { free(); if (christmasEpilogue(() => pump())) return; draw(); pump(); }, spoken);   // her Continue starts her film when the win is already saved; resume pumps on into finish (R-20261222-18 rework)
+      }, () => { free(); if (christmasEpilogue(() => pump())) return; draw(); pump(); }, spoken, talkStage(U.s.actors.player, Object.values(U.s.actors).find((u) => u.character === XM.DAUGHTER)));   // her Continue starts her film when the win is already saved; resume pumps on into finish (R-20261222-18 rework)
       if (!U.christmasCard) free();
     }
     function showDisheartenedPopup(text, resume) {
@@ -8273,7 +8310,7 @@
     // Scripted entry for smoke tests/screenshots: ?autostart&autoplay&steps=N&pick=snapShot&hover=6,1&graph=edge-id&terrain=oculusCourt&iso
     if (params.autostart) {
       if (params.terrain) U.setupScenario = { ...(U.setupScenario || {}), ccTerrain: params.terrain };   // &terrain=oculusCourt&iso picks the arena and the camera
-      showSetup(); startSafely({ loadout: params.loadout || "be", opener: params.opener || "player", encounter: params.encounter || "firstWall", setupOpts: params.cartoonBody ? E.devPlaygroundOptions({ cartoonBody: true }) : params.setupOpts });
+      showSetup(); startSafely({ scripted: true, loadout: params.loadout || "be", opener: params.opener || "player", encounter: params.encounter || "firstWall", setupOpts: params.cartoonBody ? E.devPlaygroundOptions({ cartoonBody: true }) : params.setupOpts });
       if (params.steps) { stopAi(); for (let i = 0; i < +params.steps && !U.s.outcome; i++) { const a = E.aiAction(U.s); const before = U.s; const r = E.apply(U.s, a); if (!r.ok) break; U.s = r.state; U.actions.push(a); if (TP && U.tapeRec) TP.noteAction(U.tapeRec, before, a); } U.mode = "menu"; if (U.s.outcome) finish(); else if (E.decider(U.s).actor === "player" && !params.autoplay) pump(); }
       if (params.pick) { const tg = E.targeting(U.s, "player", params.pick); U.mode = "target"; U.menu = "tech"; U.sel = { ability: params.pick, m: tg.m, tg, self: !!tg.selfCast }; U.announce = tg.m.tier === "ultimate"; }
       if (params.hover) U.hover = U.cursor = params.hover.split(",").map(Number);
@@ -8295,6 +8332,7 @@
       fightSecretWarrior() { if (!featuredSecret) return false; startSafely({ encounter: featuredSecret.ENCOUNTER, opener: "player" }); return true; },   // the home page's Fight Secret Warrior (Mala, 2026-10-28)
       bossRush() { if (!BR) return false; startSafely({ encounter: "bossRush", opener: "player" }); return true; },   // Redux's Boss Rush button (tools/web-build/play.js; loop 1a27761bc84): the setup menu's Boss Rush, alone
       christmasEvent() { if (!XM) return false; startChristmas(); return true; },   // Redux's Christmas Event button: the setup menu's, alone
+      cataclysmEvent() { if (!XC) return false; startCataclysm(); return true; },   // Redux's Protect Pip button: the setup menu's, alone
       backOut() {
         if (liveCourt?.open) { liveCourt.close(); return true; }
         if (root.ConceptCombatStoryUI?.leave()) return true;   // an open story: back to the Scenarios panel it was opened from
@@ -8328,7 +8366,7 @@
       followAction: (a, before, logFrom) => followAction(a, before, logFrom),   // tests (tests/unit-follow.test.mjs): feeds a staged walk through the real Follow camera
       act: (a) => act(a),   // tests (Q1 pack preference): the same action dispatch the command menu calls, so a pack can be used, cooked or dropped without a menu walk
       ritualRows: () => ritualMenu(),   // the Rituals rows as the player would see them (tests: tests/gaia-capture-browser.test.mjs)
-      get board() { return { bubbles: !TALK || U.narrationHold ? [] : TALK.visible(U.bubbles, performance.now()).map((b) => b.text), iso: !!isoCam, cam: U.cam ? { ...U.cam } : null, mode: U.mode, zoneTiles: U.zoneTilesShown || 0, tile: geo.tw, zoom: U.zoom, pan: [U.panX, U.panY], centre: (x, y) => centre(x, y), tileAt: (mx, my) => tileFromPoint(mx, my), sprites: spritesDrawn.slice(), manifesting: [...(U.manifesting || [])], poseSheets: Object.keys(poseSprites), cast: (U.cast || []).slice(), dressing: dressingDrawn, shelfTexture, groundTiles: groundDrawn, astralFloors: astralFloorsDrawn, groundSet: MAPD && U.s ? MAPD.groundSet(U.s.arena) : null, sceneKinds: isoCam ? [...new Set(isoCam.faces.map((f) => f.kind))] : [] }; },
+      get board() { return { bubbles: !TALK || U.narrationHold ? [] : TALK.visible(U.bubbles, U.closeup ? U.bubblesHeldAt ?? performance.now() : performance.now()).map((b) => b.text), iso: !!isoCam, cam: U.cam ? { ...U.cam } : null, mode: U.mode, zoneTiles: U.zoneTilesShown || 0, tile: geo.tw, zoom: U.zoom, pan: [U.panX, U.panY], centre: (x, y) => centre(x, y), tileAt: (mx, my) => tileFromPoint(mx, my), sprites: spritesDrawn.slice(), manifesting: [...(U.manifesting || [])], poseSheets: Object.keys(poseSprites), cast: (U.cast || []).slice(), dressing: dressingDrawn, shelfTexture, groundTiles: groundDrawn, astralFloors: astralFloorsDrawn, groundSet: MAPD && U.s ? MAPD.groundSet(U.s.arena) : null, sceneKinds: isoCam ? [...new Set(isoCam.faces.map((f) => f.kind))] : [] }; },
 
     };
   }

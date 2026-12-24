@@ -895,7 +895,7 @@
 
     // ── Ability data: def.states.grant = [{ id, to: "self" | "target", turns? }]; a state's { ability } breakers.
     function afterAction(s, a, action) {
-      placeSweep(s);   // any action can move a holder (a step, a shove, a pull): moved and apart breakers look after every one
+      placeSweep(s, a?.id);   // any action can move a holder (a step, a shove, a pull): moved and apart breakers look after every one
       H.Cards?.sweep(s);   // Battle Cards C4: so does a zone: a unit that stepped or was pushed out loses its row, one that stepped in gains it
       compassSweep(s);   // Treasure Hunter (TH1b): a compass mark goes when its pickup does
       if (action?.type === "move" && s.terrainEffects?.length && relicPathOf(s, a)) s.terrainEffects = s.terrainEffects.filter((e) => !(e.kind === "relicPath" && e.owner === a.id));   // Relic Path: his next move spends it, walked or not
@@ -909,7 +909,7 @@
         for (const u of to) grant(s, u, g.thematic?.[u.character] || g.id, { by: a.id, count: g.turns, cue: g.cue });   // cue: Cure (S1), the order's stored cue (flame, water or question)   // thematic: the story partner gets the stronger state
       }
       if (def?.states?.once) (a.stateOnce ||= {})[def.states.once] = a.ownerTurns;
-      placeSweep(s);   // and again after the ability's own grants and moves
+      placeSweep(s, a?.id);   // and again after the ability's own grants and moves
       if (action.ability === "remind" && live(at) && at.side === a.side && !unmasks(at)) restoreLayer(s, at);
       breakFor(s, at || a, action.ability, a);
     }
@@ -928,8 +928,8 @@
     }
 
     // ── Breakers that watch positions (moved, apart), swept after every action and at each turn start.
-    function placeSweep(s) {
-      H.reconcileFields?.(s);   // living tiles L3: first settle who stands on their side's moss, so a push along the mat is not a loss
+    function placeSweep(s, mover = null) {
+      H.reconcileFields?.(s, null, mover);   // living tiles L3: first settle who stands on their side's moss, so a push along the mat is not a loss
       for (const u of Object.values(s.actors)) if (u.states && live(u)) each(u, (st, def) => {
         for (const b of def.breakers || []) {
           if (b.moved && st.at && (u.x !== st.at[0] || u.y !== st.at[1])) { breakWith(s, u, st, def, b, `${u.name} stepped out`); return; }
@@ -948,6 +948,7 @@
     // Battle Scars (Cactus War, SA4c4): a condition is a held, shown state of the State Kit's table (hidden bookkeeping states do not count).
     const conditionCount = (u) => Object.keys(u?.states || {}).filter((id) => { const d = defOf(id); return d && !d.hidden; }).length;
     function beforeDefeat(s, u, CH) {
+      if (H.Pip?.is(u) && (u.lf || 0) <= 0 && !u.defeated && !u.pip?.carriedHome) { H.Pip.carryHome(s, u, H.pipH(), null); return true; }   // CC1: a bled-out ward is carried home like a struck-down one, through the same survival funnel as the hit gate
       if (Survive().first(s, u, [H.Bonds?.survivor, H.ClassRuntime?.Martial?.survivor, stillStanding], CH)) return true;
       let saved = false;
       each(u, (st, def) => { if (saved) return;

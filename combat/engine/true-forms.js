@@ -284,7 +284,7 @@
       a.broodThisRound = a.broodRound === s.round ? (a.broodThisRound || 0) + 1 : 1; a.broodRound = s.round;
       const raw = dreamSpaceRules.makeEnemyDreamActor(R.kind, { at, round: s.round, summoner: a.id, id: `brood-${a.id}-${n}` });
       raw.side = a.side; raw.dream.source = "brood";
-      registerDreamActor(s, raw, at, "dreamAppear", `${a.name} calls a ${raw.name} (${n} of ${R.maxTotal}).`);
+      registerDreamActor(s, raw, at, "dreamAppear", `${a.name} calls a ${raw.name} (${n} of ${R.maxTotal}).`, a.id);
       const mite = s.actors[raw.id]; mite.sprite = "brood-mite"; mite.side = a.side; mite.broodOf = a.id;
       return undefined;
     }
@@ -369,7 +369,7 @@
       log(s, { kind: "ritual", actor: taker.id, tiles: [[fallen.x, fallen.y]], captured: `dream:${fallen.dream.key}`, text: `${taker.name} finds a bead where the ${fallen.name.toLowerCase()} fell.`, why: [`Once the mother has fallen, a Brood Mite that dies has a ${Math.round(R.beadChance * 100)}% chance to leave a bead.`] });
       return taker;
     }
-    function registerDreamActor(s, raw, at, kind = "dreamAppear", text = null) {
+    function registerDreamActor(s, raw, at, kind = "dreamAppear", text = null, by = null) {   // by: the fighter who brings it in, so it acts right after them (IN2; R-20261223-83)
       const id = raw.id;
       const dreamSprite = ({ many_mouths: "dream_hound", witness_vessel: "dream_witness", amber_host: "dream_amber", salt_heir: "dream_salt", unfinished_customer: "dream_customer", last_span: "last_span" })[raw.dream?.key] || "dream";
       const actor = { ...raw, x: at[0], y: at[1], sprite: dreamSprite, ai: "dream", controller: "ai", pf: s.rules.maxPF, maxPF: s.rules.maxPF,
@@ -386,7 +386,7 @@
         s.knowledge[existing.id][id] = { secondary: false, lens: false, abilities: {} };
         s.knowledge[id][existing.id] = { secondary: false, lens: false, abilities: {} };
       }
-      s.order.push(id);
+      if (by) H.standAfter(s, id, by); else s.order.push(id);
       log(s, { kind, actor: id, tiles: [at], text: text || `${actor.name} pours through the Dream Rift; it attacks every side.` });
       return actor;
     }
@@ -468,7 +468,7 @@
       const far = (x, y) => dist(s, x, y, owner.x, owner.y), leash = hasTrait(owner, HX.trait) ? HX.leash : HX.leashOther, now = far(a.x, a.y);
       // A held plant strikes the weakest enemy it can reach from where it stands, else guards, else waits.
       const strike = () => {
-        const foes = Object.values(s.actors).filter(u => !u.defeated && u.side !== a.side && !H.Kaipo?.is(u));   // the leash decides after Kaipo's own guard (R-20261217-41)
+        const foes = Object.values(s.actors).filter(u => !u.defeated && u.side !== a.side && u.side !== "bystander" && !H.Kaipo?.is(u));   // the leash decides after Kaipo's own guard (R-20261217-41)
         for (const x of (availableAbilities(s, a.id) || []).filter(x => x.affordable && x.m && ["damage", "field"].includes(x.m.effect))) {
           const spots = targeting(s, a.id, x.id)?.legal || []; if (!spots.length) continue;
           const foeAt = (l) => foes.find(f => f.x === l.at[0] && f.y === l.at[1]);
@@ -506,7 +506,7 @@
         s.knowledge[other.id] ||= {}; s.knowledge[other.id][ally.id] ||= { secondary: false, lens: false, abilities: {} };
         s.knowledge[ally.id][other.id] = { secondary: false, lens: false, abilities: {} };
       }
-      s.order.splice(s.turnIndex + 1, 0, ally.id); if(a.side==="player")s.communion.communed++;
+      H.standAfter(s, ally.id, a.id); if(a.side==="player")s.communion.communed++;
       const mul = H.communeHpMul(a);   // Gaia's regard: Deep Roots; Field Botany
       if (mul !== 1) { ally.maxLF = Math.round(ally.maxLF * mul); ally.lf = ally.maxLF; }
       return ally;
@@ -551,7 +551,7 @@
         s.knowledge[other.id] ||= {}; s.knowledge[other.id][ally.id] ||= { secondary: false, lens: false, abilities: {} };
         s.knowledge[ally.id][other.id] = { secondary: false, lens: false, abilities: {} };
       }
-      s.order.splice(s.turnIndex + 1, 0, ally.id); if(a.side==="player")s.tsukumogami.awakened++;
+      H.standAfter(s, ally.id, a.id); if(a.side==="player")s.tsukumogami.awakened++;
       return ally;
     }
     // Gaia's regard (account/gaia-bond.js battleOptions): boons earned by standing, applied to the hero at battle start.
@@ -700,7 +700,7 @@
         const heldOff = (a) => a.states?.reconstituting && !a.defeated;   // Ajin R1: a caster held off the board still counts while the state holds
         const playerSide = fighters.filter(a => a.side === "player" && !a.defeated && (!a.notArrived || heldOff(a)) && !a.husk);
         const enemySide = Object.values(s.actors).filter(a => a.side === "enemy" && !a.defeated && (!a.notArrived || heldOff(a)) && !a.persuaded && !a.husk);   // Parley: standing down opens terms; only coming to terms takes them out. An empty husk does not hold the battle.
-        const roaming = Object.values(s.actors).filter(a => a.eventActor && a.side !== "player" && a.side !== "enemy" && a.side !== "visitors" && a.side !== "hero" && !a.defeated && !a.notArrived);   // visitors and heroes never hold the battle open (civilian precedent); villains do
+        const roaming = Object.values(s.actors).filter(a => a.eventActor && a.side !== "player" && a.side !== "enemy" && a.side !== "visitors" && a.side !== "hero" && !(s.greedigut?.rolled && a.id === s.greedigut.id) && !a.defeated && !a.notArrived);   // HL2: Greedigut on his own roll is wild and never holds a won battle open; visitors and heroes never hold the battle open (civilian precedent); villains do
         const pendingHeroes = Object.values(s.actors).some(a => a.eventRole === "superhero" && a.notArrived && !a.defeated);
         const hostileDream = Object.values(s.actors).some(a => a.dream?.source === "randomEvent" && !a.defeated);
         if (!playerSide.length) {

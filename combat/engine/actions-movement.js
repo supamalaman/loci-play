@@ -123,7 +123,7 @@
             log(s, { kind: "stagger", actor: a.id, target: u.id, text: `${a.name}'s footfall staggers ${u.name}.` });
           }
         }
-        if(!a.defeated&&!H.Kaipo?.is(a))for(const hunter of Object.values(s.actors)){
+        if(!a.defeated&&!H.Kaipo?.is(a)&&a.side!=="bystander")for(const hunter of Object.values(s.actors)){
           const ambush=hunter.status.ambush;
           if(!ambush||ambush.expiresAt<=hunter.ownerTurns||hunter.side===a.side||ambush.hit?.includes(a.id)||H.Christmas?.holds(s,hunter,a))continue;
           if(dist(s,from[0],from[1],hunter.x,hunter.y)>dist(s,a.x,a.y,hunter.x,hunter.y)){
@@ -132,7 +132,7 @@
           }
         }
         if(!a.defeated&&ClassRuntime?.arctic)ClassRuntime.arctic.lineEnd(s,a,classH());   // the Arctic Guardian's frost line (AG1): the end of a walk inside it takes the bite
-        if(!a.defeated&&!H.Kaipo?.is(a))for(const watcher of Object.values(s.actors)){   // Overwatch (Muse-2): a foe stepping from outside to inside the watched ring eats the snapshot
+        if(!a.defeated&&!H.Kaipo?.is(a)&&a.side!=="bystander")for(const watcher of Object.values(s.actors)){   // Overwatch (Muse-2): a foe stepping from outside to inside the watched ring eats the snapshot
           const ow=watcher.status.overwatch;
           if(!ow||ow.expiresAt<=watcher.ownerTurns||watcher.defeated||watcher.side===a.side||watcher.id===a.id||H.Christmas?.holds(s,watcher,a))continue;
           if(dist(s,from[0],from[1],watcher.x,watcher.y)<=ow.range||dist(s,a.x,a.y,watcher.x,watcher.y)>ow.range)continue;

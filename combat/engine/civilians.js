@@ -8,6 +8,7 @@
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).civilians = install;
 })(typeof self !== "undefined" ? self : this, function install(H) {
   const { C, log, actorAt, tileAt, pickupRules } = H;
+  const Roster = typeof module === "object" && module.exports ? require("../law/roster.js") : globalThis.ConceptCombatRoster;
   // ── Civilians (Mala, 2026-10-12; docs/civilians.md): shoppers who want to be left alone. They never start a
   // fight; a hit makes them hostile to that side only, and until then their attacks do nothing. Never hold the battle open.
   const isCop = (u) => !!u && u.character === "police_officer";
@@ -53,41 +54,12 @@
       s.copRolledRound = s.round;
       if (H.seededChance(`${s.seed}:coprespond:${(s.copN || 0) + 1}`) >= 0.5) return;
       s.copN = (s.copN || 0) + 1;
-      const open = (x, y) => x >= 0 && y >= 0 && x < s.arena.w && y < s.arena.h && !tileAt(s, x, y).blocksMove && !actorAt(s, x, y);
-      const edge = [];
-      for (let x = 0; x < s.arena.w; x++) for (const y of [0, s.arena.h - 1]) if (open(x, y)) edge.push([x, y]);
-      for (let y = 1; y < s.arena.h - 1; y++) for (const x of [0, s.arena.w - 1]) if (open(x, y)) edge.push([x, y]);
-      edge.sort((a, b) => (Math.abs(a[0] - tgt.x) + Math.abs(a[1] - tgt.y)) - (Math.abs(b[0] - tgt.x) + Math.abs(b[1] - tgt.y)));
-      if (!edge.length) { log(s, { kind: "faction", text: "The call goes out, but no unit can reach the scene." }); return; }
-      // The copy part installs after civilians. Read it only when the officer arrives.
-      const ch = C.characters.police_officer, id = `officer-${s.copN}`, at = edge[0];
-      const base = s.actors.player || Object.values(s.actors)[0];
-      const a = H.freshBody(base, s);
-      Object.assign(a, {
-        id, character: "police_officer", name: `Officer ${s.copN}`, category: "civilian", side: "civilian", sprite: ch.sprite,
-        ai: "police_officer", controller: "ai", posture: "aggressive", permanentAlly: false, selectedConfig: null,
-        x: at[0], y: at[1], maxLF: 80, lf: 80, pf: s.rules.maxPF, maxPF: s.rules.maxPF, ultimateCharge: 0,
-        primary: ch.primary, secondary: ch.secondary, reserve: [], reserveSlots: 0, lens: H.clone(ch.lens || {}), level: 1, xp: 0, proficiency: 1,
-        traits: [...(ch.traits || [])], passives: {}, abilities: [], aiAbilities: null, learned: [],
-        inventory: [], inventoryCapacity: pickupRules?.rules?.slots || 2, reaction: 0, ownerTurns: 0, boss: null, size: null, massive: false,
-        tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0,
-        moved: false, acted: false, guardUsedThisTurn: false, defeated: false, notArrived: false, arrivesRound: null,
-        eventActor: false, eventRole: null, aggressive: true, persuaded: false, standDownUntil: null, willpower: 10, maxWillpower: 10, soul: H.soulMaxFor(s.rules, ch.soulKind, "police_officer", ch.traits), maxSoul: H.soulMaxFor(s.rules, ch.soulKind, "police_officer", ch.traits), soulKind: ch.soulKind || null, husk: false,
-        hunting: src.id, forceTarget: src.id, forceTargetUntil: 999,
-        vows: [], rite: null, riteAugment: null, inspiration: 0, role: null, audition: null, typecast: null, bond: null,   // fresh badge (Officer 6 fought under Warden's Far Shot)
-      });
-      a.status = { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null, immovable: null, exposed: null, attention: null, rangeBuff: null, tippingPoint: null, ambush: null, catharsis: null, drowning: null };
-      s.actors[id] = a;
-      H.wheelhouseSettle?.(s, a, ch);
-      if (!s.order.includes(id)) s.order.push(id);
-      s.disclosures[id] = {}; s.knowledge[id] = {}; s.observedAbilities[id] = [];
-      for (const other of Object.keys(s.actors)) {
-        (s.knowledge[other] ||= {})[id] ||= { secondary: true, lens: true, abilities: {} };
-        if (other !== id) s.knowledge[id][other] = { secondary: true, lens: true, abilities: {} };
-      }
-      const members = (s.civilians ||= { hostileTo: [], members: [] });
-      if (!members.members.includes(id)) members.members.push(id);
-      log(s, { kind: "faction", actor: id, target: src.id, tiles: [at], text: `${a.name} responds: ${src.name} is wanted for ${forHarm}.`, why: ["The officer stays hostile until the offender is subdued."] });
+      const id = `officer-${s.copN}`, ch = C.characters.police_officer, soul = H.soulMaxFor(s.rules, ch.soulKind, "police_officer", ch.traits);
+      const [a] = Roster.send(s, H, { branch: "police", reason: isCop(tgt) ? "officerHarmed" : "harm", target: src.id, by: tgt.id, near: tgt, seats: [{
+        who: "police_officer", id, name: `Officer ${s.copN}`, life: 80, pockets: pickupRules?.rules?.slots || 2,
+        from: s.actors.player || Object.values(s.actors)[0], with: { soul, maxSoul: soul, soulKind: ch.soulKind || null } }] });
+      if (!a) { log(s, { kind: "faction", text: "The call goes out, but no unit can reach the scene." }); return; }
+      log(s, { kind: "faction", actor: id, target: src.id, tiles: [[a.x, a.y]], text: `${a.name} responds: ${src.name} is wanted for ${forHarm}.`, why: ["The officer stays hostile until the offender is subdued."] });
     },
     // Places the first member, a customer with the grocery-bag sprite. Not a concept class.
     present(s, spec = {}) {

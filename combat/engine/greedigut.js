@@ -1,6 +1,6 @@
 "use strict";
 // Greedigut (Exile G1; spec ~/loci-orbit/ready-to-review/claude-anime-exile-spec/specs/EXILE_TENANCY.md §4). A new wild
-// boss tied to a sub-full tenant. He takes no Life Force: a damaging blow becomes tempoDebt (8 AP, cap drops the rest,
+// boss tied to a sub-full tenant, or since Half-breed HL2 to a fighter with Inter-dimensional Lineage. He takes no Life Force: a damaging blow becomes tempoDebt (8 AP, cap drops the rest,
 // never Tally.charge / never LF collection). Hidden countdown 2–6 from `${seed}:greedigut:${hostId}`. Notice is announced
 // and lands at the end of the next round. Surrender ask on spawn is a mechanical accept/decline (the player's answer card is a
 // later ui.js slice: until then a player host declines, R-20261122-07). Full Coherence never arrives. Playing dead is read as a
@@ -16,6 +16,7 @@
     const R = () => (C.rules.tenancy && C.rules.tenancy.greedigut) || {};
     const B = () => H.bossRules?.data?.bosses?.[BOSS] || {};
     const account = () => { try { if (typeof module === "object" && module.exports) return require("../account/tenancy.js"); } catch {} return (typeof self !== "undefined" ? self.ConceptCombatTenancy : null); };
+    const named = (key, name) => String(R()[key] || "").replace("{name}", name);
     function hash(str) {
       let h = 2166136261;
       for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -31,8 +32,17 @@
       POOL: 60,
       is: (u) => !!u && u.boss === BOSS,
       present(s) { return Object.values(s.actors || {}).find((u) => Greedigut.is(u) && live(u)) || null; },
-      hostOf(s) { const id = s.tenancy?.host || s.modeSetup?.hero || "player"; return s.actors[id] || null; },
-      full(s) { const host = Greedigut.hostOf(s), acc = account(); return !!(host?.tenant && acc?.rungOf(host.tenant.coherence).full); },
+      // Half-breed HL2 (claude-half-breed-lineage-spec section 2): once he has arrived, the one he hunts is s.greedigut.hostId and nothing works it out again.
+      hostOf(s) { return s.greedigut?.hostId ? s.actors[s.greedigut.hostId] || null : Greedigut.tenantHost(s); },
+      tenantHost(s) { const id = s.tenancy?.host || s.modeSetup?.hero || "player"; return s.actors[id] || null; },
+      bearer(s) { return Object.values(s.actors || {}).find((u) => live(u) && u.ai !== "summon" && H.hasTrait?.(u, "interdimensionalLineage")) || null; },
+      // Whom he comes for: a tenant's host below full Coherence first, else a half-breed. An arrival for a half-breed (the event's `hunt`) never looks at the player's tenant (R-20261223-35).
+      quarry(s, event) {
+        const host = Greedigut.tenantHost(s);
+        if (!event?.hunt && host?.tenant && !Greedigut.full(s)) return { unit: host, bearer: false };
+        const half = Greedigut.bearer(s); return half ? { unit: half, bearer: true, rolled: !!event?.rolled } : null;
+      },
+      full(s) { const host = Greedigut.tenantHost(s), acc = account(); return !!(host?.tenant && acc?.rungOf(host.tenant.coherence).full); },
       specs(event) {
         const row = B();
         return [{ character: "boss-greedigut", displayName: row.name || "Greedigut", sprite: "greedigut", side: "wild", role: "greedigut", boss: BOSS, size: row.size || { w: 1, h: 1 }, maxLF: row.lf || 200 }];
@@ -41,11 +51,12 @@
         const n = R(), lo = n.countdownMin || 2, hi = n.countdownMax || 6;
         return lo + Math.floor(hash(`${s.seed}:greedigut:${hostId}`) * (hi - lo + 1));
       },
-      seed(s, gut, host) {
-        const h = host || Greedigut.hostOf(s);
+      seed(s, gut, prey) {
+        const h = prey?.unit || Greedigut.tenantHost(s), bearer = !!prey?.bearer;
         const left = Greedigut.countdownOf(s, h?.id || "player");
-        s.greedigut = { id: gut.id, hostId: h?.id || "player", spawnRound: s.round, left, countdown: left, ask: null, notice: null, won: false };
-        if (h?.tenant && !Greedigut.full(s)) {
+        s.greedigut = { id: gut.id, hostId: h?.id || "player", spawnRound: s.round, left, countdown: left, ask: null, notice: null, won: false, ...(bearer ? { bearer, rolled: !!prey.rolled } : {}) };
+        if (bearer) log(s, { kind: "greedigut", actor: gut.id, target: h.id, text: named("smell", h.name), why: ["He hunts whoever is half from another dimension, and keeps to the one he picked until he leaves. If they fall he leaves, and no tenant is touched."] });
+        if (!bearer && h?.tenant && !Greedigut.full(s)) {
           s.greedigut.ask = { by: gut.id, hostId: h.id, round: s.round };
           log(s, { kind: "greedigut", actor: gut.id, target: h.id, ask: true, text: R().ask || "Greedigut serves a removal notice.", why: ["Accept: the main tenant is erased for this save. Decline: the countdown fight."] });
           // R-20261122-07: the player's Accept/Decline card is a later ui.js slice; until it ships the player's notice counts as declined.
@@ -59,28 +70,29 @@
           maxLF: row.lf || u.maxLF || 200, lf: row.lf || u.lf || 200, conditions: u.conditions || {}, bossAbilityIds: (H.C?.characters?.["boss-greedigut"]?.bossAbilityIds || u.bossAbilityIds || []).slice() });
         u.defeated = false; u.notArrived = false; u.escaped = false;
       },
-      arrive(s, event) {
-        if (Greedigut.full(s) || !Greedigut.hostOf(s)?.tenant) {
-          for (const id of event.actorIds || []) {
+      arrive(s, at) {
+        const event = (s.randomEventSchedule || []).find((e) => e.type === "greedigut" && (e.actorIds || []).some((id) => (at.actorIds || []).includes(id))), prey = Greedigut.quarry(s, event);
+        if (!prey) {
+          for (const id of at.actorIds || []) {
             const u = s.actors[id]; if (!u) continue;
             u.defeated = true; u.escaped = true; u.notArrived = true; u.noXp = true; u.tempo = 0; u.leaveReason = "no vessel";
           }
-          log(s, { kind: "greedigut", text: Greedigut.full(s) ? (R().fullGate || "The vessel holds: Greedigut does not arrive.") : (R().noTenant || "No tenant: Greedigut does not arrive.") });
+          log(s, { kind: "greedigut", text: !event?.hunt && Greedigut.full(s) ? (R().fullGate || "The vessel holds: Greedigut does not arrive.") : (R().noTenant || "No one here for him: Greedigut does not arrive.") });
           return null;
         }
         let gut = null;
-        for (const id of event.actorIds || []) { const u = s.actors[id]; if (u) { Greedigut.dress(s, u); gut = u; } }
+        for (const id of at.actorIds || []) { const u = s.actors[id]; if (u) { Greedigut.dress(s, u); gut = u; } }
         if (!gut) return null;
         log(s, { kind: "randomEvent", actor: gut.id, tiles: [[gut.x, gut.y]], text: `${gut.name} arrives.` });
-        Greedigut.seed(s, gut, Greedigut.hostOf(s));
+        Greedigut.seed(s, gut, prey);
         return gut.id;
       },
       leave(s, why) {
         const g = Greedigut.present(s); if (!g) { if (s.greedigut) s.greedigut.gone = true; return; }
         g.defeated = true; g.escaped = true; g.noXp = true; g.tempo = 0; g.leaveReason = why || "countdown";
         if (s.greedigut) { s.greedigut.gone = true; s.greedigut.ask = null; s.greedigut.notice = null; }
-        log(s, { kind: "greedigut", actor: g.id, text: R().leave || `${g.name}'s countdown ends. He leaves.`, why: [why === "surrender" ? "The notice was accepted." : "The hidden countdown ended."] });
-        if (["greedigutLesson", "flatInterior"].includes(s.rules?.scenario?.id) && !s.outcome && why !== "exorcism") {   // WM4: Flat Interior ends with his countdown too   // his win is never the player's: an exorcism falls through to the host's own defeat
+        if (why !== "claimed") log(s, { kind: "greedigut", actor: g.id, text: R().leave || `${g.name}'s countdown ends. He leaves.`, why: [why === "surrender" ? "The notice was accepted." : "The hidden countdown ended."] });
+        if (["greedigutLesson", "flatInterior"].includes(s.rules?.scenario?.id) && !s.outcome && why !== "exorcism" && why !== "claimed") {   // WM4: Flat Interior ends with his countdown too   // his win is never the player's: an exorcism falls through to the host's own defeat
           s.outcome = { winner: "player", how: "left", round: s.round, reason: "Greedigut left." }; s.phase = "over";
           log(s, { kind: "outcome", text: "He leaves. The teaching fight ends." });
         }
@@ -102,6 +114,10 @@
       win(s, host, why) {
         if (s.greedigut?.won) return;
         if (s.greedigut) s.greedigut.won = true;
+        if (s.greedigut?.bearer) {   // HL2: a half-breed has no tenant to lose, and their fall never marks anyone's (section 2)
+          log(s, { kind: "greedigut", actor: s.greedigut.id, target: host?.id, text: named("claim", host.name), why: ["He does not come back this battle, even if they get up again. No tenant is touched."] });
+          Greedigut.leave(s, "claimed"); return;
+        }
         if (s.tenancy) s.tenancy.exorcised = true;
         log(s, { kind: "greedigut", actor: s.greedigut?.id, target: host?.id, exorcism: true, text: R().win || "The host is at 0 Life Force while Greedigut is present: the main tenant is exorcised.", why: [why === "surrender" ? "Accepted surrender is an exorcism without the fight." : "Mala, 2026-11-05: zero LF against him is his win."] });
         Greedigut.leave(s, why === "surrender" ? "surrender" : "exorcism");
@@ -121,7 +137,7 @@
         s.greedigut = s.greedigut || {};
         s.greedigut.notice = { tiles, hostId: host.id, landAt: s.round + 1, by: a.id };
         log(s, { kind: "announce", actor: a.id, target: host.id, tiles, text: `${a.name} marks ${host.name}. ${R().clock || "He is watching the clock."}`,
-          why: ["Notice is announced now and lands at the end of the next round. An ally on the tiles can take it; the host stepping off misses; playing dead is read as a corpse."] });
+          why: [`Notice is announced now and lands at the end of the next round. An ally on the tiles can take it; ${s.greedigut.bearer ? host.name : "the host"} stepping off misses; playing dead is read as a corpse.`] });
         return true;
       },
       landNotice(s) {
@@ -132,17 +148,17 @@
         const on = (u) => live(u) && n.tiles.some((t) => t[0] === u.x && t[1] === u.y);
         const ally = Object.values(s.actors).find((u) => u.id !== host.id && u.side === host.side && on(u));
         const tgt = ally || (on(host) ? host : null);
-        if (!tgt) { log(s, { kind: "miss", actor: gut.id, text: R().miss || "Notice lands on empty tiles: the host stepped off the mark." }); return; }
+        if (!tgt) { log(s, { kind: "miss", actor: gut.id, text: s.greedigut.bearer ? named("missed", host.name) : R().miss || "Notice lands on empty tiles: the host stepped off the mark." }); return; }
         const pot = R().notice || 40;
         const dmg = tgt.id === host.id && host.lf === host.maxLF ? Math.min(pot, host.maxLF - 1) : pot;
-        const why = [ally ? (R().ally || "An ally takes the Notice.") : "Notice lands.", "It cannot take a host from full Life Force to zero in one resolution."];
+        const why = [ally ? (R().ally || "An ally takes the Notice.") : "Notice lands.", `It cannot take ${s.greedigut.bearer ? host.name : "a host"} from full Life Force to zero in one resolution.`];
         hit(s, gut, tgt, { name: "Notice", ability: "boss_greedigut_notice", damageType: "albedo" }, dmg, why, { label: "Notice" });
       },
       onRound(s) {
         // Arrival lives here, not in engine.js (size cap): processRandomEvents has just brought the event actor in this round start.
         if (!s.greedigut) for (const u of Object.values(s.actors || {})) if (u.eventRole === "greedigut" && !u.notArrived && !u.defeated && !Greedigut.is(u)) Greedigut.arrive(s, { actorIds: [u.id] });
         const gut = Greedigut.present(s);
-        if (gut && !s.greedigut) Greedigut.seed(s, gut, Greedigut.hostOf(s));
+        if (gut && !s.greedigut) Greedigut.seed(s, gut, Greedigut.quarry(s));
         if (s.greedigut?.notice && s.round > s.greedigut.notice.landAt) Greedigut.landNotice(s);
         if (!s.greedigut || s.greedigut.gone) return;
         if (s.round > s.greedigut.spawnRound) s.greedigut.left = Math.max(0, (s.greedigut.countdown || 0) - (s.round - s.greedigut.spawnRound));

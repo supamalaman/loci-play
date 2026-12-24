@@ -256,13 +256,13 @@
     for (const k of ["lentSummons", "perkMods", "orbs", "fruit", "injuries", "cards", "deck", "hand", "beastSummons"]) delete m[k];   // the player's own carry does not ride on a foe built from his record
     m.id = `unbound-${t.summon}`; m.side = "enemy"; m.permanentAlly = false; m.inspiration = 0; m.widenedPalace = 0; m.posture = "aggressive";
     m.summon = { ...m.summon, owner: null, unbound: true, turnsLeft: 999 };
-    s.actors[m.id] = m; s.order.push(m.id); s.disclosures[m.id] = {}; s.observedAbilities[m.id] = [];
+    s.actors[m.id] = m; s.order.push(m.id); const rolled = H.rollIn?.(s, m.id) ?? null; s.disclosures[m.id] = {}; s.observedAbilities[m.id] = [];
     s.knowledge[m.id] = {};
     for (const o of s.order) { if (o === m.id || !s.actors[o] || s.actors[o].side === m.side) continue;
       s.knowledge[m.id][o] = { secondary: false, lens: false, abilities: {} }; (s.knowledge[o] ||= {})[m.id] = { secondary: false, lens: false, abilities: {} }; }
     if (H.insightRules && s.insight) { const deck = H.insightRules.buildDeck({ key: "summon:*", kind: "summon" }, { seed: s.seed }); s.insight.decks[m.id] = deck; s.insight.knowledge[m.id] = H.insightRules.spawnKnowledge(deck); }
     s.tandemTrial = { id: t.summon, unit: m.id, rounds: t.rounds };
-    H.log(s, { kind: "tandem", actor: m.id, tiles: [at], text: `${m.name} stands unbound at (${at[0]},${at[1]}): no user, no leash, no strain. It cannot be killed. Endure ${plural(t.rounds, "round")}.`,
+    H.log(s, { kind: "tandem", actor: m.id, tiles: [at], text: `${m.name} stands unbound at (${at[0]},${at[1]}): no user, no leash, no strain. It cannot be killed. Endure ${plural(t.rounds, "round")}.${rolled === null ? "" : ` It rolled ${rolled} for turn order${s.order[0] === m.id ? " and goes first" : ""}.`}`,
       why: ["The ordeal: it fights at full strength, and a blow that would finish it leaves it at 1 LF."] });
     return m;
   }
@@ -274,7 +274,7 @@
     const P = s.actors.player, raw = H.summonRules.makeSummonActor(t.summon, { owner: P.id, at, bond: 2 });
     const m = H.liveSummon(s, P, raw);
     m.summon = { ...m.summon, turnsLeft: Math.max(m.summon.turnsLeft || 0, t.rounds + 1) };   // it is on the field until the clock, not sent home before it
-    s.actors[m.id] = m; s.order.splice(1, 0, m.id); s.disclosures[m.id] = {}; s.observedAbilities[m.id] = [];
+    s.actors[m.id] = m; H.standAfter(s, m.id, P.id); s.disclosures[m.id] = {}; s.observedAbilities[m.id] = [];
     if (!(s.summonUsed ||= []).includes(t.summon)) s.summonUsed.push(t.summon);
     if (H.insightRules && s.insight) { const deck = H.insightRules.buildDeck({ key: "summon:*", kind: "summon" }, { seed: s.seed }); s.insight.decks[m.id] = deck; s.insight.knowledge[m.id] = H.insightRules.spawnKnowledge(deck); }
     H.summonRules.Tandem?.noteGrowth?.(s, m, {});

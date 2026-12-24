@@ -377,7 +377,7 @@
           maxLF: sf, lf: sf, soul: sf, maxSoul: sf, x: at[0], y: at[1], soulOf: a.id, projected: true, ...baseFighter(s, a) };
         soul.pf = Math.min(soul.maxPF, a.pf);
         registerAstralActor(s, soul);
-        if (!s.order.includes(id)) s.order.splice(s.turnIndex + 1, 0, id);
+        if (!s.order.includes(id)) H.standAfter(s, id, a.id);
       }
       a.husk = true; a.soulless = true; a.soulId = id; a.tempo = 0;
       A.entries[a.id] = { real: [a.x, a.y] };
@@ -424,7 +424,7 @@
           const mirror = { id, name: `${src.name} (mirror)`, side: src.side, controller: "ai", ai: null, ...kit,
             maxLF: sf, lf: sf, soul: sf, maxSoul: sf, x: at[0], y: at[1], mirrorOf: src.id, residentKit: src.presence ? null : residentKey, ...baseFighter(s, {}) };
           registerAstralActor(s, mirror);
-          s.order.push(id);
+          H.standAfter(s, id, soul.id);   // after the soul, which acts next
         }
         log(s, { kind: "astral", tiles: [at], text: src.presence
           ? `${src.name} manifests on the plane in true form at (${at[0]},${at[1]}): ${sf} soul force, own kit intact.`

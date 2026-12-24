@@ -94,7 +94,7 @@
         s.summonHintCount = 0;
         if (insightRules) { const deck = insightRules.buildDeck({ key: "summon:*", kind: "summon" }, { seed: s.seed }); s.insight.decks[summon.id] = deck; s.insight.knowledge[summon.id] = insightRules.spawnKnowledge(deck); }
         if (s.dreamSpace && dreamSpaceRules?.summonTurnTicks(s.dreamSpace) === false) s.dreamSpace.summons.push(summon.id);
-        s.order.splice(s.turnIndex + 1, 0, summon.id); s.summonUsed.push(summonRules.usedKey(a.id, act.summon));   // K1 O5: once per battle, per caller
+        H.standAfter(s, summon.id, a.id); s.summonUsed.push(summonRules.usedKey(a.id, act.summon));   // K1 O5: once per battle, per caller
         const prog = summonRules.Tandem?.activeProgram?.(summon);
         const stay = summon.summon.untimed ? "for the rest of the battle or until defeated" : `for ${summon.summon.turnsLeft} turns`;
         log(s, { kind: "summon", actor: summon.id, text: `${summon.name} arrives at (${at[0]},${at[1]}) ${stay}${prog ? ` · Program: ${prog.name}` : ""}${score.correct ? ". Correct: " + score.explain : ". " + score.explain}` });
@@ -131,7 +131,7 @@
         s.summonHintCount = 0;
         if (insightRules) { const deck = insightRules.buildDeck({ key: "summon:*", kind: "summon" }, { seed: s.seed }); s.insight.decks[summon.id] = deck; s.insight.knowledge[summon.id] = insightRules.spawnKnowledge(deck); }
         if (s.dreamSpace && dreamSpaceRules?.summonTurnTicks(s.dreamSpace) === false) s.dreamSpace.summons.push(summon.id);
-        s.order.splice(s.turnIndex + 1, 0, summon.id); s.summonUsed.push(act.line);
+        H.standAfter(s, summon.id, a.id); s.summonUsed.push(act.line);
         s.pactActive = { line: act.line, owner: a.id, summonId: summon.id };
         (s.pactCodes ||= []).push({ type: "pactCalled", line: act.line });
         log(s, { kind: "summon", actor: summon.id, text: `${summon.name} answers the pact at (${at[0]},${at[1]}) for ${summon.summon.turnsLeft} turns${rate ? ` (standing rate −${Math.round(rate * 100)}%)` : ""}. No question: the pact is the answer, at full bond.` });
@@ -237,7 +237,7 @@
               s.knowledge[other.id] ||= {}; s.knowledge[other.id][actor.id] ||= { secondary: false, lens: false, abilities: {} };
               s.knowledge[actor.id][other.id] = { secondary: false, lens: false, abilities: {} };
             }
-            s.order.push(actor.id);
+            H.standAfter(s, actor.id, a.id);   // IN2: brought by the Believer, so next after them
             log(s, { kind: "dreamAppear", actor: actor.id, target: a.id, tiles: [tiles[i]], text: `${actor.name} comes through ${a.name}'s Dream Space at (${tiles[i].join(",")}).`, why: [`Belief strength ${a.beliefStrength}/3; ${actor.name} fights with ${conceptName(actor.primary)} and is hostile to every side.`] });
           });
         } else {
@@ -363,7 +363,7 @@
           (s.knowledge[other.id] ||= {})[actor.id] = { secondary: false, lens: false, abilities: {} };
           s.knowledge[actor.id][other.id] = { secondary: false, lens: false, abilities: {} };
         }
-        s.order.push(actor.id);
+        H.standAfter(s, actor.id, a.id);   // IN2: you called them, so they act next after you
         EmergentIdeas?.refreshSummonWard(s, actor);
         log(s, { kind: "dreamAppear", actor: actor.id, target: a.id, tiles: [at],
           text: `${a.name} calls ${actor.name} from their unlocked dreams: ${cost.apCost} AP, ${cost.phiCost} ΦF, ${cost.turns} turns.`,

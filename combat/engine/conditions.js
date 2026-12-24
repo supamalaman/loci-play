@@ -1040,9 +1040,8 @@
         s.beadSeq = (s.beadSeq || 0) + 1; const M = bead.mind, lf = Math.max(1, Math.ceil((bead.maxLF || 20) * RITUAL.beadLfMul));
         const raw = { id: `tamed-${M.key}-${s.beadSeq}`, name: bead.name, side: a.side, character: M.character, primary: M.primary, secondary: M.secondary, maxLF: bead.maxLF, lf, monster: M.monster || undefined,
           dream: { ...M.dream, source: "tamed", summoner: a.id } };
-        H.registerDreamActor(s, raw, at, "summon", null);
+        H.registerDreamActor(s, raw, at, "summon", null, a.id);
         const t = s.actors[raw.id]; t.side = a.side; t.ai = "ally"; t.tamed = { owner: a.id, round: s.round }; t.sprite = M.sprite || t.sprite; if (a.side === "player") t.permanentAlly = true;   // stays on the player's side
-        if (s.order.indexOf(t.id) < 0) s.order.splice(s.turnIndex + 1, 0, t.id);
         return t;
       }
       const def = wildRules?.data?.monsters?.[bead.kind] || {}, lf = Math.max(1, Math.ceil((bead.maxLF || 20) * RITUAL.beadLfMul));
@@ -1056,7 +1055,7 @@
       s.actors[beast.id] = beast; s.disclosures[beast.id] = {}; s.knowledge[beast.id] = {}; if (s.observedAbilities) s.observedAbilities[beast.id] = [];
       if (insightRules) { const deck = insightRules.buildDeck({ key: "summon:*", kind: "summon" }, { seed: s.seed }); s.insight.decks[beast.id] = deck; s.insight.knowledge[beast.id] = insightRules.spawnKnowledge(deck); }
       for (const other of Object.values(s.actors)) if (other.id !== beast.id && other.side !== beast.side) { (s.knowledge[other.id] ||= {})[beast.id] ||= { secondary: false, lens: false, abilities: {} }; s.knowledge[beast.id][other.id] = { secondary: false, lens: false, abilities: {} }; }
-      s.order.splice(s.turnIndex + 1, 0, beast.id);
+      H.standAfter(s, beast.id, a.id);
       return beast;
     }
     // ── Companions (content.js rules.companions): a class's own ally. Built like a released beast: an AI ally on a clock.
@@ -1088,7 +1087,7 @@
       s.actors[ally.id] = ally; s.disclosures[ally.id] = {}; s.knowledge[ally.id] = {}; if (s.observedAbilities) s.observedAbilities[ally.id] = [];
       if (insightRules) { const deck = insightRules.buildDeck({ key: "summon:*", kind: "summon" }, { seed: s.seed }); s.insight.decks[ally.id] = deck; s.insight.knowledge[ally.id] = insightRules.spawnKnowledge(deck); }
       for (const other of Object.values(s.actors)) if (other.id !== ally.id && other.side !== ally.side) { (s.knowledge[other.id] ||= {})[ally.id] ||= { secondary: false, lens: false, abilities: {} }; s.knowledge[ally.id][other.id] = { secondary: false, lens: false, abilities: {} }; }
-      s.order.splice(s.turnIndex + 1, 0, ally.id);
+      H.standAfter(s, ally.id, a.id);
       // The data center (content.js rules.dataCenter): an AGI that gets out while his center is up runs on it from the start.
       const DC = key === "agi" && s.rules.dataCenter, center = DC && H.ClassRuntime?.centerOf(s, a);
       if (center) { ally.maxLF = ally.lf = DC.spawn.lf; ally.takeoff = { exp: {}, immune: [], sightings: 0, transcended: 0, completed: 0, taught: 0, paced: false, credit: DC.spawn.credit }; }
@@ -1931,7 +1930,7 @@
       s.actors[id] = u; s.disclosures[id] = {}; s.knowledge[id] = {}; if (s.observedAbilities) s.observedAbilities[id] = [];
       if (insightRules) { const deck = insightRules.buildDeck({ key: "summon:*", kind: "summon" }, { seed: s.seed }); s.insight.decks[id] = deck; s.insight.knowledge[id] = insightRules.spawnKnowledge(deck); }
       for (const o of Object.values(s.actors)) if (o.id !== id && o.side !== u.side) { (s.knowledge[o.id] ||= {})[id] ||= { secondary: false, lens: false, abilities: {} }; s.knowledge[id][o.id] = { secondary: false, lens: false, abilities: {} }; }
-      s.order.splice(s.turnIndex + 1, 0, id);
+      H.standAfter(s, id, owner.id);   // it hatches on the turn of whoever hit him (IN2)
       log(s, { kind: "companion", actor: id, target: owner.id, tiles: [at], arrived: true, text: `A ${def.name} hatches beside ${owner.name} for ${def.turns} turns.`, why: ["Broodmind: a hit of 15 or more wakes the brood (2 at most)."] });
       return u;
     }

@@ -57,7 +57,7 @@
     s.disclosures[id] = {}; s.knowledge[id] = {}; if (s.observedAbilities) s.observedAbilities[id] = [];
     if (H.insightRules) { const deck = H.insightRules.buildDeck({ key: "wind_up_toy", kind: "character", fixed: true }, { seed: s.seed }); s.insight.decks[id] = deck; s.insight.knowledge[id] = H.insightRules.spawnKnowledge(deck); }
     for (const other of Object.values(s.actors)) if (other.side !== a.side) { (s.knowledge[other.id] ||= {})[id] = known(); s.knowledge[id][other.id] = known(); }
-    s.order.push(id);
+    H.standAfter(s, id, a.id);
     H.log(s, { kind: "toy", actor: id, target: a.id, arrived: true, tiles: [at], text });
   }
   // The action (actions-summons.js monsterSummon, act.toy). Returns an error string with nothing spent, or undefined.

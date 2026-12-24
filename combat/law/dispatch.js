@@ -18,9 +18,9 @@
 //   wantsTrial(s, a)                         → docket open for a kneel-claim?
 //   openArrestTrial(s, H, officerId, accusedId) → the cuffs hold, but the court hears it
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./trial.js"));
-  else root.ConceptCombatDispatch = factory(root.ConceptCombatTrial);
-})(typeof self !== "undefined" ? self : this, function (TR) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./trial.js"), require("./roster.js"));
+  else root.ConceptCombatDispatch = factory(root.ConceptCombatTrial, root.ConceptCombatRoster);
+})(typeof self !== "undefined" ? self : this, function (TR, Roster) {
   const RULES = { officers: 2, kneelAp: 10, heatRough: 1 };
   const FALLBACK_SIX = ["Officer Lum", "Officer Park", "Officer Akana", "Officer Vance", "Officer Diaz", "Officer Ng"];
   function names(s, H) {
@@ -60,94 +60,35 @@
     const picked = pickNames(s, H), reason = opts.reason || "verdict";
     Object.assign(d, { done: true, pending: true, arrived: false, sentenced: sentencedId, reason, by: opts.by || null,
       round: s.round, officers: [], fallen: 0, heat: 0, usedNames: [...(d.usedNames || []), ...picked],
-      beats: beats(picked, reason, H.unitAt && H.tileAt && H.barrierAt ? Math.min(picked.length, edgeTiles(s, H).length) : picked.length) });   // the copy matches who can arrive (callers without the board helpers keep the full unit)
+      beats: beats(picked, reason, H.unitAt && H.tileAt && H.barrierAt ? Math.min(picked.length, Roster.openEdge(s, H).length) : picked.length) });   // the copy matches who can arrive (callers without the board helpers keep the full unit)
     const civ = (s.civilians ||= { hostileTo: [], members: [] });   // the crowd turns on the sentenced side
     if (!civ.hostileTo.includes(t.side)) civ.hostileTo.push(t.side);
     H.log(s, { kind: "dispatch", beat: "call", target: sentencedId, text: `The verdict asks for cuffs: ${t.name} is sentenced, and the call goes out.` });
     return { ok: true, beats: d.beats };
-  }
-  function edgeTiles(s, H) {
-    // PD-01: arrival uses the ordinary movement rules — blocking terrain,
-    // any unit standing there (actors and wild units alike), and standing
-    // barriers all close a tile (queries.js move legality).
-    const open = (x, y) => x >= 0 && y >= 0 && x < s.arena.w && y < s.arena.h
-      && !H.tileAt(s, x, y).blocksMove && !H.unitAt(s, x, y)
-      && (!H.barrierAt(s, x, y) || H.barrierAt(s, x, y).passable);
-    const out = [];
-    for (let x = 0; x < s.arena.w; x++) for (const y of [0, s.arena.h - 1]) if (open(x, y)) out.push([x, y]);
-    for (let y = 1; y < s.arena.h - 1; y++) for (const x of [0, s.arena.w - 1]) if (open(x, y)) out.push([x, y]);
-    return out;
   }
   function arrive(s, H) {
     const d = state(s);
     if (!d.pending || d.arrived) return [];
     d.arrived = true; d.pending = false;
     const t = s.actors[d.sentenced], ch = H.C.characters.police_officer;
-    const edge = edgeTiles(s, H);
-    if (!t || !ch || !edge.length) {
+    const reach = t && ch ? Math.min(RULES.officers, Roster.openEdge(s, H).length) : 0;
+    if (!reach) {
       H.log(s, { kind: "dispatch", beat: "noUnit", text: "The call goes out, but no unit can reach the scene." });
       // the sentence still stands: with no officer to take them, the sentenced are led out as before the call existed
       if (t && !t.defeated && H.submitFoe) H.submitFoe(s, s.actors[d.by] || s.actors.player || t, t, "incarcerated");   // the court's caller, else the player (submitFoe reads the submitter)
       return [];
     }
-    // PD-01: each spot is reserved as it is picked (shifted out of the
-    // pool), so two officers never share a tile. One legal tile means one
-    // officer walks in alone; zero means the no-unit fallback above.
-    const near = ([x, y]) => Math.abs(x - t.x) + Math.abs(y - t.y);
-    const pool = edge.slice().sort((p, q) => near(p) - near(q));
-    const spots = [pool.shift()];
-    if (pool.length) {
-      const far = ([x, y]) => Math.abs(x - spots[0][0]) + Math.abs(y - spots[0][1]);
-      pool.sort((p, q) => far(q) - far(p));
-      spots.push(pool.shift());   // opposite edges: the scene is surrounded, not crowded
-    }
-    const ids = [];
-    const crew = d.usedNames.slice(-RULES.officers).slice(0, spots.length);
+    // One legal tile means one officer walks in alone; zero means the no-unit fallback above. Two stand at opposite edges:
+    // the scene is surrounded, not crowded (law/roster.js places).
+    const crew = d.usedNames.slice(-RULES.officers).slice(0, reach);
     if (crew.length < RULES.officers) H.log(s, { kind: "dispatch", beat: "shortUnit", text: `Only one unit can reach the scene: ${crew.map(surname).join(", ")} walks in alone.` });
-    crew.forEach((name, i) => {
-      const at = spots[i], id = `dispatch-${surname(name).toLowerCase()}`;
-      if (s.actors[id]) return;
-      // PD-02: a fresh badge, built clean — never cloned from the player, so
-      // no form, focus, summon, Toriyama/retrocausality state or other
-      // lifecycle flag can leak across. Every field is a clean default or
-      // the police kit; absent-on-fresh fields (form, summons, concealment,
-      // conditions) stay absent.
-      const a = { id, character: "police_officer", name, category: "civilian", side: "civilian",
-        sprite: ch.sprite, ai: "police_officer", controller: "ai", posture: "aggressive",
-        permanentAlly: false, selectedConfig: null, x: at[0], y: at[1],
-        maxLF: 80, lf: 80, pf: s.rules.maxPF, maxPF: s.rules.maxPF, ultimateCharge: 0,
-        primary: ch.primary, secondary: ch.secondary, reserve: [], reserveSlots: 0,
-        lens: H.clone(ch.lens || {}), level: 1, xp: 0, proficiency: 1, traits: [...(ch.traits || [])],
-        passives: {}, abilities: [], aiAbilities: null, learned: [], inventory: [], inventoryCapacity: 2,
-        reaction: 0, ownerTurns: 0, boss: null, size: null, massive: false,
-        tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0,
-        moved: false, acted: false, guardUsedThisTurn: false, defeated: false, notArrived: false, arrivesRound: null,
-        eventActor: true, eventRole: "dispatch", aggressive: true, persuaded: false, standDownUntil: null,
-        willpower: 10, maxWillpower: 10, hunting: t.id, forceTarget: t.id, forceTargetUntil: 999,
-        dispatch: { cutscene: true, target: t.id },
-        vows: [], rite: null, riteAugment: null, inspiration: 0, role: null, audition: null,
-        typecast: null, bond: null, soul: s.rules.soul?.max ?? null, maxSoul: s.rules.soul?.max ?? null, husk: false,
-        soulKind: ch.soulKind || null, arrivesFor: null, summonGroup: null, beliefStrength: 0, beliefSummonUsed: false,
-        birdMountain: { charge: 0, red: null, feast: null, vows: {} }, bossAbilityIds: [], bristleconeUsed: false,
-        earthStock: 0, flowOn: false, focus: null, heldFragments: [], inspiredBy: {}, lanyardUsed: false,
-        lastChargeConcept: null, lastDamageType: null, lastRecoverTurn: -99, lastTechniqueConcept: null,
-        pendingSwap: null, perkApAdd: 0, quickenedSpent: {}, teleology: { heading: null, phiDebt: 0, servings: {} },
-        titles: [], walkedThisTurn: 0, waterContact: null, waterDepth: "dry", waterSafeAt: null,
-        status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null, immovable: null, exposed: null, attention: null, rangeBuff: null, tippingPoint: null, ambush: null, catharsis: null, drowning: null } };
-      s.actors[id] = a;
-      H.wheelhouseSettle?.(s, a, ch);   // a hotbuild badge rolls on arrival, like any NPC spawn (W0a)
-      if (!s.order.includes(id)) s.order.push(id);
-      s.disclosures[id] = {}; s.knowledge[id] = {}; s.observedAbilities[id] = [];
-      for (const other of Object.keys(s.actors)) {
-        (s.knowledge[other] ||= {})[id] ||= { secondary: true, lens: true, abilities: {} };
-        if (other !== id) s.knowledge[id][other] = { secondary: true, lens: true, abilities: {} };
-      }
-      const members = (s.civilians ||= { hostileTo: [], members: [] });
-      if (!members.members.includes(id)) members.members.push(id);
-      d.officers.push({ id, name }); ids.push(id);
-    });
+    const sent = Roster.send(s, H, { branch: "police", reason: d.reason, target: t.id, by: d.by || null, near: t, surround: true, seats: crew.map((name) => ({
+      who: "police_officer", id: `dispatch-${surname(name).toLowerCase()}`, name, life: 80, role: "dispatch",
+      with: { dispatch: { cutscene: true, target: t.id }, soulKind: ch.soulKind || null } })) });
+    const ids = sent.map((a) => a.id);
+    d.officers.push(...sent.map((a) => ({ id: a.id, name: a.name })));
     const who = d.officers.map((o) => o.name).join(" and ");
-    H.log(s, { kind: "dispatch", beat: "arrive", target: d.sentenced, tiles: spots.slice(0, ids.length),
+    H.log(s, { kind: "dispatch", beat: "arrive", target: d.sentenced, tiles: sent.map((a) => [a.x, a.y]),
       text: `${who} ${ids.length === 1 ? "walks" : "walk"} in: ${t.name} is to be cuffed, arrested, and held. The ledger writes who came.` });
     return ids;
   }

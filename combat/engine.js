@@ -8,6 +8,7 @@
 (function (root, factory) {
   const Observation = typeof module === "object" && module.exports ? require("./insight/observation.js") : root.ConceptCombatObservation;
   const Tourist = typeof module === "object" && module.exports ? require("./bystanders/tourist.js") : root.ConceptCombatTourist;
+  const Pip = typeof module === "object" && module.exports ? require("./bystanders/pip.js") : root.ConceptCombatPip;
   const Sight = typeof module === "object" && module.exports ? require("./terrain/sight.js") : root.ConceptCombatSight;
   const Belief = typeof module === "object" && module.exports ? require("./insight/belief-conversion.js") : root.ConceptCombatBeliefConversion;
   // Live graph (graph/live.js): graph-data relationships applied at hit time. Optional: absent, nothing changes.
@@ -34,9 +35,9 @@
   const Workflow = typeof module === "object" && module.exports ? require("./ai/workflow.js") : root.ConceptCombatWorkflow;
   const UtilityAI = typeof module === "object" && module.exports ? require("./ai/utility.js") : root.ConceptCombatUtilityAI;
   const Visitors = typeof module === "object" && module.exports ? require("./visitors/visitors.js") : root.ConceptCombatVisitors;
-  if (typeof module === "object" && module.exports) module.exports = factory(Observation, Tourist, require("./emergent/postures.js"), require("./classes/president.js"), Sight, Belief, GraphLive, ClassRuntime, Director, RandomEvents, Climate, Auras, Parley, Bonds, Vows, MaidSystems, Workflow, UtilityAI, Communion, Traps, Tsukumogami, Imitation, EmergentIdeas, EnemySummons, MindDuel, Conversion, Courtroom, Dispatch, Presence, Debt, Sealing, Visitors, (() => { try { return require("fs").readFileSync(require("path").join(__dirname, "../../VERSION"), "utf8").trim(); } catch { return "dev"; } })());
-  else root.ConceptCombat = factory(Observation, Tourist, root.ConceptCombatPostures, root.ConceptCombatPresident, Sight, Belief, GraphLive, ClassRuntime, root.ConceptCombatDirector, RandomEvents, Climate, Auras, Parley, Bonds, Vows, MaidSystems, Workflow, UtilityAI, Communion, Traps, Tsukumogami, Imitation, EmergentIdeas, EnemySummons, MindDuel, root.ConceptCombatConversion, root.ConceptCombatCourtroom, root.ConceptCombatDispatch, root.ConceptCombatPresence, root.ConceptCombatDebt, root.ConceptCombatSealing, root.ConceptCombatVisitors, (root.ConceptCombatBuild && root.ConceptCombatBuild.version) || "dev");
-})(typeof self !== "undefined" ? self : this, function (Observation = null, Tourist = null, Postures = null, President = null, Sight = null, Belief = null, GraphLive = null, ClassRuntime = null, Director = null, RandomEvents = null, Climate = null, Auras = null, Parley = null, Bonds = null, Vows = null, MaidSystems = null, Workflow = null, UtilityAI = null, Communion = null, Traps = null, Tsukumogami = null, Imitation = null, EmergentIdeas = null, EnemySummons = null, MindDuel = null, Conversion = null, Courtroom = null, Dispatch = null, Presence = null, Debt = null, Sealing = null, Visitors = null, BUILD = "dev") {
+  if (typeof module === "object" && module.exports) module.exports = factory(Observation, Tourist, Pip, require("./emergent/postures.js"), require("./classes/president.js"), Sight, Belief, GraphLive, ClassRuntime, Director, RandomEvents, Climate, Auras, Parley, Bonds, Vows, MaidSystems, Workflow, UtilityAI, Communion, Traps, Tsukumogami, Imitation, EmergentIdeas, EnemySummons, MindDuel, Conversion, Courtroom, Dispatch, Presence, Debt, Sealing, Visitors, (() => { try { return require("fs").readFileSync(require("path").join(__dirname, "../../VERSION"), "utf8").trim(); } catch { return "dev"; } })());
+  else root.ConceptCombat = factory(Observation, Tourist, root.ConceptCombatPip, root.ConceptCombatPostures, root.ConceptCombatPresident, Sight, Belief, GraphLive, ClassRuntime, root.ConceptCombatDirector, RandomEvents, Climate, Auras, Parley, Bonds, Vows, MaidSystems, Workflow, UtilityAI, Communion, Traps, Tsukumogami, Imitation, EmergentIdeas, EnemySummons, MindDuel, root.ConceptCombatConversion, root.ConceptCombatCourtroom, root.ConceptCombatDispatch, root.ConceptCombatPresence, root.ConceptCombatDebt, root.ConceptCombatSealing, root.ConceptCombatVisitors, (root.ConceptCombatBuild && root.ConceptCombatBuild.version) || "dev");
+})(typeof self !== "undefined" ? self : this, function (Observation = null, Tourist = null, Pip = null, Postures = null, President = null, Sight = null, Belief = null, GraphLive = null, ClassRuntime = null, Director = null, RandomEvents = null, Climate = null, Auras = null, Parley = null, Bonds = null, Vows = null, MaidSystems = null, Workflow = null, UtilityAI = null, Communion = null, Traps = null, Tsukumogami = null, Imitation = null, EmergentIdeas = null, EnemySummons = null, MindDuel = null, Conversion = null, Courtroom = null, Dispatch = null, Presence = null, Debt = null, Sealing = null, Visitors = null, BUILD = "dev") {
   // The engine's parts, in install order (web/combat/engine/). Node requires them; the pages load them as scripts first.
   const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","christmas","christmas-toys","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","gaia-moves","kaiju-moves","dragon-moves","anime-orbit","instinct","injury","cards","wheelhouse","encounters"].map((name) => typeof module === "object" && module.exports
     ? require("./engine/" + name + ".js") : globalThis.ConceptCombatEngineParts[name.replace(/-([a-z])/g, (_m, ch) => ch.toUpperCase())]), Affinity = typeof module === "object" && module.exports ? require("./vows/affinity.js") : globalThis.ConceptCombatAffinity, VK = typeof module === "object" && module.exports ? require("./vows/vowkit.js") : globalThis.CombatVowKit;   // W4.5-6: vow-drive audit + declaration kit
@@ -49,6 +50,7 @@
     const C = content;
     const observationH = () => ({ insightRules, threatened:(s,a)=>!!H.Instinct?.threatened?.(s,a), Communion, Tsukumogami, Climate, paths, moveOptions:(...args)=>H.moveOptions(...args), hasSight, dreamSame, dist, actorAt, tileAt, moduleArena:(...args)=>H.moduleArena(...args), communeDiscount:(...args)=>H.communeDiscount(...args), log });
     const touristH = () => ({ paths, tileAt, actorAt, barrierAt, hasSight, dreamSame, log, costMul: H.costMul, plantInfo: o => ({name:vegetation?.label?.(o)||o.type,thumbnail:vegetation?.data?.species?.[o.type]?.sheet ? `combat/sprites/plants/${o.type}-3.png` : `combat/sprites/objects/${o.form||"groundcover"}.png`}), moveOptions: (...args) => H.moveOptions(...args) });
+    const pipH = () => ({ paths, tileAt, actorAt, barrierAt, hasSight, dreamSame, log, costMul: H.costMul, plantInfo: o => ({name:vegetation?.label?.(o)||o.type,thumbnail:vegetation?.data?.species?.[o.type]?.sheet ? `combat/sprites/plants/${o.type}-3.png` : `combat/sprites/objects/${o.form||"groundcover"}.png`}), moveOptions: (...args) => H.moveOptions(...args) });
     const Performers = ClassRuntime?.performers;
     const Stealth = ClassRuntime?.stealth;
     const borrowedPools=new WeakMap();
@@ -101,7 +103,7 @@
     }
     // ClassRuntime helpers: the engine primitives the class runtime is allowed to use.
     const relayH = () => ({ ...classH(), strikeRange: (s, a) => H.strikeRange(s, a), manifest: (s, a, id) => manifest(s, a, id), target: (...p) => H.target(...p) });
-    const classH = () => ({ bodyHold: H.bodyHold, footprint: H.footprint, lensOf, coversTile, States: H.States, Injury: H.Injury, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, carry: H.carry, dist, actorAt, inside, tileAt, barrierAt, heightAt, addStun, applyEntryEffects, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
+    const classH = () => ({ bodyHold: H.bodyHold, footprint: H.footprint, lensOf, coversTile, States: H.States, Injury: H.Injury, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, standAfter: H.standAfter, carry: H.carry, dist, actorAt, unitAt, inside, tileAt, barrierAt, heightAt, addStun, applyEntryEffects, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
       ability:id=>ab(id), conceptChannel:id=>C.conceptDamageTypes[id], accountItems,
       releaseSong:(s,a,radius)=>{for(const u of Performers.units(s))if(dist(s,a.x,a.y,u.x,u.y)<=radius&&dreamSame(s,a.x,a.y,u.x,u.y)&&s.actors[u.status?.held?.by]?.side!==u.side)delete u.status?.held;
         s.terrainEffects=(s.terrainEffects||[]).filter(e=>!(e.kind==="pastedFragment"&&e.side!==a.side&&e.tiles.some(([x,y])=>dist(s,a.x,a.y,x,y)<=radius&&dreamSame(s,a.x,a.y,x,y))));},
@@ -396,7 +398,7 @@
       for(const spec of opts.initialSummons || []) {
         if(!summonRules || !s.actors[spec.owner]) throw new Error("Initial summon needs its owner and summon rules.");
         const raw=summonRules.makeSummonActor(spec.key,{owner:spec.owner,at:spec.at,spawn:s});
-        const summon=liveSummon(s,s.actors[spec.owner],raw);s.actors[summon.id]=summon;s.order.splice(1,0,summon.id);
+        const summon=liveSummon(s,s.actors[spec.owner],raw);s.actors[summon.id]=summon;standAfter(s,summon.id,spec.owner);
         s.disclosures[summon.id]={};s.summonUsed.push(summonRules.usedKey(spec.owner,spec.key));s.observedAbilities[summon.id]=[];
         if(insightRules) {const deck=insightRules.buildDeck({key:"summon:*",kind:"summon"},{seed:s.seed});s.insight.decks[summon.id]=deck;s.insight.knowledge[summon.id]=insightRules.spawnKnowledge(deck);}
       }
@@ -432,8 +434,10 @@
         u.passives.healPerTurn = 6; u.passives.healPerTurnName = "void flesh";
       }
       H.froganRegen(s);   // Boss Frogan IR3: boss-only regeneration + open trait card (queries.js, core budget)
-      // Fixed alternating initiative; the opener is selectable for testing, and a round starts with them.
-      const opener = s.order.indexOf(opts.startingActor || rules.startingActor);
+      // A battle that asks for the roll gets a rolled order (engine/turns.js), whoever is named to open. The rest keep their list, turned to the named opener.
+      // fixedInitiative (on the encounter or the options) is a lesson or a staged fight: it never rolls. "They move first" leads round 1 with that side.
+      const rolled = opts.rollInitiative && !opts.fixedInitiative && !enc?.fixedInitiative ? rollOrder(s, opts.rollSeed ?? s.seed, opts.scenario?.theyOpen && opts.startingActor !== "player" ? s.actors[opts.startingActor]?.side || "enemy" : null) : null;
+      const opener = rolled ? -1 : s.order.indexOf(opts.startingActor || rules.startingActor);
       if (opener > 0) s.order = s.order.slice(opener).concat(s.order.slice(0, opener));
       if (modeRules && s.mode !== "classic") {
         const enemies = Object.values(s.actors).filter((a) => a.side === "enemy" && !a.notArrived);   // reinforcements still to arrive can't be the mark
@@ -442,7 +446,7 @@
         s.modeSetup = modeRules.setupMode(s.mode, { arena: modeArena, hero: "player", enemies, seed: s.seed, rules: s.rules });   // rules: a scenario objective decides what is laid (SC19 exit)
       }
       if(opts.focusedDreamTest) { s.focusedDreamTest=true; s.actors.player.ultimateCharge=100; }
-      log(s, { kind: "phase", text: `${opts.title || enc.name}. ${s.order.map((id) => s.actors[id].name).join(" → ")} (fixed initiative).` });
+      log(s, { kind: "phase", text: `${opts.title || enc.name}. ${rolled ? rolled.text : `${s.order.map((id) => s.actors[id].name).join(" → ")} (fixed initiative)`}.`, ...(rolled?.why.length ? { why: rolled.why } : {}) });
       H.hunterEntrance(s);
       for (const actor of Object.values(s.actors)) if (actor.hitSquad === "grey") Visitors?.squadArrival(s, actor, H);
       for (const actor of Object.values(s.actors)) if (actor.selectedConfig) log(s, { kind: "loadout", actor: actor.id, text: `${actor.name} draws configuration ${actor.selectedConfig.label} (${actor.selectedConfig.id}) from their concept pool.` });
@@ -464,6 +468,7 @@
         ? { kind: "dream", name: b.name, maxLF: b.maxLF || 40, mind: { ...b.mind, dream: { ...(b.mind.dream || {}), key: b.mind.key } } }   // a tamed monster of the mind, kept between battles (2026-10-14)
         : { kind: b.kind, name: b.name || wildRules.data.monsters[b.kind].name, maxLF: b.maxLF || wildRules.data.monsters[b.kind].lf }); }
       if (opts.tourist || (opts.randomizeNPCs && opts.tourist !== false && (s.seed % 5 === 0))) Tourist?.spawn(s,touristH(),typeof opts.tourist === "object" ? opts.tourist : {});
+      if (opts.pip) Pip?.spawn(s,pipH(),typeof opts.pip === "object" ? opts.pip : {});
       H.scenarioCivilians(s, opts);   // scenario start hooks (engine/factions.js)
       H.petsArrive(s, opts); H.Cards?.init(s,opts);   // Kaiba the cat, and Kaipo (engine/kaipo.js)
       H.armDrilledPucks?.(s); H.States?.battleStart(s); H.openCourt?.(s, opts); beginRound(s);   // States: startStates + presence breakers
@@ -551,7 +556,7 @@
       }
     }
     function recordBattleMirrorOutcome(s) {
-      if (s.outcome) { Vows?.finishTeaVows(s, { log }); Tourist?.settle(s, touristH()); H.Rep?.settle?.(s); }
+      if (s.outcome) { Vows?.finishTeaVows(s, { log }); Tourist?.settle(s, touristH()); Pip?.settle(s, pipH()); H.Rep?.settle?.(s); }
       if (!mirrorRules || !s.self || !s.outcome) return;
       recordMirrorEvent(s, { kind: "battleEnd", won: s.outcome.winner === "player", mode: s.mode,
         correctAnswers: s.summonCorrectAnswers || 0, lfLostByRound2: s.mirror.lfLostByRound2 || 0,
@@ -1200,7 +1205,7 @@
     // Post-Humanity, Inspiration and Contains Multitudes live in engine/ledgers.js (a part, reached as H.PostHuman,
     // H.Inspiration, H.Multitudes).
     const H = {
-      Observation, observationH, Tourist, touristH, Auras, Belief, Bonds, C, CRAFT, CRAFT_OWN, ClassRuntime, Climate, Communion, DIRS, EM, EmergentIdeas, EnemySummons, FEAR, GraphLive, INTERDICT, Imitation, MED, MaidSystems,
+      Observation, observationH, Tourist, touristH, Pip, pipH, Auras, Belief, Bonds, C, CRAFT, CRAFT_OWN, ClassRuntime, Climate, Communion, DIRS, EM, EmergentIdeas, EnemySummons, FEAR, GraphLive, INTERDICT, Imitation, MED, MaidSystems,
       Parley, Conversion, Courtroom, Dispatch, Presence, Debt, Sealing, Performers, Postures, President, REVEAL, RITUAL, RandomEvents, SHADE, Sight, Stealth, Traps, Tsukumogami, UtilityAI, Visitors, Vows, Affinity, VK, WX, Workflow, ab, abilitiesOf, Director, MindDuel,
       accountItems, activeTerrainEffect, actorAt, addRandomTerrain, addStun, allyLook, answerTransfer, archivistTestOptions, auraH, barrierAt,
       borrowedPools, bossAbilityIds, bossRules, cannotSwim, classH, compositionEdge, conceptName, content, coversTile, create,
@@ -1230,7 +1235,7 @@
     const {
       knownEnemyTraps, chanted, endRitual, ritualTick, beadBeast, beastTick, applyPoison, poisonTick, fearless, fearCheck, heroFell, onEdge,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
-      focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions, beginRound, patchAt, createSuccessionPatch, setPatchStage, advanceSuccessionRound, disturbSuccession, startTurn,
+      focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions, beginRound, rollOrder, standAfter, patchAt, createSuccessionPatch, setPatchStage, advanceSuccessionRound, disturbSuccession, startTurn,
       continueTurnStart, summonSnapshot, applySummonUltimateEffects, expire, endTurn, revealDreamSummons, applyRevealEffect, trueFormFieldAt,
       syncTrueFormFields, applyTrueFormReveal, runTrueFormTechnique, applyTrueFormEffects, eatMushroom, fullCourtPressOptions, closeDreamSummons,
       checkDreamCollapse, resolveDreamRound, registerDreamActor, resolveRandomDreamRift, resolveDreamAppearances, advance, communeAlly, applyGaiaBoons, rootFallenPlants,
@@ -1239,7 +1244,7 @@
       aiFailure, aiSnapshot, aiLearnResult, apply, stallPreview, handlers, resolvePrune, resolveAbility, resolveDreamAbility, moduleArena, engineArena,
       applyTerrainEvents, applyTerrainDamage, knock, responseOptions, openResponseWindow, skipUnable, respond, closeResponseWindow, decider,
       moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, aiLastWorkflow, shownTrait,
-      aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, approach, retreat, lessonsOf, lessonMul, cannotDodge
+      aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, motivesOf, approach, retreat, lessonsOf, lessonMul, cannotDodge
     } = H;
     return { cards: H.Cards, rep: H.Rep, lines: H.lines, warfareEventOptions, eventParticipantsFor, create, apply, preview, targeting, moveOptions, jumpOptions, climbOptions, movementBudget: (s, id) => moveBudgetFor(s, s.actors[id]), movementStepCost: (...a) => H.stepCost(...a), maxRoomFor: (...a) => H.maxRoomFor(...a), availableAbilities, actionOptions, randomEncounterOptions, manifest: (s, id, abId) => H.quotedManifest(s, s.actors[id], abId),
       conveneOptions: (s, id) => Courtroom?.hasBench(s.actors[id], H) ? {
@@ -1276,6 +1281,7 @@
       testRegisterDreamActor: (s, raw, at) => H.registerDreamActor(s, raw, at, "dreamAppear", null),   // stage a dream creature without a Dream Space
       monsterCtx, concentrationProfile: (s, id, lost, opts) => H.concentrationProfile(s, s.actors[id], lost, opts), concentrationValue: (s, id, cand) => H.concentrationValue(s, s.actors[id], cand),
       aiScore: (s, id, cand) => score(s, id, cand),   // read-only: what the AI thinks a candidate action is worth (tests, sims)
+      testMotives: (s, id) => motivesOf(s, s.actors[id]),   // read-only: the stretched trait multipliers (tests; D1 pins the cap through this)
       aiLessons: (s, id) => lessonsOf(s, s.actors[id]), aiLessonMul: (s, id, cand) => lessonMul(s, s.actors[id], cand, lessonsOf(s, s.actors[id])),   // read-only: what this unit has learned this battle
       approach: (s, id) => approach(s, s.actors[id]), retreat: (s, id) => retreat(s, s.actors[id]),   // fallback moves (tests, sims)
       responseOptions: (s) => s.pending ? responseOptions(s, s.actors[decider(s).actor], s.pending.inst) : [],

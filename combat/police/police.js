@@ -2,9 +2,9 @@
 // Chain-of-justice: halt, cuff, seize, detain. Cuffs find the concealed;
 // the locker keeps what it takes. State is JSON-only; no randomness here.
 (function(root,factory){
- if(typeof module==='object'&&module.exports)module.exports=factory(require('../stealth/stealth.js'));
- else root.ConceptCombatPolice=factory(root.ConceptCombatStealth);
-})(typeof self!=='undefined'?self:this,function(Stealth){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('../stealth/stealth.js'),require('../law/roster.js'));
+ else root.ConceptCombatPolice=factory(root.ConceptCombatStealth,root.ConceptCombatRoster);
+})(typeof self!=='undefined'?self:this,function(Stealth,Roster){
  const IDS=new Set(['halt','cuff','evidence','takedown','arrest']);
  const status=u=>(u.status||={});
  const active=(x,a)=>x&&(x.until==null||x.until>=a.ownerTurns);
@@ -108,14 +108,6 @@
  }
  const isCopUnit=a=>a&&a.character==="police_officer";
  const isVillain=u=>!!u&&(u.character==="super_villain"||(u.primary==="dependency"&&u.secondary==="deception"));
- function edgeSpot(s,H,near){
-  const open=(x,y)=>x>=0&&y>=0&&x<s.arena.w&&y<s.arena.h&&!H.tileAt(s,x,y).blocksMove&&!H.actorAt(s,x,y);
-  const edge=[];
-  for(let x=0;x<s.arena.w;x++)for(const y of [0,s.arena.h-1])if(open(x,y))edge.push([x,y]);
-  for(let y=1;y<s.arena.h-1;y++)for(const x of [0,s.arena.w-1])if(open(x,y))edge.push([x,y]);
-  edge.sort((p,q)=>(Math.abs(p[0]-near.x)+Math.abs(p[1]-near.y))-(Math.abs(q[0]-near.x)+Math.abs(q[1]-near.y)));
-  return edge[0]||null;
- }
  function turnStart(s,a,H){
   // Hunting maintenance: a hunter whose quarry is subdued, down, or gone stands down; else the focus holds.
   if(a.hunting){
@@ -131,30 +123,10 @@
   const atRound=s.round+1+Math.floor(H.seededChance(`${s.seed}:herocall:when`)*3);
   const side=villain.side==="player"?"enemy":"player";
   const picks=n===1?(H.seededChance(`${s.seed}:herocall:who`)<0.5?["super_hero"]:["super_heroine"]):["super_hero","super_heroine"];
-  let placed=0;
-  for(const chId of picks){
-   const spot=edgeSpot(s,H,villain);
-   if(!spot)continue;
-   const ch=H.C.characters[chId],id=`hero-${chId}-${s.round}`;
-   if(s.actors[id])continue;
-   const base=s.actors.player||Object.values(s.actors)[0];
-   const h=H.freshBody?H.freshBody(base,s):structuredClone(base);   // a fresh body, not the player's form (2026-10-27)
-   Object.assign(h,{id,character:chId,name:ch.name,category:"hero",side,sprite:ch.sprite,ai:chId,controller:"ai",posture:"aggressive",
-    permanentAlly:false,selectedConfig:null,x:spot[0],y:spot[1],maxLF:100,lf:100,pf:s.rules.maxPF,maxPF:s.rules.maxPF,ultimateCharge:0,
-    primary:ch.primary,secondary:ch.secondary,reserve:[],reserveSlots:0,lens:structuredClone(ch.lens||{}),level:1,xp:0,proficiency:1,
-    traits:[...(ch.traits||[])],passives:{},abilities:[],aiAbilities:null,learned:[],inventory:[],inventoryCapacity:2,
-    reaction:0,ownerTurns:0,boss:null,size:null,massive:false,tempo:0,tempoCapacity:0,bankedTempo:0,tempoDebt:0,tempoSpent:0,actionsThisTurn:0,
-    moved:false,acted:false,guardUsedThisTurn:false,defeated:true,notArrived:true,arrivesRound:atRound,arrivesFor:villain.id,
-    eventActor:true,eventRole:"superhero",aggressive:true,persuaded:false,standDownUntil:null,willpower:10,maxWillpower:10,
-    hunting:villain.id,forceTarget:villain.id,forceTargetUntil:999,
-    vows:[],rite:null,riteAugment:null,inspiration:0,role:null,audition:null,typecast:null,bond:null,soul:s.rules.soul?.max??null,maxSoul:s.rules.soul?.max??null,husk:false});   // fresh badge, as the officer spawn: no inherited vows, rites, roles, bonds or souls
-   h.status={guard:null,ward:null,parry:null,membrane:null,anchor:null,stun:null,entangled:null,immovable:null,exposed:null,attention:null,rangeBuff:null,tippingPoint:null,ambush:null,catharsis:null,drowning:null};
-   s.actors[id]=h;
-   if(!s.order.includes(id))s.order.push(id);
-   s.disclosures[id]={};s.knowledge[id]={};s.observedAbilities[id]=[];
-   placed++;
-  }
-  if(!placed)return;
+  const from=s.actors.player||Object.values(s.actors)[0];
+  const sent=Roster.send(s,H,{branch:"heroes",reason:"villain",target:villain.id,by:a.id,side,near:villain,arrivesRound:atRound,
+   seats:picks.map(who=>({who,id:`hero-${who}-${s.round}`,life:100,category:"hero",role:"superhero",from}))});
+  if(!sent.length)return;
   s.heroCall={villain:villain.id,atRound};
   say(s,H,a,`${a.name} calls it in: backup against ${villain.name} arrives round ${atRound}.`,["Defeat the villain first and the call is cancelled."]);
  }

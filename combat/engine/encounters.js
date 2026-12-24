@@ -65,7 +65,7 @@
       const objName = { classic: "Classic", survive: "Survive", totalVictory: "Total victory", escape: "Escape", assassinate: "Assassinate" }[scenario.objective];
       Object.assign(out, { mode: scenario.objective, rollWeather: true, scenario,
         startingActor: scenario.theyOpen ? participants[1].id : "player",
-        title: `Random scenario: ${objName} · ${scenario.terrain} · ${count} opponent${count === 1 ? "" : "s"}${scenario.ally ? ` · with ${C.characters[scenario.ally]?.name || scenario.ally}` : ""} · ${scenario.theyOpen ? "they move first" : "you move first"}` });
+        title: `Random scenario: ${objName} · ${scenario.terrain} · ${count} opponent${count === 1 ? "" : "s"}${scenario.ally ? ` · with ${C.characters[scenario.ally]?.name || scenario.ally}` : ""}${scenario.theyOpen ? " · they move first" : ""}` });
     }
     // Hit squad HS4: the rare random team fight. R-20261220-33: with company aboard at level 30+,
     // one roll in twenty-five fields the squad instead of the rolled foes — team
@@ -92,7 +92,18 @@
         out.theme = { id: "scenario-hitSquadTeam", title: "The Team Fight", text: HSQD.squadLine(HSQD.ROSTER, hsNames) };   // HS4: the opening is the only new string
       }
     }
+    seatHunt(out, seed, arenaData);
     return out;
+  }
+  // Half-breed HL2 (claude-half-breed-lineage-spec section 2): a half-breed on either side from the start brings Greedigut one time in four. His own seed hash, asked last, so no other roll moves.
+  function seatHunt(out, seed, arenaData) {
+    const R = C.rules.tenancy?.greedigut?.hunt, who = (p) => (p.id === "player" && C.characters[out.mainCharacter] ? out.mainCharacter : p.character);
+    const born = (p) => !p.eventActor && [...(C.characters[who(p)]?.traits || []), ...(p.traits || [])].some((t) => (t?.id || t) === "interdimensionalLineage");
+    if (!R || !RandomEvents || !out.participants.some(born) || RandomEvents.hash(seed, "greedigut:hunt") >= R.chance) return;
+    const [event] = RandomEvents.create(seed, { force: { hunt: { type: "greedigut", hunt: true, rolled: true } }, checkpoints: [{ id: "hunt", round: R.round, label: `Round ${R.round}` }] });
+    out.participants.push(...eventParticipantsFor([event], out.participants, arenaData));
+    const later = out.randomEventSchedule.findIndex((e) => e.round > event.round);
+    out.randomEventSchedule.splice(later < 0 ? out.randomEventSchedule.length : later, 0, event);
   }
   // The units a schedule's events will bring, each given an edge tile now and a round to arrive in. Fills each
   // event's actorIds. Used by random encounters and by Warfare.

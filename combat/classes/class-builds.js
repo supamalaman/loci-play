@@ -604,6 +604,10 @@
       granite_chin: { trigger:"the first damage it takes each round", effect:{flat:-2, minPotency:0}, bound:"first damage of the round only; previews never stamp", counter:"Hit it twice: the chin catches only the first." },
       home_cage: { trigger:"it ends its turn adjacent to a wall or the arena edge", effect:{ward:3, cap:3}, bound:"tops its own ward to 3; never adds, and a bigger ward is left alone", counter:"Drag it off the wall; burn the ward first." },
     }, "mma-fighter-alternate"),
+    gladiatrix: B(["shieldCheck","laurelGuard","catsLeap","measuredCut","theSandDecides"], {primaryBasic:"shieldCheck", primaryRefined:"laurelGuard", secondaryBasic:"catsLeap", secondaryRefined:"measuredCut"}, {
+      crowd_holds: { trigger:"Shield Check or Cat's Leap lands, Laurel Guard catches a foe's blow, or a foe draws her blood", effect:{suspense:1, cap:3}, bound:"each of the four counts once until she cuts; never above 3", counter:"Watch her lamps and step away when two are lit." },
+      blood_on_the_sand: { trigger:"the first time each round a foe draws her blood", effect:{suspense:1}, bound:"once a round, and once until she cuts", counter:"Hit her once and hard, not often." },
+    }, "catgirl-gladiatrix"),
   };
   return { builds };
 });

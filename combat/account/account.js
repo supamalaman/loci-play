@@ -105,6 +105,9 @@
       // Vivipary VVp (muse-vivipary-spec; R-20261206-19): read in terrain/propagule.js land() via owner.perkMods.ranks.nurseryHand; matureYoung keeps the bonus (VVq, R-20261212-07).
       nurseryHand: { name: "Nursery Hand", cap: 2, requiresDeed: { id: "communed", n: 3 },
         text: "Young mangroves your communed mangrove drops root with +3 LF per rank, and keep it when they grow." },
+      // Living tiles L3p (claude-bryophyte-spec; R-20261206-19): read in engine/damage.js reconcileFields. Only moss the holder seeded counts.
+      mossbond: { name: "Mossbond", cap: 2, requiresDeed: { id: "matStands", n: 3 },
+        text: "Held by the mat: when you leave cushion moss you own, Cushioned stays until the end of your next move instead of ending at once. Rank 2: it stays until the end of your second move." },
       // Interaction perks S2 (claude-interaction-perks-RTB): Board/Bingo/night/verbs/cook/care. Ranks ride a.perkMods.ranks.
       huntersLicense: { name: "Hunter's License", cap: 1, requiresDeed: { id: "boardJobs", n: 3 },
         text: "The Notice Board keeps a fourth posting for you." },
@@ -221,6 +224,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     account.soulSeed = Math.floor(hash(`${name}:${created || ""}:${seed}:${Math.random()}`) * 0xffffffff) + 1;   // Item Souls IS0: persisted roll seed
     account.souls = normalizeSouls();
     account.allies = { list: {} };   // AL1 (R-20261217-33): permanent-ally list keyed by canonical character id
+    account.allyship = {};   // Allyship AS1: story bars by the same ids; a character's first scene opens the record, never recruitment
     if (choose || rules.familiarTokens) account.familiars = { tokens: tokensEarnedAt(1), picks: [], lastPick: null, done: false };   // a new account chooses its first familiar (S2 draws the scene)
     if (choose) account.familiarLoadout = { ids: null };   // S5: a new account is the only capped one (ids null = not chosen yet: the first 3 owned)
     return { ...account, unlocked: unlocksUpTo(account, 1) };
@@ -309,6 +313,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     if (BondLedger()) next.bonds = BondLedger().noteBattle(next, result.foughtBeside).bonds || next.bonds;   // Bonds B1: fought beside a character you have met is one `battle` memory, once (spec 1.2)
     const bondSettle = BondLedger() && BondLedger().settlePromises ? BondLedger().settlePromises(next, result) : null;   // Bonds B2a: every promise made before this battle is checked by its result (spec 1.4)
     if (bondSettle) next.bonds = bondSettle.account.bonds || next.bonds;
+    next.allyship = besideAllyship(next.allyship, result.foughtBeside);   // Allyship AS1: a battle fought beside someone whose story has begun
     const lines = [`+${xp} XP`];
     if (level > before) lines.push(`Level ${level}!`);
     if (gained > 0) lines.push(`+${gained} perk point${gained === 1 ? "" : "s"}`);
@@ -483,7 +488,9 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   // Real battles only (the caller skips tests, like the victory ledger); bosses, the Boss Rush and the secret-warrior
   // encounters write none (Decision 6, recommended). Per-foe memory (Mala, 2026-10-30, D11): the first persuaded/sealed
   // deed against a character pays 1, the second 0.5, the third and later 0 (fractions count toward gates; shown floored).
-  const DEED_TEXT = { persuaded: "foes persuaded", sealed: "foes sealed", storm: "wins in rain or squall", sun: "wins under clear sun or heat",
+  const DEED_TEXT = {
+    matStands: "rounds ended on your own moss",   // L3p
+    persuaded: "foes persuaded", sealed: "foes sealed", storm: "wins in rain or squall", sun: "wins under clear sun or heat",
     nightWins: "wins at night", nightReveal: "foes brought out of hiding by night", mended: "MENDs", salvaged: "SALVAGEs", cooked: "meals cooked", communed: "plants communed", boardJobs: "Board jobs done",
     busks: "busks", hires: "Hall hires", debtsCleared: "debts cleared in full", careSessions: "care sessions on gear", matureLedgers: "ledgers matured", crafted: "vessels fired", labVisits: "operations at the Lab",
     stanceHold3: "3-round stances held", stanceHeavyAnswer: "heavy attacks answered from a stance",
@@ -509,6 +516,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       storm: won && (weather === "rain" || weather === "squall"), sun: won && !night && (weather === "sunny" || weather === "heat"), nightWins: won && night,
       dryFooting: won && (state?.dryFootingLog || []).some((e) => mine(e.actor)),
       mended: count((e) => e.kind === "verb" && e.verb === 10 && mine(e.actor)), salvaged: count((e) => e.kind === "verb" && e.verb === 14 && mine(e.actor)),
+      matStands: (state?.matStandsLog || []).filter((e) => mine(e.actor)).length,   // L3p: rounds the player ended on a field of their own
       matureLedgers: count((e) => e.kind === "ledgerMatured" && mine(e.actor)),
       cooked: count((e) => e.kind === "cook" && mine(e.actor)), communed: count((e) => e.kind === "commune" && !e.gift && mine(e.target)),   // Gaia's free battle-start commune (gift) is no deed
       // The Cat-Owl deed (claude-cat-owl-unlock-spec CO2): a won battle that ends by night with a player-side reveal. bySide is the
@@ -526,6 +534,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     if (!rec || rec.boss || test) return { account, gained: {}, lines: [] };
     const deeds = { ...(account.deeds || {}) }, memory = { ...(account.deedMemory || {}) }, gained = {};
     const add = (id, n) => { if (n > 0) { deeds[id] = (deeds[id] || 0) + n; gained[id] = (gained[id] || 0) + n; } };
+    add("matStands", Math.max(0, Math.floor(rec.matStands || 0)));
     // one memory per character across persuade and seal (D11): the key is the foe, not the deed
     for (const id of ["persuaded", "sealed"]) for (const foe of rec[id] || []) { const k = `foe:${foe}`, seen = memory[k] || 0; memory[k] = seen + 1; add(id, seen === 0 ? 1 : seen === 1 ? 0.5 : 0); }
     for (const id of ["storm", "sun", "nightWins", "nightReveal", "dryFooting", "breakwaterCast"]) if (rec[id]) add(id, 1);
@@ -949,6 +958,51 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const ids = lock ? ["kaipo", ...listed] : [...known.keys(), ...listed];
     return [...new Set(ids)].filter((id) => id !== self).map((id) => ({ ...(known.get(id) || { id }), earned: listed.includes(id) }));
   }
+  // Allyship AS1 (muse-allyship-spec, R-20261222-68, -80, -87): account.allyship[characterId] =
+  // { love, friendship, competition, beside, ending }. `beside` counts the battles paid since the last scene.
+  // The Bonds ledger stays the memory underneath; these bars are the story's own score.
+  const ALLYSHIP_PATH = { love: "romance", friendship: "ally", competition: "rival" }, ALLYSHIP_BARS = Object.keys(ALLYSHIP_PATH);
+  const ALLYSHIP_STEPS = [20, 40, 60, 75];   // chapters open at the first three, the ending at the last
+  const ALLYSHIP_BAND = 10;   // percent: the top two bars this close open the hidden ending
+  const ALLYSHIP_BESIDE = 5;   // battles that pay between two scenes
+  function normalizeAllyship(raw) {
+    const out = {}, num = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+    for (const [id, r] of Object.entries(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {})) {
+      if (!allyId(id) || !r || typeof r !== "object" || Array.isArray(r)) continue;
+      out[id] = { love: num(r.love), friendship: num(r.friendship), competition: num(r.competition), beside: Math.min(ALLYSHIP_BESIDE, Math.floor(num(r.beside))),
+        ending: r.ending === "hidden" || Object.values(ALLYSHIP_PATH).includes(r.ending) ? r.ending : null };
+    }
+    return out;
+  }
+  // How many of the four steps the fullest bar has reached.
+  function allyshipStep(record) { const top = Math.max(...ALLYSHIP_BARS.map((b) => record?.[b] || 0)); return ALLYSHIP_STEPS.filter((at) => top >= at).length; }
+  // The ending: the one already earned, else what the bars say once the last step is reached, else null.
+  function allyshipEnding(record) {
+    if (record?.ending) return record.ending;
+    if (allyshipStep(record) < ALLYSHIP_STEPS.length) return null;
+    const [top, next] = ALLYSHIP_BARS.map((b) => [b, record[b] || 0]).sort((a, b) => b[1] - a[1]);
+    return (top[1] - next[1]) * 100 <= top[1] * ALLYSHIP_BAND ? "hidden" : ALLYSHIP_PATH[top[0]];
+  }
+  // One scene choice: two bars, both more than zero. Returns { account, record, crossed: [steps newly reached] }.
+  function grantAllyship(account, id, primary, secondary, main = 7, second = 3) {
+    if (!allyId(id)) throw new Error("allyship: need a canonical character id");
+    if (!ALLYSHIP_BARS.includes(primary) || !ALLYSHIP_BARS.includes(secondary) || primary === secondary) throw new Error(`allyship: a scene fills two different bars (got ${primary} and ${secondary})`);
+    if (![main, second].every((n) => Number.isFinite(n) && n > 0)) throw new Error("allyship: both amounts must be numbers above zero");
+    const all = normalizeAllyship(account?.allyship), was = all[id] || { love: 0, friendship: 0, competition: 0, beside: 0, ending: null };
+    const record = { ...was, [primary]: was[primary] + main, [secondary]: was[secondary] + second, beside: 0 };
+    record.ending = allyshipEnding(record);   // kept from here on: later points never change how a story ended
+    return { account: { ...account, allyship: { ...all, [id]: record } }, record, crossed: ALLYSHIP_STEPS.slice(allyshipStep(was), allyshipStep(record)) };
+  }
+  // A battle fought together: 1 friendship and 1 competition, only once a story has begun, and never onto a step.
+  function besideAllyship(raw, foughtBeside) {
+    const all = normalizeAllyship(raw);
+    for (const id of new Set(Array.isArray(foughtBeside) ? foughtBeside : [])) {
+      const r = Object.hasOwn(all, id) ? all[id] : null; if (!r || r.beside >= ALLYSHIP_BESIDE) continue;
+      for (const b of ["friendship", "competition"]) if (!ALLYSHIP_STEPS.some((at) => r[b] < at && r[b] + 1 >= at)) r[b] += 1;
+      r.beside += 1;
+    }
+    return all;
+  }
   function serialize(account) { return JSON.stringify(account); }
   // Tri-state save read (loop 1a19dca6b72): a missing key and valid JSON with no save in it (null, 0, false) both
   // read as a new player; only present-but-unparseable bytes are broken. The store's get() cannot tell the last
@@ -1049,6 +1103,7 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     d.sasquatch = normalizeSasquatch(a.sasquatch, d.wildFriends);   // SQ4A: persistent Sasquatch individual + wildFriends.sasquatch migration
     { const m = migrateAccountSouls(d); d.soulSeed = m.soulSeed; d.souls = m.souls; }   // Item Souls IS0: idempotent backfill for owned Care 150+ gear
     d.allies = normalizeAllies(a.allies);   // AL1: an old save has no list and loads empty
+    d.allyship = normalizeAllyship(a.allyship);   // Allyship AS1: an old save has none and loads empty
     return indexAllies(d);
   }
   // Fold the UI's earlier localStorage profile ({ xp, level, ... }) into a new account.
@@ -1065,5 +1120,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly };
+  return { indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly, grantAllyship, allyshipStep, allyshipEnding };
 });

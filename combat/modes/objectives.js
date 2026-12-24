@@ -12,7 +12,7 @@
 //             that form; lose when it falls or leaves the field, when no foe is left before it, or at the clock
 //   hold      win at the clock if a player unit stands in the zone and no enemy does; or at any time when no enemy stands; lose at the clock
 //             when the zone is not held ("pushed off": a loss at the clock, nobody has to be dead; the outcome carries no nonLethal flag)
-//   ward      win when the ward has escaped, or is alive at the clock, or no enemy stands; lose if the ward falls without escaping, or any named civilian falls (slice 5)
+//   ward      win when the ward has escaped, or is alive at the clock, or no enemy stands (unless endOnClear is false, CC1: the trip outlasts the field); lose if the ward falls without escaping, or any named civilian falls (slice 5)
 //   break     win when the named object's hp is gone, or no enemy stands; lose at the clock (slice 4, SC16)
 //   salvage   win when player-side carriers have gained n items this battle (event-counted pickups in mirror.salvagePicked, n = min(3, 2 × carriers)), or no enemy stands; lose at the clock (slice 4, SC17)
 //   bounty    win when the marked foe is defeated, or no enemy stands; lose if the mark escaped alive, or at the clock (slice 7, SC18)
@@ -75,8 +75,8 @@
       const ward = wardOf(snap, o), civs = namedCivilians(snap, o);
       if (civs.some((u) => u.defeated && !u.escaped)) return lose("A bystander fell.");
       if (ward && ward.escaped) return win("escaped", "The one you were watching for got out.");
-      if (ward && ward.defeated && !ward.escaped) return lose("The one you were watching for did not make it.");
-      if (!enemyStanding(snap)) return win("cleared", "No enemy fighter is left standing.");
+      if (ward && ward.defeated && !ward.escaped) return lose(ward.leaveReason === "carried home" ? "Pip was carried home: the trip reads failed." : "The one you were watching for did not make it.");
+      if (o.endOnClear !== false && !enemyStanding(snap)) return win("cleared", "No enemy fighter is left standing.");   // CC1 R-20261222-48: the trip outlasts the field clearing — it ends on the ward or the clock
       if (over) return o.onDeadline === "lose" ? lose(`Not clear by round ${deadline}.`) : win("clock", `They made it to round ${deadline}.`);
       return null;
     }

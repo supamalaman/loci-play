@@ -18,14 +18,14 @@
 //   resistKnock(s, a, t, H)                → true if the displacement is cancelled
 //   turnStart(s, a, H)                     → upkeep, expiry, strain, visited tiles
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./class-builds.js"),require("./esker.js"),require("../performers/performers.js"),require("../stealth/stealth.js"),require("../police/police.js"),require("../monkey/monkey.js"),require("../director/director.js"),require("../actor/actor.js"),require("../law/law.js"),require("../martial/martial.js"),require("./hot-pot.js"),require("../teleology/teleology.js"),require("../mise/mise.js"),require("../graph/homology-rules.js"),require("./posterity-suits.js"),require("../guests/guests.js"),require("./auditor-goblin.js"),require("./magenta-trickster.js"),require("./clown.js"),require("./burlesque-dancer.js"),require("./mma-fighter-alternate.js"));
-  else root.ConceptCombatClassRuntime = factory(root.ConceptCombatClassBuilds,root.ConceptCombatEsker,root.ConceptCombatPerformers,root.ConceptCombatStealth,root.ConceptCombatPolice,root.ConceptCombatMonkey,root.ConceptCombatDirector,root.ConceptCombatActor,root.ConceptCombatLaw,root.ConceptCombatMartial,root.ConceptCombatHotPot,root.ConceptCombatTeleology,root.ConceptCombatMise,root.ConceptCombatHomologyRules,root.ConceptCombatPosteritySuits,root.ConceptCombatGuests,root.ConceptCombatAuditor,root.ConceptCombatMagenta,root.ConceptCombatClown,root.ConceptCombatBurlesqueDancer,root.ConceptCombatMmaFighter);
-})(typeof self !== "undefined" ? self : this, function (CBmod, Esker, Performers, Stealth, Police, Monkey, Director, Actor, Law, Martial, HotPot, Teleology, Mise, Homology, Suits, Guests, Auditor, Magenta, Clown, Dancer, Mma) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./class-builds.js"),require("./esker.js"),require("../performers/performers.js"),require("../stealth/stealth.js"),require("../police/police.js"),require("../monkey/monkey.js"),require("../director/director.js"),require("../actor/actor.js"),require("../law/law.js"),require("../martial/martial.js"),require("./hot-pot.js"),require("../teleology/teleology.js"),require("../mise/mise.js"),require("../graph/homology-rules.js"),require("./posterity-suits.js"),require("../guests/guests.js"),require("./auditor-goblin.js"),require("./magenta-trickster.js"),require("./clown.js"),require("./burlesque-dancer.js"),require("./mma-fighter-alternate.js"),require("./gladiatrix.js"));
+  else root.ConceptCombatClassRuntime = factory(root.ConceptCombatClassBuilds,root.ConceptCombatEsker,root.ConceptCombatPerformers,root.ConceptCombatStealth,root.ConceptCombatPolice,root.ConceptCombatMonkey,root.ConceptCombatDirector,root.ConceptCombatActor,root.ConceptCombatLaw,root.ConceptCombatMartial,root.ConceptCombatHotPot,root.ConceptCombatTeleology,root.ConceptCombatMise,root.ConceptCombatHomologyRules,root.ConceptCombatPosteritySuits,root.ConceptCombatGuests,root.ConceptCombatAuditor,root.ConceptCombatMagenta,root.ConceptCombatClown,root.ConceptCombatBurlesqueDancer,root.ConceptCombatMmaFighter,root.ConceptCombatGladiatrix);
+})(typeof self !== "undefined" ? self : this, function (CBmod, Esker, Performers, Stealth, Police, Monkey, Director, Actor, Law, Martial, HotPot, Teleology, Mise, Homology, Suits, Guests, Auditor, Magenta, Clown, Dancer, Mma, Glad) {
   const reqCharity = () => require("./charity.js"), Charity = () => (typeof module === "object" && module.exports ? reqCharity() : (typeof self !== "undefined" ? self : globalThis).ConceptCombatCharity) || null;   // Charity IV2 (classes/charity.js), read lazily
   function canFundGift(s, a, fee) { return Charity().canFund(s, a, fee); }
   const reqChef = () => require("./chef.js"), Chef = () => (typeof module === "object" && module.exports ? reqChef() : (typeof self !== "undefined" ? self : globalThis).ConceptCombatChef) || null;   // Chef W2 (classes/chef.js), read lazily: no new factory argument
   const CB = CBmod.builds;
-  const CLASS_PAIRS = { auditor_goblin: ["laws_of_gods_of_men", "discovery"], agent_swarm: ["hardware", "cybernetic_ecology"], rapper:["lyricism","collage"], musician:["harmony","resonance"], bard:["harmony","complementarity"], jazz_musician:["lyricism","harmony"], knight: ["barrier", "interposition"], pharaoh: ["legitimacy", "boundary"], daedalus: ["berm", "section"], samurai: ["timing", "sightline"],
+  const CLASS_PAIRS = { gladiatrix: ["tension", "timing"], auditor_goblin: ["laws_of_gods_of_men", "discovery"], agent_swarm: ["hardware", "cybernetic_ecology"], rapper:["lyricism","collage"], musician:["harmony","resonance"], bard:["harmony","complementarity"], jazz_musician:["lyricism","harmony"], knight: ["barrier", "interposition"], pharaoh: ["legitimacy", "boundary"], daedalus: ["berm", "section"], samurai: ["timing", "sightline"],
     gemini: ["complementarity", "resonance"], wizard: ["pipeline", "selectivity"], jujutsu_sorcerer: ["reciprocal_obligation", "boundary"], super_hero: ["load_distribution", "interposition"], esker: ["interposition", "berm"],
     super_heroine: ["tension", "elasticity"], super_villain: ["dependency", "deception"], defective_machine: ["fault_tolerance", "resonance"], teleporter: ["adjacency", "threshold"],
     mutant_boar: ["plasticity", "inertia"], boarman: ["leverage", "elasticity"], anime_protagonist: ["plasticity", "elasticity"], barbarian: ["threshold", "elasticity"], clockwork: ["pipeline", "timing"], rogue: ["pruning", "extraction"], hooded_cyber_rogue: ["longtermism", "stealth"], medusa: ["sightline", "constraint"], magistrate: ["laws_of_gods_of_men", "threshold"], cleric: ["reciprocal_obligation", "complementarity"], steam_walker: ["inertia", "threshold"], ornithopter: ["section", "adjacency"], engineer: ["gradingDrainage", "load_distribution"], origamist: ["adjacency", "tension"],
@@ -50,6 +50,7 @@
     tease: X("dancerTease", {target:"self",range:0}),
     fanDance: D({target:"enemy",delivery:"line",range:3,area:{shape:"line",length:3},knockback:1}),
     showstopper: X("dancerShowstopper", {target:"self",range:0}),
+    shieldCheck: D({target:"enemy",delivery:"contact",range:1}), catsLeap: X("gladLeap", {target:"enemy",range:4}), measuredCut: D({target:"enemy",delivery:"contact",range:1}), theSandDecides: D({target:"enemy",delivery:"line",range:2}),   // the Gladiatrix GL1
     torchSong: X("dancerTorchSong", {target:"self",range:0}),
     // Greek Hero GH2 (cursor-stoicism-greek-hero-spec): Stoicism stances — one slot, no stack (needs stoicNoStance).
     premeditation: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }), amorFati: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }), innerCitadel: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }),
@@ -858,10 +859,12 @@
   const towerRange = (s, o) => s.rules.droneTowers.range + (o.type === "dataCenter" ? s.rules.droneTowers.dataCenterRange : 0);
   // Kaipo (engine/kaipo.js) is no automatic pick of a foe (R-20261213-73, R-20261217-41): a move that chooses its own single target passes over him; an area that covers him still reaches him.
   const isDog = (u) => u?.companion?.key === "kaipo";
+  // Nor is a passer-by (Pip, the Tourist): every automatic pick asks this (muse-cartoon-cataclysm-spec CC1 rework 4).
+  const leftAlone = (u) => isDog(u) || u?.side === "bystander";
   // One shot from one tower: the nearest opponent it can see within range (or `only`, if that one is in reach).
   function towerFire(s, a, o, H, only = null, why = "") {
     const R = s.rules.droneTowers, r = towerRange(s, o);
-    const reach = (t) => t && !t.defeated && !t.notArrived && t.side !== a.side && !isDog(t) && H.dist(s, o.x, o.y, t.x, t.y) <= r && H.hasSight(s, o.x, o.y, t.x, t.y);
+    const reach = (t) => t && !t.defeated && !t.notArrived && t.side !== a.side && !leftAlone(t) && H.dist(s, o.x, o.y, t.x, t.y) <= r && H.hasSight(s, o.x, o.y, t.x, t.y);
     const t = only ? (reach(only) ? only : null) : live(s).filter(reach).sort((p, q) => H.dist(s, o.x, o.y, p.x, p.y) - H.dist(s, o.x, o.y, q.x, q.y) || (p.id < q.id ? -1 : 1))[0];
     if (!t) return false;
     H.log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[o.x, o.y], [t.x, t.y]], tower: o.id, text: `${a.name}'s drone tower on the ${o.name || o.type} fires at ${t.name}.`, why: [why || "A tower fires once as his turn starts."] });
@@ -1565,6 +1568,7 @@
     const clownError=Clown.beforeAbility(s,a,m); if(clownError)return clownError;
     { const de = Dancer.beforeAbility(s, a, m); if (de) return de; }   // Burlesque Dancer SA4c: pair gates
     { const me = Mma.beforeAbility(s, a, m); if (me) return me; }   // MMA Alternate SA4c2: pair gates
+    { const ge = Glad.beforeAbility(s, a, m); if (ge) return ge; }   // the Gladiatrix GL1
     const performanceError=Performers.beforeAbility(s,a,m); if(performanceError)return performanceError;
     const stealthError=Stealth.beforeAbility(s,a,m); if(stealthError)return stealthError;
     const guestError=Guests?.beforeAbility?.(s,a,m); if(guestError)return guestError;
@@ -1842,6 +1846,7 @@
     const clownTarget=Clown.target(s,a,m,tx,ty,H);if(clownTarget)return clownTarget;
     { const dt = Dancer.target(s, a, m, tx, ty, H); if (dt) return dt; }   // Burlesque Dancer SA4c
     { const mt = Mma.target(s, a, m, tx, ty, H); if (mt) return mt; }   // MMA Alternate SA4c2
+    { const gt = Glad.target(s, a, m, tx, ty, { ...H, pounceSpot }); if (gt) return gt; }   // the Gladiatrix GL1
     const performanceTarget=Performers.target(s,a,m,tx,ty,H); if(performanceTarget)return performanceTarget;
     const stealthTarget=Stealth.target(s,a,m,tx,ty,H); if(stealthTarget)return stealthTarget;
     const policeTarget=Police.target(s,a,m,tx,ty,H); if(policeTarget)return policeTarget;
@@ -2448,6 +2453,7 @@
     if(Clown.resolve(s,a,inst,H))return true;
     if (Dancer.resolve(s, a, inst, H)) return true;   // Burlesque Dancer SA4c
     if (Mma.resolve(s, a, inst, H)) return true;   // MMA Alternate SA4c2
+    if (Glad.resolve(s, a, inst, { ...H, pounceSpot })) return true;   // the Gladiatrix GL1
     if(Performers.resolve(s,a,inst,H))return true;
     if(Stealth.resolve(s,a,inst,H))return true;
     if(Police.resolve(s,a,inst,H))return true;
@@ -2547,7 +2553,7 @@
       case "artistBatch": {
         delete st(a).artistBuffer;
         // the target, then the two nearest other enemies within two tiles of it (nearest first, id breaks ties)
-        const others=live(s).filter(u=>u.side!==a.side && u.id!==tgt.id && !isDog(u) && H.dist(s,tgt.x,tgt.y,u.x,u.y)<=2)
+        const others=live(s).filter(u=>u.side!==a.side && u.id!==tgt.id && !leftAlone(u) && H.dist(s,tgt.x,tgt.y,u.x,u.y)<=2)
           .sort((p,q)=>H.dist(s,tgt.x,tgt.y,p.x,p.y)-H.dist(s,tgt.x,tgt.y,q.x,q.y) || (p.id<q.id?-1:1)).slice(0,2);
         for(const u of [tgt,...others]) if(!u.defeated) H.hit(s,a,u,inst,inst.potency*(inst.mult||1),["One stored program run on a bounded batch; each run resolves as an ordinary hit."],{label:inst.name});
         say(`${a.name} runs the held program on ${1+others.length} target${others.length?"s":""}; the program buffer is spent.`,["Batch Render maps one instruction over at most three inputs."]);break;
@@ -3775,7 +3781,7 @@
       }
     }
     if ((inst?.ability || inst?.id) === "masquerade" && tgt && !tgt.defeated && tgt.side !== src.side) {   // Masquerade: it misreads the room
-      const near = Object.values(s.actors).filter((u) => u.id !== tgt.id && !u.defeated && !u.notArrived && !isDog(u)).sort((x, y) => H.dist(s, tgt.x, tgt.y, x.x, x.y) - H.dist(s, tgt.x, tgt.y, y.x, y.y))[0];
+      const near = Object.values(s.actors).filter((u) => u.id !== tgt.id && !u.defeated && !u.notArrived && !leftAlone(u)).sort((x, y) => H.dist(s, tgt.x, tgt.y, x.x, x.y) - H.dist(s, tgt.x, tgt.y, y.x, y.y))[0];
       if (near) { tgt.distracted = { by: near.id, until: s.round + 1 }; H.log(s, { kind: "effect", actor: src.id, target: tgt.id, text: `${tgt.name} misreads the room: ${near.name} looks like the threat.` }); }
     }
     if (isJQ(src) && tgt && dealt > 0 && tgt.side !== src.side && S(s).denouncedRound?.[src.id] !== s.round) {   // Attack Dog
@@ -3790,6 +3796,7 @@
     Clown.afterHit(s, src, tgt, inst, dealt, H);
     Dancer.afterHit(s, src, tgt, inst, dealt, H);   // Burlesque Dancer SA4c: Fan Dance with Inspiration Spotlights
     Mma.afterHit(s, src, tgt, inst, dealt, H);   // MMA Alternate SA4c2: Hometown Decision answers
+    Glad.afterHit(s, src, tgt, inst, dealt, H);   // the Gladiatrix GL1: Suspense and the crowd's Inspiration
     Esker.afterHit(s, src, tgt, inst, dealt, H);
     HotPot.afterHit(s, src, tgt, inst, dealt, H);   // Spilled Pot, Small Doses
     Performers.afterHit(s,src,tgt,dealt,H);
@@ -4254,6 +4261,7 @@
     { const cv = Clown.aiValue(s, a, cand, H); if (cv != null) return cv; }
     { const dv = Dancer.aiValue(s, a, cand, H); if (dv != null) return dv; }   // Burlesque Dancer SA4c
     { const mv = Mma.aiValue(s, a, cand, H); if (mv != null) return mv; }   // MMA Alternate SA4c2
+    { const gv = Glad.aiValue(s, a, cand); if (gv != null) return gv; }   // the Gladiatrix GL1
     { const w0 = wire[cand.ability];   // Agent Swarm: build where a tower will have work, on something that will not fall at once
       if (["droneStation", "droneVolley", "holoSwarm"].includes(w0?.kind) && !s.rules.droneTowers) return 0;   // towers switched off
       if (w0?.kind === "droneStation" && cand.target) { const o = (s.arena.objects || []).find((p) => p.x === cand.target[0] && p.y === cand.target[1]); if (!anchorable(o)) return 0;
@@ -4639,7 +4647,7 @@
     return !forced && flies(t);
   }
 
-  const CLASS_NAMES = { greek_hero: "Greek Hero", auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", mma_fighter_alternate: "MMA Fighter Alternate", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
+  const CLASS_NAMES = { gladiatrix: "Gladiatrix", greek_hero: "Greek Hero", auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", mma_fighter_alternate: "MMA Fighter Alternate", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
     super_hero: "Super Hero", esker: "Esker", super_heroine: "Super Heroine", super_villain: "Super Villain", defective_machine: "Defective Machine", teleporter: "Teleporter", clockwork: "Clockwork",
     magistrate: "Magistrate", arctic_guardian: "The Arctic Guardian", mutant_boar: "Mutant Boar", triumvirate_hero: "African Triumvirate Hero", boarman: "Boarman", animalTamer: "Animal Tamer", anime_protagonist: "Anime Protagonist", mma_fighter: "MMA Fighter", kickboxer: "Kickboxer", hypebeast: "Hypebeast", anime_duelist: "Anime Duelist", snail_knight: "Snail Knight", treasure_hunter: "Treasure Hunter", ranger: "Ranger", tech_billionaire: "Tech Billionaire", oil_billionaire: "Oil Billionaire", doctor: "Doctor", odysseus: "Odysseus", president: "President", detective: "Detective", modern_artist: "Modern Artist", cyph: "Cyph", maid: "Maid", general: "General", bastet: "Bastet", ninja: "Ninja", police_officer: "Police Officer", thief: "Thief", monkey_king: "Monkey King", hanuman: "Hanuman", jambavan: "Jambavan", rama: "Rama", lakshmana: "Lakshmana", sita: "Sita", hypnotist: "The Hypnotist", florence_oloo: "Florence Oloo", chitinous_archbishop: "Chitinous Archbishop", chitin_bishop: "Chitin Bishop", shardback: "Shardback", eldritch: "Eldritch Intruder", ravana: "Ravana", kumbhakarna: "Kumbhakarna", indrajit: "Indrajit", mandodari: "Mandodari", surpanakha: "Surpanakha", jatayu: "Jatayu", director: "Director", actor: "Actor", barbarian: "Barbarian", paladin: "Paladin", rogue: "Rogue", hooded_cyber_rogue: "Cyber Punk Rogue", medusa: "Medusa", cleric: "Cleric", steam_walker: "Steam Walker", ornithopter: "Ornithopter", engineer: "Engineer", origamist: "Origamist", mangaka: "Mangaka", aviator_hero: "Aviator Hero", jiang_qing: "Jiang Qing", starfarer: "Starfarer", pioneer: "Pioneer", martial_artist: "Ascending Martial Artist", memorialist: "Memorialist", hot_pot_berserker: "Hot Pot Berserker", chef: "Chef", seedkeeper: "Seedkeeper", ferryman: "Ferryman", pearl_diver: "Pearl Diver", bear_anchor: "The Bear, Anchor", orgonite_trooper: "Orgonite Trooper", leviathan_suit: "Leviathan Suit", scale_firmware: "Scale Firmware", white_jacket_gunner: "White-Jacket Gunner", bronze_admin: "Bronze Administrator", horned_suit: "Horned Suit", teal_eel: "Teal Eel", remora_adventurer: "Remora Adventurer", dark_elf_warrior: "The Dark Elf Warrior", fox_strategist: "The Fox Strategist", the_investor: "The Investor" };
   // ── The Emissary's memory (docs/emissary.md, "What it remembers") ──
@@ -4669,6 +4677,7 @@
     Magenta?.price?.(s, a, abilityId, m, options);
     Clown?.price?.(s, a, abilityId, m);
     Dancer?.price?.(s, a, abilityId, m, options);   // Burlesque Dancer SA4c: Spotlight and Tease taxes
+    Glad?.price(s, a, abilityId, m);   // the Gladiatrix GL1: Suspense is in the cut before anyone compares it
   }
   // Shardback (hot-build cuts F5a; cursor-hotbuilds-cuts-spec section 5; R-20261121-23). Every Cut Slope or Place Fill
   // records its tile on the grader (a.graded). For a holder of both Grading & Drainage and Thorn that ground is thorn soil:
@@ -4806,5 +4815,5 @@
     },
   };
   function seesThrough(o, b) { return Stealth.seesThroughBarrier(null, o, b); }   // Night-Sighted (DE1): engine.js hasSight asks here
-  return { coverOnLine, holdReaches, seesThrough, holyOf, canFundGift, austerity: Austerity, designBuild: DesignBuild, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
+  return { coverOnLine, holdReaches, seesThrough, holyOf, canFundGift, austerity: Austerity, designBuild: DesignBuild, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, gladiatrix: Glad, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
 });

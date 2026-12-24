@@ -25,6 +25,8 @@
       },
       touristPhoto(s,a,act) { return H.Tourist.photo(s,a,act,H.touristH()); },
       touristExit(s,a,act) { return H.Tourist.exit(s,a,act,H.touristH()); },
+      pipStudy(s,a,act) { return H.Pip.study(s,a,act,H.pipH()); },
+      pipExit(s,a,act) { return H.Pip.exit(s,a,act,H.pipH()); },
       touristDepart(s,a) { return H.Tourist.depart(s,a); },
       callCut(s, a) { return Director ? Director.callCut(s, a, H) : "No camera." },   // the Director's early wrap: his own out-of-turn action, always a dud
       placeTrap(s, a, act) {   // C9: hide a trap on your own tile or an adjacent open one
@@ -180,6 +182,18 @@
         return rows;
       } },
     };
+    // Pip cards (muse-cartoon-cataclysm-spec#CC1): Pip is AI-driven, so the menu never offers these rows;
+    // the cards exist so every installed action has one (A3d), and the observe drawer can render a row if asked.
+    const pipCards = {
+      pipStudy: { type: "pipStudy", drawer: "act", options(s, a, extra = {}) {
+        if (!H.Pip?.is(a)) return [];
+        return [];
+      } },
+      pipExit: { type: "pipExit", drawer: "act", options(s, a, extra = {}) {
+        if (!H.Pip?.is(a)) return [];
+        return [];
+      } },
+    };
     const performCards = {
       perform: { type: "perform", drawer: "act", options(s, a, extra = {}) {
         if (s.modeSetup?.mode !== "sumo") return [];
@@ -188,6 +202,8 @@
       } },
     };
     H.actionCards ||= {};
+    for (const type of Object.keys(pipCards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-field.js)`);
+    Object.assign(H.actionCards, pipCards);
     for (const type of Object.keys(harvestCards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-field.js)`);
     Object.assign(H.actionCards, harvestCards);
     for (const type of Object.keys(performCards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-field.js)`);

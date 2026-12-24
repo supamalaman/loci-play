@@ -346,7 +346,7 @@
       const IR = H.insightRules;
       if (IR) { const deck = IR.buildDeck({ key: "summon:*", kind: "summon" }, { seed: s.seed }); s.insight.decks[id] = deck; s.insight.knowledge[id] = IR.spawnKnowledge(deck); }
       for (const other of Object.values(s.actors)) if (other.id !== id && other.side !== f.side) { (s.knowledge[other.id] ||= {})[id] ||= { secondary: false, lens: false, abilities: {} }; s.knowledge[id][other.id] = { secondary: false, lens: false, abilities: {} }; }
-      s.order.splice(s.turnIndex + 1, 0, id);
+      H.standAfter(s, id, a.id);
       log(s, { kind: "summon", actor: id, tiles: [at], text: `${f.name} appears at (${at[0]},${at[1]}) for ${turns} turns.` });
     }
     function familiarTurn(s, a) {
@@ -792,7 +792,7 @@
     function fieldNeed(s, a, card, at) {
       if (!at) return 0; const Z = card.zone, foes = foesOf(s, a), near = foes.some((t) => dist(s, a.x, a.y, t.x, t.y) <= 6);
       const lock = card.effects.some((e) => e.key === "cardLock");   // Quiet Hour (CARDS.md section 12): worth only the foes inside who hold unused cards, read through viewFor, so an unaware AI reads nothing and never plays it
-      const inside = Object.values(s.actors).filter((u) => !u.defeated && !u.escaped && !u.notArrived && (Z.side === "own" ? u.side === a.side : u.side !== a.side && !H.Kaipo?.is(u) && !H.Tourist?.is(u)) && dist(s, at[0], at[1], u.x, u.y) <= Z.radius && (!lock || (viewFor(s, a.id, u.id)?.unused || 0) > 0));
+      const inside = Object.values(s.actors).filter((u) => !u.defeated && !u.escaped && !u.notArrived && (Z.side === "own" ? u.side === a.side : u.side !== a.side && !H.Kaipo?.is(u) && !H.Tourist?.is(u) && !H.Pip?.is(u)) && dist(s, at[0], at[1], u.x, u.y) <= Z.radius && (!lock || (viewFor(s, a.id, u.id)?.unused || 0) > 0));
       if (!inside.length || (Z.side === "own" && !near)) return 0;
       return Math.min(1, 0.75 + 0.125 * (inside.length - 1));
     }

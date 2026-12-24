@@ -197,6 +197,8 @@
     // Animated Body (codex-animated-body-trait-spec rev 2, AB1a; Mala 2026-11-13 R-20261113-01, made scary 2026-11-22 R-20261122-44). Rules: animated-body/animated-body.js.
     // Lab record: reference Game-altering 1400, never grafted (what you are, like immortal; surgery.js). The AB1b DEV "Cartoon body" toggle is the first carrier.
     animatedBody: { name: "Animated Body", category: "biology", text: "A cartoon. Ordinary blows do a quarter, and the first ordinary blow that should kill only flattens it (once a battle): it sits out its next turn at 1 LF, and the next lethal blow finishes it. Orgonite (a worn charm, a Posterity crew's drill, a tower's field) or a blow struck from inside an open dream lands in full and can finish it the first time. Once a battle, Recover also straightens one injury grade, even at full ΦF.", open: true },
+    // Half-breed HL1 (claude-half-breed-lineage-spec; Mala, R-20261219-33). Rules: animated-body/animated-body.js lineage. Lab record: Strong 520 for reference, never sold or removed (what you are).
+    interdimensionalLineage: { name: "Inter-dimensional Lineage", category: "biology", open: true, text: "Half of them is from somewhere else. Blows from this Dimension do a fifth less. Greedigut comes looking for them." },
     immortal:      { name: "Immortal", text: "Doesn't die the way others do. Old things that look down on mortals will speak to them.", difficulty: 4 },
     // Divine DV1 (claude-divine-trait-spec, R-20261203-61, -65): what you are, like Immortal; never grafted or removed (surgery.js). Its rules live in
     // law/law.js (mortal law does not bind it) and engine/damage.js (the player's side defeating one costs 5 Divinity standing, once a battle).
@@ -430,7 +432,7 @@
     // Swimmer is psychology, not biology (Mala, 2026-11-24, R-20261124-05: "it can be learned"): it can be imitated (a Sailor holds it),
     // and the Pond dive counts a carried copy (dive/dive.js swims).
     biology: ["packStrong", "gills", "breathHolder", "theDeep", "superStrength", "superSpeed", "superDurability", "superHealing", "instantRegeneration", "weakToNigredo", "weakToAlbedo", "weakToCitrinitas", "weakToRubedo", "sinksLikeAStone",
-      "dreamFragile", "supernaturalWeakness", "immortal", "divine", "animatedBody", "catNap", "touchedByMagic",
+      "dreamFragile", "supernaturalWeakness", "immortal", "divine", "animatedBody", "interdimensionalLineage", "catNap", "touchedByMagic",
       "survivalInstincts", "keenSenses", "twentyTwentyVision", "thinVeil", "nightSighted", "hardy", "fleetFooted", "cavalry", "heavyArmor", /* the Arctic Guardian, AG1 */ "coldBorn", "plantKin", "ironStomach", "frail", "resonantVoice", "dreamTouched", "reach", "strongGrip", "skyReader", "squallWalker",
       /* Interaction perks S2 Lab */ "moonBlood", "gentleHands", "marrowBank", "bindersPatience", "bountyScent", "scavengersGut",
       "telepathy", "telekinetic", "denseMuscle", "vegetativePropagation", "highTolerance", "robot", "ceaselessAdaptation", "insaneReflexes", "cybernetic", "distributedIntelligence", "stickyFingers", "visage", "godlyAgility", "theLook", "perfectConcentration", "adhd", "fireblooded", "territorial", "quenchable", "spiritSight", "ruleOfTheThreshold", "purified", "exoskeleton", "broodmind", "molting", "faceless", "unbearable", "hollow", "rootbound", "greenblood", "woundedLand", "takeoff", "overheat", "platform", "goldenParachute", "burnRate"   /* form traits (learned forms, 2026-10-17; formOnly) */, "aerodynamic", "lightFrame", "ascended",
@@ -1146,6 +1148,10 @@
       { kind: "tell", text: "Plants both feet and stops circling before it braces.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "It must stand still: shove it off its tile.", difficulty: 1 },
       { kind: "realization", text: "The Decision only bites while it stands its ground: relocate, then punish.", difficulty: 2 } ] },
+    gladiatrix: { traits: ["interdimensionalLineage", "ambitious", "courageous"], obs: [   // GL1: all three here as well as on her character, or a trait works and gets no card
+      { kind: "tell", text: "Looks to the stands before she moves.", difficulty: 1 },
+      { kind: "weakness", channel: "rubedo", text: "Propagation reaches her without a blade to parry.", difficulty: 1 },
+      { kind: "realization", text: "A second Shield Check buys her nothing: the crowd never gasps at the same trick twice.", difficulty: 2 } ] },
     hermes: { traits: ["godlyAgility", "talkative"], chanceTraits: [["curious", 0.5]], obs: [
       { kind: "tell", text: "Already moving before anyone else has decided.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Root the runner: the network goes quiet with him.", difficulty: 1 },

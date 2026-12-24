@@ -104,7 +104,7 @@
       (s.knowledge[other.id] ||= {})[actor.id] = { secondary: false, lens: false, abilities: {} };
       s.knowledge[actor.id][other.id] = { secondary: false, lens: false, abilities: {} };
     }
-    s.order.push(actor.id);
+    H.standAfter(s, actor.id, a.id);
     EI.refreshSummonWard(s, actor);
     H.log(s, { kind: "dreamAppear", actor: actor.id, target: a.id, tiles: [at], emergentIdea: "proficientSummoner",
       text: `${a.name} calls ${actor.name} from their summon group: ${p.apCost} AP, ${p.phiCost} ΦF, ${p.turns} turns and a fresh ${p.wardProtection}-point ward.`,

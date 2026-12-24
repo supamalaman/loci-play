@@ -201,6 +201,7 @@
         H.traySpend(s, a, m, t);   // SA4b2 Sample Tray: a committed attack that hits the Yokai lets go (never in a preview)
         H.hideSpend(s, a, m);   // SA4d Golden Hide: a committed single-target technique that could reach a shaped Maricha spends his hide (never in a preview)
         if (!s.preview) ClassRuntime?.dancer?.commit?.(s, a, { ...m, id: act.ability }, classH());   // Burlesque Dancer SA4c: a Spotlight or Tease is spent at the cast; a Spotlight spent is her Inspiration
+        if (!s.preview) ClassRuntime?.gladiatrix?.commit(s, a, { ...m, id: act.ability }, classH());   // the Gladiatrix GL1: a cut spends her Suspense
         s.stats.abilityUses[act.ability] = (s.stats.abilityUses[act.ability] || 0) + 1; H.Exposure.used(s, a, act.ability, m);
         if (m.widened) log(s, { kind: "widen", actor: a.id, ability: act.ability, from: m.widened.from, to: m.widened.to, pfAdd: m.widened.pfAdd, text: Vows.widenLine(a, m), why: [m.widened.text || BOONS_TEXT()] });   // widening vows WV1: one line names the broad reading
         if (crescendoFree) H.Inspiration.crescendoFreeUsed(a, act.ability);   // the free cast is spent at commit

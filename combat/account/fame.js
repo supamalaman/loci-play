@@ -182,6 +182,8 @@
   // and the random encounters do not read it yet (slices R-b and R-c), so no line here promises an effect. Not `respect`: Spirit Orders owns that key.
   const RESPECT = { at: [1, 2, 4, 6, 9], tiers: ["Unremarked", "Noted", "Marked", "Feared", "Dreaded", "Nemesis"] };
   RULES.respect = RESPECT;
+  const RESPECT_HOW = "Beat different bosses to raise Respect. Each counts once.";   // R-a-text: results and the sheet share this; a new boss does not always raise the rank
+  const respectHow = () => RESPECT_HOW;
   const bossesBeaten = (account) => Object.keys(account?.victories || {}).filter((k) => /^boss-./.test(k)).length;
   const respectFor = (n) => RESPECT.at.filter((k) => n >= k).length;
   const respectLevel = (account) => respectFor(bossesBeaten(account));
@@ -190,17 +192,17 @@
   // The sheet's Respect line (FAME.md 12.6): level, tier, bosses beaten and the count for the next level (none past the top).
   function respectBlock(account) {
     const beaten = bossesBeaten(account), level = respectFor(beaten), next = RESPECT.at[level] ?? null, tier = respectTier(level);
-    return { level, tier, beaten, next, line: `Respect ${level} · ${tier} · ${plural(beaten)}${next == null ? " · the top" : ` · next at ${next}`}` };
+    return { level, tier, beaten, next, how: RESPECT_HOW, line: `Respect ${level} · ${tier} · ${plural(beaten)}${next == null ? " · the top" : ` · next at ${next}`}` };
   }
   // Results lines after the ledger is written: `fresh` is recordVictories' list of classes beaten for the first time. Only a new boss speaks; the first
-  // boss ever also explains what Respect is.
+  // boss ever also explains how Respect is earned (R-a-text: distinct bosses, each once).
   function respectLines(account, fresh = []) {
     const added = (fresh || []).filter((k) => /^boss-./.test(String(k))).length;
     if (!added) return [];
     const b = respectBlock(account), lines = [];
-    if (b.beaten === added) lines.push("Respect is how much your enemies fear you. Every new boss you beat raises it; a rematch does not.");
+    if (b.beaten === added) lines.push(RESPECT_HOW);
     lines.push(`Respect ${b.level}: ${b.tier}. ${plural(b.beaten)}${b.next == null ? "." : `; next at ${b.next}.`}`);
     return lines;
   }
-  return { RULES, cap, levelFor, need, tierName, effects, eventsFrom, add, award, migrate, sheetBlock, bossesBeaten, respectLevel, respectTier, respectBlock, respectLines };
+  return { RULES, cap, levelFor, need, tierName, effects, eventsFrom, add, award, migrate, sheetBlock, bossesBeaten, respectLevel, respectTier, respectBlock, respectLines, respectHow };
 });

@@ -57,7 +57,7 @@
     // gills is not sold. Reference Strong 520 (insight-data.js). Born on the Teal Eel and the Remora Adventurer. Grafting it onto other bodies waits on Mala.
   };
   const WEAKNESSES = new Set(["weakToNigredo", "weakToAlbedo", "weakToCitrinitas", "weakToRubedo", "sinksLikeAStone", "dreamFragile", "supernaturalWeakness", "frail", "oneBlindSpot"]);
-  const UNREMOVABLE = new Set(["robot", "immortal", "divine", "distributedIntelligence", "visage"]);   // what you are, not a part she can take out
+  const UNREMOVABLE = new Set(["robot", "immortal", "divine", "distributedIntelligence", "visage", "interdimensionalLineage"]);   // what you are, not a part she can take out
   const rules = { slots: 3, offers: 3, weaknessRemoval: 450, removalMul: 2, rapportMul: 1.5, minRemoval: 180, woozy: { turns: 2, apLoss: 25, damageMul: 0.9 } };
 
   const isBiology = (id) => ID.traitCategories.biology.includes(id);

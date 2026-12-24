@@ -146,7 +146,7 @@
     // nearest first, through the ability handler (range, sight and line checked like a player's pick), and the first one accepted takes
     // it; a self-centred attack fires only with such a foe inside its radius; any other self-resolving plan fires outright. With no
     // valid target the plan holds for a later turn (the expiry still ends it).
-    const fights = (s, a, u) => u.id !== a.id && !u.defeated && !u.notArrived && !H.Instinct.lying(u) && !H.Tourist?.is(u) && !H.Kaipo?.is(u) && u.side !== a.side && u.side !== "bystander"
+    const fights = (s, a, u) => u.id !== a.id && !u.defeated && !u.notArrived && !H.Instinct.lying(u) && !H.Tourist?.is(u) && !H.Kaipo?.is(u) && !H.Pip?.is(u) && u.side !== a.side && u.side !== "bystander"
       && H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u) && (H.Visitors?.atWar(s, a, u) ?? true) && H.Factions.atWar(s, a, u)
       && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(H.Parley && H.Parley.blocks(s, a, u));   // the foes this unit fights: the test the AI applies to its own foe list (ai.js candidates)
     function mysteryTurnStart(s, a) {

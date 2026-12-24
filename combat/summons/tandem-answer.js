@@ -41,7 +41,7 @@
   const writeLog = (s, ev, log) => { if (typeof log === "function") log(s, ev); else if (Array.isArray(s?.log)) s.log.push(ev); };
   const blockOf = (t) => (t && t.summon && t.summon.tandem && t.summon.tandem.answer) || null;
   const standing = (u) => !!u && !u.defeated && !u.escaped && !u.notArrived;
-  const foeOf = (u, t) => standing(t) && t.side !== u.side && t.category !== "bystander" && t.side !== "civilian";
+  const foeOf = (u, t) => standing(t) && t.side !== u.side && t.side !== "bystander" && t.side !== "civilian";
   // A battle that matters (R-20261122-59): a Trial battle, or a boss of another side standing on the field.
   function matters(s, u, kinds) {
     return (kinds || []).some((k) => (k === "trial" ? !!(s && s.tandemTrial)

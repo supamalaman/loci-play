@@ -48,7 +48,7 @@
     const roster = foeRoster(C, mainCharacter), foe = roster[(seed >>> 0) % roster.length];
     const at = teach ? [[1, 1], [FIELD_COLS - 1, 1]] : [[1, 2], [7, 2]];
     return {
-      title: teach ? "Forum · Open the Plane" : "Forum", seed: seed >>> 0, startingActor: "player", randomizeNPCs: true, mode: "classic",
+      title: teach ? "Forum · Open the Plane" : "Forum", seed: seed >>> 0, startingActor: "player", ...(teach ? { fixedInitiative: true } : {}), randomizeNPCs: true, mode: "classic",
       participants: [{ id: "player", character: "warden", side: "player", at: at[0] }, { id: "forum-foe", character: foe, side: "enemy", at: at[1] }],
       arenaData: teach ? planeField() : openGround(), initialWild: [], randomEventSchedule: [],
       tourist: false, kaiba: false,   // randomizeNPCs would let a Tourist (one seed in five) or Kaiba (15%) walk on (engine create)

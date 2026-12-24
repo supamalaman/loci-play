@@ -154,15 +154,15 @@
   const decideAll = H.aiAction;
   // Some moves score whoever stands on the tile and ask nothing about them (The Abduction, Assign the Task, a card), so a choice made at
   // someone who is to be left alone never reaches the deciding unit's lists (engine/ai.js candidates, engine/cards.js aiPick): Kaipo while a
-  // foe decides, and the Tourist always (the AP, 2026-12-13), though he may still be looked at and talked to. An area on that tile stays
+  // foe decides, and the Tourist always (the AP, 2026-12-13) and Pip with him (CC1 rework 2), though he may still be looked at and talked to. An area on that tile stays
   // only while it also covers someone the caster fights, and never when it waits for its target's turn (Converging Routes).
   const HARM = new Set(["ability", "strike", "grapple", "playCard", "useItem"]);
-  const apart = (u) => u.side === "bystander" || u.side === "civilian" || H.Tourist?.is(u);
+  const apart = (u) => u.side === "bystander" || u.side === "civilian" || H.Tourist?.is(u) || H.Pip?.is(u);
   function spared(s, act) {
     if (H.Christmas?.harms(s, act)) return true;   // the Christmas fight: the player's allies leave the daughter alone
     const t = act?.target, a = s.actors[act?.actor]; if (!t || !a) return false;
     const on = Object.values(s.actors).find((u) => u !== a && !u.defeated && !u.notArrived && (t === u.id || (Array.isArray(t) && t[0] === u.x && t[1] === u.y)));
-    if (!on || !(is(on) ? on.side === "bystander" : H.Tourist?.is(on) && HARM.has(act.type))) return false;
+    if (!on || !(is(on) ? on.side === "bystander" : (H.Tourist?.is(on) || H.Pip?.is(on)) && HARM.has(act.type))) return false;
     const m = act.type === "ability" && H.ab(act.ability), area = m && m.area;
     if (!area || area.shape === "single" || m.timing === "delayed") return true;
     const tiles = H.areaTiles(s, a, m, on.x, on.y);

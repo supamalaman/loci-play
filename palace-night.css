@@ -5,6 +5,7 @@
    no value changes anywhere (Decision 2: no pixel changes). */
 
 @font-face { font-family: "Silkscreen"; src: url("combat/fonts/silkscreen-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Pixelify Sans"; src: url("combat/fonts/pixelify-sans-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Outfit"; src: url("combat/fonts/outfit-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Outfit"; src: url("combat/fonts/outfit-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 

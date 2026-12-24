@@ -3415,6 +3415,11 @@
     settleIn: {riders:["class:mma","claim"],requires:{pairs:[["antifragility","settlement"]]}},
     weatherIt: {riders:["class:mma","cleanse","heal"],requires:{pairs:[["antifragility","settlement"]]}},
     hometownDecision: {riders:["class:mma","merge","retaliation"],requires:{pairs:[["antifragility","settlement"],["antifragility","leverage"]]}},
+    shieldCheck: {riders:["class:gladiatrix","damage"],requires:{pairs:[["tension","timing"]]}},   // the Gladiatrix GL1
+    laurelGuard: {riders:["class:gladiatrix","ward","reactive"],requires:{pairs:[["tension","timing"]]}},
+    catsLeap: {riders:["class:gladiatrix","move","damage"],requires:{pairs:[["tension","timing"]]}},
+    measuredCut: {riders:["class:gladiatrix","damage"],requires:{pairs:[["tension","timing"]]}},
+    theSandDecides: {riders:["class:gladiatrix","announced","damage"],requires:{pairs:[["tension","timing"]]}},
     showstopper: {riders:["class:dancer","announced","stun"],requires:{pairs:[["tension","glamour"]]}},
     torchSong: {riders:["class:dancer","announced","damage"],requires:{pairs:[["tension","lyricism"]]}},
     // Prophecy S2 (R-20261124-20): Augury's seals. A prophecy's readings race; the payoff is whichever manifests (prophecy/prophecy.js).

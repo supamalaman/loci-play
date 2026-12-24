@@ -229,6 +229,7 @@
     function apply(state, action, opt = {}) {
       if (!action || !action.type) return { ok: false, error: "No action.", state };
       if (H.Tourist?.is(state.actors?.[action.actor]) && !H.Tourist.allowed.has(action.type)) return {ok:false,error:"Bystanders cannot fight or use combat powers.",state};
+      if (H.Pip?.is(state.actors?.[action.actor]) && !H.Pip.allowed.has(action.type)) return {ok:false,error:"Pip studies and walks home; he does not fight.",state};
       if (state.outcome && !(action.type === "resolveTrauma" && action.actor === "player")) return { ok: false, error: "The battle is over.", state };
       let prediction = null;
       if (!opt.preview && UtilityAI && action.actor!=="player" && ["ability","strike","move","recover","guard","useItem"].includes(action.type)) {
@@ -428,6 +429,18 @@
       if (!s.preview) H.States?.observed(s, a, t);   // States: Observe shows a hidden state to the observer's side
       if (ClassRuntime?.observed && !s.preview) ClassRuntime.observed(s, a, t, classH());   // Hypebeast: one look punctures the hype
     };
+    // D1 (claude-crossings-spec): the first player Observe of a focused-dream occupant reveals one of its
+    // motive traits, recorded on the occupant's own psyche entry — which lives exactly as long as the dream,
+    // so no key is needed: a new dream reveals again, a compressed one does not. Units with no motive trait get no line.
+    const dreamMotiveShown = (s, t) => {
+      const psych = s.dreamSpace?.psyche?.[t.id];
+      if (psych?.integration == null) return null;
+      if (psych.shown) return null;
+      const trait = [...(t.traits || [])].map((x) => typeof x === "string" ? x : x?.id).find((id) => id && UtilityAI?.traitMotives?.[id]);
+      if (!trait) return null;
+      psych.shown = trait;
+      return trait;
+    };
     const observeTail = (s, a, t, result, { bySubject, invest, free, aiText }) => {
       ClassRuntime?.law?.foundEvidence?.(s, H, a, t, result.revealed);   // I4d: the upgrade lands before recordCards, so findings keep the found text (the callout now leads the find turn's log)
       bySubject[t.id] = result.know; H.Observation.setCognitive(s,a,result.cognitive);
@@ -447,6 +460,10 @@
       if (a.id === "player" && !s.preview) for (const note of H.Injury?.observeNotes(s, a, t) || []) log(s, { kind: "observe", actor: a.id, target: t.id, text: `You notice: ${note}` });
       if (a.id === "player" && Affinity && !s.preview) { const al = Affinity.line(C, t); if (al) log(s, { kind: "observe", actor: a.id, target: t.id, text: al }); }   // W4.5: the soul's vow-drive is visible
       if (a.id === "player" && !s.preview) for (const line of Orders()?.observeNotes(s, a, t) || []) log(s, { kind: "observe", actor: a.id, target: t.id, text: line });   // orders: respect + the foe's focus read free
+      if (a.id === "player" && !s.preview) {
+        const shown = dreamMotiveShown(s, t);
+        if (shown) log(s, { kind: "observe", actor: a.id, target: t.id, text: `The dream shows what drives ${t.name}: ${(insightRules?.data?.traits?.[shown]?.name || shown).toLowerCase()}.` });
+      }
       if (a.id === "player" && t.loci && !s.preview) log(s, { kind: "observe", actor: a.id, target: t.id, text: `${t.name} has walked the Lo-ci: ${t.loci.name}${t.loci.meaning ? `. ${t.loci.meaning}` : ""}`, why: ["A lo-ci from the same verbs and table you use (W8.6). It is intel: it changes nothing in this fight."] });   // W8.6
       if (a.id === "player" && t.boss === "sealednext" && s.sealedFight && !s.preview) {
         const SN = sealedNext();
@@ -531,11 +548,11 @@
       log(s, { kind: "charge", actor: a.id, text: `${a.name} lives the hermit way (${pillar}): +${gain} ultimate charge (${a.ultimateCharge}/${max}).` });
     }
     function provokeOpportunity(s, mover, from, to) {
-      if (!mover || mover.defeated || mover.disengageTurn === mover.ownerTurns || H.Tourist?.is(mover)) return;
+      if (!mover || mover.defeated || mover.disengageTurn === mover.ownerTurns || H.Tourist?.is(mover) || H.Pip?.is(mover)) return;   // CC1 rework 3: Pip walks his route unswung; the Tourist was already spared
       const conc = mover.status?.concealed;
       if (conc && (conc.until == null || conc.until >= mover.ownerTurns)) return;
       const reactors = Object.values(s.actors).filter((w) => {
-        if (!w || w.defeated || w.id === mover.id || w.side === mover.side || (w.reaction ?? 0) < 1 || H.Tourist?.is(w) || H.Instinct.lying(w) || H.Christmas?.holds(s, w, mover)) return false;   // a lying unit threatens no swing
+        if (!w || w.defeated || w.id === mover.id || w.side === mover.side || w.side === "bystander" || (w.reaction ?? 0) < 1 || H.Tourist?.is(w) || H.Instinct.lying(w) || H.Christmas?.holds(s, w, mover)) return false;   // a lying unit threatens no swing
         const reach = strikeRange(s, w);
         return dist(s, from[0], from[1], w.x, w.y) <= reach && dist(s, to[0], to[1], w.x, w.y) > reach;
       }).sort((p, q) => dist(s, from[0], from[1], p.x, p.y) - dist(s, from[0], from[1], q.x, q.y) || (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));

@@ -46,12 +46,24 @@
 // is being written; nothing here awards Fame. When it lands, it reads `bonus.fame` on a scenario record (absent on every
 // record today; tests/scenarios.test.mjs "no scenario pays Fame yet" pins that), at the same place the Seeds bonus lands.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.ConceptCombatScenariosData = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("../law/roster.js"));
+  else root.ConceptCombatScenariosData = factory(root.ConceptCombatRoster);
+})(typeof self !== "undefined" ? self : this, function (Roster) {
   const shots = (ctx) => Object.values(ctx?.state?.actors || {}).flatMap((u) => u.tourist?.photos || []);   // the closing lines of the photo scenarios: he is safe in every win, with a picture or without
   // Law enforcement is the police the engine already sends in response to harm (and the federal theme's cast), not a night crew.
-  const LAW = ["policeOfficer", "police_officer", "fbi_agent", "tactical_operative"];
+  const LAW = Roster.lawIds();   // the police and FBI rows of law/roster.js, less the Detective, who stays in the draws
+  const pipClosing = (ctx) => {   // CC1 rework 5 (R-20261223-07, R-20261223-08): one true closing line per win
+    const trip = (ctx && ctx.state && ctx.state.pipTrip) || {};
+    if (trip.timeUp) return trip.ending === "fruitful" ? "Time is up. Pip is safe, and his research is done." : "Time is up. Pip is safe, but his research is not finished.";
+    if (trip.ending === "unfruitful") return "Pip came home safe, with too little to show.";
+    return "Pip walks home with his notes.";
+  };
+  const pipLosing = (ctx) => {   // CC1 rework 6: one true line per loss (R-20261222-05: struck to 0 he is carried home alive)
+    const ending = ctx?.state?.pipTrip?.ending;
+    if (ending === "hurt") return "Pip was hurt and carried home.";
+    if (ending === "lost") return "Pip does not make it home.";
+    return "You're out of the fight, and Pip is still on the hill.";   // a fall, a surrender or a retreat: the trip has no ending of its own
+  };
 
   const brokeFloes = (ctx) => (ctx && ctx.state && ctx.state.arena && ctx.state.arena.floeBreaks || 0) > 0;   // DI2 Break-Up: the ending says whether a floe broke, whatever the winner (Parcel EX return)
   const SCENARIOS = {
@@ -248,6 +260,18 @@
         mid: { when: { round: 6 }, text: "He stops walking. So does the forest." },
         result: { player: (ctx) => shots(ctx).some((p) => p.sprite === "sasquatch") ? "The shot is taken. Nobody tells him what it cost." : "He never gets the shot he waited for, but he is in one piece.", enemy: "The forest keeps the picture, and so does he, somewhere.",
           none: "The forest keeps its quiet, and the clock runs out." } } },
+
+    cartoonCataclysm: { id: "cartoonCataclysm", name: "The Cartoon Cataclysm", minTier: 1, weight: 1,   // CC1 (muse-cartoon-cataclysm-spec#CC1): Protect Pip
+      arenas: ["terraceGarden"],
+      foes: { lead: "tactical_operative", crews: ["civic"], count: [2, 2], exclude: [], traits: { tactical_operative: ["orgoniteDrilled"] }, name: "Anti-Dream Agent" },   // R-20261222-62: the mission's own foes, first pair and round-3 pair alike, are all labelled Agent
+      waves: [{ round: 3, count: 2 }],   // R-20261222-48: beating the first two Agents doesn't end it — two more climb the hill in round 3
+      tourist: true, pip: true, noExtraFoes: true,   // R-20261223-08: random events bring no extra foes or villains; R-20261223-36: nor visitors, who carry fighters off; weather stays
+      objective: { kind: "ward", deadline: 14, onDeadline: "win", wardId: "pip", endOnClear: false },   // R-20261222-48: it ends when Pip gets home or is hurt, taken or out of time
+      text: {
+        open: "Pip came up the hill with a notebook. The Agents came up it with a carbine.",
+        mid: { when: { round: 7 }, text: "Halfway through the trip: Pip is still writing." },
+        result: { player: pipClosing, enemy: pipLosing,
+          none: "The clock runs out on the hill, and the notes stay unfinished." } } },
 
     // The wild student's teaching scenario (claude-sasquatch-remainder-spec S3): a Sasquatch close by in a grove, watching from the
     // first round. Learning is the live genius roll (insight.js GENIUS), so the text promises only what follows if it learned.
@@ -1179,6 +1203,33 @@
         result: { player: "You kept the investment safe until it grew and put the capital to work.",
           enemy: "The lesson slipped away. Keep the ledger close and spend after it grows.",
           none: "Time ran out before the investment paid off." } } },
+    // The Gladiatrix's lesson (claude-gladiatrix-spec GL1). Last on purpose: the termination split counts scenarios by position.
+    holdYourBreath: { id: "holdYourBreath", name: "Hold Your Breath", minTier: 1, weight: 1,
+      arenas: ["punchbowlRim"], phase: "day", weather: "sunny", startAt: [2, 1],   // by day: the night brings wild animals, and this lesson is one against one. Row 1: a wall stands on (3,2)
+      foes: { fixed: ["gladiatrix"], at: [[6, 1]] },
+      clear: [[2, 1], [3, 1], [4, 1], [5, 1], [6, 1]],
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "A Gladiatrix waits four tiles off. Each new trick makes the crowd hold its breath, and lights a lamp above her. A trick she repeats counts for nothing until she cuts.",
+        mid: { when: { round: 2 }, text: "Count her lamps. At two she can cut, and the cut spends them all. Step away before she does: she has to stand beside you." },
+        result: { player: "The crowd breathes out, and it is looking at you.", enemy: "She made them wait for it, and they will talk about it for a week.",
+          none: "The rounds run out with the whole stand still holding its breath." } } },
+    // Inter-dimensional Lineage and the hunt (claude-half-breed-lineage-spec HL2). Last on purpose: the termination split counts scenarios by position.
+    bornBetween: { id: "bornBetween", name: "Born Between", minTier: 2, weight: 1,
+      arenas: ["punchbowlRim"], phase: "day", weather: "sunny", startAt: [2, 1],
+      foes: { fixed: ["soldier"], at: [[7, 3]] },
+      companion: { character: "gladiatrix", at: [2, 3] },
+      clear: [[2, 1], [2, 2], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3]],
+      checkpoints: [{ id: "hunt", round: 2, label: "Round 2" }],
+      force: { hunt: { type: "greedigut", hunt: true } },   // hunt: he comes for her, never for a tenant the player houses
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "The Gladiatrix fights beside you today, and half of her is from somewhere else. Blows from this Dimension do a fifth less to her. Greedigut can smell it, and he is on his way. Put the soldier down, and outlast him.",
+        mid: { when: { round: 2 }, text: "Greedigut has picked someone. He marks the tile under them, and his Notice lands there at the end of the next round. Step off it, or let someone else on your side stand there and take the blow." },
+        result: { player: "The soldier is down, and Greedigut has gone. Next time someone comes looking, you will know where not to stand.", enemy: "You are down. Greedigut has already moved on to the next name.",
+          none: "The rounds run out, and Greedigut puts his list away." } } },
   };
 
   return { SCENARIOS, LAW };

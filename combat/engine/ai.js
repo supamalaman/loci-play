@@ -12,6 +12,7 @@
     const Spirit = () => (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null;
     const Orders = () => (typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders) || null;
     const OG = () => (typeof module === "object" && module.exports ? (() => { try { return require("../orgonite/orgonite.js"); } catch { return null; } })() : globalThis.ConceptCombatOrgonite) || null;
+    const DS = () => (typeof module === "object" && module.exports ? (() => { try { return require("../dream/dreamspace.js"); } catch { return null; } })() : globalThis.ConceptCombatDreamSpace) || null;
     const INS = () => (typeof module === "object" && module.exports ? (() => { try { return require("../workshop/instruments.js"); } catch { return null; } })() : globalThis.ConceptCombatWorkshopInstruments) || null;
     const ART_OF = (id) => INS()?.ART_INSTRUMENT?.[id] || null;
     const { Auras, Affinity, Bonds, ClassRuntime, Climate, INTERDICT, Imitation, MED, MindDuel, Parley, REVEAL, RITUAL, Traps, Vows, VK, WX, Workflow, ab, accountItems, actionOptions,
@@ -149,14 +150,14 @@
       if (!(a.gun?.shots > 0) || a.status?.soothed || a.tempo < s.rules.actionCosts.strike || !ledgerOn(s, a, "gun")) return [];
       const reach = H.gunRange(s, a);
       return Object.values(s.actors).filter((t) => { const d = dist(s, a.x, a.y, t.x, t.y);
-        return !t.defeated && !t.notArrived && t.side !== a.side && t.side !== "bystander" && !H.Tourist?.is(t) && d >= 2 && d <= reach && H.hasSight(s, a.x, a.y, t.x, t.y); });
+        return !t.defeated && !t.notArrived && t.side !== a.side && t.side !== "bystander" && !H.Tourist?.is(t) && !H.Pip?.is(t) && d >= 2 && d <= reach && H.hasSight(s, a.x, a.y, t.x, t.y); });
     };
     // A reload is worth a full magazine (aiLedger.gun.reload) and the best shot it opens this turn. Offered only when empty with no foe beside (candidates).
     const reloadValue = (s, id, cand) => {
       const r = apply(s, cand, { preview: true }); if (!r.ok) return -1;
       return s.rules.aiLedger.gun.reload + Math.max(0, ...gunTargets(r.state, r.state.actors[id]).map((t) => rawScore(r.state, id, { type: "gunShot", actor: id, target: [t.x, t.y] })));
     };
-    const foeBeside = (s, a) => Object.values(s.actors).some((t) => !t.defeated && !t.notArrived && t.side !== a.side && t.side !== "bystander" && !H.Tourist?.is(t) && !H.Instinct.hidden(a, t) && dist(s, a.x, a.y, t.x, t.y) <= 1);   // a hidden foe is not known to be there
+    const foeBeside = (s, a) => Object.values(s.actors).some((t) => !t.defeated && !t.notArrived && t.side !== a.side && t.side !== "bystander" && !H.Tourist?.is(t) && !H.Pip?.is(t) && !H.Instinct.hidden(a, t) && dist(s, a.x, a.y, t.x, t.y) <= 1);   // a hidden foe is not known to be there
     // How well a tile answers the foes' guns, 0 to 1, averaged over the guns in view: the cover on each line, or 1 beside the
     // shooter, who cannot Shoot there. A tile out of range or out of sight scores 0, so hiding or running never pays and the
     // fight still closes. The shots left are not read: a foe's magazine is not the AI's to know.
@@ -308,7 +309,7 @@
       // Terminal value: neutral units get no myopic kill premium (motiveTerm only prices the
       // deviation), so without this the lookahead prefers wound-now-finish-later over killing.
       // Ending the fight beats everything; a removal prices at the MOTIVE.kill scale.
-      const liveFoes = (x) => Object.values(x.actors).filter((u) => !u.defeated && !H.Tourist?.is(u) && u.side !== a.side).length;
+      const liveFoes = (x) => Object.values(x.actors).filter((u) => !u.defeated && !H.Tourist?.is(u) && !H.Pip?.is(u) && u.side !== a.side).length;
       const removed = liveFoes(st) - liveFoes(s2);
       const terminal = liveFoes(s2) === 0 && liveFoes(st) > 0 ? 25 : Math.max(0, removed) * 12;
       if (decider(s2)?.actor !== a.id || (s2.actors[a.id]?.tempo ?? 0) <= 0) return terminal;
@@ -392,7 +393,7 @@
     // takes a foe out of the fight now. removesFoe: a foe standing before the act is not standing in its preview.
     const CALLS = new Set(["summon", "callDream"]);
     // killFoe: the foe set kill-beats-all counts (killBeatsAll below): parley partners, truces, civilians and wilds are not foe kills.
-    const killFoe = (s, a, t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t)));
+    const killFoe = (s, a, t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t)));
     const removesFoe = (st, after, a) => Object.values(st.actors).some((t) => killFoe(st, a, t) && after.actors[t.id] && !H.Instinct.standing(after.actors[t.id]));
     // Listening and parley consult the same seeded choice. A card must
     // never name someone this speaker would refuse to approach.
@@ -556,6 +557,7 @@
         const rise = { type: "standUp", actor: a.id };
         return traceAiReturn("aiDecide:lying", (st.rested >= R.lie.restCap || !H.Instinct.wounded(s, a)) && apply(s, rise, { preview: true }).ok ? rise : { type: "end", actor: a.id });
       }
+      if (H.Pip?.is(a)) return traceAiReturn("aiDecide:L213", (H.Pip.decide(s,a,H.pipH())));
       if (H.Tourist?.is(a)) return traceAiReturn("aiDecide:L213", (H.Tourist.decide(s,a,H.touristH())));
       if (H.Kaiba?.is(a)) return traceAiReturn("aiDecide:L214", (H.Kaiba.decide(s, a, { moveOptions, apply, dist })));
       if (dc.kind === "turn" && H.Hires) { const h = H.Hires.aiAction(s, a); if (h && apply(s, h, { preview: true }).ok && !sightBlind(s, a, h)) return traceAiReturn("aiDecide:L215", (h)); if (a.hired?.kind === "mediator") return traceAiReturn("aiDecide:L215", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id })); }   // contracts in hand; a mediator never fights
@@ -604,7 +606,7 @@
         return traceAiReturn("aiDecide:L245", (legal[0]||{type:"discardVerse",actor:a.id}));
       }
       if(a.fullCourtPress && a.controller!=="player") {
-        const enemies=Object.values(s.actors).filter(u=>!u.defeated && !H.Tourist?.is(u)&&u.side!==a.side && H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u) && (H.Visitors?.atWar(s, a, u) ?? true) && H.Factions.atWar(s, a, u));
+        const enemies=Object.values(s.actors).filter(u=>!u.defeated && !H.Tourist?.is(u) && !H.Pip?.is(u)&&u.side!==a.side && H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u) && (H.Visitors?.atWar(s, a, u) ?? true) && H.Factions.atWar(s, a, u));
         const tiles=fullCourtPressOptions(s,a.id);
         const score=at=>Math.min(...enemies.map(u=>Math.abs(u.x-at[0])+Math.abs(u.y-at[1])));
         tiles.sort((x,y)=>score(x.to)-score(y.to));
@@ -617,7 +619,7 @@
       // (or when drowning, or when no foes remain below and the opener's need is gone).
       if (s.pockets?.deep?.ready && H.astralRegionOf?.(s, a.x, a.y) === "deep") {
         const D = s.pockets.deep;
-        const fBelow = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is(u) && u.side !== a.side && u.side !== "bystander" && H.astralRegionOf?.(s, u.x, u.y) === "deep");
+        const fBelow = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is(u) && !H.Pip?.is(u) && u.side !== a.side && u.side !== "bystander" && H.astralRegionOf?.(s, u.x, u.y) === "deep");
         const mustSurface = (a.dive?.breath ?? 0) <= 1 || !!a.status?.drowning || (!fBelow.length && (D.opener !== a.id || !deepOpenNeed(s, a)));
         if (mustSurface) {
           const surf = { type: "surface", actor: a.id };
@@ -686,7 +688,7 @@
       if (isMonster(a) && a.drawback === "mindless") { const act = H.mindlessAct(s, a); if (act) return traceAiReturn("aiDecide:mindless", (act)); }   // the Zombie can't tell sides: its nearest unit may be its own
       // A monster in a panic (fire nearby) or a werewolf caught human only backs away: the tile furthest from what it fears.
       if (isMonster(a) && (a.mustRetreat || a.fleeing)) {
-        const fear = a.mustRetreat ? monsterCtx(s).fires : Object.values(s.actors).filter(u => u.id !== a.id && !u.defeated && !H.Tourist?.is(u)).map(u => [u.x, u.y]);
+        const fear = a.mustRetreat ? monsterCtx(s).fires : Object.values(s.actors).filter(u => u.id !== a.id && !u.defeated && !H.Tourist?.is(u) && !H.Pip?.is(u)).map(u => [u.x, u.y]);
         const far = at => fear.length ? Math.min(...fear.map(([x, y]) => Math.abs(x - at[0]) + Math.abs(y - at[1]))) : 0;
         const best = moveOptions(s, a.id).sort((p, q) => far(q.to) - far(p.to) || p.tempoCost - q.tempoCost)[0];
         if (best && far(best.to) > far([a.x, a.y]) && apply(s, { type: "move", actor: a.id, to: best.to }, { preview: true }).ok) return traceAiReturn("aiDecide:L296", ({ type: "move", actor: a.id, to: best.to }));
@@ -731,7 +733,7 @@
       const step1 = s.rules.coinFlip1 !== false;
       if (!a.dream && !a.summon && !a.communed && !a.beast && a.controller !== "player" && s.rules.ritualAi !== false) {
         if ((a.beads || []).length && a.tempo >= RITUAL.beadAp) {
-          const live = Object.values(s.actors).filter(u => !u.defeated && !H.Tourist?.is(u) && !u.notArrived), foes = live.filter(u => u.side !== a.side).length, friends = live.filter(u => u.side === a.side).length;
+          const live = Object.values(s.actors).filter(u => !u.defeated && !H.Tourist?.is(u) && !H.Pip?.is(u) && !u.notArrived), foes = live.filter(u => u.side !== a.side).length, friends = live.filter(u => u.side === a.side).length;
           const losingBadly = a.lf <= a.maxLF * 0.25;   // R-20261213-89: a Collector releases only when losing badly (near death; mere numbers never count, or the hold would never bind)
           const willing = !hasTrait(a, "collector") || losingBadly;
           // R-20261213-89: sight never grants knowledge, so keen triggers nothing the gate would refuse; the blind veto below stays.
@@ -765,7 +767,7 @@
             && apply(s, { type: "disarm", actor: a.id, at: [tp.x, tp.y] }, { preview: true }).ok && !sightBlind(s, a, { type: "disarm" })) return traceAiReturn("aiDecide:L352", ({ type: "disarm", actor: a.id, at: [tp.x, tp.y] }));
         }
         if (Traps.canSet(a) && a.tempo >= Traps.rules.placeAp && !(s.traps || []).some(t => !t.spent && dist(s, t.x, t.y, a.x, a.y) <= R.spacing)) {
-          const foes = Object.values(s.actors).filter(t => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side && !t.notArrived), nearest = foes.length ? Math.min(...foes.map(t => dist(s, a.x, a.y, t.x, t.y))) : 99;
+          const foes = Object.values(s.actors).filter(t => H.Instinct.standing(t) && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && !t.notArrived), nearest = foes.length ? Math.min(...foes.map(t => dist(s, a.x, a.y, t.x, t.y))) : 99;
           // A trapper hides it: on or beside them, where no enemy can see the tile, nearest the foes' way in. One set in
           // plain sight is 30% hidden and every foe walks round it (the 2026-10-14 log: Samurai traps on his own tile).
           const unseen = ([x, y]) => !foes.some(u => H.hasSight(s, u.x, u.y, x, y));
@@ -796,19 +798,19 @@
         if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L378", ({ type: "guard", actor: a.id }));
         return traceAiReturn("aiDecide:L379", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id }));
       }
-      if(a.pendingOrder){const ord=a.pendingOrder,forced=ord.target||Object.values(s.actors).find(t=>!t.defeated && !H.Tourist?.is(t)&&t.side!==a.side);const at=Array.isArray(forced)?forced:forced?[forced.x,forced.y]:null;const available=availableAbilities(s,a.id).find(x=>x.id===ord.abilityId&&x.affordable);if(available&&at&&a.tempo>=available.m.tempoCost&&a.pf>=available.m.cost){const act={type:"ability",actor:a.id,ability:ord.abilityId,target:at,orderPotencyMul:ord.potencyMul};if(apply(s,act,{preview:true}).ok)return traceAiReturn("aiDecide:L381", (act));}return traceAiReturn("aiDecide:L381", ({type:"declineOrder",actor:a.id}));}
+      if(a.pendingOrder){const ord=a.pendingOrder,forced=ord.target||Object.values(s.actors).find(t=>!t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t)&&t.side!==a.side);const at=Array.isArray(forced)?forced:forced?[forced.x,forced.y]:null;const available=availableAbilities(s,a.id).find(x=>x.id===ord.abilityId&&x.affordable);if(available&&at&&a.tempo>=available.m.tempoCost&&a.pf>=available.m.cost){const act={type:"ability",actor:a.id,ability:ord.abilityId,target:at,orderPotencyMul:ord.potencyMul};if(apply(s,act,{preview:true}).ok)return traceAiReturn("aiDecide:L381", (act));}return traceAiReturn("aiDecide:L381", ({type:"declineOrder",actor:a.id}));}
       if(a.character==="president"||a.character==="pharaoh"){   // ClassRuntime: the Pharaoh holds office by the same legitimacy rules
         const offers=availableAbilities(s,a.id),ready=id=>offers.find(x=>x.id===id&&x.affordable);
         if(!a.debt&&!a.exposedFalseClaim&&!presidentRules?.officeValid(presidentUnits(s).find(u=>u.id===a.id))&&ready("swornIn"))return traceAiReturn("aiDecide:L384", ({type:"ability",actor:a.id,ability:"swornIn",target:[a.x,a.y]}));
-        const allies=Object.values(s.actors).filter(t=>!t.defeated && !H.Tourist?.is(t)&&t.id!==a.id&&t.side===a.side&&presidentCanRecognize(s,presidentUnits(s).find(u=>u.id===a.id),t));
-        const dir=ready("executiveDirection");if(dir&&allies.length){const ally=allies.sort((x,y)=>x.lf-y.lf)[0],move=availableAbilities(s,ally.id).find(x=>x.affordable&&x.m.effect==="damage"&&x.m.tier!=="ultimate"),foe=Object.values(s.actors).filter(t=>!t.defeated && !H.Tourist?.is(t)&&t.side!==a.side).sort((x,y)=>x.lf-y.lf)[0];if(move&&foe)return traceAiReturn("aiDecide:L386", ({type:"ability",actor:a.id,ability:"executiveDirection",target:[ally.x,ally.y],orderAbility:move.id,orderTarget:[foe.x,foe.y]}));}
+        const allies=Object.values(s.actors).filter(t=>!t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t)&&t.id!==a.id&&t.side===a.side&&presidentCanRecognize(s,presidentUnits(s).find(u=>u.id===a.id),t));
+        const dir=ready("executiveDirection");if(dir&&allies.length){const ally=allies.sort((x,y)=>x.lf-y.lf)[0],move=availableAbilities(s,ally.id).find(x=>x.affordable&&x.m.effect==="damage"&&x.m.tier!=="ultimate"),foe=Object.values(s.actors).filter(t=>!t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t)&&t.side!==a.side).sort((x,y)=>x.lf-y.lf)[0];if(move&&foe)return traceAiReturn("aiDecide:L386", ({type:"ability",actor:a.id,ability:"executiveDirection",target:[ally.x,ally.y],orderAbility:move.id,orderTarget:[foe.x,foe.y]}));}
         // rules.commitments.ai.finishBelow: a promise is made to finish someone already hurt, never a plant or a summon.
-        const promise=ready("publicPromise");if(promise&&!a.promise&&!a.debt){const foe=Object.values(s.actors).filter(t=>!t.defeated && !H.Tourist?.is(t)&&t.side!==a.side&&!t.communed&&!t.summon&&t.lf<=t.maxLF*(s.rules.commitments?.ai?.finishBelow??1)&&dist(s,a.x,a.y,t.x,t.y)<=promise.m.range).sort((x,y)=>x.lf-y.lf)[0];if(foe)return traceAiReturn("aiDecide:L388", ({type:"ability",actor:a.id,ability:"publicPromise",target:[foe.x,foe.y],surrender:"retreat"}));}
+        const promise=ready("publicPromise");if(promise&&!a.promise&&!a.debt){const foe=Object.values(s.actors).filter(t=>!t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t)&&t.side!==a.side&&!t.communed&&!t.summon&&t.lf<=t.maxLF*(s.rules.commitments?.ai?.finishBelow??1)&&dist(s,a.x,a.y,t.x,t.y)<=promise.m.range).sort((x,y)=>x.lf-y.lf)[0];if(foe)return traceAiReturn("aiDecide:L388", ({type:"ability",actor:a.id,ability:"publicPromise",target:[foe.x,foe.y],surrender:"retreat"}));}
       }
       // The Long Hunt (rules.ranger.longHunt): his first-turn Read Sign is free, so he takes it before anything else,
       // on an opponent he cannot see if there is one, else the nearest.
       if (ClassRuntime?.openingRead?.(s, a)) {
-        const marks = Object.values(s.actors).filter((t) => !t.defeated && !H.Tourist?.is(t) && t.side !== a.side && !t.notArrived)
+        const marks = Object.values(s.actors).filter((t) => !t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && !t.notArrived)
           .sort((x, y) => (H.hasSight(s, a.x, a.y, x.x, x.y) ? 1 : 0) - (H.hasSight(s, a.x, a.y, y.x, y.y) ? 1 : 0) || dist(s, a.x, a.y, x.x, x.y) - dist(s, a.x, a.y, y.x, y.y));
         for (const t of marks) { const act = { type: "ability", actor: a.id, ability: "readSign", target: [t.x, t.y] }; if (apply(s, act, { preview: true }).ok) return traceAiReturn("aiDecide:L395", (act)); }
       }
@@ -844,8 +846,8 @@
       let hitHere = 0;
       const amMove = ledgerOn(s, a, "walkCost") ? apWorth(s, a) * (s.rules.aiLedger.walkCost.weight ?? 0.5) : 0;   // walk cost: LF a step's action points are worth to this unit
       let best = null, runner = null, bestStay = null, bestReal = null, bestRemoval = null, walkRival = null, laPick = null; const byTarget = new Map();   // byTarget, walkRival, laPick: AI Sight I2 (the best act on each target; the best step-then-act candidate before its walk cost, which only attacks pay; the lookahead pick when it changed the pick). bestReal: the best act that is not an escape (a real strike outranks both escapes); bestRemoval: the best act that takes a foe out (a call yields to it)
-      const liveFoes = Object.values(s.actors).filter(t => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side);   // a lying foe is not counted as a threat
-      const liveAllies = Object.values(s.actors).filter(t => !t.defeated && !H.Tourist?.is(t) && t.id !== a.id && t.side === a.side);
+      const liveFoes = Object.values(s.actors).filter(t => H.Instinct.standing(t) && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side);   // a lying foe is not counted as a threat
+      const liveAllies = Object.values(s.actors).filter(t => !t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.id !== a.id && t.side === a.side);
       const painEff = a.pain ? a.pain.v * Math.pow(0.5, Math.max(0, s.round - a.pain.round)) : 0;
       // AI inner dialogue ID1: one side + three body readings for the whole decide; term is 0 when routed or neutral.
       const idSwitch = innerFor(s, a);
@@ -1138,7 +1140,7 @@
       // fixed odds still apply (the paired sim's baseline).
       if (Imitation && insightRules?.imitable && a.tempo >= Imitation.rules.ap && !a.dream && !a.summon && !a.communed && s.rules.imitateAi !== false
         && !triedThisTurn(s, a, "imitate")) {   // one try a turn
-        const foes = Object.values(s.actors).filter(u => u.id !== a.id && !u.defeated && !H.Tourist?.is(u) && u.side !== a.side);
+        const foes = Object.values(s.actors).filter(u => u.id !== a.id && !u.defeated && !H.Tourist?.is(u) && !H.Pip?.is(u) && u.side !== a.side);
         if (s.rules.coinFlip2 === false) {
           if ((!best || best.sc <= 0) && seededChance(`${s.seed}:${a.id}:imitate:${s.round}`) < Imitation.rules.aiChance) {
             for (const foe of foes) {
@@ -1264,7 +1266,7 @@
     // the cheap body comes before the palace and before closing. Cleanup still just hits.
     const COMMUNE_FIRST = 58;
     function communeFirstFor(s, a, objectId) {
-      const foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander");
+      const foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !t.notArrived && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && t.side !== "bystander");
       if (foes.length === 0 || foes.reduce((n, t) => n + t.lf, 0) <= 12) return false;
       if ((((s.arena.objects || []).find((o) => o.id === objectId) || {}).hp || 0) >= 20) return true;
       return !foes.some((t) => dist(s, a.x, a.y, t.x, t.y) < 5);
@@ -1272,7 +1274,7 @@
     // Tsukumogami: same shape for waking structures — with distance or a big body (size 2+), the cheap
     // body comes before the palace and before closing. Shares COMMUNE_FIRST (one body now beats later).
     function awakenFirstFor(s, a, objectId) {
-      const foes = Object.values(s.actors).filter((t) => !t.defeated && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander");
+      const foes = Object.values(s.actors).filter((t) => !t.defeated && !t.notArrived && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && t.side !== "bystander");
       if (foes.length === 0 || foes.reduce((n, t) => n + t.lf, 0) <= 12) return false;
       const found = (s.arena.objects || []).find((o) => o.id === objectId) || {};
       if ((H.Tsukumogami?.profile(found.type)?.size ?? 0) >= 2) return true;
@@ -1348,7 +1350,7 @@
     const CALL_NEAR = 4;
     function callNeed(s, a, out) {
       const near = (u) => H.Instinct.standing(u) && !u.notArrived && dist(s, a.x, a.y, u.x, u.y) <= CALL_NEAR;
-      const units = Object.values(s.actors), foes = units.filter((u) => near(u) && u.side !== a.side && u.side !== "bystander" && !H.Tourist?.is(u));
+      const units = Object.values(s.actors), foes = units.filter((u) => near(u) && u.side !== a.side && u.side !== "bystander" && !H.Tourist?.is(u) && !H.Pip?.is(u));
       const friends = units.filter((u) => near(u) && u.side === a.side);
       if (foes.length > friends.length) return "outnumbered";
       if (units.some((u) => u.side === a.side && !u.defeated && !u.notArrived && u.maxLF > 0 && u.lf < u.maxLF * 0.5)) return "hurt";
@@ -1382,7 +1384,7 @@
       if (!a.status?.soothed && !a.wild && a.tempo >= s.rules.actionCosts.strikeMin) for (const o of anchorsOf(s, a)) if (dist(s, a.x, a.y, o.x, o.y) <= H.strikeRange(s, a))
         out.push({ type: "strike", actor: id, target: [o.x, o.y], effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });
       if(a.status?.verse?.id&&a.status.verse.freeAp){const t=targeting(s,id,a.status.verse.id);{const verses=t.legal.map(q=>({type:"ability",actor:id,ability:a.status.verse.id,target:q.at})).filter(c=>!H.spared(s,c));if(verses.length)return verses;}return [{type:"discardVerse",actor:id}];}
-      let foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && H.Factions.atWar(s, a, t) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t))));
+      let foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && H.Factions.atWar(s, a, t) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t))));
       if (a.status.onePossession?.expiresAt > a.ownerTurns && a.status.onePossession.targetId) foes = foes.filter(t => t.id === a.status.onePossession.targetId);
       if (a.forceTarget && a.forceTargetUntil >= s.round && foes.some((t) => t.id === a.forceTarget)) foes = foes.filter((t) => t.id === a.forceTarget);
       { const rich = !(a.forceTarget && a.forceTargetUntil >= s.round) && H.Christmas?.prey(s, a, foes); if (rich) foes = [rich]; }   // the Christmas Villain goes for whoever holds the most (engine/christmas.js)
@@ -1631,7 +1633,7 @@
         out.push({ type: "guard", actor: id });
       if (!a.status?.overwatch && (a.reaction ?? 0) > 0 && !a.aggressive && !a.summon && a.tempo >= (s.rules.overwatch?.ap ?? 10)) out.push({ type: "overwatch", actor: id });   // Overwatch (Muse-2)
       if (a.disengageTurn !== a.ownerTurns && a.lf <= (s.rules.opportunity?.potency ?? 6) && a.tempo >= (s.rules.opportunity?.disengageAp ?? 15)
-        && Object.values(s.actors).some((w) => !w.defeated && w.side !== a.side && (w.reaction ?? 0) > 0 && !H.Tourist?.is(w) && dist(s, a.x, a.y, w.x, w.y) <= H.strikeRange(s, w))
+        && Object.values(s.actors).some((w) => !w.defeated && w.side !== a.side && (w.reaction ?? 0) > 0 && !H.Tourist?.is(w) && !H.Pip?.is(w) && dist(s, a.x, a.y, w.x, w.y) <= H.strikeRange(s, w))
         && apply(s, { type: "disengage", actor: id }, { preview: true }).ok) out.push({ type: "disengage", actor: id });   // only when the swing could drop them; a strike still outranks it
       if (H.Instinct.holder(a) && !H.Instinct.lying(a) && H.Instinct.wounded(s, a) && !H.Instinct.neverFlees(a)) {   // Survival Instincts: Brave and Main Character Energy never flee, so they neither run nor lie
         if (H.Instinct.threatened(s, a) && apply(s, { type: "scramble", actor: id }, { preview: true }).ok) out.push({ type: "scramble", actor: id });
@@ -1757,7 +1759,7 @@
     // is worn protection that hits back: it pays only if one of them attacks the wearer. The range is a judgement, not a proof:
     // a foe farther off may still arrive before the card expires, and the AI does not bet on it (spec section 1: no set with an
     // empty trigger outlook). Distance only, as the ledger counts worn protection: no sight test. Nearest first.
-    const setFoe = (s, a, t) => H.Instinct.standing(t) && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander" && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && H.Factions.atWar(s, a, t) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t)));   // a foe the setter fights (S3 shares it with revealTries)
+    const setFoe = (s, a, t) => H.Instinct.standing(t) && !t.notArrived && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && t.side !== "bystander" && H.PostHuman.atWar(s, a, t) && H.Civilian.atWar(s, a, t) && (H.Visitors?.atWar(s, a, t) ?? true) && H.Factions.atWar(s, a, t) && !(a.truceWith === t.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, t) || Parley.reluctant?.(s, a, t)));   // a foe the setter fights (S3 shares it with revealTries)
     function setOutlook(s, a) {
       const R6 = s.rules.aiLedger?.threatRangeSelf ?? 6;
       return Object.values(s.actors).filter((t) => setFoe(s, a, t) && dist(s, a.x, a.y, t.x, t.y) <= R6)
@@ -1832,7 +1834,7 @@
     function threatValue(s, a, cand, def) {
       const L = s.rules.aiLedger, frac = def && L?.cover?.[def.effect];
       if (!frac) return 0;
-      const foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && t.side !== a.side);
+      const foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side);
       if (!foes.length) return 0;
       if (offPost(s, a)) return 0;   // C12: a post-holder braces on its post, not on a chase
       let covered, range;
@@ -1863,7 +1865,7 @@
     const attackMemo = new WeakMap();
     function canAttackNow(s, a) {
       const memo = attackMemo.get(s); if (memo && memo.id === a.id && memo.tempo === a.tempo) return memo.can;
-      const foeOn = ([x, y]) => { const t = actorAt(s, x, y); return t && !t.defeated && t.side !== a.side && !H.Tourist?.is(t); };
+      const foeOn = ([x, y]) => { const t = actorAt(s, x, y); return t && !t.defeated && t.side !== a.side && !H.Tourist?.is(t) && !H.Pip?.is(t); };
       const can = (a.tempo >= s.rules.actionCosts.strike && Object.values(s.actors).some((t) => foeOn([t.x, t.y]) && dist(s, a.x, a.y, t.x, t.y) <= H.strikeRange(s, a)))
         || gunTargets(s, a).length > 0
         || availableAbilities(s, a.id).some((x) => x.affordable && x.m.effect === "damage" && x.m.tier !== "ultimate" && targeting(s, a.id, x.id).legal.some((l) => foeOn(l.at)));
@@ -1899,7 +1901,7 @@
       }
       if (def.effect === "attention") {   // Undivided Attention: worth it in a duel, ruinous in a crowd
         if (liveStatus(a, "attention")) return 0;
-        const foes = Object.values(s.actors).filter((u) => H.Instinct.standing(u) && !H.Tourist?.is(u) && u.side !== a.side).length;
+        const foes = Object.values(s.actors).filter((u) => H.Instinct.standing(u) && !H.Tourist?.is(u) && !H.Pip?.is(u) && u.side !== a.side).length;
         return Math.max(0, (L.attentionBase ?? 6) - (L.attentionCrowdCost ?? 3) * (foes - 1));
       }
       return 0;
@@ -1908,7 +1910,7 @@
     function cavalryClosing(s, a) {
       if (!hasTrait(a, "cavalry") || (a.ownerTurns || 0) !== 1) return false;
       let near = 99;
-      for (const f of Object.values(s.actors)) if (f && !f.defeated && !H.Tourist?.is(f) && f.side !== a.side) near = Math.min(near, dist(s, a.x, a.y, f.x, f.y));
+      for (const f of Object.values(s.actors)) if (f && !f.defeated && !H.Tourist?.is(f) && !H.Pip?.is(f) && f.side !== a.side) near = Math.min(near, dist(s, a.x, a.y, f.x, f.y));
       return near > 1;
     }
     // Playfulness (Mala, 2026-10-14): tests himself against the strong. A playful attacker prefers foes
@@ -1934,7 +1936,29 @@
     // kills, its own health, allies' health, beasts hurt, knowledge, charge). Only the deviation from a neutral unit is
     // added, so a unit with no mapped trait scores exactly as before. rules.traitMotives = false turns it off (a sim arm).
     const MOTIVE = { kill: 12, scale: 1 };
-    const motivesOf = (s, a) => (s.rules.traitMotives === false || !H.UtilityAI ? {} : H.UtilityAI.personalityFor([...activeTraits(a), ...(H.stateTraits?.(s, a) || [])]).weightMul);   // Cure: a peeled or unmasked restraint trait motivates nothing   // + state traits (the Tamer's fear and delusion)
+    // D1 (claude-crossings-spec): inside a focused dream an occupant's trait motives are stretched by how
+    // unintegrated it is: each motive's distance from neutral is multiplied by 1 + (1 − integration).
+    // s.dreamSpace.psyche only exists on focused dreams, so outside units and ordinary global dreams read base.
+    const dreamStretchOf = (s, a) => {
+      const f = s.dreamSpace, integ = f?.psyche?.[a.id]?.integration;
+      if (typeof integ !== "number") return 0;
+      if (DS() && !DS().contains(f, a.x, a.y)) return 0;   // a stale psyche entry outside the region reads base
+      return 1 + (1 - integ);
+    };
+    const motivesOf = (s, a) => {
+      if (s.rules.traitMotives === false || !H.UtilityAI) return {};
+      const base = H.UtilityAI.personalityFor([...activeTraits(a), ...(H.stateTraits?.(s, a) || [])]).weightMul;   // Cure: a peeled or unmasked restraint trait motivates nothing   // + state traits (the Tamer's fear and delusion)
+      const f = dreamStretchOf(s, a);
+      if (!f || !Object.keys(base).length) return base;
+      const out = {};
+      for (const [k, v] of Object.entries(base)) {
+        const d = v - 1;
+        // The cap sits on the stretch multiplier (never past 1.9), not on the finished pull, so a strong
+        // fear still grows in the dream; the 0.1 floor keeps a shrunk pull's sign (Bightline EX return 3).
+        out[k] = Math.max(0.1, 1 + Math.sign(d) * Math.abs(d) * Math.min(f, 1.9));
+      }
+      return out;
+    };
     // AI Sight T1 (claude-ai-sight-spec): `position` and `objective` had trait rows in ai/utility.js and no reader where an
     // action is scored. position scales the protection term in rawScore(); objective scales the escape mode's goal pull in
     // the decide loop's moveValue (the exit for the escaping side, the interdict post for the enemy). Only the difference
@@ -1975,7 +1999,7 @@
       let floor = Infinity;
       for (const x of availableAbilities(s, a.id)) if (ab(x.id)?.reactive && !ab(x.id)?.answer && x.id !== cand.ability) floor = Math.min(floor, x.m.cost);
       if (!isFinite(floor) || a.pf < floor || a.pf - cost >= floor) return 0;
-      const range = R.range ?? 6, shooters = Object.values(s.actors).some((t) => !t.defeated && !H.Tourist?.is(t) && t.side !== a.side && dist(s, a.x, a.y, t.x, t.y) <= range && dist(s, a.x, a.y, t.x, t.y) >= (s.rules.reactiveDefense?.minRange ?? 2));
+      const range = R.range ?? 6, shooters = Object.values(s.actors).some((t) => !t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && dist(s, a.x, a.y, t.x, t.y) <= range && dist(s, a.x, a.y, t.x, t.y) >= (s.rules.reactiveDefense?.minRange ?? 2));
       if (!shooters) return 0;
       const tgt = cand.target && actorAt(s, cand.target[0], cand.target[1]);
       if (tgt && tgt.side !== a.side && tgt.lf <= (manifest(s, a, cand.ability, cand).potency || 0)) return 0;   // a kill is worth the reserve
@@ -2196,7 +2220,7 @@
       }
       const after = pv?.state?.actors; if (!after) return none;
       const L = s.rules.aiLedger;
-      const threatened = (u) => Object.values(s.actors).some((f) => H.Instinct.standing(f) && !H.Tourist?.is(f) && f.side !== a.side && dist(s, f.x, f.y, u.x, u.y) <= L.threatRangeSelf);   // protection resists a live threat or nothing: threatValue's foe filter + range (tests/least-used.test.mjs); a "helpful" status with no foe near is worthless
+      const threatened = (u) => Object.values(s.actors).some((f) => H.Instinct.standing(f) && !H.Tourist?.is(f) && !H.Pip?.is(f) && f.side !== a.side && dist(s, f.x, f.y, u.x, u.y) <= L.threatRangeSelf);   // protection resists a live threat or nothing: threatValue's foe filter + range (tests/least-used.test.mjs); a "helpful" status with no foe near is worthless
       let harm = 0, protect = 0;
       const guarding = !offPost(s, a);   // C12: off its post, an escape guard values no protection (the same gate as threatValue)
       for (const [id, u] of Object.entries(after)) {
@@ -2234,7 +2258,7 @@
     // technique above cost when the named context checks hold. Checks resolve at call time (parts install in any
     // order): generic ones here, per-trait ones on H from their part (fruitTraitChecks). An unknown check fails safe
     // (no bonus); the trait-drive tests pin every table name to a check.
-    const foeNearHere = (s, a, r) => Object.values(s.actors).some((u) => !u.defeated && !u.notArrived && !H.Tourist?.is?.(u) && u.side !== a.side && u.side !== "bystander" && dist(s, a.x, a.y, u.x, u.y) <= r);   // the AI's own idea of a foe (ai.js foesLeft)
+    const foeNearHere = (s, a, r) => Object.values(s.actors).some((u) => !u.defeated && !u.notArrived && !H.Tourist?.is?.(u) && !H.Pip?.is?.(u) && u.side !== a.side && u.side !== "bystander" && dist(s, a.x, a.y, u.x, u.y) <= r);   // the AI's own idea of a foe (ai.js foesLeft)
     // Generic drive checks (hotbuilds W1b; the Entrainer table's `when` names): no live Fixed foe; the Fixed foe
     // holds a line or ranged technique (range 2+ is what a reaction answers); no ward the damage path would read.
     const noneFixedHere = (s, a) => !H.fixedFoe?.(s, a);
@@ -2245,13 +2269,13 @@
       return (ids || []).some((id) => { const d = (H.ab || ab)?.(id); return !!d && (d.delivery === "line" || (typeof d.range === "number" && d.range >= 2)); });
     };
     const noWardHere = (s, a) => !((a.status?.ward?.protection || 0) > 0);   // mirrors damage.js: a ward reads while it has protection
-    const foesInSightHere = (s, a, n) => Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is?.(u) && u.side !== a.side && u.side !== "bystander" && H.hasSight?.(s, a.x, a.y, u.x, u.y)).length >= (n || 2);   // W1c: Second Gaze wants two foes showing themselves
+    const foesInSightHere = (s, a, n) => Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is?.(u) && !H.Pip?.is?.(u) && u.side !== a.side && u.side !== "bystander" && H.hasSight?.(s, a.x, a.y, u.x, u.y)).length >= (n || 2);   // W1c: Second Gaze wants two foes showing themselves
     // Big Game Hunter H2 (merge spec 11): the scout table's context checks. All fail safe (false) on sparse states.
     // Candidacy implies holding the technique, so no check gates on character: a Scout who learned Index Entry
     // catalogues too (the spec scopes entries by technique held, not by who holds them).
     const foeAtTarget = (s, a, cand) => {
       const t = cand?.target; if (!Array.isArray(t)) return null;
-      return Object.values(s.actors || {}).find((u) => !u.defeated && !u.notArrived && !H.Tourist?.is?.(u) && u.x === t[0] && u.y === t[1] && u.side !== a.side && u.side !== "bystander") || null;
+      return Object.values(s.actors || {}).find((u) => !u.defeated && !u.notArrived && !H.Tourist?.is?.(u) && !H.Pip?.is?.(u) && u.x === t[0] && u.y === t[1] && u.side !== a.side && u.side !== "bystander") || null;
     };
     const freshCatalogueTargetHere = (s, a, _arg, cand) => {
       const u = foeAtTarget(s, a, cand); if (!u) return false;
@@ -2315,12 +2339,12 @@
       return total;
     }
     // Sunken Ruins BD2 (specs/SUNKEN_RUINS.md 6.4): AI pursuit & The Deep opener helpers.
-    const deepFoesBelow = (s, a) => Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is(u) && u.side !== a.side && u.side !== "bystander" && H.astralRegionOf?.(s, u.x, u.y) === "deep");
+    const deepFoesBelow = (s, a) => Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is(u) && !H.Pip?.is(u) && u.side !== a.side && u.side !== "bystander" && H.astralRegionOf?.(s, u.x, u.y) === "deep");
     function deepOpenNeed(s, a) {
       if (!s.rules.dive || !hasTrait(a, "theDeep") || s.pockets?.deep?.ready) return false;
       if ((a.diveOpens || 0) >= (s.rules.dive.opensPerBattle ?? 2)) return false;
       if (a.lf < a.maxLF * 0.5) return true;
-      const foes4 = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is(u) && u.side !== a.side && u.side !== "bystander" && H.astralSameRegion(s, a.x, a.y, u.x, u.y) && dist(s, a.x, a.y, u.x, u.y) <= 4).length;
+      const foes4 = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is(u) && !H.Pip?.is(u) && u.side !== a.side && u.side !== "bystander" && H.astralSameRegion(s, a.x, a.y, u.x, u.y) && dist(s, a.x, a.y, u.x, u.y) <= 4).length;
       const friends4 = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && u.side === a.side && H.astralSameRegion(s, a.x, a.y, u.x, u.y) && dist(s, a.x, a.y, u.x, u.y) <= 4).length;
       return foes4 > friends4;
     }
@@ -2381,7 +2405,7 @@
       if (!f) return 0;
       const live = (u) => u && !u.defeated;
       const allies = Object.values(s.actors || {}).filter((u) => live(u) && u.side === a.side && u.id !== a.id);
-      const foes = Object.values(s.actors || {}).filter((u) => live(u) && u.side !== a.side && u.side !== "bystander" && !H.Tourist?.is(u));
+      const foes = Object.values(s.actors || {}).filter((u) => live(u) && u.side !== a.side && u.side !== "bystander" && !H.Tourist?.is(u) && !H.Pip?.is(u));
       const missing = (u) => Math.max(0, (u.maxLF || u.lf || 0) - u.lf);
       const bleeding = (u) => !!(u.injuries && Object.values(u.injuries).some((z) => z && z.g && !z.s));
       const low = (u) => u.lf <= (u.maxLF || u.lf || 1) * 0.3;
@@ -2485,7 +2509,7 @@
       let hit = gradeStrikeMemo.get(st);
       if (hit === undefined) {
         const R = st.rules.actionCosts || {};
-        hit = a.tempo >= R.strikeMin && Object.values(st.actors).some((t) => !t.defeated && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander" && H.PostHuman.atWar(st, a, t) && H.Civilian.atWar(st, a, t) && (H.Visitors?.atWar(st, a, t) ?? true) && H.Factions.atWar(st, a, t) && dist(st, a.x, a.y, t.x, t.y) <= H.strikeRange(st, a) && apply(st, { type: "strike", actor: a.id, target: [t.x, t.y], effort: Math.min(R.strike, R.strikeMax, a.tempo) }, { preview: true }).ok);
+        hit = a.tempo >= R.strikeMin && Object.values(st.actors).some((t) => !t.defeated && !t.notArrived && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && t.side !== "bystander" && H.PostHuman.atWar(st, a, t) && H.Civilian.atWar(st, a, t) && (H.Visitors?.atWar(st, a, t) ?? true) && H.Factions.atWar(st, a, t) && dist(st, a.x, a.y, t.x, t.y) <= H.strikeRange(st, a) && apply(st, { type: "strike", actor: a.id, target: [t.x, t.y], effort: Math.min(R.strike, R.strikeMax, a.tempo) }, { preview: true }).ok);
         hit ||= gunTargets(st, a).length > 0;
         gradeStrikeMemo.set(st, hit);
       }
@@ -2510,7 +2534,7 @@
         if (u && !u.defeated && (u.size?.w || 1) === 1 && (u.size?.h || 1) === 1 && !(u.status?.dugOut?.until >= u.ownerTurns)) down.add(u.id);
       }
       if (down.has(id) || [...down].some((u) => after.actors[u].side === a.side)) return -1;   // never a grade that buries the caster or an ally
-      const foes = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is(u) && u.side !== a.side && u.side !== "bystander");
+      const foes = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !H.Tourist?.is(u) && !H.Pip?.is(u) && u.side !== a.side && u.side !== "bystander");
       const held = H.abilitiesOf ? H.abilitiesOf(a) : (a.learned || []);
       let v = 0;
       if ([...down].some((u) => after.actors[u].side !== a.side)) v += 10;   // burying a foe holds it up to two of its turns
@@ -2603,7 +2627,7 @@
       // The Director's Set the Scene is a one-on-one film with a full-health opponent: in his eyes it is a potential kill, so it
       // prices under the kill-beats-all rule (Mala, 2026-10-19): the last foe standing is the fight's end (25), any other a removal (12).
       if (cand.type === "ability" && cand.ability === "setTheScene") {
-        const foesLeft = Object.values(s.actors).filter((t) => !t.defeated && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander").length;
+        const foesLeft = Object.values(s.actors).filter((t) => !t.defeated && !t.notArrived && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && t.side !== "bystander").length;
         return (foesLeft <= 1 ? 25 : MOTIVE.kill) * MOTIVE.scale;
       }
       if (cand.type === "sueForRestitution") return H.houseValue(s, a, cand);
@@ -2682,14 +2706,14 @@
       if (cand.type === "monsterSummon" && cand.toy) return s.rules.christmas?.toys?.aiScore ?? 20;   // CVD1t: above a single blow, so a fallen toy is replaced while there are more
       if (cand.type === "monsterSummon") return 8 + 2 * (a.beliefStrength || 1);   // a permanent ally beats preparations; stronger belief calls stronger monsters
       if (cand.type === "summon") {   // a palace summon buys whole extra turns: price above any single attack, below a cleanup (Mala, 2026-10-19)
-        const foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander");
+        const foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !t.notArrived && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && t.side !== "bystander");
         if (foes.length === 0 || foes.reduce((n, t) => n + t.lf, 0) <= 12) return 4;
         const friends = Object.values(s.actors).filter((t) => !t.defeated && !t.notArrived && t.side === a.side).length;
         const turns = summonRules?.data?.rules?.baseDuration ?? 3;
         const CA = s.rules.callAi; return (CA.base + CA.perTurn * turns + (foes.length > friends ? CA.outnumbered : 0)) * MOTIVE.scale;   // numbers: content.js callAi
       }
       if (cand.type === "callDream") {   // D2: a called dream buys whole extra turns too (same slot, same purpose): the summon pricing, over the dream's own duration. Kept a separate branch (it reads its own duration); both read content.js callAi since the K2 rework.
-        const foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !t.notArrived && !H.Tourist?.is(t) && t.side !== a.side && t.side !== "bystander");
+        const foes = Object.values(s.actors).filter((t) => H.Instinct.standing(t) && !t.notArrived && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && t.side !== "bystander");
         if (foes.length === 0 || foes.reduce((n, t) => n + t.lf, 0) <= 12) return 4;
         const friends = Object.values(s.actors).filter((t) => !t.defeated && !t.notArrived && t.side === a.side).length;
         const turns = s.rules.enemySummons?.turns ?? 3;
@@ -2704,16 +2728,16 @@
         const hidden=u=>s.insight.decks[u.id]?.cards.some(c=>!c.open&&!knowledge[u.id]?.revealed?.includes(c.id));
         if(m.effect==="archivistIndex")return target&&hidden(target)?5:0;
         if(m.effect==="archivistArchive"){const R=ab(cand.ability)?.area?.radius??3,give=ab(cand.ability)?.allyCharge||0,max=s.rules.ultimateChargeMax||100;
-          const info=Object.values(s.actors).filter(u=>!u.defeated && !H.Tourist?.is(u)&&u.side!==a.side&&dist(s,a.x,a.y,u.x,u.y)<=R&&hidden(u)).length*8;   // least-used: an ultimate's info must clear the damage bar
+          const info=Object.values(s.actors).filter(u=>!u.defeated && !H.Tourist?.is(u) && !H.Pip?.is(u)&&u.side!==a.side&&dist(s,a.x,a.y,u.x,u.y)<=R&&hidden(u)).length*8;   // least-used: an ultimate's info must clear the damage bar
           const charge=give?Object.values(s.actors).filter(u=>!u.defeated&&u.side===a.side&&u.id!==a.id&&dist(s,a.x,a.y,u.x,u.y)<=R).reduce((v,u)=>{const got=Math.min(give,max-(u.ultimateCharge||0));return v+got*0.25+((u.ultimateCharge||0)+got>=max&&got>0?6:0);},0):0;   // Jambavan's council: charge handed to allies
           return info+charge;}
         if(m.effect==="archivistHeal")return target?Math.min(m.potency,target.maxLF-target.lf)*(target.lf<target.maxLF*.45 ? 2 : .8):0;
         if(m.effect==="archivistWard")return target&&!target.status.ward?4:0;
-        if(m.effect==="archivistShelter")return Object.values(s.actors).filter(u=>!u.defeated && !H.Tourist?.is(u)&&u.side===a.side&&dist(s,a.x,a.y,u.x,u.y)<=3).reduce((n,u)=>n+Math.min(16,u.maxLF-u.lf)*.8+(!u.status.ward?3:0),0);
+        if(m.effect==="archivistShelter")return Object.values(s.actors).filter(u=>!u.defeated && !H.Tourist?.is(u) && !H.Pip?.is(u)&&u.side===a.side&&dist(s,a.x,a.y,u.x,u.y)<=3).reduce((n,u)=>n+Math.min(16,u.maxLF-u.lf)*.8+(!u.status.ward?3:0),0);
       }
       if (cand.type === "ability" && ["holdTone", "verseDamage", "chordSustain"].includes(ab(cand.ability)?.effect)) {   // Solfeggio: bank early, verse the bank, chord the siege
         const T = H.C.concepts.solfeggio.tones, held = a.status.heldTones?.count || 0;
-        const near = (side) => Object.values(s.actors).filter((u) => !u.defeated && !H.Tourist?.is(u) && (side === a.side ? u.side === a.side : u.side !== a.side) && dist(s, a.x, a.y, u.x, u.y) <= 3);
+        const near = (side) => Object.values(s.actors).filter((u) => !u.defeated && !H.Tourist?.is(u) && !H.Pip?.is(u) && (side === a.side ? u.side === a.side : u.side !== a.side) && dist(s, a.x, a.y, u.x, u.y) <= 3);
         if (ab(cand.ability).effect === "holdTone") {
           if (held >= T.verseMax) return 0;
           return Math.min(6, near(a.side).reduce((n, u) => n + Math.min(T.toneHeal * 2, u.maxLF - u.lf), 0) * 0.5) + 2;   // two turns of knitting + a banked verse
@@ -2790,7 +2814,7 @@
       if (cand.type === "pressSubmission") { const t = actorAt(s, cand.target[0], cand.target[1]); if (!cand.commit && H.freeStrike?.(s, a, t, 25)) return 1;   // a grappler takes its free strike from the hold first, then presses
         return (t?.lf || 0) * (cand.commit ? s.rules.submission.ai.finishPerLf : s.rules.submission.ai.pressPerLf); }
       if (cand.type === "breakGrapple") {   // worth it when there is nobody to hit from here, or when hurt enough to want out
-        const G = s.rules.grapple, reach = H.strikeRange(s, a), inReach = Object.values(s.actors).some((t) => !t.defeated && !H.Tourist?.is(t) && t.side !== a.side && dist(s, a.x, a.y, t.x, t.y) <= reach);
+        const G = s.rules.grapple, reach = H.strikeRange(s, a), inReach = Object.values(s.actors).some((t) => !t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && dist(s, a.x, a.y, t.x, t.y) <= reach);
         return Math.max(inReach ? 0 : G.ai.breakFree, a.lf <= a.maxLF * G.ai.breakBelowLf ? G.ai.breakHurt : 0);
       }
       if (cand.type === "grapple") {   // odds × what the hold is worth; not on a target a Strike would nearly finish
@@ -2830,7 +2854,7 @@
       if (cand.type === "disengage") return a.lf <= (s.rules.opportunity?.potency ?? 6) ? 1 : 0;   // survival only: 1 loses to a real strike
       if (cand.type === "overwatch") {   // Overwatch (Muse-2): worth it when a foe hovers just outside the watched ring — likely to step in
         const R = s.rules.overwatch?.range ?? 4;
-        let d = 99; for (const u of Object.values(s.actors)) { if (u.defeated || u.side === a.side || H.Tourist?.is(u)) continue; d = Math.min(d, dist(s, a.x, a.y, u.x, u.y)); }
+        let d = 99; for (const u of Object.values(s.actors)) { if (u.defeated || u.side === a.side || H.Tourist?.is(u) || H.Pip?.is(u)) continue; d = Math.min(d, dist(s, a.x, a.y, u.x, u.y)); }
         if (d <= R) return 0;   // already in range: shoot them now instead
         if (!(a.actionsThisTurn > 0) || a.moved) return 0;   // Lantern, landing (2026-10-18): only after acting from where it stands; never instead of closing in (at 4 it out-scored the approach, and two watchers could wait each other out)
         if (d > R + 4) return 0.5;   // nobody coming soon
@@ -2851,7 +2875,7 @@
       if (cand.type === "ability" && cand.ability === "membrane") {
         const t = actorAt(s, cand.target[0], cand.target[1]);
         if (!t || t.status.membrane || t.id === id) return 0;   // an empty tile: nobody to wrap (crashed the AI, sim seed 9516, 2026-10-13)
-        const foe = Object.values(s.actors).find((f) => !f.defeated && !H.Tourist?.is(f) && f.side !== a.side);
+        const foe = Object.values(s.actors).find((f) => !f.defeated && !H.Tourist?.is(f) && !H.Pip?.is(f) && f.side !== a.side);
         return foe && dist(s, t.x, t.y, foe.x, foe.y) <= 4 ? 4 : 1;
       }
       if (cand.type === "ability" && cand.ability === "redact") {
@@ -2888,7 +2912,7 @@
         // Delayed fields can be aimed at empty tiles. They are legal commitments,
         // but without an occupant there is no target whose delayed effect can score.
         if (!target || !s.actors[target.id] || target.defeated || target.notArrived) return 0;
-        if (H.Tourist?.is(target)) return 0;   // the Tourist is a bystander: a committed strike on him is never a gain (the live scorer below prices him as a cost)
+        if (H.Tourist?.is(target) || H.Pip?.is(target)) return 0;   // the Tourist is a bystander: a committed strike on him is never a gain (the live scorer below prices him as a cost)
         const tid = target.id;
         if (s.scheduled.some((e) => e.trigger.actor === tid)) return 0;   // don't stack delayed effects on one target
         if (!cannotDodge(s, target, a)) return 0;   // it lands at their next turn and they step out of it (Trip Threshold, 4 misses in a row, 2026-10-14)
@@ -2918,7 +2942,7 @@
           if (!r.ok) return 0;
           resolved = r.state;
         }
-        const removed = Object.values(s.actors).some(t => !t.defeated && !t.notArrived && t.side !== a.side && !H.Tourist?.is(t)
+        const removed = Object.values(s.actors).some(t => !t.defeated && !t.notArrived && t.side !== a.side && !H.Tourist?.is(t) && !H.Pip?.is(t)
           && resolved.actors[t.id]?.defeated && !s.dreamSpace.called?.includes(t.id));
         if (!removed) return 0;
       }
@@ -2928,7 +2952,7 @@
       let dmg = 0, self = 0;
       const answering = !AM && cand.announce && pv.pending ? new Set(pv.pending.defenders || []) : null;   // a preview assumes no answers; a defender holding a reaction guards or dodges, and an already-guarding one halves, so price its share at half
       const TA = ledgerOn(s, a, "traitActs"), robotMul = (t) => { let m = 1; if (TA && hasTrait(t, "robot")) for (const [k, v] of Object.entries(TA.robotHarm || {})) if (hasTrait(a, k)) m *= v; return m; };   // trait acts: a robot sympathizer pulls blows on robots, a hater leans in
-      for (const d of pv.deltas) { const t = s.actors[d.id]; if (H.Tourist?.is(t)) { dmg -= Math.max(0, d.lf); continue; }   // the Tourist is a bystander: hitting him is a cost, never a gain (walk cost exposed it: a Filter Bolt through him scored as damage)
+      for (const d of pv.deltas) { const t = s.actors[d.id]; if (H.Tourist?.is(t) || H.Pip?.is(t)) { dmg -= Math.max(0, d.lf); continue; }   // the Tourist is a bystander: hitting him is a cost, never a gain (walk cost exposed it: a Filter Bolt through him scored as damage)
         if (t.side !== a.side) dmg += robotMul(t) * H.Factions.hate(s, a, t) * d.lf * (answering?.has(d.id) && (t.reaction > 0 || t.freeReactionVs === a.id || t.status?.guard) ? 0.5 : 1) * (1 - (pv.hidden?.[d.id] || 0)); else self += d.lf; }   // villains hate heroes (rules.factions.villainHate)
       { const prov = provokersOf(s, a); for (const d of pv.wildDeltas || []) if (prov.has(d.id)) dmg += d.lf; }   // a communed plant's provoker counts as a foe
       // Kill-beats-all (helper above): the blow priced exactly as the damage loop prices it, so the bonus is only for kills this path already believes in.
@@ -2950,7 +2974,7 @@
       const playful = (dmg > 0 || isBlow(cand)) ? playfulTarget(s, a, cand) : 0;
       const heed = (dmg > 0 || isBlow(cand)) ? (H.States?.holdBack?.(s, a) || 0) : 0;   // advice (states.js holdBack): a valued adviser's warning weighs on attacking
       const def = cand.type === "ability" ? ab(cand.ability) : null;
-      const foeNear = Object.values(s.actors).some((t) => !t.defeated && !H.Tourist?.is(t) && t.side !== a.side && dist(s, a.x, a.y, t.x, t.y) <= (s.rules.aiLedger?.threatRangeSelf ?? 6));
+      const foeNear = Object.values(s.actors).some((t) => !t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side && dist(s, a.x, a.y, t.x, t.y) <= (s.rules.aiLedger?.threatRangeSelf ?? 6));
       let develop = def && !a.communed && foeNear && ["nurseLog", "successionPatch"].includes(def.effect) && !(s.successionPatches || []).some((p) => p.owner === a.id)
         ? (s.rules.aiLedger?.develop || 0) : 0;   // plant once the fight is joined (a foe near), not while deploying; and plants don't garden
       if (develop && def.effect === "nurseLog") develop += s.rules.aiLedger?.developNurseEdge ?? 0.5;   // refined nursing (absorb, or longer when weak) beats pioneering when affordable
@@ -3069,7 +3093,7 @@
       return route.slice(1).some(([x, y]) => knownTrapOn(st, u, x, y));
     };
     const isWaterContainer = o => o.hp > 0 && (o.type === "cistern" || o.type === "parterreFountain");
-    const waterHostile = (s, a, u) => !H.Tourist?.is(u) && H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u)
+    const waterHostile = (s, a, u) => !H.Tourist?.is(u) && !H.Pip?.is(u) && H.PostHuman.atWar(s, a, u) && H.Civilian.atWar(s, a, u)
       && (H.Visitors?.atWar(s, a, u) ?? true) && H.Factions.atWar(s, a, u)
       && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(Parley && (Parley.blocks(s, a, u) || Parley.reluctant?.(s, a, u)));
     function waterRisk(s, a, [x, y]) {
@@ -3111,7 +3135,7 @@
       for (const [id, after] of Object.entries(pv.state.actors || {})) {
         if (moved.has(id)) continue;
         const before = s.actors[id];
-        if (!before || !after || after.defeated || after.notArrived || H.Tourist?.is(after)) continue;
+        if (!before || !after || after.defeated || after.notArrived || H.Tourist?.is(after) || H.Pip?.is(after)) continue;
         if (!!after.status.drowning === !!before.status.drowning) continue;
         const ally = after.side === actor.side;
         if (!ally && !waterHostile(s, actor, before)) continue;
@@ -3126,7 +3150,7 @@
       let value = 0;
       for (const id of moved) {
         const before = s.actors[id], after = pv.state.actors[id];
-        if (!before || !after || after.defeated || after.notArrived || H.Tourist?.is(after)) continue;
+        if (!before || !after || after.defeated || after.notArrived || H.Tourist?.is(after) || H.Pip?.is(after)) continue;
         const ally = after.side === actor.side;
         if (!ally && !waterHostile(s, actor, before)) continue;
         const drowning = !!after.status.drowning - !!before.status.drowning;
@@ -3225,14 +3249,14 @@
     }
     function approach(s, a, toward = null) {
       if (!toward && canPursueDeep(s, a)) {   // BD2: Swimmer/water-breathing pursuer walks to nearest water tile to dive
-        const landFoe = Object.values(s.actors).some((f) => H.Instinct.standing(f) && !H.Tourist?.is(f) && f.side !== a.side && f.side !== "bystander" && H.astralSameRegion(s, a.x, a.y, f.x, f.y));
+        const landFoe = Object.values(s.actors).some((f) => H.Instinct.standing(f) && !H.Tourist?.is(f) && !H.Pip?.is(f) && f.side !== a.side && f.side !== "bystander" && H.astralSameRegion(s, a.x, a.y, f.x, f.y));
         if (!landFoe) {
           const wTile = moveOptions(s, a.id).filter((o) => { const ch = s.arena.map[o.to[1]]?.[o.to[0]]; return (ch === "w" || ch === "~") && apply(s, { type: "move", actor: a.id, to: o.to }, { preview: true }).ok; }).sort((p, q) => p.tempoCost - q.tempoCost)[0];
           if (wTile) return { type: "move", actor: a.id, to: wTile.to };
         }
       }
       toward ||= siegeOf(s, a);   // aggro: with nothing better to do, a unit at war with his AGI closes on the building
-      const foe = toward || Object.values(s.actors).filter((f) => H.Instinct.standing(f) && !H.Tourist?.is(f) && f.side !== a.side && H.PostHuman.atWar(s, a, f) && H.Civilian.atWar(s, a, f) && (H.Visitors?.atWar(s, a, f) ?? true) && H.Factions.atWar(s, a, f) && !(a.truceWith === f.id && a.truceUntil >= s.round) && (!a.forceTarget || a.forceTargetUntil < s.round || f.id === a.forceTarget))[0]; if (!foe) return null;
+      const foe = toward || Object.values(s.actors).filter((f) => H.Instinct.standing(f) && !H.Tourist?.is(f) && !H.Pip?.is(f) && f.side !== a.side && H.PostHuman.atWar(s, a, f) && H.Civilian.atWar(s, a, f) && (H.Visitors?.atWar(s, a, f) ?? true) && H.Factions.atWar(s, a, f) && !(a.truceWith === f.id && a.truceUntil >= s.round) && (!a.forceTarget || a.forceTargetUntil < s.round || f.id === a.forceTarget))[0]; if (!foe) return null;
       const options = [];
       for (const o of moveOptions(s, a.id)) {
         { const previewed = apply(s,{type:"move",actor:a.id,to:o.to},{preview:true}); if(!previewed.ok || previewed.state.actors[a.id]?.defeated) continue; }
@@ -3301,7 +3325,7 @@
     }
     function retreat(s, a) {
       if (a.lf > a.maxLF * 0.4) return { type: "end", actor: a.id };
-      const foe = Object.values(s.actors).filter((f) => !f.defeated && !H.Tourist?.is(f) && f.side !== a.side)[0];
+      const foe = Object.values(s.actors).filter((f) => !f.defeated && !H.Tourist?.is(f) && !H.Pip?.is(f) && f.side !== a.side)[0];
       const options = [];
       for (const o of moveOptions(s, a.id)) {
         const previewed = apply(s, { type: "move", actor: a.id, to: o.to }, { preview: true });
@@ -3322,7 +3346,7 @@
       if (R.oncePerTurn && a.warpTurn === a.ownerTurns) return null;   // one warp a turn: two in a row owe his whole next turn (the Notice included) to the debt
       const kit = new Set(H.abilitiesOf ? H.abilitiesOf(a) : (a.learned || []));
       const near = (p, q) => Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])) <= 1;
-      const live = Object.values(s.actors).filter((u) => H.Instinct.standing(u) && !u.notArrived && u.id !== a.id && u.side !== "bystander" && !H.Tourist?.is(u));
+      const live = Object.values(s.actors).filter((u) => H.Instinct.standing(u) && !u.notArrived && u.id !== a.id && u.side !== "bystander" && !H.Tourist?.is(u) && !H.Pip?.is(u));
       const foes = live.filter((u) => u.side !== a.side), own = live.filter((u) => u.side === a.side);
       if (!foes.length) return null;
       const cast = (ability, to, why) => { const act = { type: "ability", actor: a.id, ability, target: to, reason: { text: why } }; return apply(s, act, { preview: true }).ok ? act : null; };
@@ -3356,6 +3380,6 @@
       }
       return null;
     }
-    return { withAiTrace, traceAiEvent, aiLastWorkflow, warpChoice, shownTrait, aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, concentrationValue, approach, retreat, lessonsOf, lessonMul, cannotDodge, traitDriveBonus, driveChecks, instrumentReady, instrumentNeed };
+    return { withAiTrace, traceAiEvent, aiLastWorkflow, warpChoice, shownTrait, aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, motivesOf, concentrationValue, approach, retreat, lessonsOf, lessonMul, cannotDodge, traitDriveBonus, driveChecks, instrumentReady, instrumentNeed };
   })();
 });

@@ -394,7 +394,7 @@
           syncPresidentUnit(s,presidentRules.dueProcess(self,inst.rule||"line",{round:s.round}));log(s,{kind:"law",actor:a.id,tiles:inst.tiles,text:`${a.name} declares Due Process: no ${inst.rule||"line"} deliveries for 2 rounds, maker included.`,why:["Breaking the rule marks the actor outlaw; the office holder also incurs Credibility Debt."]});return;
         }
         if(inst.effect==="presidentPromise") {
-          const objective=inst.objective||{kind:"defeat",target:Object.values(s.actors).find(u=>!u.defeated&&u.side!==a.side)?.id},surrender=inst.surrender||"retreat";
+          const objective=inst.objective||{kind:"defeat",target:Object.values(s.actors).find(u=>!u.defeated&&u.side!==a.side&&u.side!=="bystander")?.id},surrender=inst.surrender||"retreat";
           syncPresidentUnit(s,presidentRules.promise(self,objective,surrender,{round:s.round,units,abilities:C.abilities,method:inst.method,goalOnly:a.character === "odysseus"}));log(s,{kind:"promise",actor:a.id,tiles:inst.tiles,text:`${a.name} promises to ${objective.kind==="hold"?`hold (${objective.tile.join(",")})`:`defeat ${s.actors[objective.target]?.name||"the named target"}`} by round ${a.promise.by}, surrendering ${surrender}.`,why:[a.promise.credible?"The surrendered option is real.":"Cheap talk: the surrendered option was unavailable, so it earns no Mandate."]});return;
         }
         if(inst.effect==="presidentGuarantee") {
@@ -407,7 +407,7 @@
         }
         if(inst.effect==="presidentAccord") {
           if(!merge||!presidentRules.officeValid(self)){a.pf=Math.min(a.maxPF,a.pf+inst.cost);log(s,{kind:"miss",actor:a.id,text:"The Accord Holds needs both concepts and a valid office; cost refunded."});return;}
-          const participants=inst.participants||presidentRules.recognizers(self,units,ctx),objective=inst.objective||{kind:"defeat",target:Object.values(s.actors).find(u=>!u.defeated&&u.side!==a.side)?.id};
+          const participants=inst.participants||presidentRules.recognizers(self,units,ctx),objective=inst.objective||{kind:"defeat",target:Object.values(s.actors).find(u=>!u.defeated&&u.side!==a.side&&u.side!=="bystander")?.id};
           const r=presidentRules.accord(self,{objective,participants,restriction:inst.restriction||"no lines"},{units,ctx});if(!r.ok){a.pf=Math.min(a.maxPF,a.pf+inst.cost);log(s,{kind:"miss",actor:a.id,text:`The Accord cannot form: ${r.reason} Cost refunded.`});return;}
           syncPresidentUnit(s,r.holder);log(s,{kind:"accord",actor:a.id,tiles:inst.tiles,text:`${a.name} forms an accord with ${participants.length} recognizing allies, bound by ${inst.restriction||"no lines"}.`,why:["Participation is voluntary; the President is bound by the same terms."]});return;
         }
@@ -1632,7 +1632,7 @@
       H.dragStruggle(s, a, t, timing);
     }
     function forcedOverwatch(s, t, fx, fy) {   // Overwatch (Muse-2): forced movement into a watched ring fires the snapshot (no LOS check — a shove is violent and visible)
-      if (t.defeated) return;
+      if (t.defeated || t.side === "bystander") return;   // a passer-by is nobody's target (CC1 rework 4)
       for (const watcher of Object.values(s.actors)) {
         const ow = watcher.status.overwatch;
         if (!ow || ow.expiresAt <= watcher.ownerTurns || watcher.defeated || watcher.side === t.side || watcher.id === t.id || H.Christmas?.holds(s, watcher, t)) continue;

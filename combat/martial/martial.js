@@ -145,7 +145,7 @@ const vowKey=(id)=>id==='vowOpenHand'?'openHand':id==='vowNeverQuench'?'neverQue
    if(st.vows.sharedBowl)for(const u of cooks){u.lf=Math.min(u.maxLF,u.lf+R.bowlHeal);}
    say(s,H,a,`The Imu gathers (tick ${st.feast.ticks}): +${cooks.length*R.feastPerAlly} from ${cooks.length} cook(s).${st.vows.sharedBowl?' The pit feeds its cooks.':''}`);
    if(st.feast.ticks>=R.feastTicks){
-    const cands=Object.values(s.actors).filter(u=>u.side!==a.side&&!u.defeated&&H.dist(s,a.x,a.y,u.x,u.y)<=6)
+    const cands=Object.values(s.actors).filter(u=>u.side!==a.side&&u.side!=="bystander"&&!u.defeated&&H.dist(s,a.x,a.y,u.x,u.y)<=6)
      .filter((u)=>H.line(a.x,a.y,u.x,u.y).slice(1).every(([x,y])=>!H.barrierAt(s,x,y))).sort((p,q)=>H.dist(s,a.x,a.y,p.x,p.y)-H.dist(s,a.x,a.y,q.x,q.y));
     if(!cands.length){st.feast=null;say(s,H,a,'The unhurled feast grounds out: no line, no landing.');}
     else{const pot=R.feastBase+st.feast.pool,t=cands[0];st.feast=null;beamHit(s,a,H,t.x,t.y,6,pot,'Imu',['It hurls itself.']);}

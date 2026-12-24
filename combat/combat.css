@@ -46,13 +46,44 @@
 .cc-christmas-speech { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 7; width: min(34rem, calc(100% - 32px)); box-sizing: border-box; padding: 16px 18px; pointer-events: auto; }
 .cc-christmas-speech p { margin: 6px 0 12px; font-size: max(var(--pn-text-floor), calc(15px * var(--pn-text-step))); line-height: 1.45; }
 .cc-christmas-speech .cc-row { display: flex; gap: 8px; justify-content: flex-end; }
-.cc-christmas-talk { max-height: calc(100% - 24px); overflow: auto; }
-.cc-talk-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 8px; margin-bottom: 12px; }
-.cc-talk-lines button { text-align: left; min-height: 44px; }
-.cc-talk-lines button:disabled { opacity: .5; cursor: default; }
-.cc-talk-said p { margin: 6px 0; }
-.cc-talk-said p[data-christmas-who="you"] { opacity: .75; }
-.cc-talk-said p[data-christmas-who="you"]::before { content: "You: "; }
+/* The talk box (dialogue/talk-box.js): Mala's dialogue mockup (R-20261222-34). Pixel frame with corner blocks, a nameplate, a portrait each side, choices above. */
+.cc-talkbox { --tb-black: #110d0a; --tb-high: #b59673; --tb-mid: #7c6047; --tb-low: #3b2a1e; --tb-text: #f2e4cc; --tb-sub: #cdb898; --tb-name: #e09f4c; position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 7;
+  width: min(60rem, calc(100% - 24px)); max-height: calc(100% - 24px); box-sizing: border-box; display: flex; flex-direction: column; gap: 26px; pointer-events: auto; color: var(--tb-text); font-family: "Pixelify Sans", ui-monospace, Menlo, monospace; outline: none; }
+.cc-talkbox [hidden] { display: none; }
+.cc-talk-row { display: flex; align-items: flex-end; gap: 14px; flex: none; }
+.cc-talk-frame { position: relative; box-sizing: border-box; border: 3px solid var(--tb-black); background: #1c140f; box-shadow: inset 0 0 0 3px var(--tb-high), inset 0 0 0 6px var(--tb-mid), inset 0 0 0 9px var(--tb-low), inset 0 0 0 11px var(--tb-black), 0 8px 24px #000a; }
+.cc-talk-frame::before { content: ""; position: absolute; inset: -2px; pointer-events: none; --c: linear-gradient(var(--tb-high), var(--tb-high)); --m: linear-gradient(var(--tb-mid), var(--tb-mid)); --k: linear-gradient(var(--tb-black), var(--tb-black));
+  background: var(--m) 4px 4px / 5px 5px, var(--m) calc(100% - 4px) 4px / 5px 5px, var(--m) 4px calc(100% - 4px) / 5px 5px, var(--m) calc(100% - 4px) calc(100% - 4px) / 5px 5px,
+    var(--c) 2px 2px / 9px 9px, var(--c) calc(100% - 2px) 2px / 9px 9px, var(--c) 2px calc(100% - 2px) / 9px 9px, var(--c) calc(100% - 2px) calc(100% - 2px) / 9px 9px,
+    var(--k) 0 0 / 13px 13px, var(--k) 100% 0 / 13px 13px, var(--k) 0 100% / 13px 13px, var(--k) 100% 100% / 13px 13px; background-repeat: no-repeat; }
+.cc-talk-head { flex: none; width: 136px; height: 136px; padding: 11px; background: #6e5a47; transition: filter .2s, transform .2s; }
+.cc-talk-head canvas { display: block; width: 100%; height: 100%; cursor: inherit; }
+.cc-talk-head.is-listening { filter: brightness(.48) saturate(.65); transform: scale(.94); }
+.cc-talk-head.is-quiet { animation: cc-talk-bob .32s ease-out; }
+@keyframes cc-talk-bob { 40% { transform: translateY(-4px); } 70% { transform: translateY(1px); } }
+.cc-talk-words { flex: 1; min-width: 0; min-height: 136px; padding: 24px 24px 18px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
+.cc-talk-name { position: absolute; bottom: calc(100% - 14px); left: 18px; max-width: calc(100% - 36px); box-sizing: border-box; padding: 4px 14px; border: 3px solid var(--tb-black); background: var(--tb-name); color: #1a110b; box-shadow: inset 0 2px 0 #fff0c88c, inset 0 -2px 0 #46230a73, 0 3px 0 var(--tb-black); font: max(var(--pn-text-floor), calc(13px * var(--pn-text-step))) var(--pn-pixel); }
+.cc-talkbox[data-talk-who="her"] .cc-talk-name { background: #b0382a; color: #fff3df; }
+.cc-talk-line { margin: 0; min-height: 2.8em; font-size: max(var(--pn-text-floor), calc(20px * var(--pn-text-step))); line-height: 1.42; letter-spacing: .2px; }
+.cc-talk-rest { visibility: hidden; }
+.cc-talk-words.is-empty { min-height: 0; padding-bottom: 20px; }   /* the talk picked up again: nothing new said, only what may be said */
+.cc-talk-heard { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.cc-talk-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; font: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))) var(--pn-pixel); color: var(--tb-sub); }
+.cc-talk-foot button { min-height: 32px; padding: 4px 10px; border: 2px solid var(--tb-black); border-radius: 0; background: #2b1f17; color: var(--tb-text); box-shadow: inset 0 0 0 2px var(--tb-mid); font: inherit; cursor: pointer; }
+.cc-talk-foot .cc-talk-next { margin-left: auto; color: var(--tb-name); }
+.cc-talk-next::after { content: " ▼"; opacity: 0; }
+.cc-talk-next.is-ready::after { opacity: 1; animation: cc-talk-blink .75s steps(2, start) infinite; }
+.cc-talk-next[hidden] + .cc-talk-leave { margin-left: auto; }
+@keyframes cc-talk-blink { 50% { opacity: .35; } }
+.cc-talk-choices { flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); grid-auto-rows: max-content; gap: 8px; padding: 3px; scrollbar-color: var(--tb-mid) var(--tb-black); }
+.cc-arena:has(> .cc-talkbox) :is(.cc-view, .cc-zoom, .cc-ring-key) { visibility: hidden; }   /* the board is held while they talk */
+.cc-talk-choices button { min-height: 44px; padding: 8px 16px; text-align: left; border: 3px solid var(--tb-black); border-radius: 0; background: #261b14; color: var(--tb-text); box-shadow: inset 0 0 0 2px var(--tb-high), inset 0 0 0 4px var(--tb-low); font: max(var(--pn-text-floor), calc(16px * var(--pn-text-step))) "Pixelify Sans", ui-monospace, Menlo, monospace; cursor: pointer; }
+.cc-talk-choices button:hover:not(:disabled), .cc-talk-choices button:focus-visible { background: #4a3324; }
+.cc-talk-choices button:focus-visible, .cc-talk-foot button:focus-visible { outline: 3px solid var(--tb-name); outline-offset: -1px; }
+.cc-talk-choices button:disabled { color: #a08f78; background: #1a130e; box-shadow: inset 0 0 0 2px var(--tb-low); cursor: default; }
+.cc-talkbox.is-still *, .cc-talkbox.is-still *::after { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .cc-talkbox *, .cc-talkbox *::after, .cc-talk-head, .cc-talk-head.is-quiet, .cc-talk-next.is-ready::after { animation: none; transition: none; } }
+@media (max-width: 700px) { .cc-talk-row { gap: 8px; } .cc-talk-head { width: 96px; height: 96px; } .cc-talk-head.is-listening { display: none; } .cc-talk-words { padding: 20px 16px 14px; min-height: 124px; } .cc-talk-line { font-size: max(var(--pn-text-floor), calc(17px * var(--pn-text-step))); } .cc-talk-name { padding: 3px 8px; font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); } }
 
 /* FF-style windows: blue gradient panels, white border */
 .cc-windows { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(250px, 330px); gap: 10px; height: 260px; min-height: 260px; max-height: 260px; }

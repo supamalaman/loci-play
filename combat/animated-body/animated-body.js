@@ -14,6 +14,7 @@
 //   carries(a, hasTrait)                     -> true when the actor is a cartoon
 //   groundedBy(s, src, tgt, deps)            -> null for an ordinary blow, or a short reason it lands in full
 //   cushion(s, src, tgt, deps)               -> { mul, note } for hit(): mul 0.25 ordinary, 1 grounded or not a carrier
+//   lineage(s, src, tgt, deps)               -> { mul, note } for hit(): a half-breed takes ×0.8 from this Dimension (HL1)
 //   spare(s, src, tgt, dmg, deps)            -> { dmg, flattened, note }: the lethal guard (a cartoon keeps 1 LF)
 //   bleedFloor(s, a, deps)                   -> 1 for a cartoon outside a tower field, else 0: the LF floor every direct LF
 //                                               write that bypasses hit() applies (wound and status bleeds, traps, Shared Burden and load shares, tandem echoes)
@@ -25,11 +26,12 @@
   else root.ConceptCombatAnimatedBody = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const ID = "animatedBody";
-  const RULES = { takenMul: 0.25, aiSnapBackValue: 14 };   // 14 outbids a Strike on an adjacent foe (tests/animated-body.test.mjs); at the old 3 the AI strikes
+  const RULES = { takenMul: 0.25, lineageMul: 0.8, aiSnapBackValue: 14 };   // 14 outbids a Strike on an adjacent foe (tests/animated-body.test.mjs); at the old 3 the AI strikes
   const COPY = {
     squash: (name) => `${name} squashes flat and stretches back: Animated Body ×${RULES.takenMul} (only orgonite or a dream lands in full).`,
     flatten: (name) => `${name} is flattened like a pancake, not finished: 1 LF, and it sits out its next turn (once a battle: the next lethal blow finishes it).`,
     grounded: (name, why) => `${why}: the blow lands on ${name} in full.`,
+    lineage: (mul) => `Inter-dimensional Lineage: this Dimension only half reaches them, ×${mul}.`,
     snap: (name) => `${name} snaps back into shape: one injury grade straightens (Snap Back, once a battle).`,
   };
   // The six Posterity suits' concept pairs (classes/posterity-suits.js PAIRS) are drilled by crew (R-20261122-04).
@@ -60,6 +62,23 @@
     const why = groundedBy(s, src, tgt, deps);
     if (why) return { mul: 1, note: COPY.grounded(tgt.name, why) };
     return { mul: RULES.takenMul, note: COPY.squash(tgt.name) };
+  }
+  // Inter-dimensional Lineage (claude-half-breed-lineage-spec HL1; Mala, R-20261219-33, R-20261223-28): a half-breed takes ×0.8 from every blow, unless the
+  // attacker isn't from this Dimension or the blow is grounded, by the same test cartoons use. A blow with no attacker (falling rock) is from here.
+  function notFromHere(src, deps) {
+    if (!src) return null;
+    if (src.boss === "greedigut") return `${src.name} isn't from here`;
+    if (src.dream) return "A dream creature isn't from here";
+    if (deps.crewOf?.(src) === "interdimensional") return `${src.name} isn't from here`;
+    if (carries(src, deps.hasTrait)) return "A cartoon isn't from here";
+    if ((deps.hasTrait || traitOf)(src, "interdimensionalLineage")) return `${src.name} is only half from here`;
+    return null;
+  }
+  function lineage(s, src, tgt, deps = {}) {
+    if (!(deps.hasTrait || traitOf)(tgt, "interdimensionalLineage") || src?.id === tgt.id) return { mul: 1, note: null };
+    const why = notFromHere(src, deps) || groundedBy(s, src, tgt, deps);
+    if (why) return { mul: 1, note: COPY.grounded(tgt.name, why) };
+    return { mul: RULES.lineageMul, note: COPY.lineage(RULES.lineageMul) };
   }
   function spare(s, src, tgt, dmg, deps = {}) {
     // Flatten once a battle (R-20261205-07, gemini-animated-body-flatten-once-spec AB1): once flattened, the next lethal blow lands in full.
@@ -100,5 +119,5 @@
     ((s.animatedBodies ||= {}).snapBackUsed ||= {})[origin(a)] = true;
     return { ...r, text: COPY.snap(a.name) };
   }
-  return { ID, RULES, COPY, carries, bodyStyle, groundedBy, cushion, spare, bleedFloor, origin, snapBackReady, canRecover, snapBack };
+  return { ID, RULES, COPY, carries, bodyStyle, groundedBy, cushion, lineage, spare, bleedFloor, origin, snapBackReady, canRecover, snapBack };
 });

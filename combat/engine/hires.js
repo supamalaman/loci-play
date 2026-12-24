@@ -152,7 +152,7 @@
       s.actors[u.id] = u; s.disclosures[u.id] = {}; s.knowledge[u.id] = {}; if (s.observedAbilities) s.observedAbilities[u.id] = [];
       if (insightRules) { const deck = insightRules.buildDeck({ key: p.character, kind: "character" }, { seed: s.seed }); s.insight.decks[u.id] = deck; s.insight.knowledge[u.id] = insightRules.spawnKnowledge(deck); }
       for (const other of Object.values(s.actors)) if (other.id !== u.id && other.side !== u.side) { (s.knowledge[other.id] ||= {})[u.id] ||= { secondary: false, lens: false, abilities: {} }; s.knowledge[u.id][other.id] = { secondary: false, lens: false, abilities: {} }; }
-      s.order.push(u.id);
+      H.standAfter(s, u.id, owner.id);
       H.wheelhouseSettle?.(s, u, ch);   // hotbuild hires roll on arrival, like any NPC spawn (W0a)
       u.arrivedRound = s.round;
       if (p.then) u.lure = { ...p.then, state: (p.states || [])[0] || null, called: false };   // S2: this lure's timer (lureTimer)

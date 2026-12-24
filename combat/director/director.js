@@ -262,7 +262,7 @@
       posture: "aggressive", primary: cfg.primary, secondary: cfg.secondary, selectedConfig: cfg, lens: { ...(cfg.lens || {}) },
       maxLF: lf, lf, x: at[0], y: at[1], cameo: { owner: a.id, turnsLeft: rules.cameoClock } });
     registerActor(s, u, H);
-    if (!s.order.includes(u.id)) s.order.splice(s.turnIndex + 1, 0, u.id);
+    if (!s.order.includes(u.id)) H.standAfter(s, u.id, a.id);
     H.log(s, { kind: "film", actor: u.id, target: a.id, tiles: [at], text: `The Actor wanders onto ${a.name}'s set for ${rules.cameoClock} turns: a cameo.` });
   }
   function cameoTurnStart(s, a, H) {

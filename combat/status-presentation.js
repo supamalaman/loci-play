@@ -238,6 +238,11 @@
       out.push({ key: `wound-${zone}`, name: `${label}: ${w.g === 2 ? "maimed" : "wounded"}`, text: null, color: null, icon: null, count: null,
         detail: bleed ? `bleed ${bleed}` : "steady", help: `${effect}. MEND downgrades, TEND steadies the bleeding.` });
     }
+    const lamps = (globalThis.ConceptCombatGladiatrix || (typeof module === "object" && module.exports ? (() => { try { return require("./classes/gladiatrix.js"); } catch { return null; } })() : null))?.lamps(a);   // the Gladiatrix GL1
+    if (lamps && !a.defeated) out.push({ key: "suspense", name: "Suspense", text: null, color: "#e9c46a", icon: null, count: null,
+      lamps: lamps.n ? Array.from({ length: lamps.cap }, (_, i) => ({ text: lamps.lit[i]?.[0] || "", color: lamps.lit[i] ? "#e9c46a" : "#6d6a63", name: lamps.lit[i] || "Unlit" })) : null,   // on the board: a gold disc with the trick's initial, or a grey one
+      detail: `${lamps.n} of ${lamps.cap}${lamps.lit.length ? `: ${lamps.lit.join(", ")}` : ""}`,
+      help: `The crowd never gasps at the same trick twice. ${lamps.n >= lamps.cap ? "The crowd can hold no more: only a cut lets it breathe out." : `Still to count: ${lamps.left.join(", ")}.`} Measured Cut needs 2 and spends it all.` });
     // Ingredient totems (spec claude-ingredient-totems-spec): the host's card and hover name the totem, its buff and the turns left.
     const T = globalThis.ConceptCombatCommunion?.ingredients?.totems || (typeof module === "object" && module.exports ? (() => { try { return require("./terrain/communion.js").ingredients.totems; } catch { return null; } })() : null);
     if (a?.totem && !a.defeated) out.push({ key: "totem", name: a.totem.name, text: null, color: null, icon: null, count: a.totem.turnsLeft,
@@ -246,7 +251,8 @@
     return out;
   }
   function marks(a, { showParry = false, wardAsNumber = false, actors = null } = {}) {   // actors: lets a held creature show its "Held" mark
-    return rows(a, { showParry, actors }).filter(r => r.text || (wardAsNumber && r.key === "ward")).map(r => {
+    return rows(a, { showParry, actors }).filter(r => r.text || r.lamps || (wardAsNumber && r.key === "ward")).flatMap(r => {
+      if (r.lamps) return r.lamps;
       if (r.key === "ward") return { text: String(a.status.ward.protection), color: "#e9c46a", name: r.name };
       return { text: r.key === "poison" && r.count != null ? `☠${r.count}` : r.text, color: r.color,
         ...(r.icon ? { icon: r.icon } : {}), ...(r.count != null ? { count: r.count } : {}), name: r.name };
@@ -270,7 +276,7 @@
     protect: "guard stance ward membrane takeRoot sharedBurden lawsProtection rememberedThreats immovable anchor tauntProtection guestRight malnote cushion domeHarmonic establishedGuard inputFilter intercept maidProtected",
     strengthen: "scramble moveAdd rangeBuff routeBudget catharsis attention cornerAdvice stillStance bloodyHands cyphPocket imaginedRehearsal onePossession order whatIf blur totem",
     heal: "recovery hands fullChord hymn heldTones",
-    ready: "propagule parry counterHold hometown ambush overwatch warpRun fulcrum verse playing chant",
+    ready: "propagule parry counterHold hometown ambush overwatch warpRun fulcrum verse playing chant suspense",
     pact: "standDown truce oath tenant",
   };
   const KIND_OF = Object.fromEntries(Object.entries(KIND_KEYS).flatMap(([kind, keys]) => keys.split(" ").map((key) => [key, kind])));

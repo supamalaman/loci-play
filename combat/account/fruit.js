@@ -54,7 +54,8 @@
     tiers: [{ min: 0, chance: 1 / 8, pool: null }, { min: 60, chance: 1 / 6, pool: ["detective", "samurai", "knight"] }, { min: 150, chance: 1 / 5, pool: ["detective", "samurai", "knight"] }],
     rival: { chance: 1 / 25, winChance: 1 / 4, characters: ["detective", "samurai", "knight"] },   // S4a: who carries a loose fruit, and how often a random battle fields one
     purseRule: { min: 30, max: 55, share: 0.3 } };   // respec: false = the 30-battle timer exactly as landed; true = feats ripen and awaken the fruit
-  const HUNTERS = ["fbi_agent", "tactical_operative", "cloaked_drifter"];
+  const rosterLib = () => need("../law/roster.js", "ConceptCombatRoster");
+  const HUNTERS = [...rosterLib().idsOf("fbi"), "cloaked_drifter"];   // the federal two (law/roster.js), in the order the pick reads them
   const FRUITS = {
     coil: { name: "Coilfruit", family: "body", line: "A coiled, spiral-skinned fruit. Your body learns to give and to spring back: impact ×0.6, and Wind the Spring." },
     hide: { name: "Hidefruit", family: "beast", line: "A fruit with a pelt-like rind. Take the shape of a creature you learned by swallowing its beads." },

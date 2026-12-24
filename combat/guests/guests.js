@@ -85,7 +85,7 @@
       (s.knowledge[other.id] ||= {})[ally.id] ||= { secondary: false, lens: false, abilities: {} };
       s.knowledge[ally.id][other.id] = { secondary: false, lens: false, abilities: {} };
     }
-    s.order.splice(s.turnIndex + 1, 0, ally.id);
+    H.standAfter(s, ally.id, a.id);   // the open door seats two before anyone has a turn (IN2)
     const arrival = (def.arrival || "steps through").replace("{owner}", a.name).replace("{turns}", String(def.turns));
     say(s, H, a, `${def.name} ${arrival} at (${tx},${ty}).`, ["A guest: outside the palace slot, on a clock, no grave."]);
     if (spent) a.inspiration -= 1;
@@ -210,7 +210,7 @@
     };
     s.actors[ally.id] = ally; s.disclosures[ally.id] = {}; s.knowledge[ally.id] = {};
     if (s.observedAbilities) s.observedAbilities[ally.id] = [];
-    s.order.splice(s.turnIndex + 1, 0, ally.id);
+    H.standAfter(s, ally.id, a.id);
     say(s, H, a, `An Echo of ${a.name} steps through at (${tx},${ty}) and repeats her basics for 2 rounds.`, ["It calls no guest, keeps no attendant, and cannot open the Moot.", "It leaves when she falls."]);
     return true;
   }

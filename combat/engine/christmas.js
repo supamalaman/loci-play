@@ -242,7 +242,7 @@
         const near = foes.filter((u) => dist(s, a.x, a.y, u.x, u.y) <= row().reach);
         return Christmas.richest(s, a, near.length ? near : foes);
       },
-      foes: (s, a) => Object.values(s.actors).filter((u) => up(u) && u.side !== a.side && !H.Tourist?.is(u) && H.Civilian.atWar(s, a, u) && H.Factions.atWar(s, a, u) && !(a.truceWith === u.id && a.truceUntil >= s.round)),
+      foes: (s, a) => Object.values(s.actors).filter((u) => up(u) && u.side !== a.side && u.side !== "bystander" && H.Civilian.atWar(s, a, u) && H.Factions.atWar(s, a, u) && !(a.truceWith === u.id && a.truceUntil >= s.round)),
       aiAction(s, a) {
         const cast = (key, u) => {
           const id = ID(key), x = H.availableAbilities(s, a.id).find((y) => y.id === id && y.affordable);

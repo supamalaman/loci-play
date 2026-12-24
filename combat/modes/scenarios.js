@@ -96,6 +96,18 @@
     found.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
     return found[0] || [Math.min(1, w - 1), Math.min(1, h - 1)];
   }
+  // CC1 R-20261222-48: wave arrivals climb the hill at the edge farthest from Pip, who starts beside the player.
+  function farEdgeFrom(arena, ctx, taken, from) {
+    const [fx, fy] = from || [1, 1];
+    const map = arena.map || [], h = map.length, w = (map[0] || "").length;
+    let best = null, bestD = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!((x === 0 || y === 0 || x === w - 1 || y === h - 1)) || taken.has(K(x, y)) || !walkable(arena, ctx, x, y)) continue;
+      const d = Math.abs(x - fx) + Math.abs(y - fy);
+      if (d > bestD) { bestD = d; best = [x, y]; }
+    }
+    return best || edgeSpot(arena, ctx, taken);
+  }
   // Far from the player (Sasquatch Sighting SC14): the walkable tile that maximises Manhattan distance from the player's spawn / tile.
   function farSpot(arena, ctx, taken, participants) {
     const map = arena.map || [], h = map.length, w = (map[0] || "").length;
@@ -118,7 +130,7 @@
   // Put every participant on the arena the way engine.js randomEncounterOptions does: player on the first player spawn,
   // the foes on the enemy spawns, the ally beside the player (or the second spawn), event arrivals on edge tiles.
   // foesOnly (the map is unchanged): the others keep their tiles and the foes are placed on what is left, so no foe lands on the ally or an arrival.
-  function place(parts, arena, ctx, foesOnly = false) {
+  function place(parts, arena, ctx, foesOnly = false, waveRounds = null) {
     const ps = arena.spawns?.player || [], es = arena.spawns?.enemy || [], out = parts.map((p) => ({ ...p }));
     const taken = new Set(foesOnly ? out.filter((p) => !/^random-foe-/.test(p.id) && p.at).map((p) => K(...p.at)) : []);
     if (foesOnly) { out.filter((p) => /^random-foe-/.test(p.id)).forEach((p, i) => { p.at = foeSpot(arena, ctx, taken, es[i]); taken.add(K(...p.at)); }); return out; }
@@ -131,7 +143,7 @@
       const beside = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([dx, dy]) => [px + dx, py + dy]).find(([x, y]) => walkable(arena, ctx, x, y) && !taken.has(K(x, y))) || [px, Math.max(0, py - 1)];
       ally.at = ally.pinnedAt ? ally.pinnedAt.slice() : (ps[1] || beside); taken.add(K(...ally.at));   // C3t: a companion the record pins (companion.at) stands on that tile
     }
-    for (const p of out) if (p.eventActor) { p.at = edgeSpot(arena, ctx, taken); taken.add(K(...p.at)); }
+    for (const p of out) if (p.eventActor) { p.at = (waveRounds && waveRounds.includes(p.arrivesRound)) ? farEdgeFrom(arena, ctx, taken, player?.at) : edgeSpot(arena, ctx, taken); taken.add(K(...p.at)); }   // CC1: wave rounds arrive at the edge farthest from Pip's start (the player's tile); other arrivals keep first-free-edge
     return out;
   }
   const arenaName = (arena, id, ctx) => id ? (ctx.G?.arenas?.[id]?.name || id) : `${String(arena?.name || arena?.archetype || "Open").split(" · ")[0]} (generated)`;
@@ -162,11 +174,11 @@
   }
 
   // A new map under an already-rolled battle: designed id, or "random" for a generated map (the engine's own seeds for each).
-  function reArena(base, choice, seed, ctx) {
+  function reArena(base, choice, seed, ctx, waveRounds = null) {
     let arena = choice === "random" ? ctx.G.generate({ seed: (seed + 0x9e3779b9) >>> 0 }) : ctx.G.designed(choice);
     if (ctx.V) arena = ctx.V.populate(arena, { seed: (seed ^ 0xa5a5a5a5) >>> 0 });
     const was = base.scenario?.terrain, now = arenaName(arena, choice === "random" ? null : choice, ctx);
-    return { ...base, arenaData: arena, participants: place(base.participants, arena, ctx),
+    return { ...base, arenaData: arena, participants: place(base.participants, arena, ctx, false, waveRounds),
       ...(base.scenario ? { scenario: { ...base.scenario, terrain: now } } : {}),
       ...(was && base.title ? { title: base.title.split(was).join(now) } : {}) };
   }
@@ -199,7 +211,8 @@
     const need = n - lead.length, pools = F.crews.map((crew) => [crew, poolOf(crew)]), roomy = pools.filter(([, p]) => p.length >= need);
     const from = roomy.length ? roomy : [pools.reduce((a, b) => (b[1].length > a[1].length ? b : a))];
     const [crew, pool] = from[Math.floor(hash(seed, "scenario:crew") * from.length)];
-    return { crew, ids: [...lead, ...pool.slice(0, Math.max(lead.length ? 0 : 1, Math.min(need, pool.length)))] };
+    const used = Math.max(lead.length ? 0 : 1, Math.min(need, pool.length));
+    return { crew, pool, used, ids: [...lead, ...pool.slice(0, used)] };
   }
 
   // SC05: `groups` crews of `count` fighters each, one side per crew (the melee counts sides). The crews are drawn from every crew with enough
@@ -456,13 +469,23 @@
     const unbound = !rolled && !warfare && !groups && !fixed && typeof S.foes.unbound === "string" ? S.foes.unbound : null;
     const boundTandem = !rolled && !warfare && !groups && typeof S.foes.bound === "string" ? S.foes.bound : null;   // Tandem T5a: an Answer Trial; the tandem fights bound beside the player (summons/tandem-trial.js placeBound)   // Tandem T2c: the only foe is that tandem, unbound; the engine stands it on the field (summons/tandem-trial.js place)
     const sideOf = (character) => (groups ? groups.find((g) => g.ids.includes(character)).crew : "enemy");
-    const ids = warfare ? [] : groups ? groups.flatMap((g) => g.ids) : fixed ? fixed.slice() : squadIds ? squadIds : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((p) => p.character) : unbound ? [] : pickFoes(S, base, seed, tier, ctx).ids;
+    const pick = (warfare || groups || fixed || squadIds || rolled || unbound) ? null : pickFoes(S, base, seed, tier, ctx);
+    const ids = warfare ? [] : groups ? groups.flatMap((g) => g.ids) : fixed ? fixed.slice() : squadIds ? squadIds : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((p) => p.character) : unbound ? [] : pick.ids;
     let n = warfare ? (base.participants || []).filter((p) => p.side === "enemy").length : ids.length, maxLF = LF_BY_COUNT[n] || 24;   // HS4: five share 24 apiece (a test pins the 1-4 table, not this fallback)
-    const foes = warfare ? [] : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((f) => ({ ...f, maxLF, ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) })) : ids.map((character, i) => ({ id: `random-foe-${i + 1}`, character, side: sideOf(character), at: null, maxLF: S.foes?.lf?.[character] ?? maxLF, ...buildOf(S, character, ctx), ...(S.foes?.traits?.[character] ? { traits: S.foes.traits[character].slice() } : {}), ...(S.foes?.boss?.[character] ? { boss: S.foes.boss[character] } : {}), ...(S.foes?.look?.[character]?.name ? { name: S.foes.look[character].name } : {}), ...(S.foes?.look?.[character]?.sprite ? { sprite: S.foes.look[character].sprite } : {}), ...(S.foes?.rivalAim?.[character] ? { rivalAim: JSON.parse(JSON.stringify(S.foes.rivalAim[character])) } : {}), ...(S.foes?.aims?.[character] ? { rivalAim: JSON.parse(JSON.stringify(S.foes.aims[character])) } : {}), ...(typeof S.foes?.tool === "string" ? { tool: S.foes.tool } : S.foes?.tool?.[character] ? { tool: S.foes.tool[character] } : {}), ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) }));   // foes.traits: a scenario grants a class a trait (Spilled Pot); foes.aggressive: Hostage Hall; foes.lf: a drawn class's own maximum LF in place of the shared LF_BY_COUNT share (Big Game, R-20261123-43); foes.rivalAim: RA4 teaching / roster aims; foes.aims: DB2 Design-Build, a character id with a row gets it as rivalAim
+    const foeOf = (character, i, extra = {}) => ({ id: `random-foe-${i + 1}`, ...extra, character, side: sideOf(character), at: null, maxLF: S.foes?.lf?.[character] ?? maxLF, ...buildOf(S, character, ctx), ...(S.foes?.traits?.[character] ? { traits: S.foes.traits[character].slice() } : {}), ...(S.foes?.boss?.[character] ? { boss: S.foes.boss[character] } : {}), ...(S.foes?.look?.[character]?.name ? { name: S.foes.look[character].name } : {}), ...(typeof S.foes?.name === "string" ? { name: S.foes.name } : {}), ...(S.foes?.look?.[character]?.sprite ? { sprite: S.foes.look[character].sprite } : {}), ...(S.foes?.rivalAim?.[character] ? { rivalAim: JSON.parse(JSON.stringify(S.foes.rivalAim[character])) } : {}), ...(S.foes?.aims?.[character] ? { rivalAim: JSON.parse(JSON.stringify(S.foes.aims[character])) } : {}), ...(typeof S.foes?.tool === "string" ? { tool: S.foes.tool } : S.foes?.tool?.[character] ? { tool: S.foes.tool[character] } : {}), ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) });
+    const foes = warfare ? [] : rolled ? (base.participants || []).filter(isFoe).slice(0, S.count ? S.count[1] : 4).map((f) => ({ ...f, maxLF, ...(S.foes?.aggressive ? { aggressive: true, posture: "aggressive" } : {}) })) : ids.map((character, i) => foeOf(character, i));   // foes.traits: a scenario grants a class a trait (Spilled Pot); foes.aggressive: Hostage Hall; foes.lf: a drawn class's own maximum LF in place of the shared LF_BY_COUNT share (Big Game, R-20261123-43); foes.rivalAim: RA4 teaching / roster aims; foes.aims: DB2 Design-Build, a character id with a row gets it as rivalAim
+    if (pick && Array.isArray(S.waves)) {   // CC1 R-20261222-48: later waves — more of the same crew, staged on edge tiles, arriving on their round
+      let k = 0;
+      for (const w of S.waves) for (let j = 0; j < (w.count || 0) && pick.pool.length; j++, k++)
+        foes.push(foeOf(pick.pool[(pick.used + k) % pick.pool.length], foes.length, { eventActor: true, arrivesRound: w.round }));
+    }
     if (squadIds) squadLive.members.slice(0, squadIds.length).forEach((m, i) => { const tb = m.character === "boss-tallyman" && HSBD && HSBD.bosses && HSBD.bosses.tallyman; foes[i] = { ...foes[i], hitSquad: m.id, ...(tb ? { maxLF: tb.lf, startingLF: tb.lf } : {}) }; });   // HS4: the meeting marks its member like the singles hook; the Tallyman keeps his live boss LF
     const others = warfare ? base.participants : (base.participants || []).filter((p) => !/^random-foe-/.test(p.id));
     let out = warfare ? { ...base } : { ...base, participants: [others[0], ...foes, ...others.slice(1)] };   // the player first, the foes, then the ally and event arrivals (the engine's order)
     if (squadIds && !warfare) out = { ...out, participants: out.participants.filter((p) => !(p.side === "enemy" && p.eventRole === "reinforcement")), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => e.type !== "reinforcements") };   // R-20261221-22: the squad replaces the rolled foes and no reinforcements join (their arrival log lines go with them)
+    if (S.noExtraFoes && !warfare) { const FOE_EVENTS = ["reinforcements", "supervillain", "monsters", "dream", "greedigut", "visitors"], gone = new Set((out.randomEventSchedule || []).filter((e) => FOE_EVENTS.includes(e.type)).flatMap((e) => e.actorIds || [])); out = { ...out, participants: (out.participants || []).filter((p) => !gone.has(p.id)), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => !FOE_EVENTS.includes(e.type)) }; }   // CC1 R-20261223-08: random events bring no extra foes or villains; R-20261223-36: nor visitors, who carry fighters off; weather stays
+    const hunts = (out.randomEventSchedule || []).filter((e) => e.rolled), hunters = new Set(hunts.flatMap((e) => e.actorIds || []));   // HL2: Greedigut's own roll is for plain random battles; a scenario brings him only by name
+    if (hunts.length) out = { ...out, participants: out.participants.filter((p) => !hunters.has(p.id)), randomEventSchedule: out.randomEventSchedule.filter((e) => !e.rolled) };
     // The original company is gone. Only an authored welcome (Word Travels) can replace its line.
     if (S.quiet || warfare) out.allyNote = null;
     if (S.quiet && !warfare) out = { ...out, participants: (out.participants || []).filter((p) => !p.eventActor && p.id !== "random-ally-1"), randomEventSchedule: (out.randomEventSchedule || []).filter((e) => e.type === "weather"), scenario: { ...(out.scenario || {}), ally: null } };   // teaching: a quiet duel — no ally, no event arrivals; weather stands
@@ -482,7 +505,7 @@
     if (warfare) { /* the encounter's field and units are already laid */ }
     else if (Array.isArray(S.arenas) && ctx.G) {
       const fresh = S.arenas.filter((a) => a !== ctx.lastArena), list = fresh.length ? fresh : S.arenas;   // D9: not the map fought last battle
-      out = reArena(out, list[Math.floor(hash(seed, "scenario:arena") * list.length)], seed, ctx);
+      out = reArena(out, list[Math.floor(hash(seed, "scenario:arena") * list.length)], seed, ctx, S.waves ? S.waves.map((w) => w.round) : null);   // CC1: wave arrivals take the far edge from Pip's start
     }
     else { const placed = place(out.participants, out.arenaData, ctx, true); out = { ...out, participants: out.participants.map((p, i) => (/^random-foe-/.test(p.id) ? placed[i] : p)) }; }   // same map: only the foes move
     if (!S.wreckLesson && out.arenaData?.objects?.some((o) => o.wreckId)) {
@@ -532,7 +555,7 @@
       if (arena === out.arenaData) return base;
       out.arenaData = arena;
       out.participants = participants.map((p) => p.id === "player" ? { ...p, traits: [...(p.traits || []), "animist"] } : p);
-      out.startingActor = "player";
+      out.startingActor = "player"; out.fixedInitiative = true;   // a lesson that needs the player first keeps that order (R-20261222-78)
       out.scenario = { ...out.scenario, ally: "archivist", theyOpen: false };
     }
     if (S.object && out.arenaData) out = { ...out, arenaData: placeScenarioObject(out.arenaData, S.object, out.participants) };   // SC16 sluice
@@ -540,12 +563,13 @@
     if (S.salvage?.minPickups && out.arenaData) out = { ...out, arenaData: ensureSalvagePickups(out.arenaData, seed, S.salvage.minPickups, ctx) };   // SC17 contested scrap
     // Ward slice (SC11–SC14): Tourist via the engine's opts.tourist spawn; civilians via opts.civilians placed after create (engine afterCreate).
     if (S.tourist) out = { ...out, tourist: true };
+    if (S.pip) out = { ...out, pip: true };
     if (unbound) { const taken = new Set((out.participants || []).filter((p) => p.at).map((p) => K(...p.at)));
       out = { ...out, startingActor: "player", tandemTrial: { summon: unbound, at: S.foes.at?.[0] ? foeSpot(out.arenaData, ctx, taken, S.foes.at[0]) : null, rounds: S.objective.deadline } }; }
     if (boundTandem) out = { ...out, startingActor: "player", tandemTrial: { summon: boundTandem, at: null, rounds: S.objective.deadline, bound: true } };
     if (S.lendTenant) out = { ...out, tenant: { id: S.lendTenant, coherence: S.lendTenantCoherence ?? (ctx?.rules?.tenancy?.rungs?.[1]?.from ?? 20), borrowed: true, ...(S.lendTenantFamiliar ? { lendFamiliar: true } : {}) } };   // Exile T0a: the exile lodges for this battle only (engine/tenancy.js; ui.js keeps it and settles nothing)
     if (Array.isArray(S.lend) && S.lend.length) out = { ...out, lendSummons: S.lend.slice() };
-    if (S.objective.snowball) out = { ...out, startingActor: "player", noEnemyDecks: true,
+    if (S.objective.snowball) out = { ...out, startingActor: "player", fixedInitiative: true, noEnemyDecks: true,
       scenario: { ...out.scenario, theyOpen: false } };   // give the player a full first turn before the rush
     if (typeof S.lendConcept === "string" && S.lendConcept) {   // Prophecy S2 teaching: a concept lent as the player's secondary for this battle only; nothing is written to the account
       const P = out.loadouts?.player || {};
@@ -621,7 +645,7 @@
       rules.aiLedger = merged;
     }
     const sc = out.scenario, terrain = sc?.terrain || arenaName(out.arenaData, out.arenaData?.id, ctx);
-    const title = unbound || boundTandem ? `The Trial: ${S.name} · ${terrain} · you move first` : `${squadIds ? "" : "Random scenario: "}${S.name} · ${terrain} · ${n} opponent${n === 1 ? "" : "s"}${sc?.ally ? ` · with ${ctx.characters?.[sc.ally]?.name || sc.ally}` : ""} · ${sc?.theyOpen ? "they move first" : "you move first"}`;
+    const title = unbound || boundTandem ? `The Trial: ${S.name} · ${terrain}` : `${squadIds ? "" : "Random scenario: "}${S.name} · ${terrain} · ${n} opponent${n === 1 ? "" : "s"}${sc?.ally ? ` · with ${ctx.characters?.[sc.ally]?.name || sc.ally}` : ""}${sc?.theyOpen ? " · they move first" : out.fixedInitiative ? " · you move first" : ""}`;
     const aimLabel = (() => {   // RA4: battle preview line "Opposing aim: <label>" when the scenario authors a rival aim
       const table = S.foes && typeof S.foes === "object" ? S.foes.rivalAim : null;
       if (!table || typeof table !== "object") return null;

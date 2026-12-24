@@ -97,6 +97,7 @@
       build: (s?.build && s.build !== "dev" ? s.build : build || s?.build) || "unknown",   // the page's engine says "dev"; version.js (ConceptCombatVersion, passed by ui.js) is the shipped build
       at: new Date(now).toISOString(),
       seed: s?.seed ?? null,
+      ...(s?.turnRoll ? { turnOrder: plain(s.turnRoll.order), ...(s.turnRoll.lead ? { turnLead: s.turnRoll.lead } : {}) } : {}),   // a battle that rolled for turn order: the order it rolled, and the side that led round 1 if one did, so a replay opens with the same fighter
       mode: s?.mode || null,
       encounter: s?.encounter || null,
       scenario: scenario || null,

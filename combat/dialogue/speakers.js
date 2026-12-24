@@ -800,6 +800,10 @@
       rules: { mma_line: ["This is my corner now."], mma_hurt: ["Good. Again."] },
       events: { encounter: ["This is my corner now."], attack: ["Stay down."], hurt: ["Good. Again."], rethink: ["New round. Same cage."], defeat: ["...cornerman, towel..."] },
       faces: { encounter: "happy", attack: "angry", hurt: "angry", rethink: "surprised", defeat: "sad" } },
+    gladiatrix: { name: "Gladiatrix", voice: "Easy and unhurried; she plays to the stands and lets you overhear.",
+      rules: {},   // every line below is Mala's, approved as written (R-20261223-56)
+      events: { encounter: ["Hush. They're watching."], attack: ["Breathe in."], hurt: ["Oh, they liked that."], rethink: ["They've seen that one."], defeat: ["Let them breathe out."] },
+      faces: { encounter: "happy", attack: "neutral", hurt: "surprised", rethink: "angry", defeat: "sad" } },
     clown: { name: "Clown", voice: "Bright, too loud, always one fall ahead of the room; the pockets never stay empty.",
       rules: { cl_line: ["Wait wait wait — I got a better one."], cl_hurt: ["That's the bit! That's the bit."] },
       events: { encounter: ["Wait wait wait — I got a better one."], attack: ["Ta-da."], hurt: ["That's the bit! That's the bit."], rethink: ["New prop. Same trip."], defeat: ["...okay, you can keep the pie."] },

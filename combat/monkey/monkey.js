@@ -25,7 +25,7 @@
   s.actors[ally.id]=ally;s.disclosures[ally.id]={};s.knowledge[ally.id]={};if(s.observedAbilities)s.observedAbilities[ally.id]=[];
   if(H.insightRules){const deck=H.insightRules.buildDeck({key:'summon:*',kind:'summon'},{seed:s.seed});s.insight.decks[ally.id]=deck;s.insight.knowledge[ally.id]=H.insightRules.spawnKnowledge(deck);}
   for(const other of Object.values(s.actors))if(other.id!==ally.id&&other.side!==ally.side){(s.knowledge[other.id]||={})[ally.id]||={secondary:false,lens:false,abilities:{}};s.knowledge[ally.id][other.id]={secondary:false,lens:false,abilities:{}};}
-  s.order.splice(s.turnIndex+1,0,ally.id);
+  H.standAfter(s,ally.id,a.id);
   const arrival=(def.arrival||'springs from the plucked hair').replace('{owner}',a.name).replace('{turns}',def.turns);
   say(s,H,a,`${def.name} ${arrival} at (${tx},${ty})${free?' (a spare hair: no PF cost)':''}.`,['Real: it moves, Strikes, blocks tiles, and can be hurt and killed.','Gone at the end of its first turn.']);
   return ally;

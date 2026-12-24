@@ -17,7 +17,7 @@
     const OG = () => (typeof module === "object" && module.exports ? (() => { try { return require("../orgonite/orgonite.js"); } catch { return null; } })() : globalThis.ConceptCombatOrgonite) || null;
     const AB = () => (typeof module === "object" && module.exports ? (() => { try { return require("../animated-body/animated-body.js"); } catch { return null; } })() : globalThis.ConceptCombatAnimatedBody) || null;   // Animated Body AB1a (R-20261122-44)
     const INS_JI1 = () => (typeof module === "object" && module.exports ? (() => { try { return require("../workshop/instruments.js"); } catch { return null; } })() : globalThis.ConceptCombatWorkshopInstruments) || null;   // Resonant Heirlooms JI1
-    const abDeps = () => ({ hasTrait: H.hasTrait, orgonite: OG(), dreamSpace: dreamSpaceRules });
+    const abDeps = () => ({ hasTrait: H.hasTrait, crewOf: H.Factions?.crewOf, orgonite: OG(), dreamSpace: dreamSpaceRules });
     const FELL = /\b(vampire|mummy|skeleton|ghost|zombie|demon|wraith|lich|revenant|wight|ghoul|rakshasa|ravana|kumbhakarna|indrajit|surpanakha|mandodari)s?\b/i;
     const isFell = (t) => !!(t.dream || t.summoned || t.summon || t.ai === "dream" || t.ai === "summon" || FELL.test(`${t.character || ""} ${t.name || ""} ${t.monster || ""}`));
     // defined by parts installed after this one: reached through H when called
@@ -408,7 +408,7 @@
       if (src && potency > 0 && tgt?.prey?.by === src.id) { potency += tgt.prey.bonus; why = (why || []).concat([`${src.name} has noticed ${tgt.name}: +${tgt.prey.bonus} potency.`]); delete tgt.prey; }   // Notice Prey (Eldritch F6): her next hit on the marked foe lands +4, then the mark is spent
       { const bonus = potency > 0 ? (summonRules?.Tandem?.bonusPotency?.(src, tgt) || 0) : 0; if (bonus) { potency += bonus; why = (why || []).concat([`${src.name}'s form potency: +${bonus} potency.`]); } }   // Tandem T4: form strike bonus
       // A bleed-out skips the who-may-hit gates: the wound was dealt when the bleed was applied, this only finishes it.
-      if (!opts.bleedOut && H.Tourist?.is(src) && src.id !== tgt?.id) return 0;
+      if (!opts.bleedOut && (H.Tourist?.is(src) || H.Pip?.is(src)) && src.id !== tgt?.id) return 0;
       if (!opts.bleedOut && (H.PostHuman.blocked(s, src, tgt) || H.Civilian.blocked(s, src, tgt) || H.Visitors?.blocked(s, src, tgt) || H.Factions.blocked(s, src, tgt))) return 0;   // Post-Humanity, civilians, visitors — and heroes, who only fight villains
       let preHitHostile = null;   // Stunning Restraint: impact-time hostility for the rider, before attacked() below marks this hit
       if (!opts.bleedOut) {   // a bleed-out (stealth.js) only finishes the drain: no new attack, no standoff reset
@@ -713,6 +713,7 @@
         notes.push("Kou canopy shade halves Diffusion damage at this tile.");
       }
       if (potency > 0) { const toon = AB()?.cushion(s, src, tgt, abDeps()); if (toon?.note) { mult *= toon.mul; notes.push(toon.note); } }   // Animated Body: ordinary blows ×0.25, orgonite or a dream lands in full
+      if (potency > 0 && opts.label !== "Burial") { const half = AB()?.lineage(s, src, tgt, abDeps()); if (half?.note) { mult *= half.mul; notes.push(half.note); } }   // Half-breed HL1: a blow from this Dimension ×0.8
       // Godly Agility (biology): a rolled 25-100% of every attack and technique slides off him — unless it lands direct.
       if (potency > 0 && src && H.hasTrait(tgt, "godlyAgility")) {
         if (inst?.directHit || sealedHit) notes.push("Direct hit: not even godly agility finds an angle on it.");
@@ -734,6 +735,7 @@
         if (w.protection <= 0) { tgt.status.ward = null; notes.push("The ward breaks."); }
         else if (w.gazeCover) { tgt.status.ward = null; notes.push("The projected gaze spends itself on the one shot."); }   // W1c cover: a projection stops one shot even when it has protection to spare
         if (warded > 0) (typeof module === "object" && module.exports ? (() => { try { return require("../mythic-plants/sammu.js"); } catch { return null; } })() : globalThis.ConceptCombatSammu)?.bankAfterWard(s, tgt, warded, w, { hasTrait: H.hasTrait, log: H.log });   // Šammu SN1a2: a Sleeve ward banks what it prevented (lazy per hit, like the OG/AB getters above)   (below the gazeCover else, which binds to the protection check: stage fix, outside read BROKEN)
+        if (warded > 0) ClassRuntime?.gladiatrix?.warded(s, tgt, w, src, log);   // the Gladiatrix GL1: a foe's blow caught on Laurel Guard is a trick the crowd counts
         // Resonant Heirlooms JI1: a tagged Guqin ward banks its actual prevention (up to 6) as memory.
         if (warded > 0 && w.guqin && !w.guqin.closed) {
           const banked = INS_JI1()?.bank(s, w.guqin, warded, H);
@@ -856,6 +858,7 @@
       if (tgt.lf === 0 && summonRules?.Tandem?.unbound(tgt)) { tgt.lf = 1; notes.push("Unbound: it cannot be killed, only endured."); }   // Tandem T2c: the ordeal's tandem (summons/tandem-trial.js)
       if (invoice?.spared) H.Christmas.spare(tgt, invoice.gold ? dmg : before - tgt.lf, notes);
       if (dmg > 0) H.Tourist?.hurt(s,tgt,dmg,H.touristH());
+      if (dmg > 0) H.Pip?.hurt(s,tgt,dmg,H.pipH(),src);
       if(before>tgt.lf) tgt.pain={v:Math.min(1,(tgt.pain?.v||0)*Math.pow(0.5,Math.max(0,s.round-(tgt.pain?.round||s.round)))+(before-tgt.lf)/(tgt.maxLF||30)),round:s.round};
       // (pocket model: snap-back is a concentration roll now — the soul channel in concentrationCheck below.)
       tgt.lastDamageType = damageType;
@@ -1388,7 +1391,19 @@
     }
     // The ally buff follows where units really stand, whatever moved them: entry, every action, every turn start and round end
     // (states.js placeSweep) read it from here. Staying on the mat from tile to tile keeps the same grant.
-    function reconcileFields(s, only = null) {
+    // Mossbond (L3p): on moss they seeded themselves, the holder's grant carries `bond`, the moves it may outlast the moss by.
+    // Leaving it, shoved or not, starts it (`off`); after that each action of theirs that ends on another tile spends one (`mover`,
+    // from states.js afterAction; a dodge is a reply, not a move). Touching the moss again renews it. A walk is many entry calls (`only`) and one action, so entry never spends.
+    const mossbond = (u) => Math.min(2, Math.max(0, Math.floor(u.perkMods?.ranks?.mossbond || 0)));
+    function bondHolds(s, u, held, entering, mover) {
+      const stepped = held.at[0] !== u.x || held.at[1] !== u.y;
+      if (!held.bond || (!stepped && !held.off)) return false;   // no perk, or the moss died under them
+      if (entering || !stepped) return true;
+      if (held.off && mover === u.id && --held.bond <= 0) return false;
+      if (!held.off) log(s, { kind: "state", actor: u.id, text: `Mossbond: ${u.name} stays Cushioned until the end of their ${held.bond > 1 ? "second" : "next"} move.` });
+      held.off = true; held.at = [u.x, u.y]; return true;
+    }
+    function reconcileFields(s, only = null, mover = null) {
       const rows = wildRules?.data?.fields; if (!rows || !H.States) return;
       const on = seeded(s), ids = Object.values(rows).map((r) => r.effects?.ally?.state).filter(Boolean);
       for (const u of only ? [only] : Object.values(s.actors)) {
@@ -1396,9 +1411,11 @@
         const under = fieldsUnder(s, u, on).filter((m) => m.side === u.side);
         for (const id of ids) {
           const from = under.find((m) => rows[m.kind]?.effects?.ally?.state === id), held = u.states?.[id];
-          if (from && held) held.at = [u.x, u.y];
-          else if (from) H.States.grant(s, u, id, { by: from.owner });
-          else if (held) H.States.remove(s, u, id, held.at[0] === u.x && held.at[1] === u.y ? "the moss under them gave out" : "off the moss");
+          if (from) {
+            const inst = held || H.States.grant(s, u, id, { by: from.owner }); if (!inst) continue;
+            const bond = under.some((m) => m.owner === u.id && rows[m.kind]?.effects?.ally?.state === id) ? mossbond(u) : 0;
+            inst.at = [u.x, u.y]; delete inst.off; if (bond) inst.bond = bond; else delete inst.bond;
+          } else if (held && !bondHolds(s, u, held, !!only, mover)) H.States.remove(s, u, id, held.at[0] === u.x && held.at[1] === u.y ? "the moss under them gave out" : "off the moss");
         }
       }
     }
@@ -1411,7 +1428,11 @@
         if (JSON.stringify(u.status.entangled) !== before) log(s, { kind: "terrain", actor: m.owner, target: u.id, tiles: [[u.x, u.y]], text: row.log.foeEntry.replace("<name>", u.name), why: [row.text] });
       }
     }
-    function fieldRoundEnd(s) { reconcileFields(s); for (const u of Object.values(s.actors)) dragFoe(s, u); }
+    function fieldRoundEnd(s) {
+      reconcileFields(s); for (const u of Object.values(s.actors)) dragFoe(s, u);
+      const p = s.actors.player;   // L3p: the matStands deed, a round the player ends standing on a field of their own (account.js deedsFrom)
+      if (p && !p.defeated && !p.notArrived && fieldsUnder(s, p).some((m) => m.owner === p.id)) (s.matStandsLog ||= []).push({ actor: p.id, round: s.round });
+    }
     // The one way a fighter starts a field (Communion L5, scenarios L7). Returns { ok, tiles } or { ok: false, error }.
     function seedField(s, a, kind, tiles) {
       if (!wildRules?.seedField) return { ok: false, error: "The wild rules are not on in this battle." };

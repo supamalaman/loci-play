@@ -129,7 +129,7 @@
       const dist = H.dist(s, ally.x, ally.y, g.x, g.y);
       if (dist > (S.reach || S.radius)) continue;                              // the bond reaches 4 tiles free, and 8 with a price (Long Reach, C3)
       if ((s.bonds ||= { triggered: {} }).triggered[`${ally.id}:${S.id}`] === s.round) continue;   // once a round
-      const foe = Object.values(s.actors).filter((u) => alive(u) && u.side !== g.side && Math.abs(u.x - g.x) + Math.abs(u.y - g.y) === 1)
+      const foe = Object.values(s.actors).filter((u) => alive(u) && u.side !== g.side && u.side !== "bystander" && Math.abs(u.x - g.x) + Math.abs(u.y - g.y) === 1)
         .sort((x, y) => x.lf - y.lf)[0];
       if (!foe) continue;
       // Long Reach: from 5 to 8 tiles she pays (distance - 4) ΦF, automatically, if she can; otherwise it does not fire and the log says why.

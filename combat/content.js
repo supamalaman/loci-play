@@ -38,6 +38,10 @@
       exiles: { aziza: { name: "the One Who Knows the Ways", response: "hopeful", subfaction: "exiles", power: "waysBetween", uses: 2, rent: { takes: "guard", nth: 1 } } },   // one constant for the card name (cultural review pending, spec section 14)
       greedigut: {   // Exile G1; numbers PROVISIONAL (debt 8, pool 60, countdown 2–6, Notice 40)
         debt: 8, pool: 60, notice: 40, countdownMin: 2, countdownMax: 6,
+        hunt: { chance: 0.25, round: 3 },   // Half-breed HL2 (R-20261223-28): a random battle with a half-breed in it from the start brings him this often, in this round (engine/encounters.js)
+        smell: "Greedigut smells another dimension on {name}.",
+        claim: "{name} is down, and Greedigut has what he came for. He leaves.",
+        missed: "Notice lands on empty tiles: {name} stepped off the mark.",
         ask: "Greedigut serves a removal notice: surrender the tenant, or stand the countdown.",
         accept: "The notice is accepted. The main tenant is erased from this save.",
         decline: "The notice is declined. He watches the clock.",
@@ -48,7 +52,7 @@
         ally: "An ally takes the Notice.",
         win: "The host is at 0 Life Force while Greedigut is present: the main tenant is exorcised.",
         fullGate: "The vessel holds: Greedigut does not arrive.",
-        noTenant: "No tenant: Greedigut does not arrive.",
+        noTenant: "No one here for him: Greedigut does not arrive.",
       },
     },
     maxLF: 100, maxPF: 30, pfRegen: 3,          // LF / ΦF baseline, regen at owner turn start
@@ -461,6 +465,7 @@
       // A trait-level `when` gates every entry (`when` is reserved: no technique is named that). `on: false` switches
       // it off everywhere. Generic checks live with the dispatcher; per-trait checks ride their part (fruitTraitChecks).
       traitDrive: { on: true,
+        ambitious: { laurelGuard: { bonus: 4, when: ["noWard", ["foeNear", 4]] } },   // the Gladiatrix GL1: wanting to be seen winning, she shows the shield
         stubborn: {
           anchor: { bonus: 8, when: ["hasMooring", ["alliesAdjacent", 1]] },
           breakwater: { bonus: 12, when: [["foesWithin2", 2]] },
@@ -588,7 +593,7 @@
     warp: { debtPerSquare: 5, carryPerSquare: 10, runMin: 4, runMax: 8, runDebtPerSquare: 1.5, runDebtCap: 100, shockBase: 4, shockPerTile: 3, shockTiles: 3, thinMul: 0.5, diffusionFields: ["hype"] },   // Warp Metric WM1: exotic debt is 5 AP per tile, squared, taken at the next turn start (staged slipBubble potencyDefinition); WM2 Carry the Bubble pays 10 (carryPerSquare, staged carryTheBubble). WM3 Alcubierre Run: a line of runMin to runMax tiles, exotic debt runDebtPerSquare x tiles squared to runDebtCap, a Bow Shock of shockBase + shockPerTile x tiles travelled over shockTiles tiles, x thinMul inside a standing Diffusion field (the kinds in diffusionFields).
     // Abilities that move their own user by its own power (R-20261219-59). A hold stops them as it stops Move, Jump and Climb
     // (engine/conditions.js ownFeetHold). Doors, swaps and being carried are not here; tests/held-abilities.test.mjs names those.
-    ownFeet: ["unstoppable", "headThemOff", "track", "takedown", "pickpocket", "landslide", "feignedRetreat", "coveredAdvance", "designedPassage", "suspendedRoute",
+    ownFeet: ["catsLeap", "unstoppable", "headThemOff", "track", "takedown", "pickpocket", "landslide", "feignedRetreat", "coveredAdvance", "designedPassage", "suspendedRoute",
       "advance", "descent", "vapourStep", "walkTheRooms",
       "shortFlight", "soaringStrike", "propulsion", "fullThrottle", "swoop", "overflight", "theAbduction", "somersaultCloud"],
     // Abilities that are only partly movement: a hold stops that part and leaves the rest at the same price. `reach` is how far from the held body it still
@@ -671,7 +676,7 @@
     windowSight: 4,                              // outside a window, Manhattan tiles from the glass that can still see in
     aiUltimateFromRound: 0,                      // Mala 2026-10-15: AI ultimates as soon as the bar is full; > 0 only in sim arms
     barriersBlockOwnSide: false,                 // a wall negates only opposing line deliveries
-    startingActor: "player",                     // initiative is fixed and alternating; this picks who opens
+    startingActor: "player",                     // who opens a battle that keeps its list; one that asks for the roll ignores it (engine/turns.js rollOrder)
     maxRounds: 40,                               // safety stop for auto-play/tests
     // The Dreamer value (insight-data.js; Mala, 2026-10-13). An AI-run Dreamer with a full bar opens a Dream Space when no
     // ultimate it could cast scores at least ultBelow; opening is then worth `value` on the AI's damage scale.
@@ -2621,7 +2626,7 @@
     hot_pot_berserker: "interdimensional",
     arctic_guardian: "wilds",   // AG1: "A beast, or a person whose partner in the fight is a living thing outside the city": her partner is the frost wolf
     snail_knight: "cosmic",   // a Cartoon: on Cosmic's wall, sub-crew the Cartoons (SUBCREW_OF below; R-20261123-39, R-20261201-44)
-    chef: "street", treasure_hunter: "street", anime_duelist: "stage",   // the Treasure Hunter (TH1; crew street: "hands, a hustle, or a night shift", he scavenges the map)
+    chef: "street", treasure_hunter: "street", anime_duelist: "stage", gladiatrix: "stage",   // the Treasure Hunter (TH1; crew street: "hands, a hustle, or a night shift", he scavenges the map)
     hooded_cyber_rogue: "posterity",
     memorialist: "posterity",
     seedkeeper: "posterity",
@@ -2952,6 +2957,7 @@
     Object.assign(abilities, ClassRuntime.clown.abilities);
     Object.assign(abilities, ClassRuntime.dancer.abilities);   // Burlesque Dancer SA4c graduate
     Object.assign(abilities, ClassRuntime.mma.abilities);   // MMA Alternate SA4c2 graduate
+    Object.assign(abilities, ClassRuntime.gladiatrix.abilities);   // the Gladiatrix GL1
     if(!concepts.laws_of_gods_of_men.abilities.includes("objection"))concepts.laws_of_gods_of_men.abilities.push("objection");
     abilities.survey.freeFirst="turn"; abilities.survey.freeFirstTraits=["attentionToDetail"];
     for (const [cls, [p, sec]] of Object.entries(ClassRuntime.CLASS_PAIRS)) {
@@ -3003,6 +3009,7 @@
     if (characters.burlesque_dancer) Object.assign(characters.burlesque_dancer,{traits:["theLook","playfulness","ambitious"],wheelhouse:"lyricism",wheelhouseEnabled:true,reserve:["lyricism"],conceptPool:["tension","glamour","lyricism"],configs:[{id:"dancer-main",label:"Tension + Glamour",primary:"tension",secondary:"glamour",reserve:["lyricism"],lens:{}},{id:"dancer-torch",label:"Tension + Lyricism",primary:"tension",secondary:"lyricism",reserve:["glamour"],lens:{}}]});
     // MMA Fighter Alternate SA4c2 (R-20261201-38): the grinder, packed with Antifragility + Settlement.
     if (characters.mma_fighter_alternate) Object.assign(characters.mma_fighter_alternate,{conceptPool:["antifragility","settlement","leverage"],configs:[{id:"mma-main",label:"Antifragility + Settlement",primary:"antifragility",secondary:"settlement",reserve:["leverage"],lens:{}}]});
+    if (characters.gladiatrix) Object.assign(characters.gladiatrix, { traits: ["interdimensionalLineage", "ambitious", "courageous"] });   // GL1. No wheelhouse here (spec D4): the 10% swap would bring her out with no kit
     if (characters.hanuman) Object.assign(characters.hanuman, { traits: ["loyal", "courageous", "playfulness", "rivalrous"], startStates: ["hanumanBase", "hanumanForgotten"],
       learned: ["formBase", "formMonkey", "formGiant", "vanish"], allyFavors: ["jambavan"] });
     if (characters.oni_yokozuna) Object.assign(characters.oni_yokozuna, { learned: ["tachiai", "beltGrab", "dohyoEdge"] });   // Sumo S2: the ONI2 kit rides learned, like Hanuman's forms
