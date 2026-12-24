@@ -177,7 +177,7 @@
     if (!abilityId) return { ok: false, error: "Pick the technique to pass down." };
     ally.learned = Array.isArray(ally.learned) ? ally.learned : [];
     if (ally.learned.includes(abilityId)) return { ok: false, error: `${ally.name} carries that technique already.` };
-    ally.learned.push(abilityId);
+    ally.learned.push(abilityId); (ally.learnedBy ||= {})[abilityId] = "granted";
     // The level price waits until a grant persists past the battle (nothing writes ally.learned back to the account yet; audit
     // 1.3.448). Until then the inheritance lasts this battle and costs nothing permanent.
     return { ok: true, text: `${ally.name} inherits ${abilityId} for this battle.` };

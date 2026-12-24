@@ -101,6 +101,7 @@
         if (a.riteAugment.bleedRider > 0) inst.riteBleed = a.riteAugment.bleedRider;   // the committed rider rides this cast: the last charge clears the pool before the hit lands
         if (a.riteAugment.ultMul > 1) inst.riteUltMul = a.riteAugment.ultMul;   // Tea T1: the cast carries the seal's ×2 to its charge, which settles once the hit lands
         a.riteAugment.charges -= 1;
+        if (a.riteAugment.signSpeed) { a.riteAugment.signSpeed = 0; log(s, { kind: "ritual", actor: a.id, text: `${a.name}'s hand signs fade: ${inst.name} was already as fast as it gets.` }); }   // Hand Signs HS1: the signs belong to the first technique that draws the rite, even one that was free or at the floor
         log(s, { kind: "ritual", actor: a.id, text: a.riteAugment.charges > 0 ? `${inst.name} spends a rite charge (${a.riteAugment.charges} left).` : `${inst.name} spends the last rite charge: the ink fades.` });
         if (a.riteAugment.charges <= 0) a.riteAugment = null;
       }

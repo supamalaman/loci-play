@@ -167,7 +167,7 @@
     const subdueEnd = (winner, losers, reason) => ({ winner, nonLethal: true, subdued: losers.filter(subdued).map((u) => u.id), reason });
     // Terms (Mala, R-20261122-79): whoever came to terms has left the field. A win over a side that talked its way out is non-lethal.
     const talked = (u) => !!u.persuaded && !!u.escaped;
-    const won = (losers, reason, then) => losers.some(talked) ? { winner: "player", nonLethal: true, ...(losers.every(talked) ? { persuaded: true } : {}), reason: then } : { winner: "player", reason };
+    const won = (losers, reason, then) => losers.some(talked) ? { winner: "player", how: "terms", nonLethal: true, ...(losers.every(talked) ? { persuaded: true } : {}), reason: then } : { winner: "player", reason };
     const hero = snap.units.find((u) => u.id === setup.hero);
     const playerSide = snap.units.filter((u) => u.side === "player");
     if (setup.mode === "warfare") {
@@ -204,8 +204,8 @@
       const downed = losers.filter((u) => !out(u) && !subdued(u) && !u.knockedOut);   // LF to 0: a plain win, no non-lethal flag
       if (downed.length) return { winner, reason: `${champ?.name || "The last fighter on the clay"} takes the bout: ${downed.map((u) => u.name || u.id).join(" and ")} ${downed.length > 1 ? "are" : "is"} down.` };
       const ringed = losers.some((u) => u.ringOut), tapped = losers.some((u) => u.submitted);
-      if (!ringed && !tapped && losers.some((u) => u.persuaded)) return { winner, nonLethal: true, reason: "Enemy Persuaded." };
-      if (!ringed && !tapped && losers.some(stood)) return { winner, nonLethal: true, forcedTerms: true, reason: "Forced terms: retreat." };
+      if (!ringed && !tapped && losers.some((u) => u.persuaded)) return { winner, how: "terms", nonLethal: true, reason: "Enemy Persuaded." };
+      if (!ringed && !tapped && losers.some(stood)) return { winner, how: "terms", nonLethal: true, forcedTerms: true, reason: "Forced terms: retreat." };
       if (!ringed && !tapped) return subdueEnd(winner, losers, `${champ?.name || "The last fighter on the clay"} takes the bout: the other corner is subdued.`);
       return { winner, nonLethal: true, reason: ringed ? `Ring-out. ${champ?.name || "The last fighter on the clay"} takes the bout.` : "Submitted." };
     }
@@ -255,7 +255,7 @@
         if (!setup.targets.every((id) => !alive(snap.units.find((u) => u.id === id)))) return null;
         // A mark who comes to terms is dealt with: the battle always has a way to be won (planner, loop 1a27453ce54).
         const agreed = setup.targets.map((id) => snap.units.find((u) => u.id === id)).filter((u) => u && talked(u));
-        if (agreed.length) return { winner: "player", nonLethal: true, assassinated: false, reason: `${agreed.map((u) => u.name || u.id).join(" and ")} came to terms: no longer a target. A non-lethal victory, not an assassination.` };
+        if (agreed.length) return { winner: "player", how: "terms", nonLethal: true, assassinated: false, reason: `${agreed.map((u) => u.name || u.id).join(" and ")} came to terms: no longer a target. A non-lethal victory, not an assassination.` };
         // Mala, 2026-10-08: an immortal is knocked out, never killed, so it can't be assassinated; downing it is a non-lethal win.
         const undying = setup.targets.map((id) => snap.units.find((u) => u.id === id)).filter((u) => u?.knockedOut);
         if (undying.length) return { winner: "player", nonLethal: true, assassinated: false,
@@ -308,7 +308,7 @@
     if (setup.mode === "survive") return `Survive: ${Math.max(0, setup.rounds - snap.round + 1)} round${setup.rounds - snap.round + 1 === 1 ? "" : "s"} left`;
     if (setup.mode === "escape") return `Escape: reach (${setup.exits[0].join(",")})`;
     if (setup.mode === "assassinate") return `Assassinate: ${setup.targets.join(" and ")}`;   if (setup.mode === "sumo") return "Sumo match: the last fighter on the clay wins";   // 1.3.586 merge fix (Thimbleful IN): a bout fell through to the Total victory line
-    const e = snap.units.filter((u) => u.side === "enemy" && !u.defeated).length, m = (snap.wild || []).length;
+    const e = snap.units.filter((u) => u.side === "enemy" && !u.defeated).length, m = (snap.wild || []).filter((w) => !(w.form === "field" && w.owner != null)).length;   // a mat somebody seeded is not a monster to beat
     return `Total victory: ${e} enem${e === 1 ? "y" : "ies"}, ${m} monster${m === 1 ? "" : "s"} left`;
   }
 

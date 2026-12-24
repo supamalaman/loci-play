@@ -61,12 +61,47 @@
   // While a scene, a narration or the foe holds the fight: the foe's name when it is the foe deciding, else a plain wait.
   const busyLine = (s, d, id) => (s.outcome ? "" : d && d.actor !== id && s.actors[d.actor] ? `${s.actors[d.actor].name} is acting…` : "…");
 
+  // FS1 the stage, as data (presentation only: reads the engine, prices and rolls nothing).
+  // A painted backdrop with ground, one big fighter a side, a plate for everyone in
+  // the fight (yours in the left corner, foes in the right), and a turn strip reading s.order. No stamina, cooldown or damage copies.
+  function stageFor(E, s, id) {
+    const me = s.actors[id], d = E.decider(s);
+    const foes = Object.values(s.actors).filter((u) => u.id !== id && u.side !== me.side && u.side !== "bystander" && !u.defeated && !u.notArrived);
+    const allies = Object.values(s.actors).filter((u) => u.id !== id && u.side === me.side && !u.defeated && !u.notArrived);
+    const fighter = (u) => ({ id: u.id, name: u.name, side: u.side, big: true });
+    const plate = (u, corner) => ({ id: u.id, name: u.name, side: u.side, corner,
+      lf: u.lf, maxLF: u.maxLF, pf: u.pf, maxPF: u.maxPF,
+      statuses: Object.keys(u.status || {}).filter((k) => u.status[k]), defeated: !!u.defeated });
+    const order = Array.isArray(s.order) ? s.order.filter((x) => s.actors[x] && !s.actors[x].defeated) : [id].concat(foes.map((f) => f.id));
+    const up = (x) => x && s.actors[x] && !s.actors[x].defeated, holder = s.order?.[s.turnIndex], turnId = up(holder) ? holder : d && up(d.actor) ? d.actor : id;   // whose turn it is, also while the other one answers
+    return {
+      backdrop: "plain", ground: true,
+      fighters: [fighter(me)].concat(foes.slice(0, 1).map(fighter)),
+      plates: [plate(me, "left")].concat(allies.map((u) => plate(u, "left"))).concat(foes.map((u) => plate(u, "right"))),
+      strip: order.map((x) => ({ id: x, name: s.actors[x].name, now: x === turnId })),
+      portrait: { id: turnId, name: s.actors[turnId].name },
+    };
+  }
+  // The stage as markup, from the stage view plus renderer callbacks (no DOM):
+  // the camp opens the same stage later with a place, two people and optional
+  // plates. stageHtml IS the page the tests watch — remove the backdrop, the
+  // ground, a corner, the order or the portrait and its test goes red.
+  function stageHtml(st, { plate = () => "", mine = "", foe = "", gap = "", portrait = () => "", order = true } = {}) {
+    return `<div class="cc-surface-backdrop" data-backdrop="${esc(st.backdrop || "plain")}"></div>`
+      + `<div class="cc-surface-ground"></div>`
+      + (st.plates.length ? `<div class="cc-surface-plates">${["left", "right"].map((c) => `<div class="cc-surface-corner is-${c}">${st.plates.filter((p) => p.corner === c).map((p) => plate(p)).join("")}</div>`).join("")}</div>` : "")
+      + `<div class="cc-surface-side">${mine}</div>`
+      + `<div class="cc-surface-gap">${gap}${st.portrait ? portrait(st.portrait) : ""}</div>`
+      + `<div class="cc-surface-side is-foe">${foe}</div>`
+      + (order && st.strip.length ? `<div class="cc-surface-stage-order" data-stage-order>${st.strip.map((t) => `<span data-stage-who="${esc(t.id)}"${t.now ? ' class="is-now" aria-current="true"' : ""}>${esc(t.name)}</span>`).join("")}</div>` : "");
+  }
+
   // What the screen shows, as data (the DOM is drawn from this alone, so Node tests read the same words the player does).
   function viewFor(E, s, id, { busy = false } = {}) {
     const me = s.actors[id], d = E.decider(s);
     const foes = Object.values(s.actors).filter((u) => u.side !== me.side && u.side !== "bystander" && !u.defeated && !u.notArrived);
     const allies = Object.values(s.actors).filter((u) => u.id !== id && u.side === me.side && !u.defeated && !u.notArrived);   // a summon or ally on the player's side gets its plate too (FORUM.md section 3)
-    const plate = (u) => ({ id: u.id, name: u.name, side: u.side, lf: u.lf, maxLF: u.maxLF, pf: u.pf, maxPF: u.maxPF, ap: d && d.kind === "turn" && d.actor === u.id ? u.tempo : null, apMax: d && d.kind === "turn" && d.actor === u.id ? u.tempoCapacity : null,   // AP shows on the plate of the unit whose turn it is (off its turn it read "AP 0/100": tempoCapacity is not reset; Ratline AD note on S2)
+    const plate = (u) => ({ id: u.id, name: u.name, side: u.side, lf: u.lf, maxLF: globalThis.ConceptCombatInjury?.capOf(s, u) ?? u.maxLF, pf: u.pf, maxPF: u.maxPF, ap: d && d.kind === "turn" && d.actor === u.id ? u.tempo : null, apMax: d && d.kind === "turn" && d.actor === u.id ? u.tempoCapacity : null,   // AP shows on the plate of the unit whose turn it is (off its turn it read "AP 0/100": tempoCapacity is not reset; Ratline AD note on S2)
      
       statuses: Object.keys(u.status || {}).filter((k) => u.status[k]), defeated: !!u.defeated });
     const surface = !s.outcome && !busy && d && d.actor === id ? (d.kind === "mind" ? { kind: "mind" } : SF.surfaceFor(E, s, id)) : null;
@@ -91,11 +126,11 @@
     let pressTimer = null, pressOrigin = null, suppressClick = false, detailEl = null;
 
     const apText = (n) => (n == null ? "" : `<small>${n} AP</small>`);
-    const plateHtml = (p) => `<div class="cc-surface-plate${p.defeated ? " is-down" : ""}" data-plate="${esc(p.id)}"><b>${esc(p.name)}</b>
+    const stagePlate = (p, corner) => `<div class="cc-surface-plate${p.defeated ? " is-down" : ""}" data-plate="${esc(p.id)}" data-corner="${corner}"><b>${esc(p.name)}</b>
       <span class="cc-surface-bar"><i style="width:${Math.max(0, Math.min(100, Math.round(100 * p.lf / (p.maxLF || 1))))}%"></i></span>
       <span class="cc-surface-stats"><span>LF <b data-lf>${p.lf}</b>/${p.maxLF}</span><span>ΦF ${p.pf}/${p.maxPF}</span>${p.ap != null ? `<span>AP ${p.ap}/${p.apMax}</span>` : ""}</span>
       ${p.statuses.length ? `<span class="cc-surface-status">${p.statuses.map(esc).join(" · ")}</span>` : ""}</div>`;
-    const figure = (u, right) => `<div class="cc-surface-figure ${right ? "is-mine" : "is-foe"}">${deps.sprite(u)}<i class="cc-surface-shadow"></i></div>`;
+    const figure = (u, right) => `<div class="cc-surface-figure is-big ${right ? "is-mine" : "is-foe"}">${deps.sprite(u)}<i class="cc-surface-shadow"></i></div>`;
     const btn = (attrs, label, extra = "", disabled = false) => `<button type="button" ${attrs}${disabled ? " disabled" : ""}>${label}${extra}</button>`;
     // FM3: Ready first. "In range" is the kernel's usable targeted state; it sits in the Ready group.
     const isReady = (a) => a.signifier === "Ready" || a.signifier === "In range";
@@ -176,11 +211,15 @@
       const v = viewFor(deps.E, s, id, { busy: deps.busy() });
       if (!v.surface) { picking = null; asking = false; }
       const foe = v.foes[0] ? s.actors[v.foes[0].id] : null;
-      el.innerHTML = `${flavorOn() ? stripHtml(v) : ""}<div class="cc-surface-stage">
-          <div class="cc-surface-side">${plateHtml(v.mine)}${v.allies.map(plateHtml).join("")}${figure(me, true)}</div>
-          <div class="cc-surface-gap"><span class="cc-surface-kicker">Forum</span><b data-distance>${esc(v.distance)}</b></div>
-          <div class="cc-surface-side is-foe">${v.foes.map(plateHtml).join("")}${foe ? figure(foe, false) : ""}</div>
-        </div>
+      const st = stageFor(deps.E, s, id);
+      const rich = [v.mine].concat(v.allies, v.foes);
+      el.innerHTML = `${flavorOn() ? stripHtml(v) : ""}<div class="cc-surface-stage">${stageHtml(st, {
+          plate: (p) => { const f = rich.find((x) => x && x.id === p.id); return stagePlate(Object.assign({}, f || {}, p, { id: p.id }), p.corner); },
+          mine: figure(me, true),
+          foe: foe ? figure(foe, false) : "",
+          gap: `<span class="cc-surface-kicker">Forum</span><b data-distance>${esc(v.distance)}</b>`,
+          portrait: (t) => { const u = s.actors[t.id]; return u ? `<span class="cc-surface-portrait" data-portrait="${esc(t.id)}">${deps.sprite(u)}<b>${esc(t.name)}</b></span>` : ""; },
+        })}</div>
         <div class="cc-surface-menu">${deps.teach ? `<p class="cc-surface-hint" data-hint>${esc(TEACH_HINT)}</p>` : rangeHint(v.surface)}<div class="cc-surface-whose" data-whose>${esc(v.whose)}</div>${menuHtml(v)}</div>`;
       el.querySelectorAll(".cc-surface-figure img[data-key]").forEach((img) => {
         const right = !!img.closest(".is-mine"); img.style.transform = `scaleX(${deps.flip(img.dataset.key, right) ? -1 : 1})`;
@@ -301,5 +340,5 @@
     return { render, close, get shown() { return shown; }, LONG_MS, MOVE_PX, flavorOn, abilityHelp };
   }
 
-  return { mount, viewFor, forumSetup, foeRoster, distanceLine, TEACH_HINT, flavorOn, abilityHelp, LONG_MS, MOVE_PX };
+  return { mount, stageFor, stageHtml, viewFor, forumSetup, foeRoster, distanceLine, TEACH_HINT, flavorOn, abilityHelp, LONG_MS, MOVE_PX };
 });

@@ -26,6 +26,7 @@
 //   foes: { fixed: [], unbound: summonId, at: [[x, y]] }           a tandem's Trial (Tandem T2c): the only foe is that tandem, unbound; without `at` it arrives where a called summon would, within 2 tiles of the player; never rolled (chainOnly), begun from the Tandem wing
 //   plants: [{ type, at: [x, y] }...]                   a vegetation species or object made on that tile by the game's own maker, replacing any object
 //                                                      there; a tile off the map, in wall or water, or under a unit drops the scenario (no silent substitute; Šammu nikitti SN1a)
+//   fields: [{ kind, owner, tiles: [[x, y]...] }]        living ground a fighter already owns when the battle opens (Soft Ground); `owner` is a participant id
 //   kaipo: { lf? }                                     Kaipo is here although the duel is quiet (engine/kaipo.js); `lf` starts him tired (Welcome Home)
 //   chainOnly: true                                    never drawn by the Random Encounter roll (scenarios.js candidates)
 //   objective.exact: true                              the deadline is not moved by the tier; objective.hero: true (survive) loses the moment the hero is down
@@ -48,6 +49,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatScenariosData = factory();
 })(typeof self !== "undefined" ? self : this, function () {
+  const shots = (ctx) => Object.values(ctx?.state?.actors || {}).flatMap((u) => u.tourist?.photos || []);   // the closing lines of the photo scenarios: he is safe in every win, with a picture or without
   // Law enforcement is the police the engine already sends in response to harm (and the federal theme's cast), not a night crew.
   const LAW = ["policeOfficer", "police_officer", "fbi_agent", "tactical_operative"];
 
@@ -168,6 +170,15 @@
         result: { player: "You held the grove.", enemy: "You did not hold the grove.",
           none: "The grove goes quiet, and nobody can say who it belonged to." } } },
 
+    // Living tiles L7 (claude-bryophyte-spec): the ground fights for you. Your bog lies at both ends of the only bridge, your moss where you start.
+    softGround: { id: "softGround", name: "Soft Ground", minTier: 1, weight: 1, arenas: ["bioswaleCourt"], phase: "day", quiet: true, weather: "rain",
+      foes: { fixed: ["mutant_boar", "oni_yokozuna"], at: [[9, 3], [9, 2]] }, startAt: [1, 3],
+      fields: [{ kind: "sphagnum", owner: "player", tiles: [[7, 2], [7, 3], [7, 4], [3, 2], [3, 3], [3, 4]] }, { kind: "cushion", owner: "player", tiles: [[1, 2], [1, 3], [1, 4]] }],
+      clear: [[7, 2], [7, 3], [7, 4], [3, 2], [3, 3], [3, 4], [1, 2], [1, 3], [1, 4]], objective: { kind: "classic" },
+      text: { open: "Two brawlers are coming over the bridge, and the bog at both ends of it is yours. It slows any foe who steps in it or ends a round there, never you. Your moss softens blows and falls while you stand on it. Let them come to you.",
+        mid: { when: { round: 3 }, text: "Attacks wear the ground away, yours as well as theirs. Keep your own area attacks off the moss you want to keep." },
+        result: { player: "The ground held, and so did you.", enemy: "They came through the bog all the same.", none: "Rain fills the footprints, and the moss says nothing." } } },
+
     holdTheFord: { id: "holdTheFord", name: "Hold the Ford", minTier: 1, weight: 1,   // SC15
       arenas: ["canalGarden", "bioswaleCourt"],
       weather: "rain",
@@ -222,7 +233,7 @@
       text: {
         open: "A man with a camera has wandered into the bad part of the park. He thinks the wolves are a good composition.",
         mid: { when: { round: 5 }, text: "He photographs the wolf. The wolf is polite about it, for exactly one round." },
-        result: { player: "He gets his picture, and you get his thanks.", enemy: "The camera is found later, and not the man.",
+        result: { player: (ctx) => shots(ctx).length ? "He gets his picture, and you get his thanks." : "No picture this time. He is in one piece, and you get his thanks.", enemy: "The camera is found later, and not the man.",
           none: "The park keeps its picture, and so does he, somewhere." } } },
 
     sasquatchSighting: { id: "sasquatchSighting", name: "Sasquatch Sighting", minTier: 3, weight: 2,   // SC14 (R-20261126-05: bumped so the pair shows)
@@ -235,7 +246,7 @@
       text: {
         open: "He has waited his whole life to be here. The thing in the trees has waited longer.",
         mid: { when: { round: 6 }, text: "He stops walking. So does the forest." },
-        result: { player: "The shot is taken. Nobody tells him what it cost.", enemy: "The forest keeps the picture, and so does he, somewhere.",
+        result: { player: (ctx) => shots(ctx).some((p) => p.sprite === "sasquatch") ? "The shot is taken. Nobody tells him what it cost." : "He never gets the shot he waited for, but he is in one piece.", enemy: "The forest keeps the picture, and so does he, somewhere.",
           none: "The forest keeps its quiet, and the clock runs out." } } },
 
     // The wild student's teaching scenario (claude-sasquatch-remainder-spec S3): a Sasquatch close by in a grove, watching from the
@@ -302,7 +313,7 @@
       text: {
         open: "Someone upstream closed the gate to starve the field of water. The field has other ideas.",
         mid: { when: { round: 5 }, text: "The gate groans. The people guarding it look up at it, and then at you." },
-        result: { player: "The gate gives, and the field remembers what a river is.", enemy: "The water arrives on a schedule that is not yours.",
+        result: { player: "The gate gives, and the field remembers what a river is.", ways: { cleared: "Nobody is left to hold the gate shut. Opening it can wait for morning." }, enemy: "The water arrives on a schedule that is not yours.",
           none: "The gate holds, the water waits, and nobody gets what they came for." } } },
 
     salvageRun: { id: "salvageRun", name: "Salvage Run", minTier: 1, weight: 1,   // SC17
@@ -314,7 +325,7 @@
       text: {
         open: "A truck went over the ledge last week. Everyone is there for what fell out of it.",
         mid: { when: { round: 5 }, text: "Someone else is also counting crates." },
-        result: { player: "You walk out heavy, and nobody asks what is in the bag.", enemy: "The scrap is gone before you got to it.",
+        result: { player: "You walk out heavy, and nobody asks what is in the bag.", ways: { cleared: "Nobody is left to fight you for the scrap." }, enemy: "The scrap is gone before you got to it.",
           none: "The scrap is still there when the round limit comes, and nobody claims it." } } },
 
     threeCrews: { id: "threeCrews", name: "Three Crews, One Alley", minTier: 2, weight: 1,   // SC05
@@ -337,7 +348,7 @@
       text: {
         open: "Your name is not on this warrant. Somebody else's is, and they are in this room.",
         mid: { when: { round: 3 }, text: "The mark knows now that the warrant has their name on it." },
-        result: { player: "The mark is down, and the posting takes it from there.", enemy: "The mark is gone, and so is the posting's patience.",
+        result: { player: "The mark is down, and the posting takes it from there.", ways: { terms: "The mark comes to terms, and the warrant has nobody left to chase.", alive: "The mark is taken alive, and the posting takes it from there.", cleared: "Nobody is left to fight, and the posting can wait." }, enemy: "The mark is gone, and so is the posting's patience.",
           none: "The warrant expires with the mark still on their feet." } } },
 
     backDoor: { id: "backDoor", name: "Back Door", minTier: 1, weight: 1,   // SC19
@@ -348,7 +359,7 @@
       text: {
         open: "The front door is watched. The back door is also watched, but it is farther from the people who watch it.",
         mid: { when: { round: 3 }, text: "Someone has noticed which door you are walking toward." },
-        result: { player: "You are through, and the door closes behind you on a battle that is no longer yours.", enemy: "The door was never going to open for you.",
+        result: { player: "You are through, and the door closes behind you on a battle that is no longer yours.", ways: { cleared: "Nobody is left to watch the door. You leave by whichever one you like." }, enemy: "The door was never going to open for you.",
           none: "The back door is shut tight before you reach it." } } },
 
     // ── Slice 8: Polish and Hired Hands (SCENARIOS.md section 4 SC20) ──
@@ -837,7 +848,7 @@
       text: {
         open: "The Big Game Hunter fights beside you, and the big game sleeps on the ledge: Kumbhakarna, the giant. Bring him down within 12 rounds. His Giant's Reach is a line attack, and she can catch a line with Read the Charge: caught from her Quarry, it leaves her Charged, and her next Strike, Cross Reference or Apex on him deals x1.5.",
         mid: { when: { round: 3 }, text: "The boar and the Tamer can shove her, and a shove knocks her Charge loose unless she has planted her feet. Keep them off her while she works on the giant." },
-        result: { player: "The giant is down. That was the big game.", enemy: "The giant still stands. Next time keep the boar and the Tamer off her: a shove knocks her Charge loose.",
+        result: { player: "The giant is down. That was the big game.", ways: { terms: "The giant comes to terms, and the ledge is quiet.", alive: "The giant is taken alive. That was the big game.", cleared: "Nobody is left to fight, and the ledge is quiet." }, enemy: "The giant still stands. Next time keep the boar and the Tamer off her: a shove knocks her Charge loose.",
           none: "The rounds run out with the giant still standing." } } },
     theDivineEmissary: { id: "theDivineEmissary", name: "The Divine Emissary", minTier: 1, weight: 1, chainOnly: true,   // Room of Trials RT1b (spec section 8; R-20261127-19): the untamable chamber, begun from the Room (web/combat/summons/room-of-trials.js); the numbers are the row's (survive 5, punchbowlRim). Never rolled. Appended last (C11)
       arenas: ["punchbowlRim"],

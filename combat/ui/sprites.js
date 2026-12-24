@@ -277,7 +277,11 @@
   }
   for (const key of ["florence-oloo", "chitinous-archbishop", "chitin-bishop", "eldritch"]) SPRITE_FACES_RIGHT[key] = true;   // eye-checked 2026-11-14 (Gunwale BD): these four face right
   SPRITE_FACES_RIGHT["creature-combat"] = false;   // Shardback's head and bite point left in idle, walk, punch and cast-off (the SPRITE_DIR default; said here so nobody "fixes" it)
+  // Portraits in bubbles (R-20261223-10): these packages came with five faces that no list named, so no screen showed them.
+  for (const key of ["aziza","bengal-tiger","botanical","cactusguard","cactuswar","cryptobiosphere","gaia-form","gambler","hermes","instar-imago","instar-larva","instar-pupa","kaikeyi","kraken","maid-vocational","manavu-anti-gravity-blue","manavu-anti-gravity-soldier","manavu-future-warrior-crimson-reptilian","manavu-future-warrior-white-jacket-gunner","manavu-space-admin-bronze-hooded","manavu-space-admin-crimson-horned","mitsuko","neo-warden-cyborg","neo-warden-nature","neo-warden-tallyman","oak","owl-observer","pariah-dog","pixel-treant","remora-adventurer","scarred-tomboy-warrior","talisman","teal-eel","tomboy-warrior","triumvirate_hero","wild-chicken"]) FACE_ART[key] ||= ["neutral", "happy", "angry", "sad", "surprised"];
+  FACE_ART.pip ||= ["neutral"];   // its other four are named for the Bestiary keeper, not for these moods
   const asleepKaipo = (a) => a.companion?.key === "kaipo" && !!a.knockedOut;   // asleep where he curled up: still drawn, never as a body
+  const PORTRAIT_FILES = new Set(["mosaic", "aziza-tenant", "kaipo", "cat-owl", "magical-slug", "the-investor", "aziza", "bengal-tiger", "botanical", "cactusguard", "cactuswar", "cryptobiosphere", "gaia-form", "gambler", "hermes", "instar-imago", "instar-larva", "instar-pupa", "kaikeyi", "kraken", "maid-vocational", "manavu-anti-gravity-blue", "manavu-anti-gravity-soldier", "manavu-future-warrior-crimson-reptilian", "manavu-future-warrior-white-jacket-gunner", "manavu-space-admin-bronze-hooded", "manavu-space-admin-crimson-horned", "mitsuko", "neo-warden-cyborg", "neo-warden-nature", "neo-warden-tallyman", "oak", "owl-observer", "pariah-dog", "pip", "pixel-treant", "remora-adventurer", "scarred-tomboy-warrior", "talisman", "teal-eel", "tomboy-warrior", "triumvirate_hero", "wild-chicken"]);   // their faces are saved as portrait-<x>.png
   const faceFile = (sprite, expression = "neutral") => {
     if (sprite && sprite.startsWith("tsukumogami")) {   // Tsukumogami: every type shares the house mecha's five faces
       const has = ["neutral", "happy", "angry", "sad", "surprised"];
@@ -287,7 +291,7 @@
     const has = FACE_ART[sprite]; if (!has) return null;
     const pick = has.includes(expression) ? expression : has.includes("neutral") ? "neutral" : null;
     if (!pick) return null;
-    const prefix = sprite === "mosaic" || sprite === "aziza-tenant" || sprite === "kaipo" || sprite === "cat-owl" || sprite === "magical-slug" || sprite === "the-investor" ? "portrait" : "face";
+    const prefix = PORTRAIT_FILES.has(sprite) ? "portrait" : "face";
     return `combat/sprites/${sprite}/${prefix}-${pick}.png`;
   };
   // R-20261220-42. Each extra sheet was cut at its own scale. The standing height
@@ -323,7 +327,19 @@
     const idle=folder?`combat/sprites/${folder}/idle.png`:null, face=faceFile(folder || key,expression);
     return {src:face || idle,idle,isFace:!!face,key};
   }
-  root.ConceptCombatUiSprites = { SPRITE, TRUE_FORM_SPRITES, MAX_SPRITES, PLAYER_POSES, SPRITE_DIR, TREEANT_SPRITES, CARD_FAMILIARS, SUMMON_SPRITES, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, SPRITE_POSES, SPRITE_FACES_RIGHT, shouldFlipSprite, FACE_ART, asleepKaipo, faceFile, portraitSource, trueFormSummary, eventScenes, isWardenSkin, wardenPose };
+  // The square to show of a picture, as [left, top, side], when a small frame needs a head and shoulders (speech bubbles; Dialogue D3's talk box). A package with no face
+  // art has its head measured in portrait-boxes.js; one that is not listed yet gets the top of the body.
+  const PB = root.ConceptCombatPortraitBoxes || { boxes: {}, heads: {} };
+  function headBox(folder, w, h) {
+    const side = h >= w * .9 ? Math.min(w, h * .42) : h * .62;
+    return PB.boxes[folder] || [(w - side) / 2, 0, side];
+  }
+  // The face a package has for a mood: its heads folder first (what a bark names), then its face files; null when it has neither.
+  function moodFile(folder, mood) {
+    const faces = PB.heads[folder], pick = faces && (faces.includes(mood) ? mood : faces.includes("neutral") ? "neutral" : null);
+    return pick ? `combat/sprites/${folder}/heads/${pick}.png` : faceFile(folder, mood || "neutral");
+  }
+  root.ConceptCombatUiSprites = { SPRITE, TRUE_FORM_SPRITES, MAX_SPRITES, PLAYER_POSES, SPRITE_DIR, TREEANT_SPRITES, CARD_FAMILIARS, SUMMON_SPRITES, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, SPRITE_POSES, SPRITE_FACES_RIGHT, shouldFlipSprite, FACE_ART, asleepKaipo, faceFile, moodFile, headBox, portraitSource, trueFormSummary, eventScenes, isWardenSkin, wardenPose };
   // Keep any fieldNoteCard ui.js already registered (VM load is ui.js then parts). Do not replace the bag.
   root.ConceptCombatUiParts = { sprites: function install() { return {}; } };
 })(typeof self !== "undefined" ? self : this);

@@ -342,7 +342,7 @@
     let detail = "";
     if (c.kind === "defeat") {
       if (!s.outcome) {
-        s.outcome = { winner: aim.side, round: s.round, reason: aim.label, text: `${name} achieves ${aim.label}: defeat.` };
+        s.outcome = { winner: aim.side, ...(aim.side === "player" ? { how: "aim" } : {}), round: s.round, reason: aim.label, text: `${name} achieves ${aim.label}: defeat.` };
         s.phase = "over";
       }
       detail = `victory for ${aim.side}; counter was ${aim.counter}`;

@@ -18,7 +18,7 @@
     // Coin-flip step 2 (loop 1a2727fdfa3; R-20261213-89): a worth for each trait on the AI's
     // move-score scale (an ordinary strike scores ~10). Animist sits high: it swings fights.
     // Unnamed traits default to the base; premiums land here as later slices audit them.
-    traitWorthBase: 4, traitWorth: { animist: 12 } };
+    traitWorthBase: 4, traitWorth: { animist: 12, toymaker: -999 } };   // toymaker: a copy taken in battle still fades and does nothing (CVD1t2), so the AI never spends on it
   const worthOf = (id) => rules.traitWorth[id] ?? rules.traitWorthBase;
   const chance = ({ difficulty = 1, counters = 0, synergies = 0, demonstrated = false } = {}) =>
     Math.max(rules.min, Math.min(rules.max, rules.base - rules.perDifficulty * (difficulty - 1) - rules.perCounter * counters + rules.perSynergy * synergies + (demonstrated ? rules.demonstratedAdd : 0)));

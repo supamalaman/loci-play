@@ -929,6 +929,7 @@
 
     // ── Breakers that watch positions (moved, apart), swept after every action and at each turn start.
     function placeSweep(s) {
+      H.reconcileFields?.(s);   // living tiles L3: first settle who stands on their side's moss, so a push along the mat is not a loss
       for (const u of Object.values(s.actors)) if (u.states && live(u)) each(u, (st, def) => {
         for (const b of def.breakers || []) {
           if (b.moved && st.at && (u.x !== st.at[0] || u.y !== st.at[1])) { breakWith(s, u, st, def, b, `${u.name} stepped out`); return; }

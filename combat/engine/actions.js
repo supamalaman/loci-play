@@ -390,6 +390,7 @@
         if (s.outcome || !Object.keys(s.itemBuffs).length) delete s.itemBuffs;
       }
       if (!opt.preview) ClassRuntime?.magenta?.reconcile?.(s, H);
+      H.Injury?.settleCaps(s);   // a hurt torso takes back any healing over its cap, whoever healed it (R-20261223-29)
       return { ok: true, state: s, events: s.log.slice(start) };
     }
 

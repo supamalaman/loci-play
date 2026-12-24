@@ -263,7 +263,7 @@
         const cost = Math.round(opening.ap * (born.apMul ?? 1));
         if (a.tempo < cost) return `Opening a Dream Space needs ${cost} action points.`;
         const spend = spendTempo(s, a, cost, "Open Dream Space"); if (spend) return spend;
-        const opened = dreamSpaceRules.open(a, { round: s.round, ...knowledge });
+        const opened = dreamSpaceRules.open(a, { round: s.round, light: act.light, ...knowledge });
         s.dreamSpace = opened.field;
         Object.assign(a, opened.caster);
         const mods = dreamSpaceRules.modsFor(a, s.dreamSpace, s.arena.objects);
@@ -281,7 +281,9 @@
         const holdDrain = Math.max(1, s.dreamSpace.drain || 1);
         const holdTurns = Math.ceil((a.ultimateCharge ?? 0) / holdDrain);
         const holdWord = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][holdTurns] || String(holdTurns);
-        log(s, { kind: "dreamSpace", actor: a.id, text: `The space holds for ${holdWord} of your turns. You gain ×${mods.potencyMul} potency, +${mods.pfRegenAdd} ΦF regen, and +${mods.apPerTurnAdd} AP each turn; the ultimate bar is its clock.${knowledge.placeFamiliarity ? ` Place familiarity lowers its required charge and drain (${opened.field.drain}% per turn).` : ""}` });
+        const lightObj = dreamSpaceRules.lightOf?.(s.dreamSpace);
+        const lightNote = lightObj ? ` Light: ${lightObj.name} (${lightObj.text}).` : "";
+        log(s, { kind: "dreamSpace", actor: a.id, text: `The space holds for ${holdWord} of your turns. You gain ×${mods.potencyMul} potency, +${mods.pfRegenAdd} ΦF regen, and +${mods.apPerTurnAdd} AP each turn; the ultimate bar is its clock.${lightNote}${knowledge.placeFamiliarity ? ` Place familiarity lowers its required charge and drain (${opened.field.drain}% per turn).` : ""}` });
         const grounded = OG()?.groundTheDream?.(s, a, { hasSight: H.hasSight, log, contains: (x, y) => dreamSpaceRules.contains(s.dreamSpace, x, y) });   // Orgonite reactions S1: a drilled foe in sight grounds it before the reveal pass
         if (!grounded) OG()?.lanceTheDream?.(s, a, { hasSight: H.hasSight, log, abilities: (u) => H.abilitiesOf(u), def: (id) => C.abilities[id],   // S2: no tower could drop, so the Orgonite Lance answers
           apCost: (d) => d.tempoCost || s.rules.actionCosts.ability[d.tier], commanded: (u) => (u.id === "player" && u.controller !== "ai") || u.controller === "player",

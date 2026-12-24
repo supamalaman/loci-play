@@ -653,6 +653,12 @@
       log(s, { kind: "outcome", actor: player.id, target: npc.id, text: reason });
       recordBattleMirrorOutcome(s);
     }
+    // How the player's side won when somebody left some other way than by falling: terms, sealed or fled. A plain fall (or a subdual, or a knockout) has
+    // no word. The closing line reads it (dialogue/narrator.js), so "the soldier is down" is not said of one who talked, was caught or ran.
+    function howWon(s) {
+      const foes = Object.values(s.actors).filter((a) => a.side === "enemy" && !a.notArrived);
+      return foes.some((a) => a.persuaded) ? "terms" : foes.some((a) => !a.defeated && a.status?.sealedBeast) ? "sealed" : foes.some((a) => a.escaped) ? "fled" : null;
+    }
     function checkOutcome(s) {
       H.Parley?.pruneOffers?.(s);
       H.Kaipo?.settle(s);   // first: whatever put him at 0 LF, he is asleep
@@ -674,7 +680,7 @@
       if (s.film) return;   // the duel resolves the film (endTurn); the outside battle waits
       if (s.copBust) {
         const winner = s.copBust.side === "player" ? "enemy" : "player";
-        s.outcome = { winner, round: s.round, nonLethal: true, reason: `Busted: ${s.copBust.name} was subdued by the law.` };
+        s.outcome = { winner, ...(winner === "player" ? { how: "law" } : {}), round: s.round, nonLethal: true, reason: `Busted: ${s.copBust.name} was subdued by the law.` };
         s.phase = "over";
         log(s, { kind: "outcome", text: `${s.copBust.name} is subdued. The fight is over.` });
         recordBattleMirrorOutcome(s);
@@ -711,7 +717,7 @@
         }
         // Mala, 2026-10-11: the wild never holds a battle open, so an event's wild animals are not counted here.
         if (!enemySide.length && !roaming.length && !pendingHeroes && !hostileDream) {
-          s.outcome = { winner: "player", round: s.round }; s.phase = "over";
+          const how = howWon(s); s.outcome = { winner: "player", round: s.round, ...(how ? { how } : {}) }; s.phase = "over";
           log(s, { kind: "outcome", text: "Victory: the opposing fighters and random-event threats are cleared." });
           recordBattleMirrorOutcome(s); return;
         }
@@ -746,7 +752,8 @@
         const subduedOut = Object.values(s.actors).filter((a) => subduedUnit(a) && a.side === outSide);
         const bothOut = !sides.player && !sides.enemy && subOn("player") && subOn("enemy");   // both sides have a subdued unit and nobody else acts: nobody wins; a side that was killed outright still loses   // every unit on both sides is down or subdued: nobody wins
         const subdueEnd = (subduedOut.length > 0 || bothOut) && !nonLethal;
-        s.outcome = { winner: bothOut ? "none" : sides.player ? "player" : "enemy", round: s.round,
+        const how = sides.player && !bothOut ? howWon(s) : null;
+        s.outcome = { winner: bothOut ? "none" : sides.player ? "player" : "enemy", round: s.round, ...(how ? { how } : {}),
           ...(nonLethal ? { nonLethal: true, surrendered: surrendered.map(a => a.id), reason: persuaded ? "Enemy Persuaded." : "All opponents stand down." } : subdueEnd ? { nonLethal: true, subdued: Object.values(s.actors).filter(subduedUnit).map((a) => a.id), reason: "Subdued, not killed." } : nobodyDied && sides.player ? { nonLethal: true, reason: Object.values(s.actors).some((a) => a.side === "enemy" && !a.defeated && a.status?.sealedBeast) ? "Sealed, not killed." : "Knocked out, not killed." } : {}), ...(persuaded ? { persuaded: true } : {}) };
         s.phase = "over";
         const defeated = Object.values(s.actors).filter((a) => a.side === (sides.player ? "enemy" : "player") && !surrendered.includes(a));

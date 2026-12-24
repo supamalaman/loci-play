@@ -663,7 +663,7 @@
         if (tk.exp[tkey] >= 5 && !tk.immune.includes(tkey)) {
           tk.immune.push(tkey);
           log(s, { kind: "adapt", actor: tgt.id, concept: tkey, text: `${tgt.name} understands ${tname} now — immune.`, why: [`Adaptation ledger: ${tkey} completed at 5 exposures.`] });
-          if (tkey === "deception" && !tk.taught) { tk.taught = s.round; tgt.learned ||= []; if (!tgt.learned.includes("feint")) tgt.learned.push("feint"); }
+          if (tkey === "deception" && !tk.taught) { tk.taught = s.round; tgt.learned ||= []; if (!tgt.learned.includes("feint")) { tgt.learned.push("feint"); (tgt.learnedBy ||= {}).feint = "watched"; } }
         }
         if (!tk.transcended && (tk.immune.length >= 2 || takeoffBonus(tgt) >= 6)) { tk.transcended = s.round; log(s, { kind: "transcend", actor: tgt.id, text: `${tgt.name} transcends: every opponent now fears it most.`, why: ["2 immunities or takeoff +6: fear aggro."] }); H.PostHuman.join(s, tgt); }
         if (tk.transcended && !tk.completed && tk.immune.length >= 4 && takeoffBonus(tgt) >= 10) { tk.completed = s.round; log(s, { kind: "effect", actor: tgt.id, text: `${tgt.name} completes its takeoff: the bonus doubles. Run.`, why: ["4 immunities and takeoff +10: the runaway bad end."] }); }
@@ -1023,7 +1023,7 @@
       const dealtLf = before - tgt.lf; if (!s.preview && dealtLf > 0 && src && !src.preview) src.bestHit = Math.max(src.bestHit || 0, dealtLf);   // CF1: one-more-blow confidence
       H.Presence?.noteLf(s, H, src?.id, dealtLf); if (!s.preview) H.RivalAims?.noteHit?.(s, src, tgt); { const brk = H.Sealing?.smashHook?.(s, tgt, dealtLf); if (brk) log(s, { kind: "seal", actor: brk.foe, text: brk.text }); }   // W2.1: the presenter's hands stay clean or the path shatters   // W2.3: smashing a sealed foe breaks it out (it eats the vessel)
       if (inst?.aimZone && !s.preview) H.Injury?.wound(s, src, tgt, inst.aimZone, "called");   // a called shot that lands wounds its zone, whatever the damage (negations exit above)
-      if (!s.preview) H.Injury?.overflow(s, src, tgt, dealtLf);
+      if (!s.preview) H.Injury?.overflow(s, src, tgt, dealtLf, inst?.aimZone || null);
       summonRules?.Tandem?.afterHit(s, src, tgt, dealtLf, opts, log, (u, by) => hit(s, by && s.actors[by.id] ? by : null, u, null, 0, ["The echo of its tandem's wound."], { label: "Echo", bleedOut: true }));   // Tandem T2b: a lent tile; a close tandem's echo
       if (!s.preview && !opts?.bleedOut && Vows) { const dp = Vows.tryDazing(s, src, tgt, inst, dealtLf, { log, preHitHostile }); if (dp) addStun(s, src, tgt, dp); }   // Stunning Restraint: the central post-hit rider — one 30-AP stun attempt on a qualifying hit
       if (!s.preview && !opts?.bleedOut && Vows?.tryTaint) { const tp = Vows.tryTaint(s, src, tgt, inst, dealtLf, {}); if (tp) { const p0 = tgt.status?.poison; if (p0 && p0.turnsLeft > 0 && p0.label !== tp.poison.label) { if (p0.turnsLeft < tp.poison.maxTurns) { p0.turnsLeft = tp.poison.maxTurns; log(s, { kind: "poison", actor: src.id, target: tgt.id, tiles: [[tgt.x, tgt.y]], turns: p0.turnsLeft, text: `A tainted blade keeps ${tgt.name}'s ${p0.label} alive: ${p0.turnsLeft} turns.`, why: ["Tainted Blade never replaces a poison of another kind; it only keeps it going."] }); } } else applyPoison(s, tgt, tp, src.id, "tainted"); } }   // IR2 Tainted Blade: a live poison of another kind is kept (own pass)   // Stunning Restraint: the central post-hit rider — one 30-AP stun attempt on a qualifying hit
@@ -1033,6 +1033,7 @@
       if (target.form?.golden) { log(s, { kind: "resist", actor: source?.id || null, target: target.id, text: `${target.name} hovers beyond the fall.`, why: ["The Integrated Self ignores falls and terrain height."] }); return; }
       const drop = fromHeight - toHeight;
       if (drop <= 0) return;
+      reconcileFields(s, target);   // living tiles L3: they are over the landing tile already, so moss softens a fall onto it, never one off it
       if (drop === 1) { log(s, { kind: "fall", actor: target.id, text: `${target.name} stumbles down one level.`, why: ["A one-level drop causes no fall damage."] }); return; }
       if ((target.passives?.humbleGift || 0) > (target.humbleFallsNegated || 0)) {   // J5 Breakfall: the humble soul catches its bearer, gift-many falls a battle
         target.humbleFallsNegated = (target.humbleFallsNegated || 0) + 1;
@@ -1064,6 +1065,7 @@
       if (target.form?.golden || (cause === "enters" && H.DragonMoves?.hovering(target))) return;
       if (ClassRuntime && ClassRuntime.onEntry(s, target, x, y, cause, H.waterAt(s, x, y), classH())) return;   // ClassRuntime: flyers pass over hazards; knocked into water = grounded
       springTraps(s, source, target, x, y); if (target.defeated) return;
+      reconcileFields(s, target); dragFoe(s, target);   // living tiles L3: the ground under a new arrival acts at once
       if (s.terrainEffects?.length && H.KaijuMoves?.crawl(s, target, cause, from)) return;
       const terrain = tileAt(s, x, y);
       const fold = H.foldAt ? H.foldAt(s, x, y) : null;   // Folding: paper muffles the hazard, and feet wear the paper
@@ -1375,7 +1377,51 @@
     function fieldLabel(kind) {
       return (((wildRules?.data?.fields || {})[kind] || {}).label) || kind;
     }
-    return { lines: { attackLine }, settleStances, shooterCover, fieldAt, clearField, clearFootprint, clearKindAt, fieldLabel, roundFn, findOpp, hit, soulFrac, soulBand, soulMaxFor, woundSoul, mendSoul, concentrationProfile, concentrationCheck, applyFall, applyEntryEffects, lineStop, negateAtBarrier, targetInteractions, strikeTarget, schedule, pactLeave,
+    // ── Living tiles L3 (claude-bryophyte-spec): a seeded field has an owner and a side, and acts on whoever stands on an awake
+    // tile of it. Flyers pass over, however they came; Gaia is never harmed by the ground (G14).
+    const seeded = (s) => (s.wild || []).filter((m) => m.form === "field" && m.owner != null && !m.done);
+    const aloft = (u) => !!(u.form?.golden || H.DragonMoves?.hovering(u) || ClassRuntime?.flies?.(u));
+    function fieldsUnder(s, u, on = seeded(s)) {
+      if (!on.length || aloft(u)) return [];
+      const under = footprint(u).map(([x, y]) => key(x, y));
+      return on.filter((m) => under.some((k) => k in m.tiles && !(m.dormant && k in m.dormant)));
+    }
+    // The ally buff follows where units really stand, whatever moved them: entry, every action, every turn start and round end
+    // (states.js placeSweep) read it from here. Staying on the mat from tile to tile keeps the same grant.
+    function reconcileFields(s, only = null) {
+      const rows = wildRules?.data?.fields; if (!rows || !H.States) return;
+      const on = seeded(s), ids = Object.values(rows).map((r) => r.effects?.ally?.state).filter(Boolean);
+      for (const u of only ? [only] : Object.values(s.actors)) {
+        if (u.defeated || u.notArrived || (!on.length && !u.states)) continue;
+        const under = fieldsUnder(s, u, on).filter((m) => m.side === u.side);
+        for (const id of ids) {
+          const from = under.find((m) => rows[m.kind]?.effects?.ally?.state === id), held = u.states?.[id];
+          if (from && held) held.at = [u.x, u.y];
+          else if (from) H.States.grant(s, u, id, { by: from.owner });
+          else if (held) H.States.remove(s, u, id, held.at[0] === u.x && held.at[1] === u.y ? "the moss under them gave out" : "off the moss");
+        }
+      }
+    }
+    // A foe's bog: the creeper's own hold, never stacked and never weaker than one already there (conditions.js entangle).
+    function dragFoe(s, u) {
+      if (u.defeated || u.notArrived || u.boss === "gaia" || H.Kaipo?.is(u)) return;
+      for (const m of fieldsUnder(s, u)) {
+        const row = wildRules.data.fields[m.kind], drag = m.side !== u.side && row.effects?.foe?.entangle; if (!drag) continue;
+        const before = JSON.stringify(u.status.entangled ?? null); H.entangle(u, drag.lostMove);
+        if (JSON.stringify(u.status.entangled) !== before) log(s, { kind: "terrain", actor: m.owner, target: u.id, tiles: [[u.x, u.y]], text: row.log.foeEntry.replace("<name>", u.name), why: [row.text] });
+      }
+    }
+    function fieldRoundEnd(s) { reconcileFields(s); for (const u of Object.values(s.actors)) dragFoe(s, u); }
+    // The one way a fighter starts a field (Communion L5, scenarios L7). Returns { ok, tiles } or { ok: false, error }.
+    function seedField(s, a, kind, tiles) {
+      if (!wildRules?.seedField) return { ok: false, error: "The wild rules are not on in this battle." };
+      const r = wildRules.seedField(wildSnapshot(s), kind, tiles, a.id); if (r.error) return { ok: false, error: r.error };
+      saveWildWorld(s, r.world);
+      for (const ev of r.events) log(s, { kind: "terrain", actor: a.id, tiles: ev.tiles, text: ev.text });
+      reconcileFields(s);
+      return { ok: true, tiles: r.tiles };
+    }
+    return { lines: { attackLine }, settleStances, shooterCover, reconcileFields, fieldRoundEnd, seedField, fieldAt, clearField, clearFootprint, clearKindAt, fieldLabel, roundFn, findOpp, hit, soulFrac, soulBand, soulMaxFor, woundSoul, mendSoul, concentrationProfile, concentrationCheck, applyFall, applyEntryEffects, lineStop, negateAtBarrier, targetInteractions, strikeTarget, schedule, pactLeave,
       resolveScheduled, resolveDelayed, opponentsOn, unitsOn, terrainDamagingArea, areaRecipients, settleDeferredCharge, settleClassCharge, watchUse, markServed, chargeNow, markSpent, borrowedCharges };
   })();
 });

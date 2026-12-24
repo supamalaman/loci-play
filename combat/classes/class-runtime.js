@@ -1169,6 +1169,7 @@
   const hiredHelp = (u) => u.controller === "ai" && !u.dream && u.ai !== "dream" && u.ai !== "tourist" && !u.communed && !u.permanentAlly;
   // What this unit costs in barrels, or why it is not for sale.
   function priceOf(s, u) {
+    if (u.side === "player" && s.earnedAllies?.includes(u.character)) return { no: `${u.name} is your friend, and not for sale.` };   // AL2 (R-20261222-93)
     if (u.boss || u.toy || u.wild || u.dream || u.ai === "dream" || u.permanentAlly || u.side === "posthuman") return { no: `${u.name} is not for sale.` };
     if (hiredHelp(u)) { if (u.boughtOut || S(s).boughtHelp?.[u.id]) return { no: `${u.name} has been bought once already.` };
       const n = Math.max(1, Math.ceil(u.lf / OIL.buy.helpLfPerBarrel)); return n > OIL.buy.maxPrice ? { no: `${u.name} is worth more than ${OIL.buy.maxPrice} barrels as it stands: wear it down first.` } : { price: n, help: true }; }
@@ -3725,7 +3726,7 @@
   // held fragment. Juxtapose pastes it onto any character for the paste's duration (pasteStolen); a stolen trait goes home when
   // the paste ends or the fragment is dropped for a newer one (dropFragment). Expiry: engine/turns.js (pastedSteal).
   const STEAL_BUFFS = ["guard", "rangeBuff", "cornerAdvice", "anchor", "immovable"];
-  const stealableTrait = (H, id) => { const t = H.insightRules?.data?.traits?.[id]; return !!t && t.category !== "biology" && t.category !== "state"; };
+  const stealableTrait = (H, id) => { const t = H.insightRules?.data?.traits?.[id]; return !!t && !t.noSteal && t.category !== "biology" && t.category !== "state"; };
   function mangakaSteal(s, src, tgt, H) {
     if (!tgt || tgt.defeated) return;
     const live = (x) => x && (x.expiresAt == null || x.expiresAt > tgt.ownerTurns) && (x.until == null || x.until >= tgt.ownerTurns);

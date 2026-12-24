@@ -395,8 +395,9 @@
   // Buyable: a hired blade that carries no stay flag, or an ordinary fighter with a character of their own and none
   // of the stay flags. Mirrors, ledgers, beasts, called dreams, summons and the rest never reach the question.
   // One predicate feeds both the targeting below and the weighing, so the two can never drift apart again.
-  function canBeBought(u) {
-    if (!u || u.defeated) return false;
+  const earnedAlly = (s, u) => u?.side === "player" && !!s.earnedAllies?.includes(u.character);   // AL2 (R-20261222-93): an ally on your list, whatever brought them here today
+  function canBeBought(s, u) {
+    if (!u || u.defeated || earnedAlly(s, u)) return false;
     if (u.character === "kaipo" || u.kaipo || u.summon || u.summonBinding || u.communed || u.companion || u.tamed || u.beast || u.mirrorOf
       || u.ledgerOwner || u.permanentAlly || u.controller === "player" || u.soulOf || u.safeConduct
       || u.hired?.kind === "kin" || u.awakened || u.landArrival || u.category === "hero") return false;
@@ -406,7 +407,7 @@
     const read = s.spirit?.[npc.side];
     if (read?.round !== s.round || read.stance !== "winning" || s.parley?.made?.[npc.id]?.joinAlly) return null;
     const allies = Object.values(s.actors).filter((u) => u && u.id !== "player" && u.side === "player" && npc.side !== "player"
-      && !u.notArrived && !u.escaped && !u.husk && !u.persuaded && canBeBought(u)
+      && !u.notArrived && !u.escaped && !u.husk && !u.persuaded && canBeBought(s, u)
       && dist(s, npc.x, npc.y, u.x, u.y) <= rules.npcTalkRange && !language(npc, u) && !cannotTalk(s, u, npc) && !locked(s, npc.id, u.id));
     allies.sort((a, b) => hp(a) - hp(b));
     return allies[0] || null;
@@ -431,7 +432,7 @@
     return { talk, distract };
   }
   function weighJoinAlly(s, npc, ally, H) {
-    if (!canBeBought(ally)) return false;   // O3 rework 2: the stay rule lists who can be bought, never who cannot — mirrors, ledgers, beasts and called dreams stay loyal by default (same predicate as the targeting)
+    if (!canBeBought(s, ally)) return false;   // O3 rework 2: the stay rule lists who can be bought, never who cannot — mirrors, ledgers, beasts and called dreams stay loyal by default (same predicate as the targeting)
     const player = s.actors?.player;
     const forPlayer = (H.Orders?.respectOf?.(s, player?.id, ally.id) ?? 0)
       + (H.Orders?.trustOf?.(s, player?.character, ally.character) ?? 0)

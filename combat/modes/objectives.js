@@ -36,8 +36,9 @@
   const objectOf = (snap, o) => (snap.arena?.objects || []).find((q) => q.id === (o.objectId || "scenario-sluice"));
   const salvageGot = (snap) => Number(snap.mirror?.salvagePicked) || 0;   // event-counted pickups by player-side carriers (engine.js syncPickup); a packed pouch never counts, and useItem splices and carrier defeats cannot undercount it
   const salvageNeed = (snap) => Math.min(3, 2 * Math.max(1, carriers(snap).length || 1));
+  // Every win says how it was won; the closing line reads it (dialogue/narrator.js). A new way needs a true line in every scenario of its kind: tests/scenario-win-lines.test.mjs holds the list.
   const lose = (reason) => ({ winner: "enemy", reason });
-  const win = (reason) => ({ winner: "player", reason });
+  const win = (how, reason) => ({ winner: "player", how, reason });
 
   function outcome(setup, snap, rules) {
     const o = objectiveOf(rules); if (!o || !KINDS.includes(o.kind)) return null;
@@ -47,60 +48,61 @@
       if (o.snowball) {
         const hero = snap.units.find((u) => u.id === (setup.hero || "player"));
         if (over) return lose(`The investment had to pay off by round ${deadline}.`);
-        if (hero?.snowball?.spent) return win("You grew the ledger and put its capital to use.");
+        if (hero?.snowball?.spent) return win("paid", "You grew the ledger and put its capital to use.");
         if (!hero?.snowball?.resolving && !enemyStanding(snap) && !riftStanding(snap)) return lose("The field emptied before the investment paid off.");
         return null;
       }
       if (o.molt) {   // Tandem T5a: the Answer Trial
         const t = snap.units.find((u) => u.summon && u.summon.key === o.molt.tandem && u.side === "player");
         if (!t || !alive(t)) return snap.round >= 1 || t ? lose("It fell before it could answer.") : null;   // before round 1 it may not stand there yet (the Trial places it at battle start)
-        if (((t.summon.tandem && t.summon.tandem.currentForm) || 1) >= o.molt.form) return win(`It reached Form ${o.molt.form}, and you are both standing.`);
+        if (((t.summon.tandem && t.summon.tandem.currentForm) || 1) >= o.molt.form) return win("answered", `It reached Form ${o.molt.form}, and you are both standing.`);
         if (!enemyStanding(snap) && !riftStanding(snap)) return lose("No foe is left to answer: it never reached its last form.");
         if (over) return lose(`It had not reached Form ${o.molt.form} by round ${deadline}.`);
         return null;
       }
-      if (o.clear && !enemyStanding(snap) && !riftStanding(snap)) return win("Nothing is left to wait out.");
-      if (over) return o.onDeadline === "lose" ? lose(`Not clear by round ${deadline}.`) : win(`Survived to round ${deadline}.`);
+      if (o.clear && !enemyStanding(snap) && !riftStanding(snap)) return win("cleared", "Nothing is left to wait out.");
+      if (over) return o.onDeadline === "lose" ? lose(`Not clear by round ${deadline}.`) : win("clock", `Survived to round ${deadline}.`);
       return null;
     }
     if (o.kind === "hold") {
       const mine = snap.units.some((u) => u.side === "player" && alive(u) && inZone(setup.zone, u)), theirs = snap.units.some((u) => u.side === "enemy" && alive(u) && inZone(setup.zone, u));
-      if (!enemyStanding(snap)) return win("No one is left to take the ground.");
-      if (over) return mine && !theirs ? win(`Held the ground to round ${deadline}.`) : lose("Pushed off the ground at the clock.");
+      if (!enemyStanding(snap)) return win("cleared", "No one is left to take the ground.");
+      if (over) return mine && !theirs ? win("held", `Held the ground to round ${deadline}.`) : lose("Pushed off the ground at the clock.");
       return null;
     }
     if (o.kind === "ward") {
       // A Tourist who reaches his exit is defeated+escaped; that is a win, not a fall.
       const ward = wardOf(snap, o), civs = namedCivilians(snap, o);
       if (civs.some((u) => u.defeated && !u.escaped)) return lose("A bystander fell.");
-      if (ward && ward.escaped) return win("The one you were watching for got out.");
+      if (ward && ward.escaped) return win("escaped", "The one you were watching for got out.");
       if (ward && ward.defeated && !ward.escaped) return lose("The one you were watching for did not make it.");
-      if (!enemyStanding(snap)) return win("No enemy fighter is left standing.");
-      if (over) return o.onDeadline === "lose" ? lose(`Not clear by round ${deadline}.`) : win(`They made it to round ${deadline}.`);
+      if (!enemyStanding(snap)) return win("cleared", "No enemy fighter is left standing.");
+      if (over) return o.onDeadline === "lose" ? lose(`Not clear by round ${deadline}.`) : win("clock", `They made it to round ${deadline}.`);
       return null;
     }
     if (o.kind === "break") {
       if (!snap.arena) return null;   // HUD callers without arena must not read a missing object as "broken"
       const obj = objectOf(snap, o), broken = !obj || (obj.hp != null && obj.hp <= 0);
-      if (broken) return win("The gate gives.");
-      if (!enemyStanding(snap)) return win("No one is left to guard the gate.");
+      if (broken) return win("broken", "The gate gives.");
+      if (!enemyStanding(snap)) return win("cleared", "No one is left to guard the gate.");
       if (over) return lose("The water takes the camp.");
       return null;
     }
     if (o.kind === "salvage") {
       const need = salvageNeed(snap), got = salvageGot(snap);
-      if (got >= need) return win(`You walk out with ${got} of what fell.`);
-      if (!enemyStanding(snap)) return win("No one is left to contest the scrap.");
+      if (got >= need) return win("gained", `You walk out with ${got} of what fell.`);
+      if (!enemyStanding(snap)) return win("cleared", "No one is left to contest the scrap.");
       if (over) return lose("The scrap is gone before you got to it.");
       return null;
     }
     if (o.kind === "bounty") {
       const targetClass = o.targetClass;
       const targetUnit = snap.units.find((u) => u.side === "enemy" && (u.classId === targetClass || u.class === targetClass || u.character === targetClass || (o.targetId && u.id === o.targetId)));
-      if (targetUnit?.persuaded && targetUnit.escaped) return { ...win("The marked target came to terms."), nonLethal: true };   // R-20261122-79: dealt with, not escaped
+      if (targetUnit?.persuaded && targetUnit.escaped) return { ...win("terms", "The marked target came to terms."), nonLethal: true };   // R-20261122-79: dealt with, not escaped
       if (targetUnit && (targetUnit.escaped || targetUnit.fled || targetUnit.leaveReason)) return lose("The marked target escaped alive.");
-      if ((targetUnit && targetUnit.defeated) || !enemyStanding(snap)) return win("Marked target defeated.");
-      if (targetUnit && snap.binds?.player?.mercy && (targetUnit.persuaded || (targetUnit.states?.incapacitated?.count ?? 0) >= 1)) return win("Marked target taken alive.");   // Rival Aims RA2: under a rival's mercy the mark cannot be downed, so subdued or persuaded counts (spec question 9)
+      if (targetUnit && targetUnit.defeated) return win("down", "Marked target defeated.");
+      if (!enemyStanding(snap)) return targetUnit?.persuaded ? win("terms", "The marked target came to terms.") : win("cleared", "No enemy fighter is left standing.");
+      if (targetUnit && snap.binds?.player?.mercy && (targetUnit.persuaded || (targetUnit.states?.incapacitated?.count ?? 0) >= 1)) return win("alive", "Marked target taken alive.");   // Rival Aims RA2: under a rival's mercy the mark cannot be downed, so subdued or persuaded counts (spec question 9)
       if (over) return lose(`Not defeated by round ${deadline}.`);
       return null;
     }
@@ -110,9 +112,9 @@
       if (hero && exits.some(([x, y]) => hero.x === x && hero.y === y)) {
         hero.escaped = true;
         hero.leaveReason = "reached the exit";
-        return win("Reached the exit.");
+        return win("reached", "Reached the exit.");
       }
-      if (!enemyStanding(snap)) return win("No enemy is left to stop the escape.");
+      if (!enemyStanding(snap)) return win("cleared", "No enemy is left to stop the escape.");
       if (over) return lose("The clock ran out before you reached the exit.");
       return null;
     }

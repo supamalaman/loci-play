@@ -419,6 +419,20 @@
     const cfg = (ctx.characters?.[character]?.configs || []).find((c) => c.id === S.foes?.build?.[character]);
     return cfg ? { eventLoadout: { primary: cfg.primary, secondary: cfg.secondary, reserve: (cfg.reserve || []).slice() } } : {};
   };
+  // Living tiles L7: a scenario lays seeded ground (`fields`) for one of its fighters, the way seedField does in play: owner and side
+  // kept, full tiles, none in water, on a wall or off the map. A field with no tile left is not laid.
+  function layFields(out, S, ctx) {
+    const W = ctx.W?.data, A = out.arenaData; if (!W?.fields || !A?.map) return out;
+    const laid = [];
+    for (const f of S.fields) {
+      const def = W.monsters[f.kind], row = W.fields[f.kind], owner = (out.participants || []).find((p) => p.id === f.owner);
+      if (!def || !row || !owner) continue;
+      const keys = f.tiles.filter(([x, y]) => walkable(A, ctx, x, y) && !["w", "~"].includes(A.map[y][x])).map(([x, y]) => K(x, y));
+      if (keys.length) laid.push({ id: `wild-${f.kind}-0-${laid.length + 1}`, kind: f.kind, form: "field", name: def.name, reason: "seeded before the fight", born: 0, owner: owner.id, side: owner.side || "player",
+        tiles: Object.fromEntries(keys.map((k) => [k, 0])), tileHp: Object.fromEntries(keys.map((k) => [k, row.clear.hp])) });
+    }
+    return laid.length ? { ...out, initialWild: [...(out.initialWild || []), ...laid] } : out;
+  }
   function apply(base, id, seed, ctx = {}) {
     const S = SCENARIOS[id]; if (!S || !base) return base;
     if (S.wreckLesson && (!ctx.G || !ctx.V?.placeCruiseWreck)) return base;
@@ -510,6 +524,7 @@
     // Tier 3 adds the scenario's one extra hazard (spec 3.3; Mala approved the list 2026-11-02): authored events, checkpoints and wild forms merged over the base ones.
     const T = tier >= 3 && S.hazard ? { ...S, force: { ...(S.force || {}), ...(S.hazard.force || {}) }, checkpoints: [...(S.checkpoints || []), ...(S.hazard.checkpoints || [])], wild: [...(pickedWild || []), ...(S.hazard.wild || [])] } : { ...S, ...(pickedWild ? { wild: pickedWild } : {}) };
     if (T.force || T.wild) out = authorEvents(out, T, seed, ctx);
+    if (S.fields) out = layFields(out, S, ctx);
     if (S.wreckLesson) {
       const ally = { id: "random-ally-1", character: "archivist", side: "player", traits: ["animist"] };
       const participants = place([...out.participants, ally], out.arenaData, ctx);

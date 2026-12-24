@@ -87,7 +87,7 @@
         const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || (s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty)) ? { ...s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty)), wild: true, side: "wild", status: {} } : null);
         { const no = H.Presence?.aimRefusal(a, t); if (no) return no; }
         if (act.aim) {
-          if (!["head", "arms", "legs"].includes(act.aim)) return "Aim at head, arms, or legs.";
+          if (!H.Injury?.ZONES.includes(act.aim)) return "Aim at head, arms, legs or torso.";
           if (!t || t.wild || t.defeated) return "Called shots need a standing opponent.";
           if (H.Injury?.aimHeld(s, t)) return H.Injury.aimHeldText(t);   // one aimed wound a round, refused before anything is paid
         }

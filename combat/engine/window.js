@@ -66,6 +66,7 @@
       const noLf = lfRefuse(d, m); if (noLf) return noLf;
       if (inspired) H.Inspiration.spend(s, d, s.rules.inspiration?.ultimatePoint ?? 1, "perform"); else d.pf -= m.cost;
       lfPay(s, d, m);
+      H.signsSpent(s, d, m);   // Hand Signs HS1: the one answer that can draw a rite (riteDraws)
       if (now) { d.tempo -= apCost; d.tempoSpent = (d.tempoSpent || 0) + apCost; } else if (!hasAgility(d, s)) d.tempoDebt = (d.tempoDebt || 0) + apCost;
       d.reaction -= 1;
       d.ultimateCharge = Math.max(0, (d.ultimateCharge || 0) - s.rules.ultimateChargeMax); H.Inspiration?.ultimateFired(s, d); if (d.status.ward?.flow) d.status.ward = null; d.flowOn = false;

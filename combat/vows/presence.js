@@ -164,7 +164,7 @@
     (s.vowsKept ||= []).push({ actor: id, round: p.declRound });
     Orders()?.onVow(s, id, "kept", p);   // V1: the path held to the knee
     s.presenceWon = { declRound: p.declRound, mark: "overawed" };
-    s.outcome = { winner: "player", reason: "presence", text: `${s.actors[id]?.name || "The presenter"} takes a knee: every enemy broken, not a blow dealt. Victory by presence.` };
+    s.outcome = { winner: "player", how: "presence", reason: "presence", text: `${s.actors[id]?.name || "The presenter"} takes a knee: every enemy broken, not a blow dealt. Victory by presence.` };
     s.phase = "over";
     H.log(s, { kind: "presence", actor: id, text: s.outcome.text });
     return { ok: true };

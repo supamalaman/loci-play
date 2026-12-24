@@ -90,6 +90,9 @@
       // Drift Ice DI2p (claude-drift-ice-spec; R-20261206-19): read in resolve.js groundImpact (ctx.floeMul) and structures.js hitBreakableFloor.
       floeBreaker: { name: "Floe Breaker", cap: 2, requiresDeed: { id: "floeBreaks", n: 2 },
         text: "You know where ice splits: +25% damage to ice floe tiles per rank." },
+      // Drift Ice DI1p (claude-drift-ice-spec; R-20261206-19): reader in conditions.js driftFloes, payout in turns.js turnIncome.
+      seaLegs: { name: "Sea Legs", cap: 2, requiresDeed: { id: "floeRides", n: 3 },
+        text: "Drift doesn't unbalance you: each round your floe carries you, +3 AP per rank at your next turn start." },
       // Useful Items U1p (muse-useful-items-spec): read in account/cooking.js useCost and engine/actions-items.js.
       packrat: { name: "Packrat", cap: 2, requiresDeed: { id: "usedItem", n: 2 },
         text: "You pack light and use lighter. Battle items you use cost 2 less AP per rank (never below 5)." },
@@ -485,6 +488,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     busks: "busks", hires: "Hall hires", debtsCleared: "debts cleared in full", careSessions: "care sessions on gear", matureLedgers: "ledgers matured", crafted: "vessels fired", labVisits: "operations at the Lab",
     stanceHold3: "3-round stances held", stanceHeavyAnswer: "heavy attacks answered from a stance",
     dryFooting: "won battles with a Dry Footing mend", talkedHerDown: "Talk Her Down completed", floeBreaks: "ice floes broken",
+    floeRides: "rounds ridden on ice floes",
     breakwaterCast: "Breakwaters cast in won battles", usedItem: "battle items used" };
   // Single-deed writer for town actions (S1a: busk success, Hall hire buy). Real play only; never spent.
   function noteDeed(account, id, n = 1, { test = false } = {}) {
@@ -514,6 +518,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       stanceHold3: count((e) => e.kind === "deed" && e.deed === "stanceHold3" && mine(e.actor)),
       stanceHeavyAnswer: count((e) => e.kind === "deed" && e.deed === "stanceHeavyAnswer" && mine(e.actor)),
       floeBreaks: count((e) => e.kind === "deed" && e.deed === "floeBreaks" && mine(e.actor)),
+      floeRides: count((e) => e.kind === "deed" && e.deed === "floeRides" && mine(e.actor)),
       breakwaterCast: won && count((e) => e.kind === "effect" && /raises Breakwater/.test(e.text || "") && mine(e.actor)) > 0,
       usedItem: (state?.usedItemsLog || []).filter((e) => mine(e.actor)).length };
   }
@@ -524,7 +529,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     // one memory per character across persuade and seal (D11): the key is the foe, not the deed
     for (const id of ["persuaded", "sealed"]) for (const foe of rec[id] || []) { const k = `foe:${foe}`, seen = memory[k] || 0; memory[k] = seen + 1; add(id, seen === 0 ? 1 : seen === 1 ? 0.5 : 0); }
     for (const id of ["storm", "sun", "nightWins", "nightReveal", "dryFooting", "breakwaterCast"]) if (rec[id]) add(id, 1);
-    for (const id of ["mended", "salvaged", "cooked", "communed", "boardJobs", "matureLedgers", "stanceHold3", "stanceHeavyAnswer", "floeBreaks", "usedItem"]) add(id, Math.max(0, Math.floor(rec[id] || 0)));
+    for (const id of ["mended", "salvaged", "cooked", "communed", "boardJobs", "matureLedgers", "stanceHold3", "stanceHeavyAnswer", "floeBreaks", "floeRides", "usedItem"]) add(id, Math.max(0, Math.floor(rec[id] || 0)));
     const lines = Object.keys(gained).length ? [`Deeds: ${Object.entries(gained).map(([id, n]) => `+${n} ${DEED_TEXT[id] || id}`).join(", ")}.`] : [];
     const talkedDown = [...new Set([...(account.talkedDown || []), ...(rec.persuaded || [])])];   // S3c: they may turn up as allies
     const next = { ...account, deeds, deedMemory: memory, talkedDown };
@@ -930,6 +935,20 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     };
     return { account: { ...account, allies }, granted: true };
   }
+  // AL2: the Christmas Villain's daughter was talked down before there was a list, and her one dated record stays where it is
+  // (christmas/encounter.js). It is entered here once under her own id and day; a listed ally is never entered twice.
+  function indexAllies(account) {
+    const c = account?.christmas;
+    if (c?.recruited !== true || !allyDate(c.recruitedOn) || account.allies?.list?.christmas_daughter) return account;
+    return grantAlly(account, "christmas_daughter", { source: "christmas", outcome: "ally", when: c.recruitedOn }).account;
+  }
+  // Who the setup panel shows beside you. `natural`: the class friendships it has always shown, as { id, ... } rows. With the lock
+  // off they all stay and the list adds to them; with it on (rules.allyLock) only Kaipo and the listed allies are left.
+  function panelAllies(account, natural, { lock = false, self = null } = {}) {
+    const listed = Object.keys(normalizeAllies(account?.allies).list), known = new Map(natural.map((row) => [row.id, row]));
+    const ids = lock ? ["kaipo", ...listed] : [...known.keys(), ...listed];
+    return [...new Set(ids)].filter((id) => id !== self).map((id) => ({ ...(known.get(id) || { id }), earned: listed.includes(id) }));
+  }
   function serialize(account) { return JSON.stringify(account); }
   // Tri-state save read (loop 1a19dca6b72): a missing key and valid JSON with no save in it (null, 0, false) both
   // read as a new player; only present-but-unparseable bytes are broken. The store's get() cannot tell the last
@@ -1030,7 +1049,7 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     d.sasquatch = normalizeSasquatch(a.sasquatch, d.wildFriends);   // SQ4A: persistent Sasquatch individual + wildFriends.sasquatch migration
     { const m = migrateAccountSouls(d); d.soulSeed = m.soulSeed; d.souls = m.souls; }   // Item Souls IS0: idempotent backfill for owned Care 150+ gear
     d.allies = normalizeAllies(a.allies);   // AL1: an old save has no list and loads empty
-    return d;
+    return indexAllies(d);
   }
   // Fold the UI's earlier localStorage profile ({ xp, level, ... }) into a new account.
   // S2: `choose` asks for the first-pick block, but only a profile with no XP is a first launch; a profile
@@ -1046,5 +1065,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly };
+  return { indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly };
 });

@@ -116,12 +116,13 @@
           H.Rites.step(s, a, type);   // L1: the step banks through the ledger; the mirror keeps the gates' shape
           log(s, { kind: "ritual", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name}'s rite holds ${a.rite.steps.length} step${a.rite.steps.length === 1 ? "" : "s"} (bank keeps ${a.rite.hold} turns).` });
         };
-        if (section === "words") {
-          const spendError = spendTempo(s, a, riteDiscount(s, a, R.wordsAp ?? 10), "Rite: magic words"); if (spendError) return spendError;
-          log(s, { kind: "ritual", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} starts chanting: magic words for the rite.` });
-          bank("words");
+        if (section === "words" || section === "signs") {   // Hand Signs HS1: one price and one refusal, shared with the drawer card below
+          const no = H.riteStepRefusal(s, a, section); if (no) return no;
+          const signs = section === "signs", spendError = spendTempo(s, a, H.riteStepAp(s, a, section), signs ? "Rite: hand signs" : "Rite: magic words"); if (spendError) return spendError;
+          log(s, { kind: "ritual", actor: a.id, tiles: [[a.x, a.y]], text: signs ? `${a.name} shapes hand signs for the rite.` : `${a.name} starts chanting: magic words for the rite.` });
+          bank(section);
         } else if (section === "sigils") {
-          const spendError = spendTempo(s, a, riteDiscount(s, a, R.sigilsAp ?? 25), "Rite: drawn sigils"); if (spendError) return spendError;
+          const spendError = spendTempo(s, a, riteDiscount(s, a, R.sigilsAp ?? 25, "sigils"), "Rite: drawn sigils"); if (spendError) return spendError;
           const artist = C.characters?.[a.character]?.subfaction === "ink" || hasTrait(a, "artist");
           if (artist) log(s, { kind: "ritual", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} sketches sigils in a notebook and keeps moving (artist).` });
           else { a.status.lockMove = { label: "Drawing", owner: a.id, expiresAt: a.ownerTurns + 1 }; log(s, { kind: "ritual", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} kneels to draw the ritual circle: no moving for the rest of the turn.` }); }
@@ -141,14 +142,14 @@
           bank(deep ? "deep" : "blood");
         } else if (section === "tea") {   // Tea refinement T1 (R-20261106-02 D5): words parity, no LF; a rite that ends in tea seals double ULT charge
           const oath = Vows?.gate(s, a, "teaStepBanked", null, act, H); if (oath) return oath;
-          const spendError = spendTempo(s, a, riteDiscount(s, a, R.teaAp ?? 10), "Rite: tea ceremony"); if (spendError) return spendError;
+          const spendError = spendTempo(s, a, riteDiscount(s, a, R.teaAp ?? 10, "tea"), "Rite: tea ceremony"); if (spendError) return spendError;
           log(s, { kind: "ritual", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} pours tea for the rite: the bowl is offered and received.` });
           bank("tea");
           Vows?.riteEvent(s, a, "teaStepBanked", H);
         } else if (section === "burial") {   // Last Rites (ritual burial): a whole turn beside a body, unless the desert taught you speed
           const no = H.lastRites(s, a, spendTempo); if (no) return no;
           bank("burial");
-        } else return "Choose words, sigils, blood, a deep cut, tea, or last rites.";
+        } else return "Choose words, hand signs, sigils, blood, a deep cut, tea, or last rites.";
       },
       riteComplete(s, a, act) {   // Rites (Muse-2): seal banked steps into a shared augment pool; checkboxes pick which techniques draw
         const rite = H.Rites.of(a) || a.rite;
@@ -181,6 +182,7 @@
         if (tea) g.ultMul = R.teaUltMul ?? 2;
         const observance = Vows?.riteEvent(s, a, "teaRiteSealed", H, tea) || 0;
         g.charges += observance;
+        if (n("signs")) g.signSpeed = n("signs");   // HS1: each sealed sign takes 5 AP off the first technique that spends the rite (never under 5: conditions.js signSpeed)
         s.teaSeals = Array.isArray(s.teaSeals) ? s.teaSeals : [];   // Tea T2: the victory gateway reads each rite-seal (sealer + side + steps + tea-last) at victory
         s.teaSeals.push({ sealer: a.id, side: a.side, teaLast: tea, steps: rite.steps.length });
         H.Rites.clear(s, a);   // L1: the seal empties the ledger record with the mirror
@@ -249,7 +251,7 @@
         if (dancer.rite || H.Rites.capture(dancer) || dancer.dance) return "The dance needs its keeper: one channel at a time.";
         if (FD.isSoaked(a) || FD.isSoaked(dancer)) return "Soaked units cannot open the Flame Dance.";
         const spend = spendTempo(s, a, riteDiscount(s, a, FD.OPEN_AP), "Flame Dance"); if (spend) return spend;
-        const sustainCost = riteDiscount(s, a, s.rules.rite?.wordsAp ?? FD.SUSTAIN_AP);
+        const sustainCost = riteDiscount(s, a, s.rules.rite?.wordsAp ?? FD.SUSTAIN_AP, "words");
         a.dance = { form: "flame", role: "keeper", keeperId: a.id, dancerId: dancer.id, turnsLeft: FD.TURNS, sustainedRound: s.round };
         dancer.dance = { form: "flame", role: "dancer", keeperId: a.id, dancerId: dancer.id, turnsLeft: FD.TURNS };
         log(s, { kind: "ritual", actor: a.id, target: dancer.id, tiles: [[a.x, a.y], [dancer.x, dancer.y]],
@@ -263,7 +265,7 @@
         const dancer = s.actors[a.dance.dancerId];
         if (!dancer || dancer.defeated || dancer.side !== a.side) { FD.breakDance(s, a, "The partner is gone."); s.keepRefusal = true; return "The Flame Dance has ended."; }
         if (FD.isSoaked(a) || FD.isSoaked(dancer)) { FD.breakDance(s, FD.isSoaked(a) ? a : dancer, "Soaked breaks the Flame Dance."); s.keepRefusal = true; return "Soaked breaks the Flame Dance."; }
-        const cost = riteDiscount(s, a, s.rules.rite?.wordsAp ?? FD.SUSTAIN_AP);
+        const cost = riteDiscount(s, a, s.rules.rite?.wordsAp ?? FD.SUSTAIN_AP, "words");
         const spend = spendTempo(s, a, cost, "Sustain Flame Dance"); if (spend) return spend;
         a.dance.sustainedRound = s.round;
         log(s, { kind: "ritual", actor: a.id, target: dancer.id, text: `${a.name} sustains the Flame Dance (${a.dance.turnsLeft} dancer turns left).` });
@@ -446,10 +448,16 @@
         return Object.values(s.actors).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && u.side === a.side && dist(s, a.x, a.y, u.x, u.y) <= range)
           .map((u) => judge(s, { type: "flameOpen", actor: a.id, target: u.id }, extra, `Flame Dance: ${u.name} · ${cost} AP`, cost, "People learned to dance from watching fire. Chant Flame Dance open with a living ally within 4 tiles."));
       } },
+      riteStep: { type: "riteStep", drawer: "rituals", options(s, a, extra = {}) {   // Hand Signs HS1: the words and signs rows; the other steps still build theirs in ui.js riteMenu
+        const R = s.rules.rite || {}, floor = R.signFloorAp ?? 5, one = H.signSpeedAp(s, { signSpeed: 1 }), three = H.signSpeedAp(s, { signSpeed: 3 });
+        const row = (section, name, help) => { const ap = H.riteStepAp(s, a, section); return judge(s, { type: "riteStep", actor: a.id, section }, extra, `${name} · ${ap} AP`, ap, help); };
+        return [row("words", "Magic words", `Light and quick: +${R.wordsPotency ?? 2} potency on the sealed technique. Needs a voice.`),
+          row("signs", "Hand signs", `Speed: the first technique that draws the rite costs ${one} AP less, or ${three} less with three signs, never under ${floor}. Needs free hands, not a voice.`)];
+      } },
       flameSustain: { type: "flameSustain", drawer: "rituals", options(s, a, extra = {}) {   // Fire Dance D1 (R-20261110-46)
         const FD = H.FireDance;
         if (a.dance?.form !== "flame" || a.dance.role !== "keeper") return [];
-        const cost = riteDiscount(s, a, s.rules.rite?.wordsAp ?? FD.SUSTAIN_AP);
+        const cost = riteDiscount(s, a, s.rules.rite?.wordsAp ?? FD.SUSTAIN_AP, "words");
         return [judge(s, { type: "flameSustain", actor: a.id }, extra, `Sustain Flame Dance · ${cost} AP`, cost, `Spend ${cost} AP chanting to hold the Flame Dance.`)];
       } },
       lavaOpen: { type: "lavaOpen", drawer: "rituals", options(s, a, extra = {}) {   // Fire Dance D2 (R-20261110-46)

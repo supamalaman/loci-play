@@ -230,11 +230,11 @@
       detail: finite(a.ritual.turnsLeft) ? plural(a.ritual.turnsLeft, "turn") + " left" : "", help: "Holding a capture chant. Damage can break it; moving ends it." });
     if (actors && Object.values(actors).some((u) => u && !u.defeated && u.ritual?.monsterId === a?.id))
       out.push({ key: "held", name: "Held", text: "◎", color: "#dfe8f0", icon: null, count: null, detail: "in a capture chant", help: "Held in stasis by a capture chant: it can't act, and nothing can hit it until the chant ends." });
-    for (const [zone, label] of [["head", "Head"], ["arms", "Arms"], ["legs", "Legs"]]) {   // injuries: one card line per wounded zone (card only — no map mark)
+    for (const [zone, label] of [["head", "Head"], ["arms", "Arms"], ["legs", "Legs"], ["torso", "Torso"]]) {   // injuries: one card line per wounded zone (card only — no map mark)
       const w = a?.injuries?.[zone];
       if (!w || !w.g) continue;
       const bleed = w.s ? 0 : (w.g === 2 ? 2 : 1);
-      const effect = zone === "head" ? (w.g === 2 ? "no reactions" : "Observe and Investigate +10 AP") : zone === "arms" ? (w.g === 2 ? "no Strike or Grapple" : "strikes −20%, holds −20%") : (w.g === 2 ? "cannot move; a dodge is 1 tile and costs double" : "−1 move and −1 dodge tile") + " (fliers ignore it)";
+      const effect = zone === "head" ? (w.g === 2 ? "no reactions" : "Observe and Investigate +10 AP") : zone === "arms" ? (w.g === 2 ? "no Strike or Grapple" : "strikes −20%, holds −20%") : zone === "torso" ? (w.g === 2 ? "maximum LF −25%" : "maximum LF −10%") : (w.g === 2 ? "cannot move; a dodge is 1 tile and costs double" : "−1 move and −1 dodge tile") + " (fliers ignore it)";
       out.push({ key: `wound-${zone}`, name: `${label}: ${w.g === 2 ? "maimed" : "wounded"}`, text: null, color: null, icon: null, count: null,
         detail: bleed ? `bleed ${bleed}` : "steady", help: `${effect}. MEND downgrades, TEND steadies the bleeding.` });
     }

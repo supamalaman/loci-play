@@ -41,7 +41,7 @@
       const n0 = s.log.length;
       if (!freeFirst) { const spend = spendTempo(s, a, m.tempoCost + detailTax, "Set face-down"); if (spend) return spend; }
       for (const e of s.log.slice(n0)) if (e.kind === "tempo") e.text = `${a.name} spends action points on Set face-down.`;   // MCR-05: the set's spend prints no cost or remainder (redacted here; engine.js is at its size cap)
-      if (!freeFirst) a.pf -= m.cost;
+      if (!freeFirst) { a.pf -= m.cost; H.signsSpent(s, a, m, true); }   // Hand Signs HS1: spent quietly, so a card stays a secret
       if (m.lfPrice) { a.lf -= m.lfPrice; log(s, { kind: "act", actor: a.id, text: `${a.name} pays ${m.lfPrice} LF for ${m.name} (${a.lf}/${a.maxLF}).`, why: ["A technique's LF price is paid on set, after the set is legal; the reveal is prepaid and pays no second LF. Free-first skips AP and ΦF, never LF."] }); }
       if (m.tier === "ultimate") { if (!mastered) a.ultimateCharge -= s.rules.ultimateChargeMax; H.Inspiration?.ultimateFired(s, a); }   // JG1: a set ultimate counts once here, mastered or not   // MCR-04: bar paid at set, silently (the count-only set line covers it); reveal spends nothing further
       if (freeFirst === "turn") (a.freeTurns ||= {})[ability] = a.ownerTurns;   // free-first stamps at set, like commit

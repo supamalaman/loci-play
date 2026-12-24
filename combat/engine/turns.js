@@ -276,6 +276,10 @@
       const opening = starting && !s.openingTempoUsed[a.id] ? s.openingTempo[a.id] : undefined;
       const base = Number.isFinite(opening) ? opening : H.Greedigut?.is(a) ? (H.Greedigut.POOL || 60) : H.Tourist?.is(a) ? 80 : s.rules.actionPointsPerTurn;
       let budget = base + (a.perkApAdd || 0);
+      if (starting && a.seaLegsAp) {
+        budget += a.seaLegsAp;
+        if (!s.preview) { log(s, { kind: "tempo", actor: a.id, text: `${a.name} keeps sea legs: +${a.seaLegsAp} AP this turn.` }); a.seaLegsAp = 0; }
+      }
       if (starting) {
         if ((a.status?.exhausted?.until || 0) > s.round) budget -= H.hyperRules?.myol.exhaustedAp || 0;
         if (a.status.inebriated) {
@@ -654,7 +658,7 @@
       if (s.encounterRuntime && H.decider(s)?.kind === "turn") H.EncounterRuntime?.inputReady(s, s.actors[currentId(s)], isBeat(s), H);
     }
     function summonSnapshot(s) { return { round: s.round, width: s.arena.w, height: s.arena.h,
-      units: [...Object.values(s.actors), ...(s.wild || []).map(m => ({ ...m, wild: true }))] };
+      units: [...Object.values(s.actors), ...(s.wild || []).filter(m => !(m.form === "field" && m.owner != null)).map(m => ({ ...m, wild: true }))] };   // living tiles L3: a seeded mat has a side but it is ground, not a body to heal or hunt
     }
     function applySummonUltimateEffects(s, summon, effects = []) {
       for (const effect of effects) {

@@ -52,6 +52,7 @@
     prehensileTail: 1,   // PT1 (R-20261111-56): +1 battle hand and half-cost climbing, equal to heavyBones
     looseWrist: 1,   // Magenta Trickster MT1: Minor 80 Seeds; +1 range on paid single-target nigredo pull lines
     vestibularAcuity: 1, inertialAcclimation: 1,   // Somatic Colossus T1: Minor 80 Seeds (D11)
+    compartmentalizedPhysiology: 2, hypertrophicRegeneration: 2, phototrophicRecovery: 1,   // Somatic Colossus T2 (D1, D2)
     trepanation: 4,   // grok SPEC, Mala locked 2026-10-28: two-state plus a thinner wall rewrites fights (godlyAgility precedent)
     // gills is not sold. Reference Strong 520 (insight-data.js). Born on the Teal Eel and the Remora Adventurer. Grafting it onto other bodies waits on Mala.
   };

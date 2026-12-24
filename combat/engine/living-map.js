@@ -355,7 +355,7 @@
       if (s.outcome) return true;
       const c = court(s);
       const draw = !!pay.draw;
-      const o = { winner: draw ? null : winner, round: s.round, ...(draw ? { draw: true } : {}), ...(pay.reason ? { reason: pay.reason } : {}) };
+      const o = { winner: draw ? null : winner, ...(winner === "player" && !draw ? { how: "court" } : {}), round: s.round, ...(draw ? { draw: true } : {}), ...(pay.reason ? { reason: pay.reason } : {}) };
       if (winner === "player" && !draw) {
         const hero = s.actors[s.modeSetup?.hero || "player"];
         if (pay.orb && c.goddessSeen && !goddess(s) && Object.values(s.actors).some((a) => a.boss === "worldGoddess" && a.defeated)) o.orbs = ["orbOfTheWorld"];

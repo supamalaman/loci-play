@@ -12,6 +12,7 @@
 
   // ── rules (spec §2, §7, §8 defaults) ─────────────────────────────────────
   const rules = {
+    allyLock: false,   // AL2 (R-20261222-86): on, the setup panel offers only Kaipo and the allies on account.allies.list. REL1, the first way to earn someone, turns it on
     land: { cryptobiosphere: true },   // CB2: the stir switch is on; CB1 left it dark behind this flag
     grading: { burial: { damage: { m: 2, ",": 4, w: 4, "~": 4, "^": 5, "*": 6 } } },
     // Codex's Focus renewal (engine/focus-plans.js; review in ~/loci-orbit/ready-to-review/landed/codex-focus-renewal).
@@ -353,7 +354,7 @@
     // technique is cast that round; old_wound (engine/conditions.js fearCheck) multiplies his fear-check chance by `mul` while an
     // undefeated `of` stands within `radius`.
     maricha: { goldenHide: { states: ["marichaDeer"] }, oldWound: { mul: 1.25, radius: 4, of: "rama" } },
-    injury: { overflowShare: 0.25, aimAp: 10, aimMiss: 0.15, armsWoundedMult: 0.8, legsWoundedMove: 1, legsMaimedDodgeTiles: 1, legsMaimedDodgeMult: 2, headWoundedObserveAp: 10, bleedWounded: 1, bleedMaimed: 2, routMaimWeight: 1 },   // body-part injuries, head/arms/legs slice (Mala, 2026-10-27): overflow wounds at 25% maxLF; called Strike aims +10 AP/−15%; rout +5% per maimed zone while routMaimWeight is on
+    injury: { overflowShare: 0.25, aimAp: 10, aimMiss: 0.15, armsWoundedMult: 0.8, legsWoundedMove: 1, legsMaimedDodgeTiles: 1, legsMaimedDodgeMult: 2, headWoundedObserveAp: 10, bleedWounded: 1, bleedMaimed: 2, routMaimWeight: 1, torsoWoundedCut: 0.1, torsoMaimedCut: 0.25 },   // body-part injuries (Mala, 2026-10-27; torso 2026-12-23, R-20261223-29: a hurt torso cuts maximum LF by 10%, maimed 25%): overflow wounds at 25% maxLF; called Strike aims +10 AP/−15%; rout +5% per maimed zone while routMaimWeight is on
     // Grapple (Mala, 2026-10-11; numbers are Claude's): a Strike-menu hold on an adjacent opponent. A roll, no damage. On
     // success the target cannot move, jump, climb or dodge for the rest of this round and all of the next, and loses apCut AP.
     // grappler (Mala, 2026-10-11; MMA Fighter and Kickboxer): Grapple costs `ap` instead, and once per own turn a Strike on a
@@ -637,7 +638,7 @@
     overwatch: { ap: 10, range: 4, potency: 8, owed: 25, aiValue: 4 },   // Overwatch (Muse-2 interactions batch): set cost, watch range, snapshot potency, AP owed on trigger, AI value
     opportunity: { potency: 6, disengageAp: 15 },   // provisional (Mala 2026-10-22): a willing step out of strike range. The swing is a normal strike, costs that opponent's reaction, and spends no AP. Disengage buys the rest of the turn.
     birdMountain: { hermit: { strike: 3, guard: 3, eat: 6, meditate: 8, opportunity: 3 } },   // provisional (Mala 2026-10-22, turtle hermit way): Train Hard (Strike), Blocking (Guard), Eat Good (consumables), Sleep Plenty (Meditate bonus), opportunity swings — all charge holders' ULT bars.
-    rite: { wordsAp: 10, teaAp: 10, teaUltMul: 2, sigilsAp: 25, bloodLf: 3, deepLf: 8, maxSteps: 3, wordsPotency: 2, wordsTripleBonus: 4, sigilsRange: 1, sigilsTripleBonus: 3, bleedRiderByBlood: [0, 0, 2, 6], bloodyHandsTurns: 2, traitDiscounts: {}, dreamSealBonus: 1, dreamBloodEase: 2, witnessCharge: 1, groundPotency: 2, plantMend: 4, burnPotency: 4, callCharges: 1,
+    rite: { wordsAp: 10, wordsMouthedAp: 5, signsAp: 10, signsArmedAp: 5, signSpeedAp: 5, signTripleBonus: 5, signFloorAp: 5, teaAp: 10, teaUltMul: 2, sigilsAp: 25, bloodLf: 3, deepLf: 8, maxSteps: 3, wordsPotency: 2, wordsTripleBonus: 4, sigilsRange: 1, sigilsTripleBonus: 3, bleedRiderByBlood: [0, 0, 2, 6], bloodyHandsTurns: 2, traitDiscounts: {}, dreamSealBonus: 1, dreamBloodEase: 2, witnessCharge: 1, groundPotency: 2, plantMend: 4, burnPotency: 4, callCharges: 1,
       burial: { ap: 100, potency: 8, healWounds: 3, graveWard: 2, honorUlt: 10, stateInspiration: 1, fastAp: 50, fastTraits: ["desertRites"] },
       sacrifice: { potency: 16, charges: 2 } },   // Ritual burial (Mala 2026-10-19/20; muse/ritual-burial/SPEC.md): Last Rites is a whole-turn rite step beside a corpse; fastTraits bury at fastAp and may walk first. Sacrifice (Mala 2026-10-21, For You): a death-step. +16 potency, piercing, and counting as 2 charges are provisional. Ash + bloom (Mala 2026-10-22): palingenesis burn/call bank rite steps as a side effect — burn seals +4 potency, call seals +1 charge, both provisional.   // Rites (Muse-2 rituals prototype): step costs, augment yields (triples escalate: 3 words +10, 3 sigils +6 range, 2 blood pierce+2 bleed, 3 blood pierce+6 bleed), bloody-hands duration; traitDiscounts maps trait id -> AP off every rite step AND capture (shared path)
     // For You (Mala, 2026-10-21). Love stays staged: these numbers drive the forYou handler only. Seal payoff and the witness chance live under rite.sacrifice and inspiration.chance.seesSacrifice, and both are provisional.
@@ -2298,6 +2299,11 @@
     hanumanGiant: { name: "Giant form", text: "Huge and slow: cannot be held or shoved, more LF, hits harder.", why: "Valmiki: he grows to the size of a mountain to cross the sea and face Lanka.",
       group: "hanumanForm", body: { sprite: "hanuman-giant", massive: true, moveAdd: -1, maxLFAdd: 20 }, mods: [{ on: "dealt", mult: 1.3 }],
       gate: { blocks: ["ability:vanish"], reason: "a giant cannot hide" } },
+    // Living tiles L3 (claude-bryophyte-spec): cushion moss under its own side. Granted and taken back by engine/damage.js
+    // reconcileFields from where the unit stands; `moved` is the backstop.
+    cushioned: { name: "Cushioned", text: "Cushioned: impact and falls x0.85 while they stand on their side's moss.",
+      why: "Cushion moss grows as a tight, springy clump: it gives under a blow.",
+      mods: [{ on: "taken", family: "nigredo", mult: 0.85 }], breakers: [{ moved: true }] },
     // Lakshmana (Mala, 2026-10-24; docs/lakshmana-build.md). The Rekha protects any ally (rule 6), Sita far more; it breaks when the
     // ally steps out (Ravana's trick) or Lakshmana goes more than 3 away, or a blow of 30 tears it. He is felled, not slain, once.
     lakshmanaRekha: { name: "Lakshmana Rekha", text: "Inside the line drawn for them: takes x0.6 while they stay put and Lakshmana stays near.",

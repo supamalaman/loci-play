@@ -188,8 +188,9 @@
     // tests/performers.test.mjs). It decides how a Bard's charm and a Musician's song take (kits-data.js soothe tables).
     touchedByMagic: { name: "Touched by Magic", category: "biology", text: "Made of magic, or shaped by it early. Charms meet practiced resistance in a person like this; a creature like this is drawn to them.", difficulty: 2 },
     // The Christmas Villain and his daughter hold it (CVD1t; R-20261219-48; Mala, 2026-12-19: "give them both the Toymaker trait that gives them their power to summon the living toys").
-    // Rule: engine/christmas-toys.js; numbers: content.js rules.christmas.toys. Biology, as Master Summoner is: never dealt at random, imitated or grafted.
-    toymaker: { name: "Toymaker", category: "biology", text: "Builds toys that get up and fight. The Christmas Villain and his daughter can each wind up a toy beside them for 40 action points: one standing at a time and one a battle, counted between the two of them, and none against a party of one or two. When he is out of the fight, the toys stop.", open: true },
+    // Rule: engine/christmas-toys.js; numbers: content.js rules.christmas.toys. Psychology since CVD1t2 (R-20261219-52), so it can be imitated; difficulty 1 and open make it two practices (R-20261219-57):
+    // an open card counts as watched, so each success is worth 2 of the 3 points. noSteal keeps the Mangaka from cutting it out, as when it was biology. Never dealt at random or grafted.
+    toymaker: { name: "Toymaker", category: "psychology", text: "Builds toys that get up and fight. Winds up a toy beside them for 40 action points: one standing at a time and one a battle for each side. Learned from someone else, it must be fully imitated first: a copy that still fades does nothing. The Christmas Villain and his daughter share one count, and when he is out of the fight their toys stop. In a fight with them, nobody can wind one up if your party is one or two.", open: true, difficulty: 1, noSteal: true },
     // Master Summoner (claude-familiar-choice-spec Part C MS1; R-20261109-10, R-20261109-26, R-20261128-08, R-20261203-53):
     // rare innate biology trait (not imitable); counts as Widened Palace in a Dream Space, cap 2 from any source.
     masterSummoner: { name: "Master Summoner", category: "biology", rare: true, text: "While in a Dream Space, may have one more summon out (two at most, from any source).", open: true },
@@ -421,6 +422,9 @@
     atlasBones: { name: "Atlas Bones", category: "biology", text: "Mapped in marrow: falls cost no LF (the stagger still lands).", open: true, planned: "Tree travel (chain D unlanded)." },
     vestibularAcuity: { name: "Vestibular Acuity", category: "biology", open: true, text: "First committed Jump each battle costs −10 AP.", difficulty: 1 },
     inertialAcclimation: { name: "Inertial Acclimation", category: "biology", text: "First collision damage taken each round is reduced by 2 LF.", difficulty: 1 },
+    compartmentalizedPhysiology: { name: "Compartmentalized Physiology", category: "biology", open: true, text: "First new arm or leg wound each battle is stabilised as it lands (no bleed).", difficulty: 2 },
+    hypertrophicRegeneration: { name: "Hypertrophic Regeneration", category: "biology", open: true, text: "Recover costs +10 AP and also heals 4 LF (allowed at full ΦF while hurt).", difficulty: 2 },
+    phototrophicRecovery: { name: "Phototrophic Recovery", category: "biology", open: true, text: "Recover gives +2 ΦF when sunlit.", difficulty: 1 },
   });
   const traitCategories = {
     // Swimmer is psychology, not biology (Mala, 2026-11-24, R-20261124-05: "it can be learned"): it can be imitated (a Sailor holds it),
@@ -434,11 +438,12 @@
       /* feats batch, 2026-10-27 */ "packMule", "fourArms",
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
-      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* the Christmas pair, CVD1t */ "toymaker", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody", /* Somatic Colossus T1 */ "vestibularAcuity", "inertialAcclimation"],
+      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody", /* Somatic Colossus T1 */ "vestibularAcuity", "inertialAcclimation", "compartmentalizedPhysiology", "hypertrophicRegeneration", "phototrophicRecovery"],
     psychology: ["theFare", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "afraidOfFalling", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
       /* Bicameral Mind BM1, 2026-12-19 */ "bicameralMind",
+      /* CVD1t2, R-20261219-52 */ "toymaker",
       "attentionToDetail", "culinaryTraining", "directorsVision", "knowsPeople", "methodActing", "focused", "scattered", "sampler", "adrenalineJunkie", "artist", "unendingChant", "shipsEngineer", "arcaneMastery",
       /* tsukumogami self-trait, 2026-10-29 */ "animist", /* ingredient totems, 2026-11-07 */ "kitchenAnimism",
       /* the Paladin, 2026-10-31 (PALADIN.md) */ "consecrated", "faithful", "compassionate",

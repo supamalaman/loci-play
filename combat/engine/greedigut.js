@@ -81,7 +81,7 @@
         if (s.greedigut) { s.greedigut.gone = true; s.greedigut.ask = null; s.greedigut.notice = null; }
         log(s, { kind: "greedigut", actor: g.id, text: R().leave || `${g.name}'s countdown ends. He leaves.`, why: [why === "surrender" ? "The notice was accepted." : "The hidden countdown ended."] });
         if (["greedigutLesson", "flatInterior"].includes(s.rules?.scenario?.id) && !s.outcome && why !== "exorcism") {   // WM4: Flat Interior ends with his countdown too   // his win is never the player's: an exorcism falls through to the host's own defeat
-          s.outcome = { winner: "player", round: s.round, reason: "Greedigut left." }; s.phase = "over";
+          s.outcome = { winner: "player", how: "left", round: s.round, reason: "Greedigut left." }; s.phase = "over";
           log(s, { kind: "outcome", text: "He leaves. The teaching fight ends." });
         }
       },

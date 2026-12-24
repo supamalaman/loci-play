@@ -63,10 +63,28 @@
     return { ok: true, required };
   }
 
+  const LIGHT_EFFECTS = {
+    clearLight: { id: "clearLight", name: "Clear light", rangeAdd: 1, text: "most ranged moves and guns reach 1 tile further" },
+    driftingMist: { id: "driftingMist", name: "Drifting mist", rangeAdd: -1, rangeMin: 1, text: "most ranged moves and guns reach 1 tile less, never under 1" },
+    heavyAir: { id: "heavyAir", name: "Heavy air", firstMoveApAdd: 5, text: "each unit's first move of a turn costs 5 AP more" },
+  };
+  const lightOf = (field) => (field && field.type === "dreamSpace" && LIGHT_EFFECTS[field.light]) || null;
+  const lightRangeAdd = (field, actor) => {
+    const l = lightOf(field);
+    if (!l || !l.rangeAdd || !actor || !contains(field, actor.x, actor.y)) return 0;
+    return l.rangeAdd;
+  };
+  const lightMoveApAdd = (field, actor) => {
+    const l = lightOf(field);
+    if (!l || !l.firstMoveApAdd || !actor || actor.moved || !contains(field, actor.x, actor.y)) return 0;
+    return l.firstMoveApAdd;
+  };
+
   // pool: "player" (default) or an enemy dream pool id from enemy-dreams-data.js.
-  function open(caster, { round = 0, placeFamiliarity = 0, selfKnowledge = 0, pool = "player" } = {}) {
+  function open(caster, { round = 0, placeFamiliarity = 0, selfKnowledge = 0, pool = "player", light = "clearLight" } = {}) {
     const { drain } = openCost({ placeFamiliarity, selfKnowledge });
-    const field = { type: "dreamSpace", owner: caster.id, opened: round, called: [], summons: [], drain: drain + (caster?.passives?.dreamDrainAdd || 0), pool,
+    const lightId = LIGHT_EFFECTS[light] ? light : "clearLight";
+    const field = { type: "dreamSpace", owner: caster.id, opened: round, called: [], summons: [], drain: drain + (caster?.passives?.dreamDrainAdd || 0), pool, light: lightId,
       ...(hasHole(caster) ? { appearChance: 0.65 } : {}) };
     return { caster, field,
       event: { kind: "fieldOpen", field: "dreamSpace", actor: caster.id, text: `${caster.name || caster.id} opens a Dream Space: the edges of the field go soft. Stronger here, and your summons come easier, but other things are coming through. Your ultimate bar is now its clock.` } };
@@ -239,7 +257,7 @@
       maxLF: def.lf, dream: { key, born: round, named: false, potencyMul: 1, nameRetryRound: 0, source: "belief", summoner } };
   }
 
-  return { rules, contains, sameRegion, focus, openCost, canOpen, open, close, casterTurnStart, chargeGainAllowed, canFinishUltimate, ultimatesBlocked, modsFor, summonCost, summonTurnTicks, onCloseSummon,
+  return { rules, LIGHT_EFFECTS, lightOf, lightRangeAdd, lightMoveApAdd, contains, sameRegion, focus, openCost, canOpen, open, close, casterTurnStart, chargeGainAllowed, canFinishUltimate, ultimatesBlocked, modsFor, summonCost, summonTurnTicks, onCloseSummon,
     endOfRound, creditManifestation, psyche: PS, randomEventWave, enemyMonsterPool, makeEnemyDreamActor, enemyMonsters: EM, makeDreamActor: (key, opts) => DM.makeDreamActor(key, opts),
     checkAppear: (snap) => DM.checkAppear(snap) };
 });

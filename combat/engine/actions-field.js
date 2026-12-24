@@ -93,7 +93,7 @@
         const ap = Math.round(baseAp * H.costMul(s, a));   // costMul: a slimed unit pays x1.5, a held one x2 (loop#1a250f6c82c)
         if ((a.tempo || 0) < ap || (a.pf || 0) < VT.RULES.mendPhi) return `MEND needs ${ap} tempo + ${VT.RULES.mendPhi} ΦF.`;
         const zones = t && !t.defeated ? H.Injury?.woundedZones(t) || [] : [];
-        if (act.zone && (!["head", "arms", "legs"].includes(act.zone) || !zones.includes(act.zone))) return "MEND that zone? It holds no wound.";
+        if (act.zone && !zones.includes(act.zone)) return "MEND that zone? It holds no wound.";
         a.tempo -= ap; a.pf -= VT.RULES.mendPhi;
         const low = !!t && (t.lf ?? 0) < (t.maxLF || 100) * 0.25;
         const r = VT.mend(s, a, t, zones.length > 0);

@@ -10,17 +10,23 @@
 }
 [data-flavor="forum-mobile"] .cc-surface-stage {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto auto;
+  grid-template-rows: auto;   /* FS1: the cards have the first row, the turn order the last */
   align-items: stretch;
   min-height: 0;
   gap: 8px;
 }
-[data-flavor="forum-mobile"] .cc-surface-side.is-foe { grid-row: 1; justify-items: center; }
-[data-flavor="forum-mobile"] .cc-surface-gap { grid-row: 2; padding-bottom: 0; }
-[data-flavor="forum-mobile"] .cc-surface-side:not(.is-foe) { grid-row: 3; justify-items: center; }
+[data-flavor="forum-mobile"] .cc-surface-side.is-foe { grid-row: 2; justify-items: center; }
+[data-flavor="forum-mobile"] .cc-surface-gap { grid-row: 3; padding-bottom: 0; }
+[data-flavor="forum-mobile"] .cc-surface-side:not(.is-foe) { grid-row: 4; justify-items: center; }
 [data-flavor="forum-mobile"] .cc-surface-figure { height: clamp(88px, 16vh, 150px); }
 [data-flavor="forum-mobile"] .cc-surface-figure .cc-duel-art { height: clamp(80px, 15vh, 140px); }
 [data-flavor="forum-mobile"] .cc-surface-plate { min-width: 0; width: 100%; max-width: 100%; }
+/* FS1: the foe stands above you, so it has a strip of ground of its own; the portrait sits beside the words to keep the stage short. */
+[data-flavor="forum-mobile"] .cc-surface-side.is-foe { margin: 0 -8px; background: linear-gradient(180deg, transparent 62%, #4a5a3a 62%, #2e3a24 100%); }
+[data-flavor="forum-mobile"] .cc-surface-gap { grid-template-columns: auto auto; column-gap: 14px; justify-content: center; align-items: center; }
+[data-flavor="forum-mobile"] .cc-surface-gap .cc-surface-portrait { grid-column: 1; grid-row: 1 / span 2; }
+[data-flavor="forum-mobile"] .cc-surface-gap .cc-surface-kicker { align-self: end; }
+[data-flavor="forum-mobile"] .cc-surface-gap [data-distance] { grid-column: 2; align-self: start; }
 
 /* FM3 readability: raise the text step so body text is at least 16px and labels at least 13px. */
 html[data-flavor="forum-mobile"] { --pn-text-step: 1.25; }

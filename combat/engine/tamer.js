@@ -76,7 +76,7 @@
       const beast = H.beadBeast(s, a, { kind: m.kind, name: m.name, maxLF: m.maxLF }, [m.x, m.y]);
       beast.lf = Math.max(1, m.lf); beast.maxLF = m.maxLF; beast.beast.tamed = true; beast.beast.turnsLeft = null; beast.tamed = { owner: a.id, round: s.round };
       if ((m.traits || []).length) beast.traits = m.traits.slice();   // its nature follows it into the bond (the Sasquatch stays a genius)
-      if ((m.learned || []).length) beast.learned = m.learned.slice();   // and it keeps what it watched you do
+      if ((m.learned || []).length) { beast.learned = m.learned.slice(); beast.learnedBy = Object.fromEntries(m.learned.map((id) => [id, "watched"])); }   // and it keeps what it watched you do
       if (a.side === "player" && H.wildRules?.data?.monsters?.[m.kind]?.friend) s.friendsMade = [...new Set([...(s.friendsMade || []), m.kind])];   // the account remembers (ui.js)
       if (a.side === "player") beast.permanentAlly = true;
       H.log(s, { kind: "tame", actor: a.id, target: beast.id, tiles: [[beast.x, beast.y]], ok: true, text: `The ${(m.name || m.kind).toLowerCase()} answers ${a.name}: ${H.wildRules?.data?.monsters?.[m.kind]?.loyal ? "it is his for life" : "it fights at his side for the rest of the battle"} (${beast.lf} LF).`,

@@ -24,9 +24,10 @@ const isDog=(u)=>u?.companion?.key==="kaipo";
  const say=(s,H,a,text)=>H.log(s,{kind:'performance',actor:a.id,text});
  const state=s=>(s.performers||={draws:{},damageRound:{}});
  const status=u=>(u.status||={});
- const muted=a=>!!(a.defeated||(a.status?.silenced&&!(a.status.silenced.until<a.ownerTurns))||a.status?.stun||a.status?.held?.freedoms?.some(f=>['voice','breath'].includes(f))||a.stunTempo>0);
+ const voiceTaken=a=>!!((a.status?.silenced&&!(a.status.silenced.until<a.ownerTurns))||a.status?.held?.freedoms?.some(f=>['voice','breath'].includes(f)));   // silence, or a held voice or breath; a stun is not silence (magic words read this, Hand Signs HS1)
+ const muted=a=>!!(a.defeated||voiceTaken(a)||a.status?.stun||a.stunTempo>0);
  function pool(a,C,refined=false){
-  return Object.entries(C.abilities).filter(([id,d])=>['basic',...(refined?['refined']:[])].includes(d.tier)&&!d.merge&&!d.pairs&&!d.classKind&&!d.fruitOnly&&!d.tenantOnly&&!d.identity&&!IDS.has(id)&&d.concepts?.length&&d.concepts.every(c=>C.concepts[c]&&![a.primary,a.secondary,'lyricism'].includes(c))).map(([id])=>id).sort();
+  return Object.entries(C.abilities).filter(([id,d])=>['basic',...(refined?['refined']:[])].includes(d.tier)&&!d.merge&&!d.pairs&&!d.classKind&&!d.fruitOnly&&!d.tenantOnly&&!d.identity&&!IDS.has(id)&&d.concepts?.length&&d.concepts.every(c=>C.concepts[c]&&![a.primary,a.secondary,'lyricism'].includes(c))&&d.concepts.some(c=>(C.concepts[c]?.abilities||[]).includes(id))).map(([id])=>id).sort();
  }
  function draw(s,a,ids,count){
   const n=state(s).draws[a.id]||0;let seed=(s.seed^Math.imul(n+1,2654435761)^Math.imul(a.ownerTurns||0,1664525))>>>0;
@@ -233,5 +234,5 @@ const isDog=(u)=>u?.companion?.key==="kaipo";
   if(id==='cuttingContest')return challengers(s,H,a).length*4;
   const t=cand.target&&units(s).find(u=>u.x===cand.target[0]&&u.y===cand.target[1]);return t&&!t.status?.soothed?sootheChance(a,t,id)*8:0;
  }
- return {PERSUASIVE,IDS,pool,draw,tune,soothe,sootheChance,muted,hostile,beforeAbility,target,resolve,turnStart,endTurn,afterHit,techniqueCommitted,turnBudget,afterTechnique,choose,aiValue,units,resonantRange};
+ return {PERSUASIVE,IDS,pool,draw,tune,soothe,sootheChance,muted,voiceTaken,hostile,beforeAbility,target,resolve,turnStart,endTurn,afterHit,techniqueCommitted,turnBudget,afterTechnique,choose,aiValue,units,resonantRange};
 });

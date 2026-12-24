@@ -1,6 +1,7 @@
 "use strict";
 // The Toymaker trait and the toys it winds up (muse-christmas-villains-daughter-spec CVD1t; R-20261219-44, R-20261219-48; numbers in
-// content.js rules.christmas.toys). Father and daughter hold the trait, and nobody else can use it, even copied. The limits are one count to a side,
+// content.js rules.christmas.toys). Father and daughter hold the trait. A player who has imitated it until it
+// no longer fades can use it too, at the same price and limits (CVD1t2; R-20261219-52); a copy that still fades does nothing. The limits are one count to a side,
 // s.toys[side] = { called, round, inRound }, so father and daughter share it. A toy is a plain machine: not a dream, a summon or a
 // person, so it leaves no bead, body, loot or experience. At 0 LF it winds down, and when no Toymaker is left they all do.
 // First version by Turnbuckle BD. A part of the Concept Combat engine: engine.js installs it with the host object H.
@@ -15,16 +16,21 @@
   const rules = (s) => { const R = s.rules?.christmas?.toys || null; return R?.few && s.toysFew ? { ...R, ...R.few } : R; };
   const standing = (s, side) => Object.values(s.actors).filter((u) => is(u) && u.side === side && up(u));
   const family = (a) => H.Christmas.is(a) || H.Christmas.isDaughter(a);
+  // The player's own Toymaker, once imitation has made it permanent (account/imitation.js; engine.js s.imitation.permanent).
+  // Their projected soul is still them, and the husk it leaves behind keeps a standing toy wound.
+  const learned = (s, a) => (a?.id === "player" || a?.soulOf === "player") && (s.imitation?.permanent || []).includes(TRAIT) && H.hasTrait(a, TRAIT);
   const inFight = (u) => up(u) && !u.routed && !u.persuaded && !u.husk;
   // Whether this one keeps the toys wound. In his own fight that is him: once he is out of it, his daughter's trait winds no more.
   function winds(s, a) {
-    if (!inFight(a) || !family(a)) return false;
+    const mine = learned(s, a);
+    if (!(family(a) || mine) || !inFight(mine ? { ...a, husk: false } : a)) return false;
     const v = H.Christmas.villain(s);
     return !v || v.side !== a.side || inFight(v);
   }
   function ready(s, a) {
     const R = rules(s), no = (reason) => ({ ok: false, reason });
-    if (!R || !a || !family(a) || !H.hasTrait(a, TRAIT)) return no("Only the Christmas Villain and his daughter can wind up a toy, and only as Toymakers.");
+    if (!R || !a || !H.hasTrait(a, TRAIT)) return no("Only a Toymaker can wind up a toy.");
+    if (!family(a) && !learned(s, a)) return no("This Toymaker is a copy that still fades. Practise it until it is yours, and the toys will answer.");
     if (!winds(s, a)) return no("The toys have stopped for good.");
     const n = s.toys?.[a.side] || { called: 0, round: 0, inRound: 0 };
     if (!R.maxTotal) return no("There are no toys in a fight with so small a party.");
@@ -69,6 +75,12 @@
     const at = ready(s, a).ok ? spot(s, a) : null;
     return at ? { type: "monsterSummon", toy: true, actor: a.id, tiles: [at] } : null;
   }
+  // What the player's menu shows: null without the trait, else whether a toy can be called now, where it would stand and why not.
+  function option(s, a) {
+    if (!a || !rules(s) || !H.hasTrait(a, TRAIT)) return null;
+    const may = ready(s, a), at = may.ok ? spot(s, a) : null;
+    return { ap: rules(s).ap, ok: !!at, tiles: at ? [at] : null, why: may.ok ? (at ? "" : "There is no open tile beside you.") : may.reason };
+  }
   // The real fight opens with `start` toys beside him, and they do not count towards maxTotal.
   function open(s) {
     const v = H.Christmas.villain(s), all = rules(s);
@@ -105,5 +117,5 @@
       H.log(s, { kind: "toy", actor: left[0].id, stopped: true, tiles: left.map((u) => [u.x, u.y]), text: left.length > 1 ? "With nobody left to wind them, the toys wind down." : "With nobody left to wind it, the toy winds down." });
     }
   }
-  return { ChristmasToys: { TRAIT, is, rules, standing, winds, ready, spot, call, candidate, open, decide, settle } };
+  return { ChristmasToys: { TRAIT, is, rules, standing, winds, ready, spot, call, candidate, option, open, decide, settle } };
 });

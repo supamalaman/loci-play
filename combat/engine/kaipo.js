@@ -61,6 +61,7 @@
 
   // Battle start (engine.js create): the pets. opts.kaipo: true or { lf } asks for him; false means he waits; absent (every sim) leaves him out.
   function petsArrive(s, opts) {
+    if (opts.earnedAllies?.length) s.earnedAllies = [...opts.earnedAllies];   // AL2: the allies you have earned; no foe turns one (insight/parley.js canBeBought, class-runtime.js priceOf)
     if (opts.kaiba || (opts.randomizeNPCs && opts.kaiba !== false && H.seededChance(`${s.seed}:kaiba:arrives`) < 0.15))
       H.Kaiba.spawn(s, { tileAt: H.tileAt, actorAt: H.actorAt, barrierAt: H.barrierAt, log: H.log, seededChance: H.seededChance }, typeof opts.kaiba === "object" ? opts.kaiba : {});
     if (opts.kaipo == null) return;

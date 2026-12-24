@@ -149,8 +149,10 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     const event = spawn(w, kind, at, reason, { summoned: true, summonerId, side: "wild" });
     return { world: w, events: [event] };
   }
-  const active = (w, kind) => w.wild.find((m) => m.kind === kind);
-  const canAppear = (w, kind) => W.monsters[kind]?.ready !== false && !active(w, kind) && w.wild.length < W.rules.maxActive;   // ready: false waits for its art
+  // L3 (bryophyte): a field somebody seeded. It is that fighter's, not the wild's, so no wild rule about slots or kinds counts it.
+  const owned = (m) => m.form === "field" && m.owner != null;
+  const active = (w, kind) => w.wild.find((m) => m.kind === kind && !owned(m));
+  const canAppear = (w, kind) => W.monsters[kind]?.ready !== false && !active(w, kind) && w.wild.filter((m) => !owned(m)).length < W.rules.maxActive;   // ready: false waits for its art
 
   function edgeTileNear(w, [tx, ty], salt = null, kind = null) {
     // Anchored spawns (bait, Gaia's provoker: no salt) stay nearest by design.
@@ -290,6 +292,17 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return DIRS.map(([dx, dy]) => [at[0] + dx, at[1] + dy]).filter(([x, y]) => man(x, y, m.x, m.y) <= def.leap && walkable(w, x, y) && !unitAt(w, x, y) && !wildAt(w, x, y) && clear([x, y]))
       .sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y) || (K(...a) < K(...b) ? -1 : 1))[0] || null;
   }
+  // W1: a hunter choosing among bodies prefers a side's covered unit (Spirit's Protect signal) when it is
+  // no more than 2 tiles farther than the nearest body. Returns the covered unit, else null (the caller
+  // keeps its nearest-body pick). Wolves, tigers, Gaia's earthworker branch, bait, grudges and nest rules
+  // never call this — they keep their own rule (R-20261222-62; T-W1c).
+  function preferCovered(w, m, sorted) {
+    const near = sorted[0];
+    if (!near) return null;
+    const dn = apart(near, m);   // edge to edge: the Kraken is two tiles wide
+    const cov = sorted.find((u) => u.covered && apart(u, m) <= dn + 2);
+    return cov && cov !== near ? cov : null;
+  }
   function targetFor(w, m) {
     const def = W.monsters[m.kind];
     if (eating(w, m)) return null;
@@ -303,6 +316,9 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     if (m.kind === "feralPig") {
       const bait = w.bait.find((b) => b.untilRound >= w.round && man(b.x, b.y, m.x, m.y) <= def.baitRange);
       if (bait) return { tile: [bait.x, bait.y], why: "the bait" };
+      const bodies = prey(w).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1));
+      const cov = preferCovered(w, m, bodies);
+      if (cov) { const rc = route(w, [m.x, m.y], (x, y) => { const u = unitAt(w, x, y); return !!u && u.id === cov.id; }); if (rc) return { unit: cov.id, tile: rc.path[rc.path.length - 1], why: "the straggler", coveredPick: true }; }
       const r = route(w, [m.x, m.y], (x, y) => { const u = unitAt(w, x, y); return !!u && !isGaia(u); });
       return r ? { unit: unitAt(w, ...r.path[r.path.length - 1]).id, tile: r.path[r.path.length - 1], why: "the nearest body" } : null;
     }
@@ -317,7 +333,10 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       return plants.length ? { object: plants[0].id, tile: [plants[0].x, plants[0].y], why: VR.label(plants[0]) } : null;
     }
     if (m.kind === "ducks") {   // the nearest body within reach, else home to the water
-      const u = prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1))[0];
+      const sorted = prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1));
+      const cov = preferCovered(w, m, sorted);
+      if (cov) return { unit: cov.id, tile: [cov.x, cov.y], why: "the straggler", coveredPick: true };
+      const u = sorted[0];
       if (u) return { unit: u.id, tile: [u.x, u.y], why: "the nearest body" };
       const water = waterTiles(w).filter(([x, y]) => man(x, y, m.x, m.y) <= def.seekWater && !(x === m.x && y === m.y)).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
       return water ? { tile: water, why: "the water" } : null;
@@ -325,27 +344,36 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     if (m.kind === "porgy") {   // the nearest body it can swim to (a water tile beside it), else drift to nearby water
       const wet = (x, y) => ["w", "~"].includes(w.arena.map[y]?.[x]);
       const open = ([x, y]) => inside(w.arena, x, y) && !unitAt(w, x, y) && !wildAt(w, x, y);
-      const u = prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1))[0];
-      if (u) {
-        if (wet(u.x, u.y)) return { unit: u.id, tile: [u.x, u.y], why: "the nearest body" };
+      const sorted = prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1));
+      const cov = preferCovered(w, m, sorted);
+      for (const [u, why, cp] of (cov ? [[cov, "the straggler", true]] : []).concat([[sorted[0], "the nearest body", false]])) {
+        if (!u) continue;
+        if (wet(u.x, u.y)) return { unit: u.id, tile: [u.x, u.y], why, ...(cp ? { coveredPick: true } : {}) };
         const shore = DIRS.map(([dx, dy]) => [u.x + dx, u.y + dy]).filter(([x, y]) => wet(x, y) && open([x, y])).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
-        if (shore) return { unit: u.id, tile: shore, at: [u.x, u.y], why: "the nearest body" };
+        if (shore) return { unit: u.id, tile: shore, at: [u.x, u.y], why, ...(cp ? { coveredPick: true } : {}) };
       }
       const drift = waterTiles(w).filter(([x, y]) => !(x === m.x && y === m.y) && open([x, y]) && man(x, y, m.x, m.y) <= def.move * 3).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
       return drift ? { tile: drift, why: "open water" } : null;
     }
     if (m.kind === "kraken") {   // the porgy's hunt at kraken scale: the nearest body it can lie beside, else drift the deep
       const d = (u) => apart(u, m);
-      for (const u of prey(w).filter((u) => d(u) <= def.seekUnits).sort((a, b) => d(a) - d(b) || (a.id < b.id ? -1 : 1))) {
-        if (d(u) === 1) return { unit: u.id, tile: [m.x, m.y], at: [u.x, u.y], why: "the nearest body" };   // already beside it: it stays and slams
+      const sorted = prey(w).filter((u) => d(u) <= def.seekUnits).sort((a, b) => d(a) - d(b) || (a.id < b.id ? -1 : 1));
+      const cov = preferCovered(w, m, sorted);
+      for (const u of cov ? [cov, ...sorted.filter((x) => x !== cov)] : sorted) {
+        const why = u === cov ? "the straggler" : "the nearest body";
+        const cp = u === cov ? { coveredPick: true } : {};
+        if (d(u) === 1) return { unit: u.id, tile: [m.x, m.y], at: [u.x, u.y], why, ...cp };   // already beside it: it stays and slams
         const r = route(w, [m.x, m.y], (x, y) => apart({ x, y, size: m.size }, u) === 1, 99, true, true, m);
-        if (r) return { unit: u.id, tile: r.path[r.path.length - 1], at: [u.x, u.y], why: "the nearest body" };
+        if (r) return { unit: u.id, tile: r.path[r.path.length - 1], at: [u.x, u.y], why, ...cp };
       }
       const drift = waterTiles(w).filter(([x, y]) => !(x === m.x && y === m.y) && lies(w, m, x, y) && man(x, y, m.x, m.y) <= def.move * 3).sort((a, b) => man(a[0], a[1], m.x, m.y) - man(b[0], b[1], m.x, m.y))[0];
       return drift ? { tile: drift, why: "the deep water" } : null;
     }
     if (m.kind === "chicken") {   // W2: no pest in reach (huntFor above), it pecks at a body that comes close; else it scratches about
-      const u = prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1))[0];
+      const sorted = prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1));
+      const cov = preferCovered(w, m, sorted);
+      if (cov) return { unit: cov.id, tile: [cov.x, cov.y], why: "the straggler", coveredPick: true };
+      const u = sorted[0];
       return u ? { unit: u.id, tile: [u.x, u.y], why: "the nearest body" } : null;
     }
     if (m.kind === "wolf" || m.kind === "tiger") {   // the straggler (the tiger takes the dog's rule when no prey is near, spec 5): fewest of its own side within 2, then nearest
@@ -379,7 +407,10 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       const wood = (w.arena.objects || []).filter((o) => o.material === "wood" && !o.protected && !w.treated.includes(o.id) && man(o.x, o.y, m.x, m.y) <= def.seekWood);
       wood.sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1));
       if (wood.length) return { object: wood[0].id, tile: [wood[0].x, wood[0].y], why: "wood" };
-      const u = prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1))[0];
+      const sorted = prey(w).filter((u) => man(u.x, u.y, m.x, m.y) <= def.seekUnits).sort((a, b) => man(a.x, a.y, m.x, m.y) - man(b.x, b.y, m.x, m.y) || (a.id < b.id ? -1 : 1));
+      const cov = preferCovered(w, m, sorted);
+      if (cov) return { unit: cov.id, tile: [cov.x, cov.y], why: "the straggler", coveredPick: true };
+      const u = sorted[0];
       return u ? { unit: u.id, tile: [u.x, u.y], why: "the nearest body" } : null;
     }
     return null;
@@ -419,7 +450,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
         return { id: m.id, kind: m.kind, tiles: [], text: `${def.name} is held in place.` };
       }
       if (m.form === "unit" && def.leap && inCover(w, m)) { const t = targetFor(w, m); return { id: m.id, kind: m.kind, hidden: true, tiles: t ? [t.tile] : [], text: t ? `Something moves in the grass, heading for ${t.why} at (${(t.at || t.tile).join(",")}).` : "Something moves in the grass." }; }   // W3: the ambusher in cover has no name
-      if (m.form === "unit") { const t = targetFor(w, m); return { id: m.id, kind: m.kind, tiles: t ? [t.tile] : [], text: t ? `${def.name} is heading for ${t.why} at (${(t.at || t.tile).join(",")}).` : `${def.name} is wandering.` }; }
+      if (m.form === "unit") { const t = targetFor(w, m); return { id: m.id, kind: m.kind, tiles: t ? [t.tile] : [], text: t ? (t.coveredPick ? `${def.name}'s eyes settle on the one at the back.` : `${def.name} is heading for ${t.why} at (${(t.at || t.tile).join(",")}).`) : `${def.name} is wandering.`, ...(t?.coveredPick ? { why: t.why } : {}) }; }
       if (m.form === "front") { const path = floodPath(w, m); return { id: m.id, kind: m.kind, tiles: path, text: `${def.name} will run ${path.length} tile${path.length === 1 ? "" : "s"} downhill.` }; }
       const front = frontier(w, m); return { id: m.id, kind: m.kind, tiles: front.map((f) => f.at), text: `${def.name} can spread to ${front.length} tile${front.length === 1 ? "" : "s"}.` };
     });
@@ -719,6 +750,23 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   function mossAt(w, kind, x, y) {
     const k = K(x, y);
     return (w.wild || []).some((f) => f.kind === kind && f.form === "field" && f.tiles && k in f.tiles);
+  }
+  // L3: a fighter seeds a field on open ground. One field per kind and owner (a second seeding adds tiles to it), at most
+  // ownedFields.perOwner for one fighter and .perBattle in all. It keeps the side its owner had when it was first seeded (D6).
+  function seedField(world, kind, tiles, ownerId) {
+    const w = clone(world), row = (W.fields || {})[kind], no = (error) => ({ world: w, events: [], tiles: [], error });
+    const owner = living(w).find((u) => u.id === ownerId);
+    if (!row?.effects?.ally && !row?.effects?.foe) return no("That kind of field takes no side, so nobody can seed it.");
+    if (!owner) return no("Only a standing fighter can seed a field.");
+    const mine = w.wild.filter((m) => owned(m) && !m.done), cap = W.rules.ownedFields;
+    let m = mine.find((f) => f.kind === kind && f.owner === ownerId);
+    if (!m && mine.filter((f) => f.owner === ownerId).length >= cap.perOwner) return no(`One fighter can keep ${cap.perOwner} fields at most.`);
+    if (!m && mine.length >= cap.perBattle) return no(`A battle holds ${cap.perBattle} seeded fields at most.`);
+    const open = (tiles || []).filter(([x, y]) => walkable(w, x, y) && !["w", "~"].includes(w.arena.map[y][x]) && !(m && K(x, y) in m.tiles));
+    if (!open.length) return no("Nothing can take root there.");
+    if (!m) { spawn(w, kind, open[0], "seeded", { owner: ownerId, side: owner.side }); m = w.wild[w.wild.length - 1]; }
+    for (const [x, y] of open) addTile(m, x, y);
+    return { world: w, tiles: open, events: [{ kind: "fieldSeed", id: m.id, tiles: open, text: `${row.label} takes root at ${open.map((at) => `(${at.join(",")})`).join(", ")}.` }] };
   }
   // Field spread candidates: adjacent tiles with their chance.
   function frontier(w, m) {
@@ -1105,5 +1153,5 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return { seed, round, arena, units: units.map((u) => ({ ...u })), wild: [], wet: {}, treated: [], bait: [], recent: {}, spawnCounts: {} };
   }
 
-  return { newWorld, useItem, telegraph, atDawn, afterChant, environmentPhase, appearances, summonMonster, randomEventWave, clearTiles, startFlood, overgrow, igniteFuel, hurtMonster, scavenging, frontier, floodPath, underwaterSpawnTiles, data: W };
+  return { newWorld, useItem, telegraph, atDawn, afterChant, environmentPhase, appearances, summonMonster, randomEventWave, seedField, clearTiles, startFlood, overgrow, igniteFuel, hurtMonster, scavenging, frontier, floodPath, underwaterSpawnTiles, data: W };
 });

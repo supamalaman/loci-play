@@ -1,7 +1,7 @@
 /* Forum S2: the surface screen (surface-ui.js). Palace Night tokens (web/palace-night.css: --pn-*, --accent gold),
    the Redux hero's painted sky and pixel sprites. While it shows, the map and its command windows step aside. */
 .cc.cc-surface-on .cc-arena, .cc.cc-surface-on .cc-windows { display: none; }
-.cc-surface { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; min-height: 0; min-width: 0;
+.cc-surface { position: relative; display: grid; grid-template-rows: minmax(min-content, 1fr) auto; gap: 12px; min-height: 0; min-width: 0;
   padding: 18px; border: 2px solid #4a4256; border-radius: 18px; overflow: auto;
   background: linear-gradient(180deg, #1c1a2133 0%, #1c1a2166 55%, #1c1a21f2 100%), url("../sprites/sky/day.png") center / cover, var(--pn-surface);
   box-shadow: 0 24px 60px -24px #000c, inset 0 1px 0 #ffffff12; font-family: var(--pn-sans); color: var(--pn-text); }
@@ -15,12 +15,40 @@
 .cc-surface-kicker { font: 400 max(var(--pn-text-floor), calc(11px * var(--pn-text-step))) var(--pn-pixel); text-transform: uppercase; letter-spacing: .12em; color: var(--pn-accent); }
 .cc-surface-gap b { font-size: max(var(--pn-text-floor), calc(18px * var(--pn-text-step))); white-space: nowrap; text-shadow: 0 2px 6px #000c; }
 .cc-surface-plate { display: grid; gap: 4px; min-width: 190px; max-width: 100%; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--pn-line); background: #1c1a21e6; }
+.cc-surface-plate b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-surface-plate.is-down { opacity: .55; }
 .cc-surface-bar { display: block; height: 6px; border-radius: 3px; background: #ffffff1a; overflow: hidden; }
 .cc-surface-bar i { display: block; height: 100%; background: var(--pn-good); transition: width .3s ease; }
 .cc-surface-stats { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); color: var(--pn-muted); }
 .cc-surface-stats b { color: var(--pn-text); }
 .cc-surface-status { font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); color: var(--pn-warn); }
+/* Forum FS1: the stage, in rows: the cards, then the fighters on the ground, then the turn order. The cards are in the flow, so
+   however tall they grow (text size, a status, a second foe) they never cover what is under them. Plain first backdrop; named art later. */
+.cc-surface-stage { position: relative; overflow: hidden; border-radius: 14px; padding: 8px; grid-template-rows: auto minmax(min-content, 1fr) auto; }
+.cc-surface-backdrop { position: absolute; inset: 0; background: linear-gradient(180deg, #2b3a55 0%, #55617e 55%, #7a8494 100%); }
+.cc-surface-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 22%; min-height: 72px; background: linear-gradient(180deg, #4a5a3a 0%, #2e3a24 100%); }
+.cc-surface-plates { grid-column: 1 / -1; position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 8px; }
+.cc-surface-corner { display: grid; gap: 6px; min-width: 0; justify-items: start; }
+.cc-surface-corner.is-right { justify-items: end; }
+.cc-surface-side, .cc-surface-gap { position: relative; z-index: 1; }
+.cc-surface-figure.is-big { height: 260px; }
+.cc-surface-figure.is-big .cc-duel-art { height: 240px; }
+.cc-surface-portrait { display: grid; gap: 2px; justify-items: center; font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); color: var(--pn-text); }
+.cc-surface-portrait .cc-duel-art { height: 56px; }
+.cc-surface-portrait > :first-child { width: 56px; height: 56px; overflow: hidden; border-radius: 50%; display: grid; place-items: center; }
+.cc-surface-stage-order { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); color: var(--pn-text); position: relative; z-index: 1; }
+.cc-surface-stage-order .is-now { color: var(--pn-accent); font-weight: 700; }
+@media (max-width: 1000px) {
+  .cc-surface-figure.is-big { height: 170px; }
+  .cc-surface-figure.is-big .cc-duel-art { height: 160px; }
+}
+@media (max-height: 760px) and (min-width: 651px) {   /* a short window, a laptop's: smaller fighters, so the menu fits under them */
+  .cc-surface-figure.is-big { height: 170px; }
+  .cc-surface-figure.is-big .cc-duel-art { height: 160px; }
+}
+@media (max-height: 760px) and (min-width: 1200px) {   /* and there, three cards or more on a side stand two by two, so the buttons stay in view */
+  .cc-surface-corner:has(> :nth-child(3)) { grid-template-columns: repeat(2, minmax(0, auto)); }
+}
 .cc-surface-menu { display: grid; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--pn-line); background: #1c1a21f2; }
 .cc-surface-whose { font: 400 max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) var(--pn-pixel); text-transform: uppercase; letter-spacing: .1em; color: var(--pn-accent); }
 .cc-surface-list { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -47,9 +75,12 @@
 @media (max-width: 650px) {
   .cc-surface { padding: 10px; }
   .cc-surface-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
-  .cc-surface-gap { grid-column: 1 / -1; grid-row: 1; padding-bottom: 0; }
+  .cc-surface-gap { grid-column: 1 / -1; grid-row: 2; padding-bottom: 0; }
+  .cc-surface-stage { grid-template-rows: auto auto minmax(min-content, 1fr) auto; gap: 8px; }
   .cc-surface-figure { height: 130px; }
   .cc-surface-figure .cc-duel-art { height: 120px; }
+  .cc-surface-figure.is-big { height: 150px; }
+  .cc-surface-figure.is-big .cc-duel-art { height: 140px; }
   .cc-surface-plate { min-width: 0; width: 100%; }
 }
 /* Access AC2 (claude-access-spec, R-20261114-09): reduced motion stops every animation and transition in this file; tools/motion-coverage.mjs and tests/access-ac2-reduced-motion.test.mjs hold it. Keep this block last so it wins the cascade. */

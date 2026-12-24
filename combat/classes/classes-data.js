@@ -979,7 +979,8 @@
       { weakTo: "Archers (albedo); Rama above all.", strongAgainst: "Spirit and resonance fighters (rubedo); a side that leans on one protected ally (he carries them off).", strongWith: "Lanka (Kumbhakarna, Indrajit) when they land; any ally who covers his landing.", bypass: "None.", negate: "None.", neutral: "Many small blows under 10: they never cost him a head, and never trigger the regrowth." },
       { origin: "Ramayana (Valmiki); Mala's design rule 2026-10-23 and rule 6 (2026-10-24)", art: "ravana", status: "playable",
         existingAbilities: { secondaryBasic: "assignTheTask", secondaryRefined: "delegateTheDecision" },
-        kit: ["chandrahasa", "seize", "assignTheTask", "delegateTheDecision", "theAbduction"], rules: "content.js states (State Kit), classes/class-runtime.js abduct" }),
+        kit: ["chandrahasa", "seize", "assignTheTask", "delegateTheDecision", "theAbduction"], rules: "content.js states (State Kit), classes/class-runtime.js abduct",
+        bodyTags: ["extraHeads", "extraArms"] }),   // HS1: ten heads, twenty arms; the seal reads tags, never names
     // Sita (Mala, 2026-10-24; docs/sita-build.md): crew ayodhya. Mala: "Sita has powerful faith in the man that she loves... she's a
     // dreamer. Give her the power to open dreams more effectively than anyone else... bring Ram and the other members of the group
     // onto the battlefield. Not a summons, but full calls. If you see Sita, her husband is on the way." Imagination + Preservation

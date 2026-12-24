@@ -1231,6 +1231,22 @@
     const strikesCenter = (s, a, cand) => { if (cand.type !== "strike" || !cand.target) return null; const o = siegeOf(s, a); return o && o.x === cand.target[0] && o.y === cand.target[1] ? o : null; };
     // The Dreamer value (content.js rules.dreamer): with a full bar and no Dream Space open, opening one is on the list.
     const dreamerCan = (s, a) => { const R = s.rules.dreamer; return !!R && hasTrait(a, R.trait) && !s.dreamSpace && !a.form?.golden && !a.dream && !a.summon && !a.wild && (a.ultimateCharge ?? 0) >= s.rules.ultimateChargeMax - (H.C?.characters?.[a.character]?.dreamer?.openLess || 0); };   // a born dreamer (Sita) opens early
+    const maxAttackRange = (s, u) => {
+      let best = H.gunRange ? H.gunRange(s, u) : 0;
+      for (const aid of (H.abilitiesOf ? H.abilitiesOf(u) : (u.learned || []))) {
+        const m = ab(aid);
+        if (m && (m.delivery === "line" || m.delivery === "placed") && (m.range || 0) > 0 && m.effect !== "classEffect" && (m.potency > 0 || ["damage", "annotate", "brierRing", "chartStar"].includes(m.effect))) best = Math.max(best, m.range || 0);
+      }
+      return Math.max(1, best);
+    };
+    const pickDreamLight = (s, a) => {
+      const myMax = maxAttackRange(s, a);
+      const foes = Object.values(s.actors).filter((u) => u && !u.defeated && !u.notArrived && !u.escaped && u.side !== a.side && u.side !== "bystander");
+      const foeMax = foes.reduce((m, f) => Math.max(m, maxAttackRange(s, f)), 1);
+      if (foeMax > myMax) return "driftingMist";
+      if (myMax > foeMax) return "clearLight";
+      return "heavyAir";
+    };
     // Pets: summons, communed plants, released beads, tamed dream creatures. petOf(u) is the owner's id, or null.
     const petOf = (u) => (u && (u.summon?.owner || u.communed?.owner || u.beast?.owner || u.tamed?.owner)) || null;
     // Pet Fighting: while the other side has a pet out and they have none, anything that puts a pet on the field (or works
@@ -1359,7 +1375,7 @@
       const a = s.actors[id]; const out = [];
       if (a.status?.buried) return [{ type: "digOut", actor: id }];
       if((a.learned||[]).some(id=>ab(id)?.contract))for(const x of availableAbilities(s,id)){const c=x.contract;if(c?.next?.kind==="invoke"&&!c.spent&&a.tempo>=10)out.push({type:"contractSpeak",actor:id,ability:x.id,words:c.next.words});if(c?.canPrepare&&a.tempo>=20)out.push({type:"contractPrepare",actor:id,ability:x.id});}
-      if (dreamerCan(s, a)) out.push({ type: "dreamSpace", actor: id });
+      if (dreamerCan(s, a)) out.push({ type: "dreamSpace", actor: id, light: pickDreamLight(s, a) });
       out.push(...totemWakes(s, a));   // ingredient totems T2: an Animist or Kitchen Animism holder may wake an ingredient (scored from need)
       { const strike = siegeStrike(s, a); if (strike) out.push(strike); }
       // Drone towers (docs/agent-swarm.md): an opposing tower's anchor in Strike range is something to break.
@@ -1609,7 +1625,7 @@
         if (reg === "land" && (canPursueDeep(s, a) || deepOpenNeed(s, a)) && apply(s, { type: "dive", actor: id }, { preview: true }).ok) out.push({ type: "dive", actor: id });
         if (reg === "deep" && apply(s, { type: "surface", actor: id }, { preview: true }).ok) out.push({ type: "surface", actor: id });
       }
-      if (((a.maxPF > 0 && a.pf < 6) || H.snapBackReady(s, a)) && !H.canRecover(s, a)) out.push({ type: "recover", actor: id });   // Animated Body AB1a: the shared predicate; Snap Back owed makes Recover worth a turn even at full ΦF
+      if (((a.maxPF > 0 && a.pf < 6) || H.snapBackReady(s, a) || (hasTrait(a, "hypertrophicRegeneration") && a.lf < a.maxLF)) && !H.canRecover(s, a)) out.push({ type: "recover", actor: id });   // Animated Body AB1a: the shared predicate; Snap Back / Hypertrophic makes Recover worth a turn even at full ΦF
       // AI inner dialogue ID1: when the switch covers this side, Guard is a scored defense candidate (same gates as the stall fallback). Shipped off: no change.
       if (innerFor(s, a) && !a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard"))
         out.push({ type: "guard", actor: id });

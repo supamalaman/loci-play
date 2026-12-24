@@ -37,6 +37,9 @@
     return { title: m.name || d.name || m.kind, subtitle: "Wild · hostile to everyone", sections, hidden: 0, hint: "", id: m.id, statuses: [], otherConditions: [],
       vitals: { lf: m.lf ?? null, maxLF: m.maxLF ?? null, pf: null, maxPF: null, ultimate: null }, defeated: !(m.lf > 0), intent: tele?.text || null, noticed: 0, hasDeck: false, wild: true };
   }
+  // The most LF a body can hold now: a hurt torso lowers it (engine/injury.js capOf).
+  const loadInjury = () => require("../engine/injury.js");   // node only, on first use; the page has the global by then
+  const capLF = (s, t) => (typeof module === "object" && module.exports ? loadInjury().pure : globalThis.ConceptCombatInjury)?.capOf(s, t) || t.maxLF;
   function knownCard(s, targetId, { viewer = "player", content = null, insight = null, monsters = null, wild = null, stance = null, hostileSides = null, parley = null, markTrace = null } = {}) {
     const t = s.actors?.[targetId];
     if (!t) { const m = (s.wild || []).find((w) => w.id === targetId && w.form === "unit"); return m ? wildCard(s, m, wild, content) : null; }
@@ -49,7 +52,7 @@
     const cname = (c) => content?.concepts?.[c]?.name || c;
 
     // Public: what anyone on the field can see.
-    const vitals = [`LF ${t.lf}/${t.maxLF}`];
+    const vitals = [`LF ${t.lf}/${capLF(s, t)}`];
     if (t.pf != null) vitals.push(`ΦF ${t.pf}`);
     if (t.ultimateCharge != null && t.id !== viewer) vitals.push(`ultimate ${Math.round(t.ultimateCharge)}%`);
     const conds = [];
@@ -190,7 +193,7 @@
     const hint = self ? (hidden > 0 ? `${hidden} thing${hidden === 1 ? "" : "s"} about yourself you don't know yet. Observe Self to learn more.` : "You know yourself.") : deck && hidden > 0 ? `${hidden} thing${hidden === 1 ? "" : "s"} you haven't noticed yet${know?.progress ? ` · ${know.progress} insight carried over` : ""}. ${onlyDeep ? "There is more here than looking will show." : "Observe to learn more."}`
       : deck ? "You've noticed everything there is to notice." : "";
     // Structured public vitals for the unit window's bars. Everything here is already public above.
-    const vitalsData = { lf: t.lf, maxLF: t.maxLF, pf: t.pf ?? null, maxPF: t.maxPF ?? null,
+    const vitalsData = { lf: t.lf, maxLF: capLF(s, t), pf: t.pf ?? null, maxPF: t.maxPF ?? null,
       ultimate: t.ultimateCharge != null && t.id !== viewer && t.side !== "bystander" ? Math.round(t.ultimateCharge) : null };
     return { title: t.name, subtitle: side, sections, hidden, hint,
       id: t.id, statuses: statusRows, otherConditions: otherConds, vitals: vitalsData, defeated: !!t.defeated, intent: t.revealedIntent || (self && t.controller !== "ai" ? "Yours to decide." : null), noticed: deck ? deck.cards.length - hidden : 0, hasDeck: !!deck };

@@ -85,10 +85,12 @@
     return carries(a, deps.hasTrait) && !used(s, a) && injured(a, deps);
   }
   function canRecover(s, a, deps = {}) {
-    const ap = Math.round(s.rules.actionCosts.utility * (deps.costMul?.(s, a) ?? 1));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+    const baseAp = s.rules.actionCosts.utility + (deps.hasTrait?.(a, "hypertrophicRegeneration") ? 10 : 0);
+    const ap = Math.round(baseAp * (deps.costMul?.(s, a) ?? 1));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
     if (a.tempo < ap) return `Recover needs ${ap} action points.`;
     if ((a.lastRecoverTurn ?? -99) >= a.ownerTurns - s.rules.recover.cooldownTurns) return "Recover can't be used on consecutive turns.";
-    if (a.pf >= a.maxPF && !snapBackReady(s, a, deps)) return "ΦF is already full.";
+    const hyperReady = !!deps.hasTrait?.(a, "hypertrophicRegeneration") && a.lf < a.maxLF;
+    if (a.pf >= a.maxPF && !snapBackReady(s, a, deps) && !hyperReady) return "ΦF is already full.";
     return null;
   }
   function snapBack(s, a, deps = {}) {

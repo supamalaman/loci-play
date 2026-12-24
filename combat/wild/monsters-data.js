@@ -20,6 +20,7 @@
     phase: "environment",         // monsters act once per round, after every owner turn
     telegraph: true,              // next action is shown at round start (public), so players can bait them
     maxActive: 3,                 // at most 3 monsters, and at most one of each kind
+    ownedFields: { perOwner: 2, perBattle: 4 },   // L3 (bryophyte): fields a fighter seeded; they stand outside maxActive and the one-of-each rule
     noAppearBeforeRound: 2,
     // Wild Food Web W1 (claude-wild-food-web-spec, Mala R-20261108-01; numbers provisional, Mala 2026-11-09 "prov numbers good"):
     // a kind's `eats` lists the wild kinds it hunts (weight = preference) before people; prey within fearRange of a kind that
@@ -282,6 +283,8 @@
   // numbers, same texts. L1 adds spread mode "bonus" (perRound, every, base, bonus: { shade, wet, hard },
   // onto, only) with act "spread" for the bryophyte kinds; creeper and brushfire keep their own modes. Rows reference the monsters table above where the
   // value already lives there, so each number still has one source.
+  // L3: `effects` is read by side. `ally` { state } is a State Kit row held by the owner's side while it stands on an awake
+  // tile; `foe` { entangle } drags everyone else. A field nobody owns has no side, so neither applies (engine/damage.js fieldsUnder).
   const fields = {
     creeper: {
       label: "Creeper", act: "creeper",
@@ -297,7 +300,7 @@
       label: "Cushion moss", act: "spread",
       spread: { mode: "bonus", perRound: 1, every: 1, base: 0.2, bonus: { shade: 0.2, wet: 0.2, hard: 0.15 }, only: ["shade", "wet", "hard"] },
       clear: { hp: 3, fire: true, dormant: true, eventKind: "cushionCleared" },
-      effects: {},
+      effects: { ally: { state: "cushioned" } },
       text: "Cushion moss: soft footing. Allies standing on it take less from impact and falls (x0.85).",
       log: { dormant: "The moss dries out and sleeps.", revive: "The moss wakes." },
     },
@@ -305,7 +308,7 @@
       label: "Sphagnum mat", act: "spread",
       spread: { mode: "bonus", perRound: 1, every: 1, base: 0.15, bonus: {}, only: ["wet", "nearKind"] },
       clear: { hp: 5, fire: false, soakFlood: 1, eventKind: "sphagnumCleared" },
-      effects: {},
+      effects: { foe: { entangle: { lostMove: 1 } } },
       text: "Sphagnum: waterlogged ground. Foes standing in it lose a move. Fire does not cross it.",
       log: { foeEntry: "<name> sinks into the bog." },
     },

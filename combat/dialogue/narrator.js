@@ -121,6 +121,15 @@
     const beat = BEATS[id];
     return beat ? present(beat) : null;
   }
+  // How a side won, for the closing line: every rule that ends a battle says it (`outcome.how`). A plain fall has none.
+  // Many scenario lines say who fell. When a foe left another way and the line says so, one of these is used instead: each is true of any fight where at
+  // least one foe left that way, whoever went first or last. A line that claims no fall is true anyway and stays. A scenario may write its own under result.ways.
+  const SAYS_FALL = /(?<!comes )\bdown\b|\bfalls\b(?! quiet| back)/i;
+  const SHARED_WAYS = { terms: "Not everyone had to fall. Some of it was settled in words.", 
+    sealed: "Not everyone fell. What was sealed stays sealed, and the field is quiet.", fled: "Not everyone stayed to the end. The field is yours." };
+  // These end the battle without asking what the scenario wanted, so its own line may claim a gate or a door nobody reached: one of these is always used instead.
+  const SKIPS_AIM = { presence: "A knee touches the ground. No enemy still standing has the will to fight.", law: "The law had the last word here, and the fight ends with it.",
+    aim: "What your side set out to do is done, and the fight ends there.", court: "The court is settled, and the ground is quiet." };
   function pageFor(phase, ctx) {
     ctx = ctx || {};
     const id = sceneId(ctx);
@@ -140,8 +149,12 @@
     }
     if (phase === "result") {
       const winner = ctx.report && ctx.report.outcome && ctx.report.outcome.winner;
-      const raw = beat.result && beat.result[winner];
-      const line = typeof raw === "function" ? raw(ctx) : raw;   // a scenario may end its lines on the battle: Break-Up says whether a floe broke
+      const how = winner === "player" ? ctx.report.outcome.how : null, own = how && beat.result && beat.result.ways?.[how];
+      const raw = own || (beat.result && beat.result[winner]);
+      let line = typeof raw === "function" ? raw(ctx) : raw;   // a scenario may end its lines on the battle: Break-Up says whether a floe broke
+      if (!own && String(beat.id).startsWith("scenario-")) {
+        if (SKIPS_AIM[how]) line = SKIPS_AIM[how]; else if (SHARED_WAYS[how] && SAYS_FALL.test(line || "")) line = SHARED_WAYS[how];
+      }
       if (!line) return null;
       if (spokenCovers(ctx.spoken, line)) return null;
       return present({ id: beat.id + "-result", title: beat.title, text: line });
@@ -153,7 +166,7 @@
     const bits = [];
     for (const beat of Object.values(BEATS)) {
       if (beat.text) bits.push(fullText(beat));
-      if (beat.result) for (const line of Object.values(beat.result)) if (typeof line === "string") bits.push(line);   // function lines resolve per battle, so no static text to check
+      if (beat.result) for (const line of Object.values(beat.result)) for (const text of typeof line === "string" ? [line] : line && typeof line === "object" ? Object.values(line) : []) bits.push(text);   // function lines resolve per battle, so no static text to check
     }
     return bits;
   }

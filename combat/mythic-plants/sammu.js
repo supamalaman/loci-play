@@ -27,7 +27,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatSammu = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const ORDER = ["head", "arms", "legs"];   // the spec's tie order (the shared Injury.downgrade breaks ties legs-first, so Sap names its zone)
+  const ORDER = ["head", "arms", "legs", "torso"];   // the spec's tie order (the shared Injury.downgrade breaks ties legs-first, so Sap names its zone)
   const grade = (t, z) => t?.injuries?.[z]?.g || 0;
 
   function sapZone(t) {

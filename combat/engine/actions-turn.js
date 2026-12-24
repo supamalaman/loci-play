@@ -10,7 +10,7 @@
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).actionsTurn = install;
 })(typeof self !== "undefined" ? self : this, function install(H, K) {
   return (function () {
-    const { Bonds, MED, Vows, classH, endTurn, hasTrait, log, spendTempo } = H;
+    const { Bonds, EM, MED, Vows, classH, endTurn, hasTrait, log, spendTempo } = H;
     const { handlers, hermitCharge, stallPreview } = K;
     const family = {
       digOut(s, a, act) {
@@ -127,10 +127,17 @@
       },
       recover(s, a) {
         const no = H.canRecover(s, a); if (no) return no;   // Animated Body AB1a: one predicate for the handler and the AI (Snap Back may Recover at full ΦF)
-        const spend = spendTempo(s, a, s.rules.actionCosts.utility, "Recover"); if (spend) return spend;
+        const hyper = hasTrait(a, "hypertrophicRegeneration");
+        const spend = spendTempo(s, a, s.rules.actionCosts.utility + (hyper ? 10 : 0), "Recover"); if (spend) return spend;
         a.lastRecoverTurn = a.ownerTurns;
-        const before = a.pf; a.pf = Math.min(a.maxPF, a.pf + s.rules.recover.amount);
-        log(s, { kind: "act", actor: a.id, text: `${a.name} recovers ${a.pf - before} ΦF (${a.pf}/${a.maxPF}). Not again next turn.` });
+        const sunBonus = hasTrait(a, "phototrophicRecovery") && EM?.sunlit(a.x, a.y, H.monsterCtx(s)) ? 2 : 0;
+        const before = a.pf; a.pf = Math.min(a.maxPF, a.pf + s.rules.recover.amount + sunBonus);
+        log(s, { kind: "act", actor: a.id, text: `${a.name} recovers ${a.pf - before} ΦF (${a.pf}/${a.maxPF})${sunBonus ? " (+2 sunlit, Phototrophic Recovery)" : ""}. Not again next turn.` });
+        if (hyper && a.lf < a.maxLF) {
+          const heal = Math.min(4, a.maxLF - a.lf);
+          a.lf += heal;
+          log(s, { kind: "heal", actor: a.id, target: a.id, text: `${a.name} regenerates ${heal} LF (Hypertrophic Regeneration).` });
+        }
         // Center Self (SA1, R-20261217-47). Look from the recovering fighter's side.
         // An enemy outside two tiles cannot block this, regardless of their weapon.
         if (H.Instinct.standing(a) && !a.husk && !a.soulless && !a.projected && !a.soulOf
@@ -169,7 +176,7 @@
           judge(s, { type: "stance", actor: a.id, line: guard }, extra, `${St.names[guard]}, the ${guard} guard · ${St.ap} AP`, St.ap, `Halve attacks that come in ${guard}.`));
       } },
       recover: { type: "recover", drawer: "act", options(s, a, extra = {}) {
-        const cost = s.rules.actionCosts.utility;
+        const cost = s.rules.actionCosts.utility + (hasTrait(a, "hypertrophicRegeneration") ? 10 : 0);
         const label = `Recover · ${cost} AP`;
         const help = "Restore ΦF for action points.";
         const ref = refRows(s, a, extra, "recover");

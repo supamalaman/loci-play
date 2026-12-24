@@ -18,7 +18,7 @@
     "loci:combat:zoom", "loci:combat:dialogue", "loci:combat:narration", "loci:combat:full-animation", "loci:combat:fx3",
     "loci:combat:iso-view", "loci:combat:iso-cutaway", "loci:combat:teach-mode", "loci:combat:hints:v1",
     "loci:vignettes:phase-one", "loci:hall:v1", "loci:combat:math:graph-theory:v1", "loci:npc:keepers", "loci-mute",
-    "loci:combat:tapes:v1"];   // Fight Tapes FT1 (R-20261118-03 D1): the tape ring travels with the save; at most 20 tapes and 900 KB, so the 5 MB file holds it
+    "loci:combat:ledger-layout", "loci:combat:tapes:v1"];   // Fight Tapes FT1 (R-20261118-03 D1): the tape ring travels with the save; at most 20 tapes and 900 KB, so the 5 MB file holds it
   // Command pins are one key per character (ui.js pinKey): `loci:combat:pins:<character>`. They travel as a
   // prefix rule, not a static entry (triage 2026-11-04: the pins keys were left home).
   const PINS_PREFIX = "loci:combat:pins:";
@@ -60,6 +60,7 @@
     "loci:combat:math:graph-theory:v1": [(v) => isObj(v) && (v.completed === undefined || isArr(v.completed)), "lab mastery"],
     "loci:npc:keepers": [oneOf("full", "text", "off"), "keeper faces"],
     "loci-mute": [(v) => v === 0 || v === 1 || v === "0" || v === "1", "mute"],
+    "loci:combat:ledger-layout": [(v) => isObj(v) && ["left", "right", "foot"].every((k) => isArr(v[k])), "Ledger House layout"],
     "loci:combat:tapes:v1": [isTapes, "fight tapes"],
   };
   // -1/0/1 on dotted versions ("1.3.516" vs "1.3.509"); a missing part reads 0. Unparseable reads 0 (equal):

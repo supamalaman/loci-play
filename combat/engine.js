@@ -121,7 +121,7 @@
           for(let y=0;y<s.arena.h;y++)for(let x=0;x<s.arena.w;x++)if(target(s,a,m,x,y).ok)return true;return false;});cached.set(k,ids);return ids.slice();
       },
       borrowPerform:(s,a,id,x,y,mul,channel)=>{if(ab(id)?.contract&&a.contractPermit?.id!==id)return false;const m=manifest(s,a,id);if(Vows?.refuses(s,a,"ability",ab(id))||Performers.beforeAbility(s,a,m)||H.lfRefuse(a,m))return false;const t=target(s,a,m,x,y);if(!t.ok)return false;H.lfPay(s,a,m);resolveAbility(s,a,{...m,...t,damageType:channel||m.damageType,owner:a.id,origin:[a.x,a.y],sourceHeight:heightAt(s,a.x,a.y),aim:[x,y],performanceEcho:true,mult:(m.mult||1)*mul});return true;},
-      cyphBars:(s,a,x,y)=>Object.entries(C.abilities).filter(([id,d])=>d.tier==="basic"&&!d.merge&&!d.pairs&&!d.identity&&(!d.timing||d.timing==="immediate")&&!d.announce&&d.effect==="damage"&&d.target==="enemy"&&d.area?.shape==="single"&&!d.concepts.some(c=>[a.primary,a.secondary].includes(c))).map(([id,d])=>({id,name:d.name,potency:d.potency,m:manifest(s,a,id)})).filter(b=>target(s,a,b.m,x,y).ok),
+      cyphBars:(s,a,x,y)=>Object.entries(C.abilities).filter(([id,d])=>d.tier==="basic"&&!d.merge&&!d.pairs&&!d.identity&&(!d.timing||d.timing==="immediate")&&!d.announce&&d.effect==="damage"&&d.target==="enemy"&&d.area?.shape==="single"&&!d.concepts.some(c=>[a.primary,a.secondary].includes(c))&&d.concepts.some(c=>(C.concepts[c]?.abilities||[]).includes(id))).map(([id,d])=>({id,name:d.name,potency:d.potency,m:manifest(s,a,id)})).filter(b=>target(s,a,b.m,x,y).ok),
       cyphPerform:(s,a,id,x,y,mul)=>{const m=manifest(s,a,id),t=target(s,a,m,x,y);if(t.ok)resolveAbility(s,a,{...m,...t,aim:[x,y],mult:(m.mult||1)*mul});}
     });
     // holder is undefined when the would-be director is already down (presidentUnits lists the standing only), which a
@@ -283,7 +283,7 @@
         victories: clone(opts.victories || {}),   // the account's victory ledger, for Contains Multitudes
         emissaryMemory: clone(opts.emissaryMemory || {}),   // what the Emissary remembers of this account (account.js recordEmissary)
         insight: { decks: {}, knowledge: {}, cognitive: opts.cognitive || insightRules?.emptyCognitive?.() || { subjects: {}, kinds: {} } },
-        imitation: { carried: (opts.imitatedTraits || []).slice() },
+        imitation: { carried: (opts.imitatedTraits || []).slice(), permanent: (opts.imitatedPermanent || []).slice() },
         self: clone(opts.self || insightRules?.createSelf?.({ seed: opts.selfSeed ?? opts.seed ?? 0, catalogAdditions: mirrorRules?.data?.catalogAdditions || [] }) || { version: 1, traits: [] }),
         mirror: { resolvable: [], dreamsBefriended: [...new Set(opts.mirror?.dreamsBefriended || [])], resolvedThisBattle: [], channelsUsed: [], lfLostByRound2: 0, initialInventory: (opts.startingInventory || []).length },
         wild: clone(opts.initialWild || []), wildWet: {}, wildTreated: [], wildBait: [], wildRecent: {}, wildSpawnCounts: {}, wildRemains: [], wildTelegraphs: [], dreamRecent: {},
@@ -389,7 +389,7 @@
         (s.insight.knowledge.player ||= {})[deck.subject.key] = know;
         s.placeObservation = { key: deck.subject.key, grants: Climate.grantsFrom(deck, know), familiarity: Climate.weatherFamiliarity(deck, know) };
       }
-      s.mirror.enemyCount = Object.values(s.actors).filter(a => a.side === "enemy" && !a.summon).length + s.wild.length;
+      s.mirror.enemyCount = Object.values(s.actors).filter(a => a.side === "enemy" && !a.summon).length + s.wild.filter((m) => !(m.form === "field" && m.owner != null)).length;
       s.mirror.initialLF = s.actors.player?.lf || 100;
       if (opts.participants) s.order = opts.participants.map((a) => a.id);
       else s.order = enc.initiative.slice();
@@ -453,7 +453,7 @@
       applyGaiaBoons(s, opts.gaiaBoons);
       // Beads carried in from the account (C18; Mala 2026-10-11: a bead is a consumable you can keep as long as you like).
       // The DEV playground (Mala, 2026-10-13) carries one of every orb whatever the account holds, and opens the Gold Form.
-      if (opts.devPlayground) s.devPlayground = true;
+      if (opts.devPlayground) s.devPlayground = true; if (opts.testMenu || opts.testBattle) s.testBattle = true;   // DI1p: Test menu / testBattle opts skip Sea Legs AP (conditions.js)
       if (opts.refugeLab) s.refugeLab = true;   // Growth Gap GG1: named practice route for the staged Refuge prototype (not the dev playground)
       if (opts.bossRush) s.bossRush = true;
       if (opts.houses !== false) H.spawnHouse(s);   // a contested house near the center, on a roll (engine/houses.js)
@@ -927,7 +927,7 @@
       if(a.status?.verse?.id===abilityId && a.status.verse.until>=a.ownerTurns){m.cost=0;m.verse=true;if(a.status.verse.freeAp)m.tempoCost=0;m.notes.push("Borrowed verse: original prerequisites and counters; ΦF already paid.");}
       if (a.exposure?.longCut && abilityId === s.rules.exposure?.cut?.ability) { m.range += s.rules.exposure.cut.reach; m.notes.push(`The long cut: reach +${s.rules.exposure.cut.reach}. It leaves you open until your next turn.`); }   // Exposure, sample 9
       if (abilityId === "focus" && H.FocusPlans?.free(s,a)) { m.cost=0; m.tempoCost=0; m.freeFocus=true; m.notes.push("Free Fix Attention: eliminate this opponent to renew the allowance."); } H.adhdPrice?.(s, a, abilityId, m); ClassRuntime?.price(s, a, abilityId, m, options); H.legacyPrice?.(s, a, abilityId, m);
-      { const ra = m.revelation > 1 ? s.rules.revelation?.apAdd?.[m.revelation] || 0 : 0; if (ra) { m.tempoCost += ra; m.notes.push(`${s.rules.revelation.names[m.revelation]}: +${ra} AP to give that much away (Revelation).`); } } H.Contracts?.decorate(s,a,m);if(m.effect==="cure")H.States.cureBill(a,m); Vows?.applyCast(s, a, m, d, options); return m;   // Revelation AP (Mala, 2026-10-26: depth costs AP until readers exist)
+      { const ra = m.revelation > 1 ? s.rules.revelation?.apAdd?.[m.revelation] || 0 : 0; if (ra) { m.tempoCost += ra; m.notes.push(`${s.rules.revelation.names[m.revelation]}: +${ra} AP to give that much away (Revelation).`); } } H.Contracts?.decorate(s,a,m);if(m.effect==="cure")H.States.cureBill(a,m); Vows?.applyCast(s, a, m, d, options); H.signSpeed?.(s, a, abilityId, m); return m;   // Revelation AP (Mala, 2026-10-26: depth costs AP until readers exist)
     }
     const ownerOfConcept = (a, concept) => concept === a.primary ? "primary" : concept === a.secondary ? "secondary" : null;
 
@@ -1004,7 +1004,7 @@
           damageType: d.damageType || C.conceptDamageTypes[(d.concepts || [])[0]] || "nigredo" };
       }
       return { seed: s.seed, round: s.round, arena: moduleArena(s.arena),
-        units: Object.values(s.actors).map((a) => ({ id: a.id, side: a.side, x: a.x, y: a.y, lf: a.lf, maxLF: a.maxLF, defeated: a.defeated, status: clone(a.status), ...(a.communed ? { plant: true } : {}), ...(a.boss === "gaia" ? { gaia: true } : {}), ...H.bodySnap(a) })),
+        units: Object.values(s.actors).map((a) => ({ id: a.id, side: a.side, x: a.x, y: a.y, lf: a.lf, maxLF: a.maxLF, defeated: a.defeated, status: clone(a.status), ...(a.communed ? { plant: true } : {}), ...(a.boss === "gaia" ? { gaia: true } : {}), ...(s.spirit?.[a.side]?.signals?.protect === a.id ? { covered: true } : {}), ...H.bodySnap(a) })),
         dams: (s.terrainEffects||[]).filter(e=>e.kind==="checkDam"&&s.actors[e.owner]?.ownerTurns<e.expiresAt).map(e=>key(e.x,e.y)),
         gardens: (s.terrainEffects||[]).filter(e=>e.kind==="rainGarden"&&s.actors[e.owner]?.ownerTurns<e.expiresAt).flatMap(e=>e.tiles), drains: (s.terrainEffects||[]).filter(e=>(e.kind==="drainage"||e.kind==="loadPath")&&s.actors[e.owner]?.ownerTurns<e.expiresAt).flatMap(e=>(e.tiles||[]).map(([x,y])=>key(x,y))),   // drains share the line: engine.js stays under its 1500-line budget (engine-parts.test.mjs)
         wild: clone(s.wild), wet: clone(s.wildWet), treated: s.wildTreated.slice(), bait: clone(s.wildBait), recent: clone(s.wildRecent), spawnCounts: clone(s.wildSpawnCounts), remains: clone(s.wildRemains || []),
@@ -1145,6 +1145,7 @@
           for (const d of dropped.events) log(s, { kind: "drop", actor: ev.id || null, tiles: [d.at], text: d.text });
         }
       }
+      H.fieldRoundEnd(s);   // living tiles L3: seeded ground acts on whoever ends the round on it
       // A total-victory battle can end only after the board effects have had their final chance to resolve.
       checkOutcome(s);
     }
@@ -1246,7 +1247,7 @@
         targets: Object.values(s.actors).filter((target) => !Courtroom.canConvene(s, H, id, target.id)).map((target) => target.id),
       } : null,
       waterState: (s,x,y) => H.waterState(s,x,y), updateWater: s => H.updateWater(s), recoverWater: (s,id) => H.waterRecovery(s,s.actors[id]),
-      abilitiesOf: (s, id) => abilitiesOf(s.actors[id]), riteDraws: (def) => H.riteDraws(def), decider, aiAction, inspectAiAction: (s, options) => H.withAiTrace(() => aiAction(s), options), replay, answerTransfer, progress, report, canRecover: (s, a) => H.canRecover(s, a), snapBackReady: (s, a) => H.snapBackReady(s, a), bodyStyle: (a) => H.bodyStyle(a), wakeTally: (s) => H.wakeTally(s), recordWake: (s) => H.recordWake(s), mysteryFoeView: (s, side) => H.mysteryFoeCount(s, side), mysteryOwnView: (s, side) => (s.mystery?.[side] || []).map((c) => ({ ...c })),
+      abilitiesOf: (s, id) => abilitiesOf(s.actors[id]), riteDraws: (def) => H.riteDraws(def), signSpeedAp: (s, g) => H.signSpeedAp(s, g), decider, aiAction, inspectAiAction: (s, options) => H.withAiTrace(() => aiAction(s), options), replay, answerTransfer, progress, report, canRecover: (s, a) => H.canRecover(s, a), snapBackReady: (s, a) => H.snapBackReady(s, a), bodyStyle: (a) => H.bodyStyle(a), wakeTally: (s) => H.wakeTally(s), recordWake: (s) => H.recordWake(s), mysteryFoeView: (s, side) => H.mysteryFoeCount(s, side), mysteryOwnView: (s, side) => (s.mystery?.[side] || []).map((c) => ({ ...c })),
       previewCurrent: (s,at,actor) => H.previewCurrent(s,at,actor),
       // For tests and sims: land a hit or a stun through the real pipeline, and read the monster context.
       testEntry: (s, srcId, unitId, x, y) => { const u = s.actors[unitId], from = [u.x, u.y]; u.x = x; u.y = y; applyEntryEffects(s, s.actors[srcId], u, x, y, "is forced into", from); },
@@ -1257,11 +1258,11 @@
       findingNoteOptions: (s,id) => H.Observation.findingNoteOptions(s,s.actors[id]),
       journalOptions: (s, id) => s?.actors?.[id] ? H.journalOptions(s, s.actors[id]) : [], corpseBeside: (s, id) => s?.actors?.[id] ? H.corpseBeside(s, s.actors[id]) : null, burialAp: (s, id) => s?.actors?.[id] ? H.burialAp(s, s.actors[id]) : 0, tamer: { chance: (s, id, m) => H.tameChance(s, s.actors[id], m), state: (s, id) => H.stateTraits(s, s.actors[id]) },   // engine/tamer.js, for tests
       houses: { round: (s) => H.houseRound(s), fell: (s, src) => H.houseFell(s, src, {}), rebuild: (s) => H.houseRebuild(s), dividend: (s, o) => H.houseDividend(s, o), options: (s, id) => H.houseOptions(s, s.actors[id]) },
-      wildRules, wildSnapshot, saveWild: (s, w) => saveWildWorld(s, w), testPoison: (s, unitId, kind, srcId) => applyPoison(s, s.actors[unitId], wildRules.data.monsters[kind], srcId || null, "stung"),
+      wildRules, wildSnapshot, saveWild: (s, w) => saveWildWorld(s, w), seedField: (s, id, kind, tiles) => H.seedField(s, s.actors[id], kind, tiles), testPoison: (s, unitId, kind, srcId) => applyPoison(s, s.actors[unitId], wildRules.data.monsters[kind], srcId || null, "stung"),
       dodgeCost: (s, id, attackerId = null) => H.Injury.dodgeCost(s, s.actors[id], dodgeCostFor(s, s.actors[id], attackerId)), dodgeReach: (s, id) => H.Injury.dodgeReach(s, s.actors[id]), communeDiscount: (s, id, kind = "plant") => H.communeDiscount(s.actors[id], kind), auditionOptions: (s, id) => ClassRuntime?.actor ? ClassRuntime.actor.options(s, s.actors[id], { C, seededChance: H.seededChance }) : [], auditionLabel: (roleId) => ClassRuntime?.actor ? ClassRuntime.actor.pairLabel({ C }, roleId) : roleId,
       knownEnemyTraps: (s, id) => knownEnemyTraps(s, s.actors[id]).map(t => ({ x: t.x, y: t.y, potency: t.potency })),
       fearCheck: (s, tgtId, srcId) => fearCheck(s, s.actors[tgtId], s.actors[srcId]),
-      aiCandidates: (s, id) => H.candidates(s, id), dispatchArrive: (s) => { const r = Dispatch.arrive(s, H); H.checkOutcome(s); return r; }, dispatchTrigger: (s, id, opts) => Dispatch.trigger(s, H, id, opts),
+      aiCandidates: (s, id) => H.candidates(s, id), toyOption: (s, id) => H.ChristmasToys.option(s, s.actors[id]), dispatchArrive: (s) => { const r = Dispatch.arrive(s, H); H.checkOutcome(s); return r; }, dispatchTrigger: (s, id, opts) => Dispatch.trigger(s, H, id, opts),
       heldCostMul: (s, id) => H.heldCostMul(s, s.actors[id]), costMul: (s, id) => H.costMul(s, s.actors[id]), slimedCostMul: (s, id) => H.slimedCostMul(s, s.actors[id]), cleanseSlimed: (s, id) => H.cleanseSlimed(s, s.actors[id]), breakCost: (s, id) => H.breakCost(s, s.actors[id]), strongGrip: (s, id) => H.strongGrip(s, s.actors[id]), climbCost: (s, id) => H.climbCost(s, s.actors[id]), jumpCost: (s, id) => H.jumpCost(s, s.actors[id]), reportCheck: (s, id) => H.reportCheck(s, s.actors[id]), roundsToFlip: (s) => { let n = 1; while (n < 99 && phaseAt(s, s.round + n) === phaseAt(s, s.round)) n++; return n; }, phaseAt: (s, round) => phaseAt(s, round), isNight, dreamOpening: (s, openLess) => dreamOpening(s, openLess), testAdvanceTime: (s) => { advanceTime(s); return s; }, floePlan: (s) => H.floePlan(s), afterDrift: (s, id, goal) => H.afterDrift(s, s.actors[id], s.actors[goal]), talkCost: (s, id, action, base) => H.talkCost(s.actors[id], action, base), mindset: (s, id) => mindset(s.actors[id]), craftMax: (s, id) => craftMax(s.actors[id]),
       testTurnStart: (s, id) => { const a = s.actors[id]; H.cornerAdvice(s, a); const ally = H.callCompanion(s, a); H.squeeze(s, a); return ally; },
       strikeRange: (s, id) => H.strikeRange(s, s.actors[id]), grappleCost: (s, id) => H.grappleCost(s, s.actors[id]),

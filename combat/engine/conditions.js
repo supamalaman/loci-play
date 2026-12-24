@@ -353,6 +353,12 @@
         }
         const empty = [...carried.values()].filter((c) => !c.riders.size);
         for (const { floe, riders } of carried.values()) if (riders.size) log(s, { kind: "drift", tiles: floe.tiles.map((t) => [...t]), text: `The floe drifts ${dir}, carrying ${[...riders.values()].join(" and ")}.` });
+        const player = s.actors.player;
+        if (player && [...carried.values()].some((c) => c.riders.has("player"))) {
+          const ranks = player.perkMods?.ranks?.seaLegs || 0;
+          if (ranks && !s.testBattle && !s.devPlayground && !s.focusedDreamTest) player.seaLegsAp = 3 * ranks;
+          log(s, { kind: "deed", deed: "floeRides", actor: "player", text: `${player.name} rides the floe.` });
+        }
         if (empty.length) log(s, { kind: "drift", tiles: empty.flatMap((c) => c.floe.tiles.map((t) => [...t])), text: empty.length > 1 ? `The floes drift ${dir}.` : `The floe drifts ${dir}.` });
         for (const kind of ["jam", "ground"]) {
           const hit = s.floes.filter((f) => stopped.get(f.id)?.kind === kind && (carried.has(f.id) || f.stuck !== kind)), tiles = hit.flatMap((f) => f.tiles.map((t) => [...t]));
@@ -611,11 +617,42 @@
     }
     // ── Rites (Muse-2 rituals prototype). a.rite = { steps: [{type}], hold }. Steps bank augment
     // elements; the hold (2 turns per consecutive step) ticks at each owner turn start.
-    function riteDiscount(s, a, base) {   // shared by capture + all rite steps: ritual traits discount both
+    function riteDiscount(s, a, base, step) {   // shared by capture + all rite steps: ritual traits discount both. A table value may name per-step discounts ({signs: 5}); a flat number still discounts every step
       const D = s.rules.rite?.traitDiscounts || {};
       let off = 0;
-      for (const t of (a.traits || [])) off += D[(typeof t === "string" ? t : t?.id)] || 0;
+      for (const t of (a.traits || [])) { const v = D[(typeof t === "string" ? t : t?.id)]; off += typeof v === "number" ? v : (v?.[step] || 0); }
       return Math.max(0, base - off);
+    }
+    // Hand Signs HS1 (R-20261222-28, -44). A body tag lives on the class record or the unit, never a name in code (the
+    // serpentBearer precedent, mythic-plants/sammu.js). The drawer, the action and the computer all read these four.
+    const classRecord = (id) => (typeof module === "object" && module.exports ? require("../classes/classes-data.js") : globalThis.ConceptCombatClassData)?.classes?.[id];
+    const hasBody = (a, ...tags) => [...(a.bodyTags || []), ...(classRecord(a.character)?.bodyTags || [])].some((t) => tags.includes(t));
+    function riteStepAp(s, a, section) {   // what words or signs cost this body: extra mouths chant cheaply, extra hands sign cheaply
+      const R = s.rules.rite || {};
+      const base = section === "signs" ? (hasBody(a, "extraArms", "extraHands") ? (R.signsArmedAp ?? 5) : (R.signsAp ?? 10))
+        : hasBody(a, "extraMouths", "extraHeads") ? (R.wordsMouthedAp ?? 5) : (R.wordsAp ?? 10);
+      return riteDiscount(s, a, base, section);
+    }
+    function riteStepRefusal(s, a, section) {   // words need a voice, signs need free hands
+      if (section === "words" && H.Performers?.voiceTaken(a)) return `${a.name} has no voice for magic words.`;
+      if (section === "signs" && H.grappled(s, a)) return `${a.name} cannot sign while held.`;
+      if (section === "signs" && (H.Injury?.gradeOf(a, "arms") || 0) >= 2) return `${a.name}'s arms are too badly hurt to sign.`;
+      return null;
+    }
+    const signSpeedAp = (s, g) => { const R = s.rules.rite || {}, n = g?.signSpeed || 0; return n * (R.signSpeedAp ?? 5) + (n >= 3 ? (R.signTripleBonus ?? 5) : 0); };   // 5, 10, then 20 for three
+    // The last word on a technique's AP (engine.js manifest calls it after every other price), so the menu, the computer
+    // and the payment read one number. A technique that is free, already at the floor, or takes the whole turn is left alone.
+    function signSpeed(s, a, id, m) {
+      const g = a.riteAugment, floor = s.rules.rite?.signFloorAp ?? 5;
+      if (!g?.signSpeed || !g.checked?.[id] || !(g.charges > 0) || m.cureWholeTurn || m.tempoCost <= floor) return;
+      const off = Math.min(signSpeedAp(s, g), m.tempoCost - floor);
+      m.tempoCost -= off; m.signOff = off;
+      m.notes.push(`Hand signs: −${off} AP on the first technique that draws the rite.`);
+    }
+    function signsSpent(s, a, m, quiet = false) {   // called wherever a technique's AP is paid: cast, set, answer, reaction
+      if (!m.signOff || !(m.tempoCost > 0) || !a.riteAugment?.signSpeed) return;   // a cast made free after the quote (a Crescendo bend) gains nothing; resolve.js says so
+      a.riteAugment.signSpeed = 0;
+      if (!quiet) log(s, { kind: "ritual", actor: a.id, text: `${a.name}'s hand signs speed up ${m.name}.` });
     }
     // ── Placed markers (machine P3): generic marked tiles with flags, expiry and counterplay, stored as
     // s.terrainEffects kind "marker". Markers block nothing, shelter nothing, act by themselves never; wire-in
@@ -684,8 +721,9 @@
         if (m.kind === "discount") off += m.amount;
         else if (m.kind === "surcharge") extra += m.amount;
       }
+      const dreamAir = H.dreamSpaceRules?.lightMoveApAdd?.(s.dreamSpace, a) || 0;
       const floor = Math.min(base, s.rules.moveMoney?.floor ?? 10);   // the floor caps discounts; it never raises the base (flyers pay 5 for a step)
-      let cost = Math.max(floor, base - off + extra);
+      let cost = Math.max(floor, base - off + extra) + dreamAir;
       const coop = (H.ClassRuntime?.commonGroundOff?.(s, a, route) || 0) + (H.ClassRuntime?.purposeMoveOff?.(s, a, route) || 0);
       if (coop && cost >= 5) cost = Math.max(5, cost - coop);
       return cost;
@@ -862,7 +900,7 @@
     }
     const corpseBeside = (s, a) => (s.corpses || []).filter((c) => Math.max(Math.abs(c.x - a.x), Math.abs(c.y - a.y)) <= 1).sort((p, q) => (p.id < q.id ? -1 : 1))[0] || null;
     const fastBurier = (s, a) => (s.rules.rite?.burial?.fastTraits || []).some((t) => hasTrait(a, t));
-    const burialAp = (s, a) => { const B = s.rules.rite?.burial || {}; return riteDiscount(s, a, fastBurier(s, a) ? (B.fastAp ?? 50) : (B.ap ?? 100)); };
+    const burialAp = (s, a) => { const B = s.rules.rite?.burial || {}; return riteDiscount(s, a, fastBurier(s, a) ? (B.fastAp ?? 50) : (B.ap ?? 100), "burial"); };
     // Last Rites: bury the corpse beside you. Returns an error string, or null when it is done (the caller banks the step).
     function lastRites(s, a, spendTempo) {
       const B = s.rules.rite?.burial; if (!B) return "Burial is switched off (rules.rite.burial).";
@@ -920,6 +958,7 @@
       s.legacy = { bonuses: Lg.bonuses || {}, battle: Lg.battle || null, hero: hero.id };
       for (const d of Lg.scribed || []) if (d?.id && d.ability && (!C.abilities[d.id] || (d.ability.rev || 0) !== (C.abilities[d.id].rev || 0))) C.abilities[d.id] = d.ability;   // legacy-battle.js carry() builds them; a changed rev replaces the registered one (Recopy, Amend)
       const keep = (Lg.memory || []).filter((id) => C.abilities[id]);
+      for (const id of keep) if (!(hero.learned || []).includes(id)) (hero.learnedBy ||= {})[id] = "memory";   // a move the hero is written with stays its own
       if (keep.length) hero.learned = [...new Set([...(hero.learned || []), ...keep])];
     }
     // A worn Jinki soul's lent art is free like the held soul arts (R-20261124-06, Jinki gifts JG2): 0 AP and no charge, the
@@ -1939,8 +1978,8 @@
       const cap = g.cap + add;
       return { gun: { item: g.name, shots: cap, cap, range: g.range, ...(p.gun?.cap > 0 ? {} : { drawn: true }) } };
     };
-    const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; return frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
-    return { floesOf, floePlan, driftFloes, refreshFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, releaseOrphanedChants, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,
+    const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; const base = frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); const add = H.dreamSpaceRules?.lightRangeAdd?.(s.dreamSpace, a) || 0; return add < 0 ? Math.max(1, base + add) : base + add; };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
+    return { riteStepAp, riteStepRefusal, signSpeed, signSpeedAp, signsSpent, floesOf, floePlan, driftFloes, refreshFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, releaseOrphanedChants, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, communeHpMul, communeWhy, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

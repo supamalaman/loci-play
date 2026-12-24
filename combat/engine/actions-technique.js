@@ -182,6 +182,7 @@
         if (inspired && !internal?.prepaid) { const n = s.rules.inspiration?.ultimatePoint ?? 1; H.Inspiration.spend(s, a, n, "perform"); log(s, { kind: "inspiration", actor: a.id, spent: n, text: `${a.name} spends ${n} Inspiration: it pays ${m.name}'s ${m.cost} ΦF.`, why: [`Inspired ultimate: with a full bar, one Inspiration pays the whole ΦF cost.${mastered ? " Mastery: the bar is not spent." : " The bar and the AP are still spent."}`] }); }   // MCR-04: prepaid ΦF is never paid again with Inspiration
         else if (!internal?.prepaid && !freeFirst) a.pf -= m.cost;   // prepaid at set time
         if (widenApart) a.pf -= m.widened.pfAdd;   // widening vows WV1: the base cost went another way; the broad reading's extra is ΦF (R-20261129-06, R-20261201-68)
+        if (!internal?.prepaid && !freeFirst) H.signsSpent(s, a, m);   // Hand Signs HS1
         ClassRuntime?.ma?.paid(a, m);   // Ma: a discount once used is gone
         ClassRuntime?.arctic?.paid(a, m);   // Rune Ready: stamped for this turn
         if (m.quickDam) a.quickDamTurn = a.ownerTurns;
@@ -295,7 +296,7 @@
               observer.copied = act.ability; (observer.learned ||= []).push(act.ability);
               log(s, { kind: "effect", actor: observer.id, learnedTechnique: { ability: act.ability, source: a.id }, text: `${observer.name}'s eye drinks ${a.name}'s ${eyeDef.name || act.ability}: theirs for this battle.`, why: ["Copy Eye: one witnessed technique per battle, this battle only, at normal costs."] });
             } else if (observer.id !== a.id && insightRules?.geniusLearns?.({ observer, ability: act.ability, def: eyeDef, seed: s.seed, round: s.round, alreadyHas: abilitiesOf(observer) })) {
-              (observer.learned ||= []).push(act.ability);
+              (observer.learned ||= []).push(act.ability); (observer.learnedBy ||= {})[act.ability] = "watched";   // the Techniques menu says where a move came from (command-search.js sourcesOf)
               log(s, { kind: "effect", actor: observer.id, learnedTechnique: { ability: act.ability, source: a.id }, text: `${observer.name} watches ${a.name}'s ${m.name} once and gets it: ${m.name} is now theirs for this battle.`, why: ["Genius: a small chance to learn a technique after seeing it once."] });
               if (observer.id !== a.id) ClassRuntime?.Martial?.witness?.(s, observer, (ab(act.ability) || {}).potency, H);   // Martial Artist: power witnessed is Inspiration
               const bt = H.EmergentIdeas?.active(observer).find((x) => x.id === "breakthrough")?.effects;   // Genius + Imagination
@@ -333,7 +334,7 @@
             if (tk.sightings >= 3) {
               tk.exp.deception = 5; tk.immune.push("deception");
               log(s, { kind: "adapt", actor: u.id, concept: "deception", text: `${u.name} has seen the trick three times — Deception is understood, immune.`, why: ["Takeoff witness rule: the window is gone."] });
-              if (!tk.taught) { tk.taught = s.round; u.learned ||= []; if (!u.learned.includes("feint")) u.learned.push("feint"); }
+              if (!tk.taught) { tk.taught = s.round; u.learned ||= []; if (!u.learned.includes("feint")) { u.learned.push("feint"); (u.learnedBy ||= {}).feint = "watched"; } }
               if (!tk.transcended && (tk.immune.length >= 2 || (u.ownerTurns || 0) * (tk.completed ? 2 : 1) >= 6)) { tk.transcended = s.round; log(s, { kind: "transcend", actor: u.id, text: `${u.name} transcends: every opponent now fears it most.`, why: ["2 immunities or takeoff +6: fear aggro."] }); H.PostHuman.join(s, u); }
             }
           }

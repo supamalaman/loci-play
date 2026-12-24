@@ -57,7 +57,9 @@
       const downhill = Math.min(2, Math.max(0, heightAt(s, a.x, a.y) - heightAt(s, x, y)));
       const exposed = actorAt(s, x, y) && heightAt(s, x, y) >= 2 ? 1 : 0;
       const buff=m.delivery==="line"&&a.status.rangeBuff?.expiresAt>a.ownerTurns?a.status.rangeBuff.amount:0;
-      return base + downhill + exposed + buff;
+      const light = (m.delivery === "line" || m.delivery === "placed") && (m.range || 0) > 0 ? (H.dreamSpaceRules?.lightRangeAdd?.(s.dreamSpace, a) || 0) : 0;
+      const total = base + downhill + exposed + buff + light;
+      return light < 0 ? Math.max(1, total) : total;
     }
     // SA4d Golden Hide (conditions.js hideUp): a shaped Maricha whose hide is up is refused as the target of a foe's
     // single-target technique while the same technique could legally go at another unit (asked of target() itself, with

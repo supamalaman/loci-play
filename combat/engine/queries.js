@@ -22,10 +22,12 @@
     const abDeps = () => ({ hasTrait: H.hasTrait, costMul: H.costMul, injury: H.Injury, downgrade: H.Injury?.downgrade });
     function canRecover(s, a) {
       const ab = AB(); if (ab) return ab.canRecover(s, a, abDeps());
-      const ap = Math.round(s.rules.actionCosts.utility * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+      const baseAp = s.rules.actionCosts.utility + (H.hasTrait(a, "hypertrophicRegeneration") ? 10 : 0);
+      const ap = Math.round(baseAp * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
       if (a.tempo < ap) return `Recover needs ${ap} action points.`;
       if (a.lastRecoverTurn >= a.ownerTurns - s.rules.recover.cooldownTurns) return "Recover can't be used on consecutive turns.";
-      return a.pf >= a.maxPF ? "ΦF is already full." : null;
+      const hyperReady = H.hasTrait(a, "hypertrophicRegeneration") && a.lf < a.maxLF;
+      return a.pf >= a.maxPF && !hyperReady ? "ΦF is already full." : null;
     }
     const snapBack = (s, a) => AB()?.snapBack(s, a, abDeps()) || null;
     const animatedBodyRules = () => AB()?.RULES || null;
@@ -385,7 +387,7 @@
       const dreamOnly = strength >= 2 && dreamKeys.length > 0;
       const pool = dreamOnly ? dreamKeys : strength === 1 || !dreamKeys.length ? wildKeys : dreamKeys;
       if (!pool.length || (dreamOnly && !dreamSpaceRules?.makeEnemyDreamActor)
-        || (!dreamOnly && (!wildRules?.summonMonster || s.wild.length >= (wildRules.data.rules.maxActive || 3)))) return null;
+        || (!dreamOnly && (!wildRules?.summonMonster || s.wild.filter((m) => !(m.form === "field" && m.owner != null)).length >= (wildRules.data.rules.maxActive || 3)))) return null;
       const maxCount = strength >= 3 ? 2 : 1;
       const count = maxCount === 2 && seededChance(`${s.seed}:${s.round}:${a.id}:belief-count`) < 0.5 ? 2 : 1;
       const chosen = [];
