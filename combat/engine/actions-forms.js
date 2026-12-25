@@ -224,6 +224,7 @@
         const old = a.secondary;
         a.reserve.splice(i, 1); if (old) a.reserve.push(old);
         a.secondary = null; a.pendingSwap = act.concept;
+        if (old) { a.lastSwappedFrom = old; a.lastSwapRound = s.round; }
         // dependency-bound effects of the removed secondary end now
         if (old === "barrier") {
           s.barriers = s.barriers.filter((b) => b.owner !== a.id);

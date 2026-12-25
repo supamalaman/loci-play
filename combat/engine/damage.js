@@ -1433,10 +1433,11 @@
       const p = s.actors.player;   // L3p: the matStands deed, a round the player ends standing on a field of their own (account.js deedsFrom)
       if (p && !p.defeated && !p.notArrived && fieldsUnder(s, p).some((m) => m.owner === p.id)) (s.matStandsLog ||= []).push({ actor: p.id, round: s.round });
     }
-    // The one way a fighter starts a field (Communion L5, scenarios L7). Returns { ok, tiles } or { ok: false, error }.
-    function seedField(s, a, kind, tiles) {
+    // The one way a fighter starts a field (Communion L5, scenarios L7). Returns { ok, tiles } or { ok: false, error }; `dry` only asks.
+    function seedField(s, a, kind, tiles, dry = false) {
       if (!wildRules?.seedField) return { ok: false, error: "The wild rules are not on in this battle." };
       const r = wildRules.seedField(wildSnapshot(s), kind, tiles, a.id); if (r.error) return { ok: false, error: r.error };
+      if (dry) return { ok: true, tiles: r.tiles };
       saveWildWorld(s, r.world);
       for (const ev of r.events) log(s, { kind: "terrain", actor: a.id, tiles: ev.tiles, text: ev.text });
       reconcileFields(s);

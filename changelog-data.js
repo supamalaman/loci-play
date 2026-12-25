@@ -3,6 +3,265 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.614",
+      "date": "2026-12-24",
+      "items": [
+        {
+          "kind": "new",
+          "text": "Visit the Camp from town, where the allies you've earned gather around the fire. In the Mind Palace, click residents to talk to them.",
+          "shelf": "claude-batten-as2-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "the communed wiliwili, rainbow shower, mock orange and bristlecone are whole in all poses; the wiliwili is full size.",
+          "shelf": "claude-commune-sheets-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "eight communed plants have whole pictures in every pose, and the Bird of Paradise casts her flower burst.",
+          "shelf": "claude-commune-strips-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the cyberpunk Warden is whole again in every pose, pack, coat, suitcase and throne included.",
+          "shelf": "claude-cyber-warden-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Devouring Mother and sixteen others now face whoever they are fighting, and the Devouring Mother's art is clean.",
+          "shelf": "claude-devouring-mother-facing-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "spell effects are drawn whole, with no red or blue blocks or stray lines.",
+          "shelf": "claude-effects-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the faces of the Gemini, the Magistrate and two Future Warriors no longer show frame lines, black patches or a neighbour's shoulder.",
+          "shelf": "claude-faces-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the feral pig is solid again; the ground no longer shows through its legs, belly and mane.",
+          "shelf": "claude-feral-pig-recut-cut"
+        },
+        {
+          "kind": "changed",
+          "text": "The Bestiary now lists what Cushion moss and Sphagnum do for each side, and what clears them.",
+          "shelf": "claude-fidlock-l6-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "the flash flood's waves are whole, with no slice of the next wave beside them.",
+          "shelf": "claude-flash-flood-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "no more thin lines beside the hooded cyber rogue.",
+          "shelf": "claude-frame-lines-4-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "thin stray lines are gone from beside 20 characters, and the Bard Elf's and Moonflower's portraits sit on their faces.",
+          "shelf": "claude-frame-lines-5-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "thin frame lines are gone from 21 more faces, and Sita and Rama have whole hair and eyes.",
+          "shelf": "claude-frame-lines-6-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "stray thin lines round 23 characters' poses and faces are gone.",
+          "shelf": "claude-frame-lines-7-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "Hanuman's three forms are whole again, with clean edges and no stray lines.",
+          "shelf": "claude-hanuman-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "Ravana's faces have their full hair back and no frame lines.",
+          "shelf": "claude-hosts-ravana-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Hypnotist and the Archivist are drawn whole, and their magic glows instead of sitting on black.",
+          "shelf": "claude-hypnotist-archivist-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "165 item icons are whole now, with no stray lines or bits of lettering.",
+          "shelf": "claude-item-icons-recut-cut"
+        },
+        {
+          "kind": "new",
+          "text": "Sometimes the police want you for questioning: beat them, give yourself up, or run for the marked way out.",
+          "shelf": "claude-knightshead-pp1-build"
+        },
+        {
+          "kind": "new",
+          "text": "If the police take you down while you're wanted for questioning, you go to court. Be acquitted and you walk away.",
+          "shelf": "claude-knightshead-pp4-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "73 item pictures, the Dragon Egg and Crab Rock among them, have their shading and outlines back.",
+          "shelf": "claude-legendary-icons-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "Kaikeyi and the nature form of the Warden have whole shields, and the holes in Kaikeyi's hair and cloak are gone.",
+          "shelf": "claude-nature-warden-kaikeyi-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Memorialist is whole again, with clean edges.",
+          "shelf": "claude-politician-memorialist-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "32 more item icons are whole, with clean edges.",
+          "shelf": "claude-prop-icons-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Astral Sentry's swings, recoil and fall are drawn whole.",
+          "shelf": "claude-sentry-tomboy-recut-cut"
+        },
+        {
+          "kind": "new",
+          "text": "The police are two people now: a Patrol Officer who holds the line and an Arresting Officer who makes the arrest.",
+          "shelf": "claude-spindrift-li2-build"
+        },
+        {
+          "kind": "new",
+          "text": "A winning foe can let you go when you are badly hurt. Leaving ends the fight without a winner.",
+          "shelf": "claude-spindrift-o4b-build"
+        },
+        {
+          "kind": "new",
+          "text": "Your perks have a Skills screen: four trees, an icon for every skill, and a way to take a tree's points back.",
+          "shelf": "claude-spindrift-st2-build"
+        },
+        {
+          "kind": "new",
+          "text": "Some battle maps have a weapon stand. Interact with it to strike harder and guard better for the rest of the fight.",
+          "shelf": "claude-sprint-ix2-build"
+        },
+        {
+          "kind": "changed",
+          "text": "The Notice board sorts its jobs into groups and names every target and condition in plain words.",
+          "shelf": "claude-sprint-qb1-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Notice board has two new jobs: dive to a ruin in the Pond, or see one of the court's open cases closed.",
+          "shelf": "claude-sprint-qb2-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Journeyman, the Master and the Salt Heir have whole pictures, and they strike toward their foe.",
+          "shelf": "claude-students-salt-heir-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Bard Artificer no longer has scraps of lettering overhead or purple patches underfoot.",
+          "shelf": "claude-tomboy-bard-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Treasure Hunter's cap is round again, and the thrown relic is drawn whole.",
+          "shelf": "claude-treasure-hunters-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "Special Agent Grey has eyes again, and the thin lines round the face are gone.",
+          "shelf": "claude-visitor-grey-recut-cut"
+        },
+        {
+          "kind": "fixed",
+          "text": "the Warden Symbiote's coat and beard are solid, and his powers are drawn whole.",
+          "shelf": "claude-warden-symbiote-recut-cut"
+        },
+        {
+          "kind": "new",
+          "text": "Sit on a bench beside you: 20 AP now, 40 on your next turn. The new Interact command shows when something is in reach.",
+          "shelf": "claude-waterway-ix1-build"
+        },
+        {
+          "kind": "new",
+          "text": "Shove pushes a foe beside you one tile for 20 AP, once a turn.",
+          "shelf": "codex-last-bell-lb0-build"
+        },
+        {
+          "kind": "new",
+          "text": "A winning foe can ask you to join. Accepting ends the fight without a winner; crews remember.",
+          "shelf": "grok-talk-offer-o4-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Foes facing a stronger rival now use their drinks and sandbags first, but only against someone they can see.",
+          "shelf": "muse-fable-u2-build"
+        }
+      ],
+      "behindTheScenes": 8
+    },
+    {
+      "version": "1.3.613",
+      "date": "2026-12-24",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "A battle no longer breaks when the fighter who declared Due Process falls.",
+          "shelf": "claude-law-holder-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Perks you buy now work for you alone. Summons, Kaiba and officers no longer borrow them.",
+          "shelf": "claude-waterway-cp-build"
+        },
+        {
+          "kind": "changed",
+          "text": "The Super Villain, the Christmas Villain and the police call now talk in the talk box, with portraits.",
+          "shelf": "claude-waterway-d3-build"
+        },
+        {
+          "kind": "new",
+          "text": "Missed a line? What was said, beside the battle log, keeps every line spoken in this battle.",
+          "shelf": "claude-waterway-d4-build"
+        },
+        {
+          "kind": "changed",
+          "text": "The Gladiatrix now waits for her third lamp before she cuts, if she has a trick ready.",
+          "shelf": "claude-waterway-gl1b-build"
+        },
+        {
+          "kind": "new",
+          "text": "Duck Goliath waits in Four Stones. Running lights his stones; shove him and two go dark.",
+          "shelf": "claude-waterway-hg2-build"
+        },
+        {
+          "kind": "new",
+          "text": "The perk Moving Target: Greedigut's Notice takes 10 less from you per rank.",
+          "shelf": "claude-waterway-hl2p-build"
+        },
+        {
+          "kind": "new",
+          "text": "See the turn order in battle: a row of faces shows who acts now and who comes next.",
+          "shelf": "claude-waterway-in3-build"
+        },
+        {
+          "kind": "new",
+          "text": "Enemies with reserve concepts now swap when their ready secondary kit is spent.",
+          "shelf": "muse-ai-full-kit-kf1-build"
+        }
+      ],
+      "behindTheScenes": 4
+    },
+    {
       "version": "1.3.612",
       "date": "2026-12-24",
       "items": [
@@ -210,160 +469,6 @@
           "kind": "new",
           "text": "Protect Pip, guard him for 14 rounds while he studies. The Tourist is no longer hit by attacks that aim themselves.",
           "shelf": "muse-fable-cc1-build"
-        }
-      ],
-      "behindTheScenes": 5
-    },
-    {
-      "version": "1.3.611",
-      "date": "2026-12-23",
-      "items": [
-        {
-          "kind": "new",
-          "text": "Speech bubbles now show who is talking. More faces also show in the talk box, the Bestiary and the summon panel.",
-          "shelf": "claude-bubble-portraits-build"
-        },
-        {
-          "kind": "new",
-          "text": "wild hunters, from ducks to the Kraken, now go for the fighter their side is protecting if they are close enough.",
-          "shelf": "claude-crossings-w1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Organize the Ledger House: move its item sections where you like, then save the layout.",
-          "shelf": "claude-ledger-organize-build"
-        },
-        {
-          "kind": "new",
-          "text": "Masks show on your face on the battle map when you play the Warden, Arantxa, Archivist, Cyph or Treasure Hunter.",
-          "shelf": "claude-mask-faces-ma3-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "The President has a head again when knocked out.",
-          "shelf": "claude-president-head-fix-cut"
-        },
-        {
-          "kind": "new",
-          "text": "random battle Soft Ground. Your bog slows foes at the bridge and your moss softens blows. Green edges mark your ground.",
-          "shelf": "claude-snorter-bryo-l7-build"
-        },
-        {
-          "kind": "new",
-          "text": "learn Toymaker in two battles and wind up a toy of your own. Fixed: Rituals opens again for a Beast Tamer with no vessel.",
-          "shelf": "claude-snorter-cvd1t2-build"
-        },
-        {
-          "kind": "new",
-          "text": "Three Lab traits: your first limb wound doesn't bleed, Recover also heals 4 LF for 10 more AP, or Recover gives 2 more focus in sun.",
-          "shelf": "claude-somatic-colossus-t2-build"
-        },
-        {
-          "kind": "changed",
-          "text": "The Techniques menu now groups moves by where they come from: your concepts, what you learned or copied, your form, your Jinki and more.",
-          "shelf": "claude-technique-sources-ts1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Moves lent by your souls and instruments have their own Jinki row, just below Techniques. Pins you saved still work.",
-          "shelf": "claude-technique-sources-ts2-build"
-        },
-        {
-          "kind": "new",
-          "text": "Allies you have earned now appear on the setup page, and no foe can talk or buy them away.",
-          "shelf": "claude-waterway-al2-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "The closing line after a battle now matches how you won it, whether by a fall, by terms or by clearing the field.",
-          "shelf": "claude-waterway-closings-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Feathers from a fallen bird have a picture now instead of a black square.",
-          "shelf": "claude-waterway-feather-build"
-        },
-        {
-          "kind": "new",
-          "text": "The torso can be hurt. It lowers the most LF a fighter can hold until it heals, and heavy blows no longer break heads by chance.",
-          "shelf": "claude-waterway-torso-build"
-        },
-        {
-          "kind": "new",
-          "text": "Sea Legs, a perk you unlock by riding ice floes for 3 rounds in real battles. After a ride, start your turn with +3 AP per rank.",
-          "shelf": "grok-drift-ice-di1p-build"
-        },
-        {
-          "kind": "changed",
-          "text": "speech bubbles grow in, type out, stay long enough to read and never end in dots.",
-          "shelf": "muse-fable-d1-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Freestyle, Written Verse and Cyph's bars now borrow only moves on a concept's own list, so no more dragon's breath or monkey forms.",
-          "shelf": "muse-fable-freestyle-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Forum fights play on a stage, with big fighters on the ground, a health card for everyone, a portrait and the turn order.",
-          "shelf": "muse-fable-fs1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Rituals gain hand signs: silent, and the first technique that draws on the rite costs fewer action points.",
-          "shelf": "muse-fable-hs1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Opening a Dream Space lets you pick Clear light or Drifting mist (most ranged moves and guns ±1 tile) or Heavy air (+5 AP first move).",
-          "shelf": "muse-lucid-dreaming-ld0-build"
-        }
-      ],
-      "behindTheScenes": 1
-    },
-    {
-      "version": "1.3.610",
-      "date": "2026-12-23",
-      "items": [
-        {
-          "kind": "new",
-          "text": "Floe Breaker, a perk you unlock by breaking two ice floes in real battles: +25% damage to ice floe tiles per rank.",
-          "shelf": "claude-drift-ice-di2p-build"
-        },
-        {
-          "kind": "new",
-          "text": "Winning foes can now try to talk your AI allies into switching sides (\"Join our side.\").",
-          "shelf": "claude-talk-offer-o3-build"
-        },
-        {
-          "kind": "new",
-          "text": "Meet the Investor in random fights. In The Snowball, grow a ledger and spend it on a hit or a gift within five rounds.",
-          "shelf": "codex-investor-iv5-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "The Mosaic now cuts damage taken and raises damage dealt, and The Instar now heals each turn, as their cards say.",
-          "shelf": "loop-1a29d8de118-equip-promise-rework1-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Photos of wild animals now show the animal, and wild animals face the right way on the map.",
-          "shelf": "loop-1a2a065b07f-pigphoto-build"
-        },
-        {
-          "kind": "new",
-          "text": "Breakwater Mason — your breakwater stones are set deeper: +3 HP per rank.",
-          "shelf": "muse-av1p-build"
-        },
-        {
-          "kind": "new",
-          "text": "Pip keeps the Bestiary now. Observe or Investigate five different opponents in real battles to earn his Scholar's Notebook.",
-          "shelf": "muse-masks-and-scholar-msk2-rework2-build"
-        },
-        {
-          "kind": "new",
-          "text": "Packrat perk reduces battle item AP cost by 2 per rank (never below 5).",
-          "shelf": "muse-useful-items-u1p-build"
         }
       ],
       "behindTheScenes": 5

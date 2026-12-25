@@ -1,0 +1,124 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "",
+ "source": "claude-police-officer-recut-cut (from Police Officer.png)",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    122,
+    284
+   ],
+   "alpha_bounds": [
+    5,
+    5,
+    117,
+    279
+   ],
+   "foot_point_px": [
+    61.0,
+    279
+   ],
+   "sha256": "616c9c9824db363b656cdf5dd5beee56722549f4807b95a343adea0fa70436eb"
+  },
+  "cast.png": {
+   "pixel_size": [
+    145,
+    284
+   ],
+   "alpha_bounds": [
+    5,
+    5,
+    140,
+    279
+   ],
+   "foot_point_px": [
+    72.5,
+    279
+   ],
+   "sha256": "2973193b4263c358262d89cd60a97c064999fb46de826bbbe40d506b2831825e"
+  },
+  "idle.png": {
+   "pixel_size": [
+    95,
+    285
+   ],
+   "alpha_bounds": [
+    5,
+    5,
+    90,
+    280
+   ],
+   "foot_point_px": [
+    47.5,
+    280
+   ],
+   "sha256": "e1cb0fff846a108c866d177e4f5b93ce90751be1ccc3a57f0413dfef50039ba6"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    285,
+    79
+   ],
+   "alpha_bounds": [
+    5,
+    5,
+    280,
+    74
+   ],
+   "foot_point_px": [
+    142.5,
+    74
+   ],
+   "sha256": "7b1168f6f454cb1dd8c2738f03f4178c24bf18651e2c94bdc539d5727bd361a7"
+  },
+  "punch.png": {
+   "pixel_size": [
+    144,
+    284
+   ],
+   "alpha_bounds": [
+    5,
+    5,
+    139,
+    279
+   ],
+   "foot_point_px": [
+    72.0,
+    279
+   ],
+   "sha256": "b02961507cd20849e1abdffd4f60bc2f82d5d808b1e786cbca12472442e664b1"
+  },
+  "walk.png": {
+   "pixel_size": [
+    128,
+    283
+   ],
+   "alpha_bounds": [
+    5,
+    5,
+    124,
+    278
+   ],
+   "foot_point_px": [
+    64.5,
+    278
+   ],
+   "sha256": "96eb168a13f86b4ec624b137899a8b2e055d551a9dd7e77a4046f96264337c1a"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  85,
+  275
+ ],
+ "foot_point": [
+  47,
+  280
+ ],
+ "note": "Vest painted by Riffler CU 2026-12-23 on the cleared Police Officer pictures"
+}

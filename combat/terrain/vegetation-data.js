@@ -30,6 +30,7 @@
     hedge:       { blocksMove: false, moveCost: 2, sightHeight: 1, cover: 0.25, canopy: 0, hp: 8,  material: "plant" },
     shrub:       { blocksMove: false, moveCost: 2, sightHeight: 1, cover: 0.25, canopy: 0, hp: 6,  material: "plant" },
     groundcover: { blocksMove: false, moveCost: 1, sightHeight: 0, cover: 0,    canopy: 0, hp: 3,  material: "plant" },
+    bryophyte:   { blocksMove: false, moveCost: 1, sightHeight: 0, cover: 0,    canopy: 0, hp: 3,  material: "plant" },   // a moss: communing spreads it into living ground
   };
 
   const species = {
@@ -106,6 +107,11 @@
     cobraLily: { common: "Cobra lily", sci: "Darlingtonia californica", form: "shrub", sources: ["sprites"], sheet: "tropical", origin: "temperate", verify: true, stages: 3, carnivorous: true,
       trait: null, note: "On the Tropical sheet; botanically a cool-bog plant of California and Oregon." },
 
+    // Bryophytes (claude-bryophyte-spec L5, R-20261109-24 D2). `provisional`: the ids and names stand for a kind of moss, not a taxon, until Mala picks
+    // the species; swapping them is a data change. No biome plants them while communion-data.js rules.bryophyte.released is false.
+    "bryophyte-cushion-prov": { common: "Cushion moss", sci: "taxonomy pending", form: "bryophyte", origin: "temperate", sources: ["biome"], provisional: true, trait: null },
+    "bryophyte-sphagnum-prov": { common: "Sphagnum moss", sci: "Sphagnum sp., taxonomy pending", form: "bryophyte", origin: "temperate", sources: ["biome"], provisional: true, trait: null },
+
     // ── hedges, shrubs, groundcover ───────────────────────────────────────
     indianHawthorn: { common: "Indian hawthorn", sci: "Rhaphiolepis indica", form: "hedge", origin: "tropical", sources: ["study:indian-hawthorn", "sprites"], sheet: "indianHawthorn", stages: 3,
       trait: { id: "leafSpot", text: "Once damaged, its cover drops to 0 (defoliated) but it still slows movement.", basis: "Entomosporium leaf spot defoliates Indian hawthorn (Indian Hawthorn study)." } },
@@ -152,6 +158,8 @@
     planter:  { name: "Planter box", tags: ["structure"], blocksMove: true,  moveCost: 0, sightHeight: 1, cover: 0.5,  hp: 12, material: "wood",  becomes: "m", text: "Breaks into loose soil (mulch)." },
     draftedWall: { name: "Drafted wall", tags: ["structure"], blocksMove: true, moveCost: 0, sightHeight: 3, cover: 1, hp: 14, material: "stone", becomes: "*", placedOnly: true, text: "The Architect's drawing, built. The Engineer can make it carry load." },   // Design-Build DB1: raised by Live Draft beside an Engineer (class-runtime.js DesignBuild)
     bench:    { name: "Bench", tags: ["structure"],       blocksMove: true,  moveCost: 0, sightHeight: 0, cover: 0.25, hp: 10, material: "wood",  becomes: "*", text: "Splinters into rubble." },
+    // Put on a map by a scenario or by interact/interact.js placeStand, never by scatter: one more name in a planting list redraws every map.
+    weaponStand: { name: "Weapon stand", tags: ["structure"], blocksMove: true, moveCost: 0, sightHeight: 0, cover: 0.5, hp: 12, material: "wood", becomes: "*", placedOnly: true, text: "A rack of blades and shields: Interact beside it. Splinters into rubble; what you took from it stays yours." },
     bollard:  { name: "Bollard", tags: ["structure"],     blocksMove: true,  moveCost: 0, sightHeight: 0, cover: 0.25, hp: 20, material: "stone", becomes: ".", text: "Knocked flat." },
     fence:    { name: "Fence", tags: ["structure"],       blocksMove: true,  moveCost: 0, sightHeight: 0, cover: 0,    hp: 8,  material: "wood",  becomes: ",", text: "Breaking it opens a route: an edge returns to the graph." },
     window:   { name: "Window", tags: ["structure"],      blocksMove: true,  moveCost: 0, sightHeight: 0, cover: 0,    hp: 6,  material: "glass", becomes: ".", window: true, text: "Glass. Someone inside can look out. From outside, you see through it only within 4 tiles. A shot passes through; breaking the frame opens the tile." },

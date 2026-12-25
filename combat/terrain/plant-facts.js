@@ -65,6 +65,6 @@
     const heard = bank.filter((f) => legacy || ever.has(f.id) || seen.has(f.id)).map((f) => f.id);
     return { bank, heard, n: heard.length, N: bank.length, cycles };
   }
-  const species = (plantFacts = null) => Object.keys(D.facts).filter((t) => !C.profile(t)?.mythic || notes(plantFacts, t).n > 0);
+  const species = (plantFacts = null) => Object.keys(D.facts).filter((t) => C.ready(C.profile(t)) && (!C.profile(t).mythic || notes(plantFacts, t).n > 0));   // a moss is listed once mosses are released
   return { rules: R, data: D, banks, pick, markHeard, sulk, sceneMs, notes, species };
 });

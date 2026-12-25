@@ -16,7 +16,10 @@
 //   noteCuff(s, H, a, t)                     → gentle log, or heat + the crowd mutters
 //   onDefeat(s, H, tgt)                      → the defeat line; never a redispatch
 //   wantsTrial(s, a)                         → docket open for a kneel-claim?
-//   openArrestTrial(s, H, officerId, accusedId) → the cuffs hold, but the court hears it
+//   openArrestTrial(s, H, officerId, accusedId, said) → the cuffs hold, but the court hears it (`said`: the opening line when nobody was arrested)
+//   pursuitRound(s, H)                       → the police pursuit, once a round: who comes next, where the way out is, and the clock
+//   canGiveUp(s, a) / giveUp(s, H, a)        → refusal or null / opens the arrest trial without an arrest
+//   ranAway(s)                               → the one warrant for leaving by the marked exit
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./trial.js"), require("./roster.js"));
   else root.ConceptCombatDispatch = factory(root.ConceptCombatTrial, root.ConceptCombatRoster);
@@ -70,8 +73,7 @@
     const d = state(s);
     if (!d.pending || d.arrived) return [];
     d.arrived = true; d.pending = false;
-    const t = s.actors[d.sentenced], ch = H.C.characters.police_officer;
-    const reach = t && ch ? Math.min(RULES.officers, Roster.openEdge(s, H).length) : 0;
+    const t = s.actors[d.sentenced], reach = t && H.C.characters.police_officer ? Math.min(RULES.officers, Roster.openEdge(s, H).length) : 0;
     if (!reach) {
       H.log(s, { kind: "dispatch", beat: "noUnit", text: "The call goes out, but no unit can reach the scene." });
       // the sentence still stands: with no officer to take them, the sentenced are led out as before the call existed
@@ -82,14 +84,14 @@
     // the scene is surrounded, not crowded (law/roster.js places).
     const crew = d.usedNames.slice(-RULES.officers).slice(0, reach);
     if (crew.length < RULES.officers) H.log(s, { kind: "dispatch", beat: "shortUnit", text: `Only one unit can reach the scene: ${crew.map(surname).join(", ")} walks in alone.` });
-    const sent = Roster.send(s, H, { branch: "police", reason: d.reason, target: t.id, by: d.by || null, near: t, surround: true, seats: crew.map((name) => ({
-      who: "police_officer", id: `dispatch-${surname(name).toLowerCase()}`, name, life: 80, role: "dispatch",
-      with: { dispatch: { cutscene: true, target: t.id }, soulKind: ch.soulKind || null } })) });
+    const squad = Roster.responders(d.reason, { seats: crew.length });   // one of each: the cuffs by the sentenced, the line held opposite
+    const sent = Roster.send(s, H, { branch: "police", reason: d.reason, target: t.id, by: d.by || null, near: t, surround: true, seats: crew.map((name, i) => ({
+      who: squad[i], id: `dispatch-${surname(name).toLowerCase()}`, name, life: 80, role: "dispatch",
+      with: { dispatch: { cutscene: true, target: t.id }, soulKind: H.C.characters[squad[i]].soulKind || null } })) });
     const ids = sent.map((a) => a.id);
     d.officers.push(...sent.map((a) => ({ id: a.id, name: a.name })));
-    const who = d.officers.map((o) => o.name).join(" and ");
     H.log(s, { kind: "dispatch", beat: "arrive", target: d.sentenced, tiles: sent.map((a) => [a.x, a.y]),
-      text: `${who} ${ids.length === 1 ? "walks" : "walk"} in: ${t.name} is to be cuffed, arrested, and held. The ledger writes who came.` });
+      text: `${Roster.cameFor(s, H, ids, t.id, d.reason)} The ledger writes who came.` });
     return ids;
   }
   function kneel(s, H, id) {
@@ -120,7 +122,7 @@
     if (a.claimTrial || a.status?.kneeling) return false;   // the claim IS the response-kneel, never the posture
     return (!s.trial || s.trial.over) && !s.trialDone;   // docket spent (dispatch arrests come after a verdict) → no court
   }
-  function openArrestTrial(s, H, officerId, accusedId) {
+  function openArrestTrial(s, H, officerId, accusedId, said = null) {
     const o = s.actors[officerId], t = s.actors[accusedId];
     if ((s.trial && !s.trial.over) || s.trialDone) {
       if (t) delete t.claimTrial;
@@ -141,7 +143,7 @@
     s.trial = { t: trial, invokerId: officerId, accusedId, queued: null, queuedDefense: null,
       contempt: [], over: false, foundAtOpen: H.Courtroom.foundIds(s, accusedId), arrestTrial: true };
     H.log(s, { kind: "trial", actor: accusedId, target: officerId,
-      text: `${t.name} claims trial from their knees: the battle HOLDS while the court hears ${counts.length} count${counts.length === 1 ? "s" : "s"}. The cuffs stay on.` });
+      text: said ? `${said} The battle HOLDS while the court hears ${counts.length} count${counts.length === 1 ? "" : "s"}.` : `${t.name} claims trial from their knees: the battle HOLDS while the court hears ${counts.length} count${counts.length === 1 ? "s" : "s"}. The cuffs stay on.` });
     return { ok: true };
   }
   function onDefeat(s, H, tgt) {
@@ -150,5 +152,90 @@
     d.fallen = (d.fallen || 0) + 1;
     H.log(s, { kind: "dispatch", beat: "fallen", target: tgt.id, text: `${tgt.name} falls: the beat goes on without them. No second car tonight.` });
   }
-  return { RULES, names, beats, trigger, arrive, kneel, isKneeling, shouldKneel, noteCuff, onDefeat, wantsTrial, openArrestTrial };
+
+  // ── The police pursuit (muse-police-pursuit-spec PP1, R-20261223-13): one battle, one squad after another, three ways out.
+  // The steps are data (modes/scenarios-data.js, objective.steps); where it stands is s.modeSetup.pursuit; modes/objectives.js reads both.
+  const inCourt = (s) => !!s.trial && (!s.trial.over || !!s.trial.awaitingJudgment);
+  const docketOpen = (s) => !s.trial && !s.trialDone;
+  const squadUp = (s) => Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated && !u.notArrived && !u.persuaded);
+  const heroOf = (s) => s.actors[s.modeSetup?.hero || "player"];
+  const nearestOf = (squad, t) => squad.slice().sort((a, b) => Math.abs(a.x - t.x) + Math.abs(a.y - t.y) - Math.abs(b.x - t.x) - Math.abs(b.y - t.y))[0];
+  function sendStep(s, H, p, step) {
+    const t = heroOf(s), n = p.step + 1, start = s.arena.spawns?.enemy?.[0] || [s.arena.w - 1 - t.x, t.y];   // from their own side of the map: seated beside the player, 1 runner in 16 got away
+    const used = state(s).usedNames ||= [], named = step.branch === "police" ? pickNames(s, H) : [];
+    used.push(...named);
+    const sent = Roster.send(s, H, { branch: step.branch, reason: "questioning", target: t.id, side: "enemy", near: start,
+      seats: step.seats.map((q, i) => ({ who: q.who, id: `pursuit-${n + 1}-${i + 1}`, name: q.name || named[i], life: q.life, role: "pursuit",
+        with: { forceTarget: null, forceTargetUntil: 0, reaction: s.rules.reactionsPerRound } })) });   // they came for one person and fight whoever stands with them; and they walk in ready to answer
+    if (!sent.length) { H.log(s, { kind: "dispatch", text: "The call goes out, but no unit can reach the scene." }); return; }   // the step is still owed: they try again next round, and nobody has beaten them
+    if (s.round === 1) for (const a of sent) H.rollIn?.(s, a.id);   // here before anybody has acted, so they roll like everybody else; a later squad joins the end
+    Object.assign(p, { step: n, since: s.round, opens: s.round + 1 });
+    const way = H.modeRules.pursuitExit(H.moduleArena(s.arena), [t.x, t.y], sent.map((a) => [a.x, a.y]), step.exitAt, s.seed + n, Roster.openEdge(s, H));
+    s.modeSetup.exits = way ? [way] : [];
+    H.log(s, { kind: "dispatch", beat: "arrive", target: t.id, tiles: sent.map((a) => [a.x, a.y]), text: Roster.cameFor(s, H, sent.map((a) => a.id), t.id, "questioning") });
+    if (way) H.log(s, { kind: "objective", tiles: [way], text: "The way out is marked. Running wins nothing and leaves a warrant." });
+  }
+  // Falling (PP4): whatever would take the one they came for out of the fight opens the arrest trial instead, once a battle. True when they are held.
+  // The hit, bleed and trap gates ask first (engine/states.js beforeDefeat), and so does a tap-out (engine/conditions.js submitFoe); pursuitSettle catches the rest.
+  const HELD = { fall: "falls, and the police hold them where they are.", tap: "taps out.", arrest: "is under arrest.", talk: "is talked down." };
+  const policeCourt = (s) => !!s.trial?.arrestTrial && s.trial.accusedId === heroOf(s)?.id;
+  const lastDown = (s) => { const e = (s.log || []).slice().reverse().find((l) => /^pursuit-/.test(l.target || "") && (l.kind === "defeat" || l.kind === "submitted")); return e && s.actors[e.target]; };
+  function holdForCourt(s, H, t, how = "fall", officer = null) {
+    const p = s.modeSetup?.pursuit;
+    if (!p || p.step < 0 || p.verdict || s.outcome || !t || t.id !== heroOf(s)?.id) return false;
+    const sitting = inCourt(s) && policeCourt(s), o = officer || nearestOf(squadUp(s), t) || lastDown(s);   // nobody left standing: the last of them to go down brings the charge
+    if (!sitting && (!docketOpen(s) || !o)) return false;   // the one trial is spent: a fall is a fall
+    if (t.defeated) {   // some path took them down without asking: they are stood back up
+      t.defeated = false; t.spent = false;
+      for (const k of ["knockedOut", "defeatedBy", "submitted", "leaveReason"]) delete t[k];
+      s.corpses = (s.corpses || []).filter((c) => c.of !== t.id); if (s.corpseMade) delete s.corpseMade[t.id];
+    }
+    t.lf = Math.max(1, t.lf || 0);
+    if (!sitting) p.court = openArrestTrial(s, H, o.id, t.id, `${t.name} ${HELD[how]}`).ok;
+    return true;
+  }
+  function pursuitSettle(s, H) {   // first thing in checkOutcome
+    const p = s.modeSetup?.pursuit, t = heroOf(s); if (!p || s.outcome || !t) return;
+    if (t.defeated && !t.escaped && !t.sacrifice) holdForCourt(s, H, t, t.submitted ? "tap" : "fall");
+    if (s.copBust?.offender === t.id && holdForCourt(s, H, t, "arrest", s.actors[t.status?.detained?.by])) delete s.copBust;
+    const talked = t.standDownUntil >= s.round && !(t.truce?.until >= s.round);   // a mediator's truce binds both sides: nobody has lost the argument
+    if (talked && !t.defeated && docketOpen(s) && squadUp(s).length && holdForCourt(s, H, t, "talk")) t.standDownUntil = 0;
+  }
+  // The police court's verdict on the one they came for ends the battle (modes/objectives.js reads p.verdict). False: any other trial, and the battle resumes.
+  function pursuitVerdict(s, verdict) {
+    const p = s.modeSetup?.pursuit; if (!p || !policeCourt(s)) return false;
+    p.verdict = verdict; return true;
+  }
+  const pursuitCourt = (s) => !!s.modeSetup?.pursuit && policeCourt(s);
+  function pursuitRound(s, H) {
+    const p = s.modeSetup?.pursuit, steps = s.rules.scenario?.objective?.steps, t = heroOf(s);
+    if (!p || s.outcome || !t) return;
+    if (p.verdict) return H.checkOutcome(s);   // the court argues as a round begins, so its verdict ends the battle here
+    if (inCourt(s)) { p.court = true; return; }   // the battle holds, and so does the clock
+    if (p.court) { p.court = false; p.since = s.round; }   // whoever fought the judgment has a whole clock again
+    const squad = squadUp(s);
+    if (p.step < 0 || (!squad.length && p.step < steps.length - 1)) return sendStep(s, H, p, steps[p.step + 1]);
+    if (!squad.length || s.round < p.since + steps[p.step].clock) return;
+    if (!docketOpen(s) || t.defeated) { p.spent = true; return; }
+    if (openArrestTrial(s, H, nearestOf(squad, t).id, t.id, `${t.name} is surrounded.`).ok) p.court = true;
+  }
+  function canGiveUp(s, a) {
+    if (!s.modeSetup?.pursuit) return "Nobody here has come to take you in.";
+    if (!a || a.id !== heroOf(s)?.id || a.defeated) return "They only want the one they came for.";
+    if (inCourt(s)) return "The court is already hearing you.";
+    if (!docketOpen(s)) return "The court sits once a battle, and it already has.";
+    return squadUp(s).length ? null : "Nobody is standing here to take you in.";
+  }
+  function giveUp(s, H, a) {
+    const no = canGiveUp(s, a); if (no) return no;
+    const r = openArrestTrial(s, H, nearestOf(squadUp(s), a).id, a.id, `${a.name} gives themselves up.`);
+    if (!r.ok) return r.error;
+    s.modeSetup.pursuit.court = true;
+    return null;
+  }
+  function ranAway(s) {
+    const t = heroOf(s); if (!t || s.preview) return;
+    ((s.cls ||= {}).warrants ||= []).push({ target: t.id, by: null, round: s.round, courtKey: `pursuit:${s.seed}`, fled: true });
+  }
+  return { pursuitRound, holdForCourt, pursuitSettle, pursuitVerdict, pursuitCourt, canGiveUp, giveUp, ranAway, RULES, names, beats, trigger, arrive, kneel, isKneeling, shouldKneel, noteCuff, onDefeat, wantsTrial, openArrestTrial };
 });

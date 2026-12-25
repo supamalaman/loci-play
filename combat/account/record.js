@@ -113,7 +113,7 @@
     for (const warrant of cls.warrants || []) {
       if (warrant.target !== "player") continue;
       const matched = breaches.filter((breach) => breach.by === warrant.by);
-      const entry = add("warrant", { by: warrant.by, source: warrant.courtKey, grade: matched.length ? "witnessed" : "unproven", real: matched.length > 0 });
+      const entry = add("warrant", { by: warrant.by, source: warrant.courtKey, grade: matched.length || warrant.fled ? "witnessed" : "unproven", real: matched.length > 0 || !!warrant.fled });   // fled: the police watched them run (pursuit)
       if (warrant.courtKey) bySource.set(warrant.courtKey, entry);
       if (warrant.disposition === "acquitted") resolve(entry, "acquitted");
       if (warrant.disposition === "punished") resolve(entry, "guilty", warrant.sentence || "Judgment");

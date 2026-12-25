@@ -104,11 +104,32 @@
   // damage.js, where the ward has just absorbed part of a blow.
   function warded(s, a, ward, src, log) { if (ward?.label === GUARD && src && src.side !== a.side) gasp(s, a, "laurelGuard", log); }
   function aiValue(s, a, cand) { return cand.ability === "catsLeap" ? R.leap + (lit(a).includes("catsLeap") ? 0 : 1) : null; }
+  // GL1b, she waits for the third lamp. A trick is ready when it lights a lamp by landing and she can use it now; her shield and first blood need a foe's blow, so they never hold a cut back.
+  const usable = (a, id, H) => !lit(a).includes(id) && (!H.abilitiesOf || H.abilitiesOf(a).includes(id)) && a.onceTurns?.[id] !== a.ownerTurns && a.tempo >= abilities[id].actionCost && a.pf >= abilities[id].cost;
+  function trickReady(s, a, H) {
+    const foes = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander");
+    return (usable(a, "shieldCheck", H) && foes.some((u) => H.dist(s, a.x, a.y, u.x, u.y) === 1))
+      || (usable(a, "catsLeap", H) && !H.bodyHold?.(s, a) && foes.some((u) => target(s, a, { ability: "catsLeap" }, u.x, u.y, H)?.ok));
+  }
+  const cutNow = (a) => R.cut + R.cutPer * suspense(a);
+  // `foe` is the one the cut would hit; a cut that would finish it is never held back. rules.gladiatrixWaits false is the sim's "before" arm.
+  const waits = (s, a, foe, H) => is(a) && s.rules?.gladiatrixWaits !== false && suspense(a) === R.cutNeeds && !!foe && foe.lf > cutNow(a) && trickReady(s, a, H);
+  // On ai.js's scale for shared class values (v * 1.8 - cost * 0.2): half the cut's damage at its full price (cost * 0.3).
+  function cutValue(s, a, cand, H) {
+    if (cand.ability !== "measuredCut" || !cand.target) return null;
+    const foe = H.actorAt(s, ...cand.target); if (!foe || foe.side === a.side || H.dist(s, a.x, a.y, foe.x, foe.y) > 1) return null;
+    return waits(s, a, foe, H) ? (cutNow(a) / 2 - abilities.measuredCut.cost * 0.1) / 1.8 : null;
+  }
+  // The same cut saved face-down is the early cut again: with two lamps lit and a trick of her own still dark, she doesn't set it, unless it would finish someone. ai.js asks this without H, so no distances here.
+  function aiVeto(s, a, cand) {
+    if (cand?.type !== "setIntent" || cand.ability !== "measuredCut" || !is(a) || s.rules?.gladiatrixWaits === false || suspense(a) !== R.cutNeeds) return false;
+    return ["shieldCheck", "catsLeap"].some((k) => !lit(a).includes(k)) && !Object.values(s.actors).some((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && u.lf <= cutNow(a));
+  }
   // The three lamps, for the board mark and the card: what has counted, and what still can.
   function lamps(a) {
     if (!is(a)) return null;
     const on = lit(a);
     return { n: on.length, cap: R.cap, lit: on.map((k) => TRICKS[k]), left: Object.keys(TRICKS).filter((k) => !on.includes(k)).map((k) => TRICKS[k]) };
   }
-  return { abilities, RULES: R, TRICKS, is, suspense, price, beforeAbility, target, commit, resolve, afterHit, warded, aiValue, lamps };
+  return { abilities, RULES: R, TRICKS, is, suspense, price, beforeAbility, target, commit, resolve, afterHit, warded, aiValue, cutValue, aiVeto, lamps };
 });

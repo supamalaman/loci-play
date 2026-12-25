@@ -566,7 +566,8 @@
           if (b.buff.maxLFAdd) { hero.maxLF += b.buff.maxLFAdd; hero.lf += b.buff.maxLFAdd; }
           if (b.buff.startingUltimateCharge) hero.ultimateCharge = Math.min(s.rules.ultimateChargeMax, (hero.ultimateCharge || 0) + b.buff.startingUltimateCharge);
         } else if (b.kind === "factionAlly" && Communion) {
-          const plant = (s.arena.objects || []).filter(o => o.kind === "plant" && o.hp > 0 && Communion.profile(o.type) && !actorAt(s, o.x, o.y))
+          const plant = (s.arena.objects || []).filter(o => o.kind === "plant" && o.hp > 0 && Communion.profile(o.type) && !Communion.profile(o.type).field && !actorAt(s, o.x, o.y))   // a moss cannot stand up as the gift ally
+           
             .sort((p, q) => dist(s, hero.x, hero.y, p.x, p.y) - dist(s, hero.x, hero.y, q.x, q.y) || (p.id < q.id ? -1 : 1))[0];
           if (!plant) continue;
           const ally = communeAlly(s, hero, plant);
@@ -662,6 +663,7 @@
     function checkOutcome(s) {
       H.Parley?.pruneOffers?.(s);
       H.Kaipo?.settle(s);   // first: whatever put him at 0 LF, he is asleep
+      H.Dispatch?.pursuitSettle(s, H);   // the police pursuit (PP4): a fall, an arrest or a lost argument opens the trial before anything reads it as a loss
       const fighters = Object.values(s.actors).filter((u) => !H.Kaipo?.is(u));   // who can hold a side up: never Kaipo
       // Ingredient totems: a host that falls loses its totem at once, so a revive never brings it back (Fathom AD batch 5).
       // Here because nearly every defeat path ends in checkOutcome; totemTurnEnd still clears it on any path that does not.
@@ -690,9 +692,12 @@
       if (modeRules && s.modeSetup) {
         for (const side of new Set(Object.values(s.actors).filter((u) => u.persuaded && !u.defeated && !u.notArrived).map((u) => u.side)))   // a side with nobody left who fights on: the talk ends it now, as in a classic battle
           if (!Object.values(s.actors).some((u) => u.side === side && !u.defeated && !u.notArrived && !u.persuaded)) H.termsLeave(s, side);
-        for (const u of modeRules.steppedOut?.(s.modeSetup, Object.values(s.actors), s.arena?.landW) || []) log(s, { kind: "ringOut", tiles: [[u.x, u.y]], text: modeRules.markRingOut(u, null, u.id !== H.currentId?.(s)) });   // Sumo S1: off the clay after an action is out (forced unless it is the acting unit)
-        const result = modeRules.outcome(s.modeSetup, { round: s.round, units: fighters, wild: s.wild, arena: s.arena, rules: s.rules, mirror: s.mirror, binds: s.rivalBinds });   // arena, rules, mirror: the scenario objective (modes/objectives.js); salvage reads mirror.salvagePicked
-        if (result && !s.outcome) { s.outcome = { ...result, round: s.round }; s.phase = "over"; log(s, { kind: "outcome", text: result.reason }); }
+        for (const u of modeRules.steppedOut?.(s.modeSetup, Object.values(s.actors), s.arena?.landW) || []) {   // Sumo S1: off the clay after an action is out (forced unless it is the acting unit)
+          if (u.noRingOutOwnerTurns != null) { if (u.ownerTurns <= u.noRingOutOwnerTurns + 1) continue; delete u.noRingOutOwnerTurns; }   // LB0: a basic Shove never rings out; the mark spares the unit through its own next turn (step-back window, R-20261222-44; turns.js endTurn closes it at that turn's end), then a later action re-judges the stranded unit
+          log(s, { kind: "ringOut", tiles: [[u.x, u.y]], text: modeRules.markRingOut(u, null, u.id !== H.currentId?.(s)) });
+        }
+        const result = modeRules.outcome(s.modeSetup, { round: s.round, units: fighters, wild: s.wild, arena: s.arena, rules: s.rules, mirror: s.mirror, binds: s.rivalBinds, court: !!s.trial && (!s.trial.over || !!s.trial.awaitingJudgment) });   // arena, rules, mirror, court: the scenario objective (modes/objectives.js); salvage reads mirror.salvagePicked
+        if (result && !s.outcome) { s.outcome = { ...result, round: s.round }; s.phase = "over"; if (result.fled) H.Dispatch?.ranAway(s); log(s, { kind: "outcome", text: result.reason }); }
         recordBattleMirrorOutcome(s);
         return;
       }

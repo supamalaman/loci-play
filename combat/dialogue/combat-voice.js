@@ -66,7 +66,7 @@
     };
     const isSummon = (a) => !!(a && a.summon && summonVoices && summonVoices.voices[a.summon.key]);
     const isDream = (a) => !!(a && a.dream && dreamVoices && dreamVoices.voices[a.dream.key]);
-    const canSpeak = (a) => !!a && ((a.side === "enemy" && !!speakers.speakers[speakerId(a)]) || isSummon(a) || isDream(a) || isCutsceneCapable(speakerId(a)));
+    const canSpeak = (a) => !!a && ((a.side === "enemy" && !!speakers.speakers[speakerId(a)] && !speakers.speakers[speakerId(a)].silent) || isSummon(a) || isDream(a) || isCutsceneCapable(speakerId(a)));
     function dialogue(a) {
       const g = !isSummon(a) && !isDream(a) ? guiseOf(a) : null;   // S3: a worn guise has its own grammar
       const key = isSummon(a) ? "summon:" + a.summon.key : isDream(a) ? "dream:" + a.dream.key : speakerId(a) + ":" + sideOf(a) + (g ? ":" + g : "");

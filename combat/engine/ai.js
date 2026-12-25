@@ -424,6 +424,9 @@
     const investment = (id) => id === "seedCapital" || id === "liquidation" || id === "criticalMass";
     const visibleFoe = (s, a, t) => !!t && !t.notArrived && !t.escaped && t.kind !== "asset" && t.side !== "bystander"
       && seen(s, t.id) && !H.Instinct.hidden(a, t) && killFoe(s, a, t) && H.Factions.atWar(s, a, t) && H.hasSight(s, a.x, a.y, t.x, t.y);
+    // Useful Items U2: the stronger rivals a unit sets up for. Only those it can see and is fighting, so a set-up never gives a hidden fighter away.
+    // A truce binds both ways, whichever of the two holds it (killFoe reads only the unit's own).
+    const strongerFoes = (s, a) => Object.values(s.actors).filter((t) => visibleFoe(s, a, t) && !(t.truceWith === a.id && t.truceUntil >= s.round) && (t.boss || (t.maxLF || 0) >= 1.5 * (a.maxLF || 1)));
 
     // The Snowball alternates a window to invest or shoot with a rush at the investment.
     // The students use ordinary moves and strikes, including the real costs and barriers.
@@ -845,7 +848,7 @@
       let plainBest = null;   // AI Sight I2: the plain argmax, before any override (a reason line explains only a scored pick)
       let hitHere = 0;
       const amMove = ledgerOn(s, a, "walkCost") ? apWorth(s, a) * (s.rules.aiLedger.walkCost.weight ?? 0.5) : 0;   // walk cost: LF a step's action points are worth to this unit
-      let best = null, runner = null, bestStay = null, bestReal = null, bestRemoval = null, walkRival = null, laPick = null; const byTarget = new Map();   // byTarget, walkRival, laPick: AI Sight I2 (the best act on each target; the best step-then-act candidate before its walk cost, which only attacks pay; the lookahead pick when it changed the pick). bestReal: the best act that is not an escape (a real strike outranks both escapes); bestRemoval: the best act that takes a foe out (a call yields to it)
+      let best = null, runner = null, third = null, bestNonSwap = null, bestStay = null, bestReal = null, bestRemoval = null, walkRival = null, laPick = null; const byTarget = new Map();   // byTarget, walkRival, laPick: AI Sight I2 (the best act on each target; the best step-then-act candidate before its walk cost, which only attacks pay; the lookahead pick when it changed the pick). bestReal: the best act that is not an escape (a real strike outranks both escapes); bestRemoval: the best act that takes a foe out (a call yields to it)
       const liveFoes = Object.values(s.actors).filter(t => H.Instinct.standing(t) && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.side !== a.side);   // a lying foe is not counted as a threat
       const liveAllies = Object.values(s.actors).filter(t => !t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t) && t.id !== a.id && t.side === a.side);
       const painEff = a.pain ? a.pain.v * Math.pow(0.5, Math.max(0, s.round - a.pain.round)) : 0;
@@ -1012,7 +1015,8 @@
           if (aiTrace) traceAiEvent("scored", { to, action: endCand, value: sc, moveHarm });
           const rec = { sc, to, cand: endCand, harm: false, st, hits: false, coach: coach0, inner: 0, innerSide: idReadings, innerReading: null };
           if (!byTarget.has(targetKey(endCand)) || sc > byTarget.get(targetKey(endCand)).sc) byTarget.set(targetKey(endCand), rec);
-          if (!best || sc > best.sc) { runner = best; best = rec; } else if (!runner || sc > runner.sc) runner = rec;
+          if (!best || sc > best.sc) { third = runner; runner = best; best = rec; } else if (!runner || sc > runner.sc) { third = runner; runner = rec; } else if (!third || sc > third.sc) third = rec;
+          if (rec.cand.type !== "swap" && (!bestNonSwap || sc > bestNonSwap.sc)) bestNonSwap = rec;
           if (!bestReal || sc > bestReal.sc) bestReal = { sc, to, cand: endCand, harm: false };
           if (hold && hold(to) && (!held || sc > held.sc)) held = { sc, to, cand: endCand, harm: false };
         }
@@ -1054,12 +1058,14 @@
             ? H.UtilityAI.innerDelta(idSide, idReadings, idKind, idSwitch.w, idSwitch.cap) : 0;
           const innerReading = idTerm && H.UtilityAI?.innerTopReading ? H.UtilityAI.innerTopReading(idSide, idReadings, idKind, idSwitch.w) : null;
           let sc = -traceAiTerm("walkCost", walk) + traceAiTerm("careAdjustment", tactical * care - tactical) + traceAiTerm("chargeBuild", buildValue * (mv.ultCharge ?? 1)) + traceAiTerm("reliableTactical", tactical * reliability) - traceAiTerm("landCost", landCost) - traceAiTerm("moveHarm", moveHarm * (mv.selfHealth ?? 1)) + traceAiTerm("petMatch", petMatchBonus(st, st.actors[a.id], cand)) + traceAiTerm("workflow", workflow && tactical > 0 ? Workflow.bias(workflow, a, cand, def, context) : 0) - traceAiTerm("moveTiePenalty", to ? 0.01 : 0) + traceAiTerm("position", to ? moveValue(to) : -(H.crackedStand?.(st, [a.x, a.y]) || 0)) + traceAiTerm("trampleGain", trampleGain) + weatherBonus(st, cand, def) + traceAiTerm("coach", coach);   // FT4
+          const stepBack = stepBackValue(s, a, to); if (stepBack) sc += traceAiTerm("sumoStepBack", stepBack);   // LB0 rework 2: a marked fighter's step back on the clay prices the saved bout
           if (idTerm) sc += traceAiTerm("inner", idTerm);
           if (aiTrace) traceAiEvent("scored", { to, action: cand, value: sc, tactical, reliability, care, chargeGain, buildValue, moveHarm, ...(idTerm ? { inner: idTerm } : {}) });
           if (!to && hits && sc > hitHere) hitHere = sc;
           { const rec = { sc, to, cand, harm, st, hits, coach, inner: idTerm, innerSide: idSide, innerReading }, tk = targetKey(cand);
             if (!byTarget.has(tk) || sc > byTarget.get(tk).sc) byTarget.set(tk, rec);
-            if (!best || sc > best.sc) { runner = best; best = rec; } else if (!runner || sc > runner.sc) runner = rec;   // FT4: the runner-up, so a coached line can tell whether its term decided the pick
+            if (!best || sc > best.sc) { third = runner; runner = best; best = rec; } else if (!runner || sc > runner.sc) { third = runner; runner = rec; } else if (!third || sc > third.sc) third = rec;   // FT4: the runner-up, so a coached line can tell whether its term decided the pick; third so a priced-out swap leaves an honest runner behind
+            if (rec.cand.type !== "swap" && (!bestNonSwap || sc > bestNonSwap.sc)) bestNonSwap = rec;   // KF1 rework 2: the best act the AP could do instead of a swap, even a guard the null-key collision hides
             if (to && walk > 0 && (!walkRival || sc + walk > walkRival.v)) walkRival = { v: sc + walk, walk }; }
           if (cand.type !== "scramble" && cand.type !== "playDead" && (!bestReal || sc > bestReal.sc)) bestReal = { sc, to, cand, harm };
           if (termWorth && !to && !CALLS.has(cand.type) && (!immediateRemoval || sc > immediateRemoval.sc) && removesFoe(st, predicted.state, a)) immediateRemoval = { sc, cand };
@@ -1104,6 +1110,11 @@
             || threatValue(stAfter, stAfter.actors[a.id], best.cand, vDef) > threatValue(s, a, best.cand, vDef));
         if (!stAfter || !(legalHere ? (betterAfter || moveValue(best.to) > 1) : true)) { if (aiTrace) traceAiEvent("override", { reason: "pair-verification", previous: best.cand, to: best.to, replacement: bestStay?.cand }); best = bestStay; }
       }
+      { const alt = bestNonSwap;
+        const priced = new Set();   // KF1 rework 2 (Bightline return): a swap must count what its AP would otherwise do this turn — the 12 prices the kit upgrade, not the forgone act. Pricing the cost into every swap record (once, after the move-option loop) heals the pick, the runner-up and the rival at once: a swap stands only past twice its best non-swap alternative. byTarget aliases the same records, so the rival sees the priced value too.
+        if (alt) for (const r of [best, runner, third, bestNonSwap]) if (r && r.cand.type === "swap" && !priced.has(r)) { if (aiTrace) traceAiEvent("override", { reason: "swap-opportunity", action: r.cand, to: r.to, value: r.sc, runner: alt.cand, runnerValue: alt.sc }); r.sc -= alt.sc; priced.add(r); }
+        if (alt) for (const [, r] of byTarget) if (r && r.cand.type === "swap" && !priced.has(r)) { r.sc -= alt.sc; priced.add(r); }
+        if (priced.size) { const before = best; const ranked = [...new Set([best, runner, third, bestNonSwap].filter(Boolean))].sort((x, y) => y.sc - x.sc); best = ranked[0] || null; runner = ranked[1] || null; third = ranked[2] || null; if (best !== before) plainBest = best; if (best) best.runner = runner; } }
       if (termWorth) {
         if (aiTrace) {
           traceAiEvent("candidate", { to: null, action: special });
@@ -1120,6 +1131,22 @@
       if (s.rules.rite?.burial && (Spirit()?.greedOpen?.(s, a) ?? true) && (hasTrait(a, "unendingChant") || (s.rules.rite.burial.fastTraits || []).some((t) => hasTrait(a, t))) && H.corpseBeside?.(s, a)
         && (!best || best.sc < 8) && !Object.values(s.actors).some((u) => !u.defeated && u.side !== a.side && u.side !== "civilian" && u.side !== "bystander" && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= 1)
         && apply(s, { type: "riteStep", actor: a.id, section: "burial" }, { preview: true }).ok) return traceAiReturn("aiDecide:L543", ({ type: "riteStep", actor: a.id, section: "burial" }));
+      // AI rites AR1 (muse-ai-rites-spec): spare breath chants magic words, and a banked rite
+      // seals in the turn it means to spend, marking only the technique about to go. All three
+      // fire only when nothing positive is on offer, cost leftover AP, and refuse any foe
+      // within 2 — a chant never replaces a better attack, nor a needed walk
+      // (Fairway AP R-20261223-04: a chant never costs a step; Bightline EX return).
+      const riteWordsAp = s.rules.rite?.wordsAp ?? 10;
+      const riteFoeNear = (n) => Object.values(s.actors).some((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "civilian" && u.side !== "bystander" && !H.Tourist?.is(u) && !H.Instinct.hidden(a, u) && dist(s, a.x, a.y, u.x, u.y) <= n);
+      const riteStriker = () => availableAbilities(s, a.id).some((x) => x.affordable && H.riteDraws(ab(x.id)));
+      const riteSpend = best && best.cand.type === "ability" && best.cand.ability && H.riteDraws(ab(best.cand.ability)) ? best.cand : null;
+      if ((!best || best.sc <= 0) && !a.riteAugment?.charges && riteStriker()
+        && a.tempo >= riteWordsAp && !riteFoeNear(2) && !approach(s, a)
+        && apply(s, { type: "riteStep", actor: a.id, section: "words" }, { preview: true }).ok) return traceAiReturn("aiDecide:riteWords", ({ type: "riteStep", actor: a.id, section: "words" }));
+      if (a.rite?.steps?.length && !a.riteAugment?.charges && riteSpend
+        && apply(s, { type: "riteComplete", actor: a.id }, { preview: true }).ok) return traceAiReturn("aiDecide:riteSeal", ({ type: "riteComplete", actor: a.id }));
+      if (a.riteAugment?.charges > 0 && riteSpend && !a.riteAugment.checked?.[riteSpend.ability]
+        && apply(s, { type: "riteToggle", actor: a.id, ability: riteSpend.ability }, { preview: true }).ok) return traceAiReturn("aiDecide:riteMark", ({ type: "riteToggle", actor: a.id, ability: riteSpend.ability }));
       { const St = s.rules.stance;   // Kenjutsu K5: take a threatened stance over a lesser attack — a scheduled heavy covering this unit names its line, otherwise an adjacent foe's grab reach means middle (grabs meet any guard; middle also covers most strikes)
         if (St?.on && !a.status?.stance && !a.status?.soothed && !a.dream && !a.summon && a.controller !== "player" && a.tempo >= (St.ap || 0)
           && (!best || best.sc <= 0)) {   // last resort only, like the idle meditation below: any positive attack outranks a guard (cactus SA4c3, courageous T20)
@@ -1378,6 +1405,9 @@
       if (a.status?.buried) return [{ type: "digOut", actor: id }];
       if((a.learned||[]).some(id=>ab(id)?.contract))for(const x of availableAbilities(s,id)){const c=x.contract;if(c?.next?.kind==="invoke"&&!c.spent&&a.tempo>=10)out.push({type:"contractSpeak",actor:id,ability:x.id,words:c.next.words});if(c?.canPrepare&&a.tempo>=20)out.push({type:"contractPrepare",actor:id,ability:x.id});}
       if (dreamerCan(s, a)) out.push({ type: "dreamSpace", actor: id, light: pickDreamLight(s, a) });
+      if (!a.pendingSwap && Array.isArray(a.reserve) && a.reserve.length && a.tempo >= Math.round((s.rules.actionCosts.swap || 25) * H.costMul(s, a))) {
+        for (const concept of new Set(a.reserve)) if (concept && concept !== a.secondary) out.push({ type: "swap", actor: id, concept });
+      }
       out.push(...totemWakes(s, a));   // ingredient totems T2: an Animist or Kitchen Animism holder may wake an ingredient (scored from need)
       { const strike = siegeStrike(s, a); if (strike) out.push(strike); }
       // Drone towers (docs/agent-swarm.md): an opposing tower's anchor in Strike range is something to break.
@@ -1441,6 +1471,9 @@
       if (a.gun && !(a.gun.shots > 0) && ledgerOn(s, a, "gun") && !foeBeside(s, a)) out.push({ type: "reloadGun", actor: id });   // empty, and nobody close enough to punish it
       // Grapple (content.js rules.grapple): an adjacent, holdable opponent that is not already held.
       { const G = s.rules.grapple; if (G && !a.status?.soothed && a.tempo >= H.grappleCost(s, a)) for (const f of foes) if (dist(s, a.x, a.y, f.x, f.y) <= G.range && !f.massive && !f.boss && !H.grappled(s, f) && !(f.regripImmuneUntil >= s.round)) out.push({ type: "grapple", actor: id, target: [f.x, f.y] }); }
+      // Shove (LB0): an adjacent foe to push, orthogonal adjacency only (the push runs one tile).
+      // Resists price out in scoring (a resisted Shove moves nothing, so the terms below pay zero).
+      if (!a.status?.soothed && a.tempo >= s.rules.actionCosts.shove) for (const f of foes) if (Math.abs(f.x - a.x) + Math.abs(f.y - a.y) === 1) out.push({ type: "shove", actor: id, target: [f.x, f.y] });
       if (H.grappled(s, a) && !a.status.submission && a.tempo >= H.breakCost(s, a)) out.push({ type: "breakGrapple", actor: id });
       if (s.rules.submission) for (const t of Object.values(s.actors)) {   // Submission: press a foe it holds (docs/submission.md)
         if (t.defeated || t.side === a.side || t.status?.submission || !H.grappled(s, t) || t.status.grappled.owner !== id) continue;
@@ -1579,12 +1612,40 @@
         for (const m of Object.values(s.actors)) { if (m.id === a.id || m.side !== a.side || m.defeated || Math.max(Math.abs(m.x - a.x), Math.abs(m.y - a.y)) > 1) continue;
           for (const it of new Set((ClassRuntime.cartOf(s, m)?.stored || []).filter(x => x.kind === "item").map(x => x.item))) out.push({ type: "takeFromCart", actor: id, from: m.id, item: it }); }
       if (accountItems?.consumables && a.inventory?.length && a.tempo >= s.rules.actionCosts.utility) {
+        // U2 rework: a wall goes on a tile that blocks a stronger rival's line
+        // to the user (Bightline exam). No such tile: no wall. One wall a turn,
+        // and never a second while the first still stands.
+        const bigFoes = strongerFoes(s, a);
+        const setupTiles = (st, u, fx) => {   // buffs land on self; a wall needs an empty floor tile within its range
+          if (!fx.placeBarrier) return [[u.x, u.y]];
+          const between = new Set();
+          for (const f of bigFoes) for (const [x, y] of H.line(f.x, f.y, u.x, u.y).slice(1, -1)) between.add(`${x},${y}`);
+          if (!between.size) return [];
+          const tiles = [], w = st.arena.map[0].length, h = st.arena.map.length;
+          for (let dy = -4; dy <= 4 && tiles.length < 8; dy++) for (let dx = -4; dx <= 4 && tiles.length < 8; dx++) {
+            const x = u.x + dx, y = u.y + dy;
+            if (x < 0 || y < 0 || x >= w || y >= h || Math.abs(dx) + Math.abs(dy) > 4 || H.actorAt(st, x, y) || H.barrierAt(st, x, y) || tileAt(st, x, y).blocksMove) continue;
+            if (!between.has(`${x},${y}`)) continue;
+            tiles.push([x, y]);
+          }
+          return tiles.sort((p, q) => (Math.abs(p[0] - u.x) + Math.abs(p[1] - u.y)) - (Math.abs(q[0] - u.x) + Math.abs(q[1] - u.y)));
+        };
+        let wallOffered = false;
         for (const item of a.inventory) {
           const def = accountItems.consumables[item], effect = def?.effect || {};
           if (!def || effect.wild || def.outsideBattle) continue;
           const useful = (effect.heal && (a.lf < a.maxLF * 0.55 || (H.pickupRules?.edibleSources?.[item] && a.maxLF - a.lf >= effect.heal * 0.6))) ||   // field food is eaten as soon as most of it would count
              (effect.phiForce && a.pf < a.maxPF * 0.35) || (effect.actionPoints && a.tempo <= 25) || (effect.ultCharge && (a.ultimateCharge ?? 0) < (s.rules.ultimateChargeMax || 100) * 0.5);
-          if (!useful) continue;
+          if (!useful) {
+            if (!(def.buff || effect.placeBarrier) || s.itemBuffs?.[a.id]) continue;   // buff and protection items read as set-up — but never when a buff already rides, and never with no stronger boss to set up for
+            if (!bigFoes.length) continue;
+            if (effect.placeBarrier) {
+              if (wallOffered) continue;   // one wall candidate a turn
+              if ((s.barriers || []).some((b) => b.owner === a.id && !b.passiveGround && b.concept === "barrier")) continue;   // never a second while the first still stands
+            }
+            for (const at of setupTiles(s, a, effect)) { const act = { type: "useItem", actor: id, item, target: at }; if (apply(s, act, { preview: true }).ok) { out.push(act); if (effect.placeBarrier) wallOffered = true; break; } }
+            continue;
+          }
           const act = { type: "useItem", actor: id, item, target: [a.x, a.y] };
           if (apply(s, act, { preview: true }).ok) out.push(act);
         }
@@ -2695,6 +2756,30 @@
       { const o = strikesCenter(s, a, cand);   // damage to the building counts for more than the same damage to a body; the blow that fells it also costs the AGI
         if (o) { const R = s.rules.dataCenter, after = apply(s, cand, { preview: true }); if (!after.ok) return -1;
           const left = (after.state.arena.objects || []).find((p) => p.id === o.id)?.hp ?? 0; return (o.hp - left) * R.aggro + (left <= 0 ? R.fall.lf : 0); } }
+      if (cand.type === "swap") {   // KF1: swap to reserve when ready secondary kit is spent, counting next-turn focus/cost/cooldown, lost secondary, and ended barriers
+        if (a.pendingSwap || !a.reserve?.includes(cand.concept)) return 0;
+        const ap = Math.round((s.rules.actionCosts.swap || 25) * H.costMul(s, a));
+        if (a.tempo < ap) return 0;
+        const costs = s.rules.actionCosts || {}, left = a.tempo - ap;
+        // KF1 rework 2 (Bightline return): a hurt fighter keeps guard money when the swap would spend it.
+        if (!a.guardUsedThisTurn && left < (costs.guard || 15) && (a.lf || 0) < (a.maxLF || 1) / 2) return 0;
+        // (The wider opportunity cost is charged at the pick site, where the best non-swap
+        // alternative — motive terms included — is subtracted from every swap record.)
+        const readySec = a.secondary ? availableAbilities(s, id).filter((x) => x.affordable && ab(x.id)?.concepts?.includes(a.secondary) && ab(x.id)?.tier !== "ultimate") : [];
+        if (readySec.length > 0) return -6;
+        const nextPf = Math.min(a.maxPF ?? 30, (a.pf ?? 0) + (s.rules?.pfRegen ?? 3));
+        const resIds = H.abilitiesOf ? H.abilitiesOf({ ...a, secondary: cand.concept }) : (a.learned || []);
+        const readyNext = resIds.filter((aid) => {
+          const m = ab(aid);
+          return m && m.concepts?.includes(cand.concept) && m.tier !== "ultimate" && (m.cost || 0) <= nextPf && (a.cooldowns?.[aid] || 0) <= 1;
+        });
+        if (readyNext.length === 0) return 0;
+        const barrierLoss = a.secondary === "barrier"
+          ? ((s.barriers || []).filter((b) => b.owner === a.id).length * 8 + (a.status?.parry ? 8 : 0) + (a.status?.ward ? 8 : 0))
+          : 0;
+        const backPenalty = a.lastSwappedFrom === cand.concept && (s.round - (a.lastSwapRound ?? -9)) <= 1 ? 6 : 0;
+        return 12 - barrierLoss - backPenalty - ap * 0.1;
+      }
       if (cand.type === "dreamSpace") {   // a Dreamer opens the dream when the ultimate has nothing worth hitting
         const R = s.rules.dreamer; if (!R || !dreamerCan(s, a)) return 0;
         const ults = candidates(s, id, false, false).filter((c) => c.type === "ability" && ab(c.ability)?.tier === "ultimate");
@@ -2866,10 +2951,16 @@
       }
       if (cand.type === "useItem") {
         const e = accountItems?.consumables?.[cand.item]?.effect || {};
-        if (e.heal) return Math.min(e.heal, a.maxLF - a.lf) * (a.lf <= a.maxLF * 0.3 ? 2 : 0.8);
-        if (e.phiForce) return Math.min(e.phiForce, a.maxPF - a.pf) * 0.9;
-        if (e.actionPoints) return a.tempo <= 25 ? 8 : 0;
-        if (e.ultCharge) { const max = s.rules.ultimateChargeMax || 100; return Math.min(e.ultCharge, max - (a.ultimateCharge ?? 0)) * 0.25; }
+        let v = 0;
+        if (e.heal) v = Math.min(e.heal, a.maxLF - a.lf) * (a.lf <= a.maxLF * 0.3 ? 2 : 0.8);
+        if (v <= 0 && e.phiForce) v = Math.min(e.phiForce, a.maxPF - a.pf) * 0.9;
+        if (v <= 0 && e.actionPoints) v = a.tempo <= 25 ? 8 : 0;
+        if (v <= 0 && e.ultCharge) { const max = s.rules.ultimateChargeMax || 100; v = Math.min(e.ultCharge, max - (a.ultimateCharge ?? 0)) * 0.25; }
+        if (v > 0) return v;   // the old kinds keep their priority order; set-up only speaks when none of them pays
+        const defU2 = accountItems?.consumables?.[cand.item] || {};   // U2: set-up items score only against a stronger boss — never a wasted turn otherwise
+        const bigU2 = strongerFoes(s, a).length > 0;
+        if (defU2.buff && bigU2) return 10;
+        if (defU2.effect?.placeBarrier && bigU2) return 12;   // a wall before a stronger boss is worth a full swing
         return 0;
       }
       if (cand.type === "ability" && cand.ability === "membrane") {
@@ -2959,8 +3050,8 @@
       const killBonus = killBeatsAll(s, a, pv, (d, t) => robotMul(t) * (answering?.has(d.id) && (t.reaction > 0 || t.freeReactionVs === a.id || t.status?.guard) ? 0.5 : 1) * (1 - (pv.hidden?.[d.id] || 0)));
       if (tgt && tgt.status.parry && !s.disclosures[tgt.id].rebound) {
         // the AI can't see the parry; score as if it weren't there
-        const m = isBlow(cand) ? { potency: s.rules.strike.potency + (a.passives?.strikePotencyAdd || 0) } : manifest(s, a, cand.ability, cand);
-        dmg = Math.max(dmg, m.potency); self = 0;
+        const m = isBlow(cand) ? { potency: s.rules.strike.potency + (a.passives?.strikePotencyAdd || 0) } : cand.type === "ability" ? manifest(s, a, cand.ability, cand) : null;   // a Shove names no technique: nothing to read
+        if (m) { dmg = Math.max(dmg, m.potency); self = 0; }
       }
       const cMan = cand.type === "ability" ? manifest(s, a, cand.ability, cand) : null, inspiredUlt = !!cMan && !!H.inspiredPay?.(s, a, cMan);
       const cost = inspiredUlt ? 0 : cMan ? cMan.cost : 0;   // cand carries announce: an announced Feint prices at its 5 AP + 1 ΦF discount; an inspired ultimate pays no ΦF (it spends 1 Inspiration, priced below)
@@ -2998,7 +3089,8 @@
       const taste = TA && cand.type === "ability" && a.adhdChain?.ability ? Object.entries(TA.variety || {}).reduce((n, [k, v]) => hasTrait(a, k) ? n + v : n, 0) : 0;
       const variety = taste ? (a.adhdChain.ability === cand.ability ? -taste : taste) : 0;   // ADHD: something new appeals, the same again bores
       return dmg - self * 1.5 - cost * 0.3 - reserveCost(s, a, cand, cost) + variety + (pv.answerCost || 0) * (AM?.costWeight ?? 1) + (cand.announce ? 2 : 0) + spite - heed + playful + bait + curiousBonus(s, id, cand) + setupBo + rgBo + readyUlt + foundBonus
-        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + traceAiTerm("drowning", drownValue(s, a, pv)) + traceAiTerm("sumoRing", sumoRingValue(s, a, pv)) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0) + rivalChannelScore(s, a, cand) + rivalInterruptBonus(s, a, cand, pv);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe; RA3: channel tag and interrupt weight
+        // LB0 return (Bightline EX 2026-12-23): the release and denial prices belong to Shove; a shot that happens to push a foe off an exit must not collect them.
+        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + traceAiTerm("drowning", drownValue(s, a, pv)) + traceAiTerm("sumoRing", sumoRingValue(s, a, pv)) + traceAiTerm("shoveHold", cand.type === "shove" ? shoveHoldValue(s, a, pv) : 0) + traceAiTerm("shoveObjective", cand.type === "shove" ? shoveObjectiveValue(s, a, pv) : 0) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0) + rivalChannelScore(s, a, cand) + rivalInterruptBonus(s, a, cand, pv);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe; RA3: channel tag and interrupt weight
     }
     // ── In-match lessons (Mala, 2026-10-14: "AI should learn during the match if an attack is effective or not AND
     // understand why"). What a preview already shows (a Shield Wall across a line, a resistance in the damage sum) is
@@ -3111,6 +3203,30 @@
       const crackedFloe = (!gills && s.arena.map[y]?.[x] === "f" && ((s.arena.terrainDamage || {})[`${x},${y}`] || 0) >= 18 / 2) ? W.depth : 0;
       return depth + drift + (queued && !H.isFord(s, x, y) ? W.surge : 0) + crackedFloe;
     }
+    // LB0: a preview that frees a held ally prices the release (G10). Any ally whose hold is gone counts once; a resisted Shove moves nothing, so the hold stays and the term pays zero.
+    function shoveHoldValue(s, actor, pv) {
+      const R = s.rules.shoveAi; if (!R || !pv?.state) return 0;
+      let value = 0;
+      for (const [id, after] of Object.entries(pv.state.actors || {})) {
+        const before = s.actors[id]; if (!before || after.side !== actor.side || id === actor.id || after.defeated) continue;
+        if (!H.grappled(pv.state, after) && H.grappled(s, before)) value += R.holdBreak;
+      }
+      return value;
+    }
+    // LB0: a preview that pushes a foe off an objective tile (an escape exit or guard post, the rival's aim) prices the denial (G16). LB2 adds the bell.
+    function shoveObjectiveValue(s, actor, pv) {
+      const R = s.rules.shoveAi; if (!R || !pv?.state) return 0;
+      const goals = [...(s.modeSetup?.exits || []), ...(s.modeSetup?.guard?.tiles || [])];
+      const aim = rivalAimTile(s, actor); if (aim) goals.push(aim);
+      if (!goals.length) return 0;
+      const on = (x, y) => goals.some(([gx, gy]) => gx === x && gy === y);
+      let value = 0;
+      for (const [id, after] of Object.entries(pv.state.actors || {})) {
+        const before = s.actors[id]; if (!before || after.side === actor.side || after.defeated) continue;
+        if (on(before.x, before.y) && !on(after.x, after.y)) value += R.objective;
+      }
+      return value;
+    }
     // Sumo S1: a foe the action rings out (read from its preview) is worth a kill. Its own side needs no veto here: the step-out check runs
     // on the preview, so a move or shove that puts one of its own out already shows as that fighter defeated.
     function sumoRingValue(s, actor, pv) {
@@ -3123,6 +3239,17 @@
         if (after.ringOut && after.side !== actor.side) value += R.ringOut ?? 40;
       }
       return value;
+    }
+    // LB0 rework 2: a marked fighter off the clay wants back on before its turn ends. The grace broke the old
+    // preview-shows-defeated signal (a preview of staying out shows nothing wrong), so the step back is priced
+    // outright at the pick site: a move that puts a spared self back on the clay is worth the saved bout.
+    // (Scored here, not in sumoRingValue: that sees the post-move state, while the "was off clay" test needs
+    // the pre-move actor and the destination.)
+    function stepBackValue(s, a, to) {
+      if (s.modeSetup?.mode !== "sumo" || !to || a.noRingOutOwnerTurns == null) return 0;
+      const MR = H.modeRules, R = s.rules.sumoAi || {};
+      if (!MR?.onClay || MR.onClay(s.modeSetup, a.x, a.y) || !MR.onClay(s.modeSetup, to[0], to[1])) return 0;
+      return R.stepBack ?? R.ringOut ?? 40;
     }
     // DI2, breaking: a preview in which a foe newly has Drowning scores +8 times waterAi.displacement (an ally, -8 times),
     // whatever the cause — a cracked floe breaking under them, not only a shove. Units the preview moved are skipped here;

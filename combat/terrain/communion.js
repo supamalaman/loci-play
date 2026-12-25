@@ -28,12 +28,23 @@
     const sp = V.species[type]; if (!sp) return null;
     const f = D.forms[sp.form]; if (!f) return null;
     const o = D.species[type] || {};
+    if (o.field) return { type, common: sp.common, name: sp.common, form: sp.form, carnivorous: false, field: o.field, provisional: !!sp.provisional,   // a moss: ground, not a body
+      difficulty: f.difficulty, need: f.difficulty, phi: R.phiBase + R.phiPerDifficulty * f.difficulty, aura: f.aura };
     const difficulty = Math.min(5, (o.difficulty ?? f.difficulty) + (sp.carnivorous ? R.carnivorousDifficultyAdd : 0));
     return { type, common: sp.common, name: o.name || `${sp.common} (communed)`, form: sp.form, carnivorous: !!sp.carnivorous, ...(sp.origin === "mythic" ? { mythic: true } : {}),
       hp: o.hp ?? f.hp, difficulty, need: difficulty, phi: R.phiBase + R.phiPerDifficulty * difficulty,
       primary: o.primary || f.primary, secondary: o.secondary || f.secondary, aura: o.aura || f.aura, ...(o.signature ? { signature: o.signature } : {}),
       ...(o.identity ? { identity: { ...o.identity, traits: (o.identity.traits || []).slice() } } : {}) };   // the species-profile override (Šammu nikitti SN1a)
   }
+
+  // May this plant be studied and communed with at all? Everything but a moss, which waits for rules.bryophyte.released.
+  const ready = (p) => !!p && (!p.field || !!R.bryophyte?.released);
+  // What a right answer earns, in one sentence, for every menu that offers it.
+  const promise = (p, hp = p.hp) => p.field ? `Answer its question and it spreads into living ground of up to ${R.bryophyte.seedTiles} tiles on your side. It is ground, not an ally, so you can still have a communed plant beside you.`
+    : `Answer its question and it fights beside you as ${p.name} (${hp} LF). It is not fodder: if it dies, its body stays and Gaia thinks less of you.`;
+  // What the question window says a right answer brings.
+  const outcome = (p, hp = p.hp) => p.field ? `then spreads into living ground of up to ${R.bryophyte.seedTiles} tiles on your side`
+    : `then steps out as ${p.name} (${hp} LF) and fights until its life runs out`;
 
   function observe(familiarity = 0, invest = R.observeStep, hiker = false) {
     const spend = Math.max(R.observeStep, Math.min(R.observeMax, Math.floor(invest / R.observeStep) * R.observeStep));
@@ -47,8 +58,9 @@
     if (!p) return no("Only a living plant can be communed with.");
     if (obj.hp <= 0) return no("That plant is gone.");
     if (obj.dead) return no(`The ${p.common} is dead. Nothing answers.`);
+    if (!ready(p)) return no(`The ${p.common} does not answer yet.`);
     if (closed) return no(`The ${p.common} has closed to you for this battle.`);
-    if (active >= R.maxActive) return no("You are already communing with a plant. One at a time.");
+    if (!p.field && active >= R.maxActive) return no("You are already communing with a plant. One at a time.");
     if (familiarity < p.need) return no(`Observe the ${p.common} first (${familiarity}/${p.need} familiarity).`);
     if (dist > R.range) return no("Stand beside the plant to commune with it.");
     if (ap < R.communeAp) return no(`Communing needs ${R.communeAp} action points.`);
@@ -60,6 +72,7 @@
     const sp = V.species[type] || {};
     const fits = (q) => !q.for || (q.for.species ? q.for.species === type : q.for.form ? q.for.form === sp.form : q.for.carnivorous ? !!sp.carnivorous : true);
     if (sp.origin === "mythic") return D.questions.filter((q) => q.for?.species === type);   // a plant of myth asks only its own question: no real botany quiz (Šammu nikitti SN1a)
+    if (sp.form === "bryophyte") return D.questions.filter((q) => q.for && fits(q));   // a moss has no roots, wood or leaf pores to ask about
     const all = D.questions.filter(fits), narrow = all.filter((q) => q.for);
     return narrow.length ? narrow.concat(all.filter((q) => !q.for)) : all;
   }
@@ -170,5 +183,5 @@
     return { ...account, self: { ...(account.self || {}), traits: [...(account.self?.traits || []), { id: IG.rules.learnedTrait, name: T.name, kind: "trait", depth: 1, category: "psychology", text: T.text, apparent: true, known: true }] } };
   }
 
-  return { rules: R, data: D, profile, observe, canCommune, ingredients: IG, totemOf, canWakeIngredients, canCommuneIngredient, settleKitchen, totemAura, wakeValue, pickQuestion, questionFor, scoreAnswer, makeAlly, corpseObject, promoteToTreeant, revertTreeant };
+  return { rules: R, data: D, profile, ready, promise, outcome, observe, canCommune, ingredients: IG, totemOf, canWakeIngredients, canCommuneIngredient, settleKitchen, totemAura, wakeValue, pickQuestion, questionFor, scoreAnswer, makeAlly, corpseObject, promoteToTreeant, revertTreeant };
 });

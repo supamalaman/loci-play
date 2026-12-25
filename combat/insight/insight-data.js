@@ -967,6 +967,10 @@
       { kind: "tell", text: "Cross her line and the wolf bites; hit her friends and she takes it.", difficulty: 1 },
       { kind: "tell", text: "She keeps to the shade: baked paving in the heat costs her twice what it costs anyone else.", difficulty: 2 },
       { kind: "realization", text: "Stay outside two tiles and shoot whoever stands apart from her, or fight her in the sun.", difficulty: 2, deep: true } ] },
+    duck_goliath: { traits: ["competitive", "stubborn"], obs: [
+      { kind: "tell", text: "The stones light when he gains ground.", difficulty: 1 },
+      { kind: "weakness", text: "Shove him and two go dark. Meet him and he has no ground to gain.", difficulty: 1 },
+      { kind: "realization", text: "Running is what he wants.", difficulty: 2 } ] },
     snail_knight: { traits: ["heavyArmor", "animatedBody", "slimeBody"], obs: [
       { kind: "tell", text: "His shell plates ring when anything hits them, and he barely notices.", difficulty: 1 },
       { kind: "tell", text: "He moves like he has all day, two steps where anyone else takes three.", difficulty: 1 },
@@ -1102,6 +1106,13 @@
       { kind: "tell", text: "Taps the chest plate once before the first shot: the suit is already the tool.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Break the woven site on their body. Without it the lance refuses.", difficulty: 1 },
       { kind: "realization", text: "The first setup is free. After that, destroy the workstation and stay off adjacent tiles so the call has no door.", difficulty: 2 } ] },
+    // Police pursuit PP5: the General's traits, and the Trooper's with the drill held as a trait of their own (nobody wears a suit here, so no crew training).
+    navy_officer: { traits: ["proud", "stubborn", "loyal", "dutiful"], obs: [
+      { kind: "tell", text: "Looks at the target, then at whoever will carry the order there.", difficulty: 1 },
+      { kind: "weakness", channel: "albedo", text: "With nobody left to order, most of the plan is gone.", difficulty: 2 } ] },
+    tech_fighter: { traits: ["heavyArmor", "dutiful", "steward", "orgoniteDrilled"], obs: [
+      { kind: "tell", text: "The light in the chest comes up before the first shot.", difficulty: 1 },
+      { kind: "weakness", channel: "nigredo", text: "The woven site on their body takes the shots first. Break it and they land, until it grows back on their turn.", difficulty: 1 } ] },
     leviathan_suit: { traits: ["hardy", "restless", "dreamer"], crew: ["orgoniteDrilled"], obs: [
       { kind: "tell", text: "The suit hums like a plant under glass before they steal a breath of the present.", difficulty: 1 },
       { kind: "weakness", channel: "citrinitas", text: "Kill the plant. Pulse has nothing to restore; the merge only mends and knocks.", difficulty: 1 },

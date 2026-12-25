@@ -189,6 +189,7 @@
   // reading the place; communing stays at full value, since a plant that answers now is a bodyguard (Mala, 2026-10-14).
   const inDanger=(s,a)=>a.lf<a.maxLF*0.4||(a.lastHit&&s.round-a.lastHit.round<=1);
   const DANGER_MUL=0.25;
+  // A moss (p.field) is skipped: in v1 the computer never seeds living ground (claude-bryophyte-spec, Reach table).
   function plantPlan(s,a,h){
     if(!h.Communion||!eligible(a))return [];
     if(!nature(a))return [];   // an interest in plants is a trait, on either side (R-20261213-81; was: everyone on the player's side, 2026-10-20)
@@ -197,7 +198,7 @@
     const reachable=h.paths(s,a.x,a.y,999,"move"),out=[];
     for(const o of s.arena.objects||[]){
       const p=o.kind==="plant"&&!o.dead&&o.hp>0&&!book.closed[o.id]&&h.Communion.profile(o.type);
-      if(!p||h.actorAt(s,o.x,o.y)||a.pf+h.communeDiscount(a)<p.phi||!h.dreamSame(s,a.x,a.y,o.x,o.y))continue;
+      if(!p||p.field||h.actorAt(s,o.x,o.y)||a.pf+h.communeDiscount(a)<p.phi||!h.dreamSame(s,a.x,a.y,o.x,o.y))continue;
       const adjacent=[[o.x+1,o.y],[o.x-1,o.y],[o.x,o.y+1],[o.x,o.y-1]].map(at=>({at,path:reachable.pathTo(...at)})).filter(v=>v.path);
       adjacent.sort((x,y)=>x.path.length-y.path.length);
       if(!adjacent.length)continue;

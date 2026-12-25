@@ -19,6 +19,15 @@
     // Insight for information enemies (claude-ai-insight-spec IN1): an AI-run unit's Exploit is a mark of its own on the target,
     // `target.insightMarks[markerId]`, so it never touches the player's one `exploited` slot. INFO: the traits that live by what they learn.
     const INFO = ["scout", "discernment", "truthSeeker"];
+    // Where a moss would take root (Communion L5): its own tile, then the nearest open ones within seedReach, seedTiles in all. Nothing is changed
+    // here: { ok, tiles } or { ok: false, error }, so a commune that could not root is refused before it is paid for.
+    function mossGround(s, a, obj, prof) {
+      const R = Communion.rules.bryophyte, near = [];
+      for (let y = obj.y - R.seedReach; y <= obj.y + R.seedReach; y++) for (let x = obj.x - R.seedReach; x <= obj.x + R.seedReach; x++) if (dist(s, x, y, obj.x, obj.y) <= R.seedReach) near.push([x, y]);
+      near.sort((p, q) => dist(s, ...p, obj.x, obj.y) - dist(s, ...q, obj.x, obj.y));   // a stable sort: reading order breaks ties
+      const r = H.seedField(s, a, prof.field, near, true);
+      return r.ok ? { ok: true, tiles: r.tiles.slice(0, R.seedTiles) } : r;
+    }
     // The weakness card `a` may mark on `t`: one it knows by its own look if it holds an INFO trait, else one it was told in a
     // report; and only in a channel it can deal with a technique it has or with its Strike. Null when there is none.
     function markableWeakness(s, a, t) {
@@ -307,6 +316,7 @@
         const obj = (s.arena.objects || []).find(o => o.id === act.object && o.kind === "plant" && o.hp > 0);
         const prof = obj && Communion.profile(obj.type);
         if (!prof) return "Choose a living plant to observe.";
+        if (!Communion.ready(prof)) return `The ${prof.common} does not answer yet.`;
         if (obj.dead) return `The ${prof.common} is dead. There is nothing left to study.`;
         if (dist(s, a.x, a.y, obj.x, obj.y) > Communion.rules.observeRange) return `Move within ${Communion.rules.observeRange} tiles to observe the ${prof.common}.`;
         if (dist(s, a.x, a.y, obj.x, obj.y) > 1 && !hasSight(s, a.x, a.y, obj.x, obj.y)) return "You need a clear line of sight to observe that plant.";
@@ -344,7 +354,7 @@
         const step = forYou ? H.Observation.nextStep({ kind: "plant", ready, closed: !!book.closed?.[obj.id], need: prof.need, fam, step: Communion.rules.observeStep, bonus, dist: d, range: Communion.rules.range, deed: "perform the ritual", ritual: "Commune", ap: Communion.rules.communeAp, phi, common: prof.common }) : null;   // O2a: the one next-step vocabulary (same strings O1 printed)
         const next = step ? ` ${step.text}` : "";
         log(s, { kind: "observePlant", actor: a.id, ready, tiles: [[obj.x, obj.y]], text: `${a.name} ${deep ? "investigates" : "studies"} the ${prof.common}: familiarity ${fam}/${prof.need}.${clue ? ` Study note: ${clue}` : ""}${next}`,
-          why: [...(youngNote ? [youngNote] : []), `As an ally: ${prof.name}, ${Math.round(prof.hp * communeHpMul(a))} LF, ${conceptName(prof.primary)} with ${conceptName(prof.secondary)}.`, `Communing costs ${Communion.rules.communeAp} action points and ${phi} ΦF from an adjacent tile.`, ...communeWhy(a), ...(hiker ? ["Hiker: +1 familiarity for reading the ground."] : []), ...(botanist ? [`Field Botany: +${BT.observeBonus} familiarity for knowing what they are looking at.`] : []), ...(H.perfectRecall?.(a) ? ["Perfect Recall: +1 familiarity; study notes stay with you."] : [])] });
+          why: [...(youngNote ? [youngNote] : []), prof.field ? `${Communion.promise(prof)}${prof.provisional ? " Its exact species is not settled yet." : ""}` : `As an ally: ${prof.name}, ${Math.round(prof.hp * communeHpMul(a))} LF, ${conceptName(prof.primary)} with ${conceptName(prof.secondary)}.`, `Communing costs ${Communion.rules.communeAp} action points and ${phi} ΦF from an adjacent tile.`, ...communeWhy(a), ...(hiker ? ["Hiker: +1 familiarity for reading the ground."] : []), ...(botanist ? [`Field Botany: +${BT.observeBonus} familiarity for knowing what they are looking at.`] : []), ...(H.perfectRecall?.(a) ? ["Perfect Recall: +1 familiarity; study notes stay with you."] : [])] });
       },
       communeIngredient(s, a, act) {   // Ingredient totems (spec claude-ingredient-totems-spec T1): wake an ingredient from the pack or an adjacent pickup
         if (!Communion?.canCommuneIngredient) return "Ingredient communion is unavailable.";
@@ -381,8 +391,10 @@
         const can = Communion.canCommune({ obj, familiarity: obj ? book.familiarity[obj.id] || 0 : 0, active, closed: !!(obj && book.closed[obj.id]),
           ap: a.tempo, pf: a.pf + communeDiscount(a), dist: obj ? dist(s, a.x, a.y, obj.x, obj.y) : 99 });
         if (!can.ok) return can.reason;
-        if (actorAt(s, obj.x, obj.y)) return "Someone is standing in that plant.";
-        const prof = can.profile, q = Communion.questionFor(obj, s.seed);   // Observe teaches: one question per plant per battle
+        const prof = can.profile;
+        if (!prof.field && actorAt(s, obj.x, obj.y)) return "Someone is standing in that plant.";
+        const mat = prof.field ? mossGround(s, a, obj, prof) : null; if (mat && !mat.ok) return mat.error;   // before the price: a moss with nowhere to grow is refused
+        const q = Communion.questionFor(obj, s.seed);   // Observe teaches: one question per plant per battle
         if (!q || q.id !== act.questionId) return "The plant's question is no longer current.";
         const score = Communion.scoreAnswer(q.id, act.answer);
         const spend = spendTempo(s, a, Communion.rules.communeAp, `Commune with ${prof.common}`); if (spend) return spend;
@@ -390,6 +402,12 @@
         if (!score.correct) { H.Exposure.communed(s, a);
           book.closed[obj.id] = true;
           log(s, { kind: "communeFail", actor: a.id, tiles: [[obj.x, obj.y]], text: `The ${prof.common} does not answer ${a.name}. ${score.explain}`, why: ["A wrong answer closes that plant to you for the rest of the battle. It will not answer you again this battle."] });
+          return;
+        }
+        if (mat) {   // a moss becomes ground on this side; nobody steps out, so the communed ally's place stays free
+          s.arena.objects = s.arena.objects.filter((o) => o.id !== obj.id); H.Exposure.communed(s, a);
+          log(s, { kind: "communeField", actor: a.id, tiles: mat.tiles, plant: { id: obj.id, type: obj.type }, text: `The ${prof.common} answers ${a.name} and spreads underfoot. ${score.explain}`, why: [H.wildRules.data.fields[prof.field].text] });
+          H.seedField(s, a, prof.field, mat.tiles);
           return;
         }
         const ally = communeAlly(s, a, obj); H.Exposure.communed(s, a);   // Exposure: the borrowed boons are for one commune
@@ -626,13 +644,13 @@
       observePlant: { type: "observePlant", drawer: "observe", options(s, a, extra = {}) {
         if (!Communion || !s.communion || !Communion.rules.released) return [];
         const R = Communion.rules, book = H.Observation.plantBook(s, a), spend = studySpend(R, extra.invest ?? R.observeStep);
-        return nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.profile(o.type) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange))
+        return nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.ready(Communion.profile(o.type)) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange))
           .filter((o) => (book.familiarity[o.id] || 0) < Communion.profile(o.type).need).map((o) => {
             const pr = Communion.profile(o.type), fam = book.familiarity[o.id] || 0;
             const sees = dist(s, a.x, a.y, o.x, o.y) <= 1 || hasSight(s, a.x, a.y, o.x, o.y);
             return judge(s, { type: "observePlant", actor: a.id, object: o.id, invest: spend }, extra,
               `${pr.common} · plant · ${fam}/${pr.need} known · ${spend} AP${sees ? "" : " · unseen"}`, spend,
-              `Know a plant well enough and it will answer you. As an ally: ${pr.name}, ${Math.round(pr.hp * communeHpMul(a))} LF. If it dies fighting for you, Gaia will hold it against you.`);
+              pr.field ? `Know a moss well enough and it will answer you. ${Communion.promise(pr)}` : `Know a plant well enough and it will answer you. As an ally: ${pr.name}, ${Math.round(pr.hp * communeHpMul(a))} LF. If it dies fighting for you, Gaia will hold it against you.`);
           });
       } },
       observeStructure: { type: "observeStructure", drawer: "observe", options(s, a, extra = {}) {
@@ -695,7 +713,7 @@
         const studies = [];
         if (Communion && s.communion && Communion.rules.released) {
           const R = Communion.rules, book = H.Observation.plantBook(s, a);
-          studies.push(...nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.profile(o.type) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange))
+          studies.push(...nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.ready(Communion.profile(o.type)) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange))
             .filter((o) => (book.familiarity[o.id] || 0) < Communion.profile(o.type).need).map((o) => ({ o, pr: Communion.profile(o.type), fam: book.familiarity[o.id] || 0, kind: "plant" })));
         }
         if (Tsukumogami && s.tsukumogami && (a.traits || []).some((t) => (t.id || t) === "animist") && Tsukumogami.rules.released) {
@@ -768,12 +786,12 @@
       commune: { type: "commune", drawer: "rituals", options(s, a, extra = {}) {
         if (!Communion || !s.communion || !Communion.rules.released) return [];
         const R = Communion.rules, book = H.Observation.plantBook(s, a);
-        return nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.profile(o.type) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange))
+        return nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.ready(Communion.profile(o.type)) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange))
           .filter((o) => (book.familiarity[o.id] || 0) >= Communion.profile(o.type).need).map((o) => {
             const pr = Communion.profile(o.type), q = Communion.questionFor(o, s.seed);
             return judge(s, { type: "commune", actor: a.id, object: o.id, questionId: q?.id }, extra,
               `Commune with ${pr.common} ▸ ${R.communeAp} AP + ${Math.max(0, pr.phi - communeDiscount(a))} ΦF`, R.communeAp,
-              `Answer its question and it fights beside you as ${pr.name} (${pr.hp} LF). It is not fodder: if it dies, its body stays and Gaia thinks less of you.`);
+              Communion.promise(pr));
           });
       } },
       communeIngredient: { type: "communeIngredient", drawer: "rituals", options(s, a, extra = {}) {

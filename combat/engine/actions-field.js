@@ -1,5 +1,5 @@
 "use strict";
-// Actions, the field family: touristPhoto, touristExit, touristDepart, callCut, placeTrap, disarm, plantOrgonite, mendVerb, tendVerb, salvageVerb, chooseVerse, discardVerse, dismissUlaula, harvest.
+// Actions, the field family: touristPhoto, touristExit, touristDepart, callCut, placeTrap, disarm, plantOrgonite, mendVerb, tendVerb, salvageVerb, chooseVerse, discardVerse, dismissUlaula, harvest, interact.
 // Split out of actions.js on 2026-11-11 (tools/split-actions.mjs, action seams A2; the map is tools/action-families.json,
 // the lookup docs/action-families.md). Not a module in its own right and not in engine.js's ENGINE_PARTS: actions.js
 // installs it with the host object H and K, the names actions.js has in its own scope (K.handlers is the action table).
@@ -12,6 +12,7 @@
   return (function () {
     const { Director, Performers, Traps, Vows, ab, actorAt, checkOutcome, classH, dist, hasSight, hasTrait, inside, log, spendTempo, tileAt } = H;
     const { OG, Orders, VerbTech, apply, targeting } = K;
+    H.Interact = typeof module === "object" && module.exports ? require("../interact/interact.js") : globalThis.ConceptCombatInteract || null;   // turns.js asks it what a sit is owed
     const family = {
       perform(s, a) {   // Sumo S2 (crowd/perform deed): play to the crowd. 20 AP and 1 Inspiration, once a battle; Fame's perform row reads inspirationPerformed.
         if (s.modeSetup?.mode !== "sumo") return "There is no crowd here: a performance needs the bout.";
@@ -161,6 +162,7 @@
         const bad = SH.harvestError(s, a, obj); if (bad) return bad;
         return SH.applyHarvest(s, a, obj, { spendTempo, log }) || undefined;
       },
+      interact(s, a, act) { return H.Interact ? H.Interact.use(s, a, act, H) : "There is nothing to use here."; },   // IX1: a thing beside you, by its tile (interact/interact.js)
     };
     for (const type of Object.keys(family)) if (Object.prototype.hasOwnProperty.call(K.handlers, type)) throw new Error(`action type ${type} is installed twice (actions-field.js)`);
     Object.assign(K.handlers, family);
@@ -201,7 +203,12 @@
         return [{ act: { type: "perform", actor: a.id }, label: "Perform for the crowd · 20 AP · 1 Inspiration", cost: 20, off: !!off, why: off, help: "Play to the crowd once this bout: Fame remembers a performance." }];
       } },
     };
+    const interactCards = {
+      interact: { type: "interact", drawer: "interact", options(s, a, extra = {}) { return H.Interact ? H.Interact.rows(s, a, H, extra.preview || ((st, ac) => H.preview(st, ac))) : []; } },
+    };
     H.actionCards ||= {};
+    for (const type of Object.keys(interactCards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-field.js)`);
+    Object.assign(H.actionCards, interactCards);
     for (const type of Object.keys(pipCards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-field.js)`);
     Object.assign(H.actionCards, pipCards);
     for (const type of Object.keys(harvestCards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-field.js)`);

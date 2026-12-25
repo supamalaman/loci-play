@@ -168,12 +168,12 @@
       "walk": {"x":69,"y":45,"w":46,"tilt":0}
     },
     "archivist": {
-      "block": {"x":145,"y":145,"w":62,"tilt":0},
-      "cast": {"x":150,"y":165,"w":60,"tilt":0},
-      "idle": {"x":105,"y":62,"w":62,"tilt":0},
-      "knocked-out": {"x":255,"y":75,"w":60,"tilt":10},
-      "punch": {"x":106,"y":62,"w":62,"tilt":0},
-      "walk": {"x":192,"y":58,"w":60,"tilt":0}
+      "block": {"x":142,"y":146,"w":62,"tilt":0},
+      "cast": {"x":156,"y":166,"w":60,"tilt":0},
+      "idle": {"x":106,"y":63,"w":62,"tilt":0},
+      "knocked-out": {"x":252,"y":66,"w":60,"tilt":10},
+      "punch": {"x":107,"y":62,"w":62,"tilt":0},
+      "walk": {"x":192,"y":59,"w":60,"tilt":0}
     },
     "archivist-kaiba": {
       "block": {"x":197,"y":54,"w":56,"tilt":0},
@@ -208,6 +208,22 @@
       "punch": {"x":194,"y":47,"w":28,"tilt":0},
       "ultimate": {"x":214,"y":171,"w":28,"tilt":0},
       "walk": {"x":189,"y":47,"w":28,"tilt":0}
+    },
+    "astral_security": {
+      "block": {"x":90,"y":45,"w":22,"tilt":0},
+      "cast": {"x":70,"y":34,"w":23,"tilt":0},
+      "cast-def": {"x":81,"y":29,"w":24,"tilt":0},
+      "cast-off": {"x":70,"y":34,"w":23,"tilt":0},
+      "dodge": {"x":133,"y":25,"w":20,"tilt":10},
+      "idle": {"x":79,"y":30,"w":22,"tilt":0},
+      "knockback": {"x":111,"y":26,"w":20,"tilt":10},
+      "knocked-out": {"x":51,"y":51,"w":24,"tilt":-90},
+      "punch": {"x":89,"y":37,"w":20,"tilt":0},
+      "punch-2": {"x":90,"y":28,"w":20,"tilt":0},
+      "ultimate": {"x":270,"y":39,"w":25,"tilt":0},
+      "walk": {"x":71,"y":25,"w":21,"tilt":0},
+      "walk-2": {"x":68,"y":25,"w":21,"tilt":0},
+      "walk-3": {"x":66,"y":25,"w":21,"tilt":0}
     },
     "astronaut": {
       "block": {"x":201,"y":71,"w":80,"tilt":0},
@@ -262,6 +278,14 @@
       "punch": {"x":170,"y":71,"w":58,"tilt":0},
       "ultimate": {"x":100,"y":159,"w":58,"tilt":-40},
       "walk": {"x":112,"y":71,"w":60,"tilt":0}
+    },
+    "bard-artificer": {
+      "block": {"x":209,"y":79,"w":60,"tilt":0},
+      "cast": {"x":205,"y":145,"w":63,"tilt":0},
+      "idle": {"x":164,"y":110,"w":66,"tilt":0},
+      "knocked-out": {"x":351,"y":227,"w":48,"tilt":70},
+      "punch": {"x":243,"y":120,"w":68,"tilt":0},
+      "walk": {"x":213,"y":81,"w":58,"tilt":0}
     },
     "bastet": {
       "block": {"x":146,"y":64,"w":42,"tilt":0},
@@ -399,6 +423,106 @@
       "punch": {"x":299,"y":147,"w":70,"tilt":0},
       "walk": {"x":196,"y":126,"w":70,"tilt":0}
     },
+    "commune-birdOfParadise": {
+      "block": {"x":144,"y":181,"w":33,"tilt":0},
+      "cast": {"x":135,"y":149,"w":33,"tilt":0},
+      "cast-def": {"x":118,"y":152,"w":33,"tilt":0},
+      "dodge": {"x":181,"y":153,"w":36,"tilt":15},
+      "idle": {"x":109,"y":112,"w":33,"tilt":0},
+      "knockback": {"x":107,"y":73,"w":33,"tilt":-20},
+      "knocked-out": {"x":211,"y":109,"w":33,"tilt":20},
+      "punch": {"x":135,"y":149,"w":33,"tilt":0},
+      "walk": {"x":141,"y":105,"w":31,"tilt":0}
+    },
+    "commune-bristlecone": {
+      "block": {"x":151,"y":131,"w":24,"tilt":0},
+      "cast": {"x":137,"y":75,"w":24,"tilt":0},
+      "cast-def": {"x":131,"y":97,"w":24,"tilt":0},
+      "cast-off": {"x":137,"y":75,"w":24,"tilt":0},
+      "dodge": {"x":37,"y":78,"w":24,"tilt":-15},
+      "idle": {"x":112,"y":59,"w":24,"tilt":0},
+      "knockback": {"x":143,"y":73,"w":24,"tilt":0},
+      "knocked-out": {"x":199,"y":88,"w":27,"tilt":30},
+      "punch": {"x":106,"y":62,"w":24,"tilt":0},
+      "ultimate": {"x":175,"y":92,"w":24,"tilt":0},
+      "walk": {"x":206,"y":56,"w":24,"tilt":0}
+    },
+    "commune-cobraLily": {
+      "block": {"x":119,"y":108,"w":62,"tilt":0},
+      "cast": {"x":155,"y":74,"w":62,"tilt":0},
+      "cast-def": {"x":136,"y":77,"w":66,"tilt":-30},
+      "dodge": {"x":194,"y":87,"w":66,"tilt":15},
+      "idle": {"x":134,"y":70,"w":62,"tilt":0},
+      "knockback": {"x":170,"y":77,"w":66,"tilt":-30},
+      "knocked-out": {"x":201,"y":113,"w":62,"tilt":20},
+      "punch": {"x":155,"y":74,"w":62,"tilt":0},
+      "walk": {"x":163,"y":70,"w":60,"tilt":0}
+    },
+    "commune-koa": {
+      "block": {"x":214,"y":135,"w":46,"tilt":0},
+      "cast": {"x":165,"y":147,"w":41,"tilt":0},
+      "cast-def": {"x":128,"y":68,"w":41,"tilt":0},
+      "dodge": {"x":240,"y":98,"w":44,"tilt":0},
+      "idle": {"x":144,"y":79,"w":41,"tilt":0},
+      "knockback": {"x":282,"y":95,"w":41,"tilt":0},
+      "knocked-out": {"x":275,"y":109,"w":41,"tilt":20},
+      "punch": {"x":165,"y":147,"w":41,"tilt":0},
+      "walk": {"x":188,"y":89,"w":44,"tilt":0}
+    },
+    "commune-mockOrange": {
+      "block": {"x":71,"y":59,"w":25,"tilt":0},
+      "cast": {"x":150,"y":65,"w":25,"tilt":0},
+      "cast-off": {"x":167,"y":63,"w":25,"tilt":0},
+      "dodge": {"x":170,"y":57,"w":25,"tilt":15},
+      "idle": {"x":93,"y":74,"w":25,"tilt":0},
+      "knockback": {"x":126,"y":52,"w":22,"tilt":0},
+      "knocked-out": {"x":77,"y":50,"w":25,"tilt":0},
+      "punch": {"x":140,"y":74,"w":25,"tilt":0},
+      "walk": {"x":86,"y":74,"w":25,"tilt":0}
+    },
+    "commune-naupaka": {
+      "block": {"x":194,"y":125,"w":32,"tilt":0},
+      "cast": {"x":159,"y":137,"w":32,"tilt":0},
+      "cast-def": {"x":161,"y":74,"w":32,"tilt":-10},
+      "dodge": {"x":225,"y":133,"w":34,"tilt":15},
+      "idle": {"x":151,"y":58,"w":32,"tilt":0},
+      "knockback": {"x":125,"y":78,"w":32,"tilt":-20},
+      "knocked-out": {"x":275,"y":84,"w":32,"tilt":60},
+      "punch": {"x":159,"y":137,"w":32,"tilt":0},
+      "walk": {"x":200,"y":63,"w":32,"tilt":0}
+    },
+    "commune-ohelo": {
+      "block": {"x":164,"y":97,"w":32,"tilt":0},
+      "cast": {"x":125,"y":100,"w":30,"tilt":0},
+      "cast-def": {"x":107,"y":66,"w":32,"tilt":0},
+      "dodge": {"x":247,"y":107,"w":32,"tilt":0},
+      "idle": {"x":110,"y":46,"w":30,"tilt":0},
+      "knockback": {"x":144,"y":51,"w":30,"tilt":0},
+      "knocked-out": {"x":247,"y":96,"w":32,"tilt":60},
+      "punch": {"x":125,"y":100,"w":30,"tilt":0},
+      "walk": {"x":149,"y":48,"w":30,"tilt":0}
+    },
+    "commune-pitcherPlant": {
+      "block": {"x":127,"y":120,"w":69,"tilt":0},
+      "cast": {"x":99,"y":105,"w":75,"tilt":0},
+      "cast-def": {"x":115,"y":68,"w":80,"tilt":0},
+      "dodge": {"x":196,"y":79,"w":71,"tilt":15},
+      "idle": {"x":117,"y":71,"w":75,"tilt":0},
+      "knockback": {"x":131,"y":79,"w":71,"tilt":0},
+      "knocked-out": {"x":228,"y":73,"w":75,"tilt":0},
+      "punch": {"x":99,"y":105,"w":75,"tilt":0},
+      "walk": {"x":163,"y":63,"w":75,"tilt":0}
+    },
+    "commune-ukiuki": {
+      "block": {"x":145,"y":163,"w":34,"tilt":0},
+      "cast": {"x":115,"y":132,"w":34,"tilt":0},
+      "cast-def": {"x":99,"y":106,"w":34,"tilt":0},
+      "dodge": {"x":242,"y":130,"w":31,"tilt":20},
+      "idle": {"x":118,"y":75,"w":31,"tilt":0},
+      "knocked-out": {"x":240,"y":96,"w":34,"tilt":60},
+      "punch": {"x":115,"y":132,"w":34,"tilt":0},
+      "walk": {"x":165,"y":77,"w":31,"tilt":0}
+    },
     "creature-combat": {
       "cast": {"x":109,"y":67,"w":40,"tilt":0},
       "cast-off": {"x":94,"y":92,"w":40,"tilt":0},
@@ -482,12 +606,12 @@
       "walk": {"x":149,"y":81,"w":62,"tilt":0}
     },
     "devouring_mother": {
-      "block": {"x":160,"y":86,"w":48,"tilt":0},
-      "cast": {"x":265,"y":127,"w":48,"tilt":-20},
-      "idle": {"x":181,"y":83,"w":48,"tilt":0},
-      "knocked-out": {"x":287,"y":183,"w":48,"tilt":0},
-      "punch": {"x":255,"y":85,"w":48,"tilt":0},
-      "walk": {"x":308,"y":75,"w":48,"tilt":0}
+      "block": {"x":190,"y":90,"w":48,"tilt":0},
+      "cast": {"x":273,"y":176,"w":48,"tilt":-20},
+      "idle": {"x":221,"y":86,"w":48,"tilt":0},
+      "knocked-out": {"x":322,"y":80,"w":48,"tilt":0},
+      "punch": {"x":261,"y":98,"w":48,"tilt":0},
+      "walk": {"x":317,"y":78,"w":48,"tilt":0}
     },
     "director": {
       "block": {"x":73,"y":38,"w":24,"tilt":0},
@@ -500,6 +624,19 @@
       "knocked-out": {"x":78,"y":68,"w":24,"tilt":0},
       "punch": {"x":82,"y":29,"w":24,"tilt":0},
       "walk": {"x":90,"y":28,"w":24,"tilt":0}
+    },
+    "disheveled_politician": {
+      "block": {"x":137,"y":32,"w":36,"tilt":5},
+      "cast": {"x":99,"y":28,"w":38,"tilt":0},
+      "cast-def": {"x":156,"y":40,"w":38,"tilt":5},
+      "cast-off": {"x":99,"y":28,"w":38,"tilt":0},
+      "dodge": {"x":141,"y":36,"w":38,"tilt":5},
+      "idle": {"x":106,"y":33,"w":38,"tilt":10},
+      "knockback": {"x":75,"y":47,"w":38,"tilt":-20},
+      "knocked-out": {"x":126,"y":59,"w":38,"tilt":20},
+      "punch": {"x":97,"y":39,"w":38,"tilt":0},
+      "ultimate": {"x":164,"y":53,"w":26,"tilt":0},
+      "walk": {"x":172,"y":36,"w":38,"tilt":10}
     },
     "doctor": {
       "block": {"x":136,"y":57,"w":60,"tilt":0},
@@ -591,6 +728,17 @@
       "punch": {"x":181,"y":67,"w":24,"tilt":0},
       "ultimate": {"x":166,"y":79,"w":24,"tilt":0},
       "walk": {"x":154,"y":31,"w":24,"tilt":0}
+    },
+    "feral-pig": {
+      "block": {"x":169,"y":147,"w":62,"tilt":0},
+      "cast": {"x":246,"y":110,"w":67,"tilt":0},
+      "dodge": {"x":218,"y":64,"w":54,"tilt":0},
+      "idle": {"x":219,"y":97,"w":71,"tilt":0},
+      "knockback": {"x":174,"y":43,"w":59,"tilt":-50},
+      "knocked-out": {"x":67,"y":78,"w":59,"tilt":0},
+      "punch": {"x":272,"y":109,"w":65,"tilt":0},
+      "ultimate": {"x":222,"y":69,"w":57,"tilt":-20},
+      "walk": {"x":225,"y":100,"w":64,"tilt":0}
     },
     "ferryman": {
       "block": {"x":147,"y":67,"w":26,"tilt":0},
@@ -691,6 +839,19 @@
       "punch": {"x":175,"y":67,"w":46,"tilt":0},
       "walk": {"x":123,"y":68,"w":46,"tilt":0}
     },
+    "golden-relic-hunter": {
+      "block": {"x":122,"y":37,"w":37,"tilt":0},
+      "cast": {"x":125,"y":42,"w":39,"tilt":0},
+      "cast-def": {"x":118,"y":34,"w":40,"tilt":0},
+      "cast-off": {"x":125,"y":42,"w":39,"tilt":0},
+      "dodge": {"x":79,"y":38,"w":39,"tilt":0},
+      "idle": {"x":107,"y":37,"w":41,"tilt":0},
+      "knockback": {"x":145,"y":64,"w":39,"tilt":20},
+      "knocked-out": {"x":237,"y":88,"w":46,"tilt":80},
+      "punch": {"x":159,"y":59,"w":43,"tilt":0},
+      "ultimate": {"x":109,"y":77,"w":39,"tilt":-20},
+      "walk": {"x":134,"y":36,"w":41,"tilt":0}
+    },
     "greek-warden": {
       "block": {"x":140,"y":75,"w":22,"tilt":0},
       "cast": {"x":209,"y":92,"w":22,"tilt":0},
@@ -714,16 +875,42 @@
       "walk": {"x":182,"y":116,"w":56,"tilt":0}
     },
     "hanuman": {
-      "block": {"x":152,"y":55,"w":24,"tilt":0},
-      "cast": {"x":175,"y":81,"w":24,"tilt":0},
-      "cast-def": {"x":139,"y":47,"w":24,"tilt":0},
-      "cast-off": {"x":175,"y":81,"w":24,"tilt":0},
-      "idle": {"x":126,"y":50,"w":24,"tilt":0},
-      "knockback": {"x":103,"y":18,"w":24,"tilt":-60},
-      "knocked-out": {"x":202,"y":55,"w":24,"tilt":30},
-      "punch": {"x":149,"y":57,"w":24,"tilt":0},
-      "ultimate": {"x":151,"y":127,"w":24,"tilt":0},
-      "walk": {"x":157,"y":48,"w":24,"tilt":0}
+      "block": {"x":160,"y":61,"w":24,"tilt":0},
+      "cast": {"x":181,"y":87,"w":24,"tilt":0},
+      "cast-def": {"x":145,"y":53,"w":24,"tilt":0},
+      "cast-off": {"x":181,"y":87,"w":24,"tilt":0},
+      "idle": {"x":132,"y":56,"w":24,"tilt":0},
+      "knockback": {"x":109,"y":24,"w":24,"tilt":-60},
+      "knocked-out": {"x":209,"y":61,"w":24,"tilt":30},
+      "punch": {"x":155,"y":63,"w":24,"tilt":0},
+      "ultimate": {"x":151,"y":135,"w":24,"tilt":0},
+      "walk": {"x":164,"y":54,"w":24,"tilt":0}
+    },
+    "hanuman-chibi": {
+      "block": {"x":151,"y":89,"w":44,"tilt":0},
+      "cast": {"x":167,"y":105,"w":44,"tilt":0},
+      "cast-def": {"x":149,"y":78,"w":44,"tilt":0},
+      "cast-off": {"x":167,"y":105,"w":44,"tilt":0},
+      "dodge": {"x":159,"y":68,"w":44,"tilt":-15},
+      "idle": {"x":146,"y":89,"w":44,"tilt":0},
+      "knockback": {"x":117,"y":35,"w":44,"tilt":-35},
+      "knocked-out": {"x":212,"y":111,"w":44,"tilt":0},
+      "punch": {"x":161,"y":78,"w":44,"tilt":0},
+      "ultimate": {"x":147,"y":118,"w":44,"tilt":-15},
+      "walk": {"x":174,"y":82,"w":44,"tilt":0}
+    },
+    "hanuman-giant": {
+      "block": {"x":171,"y":68,"w":26,"tilt":0},
+      "cast": {"x":162,"y":71,"w":26,"tilt":0},
+      "cast-def": {"x":153,"y":58,"w":26,"tilt":0},
+      "cast-off": {"x":162,"y":71,"w":26,"tilt":0},
+      "dodge": {"x":148,"y":74,"w":26,"tilt":-25},
+      "idle": {"x":167,"y":57,"w":26,"tilt":0},
+      "knockback": {"x":116,"y":30,"w":26,"tilt":-50},
+      "knocked-out": {"x":218,"y":69,"w":26,"tilt":35},
+      "punch": {"x":160,"y":76,"w":26,"tilt":0},
+      "ultimate": {"x":150,"y":108,"w":26,"tilt":-15},
+      "walk": {"x":193,"y":54,"w":26,"tilt":0}
     },
     "hedge_witch": {
       "block": {"x":91,"y":39,"w":22,"tilt":0},
@@ -772,16 +959,16 @@
       "walk": {"x":132,"y":58,"w":44,"tilt":0}
     },
     "hypnotist": {
-      "block": {"x":126,"y":82,"w":26,"tilt":0},
-      "cast": {"x":123,"y":98,"w":26,"tilt":0},
-      "cast-def": {"x":119,"y":113,"w":26,"tilt":0},
-      "cast-off": {"x":123,"y":101,"w":26,"tilt":0},
-      "dodge": {"x":120,"y":31,"w":26,"tilt":0},
-      "idle": {"x":112,"y":36,"w":26,"tilt":0},
+      "block": {"x":122,"y":83,"w":26,"tilt":0},
+      "cast": {"x":123,"y":97,"w":26,"tilt":0},
+      "cast-def": {"x":119,"y":117,"w":26,"tilt":0},
+      "cast-off": {"x":123,"y":100,"w":26,"tilt":0},
+      "dodge": {"x":117,"y":31,"w":26,"tilt":0},
+      "idle": {"x":109,"y":40,"w":26,"tilt":0},
       "knockback": {"x":71,"y":41,"w":26,"tilt":-50},
-      "punch": {"x":160,"y":44,"w":26,"tilt":0},
-      "ultimate": {"x":166,"y":87,"w":26,"tilt":0},
-      "walk": {"x":149,"y":43,"w":26,"tilt":0}
+      "punch": {"x":158,"y":44,"w":26,"tilt":0},
+      "ultimate": {"x":171,"y":91,"w":26,"tilt":0},
+      "walk": {"x":149,"y":47,"w":26,"tilt":0}
     },
     "jambavan": {
       "block": {"x":152,"y":68,"w":32,"tilt":0},
@@ -1072,7 +1259,7 @@
       "knocked-out": {"x":157,"y":230,"w":46,"tilt":20},
       "punch": {"x":103,"y":44,"w":46,"tilt":0},
       "ultimate": {"x":164,"y":70,"w":46,"tilt":-8},
-      "walk": {"x":78,"y":66,"w":46,"tilt":0}
+      "walk": {"x":132,"y":66,"w":46,"tilt":0}
     },
     "martial-artist-ascended": {
       "block": {"x":136,"y":114,"w":34,"tilt":0},
@@ -1085,7 +1272,7 @@
       "knocked-out": {"x":178,"y":215,"w":34,"tilt":15},
       "punch": {"x":150,"y":102,"w":34,"tilt":0},
       "ultimate": {"x":153,"y":84,"w":34,"tilt":0},
-      "walk": {"x":42,"y":97,"w":34,"tilt":0}
+      "walk": {"x":227,"y":97,"w":34,"tilt":0}
     },
     "mason": {
       "block": {"x":80,"y":48,"w":46,"tilt":0},
@@ -1104,17 +1291,17 @@
       "walk": {"x":124,"y":61,"w":44,"tilt":0}
     },
     "memorialist": {
-      "block": {"x":170,"y":79,"w":36,"tilt":0},
-      "cast": {"x":116,"y":17,"w":36,"tilt":0},
-      "cast-def": {"x":142,"y":57,"w":36,"tilt":0},
-      "cast-off": {"x":116,"y":17,"w":36,"tilt":0},
-      "dodge": {"x":186,"y":17,"w":36,"tilt":0},
-      "idle": {"x":94,"y":23,"w":36,"tilt":0},
-      "knockback": {"x":171,"y":31,"w":36,"tilt":0},
-      "knocked-out": {"x":171,"y":42,"w":36,"tilt":0},
-      "punch": {"x":130,"y":23,"w":36,"tilt":0},
-      "ultimate": {"x":122,"y":118,"w":28,"tilt":0},
-      "walk": {"x":166,"y":18,"w":36,"tilt":0}
+      "block": {"x":174,"y":83,"w":36,"tilt":0},
+      "cast": {"x":120,"y":23,"w":36,"tilt":0},
+      "cast-def": {"x":146,"y":62,"w":36,"tilt":0},
+      "cast-off": {"x":120,"y":23,"w":36,"tilt":0},
+      "dodge": {"x":193,"y":23,"w":36,"tilt":0},
+      "idle": {"x":99,"y":27,"w":36,"tilt":0},
+      "knockback": {"x":175,"y":35,"w":36,"tilt":0},
+      "knocked-out": {"x":178,"y":46,"w":36,"tilt":0},
+      "punch": {"x":173,"y":27,"w":36,"tilt":0},
+      "ultimate": {"x":163,"y":127,"w":28,"tilt":0},
+      "walk": {"x":170,"y":22,"w":36,"tilt":0}
     },
     "mma-fighter": {
       "block": {"x":58,"y":24,"w":15,"tilt":0},
@@ -1205,17 +1392,17 @@
       "walk": {"x":190,"y":93,"w":88,"tilt":0}
     },
     "neo-warden-cyberpunk": {
-      "block": {"x":136,"y":60,"w":42,"tilt":0},
-      "cast": {"x":140,"y":107,"w":36,"tilt":0},
-      "cast-def": {"x":182,"y":59,"w":42,"tilt":0},
-      "cast-off": {"x":141,"y":107,"w":36,"tilt":0},
-      "dodge": {"x":174,"y":31,"w":36,"tilt":0},
-      "idle": {"x":107,"y":38,"w":36,"tilt":0},
-      "knockback": {"x":154,"y":59,"w":34,"tilt":0},
-      "knocked-out": {"x":87,"y":31,"w":36,"tilt":0},
-      "punch": {"x":54,"y":34,"w":40,"tilt":0},
-      "ultimate": {"x":103,"y":98,"w":36,"tilt":0},
-      "walk": {"x":140,"y":30,"w":40,"tilt":0}
+      "block": {"x":140,"y":63,"w":42,"tilt":0},
+      "cast": {"x":143,"y":111,"w":36,"tilt":0},
+      "cast-def": {"x":151,"y":62,"w":42,"tilt":0},
+      "cast-off": {"x":143,"y":111,"w":36,"tilt":0},
+      "dodge": {"x":178,"y":35,"w":36,"tilt":0},
+      "idle": {"x":111,"y":43,"w":36,"tilt":0},
+      "knockback": {"x":189,"y":62,"w":34,"tilt":0},
+      "knocked-out": {"x":126,"y":35,"w":36,"tilt":0},
+      "punch": {"x":127,"y":38,"w":40,"tilt":0},
+      "ultimate": {"x":192,"y":102,"w":36,"tilt":0},
+      "walk": {"x":144,"y":34,"w":40,"tilt":0}
     },
     "neo-warden-cyborg": {
       "block": {"x":140,"y":89,"w":42,"tilt":0},
@@ -1244,17 +1431,17 @@
       "walk": {"x":139,"y":52,"w":50,"tilt":0}
     },
     "neo-warden-nature": {
-      "block": {"x":138,"y":102,"w":40,"tilt":0},
-      "cast": {"x":143,"y":106,"w":40,"tilt":0},
-      "cast-def": {"x":152,"y":83,"w":38,"tilt":0},
-      "cast-off": {"x":143,"y":106,"w":40,"tilt":0},
-      "dodge": {"x":216,"y":144,"w":44,"tilt":0},
-      "idle": {"x":153,"y":40,"w":42,"tilt":0},
-      "knockback": {"x":68,"y":102,"w":40,"tilt":0},
-      "knocked-out": {"x":131,"y":197,"w":40,"tilt":0},
-      "punch": {"x":124,"y":66,"w":42,"tilt":0},
-      "ultimate": {"x":175,"y":113,"w":36,"tilt":0},
-      "walk": {"x":177,"y":45,"w":44,"tilt":0}
+      "block": {"x":138,"y":92,"w":40,"tilt":0},
+      "cast": {"x":143,"y":110,"w":40,"tilt":0},
+      "cast-def": {"x":151,"y":83,"w":38,"tilt":0},
+      "cast-off": {"x":143,"y":110,"w":40,"tilt":0},
+      "dodge": {"x":213,"y":63,"w":44,"tilt":0},
+      "idle": {"x":153,"y":38,"w":42,"tilt":0},
+      "knockback": {"x":63,"y":73,"w":40,"tilt":0},
+      "knocked-out": {"x":131,"y":32,"w":40,"tilt":0},
+      "punch": {"x":124,"y":65,"w":42,"tilt":0},
+      "ultimate": {"x":175,"y":117,"w":36,"tilt":0},
+      "walk": {"x":172,"y":43,"w":44,"tilt":0}
     },
     "neo-warden-purple-neon": {
       "block": {"x":130,"y":72,"w":40,"tilt":0},
@@ -1420,6 +1607,14 @@
       "punch": {"x":95,"y":46,"w":46,"tilt":0},
       "walk": {"x":66,"y":46,"w":46,"tilt":0}
     },
+    "patrol-officer": {
+      "block": {"x":64,"y":51,"w":42,"tilt":0},
+      "cast": {"x":88,"y":51,"w":42,"tilt":0},
+      "idle": {"x":42,"y":51,"w":42,"tilt":0},
+      "knocked-out": {"x":55,"y":43,"w":42,"tilt":-90},
+      "punch": {"x":89,"y":51,"w":42,"tilt":0},
+      "walk": {"x":62,"y":50,"w":42,"tilt":0}
+    },
     "pearl_diver": {
       "block": {"x":153,"y":66,"w":26,"tilt":0},
       "cast": {"x":100,"y":100,"w":26,"tilt":0},
@@ -1581,6 +1776,14 @@
       "knocked-out": {"x":356,"y":90,"w":54,"tilt":10},
       "punch": {"x":194,"y":93,"w":54,"tilt":0},
       "walk": {"x":212,"y":73,"w":54,"tilt":0}
+    },
+    "salt-heir": {
+      "block": {"x":104,"y":97,"w":60,"tilt":0},
+      "cast": {"x":104,"y":34,"w":60,"tilt":0},
+      "idle": {"x":77,"y":92,"w":58,"tilt":0},
+      "knocked-out": {"x":68,"y":65,"w":54,"tilt":-90},
+      "punch": {"x":94,"y":92,"w":60,"tilt":0},
+      "walk": {"x":100,"y":93,"w":60,"tilt":0}
     },
     "samurai": {
       "block": {"x":194,"y":75,"w":74,"tilt":0},
@@ -1806,14 +2009,14 @@
     "treasure-hunter": {
       "block": {"x":121,"y":48,"w":55,"tilt":0},
       "cast": {"x":108,"y":43,"w":54,"tilt":0},
-      "cast-def": {"x":184,"y":38,"w":52,"tilt":0},
+      "cast-def": {"x":111,"y":38,"w":52,"tilt":0},
       "cast-off": {"x":108,"y":43,"w":54,"tilt":0},
       "dodge": {"x":61,"y":38,"w":52,"tilt":0},
-      "idle": {"x":103,"y":39,"w":52,"tilt":0},
-      "knockback": {"x":127,"y":57,"w":50,"tilt":25},
+      "idle": {"x":103,"y":46,"w":52,"tilt":0},
+      "knockback": {"x":126,"y":57,"w":50,"tilt":25},
       "punch": {"x":147,"y":47,"w":54,"tilt":0},
       "ultimate": {"x":90,"y":98,"w":50,"tilt":-25},
-      "walk": {"x":131,"y":38,"w":50,"tilt":0}
+      "walk": {"x":131,"y":42,"w":50,"tilt":0}
     },
     "triumvirate_hero": {
       "block": {"x":144,"y":125,"w":22,"tilt":0},
@@ -1826,6 +2029,19 @@
       "punch": {"x":128,"y":114,"w":22,"tilt":0},
       "ultimate": {"x":151,"y":98,"w":22,"tilt":0},
       "walk": {"x":163,"y":63,"w":22,"tilt":0}
+    },
+    "visitor-grey": {
+      "block": {"x":105,"y":88,"w":47,"tilt":0},
+      "cast": {"x":77,"y":30,"w":52,"tilt":0},
+      "cast-def": {"x":90,"y":92,"w":51,"tilt":0},
+      "cast-off": {"x":77,"y":30,"w":52,"tilt":0},
+      "dodge": {"x":176,"y":32,"w":53,"tilt":0},
+      "idle": {"x":82,"y":32,"w":52,"tilt":0},
+      "knockback": {"x":174,"y":38,"w":51,"tilt":0},
+      "knocked-out": {"x":43,"y":42,"w":48,"tilt":0},
+      "punch": {"x":72,"y":32,"w":53,"tilt":0},
+      "ultimate": {"x":141,"y":101,"w":41,"tilt":0},
+      "walk": {"x":124,"y":34,"w":52,"tilt":0}
     },
     "warden-capoeira": {
       "armada": {"x":78,"y":58,"w":48,"tilt":0},

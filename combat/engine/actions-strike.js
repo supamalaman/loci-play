@@ -41,7 +41,7 @@
     if (H.noteLuck && !grip?.autoSucceed) H.noteLuck(s, a, won);   // a Strong Grip hold is not a lucky success: it never rolled
     if (!won) { log(s, { kind: "grapple", actor: a.id, target: t.id, held: false, tiles: [[tx, ty]], text: `${a.name} reaches for ${t.name} and misses the hold.`, why }); return; }
     t.status.grappled = { label: "Grappled", owner: a.id, untilRound: s.round + G.rounds, at: [[t.x, t.y], [a.x, a.y]] };   // at: where both stood, so a forced move of either breaks it (conditions.js settleHolds)
-    if (a.character === "police_officer" && seededChance(`${s.seed}:copsubdue:${a.id}:${t.id}:${s.grappleN}`) < 0.10) {
+    if (H.onDuty(a) && H.canArrest(a) && seededChance(`${s.seed}:copsubdue:${a.id}:${t.id}:${s.grappleN}`) < 0.10) {
       t.status.detained = { until: t.ownerTurns + 2, by: a.id };
       if (t.id === a.hunting && !t.claimTrial) s.copBust = { offender: t.id, side: t.side, name: t.name };
       log(s, { kind: "grapple", actor: a.id, target: t.id, held: true, tiles: [[tx, ty]], text: `${a.name}'s hold locks in: ${t.name} is subdued on the spot.` });
@@ -135,7 +135,7 @@
         const effort = shot ? s.rules.actionCosts.strike : act.effort ?? s.rules.actionCosts.strike;   // a shot is one balanced Strike (spec section 3)
         if (effort < s.rules.actionCosts.strikeMin || effort > s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction || effort % 5) return `Strike effort must be ${s.rules.actionCosts.strikeMin}–${s.rules.actionCosts.strikeMax + s.rules.maxOverclockPerAction} in 5-point steps.`;
         const bowLine = !shot && !!ClassRuntime?.hasBow?.(s, a) && reachDist(tx, ty) >= 2;   // Gun system GU5: the ranger's bow at 2+ tiles is a line shot (Decision 3), same road as Shoot
-        if(presidentRules){for(const h of Object.values(s.actors)){if(!h.law||h.law.until<s.round)continue;const hu=presidentUnits(s).find(u=>u.id===h.id),au=presidentUnits(s).find(u=>u.id===a.id),r=presidentRules.breaksLaw(hu,au,{delivery:(shot||bowLine)?"line":"contact"},{...presidentContext(s),round:s.round});if(r.broke){syncPresidentUnit(s,r.actor);log(s,{kind:"law",actor:a.id,target:h.id,text:`${a.name} breaks ${h.name}'s Due Process rule (contact) and becomes an outlaw.`});}}}
+        if(presidentRules){for(const h of Object.values(s.actors)){if(!h.law||h.defeated||h.law.until<s.round)continue;const hu=presidentUnits(s).find(u=>u.id===h.id),au=presidentUnits(s).find(u=>u.id===a.id),r=presidentRules.breaksLaw(hu,au,{delivery:(shot||bowLine)?"line":"contact"},{...presidentContext(s),round:s.round});if(r.broke){syncPresidentUnit(s,r.actor);log(s,{kind:"law",actor:a.id,target:h.id,text:`${a.name} breaks ${h.name}'s Due Process rule (contact) and becomes an outlaw.`});}}}
         if (effort > s.rules.actionCosts.strikeMax && H.mindset(a)?.noOverclock) return "Craftsman's Mindset: no overclocked Strike.";
         const free = freeStrike(s, a, t, effort), bars = talksToAttack(a);   // a Rapper with Speed-Talker: the Strike is talk too, at half the action points
         const starTax = ClassRuntime?.actor ? ClassRuntime.actor.taxFor(s, a, [t.id]) : 1;   // GDP: enemies pay ×AP to target the star; potency stays on effort
@@ -260,6 +260,31 @@
         } else { obj.x = land[0]; obj.y = land[1]; }
         if (struck && struck.side !== a.side && !struck.defeated) hit(s, a, struck, inst, unit ? T.impact : T.objectDamage, [unit ? `Struck by a thrown body: ${T.impact}.` : `Struck by a thrown ${obj.type}: ${T.objectDamage}.`]);
       },
+      // Shove (LB0): a basic Hand-To-Hand push beside Strike. 20 AP, once per owner turn, one tile
+      // of forced movement through knock (direction "push"). Displacement resists resolve in knock (G09);
+      // a basic Shove never rings out in sumo (inst.noRingOut, R-20261221-21).
+      shove(s, a, act) {
+        if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; }   // W1.3: no brawling in court
+        if (a.status?.soothed) return "Soothed: hostile actions are unavailable this turn.";
+        { const no = holdFireRefusal(s, a, true); if (no) return no; }   // LB0: a Shove answers to held fire like a Strike (Shared Purpose, Turn-Taking)
+        if (a.status?.detained && (a.status.detained.until == null || a.status.detained.until >= a.ownerTurns)) return "Detained: no actions until the hold ends.";
+        if (a.status?.crownEntranced && (a.status.crownEntranced.until == null || a.status.crownEntranced.until >= a.ownerTurns)) return "Entranced: you cannot attack until the hold ends.";   // Crown of Plates: cannot Strike, cannot Shove either
+        const [tx, ty] = act.target || [], t = actorAt(s, tx, ty);
+        { const no = H.Presence?.aimRefusal(a, t); if (no) return no; }
+        // Entranced or loosed: a Shove sees the sides as a Strike does (SHOVE.md: the same eligibility).
+        const entr = !a._entrFlip && a.status?.entranced && (a.status.entranced.until == null || a.status.entranced.until >= a.ownerTurns);
+        const seenSide = entr ? (a.side === "player" ? "enemy" : "player") : !a._entrFlip && H.States?.anySide(a) ? null : a.side;
+        if (!t || t.side === seenSide || t.defeated || H.Instinct.hidden(a, t)) return "Shove needs an adjacent opponent.";
+        if (Math.abs(tx - a.x) + Math.abs(ty - a.y) !== 1) return "Shove reaches only the four tiles beside you.";
+        if (Parley) { const no = Parley.blocks(s, a, t); if (no) return no; }
+        if ((H.Injury?.gradeOf(a, "arms") || 0) === 2) return "Maimed arms can't shove: techniques only.";
+        if (grappled(s, a) && a.status.grappled.owner === t.id) return "Held: break the hold first.";
+        if (a.shoveTurn === a.ownerTurns) return "Shove is spent until your next turn.";
+        const spendError = spendTempo(s, a, s.rules.actionCosts.shove, "Shove", true); if (spendError) return spendError;
+        a.shoveTurn = a.ownerTurns;
+        log(s, { kind: "act", actor: a.id, target: t.id, tiles: [[tx, ty]], text: `${a.name} shoves ${t.name}.` });
+        H.knock(s, a, t, 1, { type: "shove", actor: a.id, noRingOut: true }, "push");
+      },
       // Break a hold (rules.grapple.break). Certain, and dearer than the action points the hold took.
       pressSubmission(s, a, act) {
         if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; }
@@ -346,6 +371,10 @@
         const cost = s.rules.actionCosts.utility - 5 * Math.max(0, Math.floor(a.perkMods?.ranks?.quickHands || 0));   // GU2p Quick Hands
         return [judge(s, { type: "reloadGun", actor: a.id }, extra, `Reload · ${cost} AP · ${a.gun.item} ${a.gun.shots}/${a.gun.cap}`, cost,
           `Reload (${cost} AP): fill the ${a.gun.item} to ${a.gun.cap}.`)];
+      } },
+      shove: { type: "shove", drawer: "act", options(s, a, extra = {}) {
+        return reference(s, a, "shove", extra).map((act) => { const cost = priceOf(s, a, act, s.rules.actionCosts.shove);
+          return judge(s, act, extra, `Shove (${act.target.join(",")}) · ${cost} AP`, cost, "Shove (20 AP, once a turn): push an adjacent foe one tile; no direct damage."); });
       } },
       throw: { type: "throw", drawer: "act", options(s, a, extra = {}) {
         const T = EmergentIdeas?.active(a).find((x) => x.id === "fulcrumThrow")?.effects;

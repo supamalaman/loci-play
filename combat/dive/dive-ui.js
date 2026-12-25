@@ -55,8 +55,9 @@
       town.destroy(); open = null;
       const r = Dive.surface(ctx.account(), session);
       ctx.setAccount(r.account);
+      const paid = r.finished ? ctx.finished?.() || "" : "";   // the Notice board's dive job pays here (ui.js showDive)
       const line = r.text || (r.how === "blackout" ? DD.TEXTS.blackout : DD.TEXTS.surfaced);
-      host.innerHTML = `<div style="padding:14vh 16px 0"><div class="cc-card cc-town-hall cc-dive-end" style="max-width:560px;margin:0 auto"><h2>${r.how === "blackout" ? "Blacked out" : "Surfaced"}</h2><p>${esc(line)}</p>
+      host.innerHTML = `<div style="padding:14vh 16px 0"><div class="cc-card cc-town-hall cc-dive-end" style="max-width:560px;margin:0 auto"><h2>${r.how === "blackout" ? "Blacked out" : "Surfaced"}</h2><p>${esc(line)}</p>${paid ? `<p data-dive-paid>${esc(paid)}</p>` : ""}
         <button type="button" id="ccDiveBack">← Back to town</button></div></div>`;
       host.querySelector("#ccDiveBack").onclick = () => ctx.back();
     }
@@ -65,6 +66,7 @@
       if (ended) return;
       const site = DD.siteById(siteId);
       if (!site) return;
+      Dive.reach(session, siteId);
       if (site.guardian && !Dive.isRead(ctx.account(), siteId)) {
         closeRead();
         readModal = document.createElement("div");
@@ -84,6 +86,7 @@
           const r = Dive.fight(ctx.account(), session, site.id, ready);
           if (!r.ok) return;
           ctx.setAccount(r.account);
+          const paid = r.finished ? ctx.finished?.() || "" : "";
           closeRead();
           ended = true;
           town.destroy(); open = null;
@@ -91,6 +94,7 @@
           host.classList?.remove("cc-town-host");   // the battle's own windows scroll; the town look does not
           if (typeof ctx.start === "function") ctx.start({ encounter: r.encounter, opener: "player" });
           else ctx.back();
+          if (paid) ctx.flash?.(paid);
         };
         return;
       }

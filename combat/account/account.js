@@ -98,6 +98,8 @@
         text: "You pack light and use lighter. Battle items you use cost 2 less AP per rank (never below 5)." },
       // Climb and Jump CJp (claude-ai-climb-jump-spec; R-20261206-19): default perk cost, no deed. Read in engine/actions.js climbCost.
       handholds: { name: "Handholds", cap: 2, text: "Climbing a ledge costs you 5 less action points per rank." },
+      // Half-breed lineage HL2p (claude-half-breed-lineage-spec; R-20261223-28): default perk cost, no deed. Read in engine/greedigut.js landNotice.
+      movingTarget: { name: "Moving Target", cap: 2, text: "Greedigut's Notice takes 10 less from you per rank." },
       // The Investor IV2: read by the Charity transfer (classes/charity.js) through perkMods.ranks. It raises what may be given, never what it costs.
       cheerfulGiver: { name: "Cheerful Giver", cap: 2, text: "Your basic gift can give 1 more Life Force per rank; you still pay every point given." },
       // Kaipo KAp (muse-kaipo-spec; R-20261213-73): read in engine/kaipo.js curlOf.
@@ -225,6 +227,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     account.souls = normalizeSouls();
     account.allies = { list: {} };   // AL1 (R-20261217-33): permanent-ally list keyed by canonical character id
     account.allyship = {};   // Allyship AS1: story bars by the same ids; a character's first scene opens the record, never recruitment
+    account.campCalls = [];   // Allyship AS2: steps crossed and not yet talked over at camp, oldest first
     if (choose || rules.familiarTokens) account.familiars = { tokens: tokensEarnedAt(1), picks: [], lastPick: null, done: false };   // a new account chooses its first familiar (S2 draws the scene)
     if (choose) account.familiarLoadout = { ids: null };   // S5: a new account is the only capped one (ids null = not chosen yet: the first 3 owned)
     return { ...account, unlocked: unlocksUpTo(account, 1) };
@@ -282,7 +285,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const combat = (result.winner === "player" ? rules.victoryXp : 0) + (result.enemiesDefeated || 0) * rules.xpPerDefeat
       + (result.monstersDefeated || 0) * rules.xpPerMonster;
     const learning = (result.correctAnswers || 0) * perAnswer + (result.pvXp || 0);   // W4.4: kept vows pay XP like answered questions — full value, never loss-shared
-    if (result.parted) return Math.round(combat * share) + learning;   // Keep earlier defeats and study, with no loss minimum.
+    if (result.parted || result.convicted) return Math.round(combat * share) + learning;   // Keep earlier defeats and study, with no loss minimum.
     if (result.winner === "player") return combat + learning;
     return Math.max(rules.minLossXp, Math.round(combat * share) + learning);
   }
@@ -316,7 +319,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     next.allyship = besideAllyship(next.allyship, result.foughtBeside);   // Allyship AS1: a battle fought beside someone whose story has begun
     const lines = [`+${xp} XP`];
     if (level > before) lines.push(`Level ${level}!`);
-    if (gained > 0) lines.push(`+${gained} perk point${gained === 1 ? "" : "s"}`);
+    if (gained > 0) lines.push(`+${gained} account point${gained === 1 ? "" : "s"}`);
     if (muse > 0) lines.push(`+${muse} Inspiration`);
     for (const t of newTitles) lines.push(`Title earned: ${t.name}.`);
     if (before < rules.neonWardenLevel && level >= rules.neonWardenLevel) lines.push(`New look unlocked: Purple Neon Warden.`);
@@ -371,7 +374,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       ...(account.familiars ? { familiars: { ...account.familiars, tokens: account.familiars.tokens + Math.max(0, tokensEarnedAt(level) - tokensEarnedAt(before)) } } : {}),
       perkPoints: (account.perkPoints || 0) + Math.max(0, gained), titles: [...(account.titles || []), ...newTitles],
       inspiration: (account.inspiration || 0) + muse };
-    return { account: next, xp, levelsGained: gained, unlocked, lines: [`+${xp} learning XP`, ...(level > before ? [`Level ${level}!`] : []), ...(gained > 0 ? [`+${gained} perk point${gained === 1 ? "" : "s"}`] : []), ...(next.familiars && next.familiars.tokens > account.familiars.tokens ? [`+${next.familiars.tokens - account.familiars.tokens} familiar token${next.familiars.tokens - account.familiars.tokens === 1 ? "" : "s"}`] : []), ...(muse > 0 ? [`+${muse} Inspiration`] : []), ...newTitles.map((t) => `Title earned: ${t.name}.`), ...(before < rules.neonWardenLevel && level >= rules.neonWardenLevel ? [`New look unlocked: Purple Neon Warden.`] : []), ...unlocked.map((id) => `New familiar: ${id}`)] };
+    return { account: next, xp, levelsGained: gained, unlocked, lines: [`+${xp} learning XP`, ...(level > before ? [`Level ${level}!`] : []), ...(gained > 0 ? [`+${gained} account point${gained === 1 ? "" : "s"}`] : []), ...(next.familiars && next.familiars.tokens > account.familiars.tokens ? [`+${next.familiars.tokens - account.familiars.tokens} familiar token${next.familiars.tokens - account.familiars.tokens === 1 ? "" : "s"}`] : []), ...(muse > 0 ? [`+${muse} Inspiration`] : []), ...newTitles.map((t) => `Title earned: ${t.name}.`), ...(before < rules.neonWardenLevel && level >= rules.neonWardenLevel ? [`New look unlocked: Purple Neon Warden.`] : []), ...unlocked.map((id) => `New familiar: ${id}`)] };
   }
 
   // ── Levels value: spend, strip, read (W3.6) ──
@@ -991,7 +994,22 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const all = normalizeAllyship(account?.allyship), was = all[id] || { love: 0, friendship: 0, competition: 0, beside: 0, ending: null };
     const record = { ...was, [primary]: was[primary] + main, [secondary]: was[secondary] + second, beside: 0 };
     record.ending = allyshipEnding(record);   // kept from here on: later points never change how a story ended
-    return { account: { ...account, allyship: { ...all, [id]: record } }, record, crossed: ALLYSHIP_STEPS.slice(allyshipStep(was), allyshipStep(record)) };
+    const crossed = ALLYSHIP_STEPS.slice(allyshipStep(was), allyshipStep(record));
+    const campCalls = normalizeCampCalls([...normalizeCampCalls(account?.campCalls), ...crossed.map((step) => ({ id, step }))]);
+    return { account: { ...account, allyship: { ...all, [id]: record }, campCalls }, record, crossed };
+  }
+  // Allyship AS2 (R-20261222-72): "<name> would like to speak with you at camp". Every step crossed waits here in the order it was
+  // crossed, for as long as it takes. One is shown at a time: the oldest from someone who is at camp (the ally list), so a story that
+  // begins before its character joins you cannot hold up the rest.
+  function normalizeCampCalls(raw) {
+    const seen = new Set();
+    return (Array.isArray(raw) ? raw : []).filter((c) => c && allyId(c.id) && ALLYSHIP_STEPS.includes(c.step) && !seen.has(`${c.id}:${c.step}`) && seen.add(`${c.id}:${c.step}`)).map(({ id, step }) => ({ id, step }));
+  }
+  function campCall(account) { const { list } = normalizeAllies(account?.allies); return normalizeCampCalls(account?.campCalls).find((c) => Object.hasOwn(list, c.id)) || null; }
+  // The scene for the call on show was played: it is taken off, and the next one waiting takes its place.
+  function answerCampCall(account) {
+    const call = campCall(account); if (!call) return account;
+    return { ...account, campCalls: normalizeCampCalls(account.campCalls).filter((c) => c.id !== call.id || c.step !== call.step) };
   }
   // A battle fought together: 1 friendship and 1 competition, only once a story has begun, and never onto a step.
   function besideAllyship(raw, foughtBeside) {
@@ -1104,6 +1122,7 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     { const m = migrateAccountSouls(d); d.soulSeed = m.soulSeed; d.souls = m.souls; }   // Item Souls IS0: idempotent backfill for owned Care 150+ gear
     d.allies = normalizeAllies(a.allies);   // AL1: an old save has no list and loads empty
     d.allyship = normalizeAllyship(a.allyship);   // Allyship AS1: an old save has none and loads empty
+    d.campCalls = normalizeCampCalls(a.campCalls);   // Allyship AS2: the same
     return indexAllies(d);
   }
   // Fold the UI's earlier localStorage profile ({ xp, level, ... }) into a new account.
@@ -1120,5 +1139,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly, grantAllyship, allyshipStep, allyshipEnding };
+  return { campCall, answerCampCall, ALLYSHIP_STEPS, indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly, grantAllyship, allyshipStep, allyshipEnding };
 });

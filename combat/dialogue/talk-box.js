@@ -104,8 +104,15 @@
     return open && choices && (key === "ArrowUp" || key === "ArrowLeft") ? "back" : null;
   }
   const isQuiet = (text) => /\.\.\.\S/.test(text);   // a line that begins again after a pause: "...Is it warm, where you're going?"
-  // The box itself. o: label · lines [{ who, text }] · cast { who: { name, side, head() } } (head: { img, box: [left, top, side] }, or null for their first letter)
-  //   note: the small print, once the lines are read · choices [{ id, text, off }] or null · leaveText · reducedMotion · blip(name)
+  // What was said (D4): every line, whole and in the order it came up on the screen. It is this battle's only, and is never saved.
+  // `side` colours the row: "ally", "enemy", or "other" for a voice from outside the fight.
+  function hear(log, line) {
+    const text = String(line?.text ?? "").trim().replace(/\s+/g, " "); if (text) log.push({ name: line.name || "Someone", text, side: line.side || "other", round: line.round || 0 });
+    return log;
+  }
+  const heardText = (log) => log.map((l) => `R${l.round} ${l.name}: ${l.text}`).join("\n");
+  // The box itself. o: label · lines [{ who, text }] · cast { who: { name, role, side, head() } } (head: { img, box: [left, top, side], flip }, or null for their first letter)
+  //   note: the small print, once the lines are read · choices [{ id, text, off }] or null · leaveText, or none for a talk nobody can leave early · reducedMotion · blip(name) · heard(who, name, text), as each line comes up
   //   on: { say(id), leave() }, one of them once. Gives { el, retire }. Every way out stops the typing.
   function mount(doc, parent, o) {
     const make = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
@@ -120,25 +127,26 @@
     const face = (slot) => {
       const c = o.cast[slot.dataset.talkHead], h = c.head?.() || null, is = h ? h.img.src : "letter"; if (slot.dataset.talkFace === is) return;
       slot.dataset.talkFace = is; const pic = slot.firstChild, g = pic.getContext("2d"); g.clearRect(0, 0, pic.width, pic.height);
-      if (h) { g.imageSmoothingEnabled = h.box[2] > pic.width; g.drawImage(h.img, h.box[0], h.box[1], h.box[2], h.box[2], 0, 0, pic.width, pic.height); }
+      if (h) { g.imageSmoothingEnabled = h.box[2] > pic.width; g.save(); if (h.flip) { g.translate(pic.width, 0); g.scale(-1, 1); } g.drawImage(h.img, h.box[0], h.box[1], h.box[2], h.box[2], 0, 0, pic.width, pic.height); g.restore(); }
       else { g.fillStyle = "#f2e4cc"; g.font = '110px "Pixelify Sans", monospace'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText((c.name || "?").slice(0, 1), pic.width / 2, pic.height / 2); }
     };
     const plate = make("div", "cc-talk-name"), line = make("p", "cc-talk-line"), said = make("span"), rest = make("span", "cc-talk-rest"), heard = make("p", "cc-talk-heard"), foot = make("div", "cc-talk-foot");
     const note = make("span", "cc-talk-note", o.note), next = make("button", "cc-talk-next", "Next"), leave = make("button", "cc-talk-leave", o.leaveText), list = make("div", "cc-talk-choices");
     line.setAttribute("aria-hidden", "true"); heard.setAttribute("aria-live", "polite"); note.setAttribute("aria-live", "polite"); list.setAttribute("role", "group"); list.setAttribute("aria-label", "What to say");
     next.type = leave.type = "button"; next.dataset.talkNext = "";
-    line.append(said, rest); foot.append(note, next, leave); frame.append(plate, line, heard, foot);
+    line.append(said, rest); foot.append(note, next, ...(o.leaveText ? [leave] : [])); frame.append(plate, line, heard, foot);
     for (const c of o.choices || []) { const b = make("button", "", c.text); b.type = "button"; b.disabled = !!c.off; b.dataset.talkChoice = c.id; b.onclick = () => end(() => o.on.say(c.id)); list.appendChild(b); }
     row.append(...heads.filter((h) => h.classList.contains("is-left")), frame, ...heads.filter((h) => h.classList.contains("is-right")));
     box.append(...(hasChoices ? [list] : []), row);
     const stop = () => { closed = true; clearTimeout(timer); timer = null; };
     const end = (then) => { if (closed) return; stop(); box.remove(); then(); };
     function paint() {
-      const at = look(sc, clock()), who = at.line?.who, c = o.cast[who];
-      if (sc.i !== drawn) {
+      const at = look(sc, clock()), who = at.line?.who, c = o.cast[who], fresh = sc.i !== drawn;
+      if (fresh) {
         drawn = sc.i; words = 0; box.dataset.talkWho = who || "";
-        plate.hidden = !c; plate.textContent = c?.name || ""; frame.classList.toggle("is-empty", !at.line); heard.textContent = c ? `${c.name}: ${at.line.text}` : ""; line.hidden = !at.line;
+        plate.hidden = !c; plate.textContent = c?.name || ""; if (c?.role) plate.appendChild(make("small", "", c.role)); frame.classList.toggle("is-empty", !at.line); heard.textContent = c ? `${c.name}: ${at.line.text}` : ""; line.hidden = !at.line;
         frame.classList.remove("is-quiet"); heads.forEach((h) => { h.classList.toggle("is-listening", !!who && h.dataset.talkHead !== who); h.classList.remove("is-quiet"); });
+        if (at.line) o.heard?.(who, c?.name, at.line.text);
         if (at.line && isQuiet(at.line.text)) heads.find((h) => h.dataset.talkHead === who)?.classList.add("is-quiet");
       }
       heads.forEach(face);
@@ -147,6 +155,7 @@
       next.classList.toggle("is-ready", !at.typing); note.hidden = !at.open || !o.note;
       if (at.open && !wasOpen && hasChoices) { wasOpen = true; if (doc.activeElement === next) box.focus(); }   // onto the box, never onto a choice, and before Next hides and drops the keyboard
       list.hidden = !at.open; next.hidden = at.open && hasChoices;
+      if (fresh) row.scrollIntoView?.({ block: "nearest" });   // on a phone the page may be scrolled away from the board: a new line is brought into view
       return at.typing;
     }
     const tick = () => { timer = null; if (closed || !box.isConnected) return; timer = setTimeout(tick, paint() ? 33 : 250); };
@@ -158,14 +167,14 @@
       const does = keyDoes({ key: e.key, repeat: e.repeat, onButton: here >= 0 || doc.activeElement === leave, open: !list.hidden, choices: hasChoices });
       if (!does) return;
       e.preventDefault(); e.stopPropagation();
-      if (does === "leave") end(o.on.leave); else if (does === "press") go();
+      if (does === "leave") { if (o.leaveText) end(o.on.leave); } else if (does === "press") go();
       else if (does !== "stop" && live.length) live[(here < 0 ? (does === "next" ? 0 : live.length - 1) : here + (does === "next" ? 1 : live.length - 1)) % live.length].focus();
     });
     // Space works a button as it is let go: the press was taken above, so letting go must not press again.
     box.addEventListener("keyup", (e) => { if (e.key === " " && !list.contains(e.target) && e.target !== leave) e.preventDefault(); });
     parent.appendChild(box); tick();
-    try { (next.hidden ? box : next).focus(); } catch { /* no focus in a bare document */ }
+    try { (next.hidden ? box : next).focus({ preventScroll: true }); } catch { /* no focus in a bare document */ }
     return { el: box, retire() { stop(); box.remove(); } };
   }
-  return { scene, look, press, keyDoes, lettersAt, mount, enqueue, later, visible, wantsBlip, wrapLines, typed, place, pitchFor, volume, TYPE_CPS, READ_BASE_MS, READ_PER_CHAR_MS, ON_SCREEN };
+  return { scene, look, press, keyDoes, lettersAt, mount, hear, heardText, enqueue, later, visible, wantsBlip, wrapLines, typed, place, pitchFor, volume, TYPE_CPS, READ_BASE_MS, READ_PER_CHAR_MS, ON_SCREEN };
 });

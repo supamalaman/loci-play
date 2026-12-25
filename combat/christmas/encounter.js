@@ -9,7 +9,7 @@
 //   speaks(account, state) → should his lines play over this battle?
 //   speechLines(account, rng) → all three LINES on first play; one random line on replay (R-20261221-40)
 //   filmFor(state, when)   → the film for this moment of the real battle, or null: "arrive" before his lines, "fall" when he is down and she still stands, "after" once the player has won her over (R-20261222-18)
-//   mount(doc, parent, done, lines) → the card: Continue or Skip, then done() once
+//   mount(doc, parent, done, lines, stage) → his arrival lines in the talk box, then done() once
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("../bosses/boss-data.js"));
   else root.ConceptCombatChristmas = factory(root.ConceptCombatBossData);
@@ -76,23 +76,14 @@
     if (when === "arrive") return his ? FILMS.arrive : null;
     return when === "fall" && state.christmas.villainFellFirst === true && !his && hers ? FILMS.fall : null;
   }
-  function mount(doc, parent, done, lines = LINES) {
-    if (!doc || !parent) { done(); return null; }
+  // His lines as he arrives, in the talk box (D3). stage as in mountTalk, with him for her.
+  function mount(doc, parent, done, lines = LINES, stage = {}) {
+    if (!doc || !parent || !stage.open) { done(); return null; }
     const shown = Array.isArray(lines) && lines.length ? lines : LINES;
-    const box = doc.createElement("div");
-    box.className = "cc-card cc-christmas-speech";
-    box.setAttribute("role", "dialog"); box.setAttribute("aria-label", BD.bosses[BOSS].name);
-    box.innerHTML = '<b data-christmas-name></b><p data-christmas-line aria-live="polite"></p><div class="cc-row"><button type="button" class="cc-primary" data-christmas-next>Continue</button><button type="button" data-christmas-skip>Skip</button></div>';
-    box.querySelector("[data-christmas-name]").textContent = BD.bosses[BOSS].name;
-    const line = box.querySelector("[data-christmas-line]"), next = box.querySelector("[data-christmas-next]");
-    let i = 0, closed = false;
-    const close = () => { if (closed) return; closed = true; box.remove(); done(); };
-    next.onclick = () => { i += 1; if (i < shown.length) line.textContent = shown[i]; else close(); };
-    box.querySelector("[data-christmas-skip]").onclick = close;
-    line.textContent = shown[0];
-    parent.appendChild(box);
-    try { next.focus(); } catch { /* no focus in a bare document */ }
-    return { el: box, close, retire() { closed = true; box.remove(); } };
+    const box = stage.open(doc, parent, { className: "cc-christmas-speech", label: BD.bosses[BOSS].name, lines: shown.map((text) => ({ who: "him", text })), reducedMotion: stage.reducedMotion, blip: stage.blip,
+      cast: { you: { ...stage.you, side: "left" }, him: { ...stage.him, name: BD.bosses[BOSS].name, side: "right" } }, leaveText: "Skip", on: { leave: done } });
+    box.el.querySelector("[data-talk-next]").dataset.christmasNext = ""; box.el.querySelector(".cc-talk-leave").dataset.christmasSkip = "";
+    return box;
   }
   // Her words in the talk, Mala's approved lines letter for letter (R-20261219-45, -46; claude/drops-2026-12-19/christmas-daughter/LINES.md).
   //   open · lines[id] = { you, her } · beats: her story, three in order · joins: what she says when she decides · closes: the third unkind thing in a row

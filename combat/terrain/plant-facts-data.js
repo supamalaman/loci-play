@@ -83,6 +83,17 @@
       "Hmph. Mind the thorns on the way out."
      ]
     },
+    "moss": {
+     "opener": [
+      "Shh. I am growing.",
+      "Kneel. I am down here.",
+      "Hello from ankle height."
+     ],
+     "sulk": [
+      "Wrong. I will dry out about it.",
+      "No. Mind your boots on the way back."
+     ]
+    },
     "broadleaf": {
      "opener": [
       "Nice shade you are standing in. Mine.",
@@ -1655,6 +1666,70 @@
       "text": "Gilgamesh sat down and wept. All his labour, he said, had only done a good deed for the lion of the ground: the snake.",
       "source": "Gilgamesh Tablet XI, tr. Maureen Gallery Kovacs, hosted by San José State University; read: https://www.sjsu.edu/people/cynthia.rostankowski/courses/HUM177AF17/Lecture%2001%20Epic%20of%20Gilgamesh%20-%20Tablet%20XI.pdf",
       "confidence": "verified"
+     }
+    ],
+    "bryophyte-cushion-prov": [
+     {
+      "id": "bryophyte-cushion-prov-01",
+      "text": "In a drought I may shrivel up. When the water comes back I can drink, plump out and carry on as if nothing was said.",
+      "source": "Smithsonian Q?rius, Leucobryum Moss; read: https://qrius.si.edu/browse/object/11040875",
+      "confidence": "verified"
+     },
+     {
+      "id": "bryophyte-cushion-prov-02",
+      "text": "I have no vascular tissue and no wood to hold me up. That is why you are looking down at me.",
+      "source": "UC Museum of Paleontology, Introduction to the Bryophyta; read: https://ucmp.berkeley.edu/plants/bryophyta/bryophyta.html",
+      "confidence": "verified"
+     },
+     {
+      "id": "bryophyte-cushion-prov-03",
+      "text": "My rounded shape is a way to save water. Still air clings to a cushion, and I dry more slowly under it.",
+      "source": "Michigan Tech, Bryophyte Ecology vol. 1 ch. 4-5 https://digitalcommons.mtu.edu/cgi/viewcontent.cgi?article=1017&context=bryo-ecol-subchapters",
+      "confidence": "likely"
+     },
+     {
+      "id": "bryophyte-cushion-prov-04",
+      "text": "Those threads under me are rhizoids, not roots. They hold me in place, and that is nearly the whole job.",
+      "source": "UC Davis BIS 1C ch. 22 https://labs.plb.ucdavis.edu/courses/bis/1c/text/Chapter22nf.pdf",
+      "confidence": "likely"
+     },
+     {
+      "id": "bryophyte-cushion-prov-05",
+      "text": "My sperm have to swim to the egg. No water, no wedding.",
+      "source": "UC Davis BIS 1C ch. 22 https://labs.plb.ucdavis.edu/courses/bis/1c/text/Chapter22nf.pdf",
+      "confidence": "likely"
+     }
+    ],
+    "bryophyte-sphagnum-prov": [
+     {
+      "id": "bryophyte-sphagnum-prov-01",
+      "text": "Many of my largest cells are dead and empty. They are not wasted: they are where I keep the water.",
+      "source": "UC Museum of Paleontology, Morphology of the Sphagnopsida; read: https://ucmp.berkeley.edu/plants/bryophyta/sphagnomm.html",
+      "confidence": "verified"
+     },
+     {
+      "id": "bryophyte-sphagnum-prov-02",
+      "text": "Grown up, I have no rhizoids at all, not to anchor me and not to feed me. I simply lean on my neighbors.",
+      "source": "UC Museum of Paleontology, Morphology of the Sphagnopsida; read: https://ucmp.berkeley.edu/plants/bryophyta/sphagnomm.html",
+      "confidence": "verified"
+     },
+     {
+      "id": "bryophyte-sphagnum-prov-03",
+      "text": "I trade acid for minerals in the water around me, so a bog turns sour where I grow. I like it that way.",
+      "source": "Mount Holyoke College thesis on Chamaedaphne https://ida.mtholyoke.edu/server/api/core/bitstreams/c905de0c-7dc3-4aa8-8ab7-05bcb3ce57ee/content",
+      "confidence": "likely"
+     },
+     {
+      "id": "bryophyte-sphagnum-prov-04",
+      "text": "In the First World War, when cotton ran short, people packed me into dressings for wounds. I soaked up more than the cotton did.",
+      "source": "Hotson 1918, Sphagnum as a Surgical Dressing, Science 48 https://ui.adsabs.harvard.edu/abs/1918Sci....48..203H/abstract",
+      "confidence": "likely"
+     },
+     {
+      "id": "bryophyte-sphagnum-prov-05",
+      "text": "My spore capsules dry, shrink and pop their lids. The spores ride up on a tiny ring of spinning air, a smoke ring with ambitions.",
+      "source": "Whitaker and Edwards 2010, Science 329 https://ui.adsabs.harvard.edu/abs/2010Sci...329..406W/abstract; Williams College https://sites.williams.edu/scientephic/research/plants-in-action-joan-edwards-on-rapid-plant-behaviors/",
+      "confidence": "likely"
      }
     ]
    },

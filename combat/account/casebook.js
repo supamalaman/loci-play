@@ -158,9 +158,9 @@
     return out;
   }
   // Battle end (I5b, I5c): decide the carried crimes, mark the cases met, then file what is new.
-  // Returns { account, lines } (the reward lines the battle report shows).
+  // Returns { account, lines, closed } (the reward lines the battle report shows; how many cases closed, for the board's case job).
   function settle(account, state, battle = 0, characters = {}) {
-    let acct = account; const lines = [], b = nat(battle), cls = (state && state.cls) || {};
+    let acct = account, closed = 0; const lines = [], b = nat(battle), cls = (state && state.cls) || {};
     const carriedNow = new Set();   // crime ids still in the battle record (not served)
     for (const byOwner of Object.values(cls.lawEvidence || {})) for (const e of (obj(byOwner) || {}).player || []) if (e && e.carried) carriedNow.add(e.carried.crime);
     const verdicts = {};   // classId -> { verdictKey -> { verdict, sentence, crimes: [] } }
@@ -180,7 +180,7 @@
     }
     for (const [classId, groups] of Object.entries(verdicts)) {
       const name = (casesOf(acct).open[classId] || {}).name || classId; let closedBy = null, struck = 0;
-      for (const g of Object.values(groups)) { const d = decide(acct, classId, { verdict: g.verdict, sentence: g.sentence || undefined, battle: b, crimes: g.crimes }); acct = d.account; struck += g.crimes.length; if (d.closed) closedBy = g.verdict; }
+      for (const g of Object.values(groups)) { const d = decide(acct, classId, { verdict: g.verdict, sentence: g.sentence || undefined, battle: b, crimes: g.crimes }); acct = d.account; struck += g.crimes.length; if (d.closed) { closedBy = g.verdict; closed += 1; } }
       lines.push(closedBy ? `The court closes its case on ${name}: ${closedBy === "ordeal" ? "the Ordeal" : closedBy === "acquitted" ? "acquitted" : "convicted"}.` : `The court strikes ${struck} count${struck === 1 ? "" : "s"} from its case on ${name}.`);
     }
     for (const k of Object.values(casesOf(acct).open)) if (k.crimes.some((c) => carriedNow.has(c.id))) {   // still open and met this battle: lastSeen (12.5). Evidence that firms a carried crime up is I5e's
@@ -190,7 +190,9 @@
       const f = file(acct, r); acct = f.account;
       if (f.ok) lines.push(`The court opens a case: ${r.name}, ${r.crimes.length} crime${r.crimes.length === 1 ? "" : "s"} · awaits a verdict.`);
     }
-    return { account: acct, lines };
+    return { account: acct, lines, closed };
   }
-  return { MAX_CRIMES, CLOSED_LIMIT, severityOf, normalize, file, upgrade, decide, fromBattle, carryInto, settle };
+  // How many open cases a finished battle closes: a dry run of settle, which is pure. ui.js finish asks before the battle is paid, so the board's case job is paid with it (QB2).
+  const closing = (account, state, battle, characters) => settle(account, state, battle, characters).closed;
+  return { MAX_CRIMES, CLOSED_LIMIT, severityOf, normalize, file, upgrade, decide, fromBattle, carryInto, settle, closing };
 });

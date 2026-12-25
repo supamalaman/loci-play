@@ -68,11 +68,15 @@
   }
 
   // What E would open from here: the nearest NPC in reach, else the nearest door in reach. Null when nothing is.
+  // A person with `click: true` (the Palace residents, the camp's allies; R-20261214-18) is talked to by clicking, never by
+  // E, so they only answer here when there is nothing E could open.
   function nearby(pos, town = D) {
     let best = null;
-    for (const n of town.npcs) { const d = Math.hypot(pos[0] - n.at[0], pos[1] - n.at[1]); if (d <= TALK_REACH && (!best || d < best.d)) best = { kind: "npc", it: n, d }; }
+    const nearest = (list) => { for (const n of list) { const d = Math.hypot(pos[0] - n.at[0], pos[1] - n.at[1]); if (d <= TALK_REACH && (!best || d < best.d)) best = { kind: "npc", it: n, d }; } };
+    nearest(town.npcs.filter((n) => !n.click));
     if (best) return best;
     for (const b of town.buildings) if (b.opens) { const d = rectDistance(pos[0], pos[1], b); if (d <= REACH && (!best || d < best.d)) best = { kind: "door", it: b, d }; }
+    if (!best) nearest(town.npcs.filter((n) => n.click));
     return best;
   }
 
@@ -109,14 +113,17 @@
   // options, each absent for the town, which then draws and walks exactly as before: ground (surface -> two colours),
   // sight ({ radius, seen: [building ids always drawn], dark: colour past the lamp }: only tiles and buildings within
   // `radius` tiles of the walker are drawn), onMove(pos) after each step, and title (the side panel's heading).
+  // The camp (camp/ally-camp.js) adds two more: glow ({ at, radius, colour }: firelight on the ground) and
+  // decorate(g, npc, { x, top }), drawn over every figure once all of them are down.
   function create(host, opts = {}) {
     const town = opts.town || D, url = opts.spriteUrl || ((k) => `combat/sprites/${k}.png`);
     const ground = opts.ground || GROUND, sight = opts.sight || null, title = opts.title || "Town";
-    const label = opts.title ? `${title}. Walk with WASD or the arrow keys; press E beside something.` : "The town. Walk with WASD or the arrow keys; press E at a door or beside someone.";
+    const clicks = town.npcs.some((n) => n.click);
+    const label = opts.title ? `${title}. Walk with WASD or the arrow keys; press E beside something.${clicks ? " Click a person to talk, or use their button in the list." : ""}` : "The town. Walk with WASD or the arrow keys; press E at a door or beside someone.";
     host.innerHTML = `<div class="cc-town">
       <canvas class="cc-town-canvas" aria-label="${esc(label)}"></canvas>
       <nav class="cc-town-nav" aria-label="Quick navigation"><h2>${esc(title)}</h2>${(opts.nav || []).map((n) => `<button type="button" data-town-nav="${esc(n.id)}" id="ccTown-${esc(n.id)}">${esc(n.label)}</button>`).join("")}
-        <p class="cc-muted"><kbd>WASD</kbd> walk · <kbd>E</kbd> enter or talk</p></nav>
+        <p class="cc-muted"><kbd>WASD</kbd> walk · <kbd>E</kbd> ${clicks ? "enter or read<br>Click a person to talk" : "enter or talk"}</p></nav>
       <div class="cc-town-prompt" hidden></div>
       <div class="cc-town-talk" role="dialog" aria-live="polite" hidden><b></b><p></p><small></small></div>
     </div>`;
@@ -142,6 +149,7 @@
       }
       const near = nearby(S.pos, town); if (!near) return;
       if (near.kind === "door") return opts.onOpen?.(near.it.opens);
+      if (near.it.click) return;   // a person who is clicked: E says nothing
       // A host screen can answer its own NPCs (the Palace topic panel). Returning false falls through to town talk.
       if (near.kind === "npc" && opts.onTalk && opts.onTalk(near.it) !== false) return;
       S.talk = { npc: near.it, line: 0, offered: false };
@@ -153,6 +161,15 @@
       talkBox.querySelector("b").textContent = n.name;
       talkBox.querySelector("p").textContent = S.talk.offered ? `Go into ${town.buildings.find((b) => b.opens === n.opens)?.name || "the building"}?` : n.lines[S.talk.line];
       talkBox.querySelector("small").textContent = S.talk.offered ? "E: go in · Esc: stay outside" : "E: next · Esc: leave";
+    }
+
+    // Whose picture is under the pointer: the one drawn last wins, as it is the one you see. S.hits is filled by draw().
+    const personAt = (e) => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      return (S.hits || []).slice().reverse().find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h)?.npc || null; };
+    if (clicks) {
+      cv.addEventListener("click", (e) => { const n = S.talk ? null : personAt(e); if (n) opts.onTalk?.(n); });
+      cv.addEventListener("pointermove", (e) => { S.hover = personAt(e); cv.style.cursor = S.hover ? "pointer" : ""; });
+      cv.addEventListener("pointerleave", () => { S.hover = null; });
     }
 
     const live = () => !S.destroyed && host.isConnected && !host.closest("[hidden]");
@@ -192,7 +209,7 @@
       const near = S.talk ? null : nearby(S.pos, town);
       if ((near && near.it) !== (S.near && S.near.it)) {
         S.near = near; prompt.hidden = !near;
-        if (near) prompt.innerHTML = near.kind === "door" ? `<kbd>E</kbd> ${esc(near.it.name)} · ${esc(near.it.verb || "")}` : `<kbd>E</kbd> Talk to ${esc(near.it.name)}`;
+        if (near) prompt.innerHTML = near.kind === "door" ? `<kbd>E</kbd> ${esc(near.it.name)} · ${esc(near.it.verb || "")}` : near.it.click ? `Click ${esc(near.it.name)} to talk` : `<kbd>E</kbd> Talk to ${esc(near.it.name)}`;
       }
     }
 
@@ -217,10 +234,21 @@
         g.fillStyle = ((x * 7 + y * 13) % 5) < 2 ? b : a; g.fill();
         if (s !== "grass") { g.strokeStyle = "#00000018"; g.lineWidth = 1; g.stroke(); }
       }
+      if (opts.glow) {
+        const [fx, fy] = project(opts.glow.at[0], opts.glow.at[1]), r = opts.glow.radius * TW / 2;
+        g.save(); g.translate(fx, fy); g.scale(1, 0.5);
+        const light = g.createRadialGradient(0, 0, 0, 0, 0, r); light.addColorStop(0, opts.glow.colour); light.addColorStop(1, "#0000");
+        g.fillStyle = light; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.restore();
+      }
+      const drawn = []; S.hits = [];
       const figures = [{ id: "warden", at: S.pos, warden: true }, ...town.npcs];
       const shown = sight ? town.buildings.filter(buildingInSight) : town.buildings;
       S.drawn = { tiles: drawnTiles, buildings: shown.map((b) => b.id) };   // draw counts for checks (tests/town.test.mjs: the lamp)
-      for (const e of depthOrder(shown, figures)) e.kind === "building" ? drawBuilding(e.it) : drawFigure(e.it);
+      for (const e of depthOrder(shown, figures)) e.kind === "building" ? drawBuilding(e.it) : drawFigure(e.it, drawn);
+      for (const d of drawn) {
+        if (d.npc.click) S.hits.push({ npc: d.npc, x: W / 2 + (d.x - d.w / 2 - px) * zoom, y: H * 0.56 + (d.top - py) * zoom, w: d.w * zoom, h: d.h * zoom });
+        opts.decorate?.(g, d.npc, d);
+      }
     }
     const inSight = (x, y) => tileInSight(S.pos, x, y, sight.radius), buildingInSight = (b) => seenBuilding(S.pos, b, sight);
     function drawBuilding(b) {
@@ -231,19 +259,20 @@
       g.drawImage(im, bx - w / 2, by - h + 2, w, h);
       if (S.near && S.near.it === b) g.restore();
     }
-    function drawFigure(f) {
+    function drawFigure(f, drawn) {
       let key, flip = false;
       if (f.warden) { const [cycle, n] = frameFor(S.facing, S.moving, S.t, !!S.talk); key = `town/warden-${cycle}-${n}`; flip = S.facing.left; }
       else { key = f.sprite; flip = !!f.faceLeft; }   // Mind Palace MP1: a greeted resident turns toward the player (palace-ui sets faceLeft on openTalk)
       const im = img(key);
       if (!im.complete) return;
-      if (!im.naturalWidth) { const [x, y] = project(f.at[0], f.at[1]); g.fillStyle = "#ffe9a8"; g.font = "bold 12px sans-serif"; g.textAlign = "center"; g.fillText(`${f.name}: art unavailable`, x, y - 12); return; }
+      if (!im.naturalWidth) { const [x, y] = project(f.at[0], f.at[1]); g.fillStyle = "#ffe9a8"; g.font = "bold 12px sans-serif"; g.textAlign = "center"; g.fillText(`${f.name}: art unavailable`, x, y - 12); if (!f.warden) drawn.push({ npc: f, x, top: y - 48, w: 64, h: 52 }); return; }
       const h = f.height || HEIGHT[f.warden ? "town/warden" : f.sprite] || 96, k = h / im.naturalHeight, w = im.naturalWidth * k;
       const [sx, sy] = project(f.at[0], f.at[1]);
       g.fillStyle = "#00000040"; g.beginPath(); g.ellipse(sx, sy, w * 0.32, w * 0.14, 0, 0, Math.PI * 2); g.fill();
       if (flip) { g.save(); g.translate(sx, 0); g.scale(-1, 1); g.drawImage(im, -w / 2, sy - h, w, h); g.restore(); }
       else g.drawImage(im, sx - w / 2, sy - h, w, h);
-      if (S.near && S.near.it === f) { g.fillStyle = "#ffe9a8"; g.font = "bold 12px sans-serif"; g.textAlign = "center"; g.fillText(f.name, sx, sy - h - 6); }
+      if (!f.warden) drawn.push({ npc: f, x: sx, top: sy - h, w, h });
+      if (!opts.decorate && ((S.near && S.near.it === f) || S.hover === f)) { g.fillStyle = "#ffe9a8"; g.font = "bold 12px sans-serif"; g.textAlign = "center"; g.fillText(f.name, sx, sy - h - 6); }
     }
 
     raf = requestAnimationFrame(frame);

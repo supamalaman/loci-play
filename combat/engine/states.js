@@ -33,7 +33,7 @@
 // An effect is one of a closed menu, so a state never runs code: { healLF: n | { frac } }, { grant: id, to: "self" | "source",
 // turns?, byOrigin? }, { remove: id, from: "self" | "source" }, { count: n } (a manual clock moves by n), { log: text },
 // { step: "away", tiles: 1 } (Cure: one safe tile away from the state's `by`, no damage), { rally: true } (clears routed), { leave: true, noXp?, reason? } (the holder leaves the battle),
-// { scene: { title, line } } (an event card in the battle UI; the log gets the line). A grant may carry thematic: { characterId:
+// { scene: { title, line, said? } } (an event card in the battle UI; the log gets the line; `said` names who speaks it, or "source", and without it the card is narration). A grant may carry thematic: { characterId:
 // stateId } (rule 6), as ability grants do.
 // A unit holds at most one instance of a state (unit.states[id]); a state with a group replaces the others in its group
 // (a form, a stance). Hidden states say nothing in the log and show to a side only after that side has Observed the unit.
@@ -745,7 +745,7 @@
         } else if (e.dropTreasure) {   // Treasure Hunter (TH1): the carried treasure falls as a pickup beside the holder (either side may take it)
           dropTreasure(s, holder, inst);
         } else if (e.log) say(s, holder, def, inst, e.log);
-        else if (e.scene && !quiet(def, inst)) log(s, { kind: "stateScene", actor: holder.id, state: def.id, title: e.scene.title, line: e.scene.line, text: e.scene.line });
+        else if (e.scene && !quiet(def, inst)) log(s, { kind: "stateScene", actor: holder.id, state: def.id, title: e.scene.title, line: e.scene.line, ...(e.scene.said ? { said: e.scene.said === "source" ? ctx.src?.name : e.scene.said } : {}), text: e.scene.line });
       }
     }
     function fire(s, holder, inst, def, on, ctx) {
@@ -954,7 +954,7 @@
       each(u, (st, def) => { if (saved) return;
         (def.triggers || []).forEach((t, i) => { if (saved || t.on !== "lethal") return;
           saved = Survive().survive(s, u, { id: `state:${def.id}:${i}`, holds: () => u.states?.[def.id] === st, then: () => fire(s, u, st, def, "lethal", {}) }, CH); }); });
-      return saved;
+      return saved || !!H.Dispatch?.holdForCourt(s, H, u);   // the police pursuit (PP4), after anything of their own that keeps them up
     }
     // Healing of n or more at once ends a state with { healed: n } (Sanjeevani raising a felled Lakshmana).
     function healed(s, u, n) {

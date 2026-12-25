@@ -351,7 +351,7 @@
           if (k === "channelDamageMul") { passives.channelDamageMul = { ...(passives.channelDamageMul || {}) }; for (const [c, m] of Object.entries(v)) passives.channelDamageMul[c] = (passives.channelDamageMul[c] || 1) * m; }
           else passives[k] = typeof v === "number" && typeof passives[k] === "number" ? (/Mul$/.test(k) ? passives[k] * v : passives[k] + v) : v;   // feats stack with gear (a mule in a seed pouch carries both); multipliers multiply
         }
-        const maxLF = (a.maxLF || rules.maxLF) + (passives.maxLFAdd || 0) + (a.id === "player" ? opts.perkMods?.maxLFAdd || 0 : 0);   // W3.6: vitality rides the account in
+        const maxLF = (a.maxLF || ch.maxLF || rules.maxLF) + (passives.maxLFAdd || 0) + (a.id === "player" ? opts.perkMods?.maxLFAdd || 0 : 0);   // W3.6: vitality rides the account in
         const soulMax = H.soulMaxFor(rules, ch.soulKind, a.character, runtimeTraits);
         s.actors[a.id] = {
           id: a.id, character: a.character, ...(fixed ? { fixedIdentity: true } : {}), permanentAlly:!!ch.permanentAlly, name: a.name || ch.name, side: a.side || ch.side, sprite: a.sprite || ((a.side || ch.side) === "player" && typeof opts.spritePackages?.[a.character] === "string" && (ch.variants || [ch.sprite]).includes(opts.spritePackages[a.character]) ? opts.spritePackages[a.character] : null) || H.actorLook(s, a, ch, opts.seed) || allyLook(a, ch, opts.seed) || ch.sprite, ai: ch.ai || null,

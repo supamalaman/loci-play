@@ -64,6 +64,7 @@
     cartoons: { members: [], rareFoe: { snail_knight: { oneIn: 400 } } },   // members derived from SUBCREW_OF at the end of content build (CS0); the Snail Knight (muse-snail-knight-spec K1, R-20261201-44/-45): 8 of 2667 single-foe battles in seeds 1-8000, under half an ordinary foe's 18
     waterAi: { depth: 3, drift: 6, surge: 4, fordProgress: 2, fordClaim: 7, displacement: 0.75 },
     sumoAi: { ringOut: 40 },   // Sumo S1 (engine/ai.js sumoRingValue): a foe shoved out of the ring is worth a kill
+    shoveAi: { holdBreak: 10, objective: 4 },   // LB0 (engine/ai.js shoveHoldValue, shoveObjectiveValue): small terms for freeing a held ally and pushing a foe off an objective tile
     fordMoveCost: 2,                              // movement points to enter a submerged crossing stone
     waterMoveApSurcharge: 20,                    // AP per step entering, leaving, or crossing water; swimmers can cross deep water
     actionPointsPerTurn: 100,                    // one full turn = 100 tempo points
@@ -71,7 +72,7 @@
     maxTempoDebt: 100, maxOverclockPerAction: 100,
     cycleBreaker: { loanAp: 20 },   // CVD1p, R-20261220-13. Relief on each eligible loan, before the debt limit.
     cure: { maxLayers: 3, peelRounds: 3, fearAdd: 0.1 },
-    actionCosts: { movePerPoint: 10, jump: 25, climb: 50, strike: 25, strikeMin: 10, strikeMax: 50, guard: 15, ability: { basic: 25, refined: 35, ultimate: 50 }, utility: 20, swap: 35 },
+    actionCosts: { movePerPoint: 10, jump: 25, climb: 50, strike: 25, strikeMin: 10, strikeMax: 50, guard: 15, ability: { basic: 25, refined: 35, ultimate: 50 }, utility: 20, swap: 35, shove: 20 },   // LB0 Shove: 20 AP, once per owner turn
     forecast: { ap: 10 },   // Rigs RG1 (claude-rigs-spec 2.2): one Forecast costs 10 AP and one compute; the handler and its card read it
     summonRoomStudyAp: 20,   // Observe teaches O2c: studying a summon's palace room; the handler and the action card both read it (action seams A3a)
     catNap: { apPerLF:5, maxHeal:8 },
@@ -226,12 +227,12 @@
     celest_crystal: { name: "Resonant Crystal", of: "celestial_priestess", sprite: "celest_crystal", primary: "resonance", secondary: null,
       lf: 6, belowLf: 0.4, turns: 4, advice: { range: 4, heal: 2, strikeMul: 1.1 },
       arrival: "chimes in beside {owner} for {turns} turns", leave: "dims back to a hum",
-      arrivalScene: { title: "The crystal chimes", line: "Hold the note. The stars are still listening." },
+      arrivalScene: { title: "The crystal chimes", said: true, line: "Hold the note. The stars are still listening." },
       pepTalk: { pf: 8, line: "Breathe with me. In, and out." } },
     cuban_rooster: { name: "Rooster", of: "cyanotype_artist", sprite: "cuban_rooster", primary: "timing", secondary: null,
       lf: 6, belowLf: 0.4, turns: 4, advice: { range: 4, heal: 2, strikeMul: 1.1 },
       arrival: "struts in beside {owner} for {turns} turns", leave: "struts back to the print rack",
-      arrivalScene: { title: "The rooster crows", line: "Up! The light won't wait for anyone!" },
+      arrivalScene: { title: "The rooster crows", said: true, line: "Up! The light won't wait for anyone!" },
       pepTalk: { pf: 8, line: "Shake it off, jefe. The blue is coming up fine." } },
     // hair_clone (Mala, 2026-10-14): the Monkey King's plucked hair. Real: it moves, Strikes, blocks tiles,
     // and can be hurt and killed \u2014 but it lasts exactly one of its own turns, then vanishes. Manual: only his
@@ -280,12 +281,12 @@
     child_of_the_future: { name: "Child of the Future", of: null, sprite: "child-of-the-future", primary: null, secondary: null,
       lf: 40, turns: 3, manual: true,
       arrival: "steps through beside {owner} for {turns} of their turns",
-      arrivalScene: { title: "A traveler steps through", line: "I came back to make sure you survive. Hold the line — I'll hold the door." },
+      arrivalScene: { title: "A traveler steps through", said: true, line: "I came back to make sure you survive. Hold the line — I'll hold the door." },
       leave: "steps back to the year they came from" },
     futuristic_armored_ninja: { name: "Futuristic Armored Ninja", of: null, sprite: "futuristic-armored-ninja", primary: null, secondary: null,
       lf: 40, turns: 3, manual: true,
       arrival: "steps through beside {owner} for {turns} of their turns",
-      arrivalScene: { title: "A traveler steps through", line: "Another door, another year. Point me at the ones who end the future." },
+      arrivalScene: { title: "A traveler steps through", said: true, line: "Another door, another year. Point me at the ones who end the future." },
       leave: "steps back to the year they came from" } },
     // Data center (Mala, 2026-10-13; docs/data-center.md). The Tech Billionaire raises one for Inspiration. While it
     // stands his AGI's takeoff clock runs double; an AGI that escapes with it already up arrives stronger; breaking it
@@ -594,7 +595,7 @@
     // Abilities that move their own user by its own power (R-20261219-59). A hold stops them as it stops Move, Jump and Climb
     // (engine/conditions.js ownFeetHold). Doors, swaps and being carried are not here; tests/held-abilities.test.mjs names those.
     ownFeet: ["catsLeap", "unstoppable", "headThemOff", "track", "takedown", "pickpocket", "landslide", "feignedRetreat", "coveredAdvance", "designedPassage", "suspendedRoute",
-      "advance", "descent", "vapourStep", "walkTheRooms",
+      "advance", "cutOffTheRing", "descent", "vapourStep", "walkTheRooms",
       "shortFlight", "soaringStrike", "propulsion", "fullThrottle", "swoop", "overflight", "theAbduction", "somersaultCloud"],
     // Abilities that are only partly movement: a hold stops that part and leaves the rest at the same price. `reach` is how far from the held body it still
     // works (none: its reach does not change); `says` is what the menu tells the player.
@@ -2181,7 +2182,7 @@
     animalTamer: npc("Animal Tamer", "resonance", ["diffusion", "swale"], ["resonance", "diffusion"], "animal-tamer"),
     architect: npc("Architect", "berm", ["boundary", "sightline"], ["berm", "boundary"], "architect"),
     soldier: npc("Soldier", "inertia", ["barrier", "threshold"], ["inertia", "barrier"], "soldier"),
-    policeOfficer: npc("Police Officer", "boundary", ["threshold", "focus", "sightline"], ["boundary", "threshold"], "police-officer"),
+    policeOfficer: { ...npc("Patrol Officer", "boundary", ["threshold", "focus", "sightline"], ["boundary", "threshold"], "police-officer"), sprite: "patrol-officer" },   // the yellow-green vest; the Arresting Officer (police_officer) keeps the navy (R-20261223-89)
     yogaInstructor: npc("Yoga Instructor", "elasticity", ["inertia", "resonance"], ["elasticity", "inertia"], "yoga-instructor"),
     // Mala, 2026-10-08: "arantxa has several different variants, when she shows up as an ally it should pick a set
     // randomly from the options". Each variant is a full pose set (Grok's gowns); the engine picks one per battle.
@@ -2347,7 +2348,7 @@
     jatayuStoop: { name: "Stooping", text: "Coming down out of the sun: x1.3 dealt for 2 rounds.", why: "He was old, and he fought anyway.",
       mods: [{ on: "dealt", mult: 1.3 }], clock: { counts: "rounds", n: 2 } },
     jatayuLastWord: { name: "Last word", text: "When he falls, his killer is marked for his side.", why: "He lived long enough to tell Rama which way Ravana went.",
-      triggers: [{ on: "defeat", limit: 1, do: [{ grant: "jatayuMarked", to: "source" }, { scene: { title: "Jatayu's Last Word", line: "\"South... he went south.\" The vulture king points the way." } }] }] },
+      triggers: [{ on: "defeat", limit: 1, do: [{ grant: "jatayuMarked", to: "source" }, { scene: { title: "Jatayu's Last Word", said: "Jatayu", line: "\"South... he went south.\" The vulture king points the way." } }] }] },
     jatayuMarked: { name: "Marked by Jatayu", text: "The vulture king pointed them out: x1.25 taken for 3 rounds.", why: "The last thing he did was show the way.",
       mods: [{ on: "taken", mult: 1.25 }], clock: { counts: "rounds", n: 3 } },
     // Surpanakha (Mala, 2026-10-24; docs/surpanakha-build.md). She opens in a lovely guise that drops when she is struck; whoever
@@ -2442,9 +2443,9 @@
       why: "Valmiki: sages cursed the mischievous child to forget his powers until someone reminded him; Jambavan does, on the shore.",
       gate: { blocks: ["ability:formMonkey", "ability:formGiant", "ability:sanjeevani"], reason: "he does not remember that he can" },
       offers: { ability: "remind", to: "allies" },
-      breakers: [{ ability: "remind", from: "ally", do: [{ scene: { title: "Hanuman Remembers", line: "You are Hanuman, son of the Wind. Remember what you are." } }] },
-        { ability: "rememberWhatYouAre", from: "ally", do: [{ scene: { title: "Jambavan Speaks", line: "Son of the Wind, why do you sit silent? You leapt for the sun as a child. Leap now." } }] },
-        { present: "jambavan", side: "ally", do: [{ scene: { title: "Jambavan Speaks", line: "Son of the Wind, why do you sit silent? You leapt for the sun as a child. Leap now." } }] }] },
+      breakers: [{ ability: "remind", from: "ally", do: [{ scene: { title: "Hanuman Remembers", said: "source", line: "You are Hanuman, son of the Wind. Remember what you are." } }] },
+        { ability: "rememberWhatYouAre", from: "ally", do: [{ scene: { title: "Jambavan Speaks", said: "Jambavan", line: "Son of the Wind, why do you sit silent? You leapt for the sun as a child. Leap now." } }] },
+        { present: "jambavan", side: "ally", do: [{ scene: { title: "Jambavan Speaks", said: "Jambavan", line: "Son of the Wind, why do you sit silent? You leapt for the sun as a child. Leap now." } }] }] },
     // Paradox FR1a (claude-formal-rabbit-spec): the contradiction condition. Stacks ride inst.count (cap rules.paradox.stackCap);
     // planted by Paradox abilities, accrued at round end, resolved at the holder's turn end (engine/states.js paradox section).
     // Polarity is by granter side (engine-derivable; spec-silent, see the shelf NOTE): a state granted by the holder's own
@@ -2583,7 +2584,7 @@
   // A class's own pool first, then the shared fallback; seeded by the battle, never twice in one battle. Characters who
   // are already individuals (unique) keep their own name. All names are invented for the game: no real people.
   const NAME_POOLS = {
-    unique: ["maricha", "arantxa", "odysseus", "artemesia", "mao_zedong", "daedalus", "medusa", "bastet", "monkey_king", "hanuman", "jambavan", "rama", "lakshmana", "sita", "ravana", "kumbhakarna", "indrajit", "mandodari", "surpanakha", "jatayu", "jiang_qing", "frogan", "esker", "tallyman", "visitor_grey", "visitor_ship"],
+    unique: ["maricha", "arantxa", "odysseus", "artemesia", "mao_zedong", "daedalus", "medusa", "bastet", "monkey_king", "hanuman", "jambavan", "rama", "lakshmana", "sita", "ravana", "kumbhakarna", "indrajit", "mandodari", "surpanakha", "jatayu", "jiang_qing", "frogan", "esker", "tallyman", "visitor_grey", "visitor_ship", "duck_goliath", "navy_officer", "tech_fighter"],   // the last two carry titles only (PP5)
     byClass: {
       soldier: ["Reyes", "Okafor", "Brandt", "Kealoha", "Sato", "Mendez", "Novak", "Duarte", "Haugen", "Achebe"],
       policeOfficer: ["Officer Lum", "Officer Park", "Officer Akana", "Officer Vance", "Officer Diaz", "Officer Ng"],
@@ -2625,12 +2626,14 @@
     hanuman: "ayodhya", jambavan: "ayodhya", rama: "ayodhya", lakshmana: "ayodhya", sita: "ayodhya", jatayu: "ayodhya", ravana: "lanka", maricha: "lanka", kumbhakarna: "lanka", indrajit: "lanka", mandodari: "lanka", surpanakha: "lanka",
     hot_pot_berserker: "interdimensional",
     arctic_guardian: "wilds",   // AG1: "A beast, or a person whose partner in the fight is a living thing outside the city": her partner is the frost wolf
+    duck_goliath: "street",   // HG2: "The fight is hands, a hustle, or a night shift"
     snail_knight: "cosmic",   // a Cartoon: on Cosmic's wall, sub-crew the Cartoons (SUBCREW_OF below; R-20261123-39, R-20261201-44)
     chef: "street", treasure_hunter: "street", anime_duelist: "stage", gladiatrix: "stage",   // the Treasure Hunter (TH1; crew street: "hands, a hustle, or a night shift", he scavenges the map)
     hooded_cyber_rogue: "posterity",
     memorialist: "posterity",
     seedkeeper: "posterity",
     orgonite_trooper: "posterity",
+    navy_officer: "court", tech_fighter: "posterity",   // police pursuit PP5: each sits with the kit it carries
     leviathan_suit: "posterity",
     scale_firmware: "posterity",
     white_jacket_gunner: "posterity",
@@ -2956,6 +2959,7 @@
     Object.assign(abilities, ClassRuntime.magenta.abilities);
     Object.assign(abilities, ClassRuntime.clown.abilities);
     Object.assign(abilities, ClassRuntime.dancer.abilities);   // Burlesque Dancer SA4c graduate
+    Object.assign(abilities, ClassRuntime.duckGoliath.abilities);   // Duck Goliath HG2
     Object.assign(abilities, ClassRuntime.mma.abilities);   // MMA Alternate SA4c2 graduate
     Object.assign(abilities, ClassRuntime.gladiatrix.abilities);   // the Gladiatrix GL1
     if(!concepts.laws_of_gods_of_men.abilities.includes("objection"))concepts.laws_of_gods_of_men.abilities.push("objection");
@@ -2981,6 +2985,8 @@
     if (characters.arctic_guardian) Object.assign(characters.arctic_guardian, { traits: ["coldBorn", "protective", "loyal"], wheelhouse: "preservation", wheelhouseEnabled: true, reserve: ["preservation"],
       conceptPool: ["interposition", "threshold", "preservation"],
       configs: [{ id: "arctic_guardian-1", label: "Interposition + Threshold", primary: "interposition", secondary: "threshold", reserve: ["preservation"], lens: {} }] });   // one config, so an NPC keeps Winter Wolf but for the 10% wheelhouse swap; a player reaches Hearthkeeper by swapping Preservation in from reserve
+    // Duck Goliath (claude-heiress-and-goliath-rivals-spec HG2, R-20261219-35): a rival, never a class to pick. He is met in his own scenario only.
+    if (characters.duck_goliath) { Object.assign(characters.duck_goliath, { maxLF: 130, randomEventOnly: true, traits: ["competitive", "stubborn"] }); delete characters.duck_goliath.configs; }
     if (characters.snail_knight) Object.assign(characters.snail_knight, { randomEventOnly: true, cartoon: true, traits: ["heavyArmor", "animatedBody", "slimeBody"] });
     // The Dark Elf Warrior (claude-dark-elf-warrior-spec DE2): Night-Sighted, Vengeful, Proud; playable now that her art has landed.
     if (characters.dark_elf_warrior) Object.assign(characters.dark_elf_warrior, { traits: ["nightSighted", "vengeful", "proud"], wheelhouse: "tension", wheelhouseEnabled: true, reserve: ["tension"], conceptPool: ["stealth", "constraint", "tension"],
@@ -3083,6 +3089,11 @@
     if (characters.pearl_diver) characters.pearl_diver.traits = ["breathHolder", "tideReader", "theDeep"];   // Pearl Diver (Codex, 2026-10-24): long conceal + holds first displacement, +1 swale range; The Deep opens an underwater map and refunds Drown by other basins, bounded by paid ΦF and capacity
     // Posterity suit warriors (Mala, 2026-11-04): three traits each (physio / psych / value). No touchedByMagic: technology is not magic. Artist credit follows the cut.
     if (characters.orgonite_trooper) Object.assign(characters.orgonite_trooper, { traits: ["heavyArmor", "dutiful", "steward"], artist: "@ManavuArt" });
+    // Police pursuit PP5 (muse-police-pursuit-spec, R-20261219-35): two leaders only a staged battle brings, each on a live fighter's kit. No class of their own: no configs, so no picker and no random pool
+    // (randomEventOnly says it twice), and off the Index wall until their step lands (subfaction-index.js HIDDEN). Their art is held; PP3 lands it. The officer is no sailor (R-20261223-125): the id only follows the art folder's name.
+    const staged = (id, from, own) => { if (!characters[from]) return; const { configs, classPack, artist, traits, ...row } = characters[from]; characters[id] = { ...row, conceptPool: row.conceptPool.slice(), reserve: [], lens: { ...row.lens }, ai: id, randomEventOnly: true, ...own }; };
+    staged("navy_officer", "general", { name: "Steel-Armed Officer", sprite: "navy-officer" });
+    staged("tech_fighter", "orgonite_trooper", { name: "Orange-Haired Tech Fighter", sprite: "orange-tech-fighter" });
     if (characters.leviathan_suit) Object.assign(characters.leviathan_suit, { traits: ["hardy", "restless", "dreamer"], artist: "@ManavuArt" });
     if (characters.scale_firmware) Object.assign(characters.scale_firmware, { traits: ["heavyArmor", "imaginative", "ambitious"], artist: "@ManavuArt" });
     if (characters.white_jacket_gunner) Object.assign(characters.white_jacket_gunner, { traits: ["hardy", "tinkerer", "ambitious"], artist: "@ManavuArt" });

@@ -36,7 +36,7 @@
     const account = ctx.account();
     const residents = Palace.place([...Palace.roster(account, SD, passedTandems(account)), ...Palace.tenants(account, Tenancy)]);
     const town = buildTown(residents);
-    for (const r of residents) if (r.at) town.npcs.push({ id: "res-" + r.id, name: r.name, sprite: r.sprite, at: r.at, resident: r, ...(r.tenantId === "aziza" ? { height: 115.2 } : {}) });
+    for (const r of residents) if (r.at) town.npcs.push({ id: "res-" + r.id, name: r.name, sprite: r.sprite, at: r.at, resident: r, click: true, ...(r.tenantId === "aziza" ? { height: 115.2 } : {}) });
     addSigns(town, residents);
     const visitIndex = visits++;
     host.innerHTML = "";
@@ -56,7 +56,7 @@
       const r = npc.resident;
       if (!r) return false;   // a wing sign: fall through to town lines talk
       npc.faceLeft = Palace.faceLeft(npc.at, townApi.state.pos);   // the figure turns toward the walker (spec: greeted)
-      if (modal && modal.dataset.resident === r.id) return;   // E repeats while open: no second panel
+      if (modal && modal.dataset.resident === r.id) return;   // a second click while open: no second panel
       closeTalk(false);
       const topics = Palace.topicsFor(r, visitIndex);
       modal = document.createElement("div");
@@ -102,8 +102,8 @@
     }
 
     const townApi = ctx.Town.create(inner, {
-      town, nav: [{ id: "leave", label: "← Leave Palace" }],
-      onOpen: (id) => { if (!ended && id === "leave") end(); },
+      town, nav: [{ id: "leave", label: "← Leave Palace" }, ...town.npcs.filter((n) => n.click).map((n) => ({ id: n.id, label: n.name }))],   // a button for each resident: the way to talk without a mouse
+      onOpen: (id) => { if (ended) return; if (id === "leave") return end(); const n = town.npcs.find((r) => r.id === id); if (n) openTalk(n); },
       onTalk: (npc) => openTalk(npc),
       title: "Mind Palace", ground: PD.GROUND, spriteUrl,
       centerOnPlayer: town.SIZE > PD.SIZE,

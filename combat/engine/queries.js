@@ -428,7 +428,8 @@
       if (H.summonRules?.freshen) H.summonRules.freshen(a);
       else { a.form = null; a.formCooldownUntil = 0; for (const k of ["priorSprite", "priorSide", "priorName", "aura", "vows", "focus", "contractActive", "formsEntered", "formVowSpent", "heartScroll", "learnedForms", "embodied"]) delete a[k]; }
       Object.assign(a, { summon: null, beads: [], ritual: null, dream: null, rite: null, rites: null, riteAugment: null, dance: null, inspiration: 0, audition: null, husk: false, pendingSwap: null, knockedOut: false, escaped: false, hunterQuarry: null });   // H2: a fresh body starts with no Quarry (lifecycle table); Fire Dance D1: dance never clones
-      for (const k of ["soul", "maxSoul", "soulKind", "fruit", "beastSummons", "stateOffers", "orbitKit", "styleConcept"]) delete a[k];   // setup carries too: the Sinkerfruit kit and carried creatures are the player's
+      for (const k of ["perkMods", "widenedPalace", "soul", "maxSoul", "soulKind", "fruit", "beastSummons", "stateOffers", "orbitKit", "styleConcept"]) delete a[k];   // setup carries too: bought perks (R-20261224-04), the Sinkerfruit kit and carried creatures are the player's
+      delete a.runes;   // Duck Goliath HG2: a copy starts with every stone dark
       delete a.aimedWound;   // a copy has not been hurt yet
       delete a.suspense;   // the Gladiatrix GL1: nobody has watched the copy do anything
       delete a.aiPlan;   // AI Sight I1: a clone or summon never inherits the plan (lifecycle: not copied)

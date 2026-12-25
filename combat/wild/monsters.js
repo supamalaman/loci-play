@@ -1149,9 +1149,25 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     return { world: w, events };
   }
 
+  // What a spreading ground plant does, in the Bestiary's words, each line written from its `fields` row (L6). Other kinds have none.
+  const GROWS = { shade: ["shaded"], wet: ["wet", "beside water"], hard: ["hard"], nearKind: ["beside another mat of its kind"] };
+  function groundLines(kind, states = {}) {
+    const row = (W.fields || {})[kind]; if (row?.act !== "spread") return [];
+    const { spread: sp, clear: c, effects: fx } = row, out = [], or = (a) => a.length > 1 ? `${a.slice(0, -1).join(", ")} or ${a[a.length - 1]}` : a[0];
+    const soft = states[fx.ally?.state]?.mods?.find((m) => m.on === "taken"), drag = fx.foe?.entangle?.lostMove;
+    if (soft) out.push(`The side it belongs to takes ${Math.round((1 - soft.mult) * 100)}% less from impact and falls while standing on it.`);
+    if (drag) out.push(`Anyone from another side who stands in it moves ${drag} tile${drag === 1 ? "" : "s"} less.`);
+    out.push(`Each tile has ${c.hp} HP. A blow that does not clear a tile can scatter a piece onto the ground beside it.`);
+    out.push(c.fire ? "Fire clears it." : "Fire cannot cross it.");
+    if (c.soakFlood) out.push(`Each tile takes ${c.soakFlood} from a flash flood's strength.`);
+    if (c.dormant) out.push("After a few rounds with no water near, it dries out and sleeps: it helps nobody until water comes back, and only fire or a strong area blow clears it.");
+    out.push(`Grows by up to ${sp.perRound} tile${sp.perRound === 1 ? "" : "s"} a round, onto ground that is ${or(sp.only.flatMap((k) => GROWS[k]))}.`);
+    return out;
+  }
+
   function newWorld({ seed = 0, round = 1, arena, units }) {
     return { seed, round, arena, units: units.map((u) => ({ ...u })), wild: [], wet: {}, treated: [], bait: [], recent: {}, spawnCounts: {} };
   }
 
-  return { newWorld, useItem, telegraph, atDawn, afterChant, environmentPhase, appearances, summonMonster, randomEventWave, seedField, clearTiles, startFlood, overgrow, igniteFuel, hurtMonster, scavenging, frontier, floodPath, underwaterSpawnTiles, data: W };
+  return { newWorld, groundLines, useItem, telegraph, atDawn, afterChant, environmentPhase, appearances, summonMonster, randomEventWave, seedField, clearTiles, startFlood, overgrow, igniteFuel, hurtMonster, scavenging, frontier, floodPath, underwaterSpawnTiles, data: W };
 });

@@ -5,6 +5,12 @@
 //   BRANCHES                     → branch → rows { id, job, leads }: who serves, what they do there, the order they take command
 //   idsOf(branch)                → who serves in one
 //   lawIds()                     → the police and FBI rows without the Detective (modes/scenarios-data.js LAW)
+//   isPolice(u) / onDuty(u)      → police by the roster; and on duty when standing with the civilians or on the Heist's "police" side.
+//                                  Only an officer on duty keeps to the wanted: one on the player's or the enemy's side fights like anybody.
+//   canArrest(u)                 → false for a Patrol Officer, who holds and never arrests
+//   responders(reason, opts)     → who comes for what, in order: the first name leads the row
+//   cameFor(s, id, sent, reason) → "{Who} came for {name}: {reason}."; hudLine(s) → the same, on the round it happens
+//   takeRound(s, H)              → the Heist: the police want whoever of the crew has the take
 //   openEdge(s, H)               → the edge tiles somebody can walk in on
 //   send(s, H, call)             → seats the bodies, returns the ones placed, writes one row in s.law.responses
 (function (root, factory) {
@@ -16,12 +22,54 @@
   const BRANCHES = {
     police: [{ id: "detective", job: "cover", leads: 1 }, { id: "police_officer", job: "arrest", leads: 2 }, { id: "policeOfficer", job: "hold", leads: 0 }],
     fbi: [{ id: "fbi_agent", job: "arrest", leads: 1 }, { id: "tactical_operative", job: "cover", leads: 2 }],
-    military: [{ id: "navy_officer", job: "cover", leads: 1, waits: "muse-police-pursuit-spec#PP5" }, { id: null, title: "Special Operations Officer", job: "arrest", leads: 2, waits: "muse-police-pursuit-spec#PP2" }, { id: "soldier", job: "hold", leads: 0 }],
+    military: [{ id: null, title: "Special Operations Officer", job: "arrest", leads: 1, waits: "muse-police-pursuit-spec#PP2" }, { id: "soldier", job: "hold", leads: 2 }],
     department: [],   // the seven choose their own lineup: claude-department-agents-spec#DA1 adds the rows
   };
   const idsOf = (branch) => (BRANCHES[branch] || []).map((r) => r.id).filter(Boolean);
   // Who a scenario's random foes leave out. The Detective, a Street fighter, stays in those draws.
   const lawIds = () => [...idsOf("police"), ...idsOf("fbi")].filter((id) => id !== "detective");
+
+  const rowOf = (u) => (u && BRANCHES.police.find((r) => r.id === u.character)) || null;
+  const isPolice = (u) => !!rowOf(u);
+  const onDuty = (u) => isPolice(u) && (u.side === "civilian" || u.side === "police");
+  const canArrest = (u) => rowOf(u)?.job !== "hold";
+
+  // Who comes (R-20261223-89, R-20261223-98 D3). A civilian still within reach of whoever hurt them needs the line held first;
+  // anybody already wanted needs the cuffs first. Three seats when an officer was hurt, two otherwise; backup asks for one.
+  const RULES = { dangerTiles: 4, seats: 2, seatsOfficerHarmed: 3 };
+  function responders(reason, { danger = false, seats = reason === "officerHarmed" ? RULES.seatsOfficerHarmed : RULES.seats } = {}) {
+    const first = reason === "harm" && danger ? ["policeOfficer", "police_officer"] : ["police_officer", "policeOfficer"];
+    return [...first, "detective"].slice(0, seats);
+  }
+  const REASONS = { harm: "harming a civilian", officerHarmed: "attacking an officer", take: "having the take", villain: "villainy", call: "a call to the precinct", questioning: "questioning" };
+  const listed = (names) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  function cameFor(s, H, ids, targetId, reason) {
+    const title = (u) => { const t = H.C.characters[u.character]?.name; return t && t !== u.name ? `${u.name} (${t})` : u.name; };
+    return `${listed(ids.map((id) => s.actors[id]).filter(Boolean).map(title))} came for ${s.actors[targetId]?.name || "somebody gone"}: ${REASONS[reason] || "the court's sentence"}.`;
+  }
+  // The banner's copy of that line, for the round they walk in.
+  function hudLine(s, C) {
+    const r = (s.law?.responses || []).filter((q) => (q.arrivesRound ?? q.round) === s.round && q.members.some((id) => s.actors[id])).at(-1);
+    return r ? { text: `${r.branch === "police" ? "Police" : "Help"} · for ${s.actors[r.target]?.name || "nobody"}`, title: cameFor(s, { C }, r.members, r.target, r.reason) } : null;
+  }
+
+  // The Heist: its police want whoever has the take. The first of the crew still standing has it when they walk in; when that one
+  // falls, gets away or is held, the next in line does.
+  const held = (u) => !!u.status?.detained && (u.status.detained.until == null || u.status.detained.until >= u.ownerTurns);
+  const hasTake = (s) => Object.values(s.actors).find((u) => /^theme-foe-/.test(u.id) && !u.defeated && !u.notArrived && !u.escaped && !u.persuaded && !held(u)) || null;
+  function takeRound(s, H) {
+    if (s.themedBattle !== "heist" || s.outcome) return;
+    const squad = Object.values(s.actors).filter((u) => u.side === "police" && onDuty(u) && !u.defeated && !u.notArrived), who = squad.length ? hasTake(s) : null;
+    if (!who) return;
+    const law = (s.law ||= {}), before = law.take;
+    for (const u of squad) if (!u.hunting || u.hunting === before) Object.assign(u, { hunting: who.id, forceTarget: who.id, forceTargetUntil: 999 });   // an officer with a case of their own keeps it until it closes
+    law.take = who.id;
+    if (before === who.id) return;
+    if (before) { H.log(s, { kind: "faction", actor: who.id, text: `${who.name} has the take now, and the police want them for it.` }); return; }
+    const members = squad.map((u) => u.id);
+    (law.responses ||= []).push({ round: s.round, branch: "police", reason: "take", target: who.id, by: null, side: "police", members, arrivesRound: null });
+    H.log(s, { kind: "faction", actor: members[0], target: who.id, text: cameFor(s, H, members, who.id, "take"), why: ["Officers on duty go only for the wanted, for thieves, and for a side that has attacked an officer or a civilian."] });
+  }
 
   // Arrival uses the ordinary movement rules: blocking terrain, anybody standing there (fighters and wild units alike) and
   // standing barriers all close a tile (PD-01; until LI1 only dispatch asked about the last two).
@@ -55,13 +103,14 @@
   // The one body. A seat says what is its own: id, name, life, pockets, role, and `with` for fields only that caller sets.
   // A caller that has always started from the player's fresh body passes `from`; anybody else starts from nothing.
   function body(s, H, seat, at, { target, side, arrivesRound }) {
-    const ch = H.C.characters[seat.who], later = arrivesRound != null, soul = s.rules.soul?.max ?? null;
+    const row = H.C.characters[seat.who], config = !row.primary && row.configs?.length ? copy(row.configs[0]) : null;   // a row with only configs takes its first, as the engine seats one (loop 1a2a80a6039)
+    const ch = config ? { ...row, ...config, name: row.name } : row, later = arrivesRound != null, soul = s.rules.soul?.max ?? null;
     return Object.assign(seat.from ? H.freshBody(seat.from, s) : blank(), {
       id: seat.id, character: seat.who, name: seat.name || ch.name, category: seat.category || "civilian", side, sprite: ch.sprite,
-      ai: seat.who, controller: "ai", posture: "aggressive", permanentAlly: false, selectedConfig: null,
+      ai: seat.who, controller: "ai", posture: "aggressive", permanentAlly: false, selectedConfig: config,
       x: at[0], y: at[1], maxLF: seat.life, lf: seat.life, pf: s.rules.maxPF, maxPF: s.rules.maxPF, ultimateCharge: 0,
       primary: ch.primary, secondary: ch.secondary, reserve: [], reserveSlots: 0, lens: copy(ch.lens || {}), level: 1, xp: 0, proficiency: 1,
-      traits: [...(ch.traits || [])], passives: {}, abilities: [], aiAbilities: null, learned: [], inventory: [], inventoryCapacity: seat.pockets ?? 2,
+      traits: [...new Set([...(ch.traits || []), ...(config ? H.insightRules?.profileTraitIds?.(seat.who, s.seed) || [] : [])])], passives: {}, abilities: [], aiAbilities: null, learned: [], inventory: [], inventoryCapacity: seat.pockets ?? 2,
       reaction: 0, ownerTurns: 0, boss: null, size: null, massive: false, tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0,
       moved: false, acted: false, guardUsedThisTurn: false, defeated: later, notArrived: later, arrivesRound: arrivesRound ?? null,
       eventActor: !!seat.role, eventRole: seat.role || null, aggressive: true, persuaded: false, standDownUntil: null, willpower: 10, maxWillpower: 10,
@@ -92,5 +141,5 @@
     if (sent.length) ((s.law ||= {}).responses ||= []).push({ round: s.round, branch, reason, target, by, side, members: sent.map((a) => a.id), arrivesRound });
     return sent;
   }
-  return { BRANCHES, idsOf, lawIds, openEdge, send };
+  return { BRANCHES, RULES, idsOf, lawIds, isPolice, onDuty, canArrest, responders, cameFor, hudLine, takeRound, openEdge, send };
 });

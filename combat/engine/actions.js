@@ -118,8 +118,9 @@
       const own=entries.filter(e=>e.actor===action.actor);
       const entry=(own.length?own:entries.filter(e=>e.actor===other || e.actor===action.target)).at(-1);
       if(!entry)return;
+      const asked=before.parley?.offers?.[action.target]?.kind==="joinYou"?"Invitation":"Terms";   // what was answered, as the log line says it
       const title=type==="insight" ? insightRules?.data?.actions?.[action.action]?.name || "Talk" :
-        ({parley:"Talk",terms:"Come to terms",comeToTerms:"Come to terms",answerTerms:action.accept?"Terms accepted":"Terms declined",mediate:"Ask for a truce",tallyTerms:"Terms",mindPick:"Battle of minds",mindVow:"A vow spoken",mindConcede:"A concession"}[type]);
+        ({parley:"Talk",terms:"Come to terms",comeToTerms:"Come to terms",answerTerms:`${asked} ${action.accept?"accepted":"declined"}`,mediate:"Ask for a truce",tallyTerms:"Terms",mindPick:"Battle of minds",mindVow:"A vow spoken",mindConcede:"A concession"}[type]);
       entry.conversation={actor:action.actor,target:typeof action.target==="string"?action.target:other || entry.target || entry.targets?.[0] || null,action:action.action || type,title};
     }
     // Why a unit cannot move at all, whatever the destination (shared by `move` and Scramble so the two cannot drift).
@@ -315,7 +316,7 @@
         ClassRuntime?.austerity?.record(s, s.actors[action.actor] || a, action, pfBefore);   // Greek Hero GH1: technique and summon ΦF paid this round
         { const was = state.actors[action.actor], now = s.actors[action.actor]; if (was && now && !["end", "stall"].includes(action.type) && H.digLocked(state, was) && (now.x !== was.x || now.y !== was.y)) return err(H.DIG_LOCK_TEXT); }   // Q2: a dig-locked unit's own act may not relocate it (abilities, special moves); ending the turn may (a current or the round's events move it by force); preview runs the same check
         if (s.actors[action.actor]) { const pa = s.actors[action.actor]; delete pa.aiPlan; if (action.plan) pa.aiPlan = { act: action.plan, round: s.round, turnOf: pa.ownerTurns, side: pa.side }; }   // AI Sight I1: a plan is single-use: any successful act consumes the unit's stored plan first, then a walk that carries its paired act stores the new one (replay never runs aiDecide, so only apply-time lifecycle keeps live and replay identical)
-        if (!s.preview && a.status?.kneeling && ["move", "strike", "gunShot", "ability"].includes(action.type)) { delete a.status.kneeling; log(s, { kind: "dispatch", actor: a.id, text: `${a.name} rises: the kneeling is over.` }); }
+        if (!s.preview && a.status?.kneeling && ["move", "strike", "shove", "gunShot", "ability"].includes(action.type)) { delete a.status.kneeling; log(s, { kind: "dispatch", actor: a.id, text: `${a.name} rises: the kneeling is over.` }); }
         H.States?.afterAction(s, a, action);   // States: an ability's grants, and the abilities that break a state
         H.corollaWatch?.(s);   // C2t: the battle log names a Corolla when it forms and when it breaks (once each)
         H.Prophecy?.after(s, s.actors[action.actor] || a, action, proPre);   // Prophecy S1: the first reading this action made true manifests (listed order, D6); fallen units lapse

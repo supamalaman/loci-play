@@ -1468,6 +1468,7 @@
     const canCommitSubmission = (s, a) => (a.ultimateCharge || 0) >= s.rules.ultimateChargeMax || (a.inspiration || 0) >= 1;
     function submitFoe(s, a, t, why) {
       t.status.submission = null; t.status.grappled = null;
+      if (H.Dispatch?.holdForCourt(s, H, t, "tap")) return;   // the police pursuit (PP4): the court hears it, with the life they had
       Object.assign(t, { submitted: true, spared: true, defeated: true, defeatedBy: a.id, tempo: 0 });
       log(s, { kind: "submitted", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name} taps out: submitted to ${a.name}, spared and out of the fight.`,
         why: [why, "Submitted is not killed: the ledger marks them spared."] });

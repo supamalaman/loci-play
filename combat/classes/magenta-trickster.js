@@ -78,7 +78,7 @@
     if (s.magentaHunt.byOwner[a.id] === t.id) return;
     s.magentaHunt.byOwner[a.id] = t.id;
     H.log(s, {
-      kind: "stateScene", actor: a.id, target: t.id, title: t.name, line: LOOK_LINE,
+      kind: "stateScene", actor: a.id, target: t.id, title: t.name, said: a.name, line: LOOK_LINE,
       text: `${a.name}: “${LOOK_LINE}.”`,
       why: [`Next mark: ${t.name}.`]
     });

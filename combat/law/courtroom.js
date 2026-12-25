@@ -221,7 +221,7 @@
     if (!guilty.length) {
       const out = applySentences(s, H);
       writeLedger(s, H, out, null);
-      H.log(s, { kind: "trial", text: "Court adjourns: the battle resumes." });
+      H.log(s, { kind: "trial", text: H.Dispatch?.pursuitVerdict(s, "acquitted") ? "Court adjourns, and the officers leave." : "Court adjourns: the battle resumes." });
       return;
     }
     if (tr.accusedId === "player") {
@@ -238,7 +238,7 @@
     const out = applySentences(s, H);
     writeLedger(s, H, out, "accepted");
     H.log(s, { kind: "trial", actor: tr.accusedId, text: `${s.actors[tr.accusedId]?.name || "The accused"} accepts judgment: the sentences stand.` });
-    H.log(s, { kind: "trial", text: "Court adjourns: the battle resumes." });
+    H.log(s, { kind: "trial", text: H.Dispatch?.pursuitVerdict(s, "convicted") ? "Court adjourns." : "Court adjourns: the battle resumes." });
   }
   function judge(s, H, choice) {   // M2b: the player's answer to a guilty verdict (Talk ▸ Trial, or the courtroom scene)
     const tr = s?.trial;
@@ -295,7 +295,8 @@
         }
       } else if (sn.kind === "minor" && accused) { applied.set(null, sn.kind); accused.tempo = Math.max(0, (accused.tempo || 0) - 25); H.log(s, { kind: "trial", actor: tr.accusedId, text: "Minor sentence: −25 tempo, now." });
       } else if ((sn.kind === "guilty-trait" || sn.kind === "harsh") && accused) { accused.traits = [...(accused.traits || []), "guilty"]; H.log(s, { kind: "trial", actor: tr.accusedId, text: "GUILTY trait (battle-long): future sentences bite harder." });
-      } else if (sn.kind === "incarceration" && accused && !accused.defeated) { applied.set(sn.count ?? null, sn.kind); const called = H.Dispatch?.trigger(s, H, accused.id, { reason: "verdict", by: invoker?.id });   // the police come for the standing sentenced (dispatch.js); loop 1a17c856419
+      } else if (sn.kind === "incarceration" && accused && !accused.defeated) { applied.set(sn.count ?? null, sn.kind); if (H.Dispatch?.pursuitCourt(s)) { H.log(s, { kind: "trial", actor: tr.accusedId, text: "INCARCERATION: cuffed and led out." }); continue; }   // the police are already here, and the battle ends with the verdict
+        const called = H.Dispatch?.trigger(s, H, accused.id, { reason: "verdict", by: invoker?.id });   // the police come for the standing sentenced (dispatch.js); loop 1a17c856419
         if (called?.ok) H.log(s, { kind: "trial", actor: tr.accusedId, text: "INCARCERATION: the verdict asks for cuffs, and the call goes out." });
         else { H.log(s, { kind: "trial", actor: tr.accusedId, text: "INCARCERATION: cuffed and led out." }); H.submitFoe(s, invoker, accused, "incarcerated"); }
       } else H.log(s, { kind: "trial", text: sn.text });

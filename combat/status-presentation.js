@@ -247,6 +247,9 @@
     const T = globalThis.ConceptCombatCommunion?.ingredients?.totems || (typeof module === "object" && module.exports ? (() => { try { return require("./terrain/communion.js").ingredients.totems; } catch { return null; } })() : null);
     if (a?.totem && !a.defeated) out.push({ key: "totem", name: a.totem.name, text: null, color: null, icon: null, count: a.totem.turnsLeft,
       detail: `${a.totem.turnsLeft} of the host's turns left`, help: `${T?.[a.totem.kind]?.text || "A woken ingredient buffs allies within 2."} It stands beside its host; it cannot attack or be attacked.` });
+    const stones = (globalThis.ConceptCombatDuckGoliath || (typeof module === "object" && module.exports ? (() => { try { return require("./classes/duck-goliath.js"); } catch { return null; } })() : null))?.count(a);   // Duck Goliath HG2
+    if (stones && !a.defeated) out.push({ key: "runes", kind: "ready", name: "Runes", text: `${stones.lit}/${stones.cap}`, color: stones.lit ? "#7fc4ff" : "#8a93a0", icon: null, count: null, detail: `${stones.lit} of ${stones.cap} lit`,
+      help: "Every 2 tiles he gains on you in a turn lights one, up to 2 a turn. Shove him and 2 go out; 1 does if two of you stand beside him as his turn starts." });
     for (const row of out) row.kind ||= kindOf(row);
     return out;
   }

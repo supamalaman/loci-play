@@ -24,7 +24,7 @@
     npcTalkBias: { outnumbered: 0.18, winning: 0.08, persuasive: 0.08, agreeable: 0.12,
       fearful: 0.16, proud: 0.2, brave: 0.2, ceiling: 0.9 },
     holdRounds: 2,              // a successful NPC talk: no hostile moves against them for 2 of your turns
-    offerRounds: 2, dealRep: 5,
+    offerRounds: 2, dealRep: 5, letGoAt: 0.5,   // letGoAt: a winning foe lets you go, instead of asking you to join, once you are at this share of your Life Force or under (O4b)
     distractRounds: 1, distractRoundsAnnoying: 2, annoyingApTax: 10,
     standingMost: 0.15,         // a crew at standing 100 adds this to the chance of terms, one at 0 takes it away (R-20261122-21)
   };
@@ -320,27 +320,38 @@
   }
   // Talk and Offers O2. Only an actual offer spends a kind. A failed attempt,
   // distraction or Mind Duel still uses the ordinary talk cooldown.
+  // letGo and joinYou are a winning foe's own words, and Mala's (R-20261224-44, R-20261224-48): don't reword them. pass is a losing foe who wants to get by.
   const OFFER_LINES = {
-    pass: "{foe}: Stand aside and I take what I came for. Nobody else gets hurt.",
-    parted: "You stand aside. {foe} takes what it came for."
+    pass: ["Stand aside and I take what I came for. Nobody else gets hurt."],
+    letGo: ["Last chance to flee.", "Leave. Come back when you're stronger.", "You don't have to fall here. Rise. Run.", "Fly away little bird."],
+    parted: "You stand aside. {foe} takes what it came for.",
+    letGoParted: "{foe} lets you go.",
+    joinYou: ["You've been fighting what you want. I can give it to you.", "We're the good guys here, can't you see that?", "It doesn't have to be this way. Take my hand."],
+    joinYouParted: "You join {foe}."
   };
   const offerLine = (id, u) => OFFER_LINES[id].replace("{foe}", () => name(u));
+  // One of the foe's lines, by the battle, the foe and the round: roll() is a hash, so nothing is drawn from the battle and a replay says the same.
+  const spokenOffer = (s, id, u) => `${name(u)}: ${OFFER_LINES[id][Math.floor(roll(s.seed, `offerLine:${id}:${u.id}:${s.round}`) * OFFER_LINES[id].length)]}`;
   const objective = s => s.rules?.scenario?.objective?.kind;
   const pursuing = (s, npc) => npc.side === "enemy" && !!objective(s) && objective(s) !== "classic";
   const mayPass = (s, npc) => npc.side === "villain" || pursuing(s, npc);
   function offerKind(s, npc, t = null) {
     const used = s.parley?.made?.[npc.id] || {};
+    const read = s.spirit?.[npc.side];
+    const winning = isWinning(s, npc);
     if (t && t.id !== "player" && t.side === "player") {   // O3: the ask is for one of the player's allies; talk at anyone else keeps its old rules
-      const read = s.spirit?.[npc.side];
-      return !used.joinAlly && read?.round === s.round && read.stance === "winning" ? "joinAlly" : null;
+      return !used.joinAlly && winning ? "joinAlly" : null;
     }
+    if (t && t.id === "player" && !used.pass && winning && mayPass(s, npc) && hp(t) <= rules.letGoAt) return "pass";   // O4b: you are hurt and they are winning, so they let you go
+    if (t && t.id === "player" && !used.joinYou && winning) return "joinYou";   // O4: the player invitation is its own kind
     if (used.pass || !mayPass(s, npc)) return used.standDown ? null : "standDown";
     if (used.standDown) return "pass";
-    const read = s.spirit?.[npc.side], bias = rules.npcTalkBias;
+    const bias = rules.npcTalkBias;
     const pass = read?.round === s.round && read.stance === "outnumbered" ? bias.outnumbered : 0;
     const peace = (has(npc, "agreeable") ? bias.agreeable : 0) + (has(npc, "fearful") && hp(npc) < 1 ? bias.fearful : 0);
     return pass > peace ? "pass" : "standDown";
   }
+  const isWinning = (s, npc) => s.spirit?.[npc.side]?.round === s.round && s.spirit[npc.side].stance === "winning";
   // A speaker can spend one offer of each kind per battle. The two invitations
   // (joinAlly and joinYou) have distinct keys, independent of the recipient.
   function recordOffer(s, npc, kind) {
@@ -351,8 +362,8 @@
   }
   function makeOffer(s, npc, t, kind, H) {
     if (!recordOffer(s, npc, kind)) return null;
-    const offer = s.parley.offers[npc.id] = { to: t.id, until: s.round + rules.offerRounds, kind, fromSide: npc.side, toSide: t.side };
-    if (kind === "pass" && npc.side === "villain" && H.Factions) {
+    const offer = s.parley.offers[npc.id] = { to: t.id, until: s.round + rules.offerRounds, kind, fromSide: npc.side, toSide: t.side, ...(kind === "pass" && isWinning(s, npc) ? { letGo: true } : {}) };   // letGo stays on the offer: what was said holds, even if the battle turns before you answer
+    if ((kind === "pass" || kind === "joinYou") && npc.side === "villain" && H.Factions) {
       // Keep the hunted crew from the moment of the offer. Never charge a bystander.
       const forced = npc.forceTargetUntil >= s.round && s.actors[npc.forceTarget];
       const hunted = forced && !forced.defeated && !forced.notArrived && forced.side === t.side ? forced : t;
@@ -369,18 +380,22 @@
     if (!o.crews || !quoteRep) return [];
     return [quoteRep(s, o.crews.up, rules.dealRep), quoteRep(s, o.crews.down, -rules.dealRep)].filter(r => r?.delta);
   }
-  function passHelp(s, npc, o) {
+  // Letting them pass and joining them end the battle the same way (partWays), so both buttons read these sentences.
+  function partingTerms(s, o) {
     const standing = dealChanges(s, o).map(r => `${r.crew} ${r.delta > 0 ? "+" : "−"}${Math.abs(r.delta)}`);
     const loss = objective(s) && objective(s) !== "classic" ? " You give up the objective." : "";
+    const dirty = (s.declarations || []).some(d => d.boon === "taintedBlade" && s.actors[d.actor]?.side === "player") ? " Fighting dirty still costs you Fame." : "";   // account/fame.js foughtDirty: won, lost or parted
     const rep = standing.length ? " Reputation changes by " + standing.join(", ") + "." : "";
-    return `Let ${name(npc)} pass and take what they came for. The battle ends without a winner.${loss} No loot, Fame or scenario prize. No XP for foes still standing. Open contracts stay open.${rep} No AP cost.`;
+    return `The battle ends without a winner.${loss} No loot, Fame or scenario prize.${dirty} No XP for foes still standing. Open contracts stay open.${rep} No AP cost.`;
   }
+  const passHelp = (s, npc, o) => `${o.letGo ? `Leave while ${name(npc)} lets you.` : `Let ${name(npc)} pass and take what they came for.`} ${partingTerms(s, o)}`;
+  const joinHelp = (s, npc, o) => `Join ${name(npc)}. Nobody is hired and the story doesn't change. ${partingTerms(s, o)}`;
   function validOffer(s, npc, o) {
     const t = o && s.actors[o.to];
     return !!(o && t && npc && !s.outcome && o.until >= s.round && !npc.defeated && !npc.persuaded && !npc.notArrived &&
       !npc.escaped && !npc.husk && !t.defeated && !t.notArrived && !t.escaped && !t.husk && npc.side !== t.side &&
       (o.fromSide == null || o.fromSide === npc.side) && (o.toSide == null || o.toSide === t.side) &&
-      !locked(s, npc.id, t.id) && (o.kind !== "pass" || mayPass(s, npc)));
+      !locked(s, npc.id, t.id) && (o.kind !== "pass" || mayPass(s, npc)) && (o.kind !== "joinYou" || t.id === "player"));
   }
   function pruneOffers(s) {
     if (!s.parley?.offers) return;
@@ -463,9 +478,16 @@
     const { talk, distract } = npcTalkOdds(npc, t), r = roll(s.seed, `npcTalk:${npc.id}>${t.id}:${s.round}`);
     if (r < talk && kind === "pass") {
       const offer = makeOffer(s, npc, t, kind, H);
-      H.log(s, { kind: "parley", actor: npc.id, target: t.id, offer: kind, text: offerLine(kind, npc),
+      H.log(s, { kind: "parley", actor: npc.id, target: t.id, offer: kind, text: spokenOffer(s, offer.letGo ? "letGo" : "pass", npc),
         why: [passHelp(s, npc, offer), "Decline for free and close talk for this battle."] });
       return "pass";
+    }
+    if (r < talk && kind === "joinYou" && t.id === "player") {
+      const offer = makeOffer(s, npc, t, kind, H);
+      const line = spokenOffer(s, "joinYou", npc);
+      H.log(s, { kind: "parley", actor: npc.id, target: t.id, speaker: npc.id, recipient: t.id, line, offer: kind, text: line,
+        why: [joinHelp(s, npc, offer), "Decline for free and close talk for this battle."] });
+      return "joinYou";
     }
     if (r < talk && H.MindDuel) return "talk";   // Mind duel: the handler opens a battle of minds instead of the old hold+offer
     if (r < talk) {
@@ -494,9 +516,9 @@
   function answerOffer(s, a, npc, accept, H) {
     const offer = s.parley?.offers?.[npc?.id];
     if (!validOffer(s, npc, offer) || offer.to !== a.id) return "There's no offer to answer.";
-    if (accept && offer.kind === "pass") {
+    if (accept && (offer.kind === "pass" || offer.kind === "joinYou")) {
       const changes = dealChanges(s, offer);
-      const reason = offerLine("parted", npc);
+      const reason = offer.kind === "joinYou" ? offerLine("joinYouParted", npc) : offerLine(offer.letGo ? "letGoParted" : "parted", npc);
       for (const { sub, delta } of changes) H.Rep.addRep(s, sub, delta, reason);
       H.partWays(s, npc, a, reason);
       return null;
@@ -506,7 +528,8 @@
       H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} accepts. ${name(a)} and ${name(npc)} come to terms. ${outNow(s, npc)}` });
     } else {
       lock(s, a.id, npc.id);
-      H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} declines ${name(npc)}'s terms. Talk is closed between them for the rest of the battle.` });
+      const what = offer.kind === "joinYou" ? "invitation" : "terms";
+      H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} declines ${name(npc)}'s ${what}. Talk is closed between them for the rest of the battle.` });
     }
     return null;
   }
@@ -544,7 +567,8 @@
       const o = s.parley?.offers?.[t.id];
       if (o?.to === a.id && validOffer(s, t, o)) {
         const option = { from: t.id, name: name(t), kind: o.kind || "standDown" };
-        if (o.kind === "pass") option.help = passHelp(s, t, o);
+        if (o.kind === "pass") { option.help = passHelp(s, t, o); if (o.letGo) option.letGo = true; }
+        if (o.kind === "joinYou") option.help = joinHelp(s, t, o);
         out.offers.push(option);
       }
     }

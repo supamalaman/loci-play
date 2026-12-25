@@ -2,16 +2,16 @@
   "size_class": "person",
   "minimum_pixel_size_px": 96,
   "idle_alpha_size_px": [
-    261,
-    190
+    264,
+    186
   ],
   "idle_pixel_size": [
-    269,
-    198
+    272,
+    194
   ],
   "foot_point_px": [
-    134.5,
-    194
+    136.0,
+    190
   ],
   "world_height": 1.0,
   "world_height_definition": "PROPOSED Kerf CU 2026-11-06: seated ritual host, person scale.",
@@ -28,5 +28,6 @@
     "savor",
     "serve-dishes",
     "set-table"
-  ]
+  ],
+  "cut_by": "Burr CU hostcut.py 2026-12-24, from the sheet"
 }

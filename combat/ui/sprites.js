@@ -17,7 +17,7 @@
   const SPRITE = { warden: "#e9c46a", pathfinder: "#d98bd0", sieve: "#8fb3ff", student: "#8fb3ff",
     earthkeeper: "#b29a70", ranger: "#8db4d4", rain: "#66b7c7", mason: "#c58a69", ecology: "#86c88c",
     planner: "#bc9be8", gardener: "#a8cc75", arantxa: "#e392be", last_span: "#d6c4a0",
-    actor: "#e392be", supermodel: "#f2b8cc", agi: "#82d7df", scientist: "#94bde8", "animal-tamer": "#a8cc75", "police-officer": "#84a7e8", magistrate: "#3b5ba9", architect: "#d8b277", soldier: "#d48b72", "yoga-instructor": "#bea0ea", president: "#d8dff0",
+    actor: "#e392be", supermodel: "#f2b8cc", agi: "#82d7df", scientist: "#94bde8", "animal-tamer": "#a8cc75", "police-officer": "#84a7e8", "patrol-officer": "#c9e04f", magistrate: "#3b5ba9", architect: "#d8b277", soldier: "#d48b72", "yoga-instructor": "#bea0ea", president: "#d8dff0",
     cyph: "#7dc695", maid: "#c9ad8b", general: "#6f7c4a", bastet: "#d8b45a", the_king: "#d9b66a", mitsuko: "#d58b9e", "mitsuko-true-form":"#c09aff", inner_child: "#ecd18b", perimeter_guardian: "#87b9a5", napoleon: "#c99344", kobe: "#5bb0a0", aristotle: "#d4ca9e", genghis_khan: "#b97359", zherm: "#8acb7b", little_king: "#e6ba64", director: "#c9a0dc",
     "visitor-grey": "#b9c6c9", "visitor-ship": "#4f7fd6", "visitor-scientist": "#9fb6d6", "warden-symbiote": "#3fae6a", "kaiju-form": "#6f8a3a", "oni-form": "#c0392b", "neo-warden-dragon": "#3fd36b", "neo-warden-cyberpunk": "#c9a24a", "neo-warden-purple-neon": "#a95df0",
     "hooded-cyber-rogue": "#8f7ae8", "child-of-the-future": "#f2d38a", "futuristic-armored-ninja": "#7fb2d9" };
@@ -27,15 +27,15 @@
   for (const key of MAX_SPRITES) SPRITE[key] = "#d9ccff";
   const PLAYER_POSES = ["idle", "walk", "cast", "block", "punch", "knocked-out"];
   const SPRITE_DIR = { tourist:"tourist", kaiba:"kaiba", "neo-warden":"neo-warden", "paladin-crusader":"paladin-crusader", archivist:"archivist", "archivist-kaiba":"archivist-kaiba", warden: "player", pathfinder: "pathfinder", sieve: "sieve", student: "student", "student-journeyman": "student-journeyman", "student-master": "student-master",
-    earthkeeper: "earthkeeper", ranger: "ranger", rain: "rain", mason: "mason", ecology: "ecology", "animal-tamer": "animal-tamer", "police-officer": "police-officer", magistrate: "magistrate",
+    earthkeeper: "earthkeeper", ranger: "ranger", rain: "rain", mason: "mason", ecology: "ecology", "animal-tamer": "animal-tamer", "police-officer": "police-officer", "patrol-officer": "patrol-officer", magistrate: "magistrate",
     planner: "planner", gardener: "gardener", arantxa: "arantxa", last_span: "last-span",
     actor: "actor", "actor-m": "actor-m", "actor-f": "actor-f", supermodel: "supermodel", agi: "agi", scientist: "scientist", architect: "architect", soldier: "soldier", "yoga-instructor": "yoga-instructor", president: "president", "knight": "knight", "paladin": "paladin", "pharaoh": "pharaoh", "daedalus": "daedalus", "samurai": "samurai", "gemini": "gemini", "wizard": "wizard", "jujutsu-sorcerer": "jujutsu-sorcerer", "super-hero": "super-hero", "super-heroine": "super-heroine", "super-villain": "super-villain", "defective-machine": "defective-machine", "teleporter": "teleporter", "mutant-boar": "mutant-boar", "boarman": "boarman", "anime-protagonist": "anime-protagonist", "mma-fighter": "mma-fighter", kickboxer: "kickboxer", fighting_coach: "fighting-coach", "fighting-coach": "fighting-coach", freemason: "freemason", "detective": "detective",
-    rapper:"rapper", musician:"musician", bard:"bard", "jazz-musician":"jazz-musician", ninja: "ninja", "agent-swarm":"agent-swarm", thief: "thief", dream_hound: "hound", dream_witness: "witness", dream_amber: "amber-host", dream_salt: "salt-heir", dream_customer: "unfinished-customer", customer: "customer", "police-officer": "police-officer",
+    rapper:"rapper", musician:"musician", bard:"bard", "jazz-musician":"jazz-musician", ninja: "ninja", "agent-swarm":"agent-swarm", thief: "thief", dream_hound: "hound", dream_witness: "witness", dream_amber: "amber-host", dream_salt: "salt-heir", dream_customer: "unfinished-customer", customer: "customer", "police-officer": "police-officer", "patrol-officer": "patrol-officer",
     "dream-vampire": "dream-vampire", "dream-mummy": "dream-mummy", "dream-skeleton": "dream-skeleton",
     "dream-frankenstein": "dream-frankenstein", greek_hero: "greek-warden", "greek-warden": "greek-warden", "dream-zombie": "dream-zombie", "dream-werewolf": "dream-werewolf", "dream-ghost": "dream-ghost", "gold-form": "gold-form",
     "living-toy": "living-toy",   // a Toymaker's Wind-Up Toy (engine/christmas-toys.js, CVD1t)
     dragon: "dragon-boss", oni: "oni-boss", kaiju: "kaiju-boss", "gaia-wounded": "gaia-wounded", "gaia-accord": "gaia-accord", gaia: "gaia-accord", emissary: "emissary-boss", tallyman: "tallyman", christmasVillain: "christmas-villain", "christmas-villains-daughter": "christmas-villains-daughter", "special-ops-officer": "special-ops-officer", sealednext: "sealednext", sealedr3: "sealedr3", sasquatch: "sasquatch",   // Gaia as the boss rush fields her (modes/boss-rush.js); accord = restored ally form (land.js setGaiaForm)
-    esker: "esker", "modern-artist": "modern-artist", "field-botanist": "field-botanist", cyph: "cyph", hypebeast: "hypebeast", "tech-billionaire": "tech-billionaire", "oil-billionaire": "oil-billionaire", doctor: "doctor", odysseus: "odysseus", maid: "maid", anime_duelist: "anime-duelist", snail_knight: "snail-knight", "snail-knight": "snail-knight", "anime-duelist": "anime-duelist", general: "general", bastet: "bastet", the_king: "the_king", mitsuko: "mitsuko", "mitsuko-true-form":"mitsuko-true-form", inner_child: "inner_child", perimeter_guardian: "perimeter_guardian",
+    esker: "esker", "modern-artist": "modern-artist", "field-botanist": "field-botanist", cyph: "cyph", hypebeast: "hypebeast", "tech-billionaire": "tech-billionaire", "oil-billionaire": "oil-billionaire", doctor: "doctor", odysseus: "odysseus", maid: "maid", anime_duelist: "anime-duelist", snail_knight: "snail-knight", "snail-knight": "snail-knight", duck_goliath: "duck-goliath", "duck-goliath": "duck-goliath", "anime-duelist": "anime-duelist", general: "general", bastet: "bastet", the_king: "the_king", mitsuko: "mitsuko", "mitsuko-true-form":"mitsuko-true-form", inner_child: "inner_child", perimeter_guardian: "perimeter_guardian",
     napoleon: "napoleon", kobe: "kobe", aristotle: "aristotle", genghis_khan: "genghis_khan", zherm: "zherm", little_king: "little_king", "monkey-king": "monkey-king", director: "director", barbarian: "barbarian", clockwork: "clockwork", rogue: "rogue", medusa: "medusa", cleric: "cleric", steam_walker: "steam_walker", ornithopter: "ornithopter", engineer: "engineer",
     mycologist: "mycologist", hacker: "hacker", sailor: "sailor", astronaut: "astronaut", "ritual-chanter": "ritual-chanter", mangaka: "mangaka", "aviator-hero": "aviator-hero", "jiang-qing": "jiang-qing", "android-maker": "android-maker", origamist: "origamist", starfarer: "starfarer", pioneer: "pioneer",
     celestial_priestess: "celestial_priestess", cyanotype_artist: "cyanotype_artist", new_oni: "new_oni", artemesia: "artemesia", fbi_agent: "fbi_agent", telekinetic_hero: "telekinetic_hero", deepsea_warrior: "deepsea_warrior", black_armor: "black_armor", oni_yokozuna: "oni_yokozuna", black_swan_warrior: "black_swan_warrior", forest_spirit: "forest_spirit", neon_dj: "neon_dj", cloaked_drifter: "cloaked_drifter", neon_idol: "neon_idol", jpop_idol: "jpop_idol", mao_zedong: "mao_zedong", ember_judge: "ember_judge", devouring_mother: "devouring_mother", tactical_operative: "tactical_operative", celest_crystal: "celest-crystal", "celest-crystal": "celest-crystal", cuban_rooster: "cuban-rooster", "cuban-rooster": "cuban-rooster",
@@ -180,8 +180,7 @@
   for (const sprite of ["mycologist", "hacker", "sailor", "astronaut", "ritual-chanter", "mangaka", "aviator-hero", "jiang-qing", "android-maker", "origamist", "starfarer", "pioneer"]) SPRITE_FACES_RIGHT[sprite] = true;   // class-sprint sheets face right (SHEETS rows)
   Object.assign(SPRITE, { mycologist: "#b48ac9", hacker: "#7de08a", sailor: "#5aa7d6", astronaut: "#b9c8e8", "ritual-chanter": "#d6b25a", mangaka: "#8a8f9a", "android-maker": "#e08ab0", origamist: "#f2d38a" });
   for (const sprite of ["celestial_priestess", "cyanotype_artist"]) SPRITE_FACES_RIGHT[sprite] = true;   // hot-build wave-1 sheets strike right
-  for (const sprite of ["artemesia", "new_oni"]) SPRITE_FACES_RIGHT[sprite] = false;
-  Object.assign(SPRITE, { fbi_agent: "#9be15a", telekinetic_hero: "#5a8ee6", deepsea_warrior: "#3c6fd6", black_armor: "#2e3138", oni_yokozuna: "#c7473a", black_swan_warrior: "#1f1d24", forest_spirit: "#6fae4a", neon_dj: "#e05ad0", cloaked_drifter: "#7d8a86", neon_idol: "#b45ae6", jpop_idol: "#e88ab6", mao_zedong: "#7b8796", ember_judge: "#d9732e", devouring_mother: "#e8c9d6", tactical_operative: "#5b5a3e" });   // walk/strike art faces left (idles face front; verify per-pose at flesh-out)
+  Object.assign(SPRITE, { fbi_agent: "#9be15a", telekinetic_hero: "#5a8ee6", deepsea_warrior: "#3c6fd6", black_armor: "#2e3138", oni_yokozuna: "#c7473a", black_swan_warrior: "#1f1d24", forest_spirit: "#6fae4a", neon_dj: "#e05ad0", cloaked_drifter: "#7d8a86", neon_idol: "#b45ae6", jpop_idol: "#e88ab6", mao_zedong: "#7b8796", ember_judge: "#d9732e", devouring_mother: "#e8c9d6", tactical_operative: "#5b5a3e" });   // this wave's art faces right (every pose looked at, Burr CU, 2026-12-24)
   Object.assign(SPRITE, { celestial_priestess: "#cfd8ff", cyanotype_artist: "#5a86d6", new_oni: "#c7584a", artemesia: "#d6a94f", celest_crystal: "#9fd8e8", cuban_rooster: "#d67a4f" });
   for (const sprite of ["shaman", "hedge_witch", "robot_mechanic"]) SPRITE_FACES_RIGHT[sprite] = true;   // wave-2 sheets strike right
   SPRITE["feathered-shaman"] = SPRITE.shaman; SPRITE_FACES_RIGHT["feathered-shaman"] = true;   // the Shaman's Feathered look (Mala, 2026-11-11)
@@ -217,6 +216,8 @@
   SPRITE_FACES_RIGHT["monkey-king"] = true;   // every pose faces right on the sheet (2026-12-23 recut, looked at pose by pose, Riffler CU); it was drawn facing away
   SPRITE_FACES_RIGHT.neon_idol = true;   // every pose of the 2026-12-23 recut faces right and the recoil leans left (looked at pose by pose, Riffler CU; seen in play by Bightline EX); the default drew the Neon Idol facing away
   for (const sprite of ["magistrate", "kaikeyi", "hermes", "control", "sasquatch", "cactusguard", "cactuswar", "pixel_treant", "burlesque_dancer", "burlesque-dancer", "mma_fighter_alternate", "mma-fighter-alternate", "gladiatrix", "catgirl-gladiatrix", "treeant-bristlecone", "remora-adventurer", "teal-eel", "greek_hero", "greek-warden"]) SPRITE_FACES_RIGHT[sprite] = true;   // eye-checked right on contact sheets (Marlin BD, 2026-11-07; Mala: the Magistrate idled facing away in combat)
+  // Drawn facing right but left on the faces-left default, so they fought with their backs turned (Mala on the Devouring Mother, 2026-12-24, R-20261224-36; the rest looked at pose by pose the same day, Burr CU).
+  for (const sprite of ["devouring_mother", "telekinetic_hero", "neon_dj", "mao_zedong", "oni_yokozuna", "new_oni", "artemesia", "bard_artificer", "bard-artificer", "cuban_rooster", "cuban-rooster", "freemason", "hypnotist", "instar-larva", "instar-pupa", "martial-artist", "martial-artist-ascended", "visitor-ship", "treeant-banyan"]) SPRITE_FACES_RIGHT[sprite] = true;
   function shouldFlipSprite(sprite, targetIsRight) {
     return (SPRITE_FACES_RIGHT[sprite] ?? true) !== targetIsRight;
   }
@@ -229,23 +230,24 @@
     const out = [];
     for (const e of entries) {
       const unit = after?.actors?.[e.actor]; if (!unit) continue;
-      const card = (name, line) => ({ kind: "farewell", unit: { ...unit }, name, line, pose: "idle", timeline: { doubt: 300, turn: 850 }, ms: TEXT_SCENE_MS });
-      if (ctx && PF && CM && (e.kind === "commune" || e.kind === "communeFail")) { const fn = root.ConceptCombatUiSpritesDeps?.fieldNoteCard || (typeof fieldNoteCard === "function" ? fieldNoteCard : null); const fc = fn && fn(after, e, unit, ctx); if (fc) out.push(fc); continue; }
-      if (e.kind === "arrival") out.push(card(`${unit.name} arrives`, unit.side === "player" ? "I'm here to help!" : unit.side === "enemy" ? "Another enemy takes the field." : "A neutral party walks in."));
-      else if (e.kind === "gaiaSummon") out.push(card("Gaia Will Have Her Revenge", e.text));
+      const card = (name, line, said) => ({ kind: "farewell", unit: { ...unit }, name, said, line,   // said: whose words (a name), false for narration, which the battle log has
+        pose: "idle", timeline: { doubt: 300, turn: 850 }, ms: TEXT_SCENE_MS });
+      if (ctx && PF && CM && (e.kind === "commune" || e.kind === "communeField" || e.kind === "communeFail")) { const fn = root.ConceptCombatUiSpritesDeps?.fieldNoteCard || (typeof fieldNoteCard === "function" ? fieldNoteCard : null); const fc = fn && fn(after, e, unit, ctx); if (fc) out.push(fc); continue; }
+      if (e.kind === "arrival") out.push(card(`${unit.name} arrives`, unit.side === "player" ? "I'm here to help!" : unit.side === "enemy" ? "Another enemy takes the field." : "A neutral party walks in.", unit.side === "player" ? unit.name : false));
+      else if (e.kind === "gaiaSummon") out.push(card("Gaia Will Have Her Revenge", e.text, false));
       else if (e.kind === "ritual" && e.started) { const m = after?.wild?.find((w) => w.id === e.target) || after?.actors?.[e.target];
-        out.push(card(`${unit.name} binds ${m ? (m.name || m.kind) : "the beast"}`, (e.why || [])[0] || e.text)); }
-      else if (e.kind === "ritual" && e.ended) out.push(card(e.ended === "broken" || e.ended === "moved" ? "Ritual Broken" : "Ritual Fizzles", e.text));
-      else if (e.kind === "ritual" && e.captured) out.push(card("Bead Made", `${e.text} ${(e.why || [])[0] || ""}`.trim()));
-      else if (e.kind === "fieldClose" && e.field === "dreamSpace") out.push(card("The Dream Closes", e.text));
-      else if (e.kind === "stateScene") out.push(card(e.title, e.line));   // States: a { scene } effect (Hanuman remembers)
+        out.push(card(`${unit.name} binds ${m ? (m.name || m.kind) : "the beast"}`, (e.why || [])[0] || e.text, false)); }
+      else if (e.kind === "ritual" && e.ended) out.push(card(e.ended === "broken" || e.ended === "moved" ? "Ritual Broken" : "Ritual Fizzles", e.text, false));
+      else if (e.kind === "ritual" && e.captured) out.push(card("Bead Made", `${e.text} ${(e.why || [])[0] || ""}`.trim(), false));
+      else if (e.kind === "fieldClose" && e.field === "dreamSpace") out.push(card("The Dream Closes", e.text, false));
+      else if (e.kind === "stateScene") out.push(card(e.title, e.line, e.said || false));   // States: a { scene } effect (Hanuman remembers)
       else if (e.kind === "vow" && e.breach) {
         const vowName = e.vow || "vow", price = e.price || "";
-        out.push({ kind: "farewell", unit: { ...unit }, name: `${unit.name} broke ${vowName}. ${price}.`, line: `${unit.name} broke ${vowName}. ${price}.`, pose: "idle", timeline: { doubt: 300, turn: 850 }, ms: TEXT_SCENE_MS, breach: true, label: "VOW BROKEN" });
+        out.push({ kind: "farewell", unit: { ...unit }, name: `${unit.name} broke ${vowName}. ${price}.`, said: false, line: `${unit.name} broke ${vowName}. ${price}.`, pose: "idle", timeline: { doubt: 300, turn: 850 }, ms: TEXT_SCENE_MS, breach: true, label: "VOW BROKEN" });
         for (const w of Object.values(after.actors || {})) {
           if (!w || w.id === unit.id || w.defeated) continue;
           const attitude = w.side === unit.side ? "upset" : "stressed";
-          out.push({ kind: "farewell", unit: { ...w }, name: w.name, line: `${w.name} looks away.`, pose: "idle", timeline: { doubt: 300, turn: 850 }, ms: TEXT_SCENE_MS, attitude, witness: true, label: "WITNESS" });
+          out.push({ kind: "farewell", unit: { ...w }, name: w.name, said: false, line: `${w.name} looks away.`, pose: "idle", timeline: { doubt: 300, turn: 850 }, ms: TEXT_SCENE_MS, attitude, witness: true, label: "WITNESS" });
         }
       }
     }
@@ -260,6 +262,7 @@
   FACE_ART["living-toy"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["living-toy"] = true; SPRITE["living-toy"] = "#d98aa6";   // CVD1t: every pose faces right (claude-living-toy-cut)
   FACE_ART["raven-flying"] = ["neutral", "happy", "angry", "sad", "surprised"];   // Raven R5
   FACE_ART["anime-duelist"] = ["neutral","happy","angry","sad","surprised"];
+  for (const k of ["duck_goliath", "duck-goliath"]) SPRITE_FACES_RIGHT[k] = true; FACE_ART["duck-goliath"] = ["neutral", "happy", "angry", "sad", "surprised"];   // HG2 lands claude-duck-goliath-cut (its sheet faces right)
   FACE_ART["snail-knight"] = ["neutral","happy","angry","sad","surprised"]; SPRITE_FACES_RIGHT.snail_knight = true; SPRITE_FACES_RIGHT["snail-knight"] = true;   // muse-snail-knight-spec K1 lands claude-snail-knight-cut (R-20261201-27): faces landed as face-<x>.png, the sheet faces right   // AD1a consumes cursor-anime-duelist-cut (rework 1 FACE_ART row)
   FACE_ART["greek-warden"] = ["neutral", "happy", "angry", "sad", "surprised"];   // Greek Hero GH1: face-<x>.png cut from the original sheet (R-20261205-25)
   for (const key of ["tofu-yokai", "tofu-archer", "tofu-warden"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Tofu trio (claude-bestiary-art-spec B2): the same five portraits a bark shows from heads/

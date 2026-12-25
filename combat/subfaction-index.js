@@ -5,7 +5,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatSubfactions = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const HIDDEN = new Set(["control", "sage"]);   // AP-01: SAGE.md invisibility — tagged like Control, off the wall like Control
+  const HIDDEN = new Set(["control", "sage", "navy_officer", "tech_fighter"]);   // AP-01: SAGE.md invisibility — tagged like Control, off the wall like Control. The pursuit's two leaders (PP5) come onto it with PP3.
 
   function subtitle(ch) {
     if (ch.randomEventOnly) return "Event only";

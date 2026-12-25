@@ -1230,6 +1230,44 @@
         mid: { when: { round: 2 }, text: "Greedigut has picked someone. He marks the tile under them, and his Notice lands there at the end of the next round. Step off it, or let someone else on your side stand there and take the blow." },
         result: { player: "The soldier is down, and Greedigut has gone. Next time someone comes looking, you will know where not to stand.", enemy: "You are down. Greedigut has already moved on to the next name.",
           none: "The rounds run out, and Greedigut puts his list away." } } },
+    // Duck Goliath's lesson (claude-heiress-and-goliath-rivals-spec HG2). Last on purpose: the termination split counts scenarios by position.
+    fourStones: { id: "fourStones", name: "Four Stones", minTier: 1, weight: 1,
+      arenas: ["beretaniaCourt"], phase: "day", weather: "sunny", quiet: true, startAt: [6, 2],   // open court three rows deep between them, so walking and running are both free choices
+      foes: { fixed: ["duck_goliath"], at: [[12, 2]], lf: { duck_goliath: 130 } },   // his own life (content.js), not the share a scenario gives its foes
+      clear: [5, 6, 7, 8, 9, 10, 11, 12, 13].flatMap((x) => [1, 2, 3].map((y) => [x, y])),
+      objective: { kind: "classic" },
+      text: {
+        open: "Duck Goliath waits six tiles off with four dark stones on his bracers. Every 2 tiles he gains on you in a turn lights one, up to 2 a turn, and each lit stone makes his fists hit harder.",
+        mid: { when: { round: 2 }, text: "Running lights his stones: he only has to follow. Shove him and two go dark. Meet him and he has no ground to gain." },
+        result: { player: "He nods to you from the ground, and the light goes out of his stones.",
+          ways: { terms: "You found the words for it. He lowers his fists and gives you the ground.", sealed: "The seal closes over him, and the ground is yours.", fled: "He leaves the ground to you, and he does not look back." },
+          enemy: "He got the ground he wanted, and you were standing on it.",
+          none: "The rounds run out with both of you still on your feet." } } },
+    // Interact (claude-interact-spec IX1): a bench beside your start. IX2 adds its stand halfway to the foe. Appended last, as above.
+    aMomentToSit: { id: "aMomentToSit", name: "A Moment to Sit", minTier: 1, weight: 1,
+      arenas: ["neoAndeanPlaza"], phase: "day", weather: "sunny", startAt: [2, 6],
+      foes: { fixed: ["soldier"], at: [[7, 6]], holdTurns: 1 },   // it waits a turn, so there is time to sit
+      plants: [{ type: "bench", at: [2, 7] }, { type: "weaponStand", at: [4, 6] }],
+      clear: [[3, 6], [4, 6]],   // nothing the map scatters stands between you and the rack
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "There is a bench right beside you. Choose Interact and sit for a moment. It takes a little of this turn and gives you more to spend on your next one, on top of what you save when you end this one. You can only hold so much, though, so sit when you have spent most of your turn.",
+        mid: { when: { round: 2 }, text: "If you sat last round, you have more to spend this turn than usual. You can sit once a battle, and only when a bench is right beside you. That rack of blades and shields on the way to the soldier works once too, while it stands: stop beside it and choose Interact, and your Strikes hit harder and your Guard stops more for the rest of the fight." },
+        result: { player: "The soldier is down. The bench doesn't mind the wait.", enemy: "You are down. A short rest helps most when nobody can reach you.",
+          none: "The rounds run out. You could both use the bench." } } },
+    // The police pursuit (muse-police-pursuit-spec PP1; Mala, R-20261219-32). `foes.door`: nobody stands opposite until the law's door seats a step's squad.
+    // `steps`: branch and seats (law/roster.js), each squad's own `clock` in rounds, and how far off the way out is marked. PP2 and PP3 add the next two.
+    broughtIn: { id: "broughtIn", name: "Wanted for Questioning", minTier: 2, weight: 1,
+      arenas: "any", foes: { door: true }, noExtraFoes: true,
+      objective: { kind: "pursuit", steps: [
+        { branch: "police", clock: 8, exitAt: 10, seats: [{ who: "police_officer", life: 100 }, { who: "policeOfficer", life: 100 }] },
+      ] },
+      text: {
+        open: "The police want you for questioning. You can fight them, you can give yourself up (it's under Talk) and let a court hear it, or you can run. The way out is marked. Running wins nothing and leaves a warrant.",
+        mid: { when: { round: 3 }, text: "The way out is still marked. You don't have to win this." },
+        result: { player: "Nobody is left to take you in. The street goes quiet.", enemy: "The police have you now.",
+          none: "Nobody is taken in today." } } },
   };
 
   return { SCENARIOS, LAW };

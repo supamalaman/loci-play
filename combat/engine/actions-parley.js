@@ -1,5 +1,5 @@
 "use strict";
-// Actions, the parley family: declineOrder, blessing, terms, talkDown, tallySettle, tallyTerms, stakes, setIntent, revealIntent, myol, stakeSeeds, doubleDown, answerTerms, mediate, order, parley, invokeTrial, convene, trialPlay, trialDefend, trialJudgment.
+// Actions, the parley family: declineOrder, blessing, terms, talkDown, tallySettle, tallyTerms, stakes, setIntent, revealIntent, myol, stakeSeeds, doubleDown, answerTerms, mediate, order, parley, invokeTrial, convene, trialPlay, trialDefend, trialJudgment, giveUp.
 // Split out of actions.js on 2026-11-11 (tools/split-actions.mjs, action seams A2; the map is tools/action-families.json,
 // the lookup docs/action-families.md). Not a module in its own right and not in engine.js's ENGINE_PARTS: actions.js
 // installs it with the host object H and K, the names actions.js has in its own scope (K.handlers is the action table).
@@ -159,6 +159,11 @@
         if (!s.trial || s.trial.accusedId !== a.id) return "Only the accused answers the verdict.";
         return Courtroom.judge(s, H, act.move) || undefined;
       },
+      giveUp(s, a) {   // the police pursuit (PP1): go to court without being taken there
+        const no = H.Dispatch.canGiveUp(s, a); if (no) return no;
+        const spend = spendTempo(s, a, H.Dispatch.RULES.kneelAp, "Give yourself up"); if (spend) return spend;
+        return H.Dispatch.giveUp(s, H, a) || undefined;
+      },
     };
     for (const type of Object.keys(family)) if (Object.prototype.hasOwnProperty.call(K.handlers, type)) throw new Error(`action type ${type} is installed twice (actions-parley.js)`);
     Object.assign(K.handlers, family);
@@ -197,6 +202,11 @@
       talkDown: { type: "talkDown", drawer: "talk", options(s, a) {   // CVD2: one row for each thing that can be said to the Christmas Villain's daughter
         const o = H.Christmas?.talkOptions(s, a.id);
         return (o?.lines || []).map((l) => judge(s, { type: "talkDown", actor: a.id, line: l.id }, {}, `Talk Her Down: ${l.label}`, o.cost, "What you say matters. Three unkind lines in a row close the talk for this battle."));
+      } },
+      giveUp: { type: "giveUp", drawer: "talk", options(s, a) {
+        if (!s.modeSetup?.pursuit || a.id !== (s.modeSetup.hero || "player")) return [];
+        const cost = Math.round(H.Dispatch.RULES.kneelAp * H.costMul(s, a));
+        return [judge(s, { type: "giveUp", actor: a.id }, {}, `Give yourself up · ${cost} AP`, cost, "The court hears you now, in this battle. If your record has an open crime, it can join the charge.")];
       } },
       trialJudgment: { type: "trialJudgment", drawer: "talk", options(s, a) {   // M2b (R-20261110-46): accept or fight after a guilty verdict (0 AP)
         if (!s.trial?.awaitingJudgment || s.trial.accusedId !== a.id) return [];

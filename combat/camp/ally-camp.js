@@ -1,0 +1,116 @@
+"use strict";
+// The Camp (muse-allyship-spec AS2; R-20261214-18, R-20261222-70, -72, -94): everyone on the ally list stands around the fire, and
+// you click a person to talk. Mounts town/town.js on a layout made from the list on every visit; the list itself is never copied.
+// Beside each person stand their three bars, except for someone whose bond is a keepsake: no bar and no number is ever drawn
+// for them. The person who asked to speak with you (account.campCalls) carries a mark.
+//
+//   STORIES[id] = { opens(account), next(account) }   a character spec adds its own row. `opens` reads the flag that spec plants; a row
+//                 without one stays shut. `next` gives { text, answers: [{ text, fills: [main bar, second bar] }] }, or null.
+//   mount(host, ctx)   ctx = { account(), setAccount(a), person(id) -> { name, sprite }, Town, back(), plays, stories? }
+//   current()          the open visit, or null (the page test drives it)
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("../account/account.js"));
+  else root.ConceptCombatAllyCamp = factory(root.ConceptCombatAccount);
+})(typeof self !== "undefined" ? self : this, function (A) {
+  const esc = (s) => String(s ?? "").replace(/[&<>\x22]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\x22": "&quot;" }[c]));
+  const BARS = [["love", "Love", "#f08aa2"], ["friendship", "Friendship", "#8fd4a0"], ["competition", "Competition", "#f0b35a"]];
+  const FULL = A.ALLYSHIP_STEPS[A.ALLYSHIP_STEPS.length - 1];
+  const KEEPSAKE = new Set(["christmas_daughter"]);   // R-20261222-94, -98: her one ornament shows the bond (REL1 draws it)
+  const STORIES = {};
+  const GROUND = { grass: ["#3f5a3a", "#3b5537"], dirt: ["#7a6248", "#725b43"] };
+
+  const called = (account) => A.campCall(account);
+  const callLine = (name) => `${name} would like to speak with you at camp`;
+  // What stands beside a person: their bars, or null for a keepsake.
+  function barsOf(account, id) {
+    if (KEEPSAKE.has(id)) return null;
+    const r = account?.allyship?.[id];
+    return BARS.map(([key, label, colour]) => ({ key, label, colour, value: r?.[key] || 0, part: Math.min(1, (r?.[key] || 0) / FULL) }));
+  }
+  function storyStep(account, id, stories = STORIES) {
+    const row = Object.hasOwn(stories, id) ? stories[id] : null;
+    return row && typeof row.opens === "function" && row.opens(account) === true ? row.next(account) || null : null;
+  }
+
+  // Rings around the fire, as many as the list needs. The side nearest you stays open as the way in.
+  function layout(ids) {
+    const spots = [];
+    for (let ring = 0; spots.length < ids.length; ring++) {
+      const r = 3.4 + 2.6 * ring, room = Math.floor((2 * Math.PI - 1.1) * r / 2.7), here = Math.min(room, ids.length - spots.length);
+      // From the back of the fire outwards, alternating sides, so two people flank it and eight make a circle.
+      for (let i = 0; i < here; i++) { const step = Math.ceil(i / 2) * (i % 2 ? 1 : -1), shift = here % 2 ? 0 : 0.5; spots.push([r, -3 * Math.PI / 4 + (step + shift) * 2.7 / r]); }
+    }
+    const reach = spots.length ? Math.max(...spots.map(([r]) => r)) : 3.4, SIZE = Math.ceil(2 * reach + 7), mid = SIZE / 2;
+    const surfaceAt = (x, y) => x < 0 || y < 0 || x >= SIZE || y >= SIZE ? null : Math.hypot(x + 0.5 - mid, y + 0.5 - mid) <= 2.6 || (Math.abs(x - y) <= 1 && x + y > SIZE) ? "dirt" : "grass";
+    const fire = Math.floor(mid - 0.5), buildings = [{ id: "fire", name: "The Fire", sprite: "objects/campfire", at: [fire, fire], size: 1 }];
+    const trees = ["scotsPine", "oldOak", "silverBirch"];   // the two back edges only: nobody stands behind a tree
+    for (let i = 0, k = 0; i + 2 <= SIZE; i += 3, k++) {
+      buildings.push({ id: `tree-l${k}`, name: "Tree", sprite: `objects/rustic/${trees[k % 3]}`, at: [0, i], size: 2 });
+      if (i) buildings.push({ id: `tree-r${k}`, name: "Tree", sprite: `objects/rustic/${trees[(k + 1) % 3]}`, at: [i, 0], size: 2 });
+    }
+    buildings.push({ id: "way-out", name: "The Way Back", sprite: "objects/cairn", at: [SIZE - 1, SIZE - 3], size: 1, opens: "leave", verb: "Return to town" });
+    const near = SIZE > 18 ? fire + 3.5 : SIZE - 2.5;   // a big camp scrolls with you, so you arrive by the fire with everyone in view
+    return { SIZE, surfaceAt, buildings, TILE_W: 64, TILE_H: 32, fire: [fire + 0.5, fire + 0.5], start: { at: [near, near], facing: { back: true, left: false } },
+      spots: spots.map(([r, a]) => [fire + 0.5 + r * Math.cos(a), fire + 0.5 + r * Math.sin(a)]) };
+  }
+
+  let open = null;   // one visit at a time
+  function mount(host, ctx) {
+    if (open) open.close();
+    const list = A.panelAllies(ctx.account(), [], { lock: false }).map((r) => r.id);   // the ally list, and only the list
+    const plan = layout(list), call = () => (ctx.plays === false ? null : called(ctx.account()));
+    const people = list.map((id, i) => { const p = ctx.person(id); return { id, name: p.name, sprite: `${p.sprite}/idle`, at: plan.spots[i], click: true, faceLeft: plan.spots[i][0] - plan.spots[i][1] > plan.fire[0] - plan.fire[1] }; });
+    host.innerHTML = "";
+    const inner = document.createElement("div"); inner.className = "cc-camp"; host.appendChild(inner);
+    let panel = null, ended = false, town = null;
+
+    function closeTalk(focus) { if (!panel) return; const back = panel.back; panel.remove(); panel = null; if (focus && back?.isConnected) back.focus(); }
+    function barsHtml(id) {
+      const bars = barsOf(ctx.account(), id); if (!bars) return "";
+      return `<div class="cc-camp-bars">${bars.map((b) => `<div><span>${b.label}</span><span class="cc-camp-bar" role="img" aria-label="${b.label} ${b.value} of ${FULL}" style="--fill:${b.part * 100}%;--bar:${b.colour}">${A.ALLYSHIP_STEPS.slice(0, -1).map((s) => `<i style="left:${s / FULL * 100}%"></i>`).join("")}</span><b>${b.value}</b></div>`).join("")}</div>`;
+    }
+    function openTalk(npc) {
+      if (ended) return;
+      const back = panel?.back || document.activeElement; closeTalk(false);
+      const pos = town.state.pos; npc.faceLeft = npc.at[0] - npc.at[1] > pos[0] - pos[1];   // greeted: they turn toward you
+      const step = ctx.plays === false ? null : storyStep(ctx.account(), npc.id, ctx.stories), asked = call()?.id === npc.id;
+      const waiting = asked || (ctx.plays !== false && (ctx.account().campCalls || []).some((c) => c.id === npc.id));   // their turn to ask comes after the first
+      panel = document.createElement("div"); panel.className = "cc-camp-talk"; panel.back = back; panel.dataset.ally = npc.id;
+      panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", `Talk to ${npc.name}`);
+      panel.innerHTML = `<div class="cc-card"><figure><img src="combat/sprites/${esc(npc.sprite)}.png" alt=""></figure><div><h2 tabindex="-1">${esc(npc.name)}</h2>${asked ? `<p class="cc-camp-asked">Would like to speak with you</p>` : ""}
+        ${barsHtml(npc.id)}
+        ${step ? `<p class="cc-camp-line">${esc(step.text)}</p><div class="cc-camp-answers">${step.answers.map((a, i) => `<button type="button" data-answer="${i}">${esc(a.text)}</button>`).join("")}</div>` : waiting ? "" : `<p class="cc-muted">Nothing new to talk about yet.</p>`}
+        <button type="button" data-camp-back>Back (Esc)</button></div></div>`;
+      inner.appendChild(panel);
+      panel.querySelector("[data-camp-back]").onclick = () => closeTalk(true);
+      panel.querySelectorAll("[data-answer]").forEach((b) => { b.onclick = () => {
+        const [main, second] = step.answers[Number(b.dataset.answer)].fills;
+        ctx.setAccount(A.grantAllyship(ctx.account(), npc.id, main, second).account); openTalk(npc);
+      }; });
+      panel.querySelector("h2").focus();
+    }
+    const onKey = (e) => { if (panel && e.key === "Escape") { e.preventDefault(); closeTalk(true); } };
+    function stop() { if (ended) return; ended = true; closeTalk(false); town.destroy(); removeEventListener("keydown", onKey); open = null; }
+    const leave = () => { stop(); ctx.back(); };
+
+    // Over each head: the name, the bars, and the mark of the one who asked for you.
+    function decorate(g, npc, { x, top }) {
+      const bars = barsOf(ctx.account(), npc.id), asked = call()?.id === npc.id; let y = top - 6;
+      if (bars) { y -= 15; bars.forEach((b, i) => { const by = y + 2 + i * 5; g.fillStyle = "#10150fcc"; g.fillRect(x - 24, by, 48, 4); g.fillStyle = b.colour; g.fillRect(x - 23, by + 1, 46 * b.part, 2); }); }
+      g.textAlign = "center"; g.font = "600 12px ui-sans-serif, system-ui"; g.lineWidth = 3; g.strokeStyle = "#10150fcc";
+      g.strokeText(npc.name, x, y - 3); g.fillStyle = town?.state.hover === npc || asked ? "#ffe9a8" : "#f4f0e4"; g.fillText(npc.name, x, y - 3);
+      if (asked) { const my = y - 30; g.fillStyle = "#ffe9a8"; g.beginPath(); g.ellipse(x, my, 13, 10, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(x - 4, my + 8); g.lineTo(x + 5, my + 8); g.lineTo(x, my + 15); g.fill();
+        g.fillStyle = "#2a2418"; for (const d of [-5, 0, 5]) { g.beginPath(); g.arc(x + d, my, 1.6, 0, Math.PI * 2); g.fill(); } }
+    }
+    const asker = call()?.id;
+    town = ctx.Town.create(inner, { town: { ...plan, npcs: people }, title: "The Camp", ground: GROUND, centerOnPlayer: plan.SIZE > 18, startAt: plan.start.at, startFacing: plan.start.facing,
+      glow: { at: plan.fire, radius: 6, colour: "#ffb45a55" }, decorate,
+      nav: [{ id: "leave", label: "← Back to town" }, ...people.map((p) => ({ id: `talk-${p.id}`, label: `${p.id === asker ? "● " : ""}${p.name}` }))],
+      onTalk: openTalk, onOpen: (id) => (id === "leave" ? leave() : openTalk(people.find((p) => `talk-${p.id}` === id))) });
+    if (!people.length) { const p = document.createElement("div"); p.className = "cc-camp-empty"; p.innerHTML = `<b>No one is at camp yet</b><span>Allies you earn will gather around this fire.</span>`; inner.appendChild(p); }
+    addEventListener("keydown", onKey);
+    open = { town, people, openTalk, close: stop };
+    return open;
+  }
+  return { mount, current: () => open, layout, barsOf, storyStep, called, callLine, STORIES, KEEPSAKE };
+});

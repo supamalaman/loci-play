@@ -72,6 +72,7 @@
     courthouse: w("owl", "ui.js:showCourthouse", ["showCourthouse"], "OW1"),
     scribingDesk: w("freemason", "legacy/workshop-ui.js:4", [], "S4"), lab: w("madScientist", "ui.js:1157", ["showLab"], "S5"),
     sheet: w("contextual", "ui.js:showSheet", ["showSheet"], "S6"),   // Fame F3a: the character sheet has no keeper of its own; S6 (the overlay resolver) names who speaks there (FAME.md 10.2 The sheet + 10.8 slicing row; differs from 10.6's exemption wording, disclosed in the shelf NOTE)
+    skills: w("contextual", "ui.js:showSkills", ["showSkills"], "S6"),
     roomOfTrials: w("contextual", "summons/room-of-trials.js:mount", [], "S6"),
     workshop: w("starfarer", "ui.js:1386", ["showWorkshop", "showWorkshopHub"], "S4"), school: w("lakshmana", "ui.js:1514", ["showSchool"], "S2"),
     square: w("gambler", "ui.js:1551", ["showBusk"], "S2"), cardtable: w("gambler", "ui.js:showCardTable", ["showCardTable"], "S6"), classicMenu: w("arantxa", "ui.js:1181", ["showSetup"], "S4"),
@@ -91,6 +92,7 @@
     disheartened: w(null, "ui.js:showDisheartenedPopup", ["showDisheartenedPopup"], null, "system notice at battle start (Disheartened, R-20261128-04): the Trial penalty in plain words before the fight, no keeper (1.3.583 merge)"),
     christmasTalk: w(null, "ui.js:showTalkDown", ["showTalkDown"], null, "the Christmas Villain's daughter speaks for herself in it; no keeper speaks over her (Talk Her Down, CVD2)"),
     palace: w(null, "ui.js:showPalace", ["showPalace"], null, "residents speak for themselves in the topic panel; the hall keeps no keeper (mind palace MP1)"),
+    allyCamp: w(null, "ui.js:showAllyCamp", ["showAllyCamp"], null, "your allies speak for themselves at camp; no keeper speaks over them (Allyship AS2)"),
     museum: w("museumKeeper", "ui.js:showMuseum", ["showMuseum"], "S6"),   // Museum M2: the town door's panel; CK1: the Cyanotype Artist keeps it (R-20261203-46)
     familiarPicker: w("contextual", "ui.js:showFamiliarPicker", ["showFamiliarPicker"], "S6"),   // Familiar S3 (codex-familiar-s3-build rev 1): the familiar collection, opened from the field and from the battle's Familiars command; like the summon card, S6 names who speaks
   };

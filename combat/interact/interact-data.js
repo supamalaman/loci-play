@@ -1,0 +1,34 @@
+"use strict";
+// Interact (claude-interact-spec; R-20261223-125, R-20261224-01): one row for each thing on a map that can be used. The rules are in interact.js.
+//   object   the object's type in terrain/vegetation-data.js
+//   name     what the command list calls it
+//   does     what it gives, read before the AP is spent; {n} words are this row's own numbers
+//   handler  which function in interact.js does it
+//   said     the line when the player uses it
+//   ap       its price, when it isn't rules.actionCosts.utility
+// A person uses each row once a battle. A new use adds a row here and a handler there, and touches nothing else.
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.ConceptCombatInteractData = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  return {
+    REACH: [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]],   // your own tile and the four beside it
+    CLIMB: 1,                                            // the most levels up or down: what a plain step can manage
+    THINGS: {
+      bench: { object: "bench", name: "Bench", does: "Bench: sit for a moment. {nextTurnAp} AP on your next turn.", handler: "rest", said: "you take a brief sit", nextTurnAp: 40 },
+      // Points of a hundred: guardAdd is what the shield adds to the cut of any Guard you set, and guardMax is the most it can cut.
+      weaponStand: { object: "weaponStand", name: "Weapon stand", does: "Weapon stand: +{strikeAdd} to your Strikes, and your Guard stops {guardAdd} more of every 100 damage, this battle.", handler: "arm",
+        said: "You grabbed a weapon  and shield from the stand", strikeAdd: 2, guardAdd: 15, guardMax: 65 },
+    },
+    // Where an ordinary random battle puts one (interact.js placeStand). near: how many tiles from you, so it is worth the walk.
+    STAND: { type: "weaponStand", chance: 1 / 6, near: [2, 5] },
+    TEXT: {
+      used: "You already did that this battle.",
+      held: "You are held.",
+      nothing: "There is nothing to use there.",
+      notYou: "Only the fighter you play can do that.",
+      rested: "Rested: {n} more AP this turn.",
+      full: "You were already holding all the AP you can, so the rest adds nothing.",
+    },
+  };
+});

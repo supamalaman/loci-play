@@ -165,6 +165,11 @@
       ag_inspiration: { trigger: "her intercept takes a hit that would have downed the ally (the ally's LF was at or below the hit)", effect: { inspiration: 1, spend: "1 Inspiration: the next Winter Wolf line has radius 3" }, bound: "once per ally per battle; Inspiration cap", counter: "Spread the damage so no single hit is a killing one." },
     }, "arctic-guardian"),
     // Heavy Armor, Animated Body, and Slime Body (K2) are his traits (insight-data.js snail_knight); his slowness is the one class passive. Merge, slime coating/cleanse (K3-K4) and the bodyguard slice come later.
+    // Duck Goliath (HG2): brief, because he is a rival and never on the setup roster (R-20261219-35).
+    duck_goliath: B(["clinch", "cutOffTheRing", "litFist", "runeGuard", "lastRune"], { primaryBasic: "litFist", primaryRefined: "runeGuard", secondaryBasic: "clinch", secondaryRefined: "cutOffTheRing" }, {
+      four_stones: { trigger: "he ends a walk or Cut Off the Ring at least 2 tiles nearer the nearest foe he can see than he began his turn", effect: { runes: 1, cap: 4 }, bound: "1 rune for every 2 tiles, at most 2 a turn, never above 4", counter: "Shove him and 2 go dark; 1 does if two foes stand beside him as his turn starts." },
+      knocked_dark: { trigger: "a foe moves him by force, or two foes are beside him as his turn starts", effect: { runes: -2, crowded: -1 }, bound: "never below 0", counter: "None needed: this is his weakness." },
+    }, "duck-goliath", "brief"),
     snail_knight: B(["anchor", "immovable", "stepBetween", "holdTheLine"], { primaryBasic: "anchor", primaryRefined: "immovable", secondaryBasic: "stepBetween", secondaryRefined: "holdTheLine" }, {
       plated: { trait: "heavyArmor", trigger: "each round", effect: { heavyArmor: true }, bound: "the shared Heavy Armor ward: 10 at the start, one less each round, never below 0", counter: "Outlast the plate; it thins every round." },
       cartoon: { trait: "animatedBody", trigger: "a blow lands", effect: { animatedBody: true }, bound: "the shared Animated Body rules", counter: "Orgonite, a blow from inside an open dream, an infection tick, or a second lethal blow once he has been flattened." },

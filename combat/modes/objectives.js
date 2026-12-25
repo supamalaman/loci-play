@@ -17,11 +17,16 @@
 //   salvage   win when player-side carriers have gained n items this battle (event-counted pickups in mirror.salvagePicked, n = min(3, 2 × carriers)), or no enemy stands; lose at the clock (slice 4, SC17)
 //   bounty    win when the marked foe is defeated, or no enemy stands; lose if the mark escaped alive, or at the clock (slice 7, SC18)
 //   exit      win when the hero reaches the exit, or no enemy stands; lose at the clock (slice 7, SC19)
+//   bells     two named duelists, one lit tile at a time (`tiles`, in order): whoever stands on it when the round ends scores (`roundEnd`, below) and the next lights.
+//             Win at `toWin` bells, or with the rival down; at the end of round `deadline` the leader wins, and level is a draw (The Last Bell, LB1)
+//   pursuit   one battle in `steps`, one squad each: win when the last step's squad is down, and stay open between two steps. The hero on the marked exit ends it
+//             parted, with a warrant. Each step has its own `clock`, kept with the rest of the state on setup.pursuit by law/dispatch.js pursuitRound: when it runs
+//             out the arrest trial opens, or, with the battle's one trial already used, `spent` is set and it is a loss (police pursuit, PP1)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatObjectives = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const KINDS = ["survive", "hold", "ward", "break", "salvage", "bounty", "exit"];
+  const KINDS = ["survive", "hold", "ward", "break", "salvage", "bounty", "exit", "bells", "pursuit"];
   const MAX_DEADLINE = 14;
   const alive = (u) => u && !u.defeated && (u.lf == null || u.lf > 0);
   const objectiveOf = (rules) => rules?.scenario?.objective || null;
@@ -39,6 +44,20 @@
   // Every win says how it was won; the closing line reads it (dialogue/narrator.js). A new way needs a true line in every scenario of its kind: tests/scenario-win-lines.test.mjs holds the list.
   const lose = (reason) => ({ winner: "enemy", reason });
   const win = (how, reason) => ({ winner: "player", how, reason });
+
+  // The bells' state, on setup.bells: which is lit, who has how many, the last round scored, and the two who can score.
+  const bellsSetup = (enemies) => ({ lit: 0, player: 0, rival: 0, lastRound: 0, rivalId: enemies[0]?.id || null });
+  const duelists = (setup, snap) => ({ player: snap.units.find((u) => u.id === (setup.hero || "player")), rival: snap.units.find((u) => u.id === setup.bells?.rivalId) });
+  // Called once a round, after the last turn and the round's own steps (engine/turns.js roundTail). Returns the claim to log, or null. With a duelist down, the fall decides.
+  function roundEnd(setup, snap, rules) {
+    const o = objectiveOf(rules), b = setup.bells; if (o?.kind !== "bells" || !b || b.lastRound >= snap.round) return null;
+    b.lastRound = snap.round;
+    const two = duelists(setup, snap), at = o.tiles[b.lit]; if (!at || !alive(two.player) || !alive(two.rival)) return null;
+    const who = ["player", "rival"].find((k) => inZone([at], two[k])); if (!who) return null;
+    b[who]++; b.lit++;
+    const more = b[who] < o.toWin && b.lit < o.tiles.length;
+    return { actor: two[who].id, text: `${who === "player" ? "You claim" : `${two.rival.name} claims`} bell ${b.lit}.${more ? ` Bell ${b.lit + 1} is lit.` : ""}` };
+  }
 
   function outcome(setup, snap, rules) {
     const o = objectiveOf(rules); if (!o || !KINDS.includes(o.kind)) return null;
@@ -118,6 +137,25 @@
       if (over) return lose("The clock ran out before you reached the exit.");
       return null;
     }
+    if (o.kind === "bells") {
+      const b = setup.bells; if (!b) return null;
+      if (!alive(duelists(setup, snap).rival)) return win("cleared", "Your rival is down.");
+      if (b.player >= o.toWin) return win("bells", `You claimed ${b.player} bells.`);
+      if (b.rival >= o.toWin) return lose(`Your rival claimed ${b.rival} bells.`);
+      if (b.lastRound < deadline && !over) return null;
+      if (b.player === b.rival) return { winner: "none", reason: `Level at ${b.player} each after round ${deadline}.` };
+      return b.player > b.rival ? win("led", `You led ${b.player} to ${b.rival} after round ${deadline}.`) : lose(`Your rival led ${b.rival} to ${b.player} after round ${deadline}.`);
+    }
+    if (o.kind === "pursuit") {
+      const p = setup.pursuit; if (p?.verdict === "acquitted") return { winner: "none", parted: true, reason: "Acquitted. The charges are dropped, and you walk away." };
+      if (p?.verdict === "convicted") return { winner: "enemy", convicted: true, nonLethal: true, reason: "Guilty, and you accept it. The police lead you out." };   // convicted: no Seeds, like an acquittal (account/loot.js)
+      if (!p || p.step < 0 || snap.court) return null;   // nobody has come yet, or the court is sitting: nothing is decided until it has
+      const hero = snap.units.find((u) => u.id === (setup.hero || "player"));
+      if (alive(hero) && snap.round >= p.opens && inZone(setup.exits, hero)) return { winner: "none", parted: true, fled: true, reason: "You got away. There is a warrant out for you." };
+      if (p.step >= o.steps.length - 1 && !enemyStanding(snap)) return win("cleared", "Nobody is left to take you in.");
+      if (p.spent) return lose(alive(hero) ? "You are surrounded, and the court won't sit again today." : "The time is up, and the police take you in.");
+      return null;
+    }
     return null;
   }
 
@@ -161,8 +199,17 @@
       const goal = setup.exits?.[0] ? `reach (${setup.exits[0].join(",")})` : "no way out: clear the field";   // no reachable far-edge tile (modes.js farExit): only a cleared field wins
       return `${rules.scenario.name || "Escape"}: ${left} round${left === 1 ? "" : "s"} left · ${goal}`;
     }
+    if (o.kind === "bells") {
+      const b = setup.bells; if (!b) return "";
+      return `${b.lit < o.tiles.length ? `Bell ${b.lit + 1} is lit` : "The bells are done"} · You ${b.player} · Rival ${b.rival}`;
+    }
+    if (o.kind === "pursuit") {
+      const p = setup.pursuit; if (!p || p.step < 0) return rules.scenario.name || "";
+      const turns = Math.max(0, p.since + o.steps[p.step].clock - snap.round), at = setup.exits?.[0];
+      return `${rules.scenario.name || "Pursuit"}: ${turns} round${turns === 1 ? "" : "s"} left · ${at ? `way out at (${at.join(",")})${snap.round < p.opens ? `, open from round ${p.opens}` : ""}` : "no way out"}`;
+    }
     return "";
   }
 
-  return { KINDS, MAX_DEADLINE, outcome, text, salvageNeed };
+  return { KINDS, MAX_DEADLINE, outcome, text, salvageNeed, bellsSetup, roundEnd };
 });

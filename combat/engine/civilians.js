@@ -11,7 +11,8 @@
   const Roster = typeof module === "object" && module.exports ? require("../law/roster.js") : globalThis.ConceptCombatRoster;
   // ── Civilians (Mala, 2026-10-12; docs/civilians.md): shoppers who want to be left alone. They never start a
   // fight; a hit makes them hostile to that side only, and until then their attacks do nothing. Never hold the battle open.
-  const isCop = (u) => !!u && u.character === "police_officer";
+  // Two questions (claude-law-institution-spec LI2): is this police, by the roster; and are they on duty, which is what keeps an officer to the wanted.
+  const isCop = Roster.isPolice, onDuty = Roster.onDuty;
   const isThief = (u) => !!u && (u.character === "thief" || (u.primary === "stealth" && u.secondary === "deception"));
   const Civilian = {
     side: "civilian", name: "Civilians",
@@ -20,46 +21,53 @@
     sideName: (side) => (side === "player" ? "the player's side" : side === "enemy" ? "the opposing side" : `the ${side} side`),
     atWar(s, a, t) {
       if (!a || !t) return true;
-      if (isCop(a)) return t.side !== "civilian" && (this.hostileTo(s, t.side) || isThief(t) || t.id === a.hunting);
-      if (isCop(t) && (isThief(a) || t.hunting === a.id)) return true;   // the quarry fights back
+      if (onDuty(a)) return t.side !== "civilian" && t.side !== a.side && (this.hostileTo(s, t.side) || isThief(t) || t.id === a.hunting);
+      if (onDuty(t) && (isThief(a) || t.hunting === a.id)) return true;   // the quarry fights back
       if (a.side === "civilian") return t.side !== "civilian" && this.hostileTo(s, t.side);
-      if (t.side === "civilian") return this.hostileTo(s, a.side);
+      if (t.side === "civilian" || onDuty(t)) return this.hostileTo(s, a.side);
       return true;
     },
     blocked(s, src, tgt) {
-      if (src && tgt && isCop(src) && (isThief(tgt) || tgt.id === src.hunting)) return false;
-      return !!src && !!tgt && src.side === "civilian" && tgt.side !== "civilian" && src.id !== tgt.id && !this.hostileTo(s, tgt.side);
+      if (src && tgt && onDuty(src) && (isThief(tgt) || tgt.id === src.hunting)) return false;
+      return !!src && !!tgt && (src.side === "civilian" || onDuty(src)) && tgt.side !== "civilian" && tgt.side !== src.side && src.id !== tgt.id && !this.hostileTo(s, tgt.side);
     },
     attacked(s, src, tgt) {
-      if (!src || !tgt || src.id === tgt.id || !s.actors[src.id] || src.side === tgt.side || src.side === "civilian" || tgt.side !== "civilian" || s.preview || src.mirrorOf || tgt.mirrorOf || H.astralRegionOf?.(s, tgt.x, tgt.y) !== "land") return;   // mirrors and pockets (astral, deep): no civilian law there (Mala, 2026-10-26; Sunken BD1, hand-merged into ER1's part at the 1.3.578 stage)
+      if (!src || !tgt || src.id === tgt.id || !s.actors[src.id] || src.side === tgt.side || src.side === "civilian" || (tgt.side !== "civilian" && !onDuty(tgt)) || s.preview || src.mirrorOf || tgt.mirrorOf || H.astralRegionOf?.(s, tgt.x, tgt.y) !== "land") return;   // mirrors and pockets (astral, deep): no civilian law there (Mala, 2026-10-26; Sunken BD1, hand-merged into ER1's part at the 1.3.578 stage)
       const book = (s.civilians ||= { hostileTo: [], members: [] });
-      if (!book.members.includes(tgt.id)) book.members.push(tgt.id);
+      if (tgt.side === "civilian" && !book.members.includes(tgt.id)) book.members.push(tgt.id);
       if (!book.hostileTo.includes(src.side)) {
         book.hostileTo.push(src.side);
-        log(s, { kind: "faction", actor: tgt.id, target: src.id, text: `${src.name} attacks ${tgt.name}: the civilians are now hostile to ${this.sideName(src.side)}.`, why: ["Civilians shove back only at a side that has hit one of them, and they still do not hold the battle open."] });
+        log(s, { kind: "faction", actor: tgt.id, target: src.id, text: `${src.name} attacks ${tgt.name}: the ${tgt.side === "civilian" ? "civilians" : "police"} are now hostile to ${this.sideName(src.side)}.`, why: [`${tgt.side === "civilian" ? "Civilians shove" : "Officers on duty hit"} back only at a side that has hit one of them, and they still do not hold the battle open.`] });
       }
       Civilian.respond(s, src, tgt);
     },
     // The muscle: a standing officer without a case takes it; otherwise one backup roll per round.
     respond(s, src, tgt) {
-      const free = Object.values(s.actors).find((u) => !u.defeated && !u.notArrived && isCop(u) && !u.hunting);
-      const didHarm = isCop(tgt) ? "attacked an officer" : "harmed a civilian";   // officers wear civilian colors; the charge names the victim truly
-      const forHarm = isCop(tgt) ? "attacking an officer" : "harming a civilian";
+      const free = Object.values(s.actors).find((u) => !u.defeated && !u.notArrived && onDuty(u) && !u.hunting);
+      const reason = isCop(tgt) ? "officerHarmed" : "harm", didHarm = isCop(tgt) ? "attacked an officer" : "harmed a civilian";   // officers wear civilian colors; the charge names the victim truly
       if (free) {
         free.hunting = src.id; free.forceTarget = src.id; free.forceTargetUntil = 999;
         log(s, { kind: "faction", actor: free.id, target: src.id, text: `${free.name} takes the case: ${src.name} ${didHarm}.`, why: ["The officer stays hostile until the offender is subdued."] });
+        return;
+      }
+      if (tgt.side === "police") {   // the Heist's officers are already the police response: nobody else is called, and the one who was hit goes after them. The crew are what they came for.
+        if (src.side !== s.actors[tgt.hunting]?.side) {
+          Object.assign(tgt, { hunting: src.id, forceTarget: src.id, forceTargetUntil: 999 });
+          log(s, { kind: "faction", actor: tgt.id, target: src.id, text: `${tgt.name} takes the case: ${src.name} ${didHarm}.`, why: ["The officer stays hostile until the offender is subdued."] });
+        }
         return;
       }
       if (s.copRolledRound === s.round) return;   // one backup roll per round; failed rolls burn no badge numbers (Wetland 4099738187 went Officer 3 → Officer 6)
       s.copRolledRound = s.round;
       if (H.seededChance(`${s.seed}:coprespond:${(s.copN || 0) + 1}`) >= 0.5) return;
       s.copN = (s.copN || 0) + 1;
-      const id = `officer-${s.copN}`, ch = C.characters.police_officer, soul = H.soulMaxFor(s.rules, ch.soulKind, "police_officer", ch.traits);
-      const [a] = Roster.send(s, H, { branch: "police", reason: isCop(tgt) ? "officerHarmed" : "harm", target: src.id, by: tgt.id, near: tgt, seats: [{
-        who: "police_officer", id, name: `Officer ${s.copN}`, life: 80, pockets: pickupRules?.rules?.slots || 2,
+      const danger = H.dist(s, src.x, src.y, tgt.x, tgt.y) <= Roster.RULES.dangerTiles;   // the one who did it still stands near them: somebody to hold the line comes first
+      const [who] = Roster.responders(reason, { danger, seats: 1 }), id = `officer-${s.copN}`, ch = C.characters[who], soul = H.soulMaxFor(s.rules, ch.soulKind, who, ch.traits);
+      const [a] = Roster.send(s, H, { branch: "police", reason, target: src.id, by: tgt.id, near: tgt, seats: [{
+        who, id, name: `Officer ${s.copN}`, life: 80, pockets: pickupRules?.rules?.slots || 2,
         from: s.actors.player || Object.values(s.actors)[0], with: { soul, maxSoul: soul, soulKind: ch.soulKind || null } }] });
       if (!a) { log(s, { kind: "faction", text: "The call goes out, but no unit can reach the scene." }); return; }
-      log(s, { kind: "faction", actor: id, target: src.id, tiles: [[a.x, a.y]], text: `${a.name} responds: ${src.name} is wanted for ${forHarm}.`, why: ["The officer stays hostile until the offender is subdued."] });
+      log(s, { kind: "faction", actor: id, target: src.id, tiles: [[a.x, a.y]], text: Roster.cameFor(s, H, [a.id], src.id, reason), why: ["The officer stays hostile until the offender is subdued."] });
     },
     // Places the first member, a customer with the grocery-bag sprite. Not a concept class.
     present(s, spec = {}) {
@@ -102,5 +110,6 @@
       return a;
     },
   };
-  return { Civilian, isCop, isThief };
+  const policeRound = (s) => { Roster.takeRound(s, H); H.Dispatch?.pursuitRound(s, H); };   // the Heist's police, and the pursuit's next squad
+  return { Civilian, isCop, onDuty, canArrest: Roster.canArrest, policeRound, isThief };
 });

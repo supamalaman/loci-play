@@ -83,7 +83,8 @@
         const cost = s.rules.actionCosts.guard, before = a.tempo;
         const spendError = spendTempo(s, a, cost, "Guard"); if (spendError) return spendError;
         const fraction = before / Math.max(1, a.tempoCapacity);
-        const reduction = Math.max(s.rules.guardReduction.min, Math.min(s.rules.guardReduction.max, s.rules.guardReduction.min + (s.rules.guardReduction.max - s.rules.guardReduction.min) * fraction));
+        const bare = Math.max(s.rules.guardReduction.min, Math.min(s.rules.guardReduction.max, s.rules.guardReduction.min + (s.rules.guardReduction.max - s.rules.guardReduction.min) * fraction));
+        const reduction = H.Interact ? H.Interact.guardCut(s, a.id, bare) : bare;   // IX2: the weapon stand's shield
         const multiplier = 1 - reduction; a.guardUsedThisTurn = true;
         if (H.tenantRent?.(s, a)) return;   // Exile tenancy: the first Guard of the battle is her keep: paid, and no guard forms (engine/tenancy.js)
         a.status.guard = { label: "Guard", owner: a.id, expiresAt: a.ownerTurns + 1, multiplier };

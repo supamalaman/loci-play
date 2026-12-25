@@ -39,15 +39,22 @@
     // everyone else keeps the shared treant. treeant-ancient/bosque/forest have no species yet — map them when they do.
     treeantSprites: { banyan: "treeant-banyan", bristlecone: "treeant-bristlecone" },
   };
+  // Bryophytes (claude-bryophyte-spec L5): a moss that answers does not stand up as an ally. It spreads into a field of its kind
+  // (wild/monsters-data.js `fields`) that acts for the communer's side. Dark until its screens land (L6): nothing plants one, and none can be studied or communed with.
+  rules.bryophyte = { released: false, seedTiles: 3, seedReach: 2 };
   // Defaults by growth form. `need` = familiarity required before it will answer = difficulty.
   const forms = {
     groundcover: { hp: 10, difficulty: 1, primary: "diffusion", secondary: "succession", aura: "fern" },
     shrub: { hp: 16, difficulty: 2, primary: "succession", secondary: "adaptation", aura: "vine" },
     hedge: { hp: 18, difficulty: 2, primary: "boundary", secondary: "succession", aura: "thorn" },
     tree: { hp: 26, difficulty: 3, primary: "barrier", secondary: "succession", aura: "root" },
+    bryophyte: { difficulty: 1, aura: "moss" },   // no body, so no life and no concepts; `aura` only names its voice
   };
   // Species that differ from their form. Unlisted species use the form default.
   const species = {
+    // mosses: `field` is the living ground they become
+    "bryophyte-cushion-prov": { field: "cushion" },
+    "bryophyte-sphagnum-prov": { field: "sphagnum" },
     // big, hardy trees: the most life, the hardest to reach
     banyan: { hp: 36, difficulty: 5, primary: "barrier", secondary: "pathway", aura: "root", name: "Banyan Elder", signature: "banyanSnare" },
     bristlecone: { hp: 38, difficulty: 5, primary: "adaptation", secondary: "inertia", aura: "root", name: "Bristlecone Ancient", signature: "millenniumGrip" },
@@ -117,6 +124,15 @@
       explain: "ʻUlu's seedless varieties are propagated vegetatively: root suckers dug up and replanted." },
     { id: "ulu-canoe", for: { species: "ulu" }, prompt: "Breadfruit came to Hawaiʻi…?", choices: ["On its own by ocean drift", "With Polynesian voyagers as a canoe plant", "With 19th-century sugar planters"], answer: 1, clue: "It cannot cross the sea without people. The first voyagers carried root cuttings in their hulls.",
       explain: "ʻUlu was one of the canoe plants carried across the Pacific." },
+    // Mosses are asked only these (communion.js pool): the general questions are about roots, wood and leaf pores.
+    { id: "moss-roots", for: { form: "bryophyte" }, prompt: "Mosses have no true roots. What anchors most of them?", choices: ["Rhizoids", "Rhizomes", "Tendrils"], answer: 0, clue: "Fine threads called rhizoids hold most mosses in place. They are not roots.",
+      explain: "Most mosses are anchored by thread-like rhizoids; they have no true roots." },
+    { id: "moss-sperm", for: { form: "bryophyte" }, prompt: "What does a moss's sperm need to reach an egg?", choices: ["Wind", "A bee", "Water to swim through"], answer: 2, clue: "Moss sperm have tails and swim. Without a film of water they go nowhere.",
+      explain: "Moss sperm swim, so fertilisation depends on water being there." },
+    { id: "moss-dry", for: { species: "bryophyte-cushion-prov" }, prompt: "A moss shrivels in a drought. What can happen when the water returns?", choices: ["It takes up water and recovers", "It flowers", "It turns to wood"], answer: 0, clue: "A shrivelled moss is not always a dead one. Give it water and it can recover.",
+      explain: "Many mosses shrivel in drought, then rehydrate and recover when water comes back." },
+    { id: "sphagnum-cells", for: { species: "bryophyte-sphagnum-prov" }, prompt: "Which part of Sphagnum stores its water?", choices: ["A taproot", "Large, dead, empty cells", "Its flowers"], answer: 1, clue: "Look closely and many of its large cells are dead and empty. They fill with water and keep it.",
+      explain: "Sphagnum's large hyaline cells are dead when mature, and they hold water." },
     { id: "xylem", prompt: "Which tissue carries water up from the roots?", choices: ["Xylem", "Phloem", "Cambium"], answer: 0, clue: "Water climbs from the roots through the xylem, the plant's woody plumbing; the phloem carries sugar the other way.",
       explain: "Xylem moves water and minerals upward; phloem moves sugars." },
     { id: "stomata", prompt: "What are the pores on a leaf that let gases in and out?", choices: ["Lenticels", "Stomata", "Trichomes"], answer: 1, clue: "The underside of the leaf is dotted with stomata, tiny mouths that open to breathe and close in the heat.",

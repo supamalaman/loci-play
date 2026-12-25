@@ -133,12 +133,24 @@
     return { exits, guard };
   }
 
+  // The pursuit's way out, marked again for each squad: the open edge tile the runner can walk to, `atLeast` steps off, that they are nearest to compared
+  // with the squad (measured: qa-evidence/exit.txt on the PP1 shelf). With no edge tile that far, the farthest one they can reach; null when they can reach none.
+  function pursuitExit(arena, from, squad, atLeast, seed, tiles) {
+    const costs = G.walkCosts(arena, from), away = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+    const open = tiles.filter((t) => costs.has(K(...t)) && away(t, from) > 0).map((at) => ({ at, far: away(at, from), lead: Math.min(...squad.map((q) => away(at, q)), 99) - away(at, from), r: roll(seed, "way-out:" + K(...at)) }));
+    const fits = open.filter((c) => c.far >= atLeast);
+    const best = fits.length ? fits.sort((a, b) => b.lead - a.lead || a.r - b.r)[0] : open.sort((a, b) => b.far - a.far || b.lead - a.lead || a.r - b.r)[0];
+    return best?.at || null;
+  }
+
   // rules: the battle's rules (engine.js passes s.rules); a scenario reads its objective there, and only an `exit` objective lays an exit.
   function setupMode(mode, { arena, hero = "player", enemies = [], seed = 0, rounds, rules } = {}) {
     if (!modes[mode]) throw new Error(`unknown mode ${mode}`);
     const s = { mode, name: modes[mode].name, hero, seed };
     if (mode === "scenario") s.zone = holdZone(arena);
     if (mode === "scenario" && rules?.scenario?.objective?.kind === "exit" && arena.spawns?.player?.[0]) Object.assign(s, farExit(arena, seed, enemies) || {});   // SC19 Back Door; no reachable far-edge tile: no exit, and the clock or a cleared field ends it
+    if (mode === "scenario" && rules?.scenario?.objective?.kind === "bells" && OBJ) s.bells = OBJ.bellsSetup(enemies);   // The Last Bell
+    if (mode === "scenario" && rules?.scenario?.objective?.kind === "pursuit") Object.assign(s, { exits: [], pursuit: { step: -1, since: 0, opens: 0, court: false, spent: false } });   // no squad yet: the first walks in as round 1 begins (law/dispatch.js pursuitRound)
     if (mode === "survive") s.rounds = rounds || modes.survive.rounds + Math.max(0, enemies.length - 1) * 2;
     if (mode === "assassinate") {
       const count = enemies.length >= 3 ? 2 : 1;
@@ -154,6 +166,9 @@
     }
     return s;
   }
+
+  // The end of a round, for an objective that scores by the round: what to log, or null.
+  const roundEnd = (setup, snap) => (setup.mode === "scenario" && OBJ ? OBJ.roundEnd(setup, snap, snap.rules) : null);
 
   // snapshot = { round, units: [{ id, side, x, y, defeated }], wild: [monsters] }
   function outcome(setup, snap) {
@@ -314,5 +329,5 @@
 
   // Modes in play: what a setup screen offers and a random scenario may roll.
   const playable = () => Object.keys(modes).filter((id) => !modes[id].archived && !modes[id].hidden);
-  return { modes, playable, setupMode, outcome, onClay, steppedOut, markRingOut, appearancesAllowed, objectiveText, chokepoints, guardTiles, reachable };
+  return { modes, playable, setupMode, pursuitExit, outcome, roundEnd, onClay, steppedOut, markRingOut, appearancesAllowed, objectiveText, chokepoints, guardTiles, reachable };
 });

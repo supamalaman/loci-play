@@ -261,6 +261,7 @@
         H.RivalAims?.onArrival?.(s, a, H);
         if (a.hitSquad === "grey") H.Visitors?.squadArrival(s, a, H);
       }
+      H.policeRound(s);   // the Heist: who has the take, and the police who came for it (law/roster.js)
       H.houseRound(s);   // the house: dividend to its side's units beside it; rubble stays down (engine/houses.js)
       H.landRound(s);   // the land's wounds: Gaia may emerge (engine/land.js)
       H.courtRound?.(s);   // Heart Court: one telegraphed act (engine/living-map.js)
@@ -519,7 +520,8 @@
       s.openingTempoUsed[a.id] = true;
       const tallyFloor = H.Tally?.turnStart(s, a) || 0;   // the ledger boss: loans fall due, collection leaves a floor (engine/tally.js)
       const bankHeld = ClassRuntime?.Teleology?.holdsRetro(a) && (a.bankedTempo || 0) > 0;   // Echo Return: the bank waits for its release
-      const banked = bankHeld ? 0 : a.bankedTempo, debtPaid = Math.min(a.tempoDebt || 0, Math.max(0, firstBudget + banked - tallyFloor));
+      const rested = H.Interact?.rested(s, a, a.bankedTempo || 0, H) || 0;   // IX1: a sit on a bench pays once, here, on top of the bank and before the debt
+      const banked = (bankHeld ? 0 : a.bankedTempo) + rested, debtPaid = Math.min(a.tempoDebt || 0, Math.max(0, firstBudget + banked - tallyFloor));
       a.tempoDebt = Math.max(0, (a.tempoDebt || 0) - debtPaid); a.tempo = firstBudget + banked - debtPaid; a.tempoCapacity = Math.max(1, a.tempo); if (!bankHeld) a.bankedTempo = 0;
       if (a.returnAp != null) { a.tempo = a.returnAp; a.tempoCapacity = Math.max(1, a.returnAp); a.returnAp = null; }   // Ajin R1: a reconstituted caster acts on 50 AP, not the turn income
       if (a.boss && a.conditions?.enraged) { const bonus=bossRules?.data?.conditions?.enraged?.mods?.apPerTurnAdd || 0; a.tempo+=bonus; a.tempoCapacity+=bonus; if(bonus)log(s,{kind:"tempo",actor:a.id,text:`Enraged force adds ${bonus} AP to ${a.name}'s turn.`}); }
@@ -594,7 +596,7 @@
       }
       if (ClassRuntime?.builds?.[a.character]?.passives?.established_guard) a.guardTile = [a.x, a.y];
       log(s, { kind: "turn", actor: a.id, text: `${a.name}'s turn.` });
-      log(s, { kind: "tempo", actor: a.id, text: `${a.name} has ${a.tempo} action points${banked ? ` including ${banked} banked` : ""}${a.tempoDebt ? `; ${a.tempoDebt} AP debt carries forward` : ""}.` });
+      log(s, { kind: "tempo", actor: a.id, text: `${a.name} has ${a.tempo} action points${banked - rested > 0 ? ` including ${banked - rested} banked` : ""}${a.tempoDebt ? `; ${a.tempoDebt} AP debt carries forward` : ""}.` });
       Performers?.turnBudget(s,a,classH());
       continueTurnStart(s, cardStunned);
     }
@@ -818,6 +820,13 @@
     }
     function endTurn(s) {
       const a = s.actors[currentId(s)];
+      // LB0 rework 2 (R-20261222-44): the no-ring-out window ends when the marked fighter's own turn ends. A basic
+      // Shove spares through the victim's next turn so it can step back; still off the clay at its end, it is out.
+      // (Previews never take this branch: the sumoStepBack term in ai.js stepBackValue carries the foresight instead.)
+      if (!s.preview && !s.outcome && !s.film && s.modeSetup?.mode === "sumo" && a && !a.defeated && a.noRingOutOwnerTurns != null) {
+        if (H.modeRules?.onClay && !H.modeRules.onClay(s.modeSetup, a.x, a.y)) log(s, { kind: "ringOut", tiles: [[a.x, a.y]], text: H.modeRules.markRingOut(a, null, a.id !== currentId(s)) });
+        delete a.noRingOutOwnerTurns;
+      }
       if (a?.summon?.gliding) summonRules?.endGlide?.(s, a, log);   // FW2: the Cat-Owl's call glide ends with its first own turn, before any early return below
       if (s.gradingChanged?.length) { H.beginGradeSettle(s, a); return; }
       if (a?.digOutAtEnd) { a.digOutAtEnd = false; H.freeGradeBurial(s, a); }
@@ -982,6 +991,8 @@
         resolveRandomDreamRift(s);
         resolveFeatherRift(s);   // boss Frogan's Featherfall Rift: one creature a round (true-forms.js; IR4)
         resolveDreamAppearances(s);
+        const claim = s.modeSetup && !s.outcome && H.modeRules?.roundEnd?.(s.modeSetup, { round: s.round, units: Object.values(s.actors), rules: s.rules });   // after the round's own steps, which can move or fell a duelist: The Last Bell
+        if (claim) log(s, { kind: "objective", actor: claim.actor, text: claim.text });
       }
       checkDreamCollapse(s);
       checkOutcome(s);

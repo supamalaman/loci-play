@@ -806,7 +806,7 @@
           if (u?.status?.buried) { stopped=true; break; }
           if(u&&u.side===a.side&&u!==a&&inst.ability==="landslide"){log(s,{kind:"move",actor:a.id,target:u.id,tiles:[[a.x,a.y]],text:`${a.name} halts before ${u.name}: the slope spares its own.`,why:["Landslide strikes every foe — allies are never entered, struck, or thrown."]});stopped=true;break;}   // J6; gated on Landslide at merge (Pantry): other charges, such as the Unstoppable ultimate, keep their shipped behaviourr: allies end the charge untouched
           if(u){const anchored=!!(u.status.anchor||u.status.immovable);if(anchored){slamHit(s,a,u,inst,6,["An anchored or immovable body stops the charge; both collide."],{label:"Collision",damageType:"nigredo"});slamHit(s,u,a,null,6,["The charge meets an immovable body."],{label:"Collision",damageType:"nigredo"});stopped=true;break;}
-            strikeTarget(s,a,u,inst,inst.potency*inst.mult,why);if(H.DragonMoves?.hovering(u)){stopped=true;break;}const sx=dy,sy=-dx,nx=u.x+sx,ny=u.y+sy;if(inside(s,nx,ny)&&!actorAt(s,nx,ny)&&!tileAt(s,nx,ny).blocksMove&&!barrierAt(s,nx,ny)){const from=[u.x,u.y];u.x=nx;u.y=ny;log(s,{kind:"move",actor:a.id,target:u.id,tiles:[[nx,ny]],text:`${u.name} is thrown aside to (${nx},${ny}).`,why:["The charge throws victims aside; a blocked landing collides instead."]});applyEntryEffects(s,a,u,nx,ny,"is thrown to",from);}else slamHit(s,a,u,null,6,["The sideways throw meets an obstacle."],{label:"Collision",damageType:"nigredo"});
+            strikeTarget(s,a,u,inst,inst.potency*inst.mult,why);if(H.DragonMoves?.hovering(u)){stopped=true;break;}const sx=dy,sy=-dx,nx=u.x+sx,ny=u.y+sy;if(inside(s,nx,ny)&&!actorAt(s,nx,ny)&&!tileAt(s,nx,ny).blocksMove&&!barrierAt(s,nx,ny)){const from=[u.x,u.y];u.x=nx;u.y=ny;ClassRuntime?.hunterForcedMove?.(s,a,u,classH());log(s,{kind:"move",actor:a.id,target:u.id,tiles:[[nx,ny]],text:`${u.name} is thrown aside to (${nx},${ny}).`,why:["The charge throws victims aside; a blocked landing collides instead."]});applyEntryEffects(s,a,u,nx,ny,"is thrown to",from);}else slamHit(s,a,u,null,6,["The sideways throw meets an obstacle."],{label:"Collision",damageType:"nigredo"});
           }
           const from=[a.x,a.y];a.x=x;a.y=y;applyEntryEffects(s,a,a,x,y,"charges through",from);if(a.defeated)break;
         }
@@ -899,7 +899,7 @@
         for(const u of Object.values(s.actors).filter(u=>!u.defeated&&!u.status?.buried&&ringSet.has(key(u.x,u.y)))){
           const amount=hit(s,a,u,inst,inst.potency*inst.mult,["The heaved berm strikes every unit caught on its ring."],{label:inst.name});
           const dx=Math.sign(cx-u.x),dy=Math.sign(cy-u.y),nx=u.x+dx,ny=u.y+dy;
-          if(amount>0&&!u.defeated&&inside(s,nx,ny)&&!unitAt(s,nx,ny)&&(!barrierAt(s,nx,ny)||barrierAt(s,nx,ny).passable)){u.x=nx;u.y=ny;log(s,{kind:"move",actor:a.id,target:u.id,forced:true,tiles:[[nx,ny]],text:`${u.name} is shoved to the centre side of the rising ring.`});}
+          if(amount>0&&!u.defeated&&inside(s,nx,ny)&&!unitAt(s,nx,ny)&&(!barrierAt(s,nx,ny)||barrierAt(s,nx,ny).passable)){u.x=nx;u.y=ny;ClassRuntime?.hunterForcedMove?.(s,a,u,classH());log(s,{kind:"move",actor:a.id,target:u.id,forced:true,tiles:[[nx,ny]],text:`${u.name} is shoved to the centre side of the rising ring.`});}
         }
         for(const [x,y] of ring)if(!barrierAt(s,x,y))s.barriers.push({id:"b"+(++s.seq),owner:a.id,x,y,concept:"berm",protection:0,duration:inst.duration||2,expiresAt:a.ownerTurns+(inst.duration||2),passable:false,blocksMove:true,blocksRoute:true,blocksSight:true,coverFraction:0,heightDelta:1});
         log(s,{kind:"effect",actor:a.id,tiles:ring,text:`Earthen Room rises around (${cx},${cy}); the ${inst.gap||"north"} gap remains open.`,why:["The ring blocks movement, routes and sight except at its committed gap; field deliveries pass over it."]});return;
@@ -1649,7 +1649,8 @@
       const saltSpent = !!(a && a._saltPrimed); if (a) delete a._saltPrimed;
       if (saltSpent && (t.x !== from[0] || t.y !== from[1])) { delete a.status.saltToss; log(s, { kind: "effect", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `The salt carries ${a.name}'s shove one tile farther.` }); }   // Sumo S2: salt spends only on a shove that moves someone; a resisted shove keeps it
       const MR = H.modeRules;
-      if (s.modeSetup?.mode === "sumo" && MR?.onClay && !t.defeated && !s.film && (t.side === "player" || t.side === "enemy") && (t.x !== from[0] || t.y !== from[1]) && (s.arena?.landW == null || t.x < s.arena.landW) && !MR.onClay(s.modeSetup, t.x, t.y)) {
+      if (s.modeSetup?.mode === "sumo" && MR?.onClay && !t.defeated && !s.film && (t.side === "player" || t.side === "enemy") && (t.x !== from[0] || t.y !== from[1]) && (s.arena?.landW == null || t.x < s.arena.landW) && !MR.onClay(s.modeSetup, t.x, t.y)) {   // LB0: a basic Shove carries no ring-out (R-20261221-21); the mark below spares the unit through its own next turn (step-back window, R-20261222-44; turns.js endTurn closes it)
+        if (inst?.noRingOut) { t.noRingOutOwnerTurns = t.ownerTurns; return result; }
         log(s, { kind: "ringOut", actor: a?.id, target: t.id, tiles: [[t.x, t.y]], text: MR.markRingOut(t, direction === "current" ? null : a?.id, true) });
         if (saltSpent) (s.cardTelemetry ||= {})["sumo.ringOut"] = (s.cardTelemetry["sumo.ringOut"] || 0) + 1;   // Sumo S2 telemetry: salted ring-outs, not plays
       }
@@ -1812,7 +1813,7 @@
         applyFall(s, a, t, fromHeight, heightAt(s, nx, ny), false, direction === "pull" ? "pulled" : "shoved");
         applyEntryEffects(s, a, t, nx, ny, "is forced into", [nx - sx * n, ny - sy * n]);
         checkOw(nx - sx * n, ny - sy * n);
-      } else if (!inside(s, nx, ny) && s.modeSetup?.mode === "sumo" && !s.film && (t.side === "player" || t.side === "enemy") && H.modeRules?.markRingOut) log(s, { kind: "ringOut", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: H.modeRules.markRingOut(t, a.id, true) });   // Sumo S1: shoved off the map is out of the ring
+      } else if (!inside(s, nx, ny) && s.modeSetup?.mode === "sumo" && !s.film && (t.side === "player" || t.side === "enemy") && H.modeRules?.markRingOut && !inst?.noRingOut) log(s, { kind: "ringOut", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: H.modeRules.markRingOut(t, a.id, true) });   // Sumo S1: shoved off the map is out of the ring (LB0: a basic Shove never rings out, even at the edge; knock() above marks the unit instead)
       else log(s, { kind: "note", actor: t.id, text: `${t.name} is pinned: nowhere to be ${direction === "pull" ? "pulled" : "shoved"}.` });
     }
 

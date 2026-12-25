@@ -12,7 +12,9 @@
 //   findStatus(account, session, siteId)  offered find, picked-clean remaining, already carried this dive
 //   collect(account, session, siteId)  carry an offered find (already-read sites after a blackout or a regrow)
 //   diveLog(account, diveSeed)       read sites with their cards, ordered by band
-//   surface(account, session)        back up the rope: banks carried finds on surface only; blackout drops them (Decision 2)
+//   reach(session, siteId)           you came to a ruin on this dive, read or not, held or not
+//   surface(account, session)        back up the rope: banks carried finds on surface only; blackout drops them (Decision 2);
+//                                    `finished` is a dive that reached a ruin and came up by the rope (the Notice board's dive job)
 //   belowMarks(s)                    a battle's Below board: the rope and the ruins, each { id, name, sprite, x, y, how } (ui.js draws them and names them on hover)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./dive-data.js"));
@@ -118,6 +120,11 @@
     return { site, find, offered, pickedClean: k > 0, k, carried };
   }
 
+  function reach(session, siteId) {
+    if (session && !session.over && D.siteById(siteId)) session.reached = true;
+    return session;
+  }
+
   function collect(account, session, siteId) {
     const empty = { ok: false, account, session, text: "", offered: null, pickedClean: false, k: 0 };
     if (!session || session.over) return empty;
@@ -172,16 +179,17 @@
   function surface(account, session) {
     const how = session && session.over === "blackout" ? "blackout" : "surface";
     if (session && !session.over) session.over = "surface";
+    const finished = how === "surface" && !!(session && session.reached);
     const dive = normalize(account && account.dive);
     const T = D.TEXTS || {};
     if (how === "blackout") {
       if (session) session.carriedThisDive = [];
       const text = T.blackout || "You black out and are hauled up the rope. Everything you read stays read; what you carried is back where you found it.";
-      return { account: { ...(account || {}), dive }, how, banked: 0, text };
+      return { account: { ...(account || {}), dive }, how, finished, banked: 0, text };
     }
     const carried = (session && session.carriedThisDive) || [];
     if (!carried.length) {
-      return { account: { ...(account || {}), dive }, how, banked: 0, text: T.surfaced || "Surfaced" };
+      return { account: { ...(account || {}), dive }, how, finished, banked: 0, text: T.surfaced || "Surfaced" };
     }
     const parts = { common: 0, uncommon: 0, rare: 0, ...obj(account && account.parts) };
     const vessels = { shard: 0, bead: 0, orb: 0, ...obj(account && account.vessels) };
@@ -199,7 +207,7 @@
     }
     if (session) session.carriedThisDive = [];
     const text = n ? ((T.banked && T.banked(n)) || `Surfaced: banked ${n} finds`) : (T.surfaced || "Surfaced");
-    return { account: { ...(account || {}), parts, vessels, dive: { ...dive, taken } }, how, banked: n, text };
+    return { account: { ...(account || {}), parts, vessels, dive: { ...dive, taken } }, how, finished, banked: n, text };
   }
 
   function encounterFor(site, krakenReady) {
@@ -217,7 +225,7 @@
     if (isRead(account, siteId)) return empty;
     const banked = surface(account, session);
     const dive = { ...normalize(banked.account && banked.account.dive), pendingGuardian: siteId };
-    return { ok: true, account: { ...banked.account, dive }, session, encounter: encounterFor(site, krakenReady), banked: banked.banked };
+    return { ok: true, account: { ...banked.account, dive }, session, encounter: encounterFor(site, krakenReady), finished: banked.finished, banked: banked.banked };
   }
 
   function guardianWin(account, siteId) {
@@ -250,5 +258,5 @@
     return marks;
   }
 
-  return { normalize, breathMax, begin, move, bell, questionFor, isRead, answer, findStatus, collect, diveLog, surface, swims, encounterFor, fight, guardianWin, belowMarks };
+  return { normalize, breathMax, begin, move, bell, questionFor, isRead, answer, findStatus, reach, collect, diveLog, surface, swims, encounterFor, fight, guardianWin, belowMarks };
 });

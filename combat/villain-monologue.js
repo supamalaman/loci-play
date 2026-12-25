@@ -169,7 +169,7 @@
       let ui;
       try {
         ui = mountOverlay(opts.doc, opts.parent, {
-          cards: showing.cards,
+          cards: showing.cards, stage: opts.stage,
           onClose: (completed) => finish(!!completed, "close")
         });
       } catch {
@@ -190,36 +190,15 @@
     }
     return null;
   }
+  // The six cards, in the talk box (dialogue/talk-box.js, D3). stage: { open: the box's mount, you and him: { name, head() }, reducedMotion, blip }, from ui.js.
   function mountOverlay(doc, parent, opts = {}) {
-    const cards = (opts.cards || []).map((c) => String(c).trim()).filter(Boolean);
-    if (!doc || !parent || !cards.length) return null;
-    const prev = parent.querySelector?.(".cc-villain-speech");
-    if (prev) prev.remove();
-    const box = doc.createElement("div");
-    box.className = "cc-card cc-villain-speech";
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "Super Villain");
-    box.innerHTML = '<p data-villain-card></p><div class="cc-row"><button type="button" class="cc-primary" data-villain-next>Continue</button><button type="button" data-villain-skip>Skip</button></div>';
-    parent.appendChild(box);
-    let i = 0;
-    const cardEl = box.querySelector("[data-villain-card]");
-    const nextBtn = box.querySelector("[data-villain-next]");
-    const skipBtn = box.querySelector("[data-villain-skip]");
-    const show = () => { cardEl.textContent = cards[i] || ""; };
-    const close = (completed) => {
-      box.remove();
-      if (typeof opts.onClose === "function") opts.onClose(!!completed);
-    };
-    const next = () => {
-      if (i + 1 >= cards.length) close(true);
-      else { i += 1; show(); }
-    };
-    const skip = () => close(true);
-    nextBtn.onclick = next;
-    skipBtn.onclick = skip;
-    show();
-    try { nextBtn.focus(); } catch {}
-    return { el: box, next, skip, remove: () => box.remove() };
+    const cards = (opts.cards || []).map((c) => String(c).trim()).filter(Boolean), stage = opts.stage || {};
+    if (!doc || !parent || !stage.open || !cards.length) return null;
+    parent.querySelector?.(".cc-villain-speech")?.remove();
+    const close = () => { if (typeof opts.onClose === "function") opts.onClose(true); };
+    const box = stage.open(doc, parent, { className: "cc-villain-speech", label: "Super Villain", lines: cards.map((text) => ({ who: "him", text })), reducedMotion: stage.reducedMotion, blip: stage.blip,
+      cast: { you: { ...stage.you, side: "left" }, him: { ...stage.him, name: "Super Villain", side: "right" } }, leaveText: "Skip", on: { leave: close } });
+    return box && { el: box.el, remove: box.retire };
   }
   return { SEEN_KEY, GRAMMAR, presentVillain, villainsIn, compose, expansionsOf, decide, skipForTest, pageSeenOf, markPageSeen, readSeen, writeSeen, arrivalFromLog, mountOverlay, openSpeech, expandOnce, rngPick };
 });

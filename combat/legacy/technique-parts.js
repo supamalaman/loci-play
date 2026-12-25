@@ -3411,6 +3411,10 @@
     smize: {riders:["class:dancer","ward","reactive"],requires:{pairs:[["tension","glamour"]]}},
     fanDance: {riders:["class:dancer","line","knockback"],requires:{pairs:[["tension","glamour"]]}},
     takeRoot: {riders:["class:mma","ward","stance"],requires:{pairs:[["antifragility","settlement"]]}},   // MMA Alternate SA4c2
+    cutOffTheRing: {riders:["class:duck_goliath","move"],requires:{pairs:[["threshold","constraint"]]}},   // Duck Goliath HG2
+    litFist: {riders:["class:duck_goliath","damage"],requires:{pairs:[["threshold","constraint"]]}},
+    runeGuard: {riders:["class:duck_goliath","ward"],requires:{pairs:[["threshold","constraint"]]}},
+    lastRune: {riders:["class:duck_goliath","announced","damage"],requires:{pairs:[["threshold","constraint"]]}},
     counterHold: {riders:["class:mma","stance","retaliation"],requires:{pairs:[["antifragility","settlement"]]}},
     settleIn: {riders:["class:mma","claim"],requires:{pairs:[["antifragility","settlement"]]}},
     weatherIt: {riders:["class:mma","cleanse","heal"],requires:{pairs:[["antifragility","settlement"]]}},

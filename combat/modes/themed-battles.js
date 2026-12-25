@@ -30,8 +30,8 @@
     heist: { title: "The Heist", min: 2,
       lineup: [F("thief"), F("rogue"), F("hacker"), F("ninja")],
       open: "An alarm is going off somewhere behind the crew. They have the take, and you are standing in the only way out.",
-      arrivals: [{ character: "detective", side: "police", round: 3 }, { character: "policeOfficer", side: "police", round: 3 }],
-      mid: { when: { arrival: true }, text: "Sirens, then boots. The police are here, and they do not care who started it." },
+      arrivals: [{ character: "detective", side: "police", round: 3 }, { character: "police_officer", side: "police", round: 3 }, { character: "policeOfficer", side: "police", round: 3 }],   // LI2: they want whoever has the take (law/roster.js takeRound)
+      mid: { when: { arrival: true }, text: "Sirens, then boots. The police are here, and they want whoever has the take." },
       result: { player: "The take is on the ground. The crew scatters without it.", enemy: "The crew is gone with the take. The alarm keeps ringing for nobody." } },
     jackpot: { title: "Jackpot", min: 2,   // W5.3: the gamblers' table — escalating meter, rivals all evening
       lineup: [F("thief", "Grinder"), F("rogue", "Hustler"), F("hacker", "Chancer")],

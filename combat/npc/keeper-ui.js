@@ -56,7 +56,7 @@
     H03({ facts }) {
       if (!facts) return null;
       const bits = [];
-      if (facts.perkPoints > 0) bits.push(`${plural(facts.perkPoints, "perk point", "perk points")} unspent`);
+      if (facts.perkPoints > 0) bits.push(`${plural(facts.perkPoints, "account point", "account points")} unspent`);
       if (facts.packFree > 0) bits.push(`${plural(facts.packFree, "pack slot", "pack slots")} empty of ${facts.packSlots}`);
       if (facts.worn && facts.worn.length) bits.push(`worn out: ${facts.worn.join(", ")}`);
       return bits.length ? `Before you go: ${bits.join("; ")}.` : null;
@@ -104,7 +104,7 @@
       if (facts.owed > 0) return owedLine(facts.owed);
       const j = facts.accepted;
       if (j) return `Accepted: ${j.text}. It rots off the board in ${plural(j.left, "battle", "battles")} if you do not finish it. The Contract Board holds it.`;
-      if (facts.perkPoints > 0) return `${plural(facts.perkPoints, "perk point", "perk points")} unspent. The Ledger House account spends them.`;
+      if (facts.perkPoints > 0) return `${plural(facts.perkPoints, "account point", "account points")} unspent. Spend them under Skills, in the Ledger House.`;
       if (facts.packFree > 0) return `${plural(facts.packFree, "pack slot", "pack slots")} empty. The Field Kit fills them.`;
       return null;
     },

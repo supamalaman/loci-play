@@ -479,7 +479,8 @@
       if(act.response === "lookAway"&&p.inst.audienceOnly){d.reaction-=1;p.lookedAway.push(id);log(s,{kind:"respond",actor:id,text:`${d.name} looks away from the Actor's performance (reaction spent).`});}
       else if (act.response === "guard") {
         if (!freeRead) d.reaction -= 1; else d.freeReactionVs = null;
-        d.status.guard = { label: "Guard", owner: d.id, expiresAt: d.ownerTurns + 1 };
+        const bare = 1 - s.rules.guardMultiplier, cut = H.Interact ? H.Interact.guardCut(s, d.id, bare) : bare;   // IX2: the weapon stand's shield
+        d.status.guard = { label: "Guard", owner: d.id, expiresAt: d.ownerTurns + 1, ...(cut > bare ? { multiplier: 1 - cut } : {}) };
         log(s, { kind: "respond", actor: id, text: `${d.name} braces (Guard${freeRead ? ", free reaction" : ", reaction spent"}).` });
       } else if (act.response === "reposition") {
         const opt = responseOptions(s, d, p.inst).find((o) => o.kind === "reposition" && o.to[0] === (act.to || [])[0] && o.to[1] === act.to[1]);

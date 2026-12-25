@@ -205,89 +205,90 @@
   },
   "portrait-neutral.png": {
    "pixel_size": [
-    151,
-    179
+    155,
+    161
    ],
    "alpha_bounds": [
     4,
     4,
-    147,
-    175
+    151,
+    157
    ],
    "foot_point_px": [
-    75.5,
-    175
+    77.5,
+    157
    ],
-   "sha256": "a864830ce4c885bbfe43997dcc39200b767250d0763b058b83a4caf74ed4869c"
+   "sha256": "da273be5f0111eb0e27cbc9ae8fe9e4a846acd6e863490c2f1a3a554ef0a5658"
   },
   "portrait-happy.png": {
    "pixel_size": [
-    170,
-    179
+    139,
+    163
    ],
    "alpha_bounds": [
     4,
     4,
-    164,
-    174
+    135,
+    159
    ],
    "foot_point_px": [
-    84.0,
-    174
+    69.5,
+    159
    ],
-   "sha256": "621f3313d41b5641084fc99f5bfa80b77db9c0e0396de088d8c994a8b79d8727"
+   "sha256": "dbe379b5aa3b1e55e6aacee163f970db23d74b84e098655af959c2dd03299782"
   },
   "portrait-angry.png": {
    "pixel_size": [
-    145,
-    179
+    146,
+    163
    ],
    "alpha_bounds": [
     4,
     4,
-    141,
-    175
+    142,
+    159
    ],
    "foot_point_px": [
-    72.5,
-    175
+    73.0,
+    159
    ],
-   "sha256": "3067784abac71ef1335e4dced45938f73ec33580460ad6fcc16d38d83adc2bb2"
+   "sha256": "daebf587759a739aad73176947c5cef0efa5e52f86546ee73f5c41cc2693f7ab"
   },
   "portrait-sad.png": {
    "pixel_size": [
-    187,
-    174
+    183,
+    171
    ],
    "alpha_bounds": [
     4,
     4,
-    183,
-    169
+    179,
+    167
    ],
    "foot_point_px": [
-    93.5,
-    169
+    91.5,
+    167
    ],
-   "sha256": "ba85c94fe788ba611d4a3ed0e980dde1e4d133bc67a3bd02a7639d4b6a66f156"
+   "sha256": "2c8a63749f40de3948bae2e42f874cc2a643542fe1dc75b3114e1ac3d0252aee"
   },
   "portrait-surprised.png": {
    "pixel_size": [
-    210,
-    174
+    174,
+    176
    ],
    "alpha_bounds": [
     4,
     4,
-    203,
-    170
+    170,
+    172
    ],
    "foot_point_px": [
-    103.5,
-    170
+    87.0,
+    172
    ],
-   "sha256": "6a5822a41081ef597838553827ef6d3250206e6d285ed3a77fa4ed3a20174508"
+   "sha256": "5e83936ee8429c31379d34d635237912abeff0b4dc68fbec66b00457b9866df1"
   }
  },
- "cleanup": "2026-11-04 chrome strip (frame bars, caption lines, corner specks)"
+ "cleanup": "2026-11-04 chrome strip (frame bars, caption lines, corner specks)",
+ "portraits_cut_by": "Burr CU facecut.py 2026-12-24, from the sheet"
 }

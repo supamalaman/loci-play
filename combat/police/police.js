@@ -47,6 +47,7 @@
  function target(s,a,m,tx,ty,H){
   const id=m.id||m.ability;if(!IDS.has(id))return null;
   const fail=(error)=>({ok:false,error});
+  if(id==='arrest'&&!Roster.canArrest(a))return fail("Patrol Officers hold the line. They don't make arrests.");
   if(tx==null||!H.inside(s,tx,ty))return fail("Choose a tile.");
   if(id==='takedown'){const p=dashPath(s,H,a,tx,ty);return p.error?fail(p.error):{ok:true,tiles:[[tx,ty]],targets:p.foes.slice(0,1).map(f=>f.id)};}
   const occ=H.actorAt(s,tx,ty);
@@ -82,18 +83,18 @@
   }
   if(id==='arrest'){
    const t=H.actor(s,inst.targets[0]);
+   if(!Roster.canArrest(a)){say(s,H,a,`${a.name} holds ${t.name} back: a Patrol Officer doesn't make arrests.`);return true;}
    if(!cuffed(t)){say(s,H,a,`${a.name} reaches for ${t.name}: no cuffs, no arrest.`);return true;}
    if(courtHolds(s,t)){say(s,H,a,`${a.name} reaches for ${t.name}: ${t.acquitted?"the court freed them":"the court has them"}. No arrest.`);return true;}
    status(t).detained={until:t.ownerTurns+2,by:a.id};
-   const claimed=!!t.claimTrial;
-   const heard=claimed&&H.Dispatch?H.Dispatch.openArrestTrial(s,H,a.id,t.id).ok:false;
+   const claimed=!!t.claimTrial,bust=t.id===a.hunting;
+   const heard=claimed&&H.Dispatch?H.Dispatch.openArrestTrial(s,H,a.id,t.id).ok:!!(bust&&H.Dispatch?.holdForCourt(s,H,t,'arrest',a));   // a pursuit hears it, claim or no claim (PP4)
    if(claimed&&!heard)delete t.claimTrial;   // docket spent: the claim dies, the bust stands
-   const bust=t.id===a.hunting;
-   if(bust&&(!claimed||!heard))s.copBust={offender:t.id,side:t.side,name:t.name};
+   if(bust&&!heard)s.copBust={offender:t.id,side:t.side,name:t.name};
    const banked=t.bankedTempo||0,room=200-(a.bankedTempo||0),keep=Math.min(banked,Math.max(0,room)),over=banked-keep;
    t.bankedTempo=0;a.bankedTempo=(a.bankedTempo||0)+keep;a.tempo=(a.tempo||0)+over;
    const take=seizeGoods(s,H,a,t);
-   say(s,H,a,`${a.name} arrests ${t.name}: Detained 2 rounds (no act, no move, no items); seized ${banked} banked tempo${over?` (${over} overflows to AP)`:""}${take.length?` and ${take.join(", ")}`:""}${bust?" — busted: the fight is over":""}.`,["Held, not helpless: reactions still work."]);return true;
+   say(s,H,a,`${a.name} arrests ${t.name}: Detained 2 rounds (no act, no move, no items); seized ${banked} banked tempo${over?` (${over} overflows to AP)`:""}${take.length?` and ${take.join(", ")}`:""}${bust&&!heard?" — busted: the fight is over":""}.`,["Held, not helpless: reactions still work."]);return true;
   }
   return false;
  }
@@ -103,10 +104,9 @@
   if(id==='cuff'){const t=cand.target&&H.actorAt(s,cand.target[0],cand.target[1]);if(!t||cuffed(t)||courtHolds(s,t))return 0;return t.status?.concealed?6:5;}   // no re-cuffing a cuffed mark (Wetland 4099738187: 75 AP of pure refresh)
   if(id==='evidence'){const t=cand.target&&H.actorAt(s,cand.target[0],cand.target[1]);return 3+Math.min(4,(t?.inventory||[]).length);}
   if(id==='takedown'){if(!cand.target)return 2;const p=dashPath(s,H,a,cand.target[0],cand.target[1]);return p.foes&&p.foes.length?5:2;}
-  if(id==='arrest'){const t=cand.target&&H.actorAt(s,cand.target[0],cand.target[1]);if(courtHolds(s,t))return 0;if(isCopUnit(a)&&(!a.hunting||t?.id!==a.hunting))return 0;return 12+Math.min(2,(t?.bankedTempo||0)/50);}   // cops only arrest the offender (Mala, 2026-10-22); other kit-holders arrest freely. 12 (was 7): a finished chain must outscore a routine strike (~10-12 with ledgers), or the ult never fires
+  if(id==='arrest'){const t=cand.target&&H.actorAt(s,cand.target[0],cand.target[1]);if(courtHolds(s,t)||!Roster.canArrest(a))return 0;if(Roster.onDuty(a)&&(!a.hunting||t?.id!==a.hunting))return 0;return 12+Math.min(2,(t?.bankedTempo||0)/50);}   // officers on duty only arrest the offender (Mala, 2026-10-22); other kit-holders arrest freely. 12 (was 7): a finished chain must outscore a routine strike (~10-12 with ledgers), or the ult never fires
   return null;
  }
- const isCopUnit=a=>a&&a.character==="police_officer";
  const isVillain=u=>!!u&&(u.character==="super_villain"||(u.primary==="dependency"&&u.secondary==="deception"));
  function turnStart(s,a,H){
   // Hunting maintenance: a hunter whose quarry is subdued, down, or gone stands down; else the focus holds.
@@ -116,7 +116,7 @@
    else if(a.forceTarget!==a.hunting){a.forceTarget=a.hunting;a.forceTargetUntil=999;}
   }
   // The call: one per battle. A villain on the field brings 1-2 heroes in 1-3 rounds, aimed at the villain.
-  if(!isCopUnit(a)||a.defeated||s.heroCall)return;
+  if(!Roster.onDuty(a)||a.defeated||s.heroCall)return;
   const villain=Object.values(s.actors).find(u=>!u.defeated&&!u.notArrived&&u.side!=="civilian"&&isVillain(u));
   if(!villain)return;
   const n=H.seededChance(`${s.seed}:herocall:n`)<0.5?1:2;
