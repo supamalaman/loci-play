@@ -739,14 +739,15 @@
       // fixed odds stay behind s.rules.coinFlip1 === false (the paired sim's baseline); close calls keep no seed tie-break.
       const step1 = s.rules.coinFlip1 !== false;
       if (!a.dream && !a.summon && !a.communed && !a.beast && a.controller !== "player" && s.rules.ritualAi !== false) {
-        if ((a.beads || []).length && a.tempo >= RITUAL.beadAp) {
+        const held = (a.beads || []).findIndex((b) => !H.campBead(a, b));   // the Sasquatch's bead waits for the Camp; the next one in hand may go
+        if (held >= 0 && a.tempo >= RITUAL.beadAp) {
           const live = Object.values(s.actors).filter(u => !u.defeated && !H.Tourist?.is(u) && !H.Pip?.is(u) && !u.notArrived), foes = live.filter(u => u.side !== a.side).length, friends = live.filter(u => u.side === a.side).length;
           const losingBadly = a.lf <= a.maxLF * 0.25;   // R-20261213-89: a Collector releases only when losing badly (near death; mere numbers never count, or the hold would never bind)
           const willing = !hasTrait(a, "collector") || losingBadly;
           // R-20261213-89: sight never grants knowledge, so keen triggers nothing the gate would refuse; the blind veto below stays.
           if ((step1 && willing) || (!step1 && foes > friends && (sightKeen(s, a, { type: "bead" }) > 0 || seededChance(`${s.seed}:${a.id}:bead:${s.round}`) < RITUAL.aiRelease))) {
-            const at = [[a.x + 1, a.y], [a.x - 1, a.y], [a.x, a.y + 1], [a.x, a.y - 1]].find(([x, y]) => apply(s, { type: "bead", actor: a.id, at: [x, y] }, { preview: true }).ok);
-            if (at && !sightBlind(s, a, { type: "bead" })) return traceAiReturn("aiDecide:L337", ({ type: "bead", actor: a.id, at }));
+            const at = [[a.x + 1, a.y], [a.x - 1, a.y], [a.x, a.y + 1], [a.x, a.y - 1]].find(([x, y]) => apply(s, { type: "bead", actor: a.id, at: [x, y], ...(held ? { index: held } : {}) }, { preview: true }).ok);
+            if (at && !sightBlind(s, a, { type: "bead" })) return traceAiReturn("aiDecide:L337", ({ type: "bead", actor: a.id, at, ...(held ? { index: held } : {}) }));
           }
         }
         if (a.tempo >= RITUAL.ap) {
@@ -893,7 +894,7 @@
       const fordDistance = (at) => Math.min(...MS.zone.map(([x, y]) => Math.abs(at[0] - x) + Math.abs(at[1] - y)));
       const fordHold = atFord && !liveAllies.some(u => u.id !== a.id && fordDistance([u.x, u.y]) === 0)
         ? s.rules.waterAi.fordClaim : 0;
-      const waterHere = waterRisk(s, a, [a.x, a.y]), markedHere = H.Cards?.openRisk(s, a, [a.x, a.y]) || 0, gunCoverHere = gunCover(s, a, [a.x, a.y]);
+      const waterHere = waterRisk(s, a, [a.x, a.y]), markedHere = H.Cards?.openRisk(s, a, [a.x, a.y]) || 0, gunCoverHere = gunCover(s, a, [a.x, a.y]), noticeHere = H.Greedigut?.markRisk(s, a, [a.x, a.y]) || 0;
       const moveValue = (to) => {
         let v = weatherAt(to) - weatherHere;
         if (summonRules?.Tandem?.moveValue) v += summonRules.Tandem.moveValue(s, a, to, { dist });
@@ -946,6 +947,7 @@
         v += rivalStandBonus(s, a, to);
         v += waterHere - waterRisk(s, a, to);
         v += markedHere - (H.Cards?.openRisk(s, a, to) || 0);   // a foe's open set (engine/cards.js): the marked tiles are public, so leaving them is worth the blow
+        v += noticeHere - (H.Greedigut?.markRisk(s, a, to) || 0);   // Half-breed HL3: Greedigut's mark, for the one he hunts
         if (atFord) {
           const here = fordDistance([a.x, a.y]), there = fordDistance(to);
           v += (here - there) * s.rules.waterAi.fordProgress + (Number(there === 0) - Number(here === 0)) * fordHold;
@@ -1127,6 +1129,18 @@
         // A removal already in reach beats a walk toward a later kill.
         if (immediateRemoval) return traceAiReturn("tally:remove", immediateRemoval.cand);
         if (!best || termWorth > best.sc) return traceAiReturn("tally:terms", special);
+      }
+      // Half-breed HL3: on Greedigut's mark with nothing worth more to do from here, the step off is the act: the best tile by the
+      // same scoring, less the life the walk costs (a foe beside it gets a free blow), over no known trap, and inside a kept hold.
+      if (noticeHere && !(best?.to && best.sc > 0)) {
+        let off = null;
+        for (const o of moveOptions(s, a.id)) {
+          if ((hold && !hold(o.to)) || H.Greedigut.markRisk(s, a, o.to) || routeCrossesKnownTrap(s, a, o.to)) continue;
+          const r = apply(s, stepAct(a, o.to), { preview: true }), u = r.ok && r.state.actors[a.id]; if (!u || u.defeated) continue;
+          const v = moveValue(o.to) - Math.max(0, a.lf - u.lf);
+          if (v > Math.max(0, best?.sc || 0) && (!off || v > off.v || (v === off.v && o.tempoCost < off.ap))) off = { v, ap: o.tempoCost, to: o.to };
+        }
+        if (off) return traceAiReturn("aiDecide:offTheMark", ({ ...stepAct(a, off.to), reason: { text: "Greedigut's Notice lands on that tile; this one is clear of it." } }));
       }
       if (standoff && !best?.harm) { const press = approach(s, a); if (press) return traceAiReturn("aiDecide:L537", (press)); }   // rules.standoff: break the wait
       if (a.aggressive && (!best || best.sc < s.rules.aggressive.pressBelow)) { const press = approach(s, a); if (press) return traceAiReturn("aiDecide:L538", (press)); }   // rules.aggressive
@@ -1463,6 +1477,7 @@
         const reach = H.strikeRange(s, a), at = H.nearTile(f, ...H.nearTile(a, f.x, f.y));
         if (dist(s, a.x, a.y, f.x, f.y) > reach && dist(s, ...H.nearTile(a, ...at), ...at) <= reach && !ClassRuntime?.bowBlocked?.(s, a, f, classH())) out.push({ type: "strike", actor: id, target: at, effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });
       }
+      if (!a.status?.soothed) for (const f of foes) if (!ClassRuntime?.bowBlocked?.(s, a, f, classH())) out.push(...(H.Colossus?.aims(s, a, f) || []));   // the Somatic Colossus C2: its arms and legs can be broken
       out.push(...(H.courtCandidates?.(s, a) || []));   // Heart Court: the heart is a strike, when the tile is empty
       const relays = ClassRuntime?.relayOrigins?.(s, a) || [];   // Distributed Intelligence: a Strike can be made from any of his towers
       for (const m of (s.wild || []).filter((w) => provokersOf(s, a).has(w.id))) if (!a.status?.soothed && dist(s, a.x, a.y, m.x, m.y) <= H.strikeRange(s, a) && a.tempo >= s.rules.actionCosts.strikeMin)
@@ -2245,7 +2260,7 @@
             if (u.side !== a.side || !protectedIds.has(u.id) || !focusActive(state,u)) continue;
             let worst = 0;
             for (const foe of Object.values(state.actors)) {
-              if (foe.side === a.side || foe.side === "bystander" || foe.defeated || foe.notArrived) continue;
+              if (foe.side === a.side || foe.side === "bystander" || foe.defeated || foe.notArrived || !state.order.includes(foe.id)) continue;   // no turn, no strike: an Investment Ledger stands on the field and is in no turn order
               if (dist(state,foe.x,foe.y,u.x,u.y) > (H.strikeRange?.(state,foe) ?? 1)) continue;
               const probe = structuredClone(state); probe.turnIndex=probe.order.indexOf(foe.id); probe.phase="action"; probe.actors[foe.id].tempo=Math.max(foe.tempoCapacity || 0,foe.tempo || 0);
               const hit=project(probe,{type:"strike",actor:foe.id,target:[u.x,u.y]});
@@ -3027,6 +3042,7 @@
         const known = availableAbilities(s, id).filter((x) => ab(x.id)?.tier === "basic");
         return known.length >= 2 ? 4 : 0;
       }
+      { const v = H.Colossus?.aimValue(s, a, cand, (c) => rawScore(s, id, c), (c) => preview(s, c)); if (v != null) return v; }   // the Somatic Colossus C2: the same Strike, and what the wound is worth
       // Public information only: an unrevealed parry is invisible to the AI.
       const tgt = cand.target && actorAt(s, cand.target[0], cand.target[1]);
       const AM = amFor(s, a);
@@ -3414,7 +3430,7 @@
       // furthest along that route; with no walking route at all, fall back to the straight line.
       const pool = safe.length ? safe : options;
       const prior = s.arena.waterAgenda ? steppedThisTurn(s, a) : null;
-      const marked = (to) => H.Cards?.openRisk(s, a, to) || 0, markedHere = marked([a.x, a.y]);   // a foe's open set: closing in waits rather than walk onto marked tiles
+      const marked = (to) => (H.Cards?.openRisk(s, a, to) || 0) + (H.Greedigut?.markRisk(s, a, to) || 0), markedHere = marked([a.x, a.y]);   // a foe's open set, or Greedigut's mark on this unit: closing in waits rather than walk onto marked tiles
       const forward = pool.filter(o => !prior?.has(H.key(...o.to)) && marked(o.to) <= markedHere);
       const ride = H.afterDrift?.(s, a, foe);   // Drift Ice: with floes about to move, a step is worth the walk that is left once the ice has gone where the board says
       if (ride) {

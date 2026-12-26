@@ -105,7 +105,8 @@
               log(s, { kind: "trample", actor: a.id, tiles: [[qx, qy]], text: `${a.name} tramples ${vegetation.label(o)}.` });
             }
           }
-          if (!a.defeated && syncPickup) syncPickup(s, a);   // loot v1: stepping onto a pickup tile collects it (hands free)
+          // The entry hook can leave a find in place when This Statement Is False refuses gold.
+          if (!a.defeated && syncPickup && !H.States?.goldBlockedHere?.(s, a)) syncPickup(s, a);
           if (a.defeated) break;
           if (!H.Kaipo?.is(a)) provokeOpportunity(s, a, prev, [x, y]);   // nobody swings at Kaipo
           if (a.defeated) break;

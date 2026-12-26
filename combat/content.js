@@ -38,6 +38,7 @@
       exiles: { aziza: { name: "the One Who Knows the Ways", response: "hopeful", subfaction: "exiles", power: "waysBetween", uses: 2, rent: { takes: "guard", nth: 1 } } },   // one constant for the card name (cultural review pending, spec section 14)
       greedigut: {   // Exile G1; numbers PROVISIONAL (debt 8, pool 60, countdown 2–6, Notice 40)
         debt: 8, pool: 60, notice: 40, countdownMin: 2, countdownMax: 6,
+        stepOff: { worth: 6, lethal: 20 },   // Half-breed HL3: what the computer pays to be off his mark, and when the Notice would finish it
         hunt: { chance: 0.25, round: 3 },   // Half-breed HL2 (R-20261223-28): a random battle with a half-breed in it from the start brings him this often, in this round (engine/encounters.js)
         smell: "Greedigut smells another dimension on {name}.",
         claim: "{name} is down, and Greedigut has what he came for. He leaves.",
@@ -368,7 +369,9 @@
     maricha: { goldenHide: { states: ["marichaDeer"] }, oldWound: { mul: 1.25, radius: 4, of: "rama" } },
     // The Somatic Colossus (claude-somatic-colossus-spec section 1; R-20261223-24): engine/colossus.js. ap, pf and bar are its price; reach is counted
     // from its edge; moves is the most tiles it walks in a turn, moveAdd what each costs on top; hide comes off each Nigredo hit while its arms aren't maimed.
-    colossus: { name: "Somatic Colossus", sprite: "somatic-colossus", ap: 35, pf: 6, bar: 60, minLf: 20, reach: 2, strikeAdd: 4, moves: 2, moveAdd: 5, hide: 2 },
+    // breakAt parts maimed end it, and breakDebt AP comes off the wearer's next turn. aim is what the computer thinks an aimed Strike's wound is worth, in LF:
+    // on a whole part, on a wounded one, and on the one that breaks it.
+    colossus: { name: "Somatic Colossus", sprite: "somatic-colossus", ap: 35, pf: 6, bar: 60, minLf: 20, reach: 2, strikeAdd: 4, moves: 2, moveAdd: 5, hide: 2, breakAt: 2, breakDebt: 20, aim: { whole: 4, wounded: 8, last: 12 } },
     injury: { overflowShare: 0.25, aimAp: 10, aimMiss: 0.15, armsWoundedMult: 0.8, legsWoundedMove: 1, legsMaimedDodgeTiles: 1, legsMaimedDodgeMult: 2, headWoundedObserveAp: 10, bleedWounded: 1, bleedMaimed: 2, routMaimWeight: 1, torsoWoundedCut: 0.1, torsoMaimedCut: 0.25 },   // body-part injuries (Mala, 2026-10-27; torso 2026-12-23, R-20261223-29: a hurt torso cuts maximum LF by 10%, maimed 25%): overflow wounds at 25% maxLF; called Strike aims +10 AP/−15%; rout +5% per maimed zone while routMaimWeight is on
     // Grapple (Mala, 2026-10-11; numbers are Claude's): a Strike-menu hold on an adjacent opponent. A roll, no damage. On
     // success the target cannot move, jump, climb or dodge for the rest of this round and all of the next, and loses apCut AP.

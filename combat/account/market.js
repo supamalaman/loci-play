@@ -177,6 +177,11 @@
   function swallowPen(a, index) {   // keep (default): bead progress + learn (beads.js thresholds)
     const pens = Array.isArray(a?.pens) ? a.pens : [], c = pens[index];
     if (!c) return { ok: false, reason: "Nothing penned there." };
+    if (c.key === "sasquatch") {   // R-20261225-68: keeping him gives one bead even if he is already home
+      const bead = { kind: "sasquatch", name: c.name, maxLF: c.maxLF || 220 };
+      const line = a.sasquatch?.relationship?.tamed ? "The Sasquatch is home already. This bead is a keepsake." : "You hold the Sasquatch's bead. Open it at the Camp.";
+      return { ok: true, account: { ...a, beads: [...(a.beads || []), bead], pens: pens.filter((_, i) => i !== index) }, learned: false, lines: [line] };
+    }
     const sw = { ...(a.beadSwallows || {}) }; sw[c.key] = (sw[c.key] || 0) + 1;
     const need = c.dream ? 4 : (c.maxLF || 0) >= 80 ? 5 : 3;
     const learned = Array.isArray(a.beastSummons) ? [...a.beastSummons] : [];

@@ -107,6 +107,7 @@
       }
       if(inst.aim && !dreamCanReach(s,a,inst,...inst.aim)) { log(s,{kind:"dreamSpace",actor:a.id,text:`${inst.name} is stopped by the sealed dream.`}); inst.refused = true; return; }
       inst = { ...inst, tiles: inst.tiles.filter(([x,y])=>dreamCanReach(s,a,inst,x,y)), targets: (inst.targets || []).filter(id=>!s.actors[id] || dreamCanReach(s,a,inst,s.actors[id].x,s.actors[id].y)) };
+      H.States?.paradoxRecord?.(s, a, inst);
       const beforeDream = s.dreamSpace?.region ? clone(s) : null;
       H.Christmas?.before(s,a,inst);   // CVD1 (engine/christmas.js)
       try { return resolveDreamAbility(s,a,inst,areaHooks); } finally { if(beforeDream) keepDreamPositions(s,beforeDream); Performers?.afterTechnique(s,a,inst,classH()); ClassRuntime?.shardback?.shardRainBerms?.(s,a,inst,H,log); if(!s.preview) ClassRuntime?.attendantPulse?.(s,a,inst,classH()); H.Tally?.afterResolve(s,a,inst); H.GaiaMoves?.after(s,a,inst); H.Christmas?.after(s,a,inst); if(!s.preview) H.Longtermism?.afterTechnique(s,a,inst); }
@@ -592,7 +593,7 @@
         return;
       }
       if (inst.effect === "treasureHunt") { H.States?.huntResolve?.(s, a, inst); return; }   // Treasure Hunter (TH1b): Idol Claim, Relic Path, Second Claim (engine/states.js)
-      if (inst.effect === "paradoxFork" || inst.effect === "paradoxDoors" || inst.effect === "paradoxBlade") { H.States?.paradoxResolve?.(s, a, inst); return; }   // Paradox FR1a: Morton's Fork, Two Doors, Barber's Blade (engine/states.js)
+      if (inst.effect === "paradoxFork" || inst.effect === "paradoxDoors" || inst.effect === "paradoxBlade" || inst.effect === "paradoxQuine" || inst.effect === "paradoxLiar") { H.States?.paradoxResolve?.(s, a, inst, H); return; }   // Paradox FR1a/FR1b: Morton's Fork, Two Doors, Quine, Barber's Blade, This Statement Is False (engine/states.js)
       if(inst.effect==="secondGaze"){
         const targetId=inst.targets[0],targetActor=s.actors[targetId];
         if(!targetActor){log(s,{kind:"miss",actor:a.id,text:`${inst.name} has no living target.`});return;}

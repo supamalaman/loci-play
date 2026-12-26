@@ -16,6 +16,7 @@
   const BARS = [["love", "Love", "#f08aa2"], ["friendship", "Friendship", "#8fd4a0"], ["competition", "Competition", "#f0b35a"]];
   const FULL = A.ALLYSHIP_STEPS[A.ALLYSHIP_STEPS.length - 1];
   const KEEPSAKE = new Set(["christmas_daughter"]);   // R-20261222-94, -98: her one ornament shows the bond (REL1 draws it)
+  const SASQUATCH = "sasquatch";   // home once his bead is opened here, or a tamer won him over (R-20261224-87, R-20261225-68). No bars, no levels (R-20261224-88)
   const STORIES = {};
   const GROUND = { grass: ["#3f5a3a", "#3b5537"], dirt: ["#7a6248", "#725b43"] };
 
@@ -23,7 +24,7 @@
   const callLine = (name) => `${name} would like to speak with you at camp`;
   // What stands beside a person: their bars, or null for a keepsake.
   function barsOf(account, id) {
-    if (KEEPSAKE.has(id)) return null;
+    if (KEEPSAKE.has(id) || id === SASQUATCH) return null;
     const r = account?.allyship?.[id];
     return BARS.map(([key, label, colour]) => ({ key, label, colour, value: r?.[key] || 0, part: Math.min(1, (r?.[key] || 0) / FULL) }));
   }
@@ -58,8 +59,9 @@
   function mount(host, ctx) {
     if (open) open.close();
     const list = A.panelAllies(ctx.account(), [], { lock: false }).map((r) => r.id);   // the ally list, and only the list
+    if (A.sasquatchHome(ctx.account())) list.push(SASQUATCH);   // and the one Sasquatch, once he is home
     const plan = layout(list), call = () => (ctx.plays === false ? null : called(ctx.account()));
-    const people = list.map((id, i) => { const p = ctx.person(id); return { id, name: p.name, sprite: `${p.sprite}/idle`, at: plan.spots[i], click: true, faceLeft: plan.spots[i][0] - plan.spots[i][1] > plan.fire[0] - plan.fire[1] }; });
+    const people = list.map((id, i) => { const p = id === SASQUATCH ? { name: "Sasquatch", sprite: SASQUATCH } : ctx.person(id); return { id, name: p.name, sprite: `${p.sprite}/idle`, at: plan.spots[i], click: true, faceLeft: plan.spots[i][0] - plan.spots[i][1] > plan.fire[0] - plan.fire[1] }; });
     host.innerHTML = "";
     const inner = document.createElement("div"); inner.className = "cc-camp"; host.appendChild(inner);
     let panel = null, ended = false, town = null;
@@ -79,7 +81,7 @@
       panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", `Talk to ${npc.name}`);
       panel.innerHTML = `<div class="cc-card"><figure><img src="combat/sprites/${esc(npc.sprite)}.png" alt=""></figure><div><h2 tabindex="-1">${esc(npc.name)}</h2>${asked ? `<p class="cc-camp-asked">Would like to speak with you</p>` : ""}
         ${barsHtml(npc.id)}
-        ${step ? `<p class="cc-camp-line">${esc(step.text)}</p><div class="cc-camp-answers">${step.answers.map((a, i) => `<button type="button" data-answer="${i}">${esc(a.text)}</button>`).join("")}</div>` : waiting ? "" : `<p class="cc-muted">Nothing new to talk about yet.</p>`}
+        ${step ? `<p class="cc-camp-line">${esc(step.text)}</p><div class="cc-camp-answers">${step.answers.map((a, i) => `<button type="button" data-answer="${i}">${esc(a.text)}</button>`).join("")}</div>` : waiting ? "" : `<p class="cc-muted">${npc.id === SASQUATCH ? "He stands near the fire and watches you. He is home." : "Nothing new to talk about yet."}</p>`}
         <button type="button" data-camp-back>Back (Esc)</button></div></div>`;
       inner.appendChild(panel);
       panel.querySelector("[data-camp-back]").onclick = () => closeTalk(true);
@@ -89,6 +91,24 @@
       }; });
       panel.querySelector("h2").focus();
     }
+    // His bead, opened here: the press spends it, writes his record and saves, then the camp is drawn again with him in it.
+    const holds = () => ctx.plays !== false && !A.sasquatchHome(ctx.account()) && (ctx.account().beads || []).some((b) => b?.kind === SASQUATCH);
+    function openBead() {
+      if (ended || !holds()) return;
+      const back = panel?.back || document.activeElement; closeTalk(false);
+      panel = document.createElement("div"); panel.className = "cc-camp-talk"; panel.back = back; panel.dataset.bead = SASQUATCH;
+      panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "The Sasquatch's bead");
+      panel.innerHTML = `<div class="cc-card"><figure><img src="combat/sprites/${SASQUATCH}/idle.png" alt=""></figure><div><h2 tabindex="-1">The Sasquatch's bead</h2><p class="cc-camp-line">There is only one of him. Open it and he comes home for good.</p>
+        <div class="cc-camp-answers"><button type="button" data-open-bead>Open the bead</button></div><button type="button" data-camp-back>Not yet (Esc)</button></div></div>`;
+      inner.appendChild(panel);
+      panel.querySelector("[data-camp-back]").onclick = () => closeTalk(true);
+      panel.querySelector("[data-open-bead]").onclick = () => {
+        const r = A.openSasquatchBead(ctx.account()); if (!r.ok) return closeTalk(true);
+        ctx.setAccount(r.account); mount(host, { ...ctx, bead: false }).greet(r.line);
+      };
+      panel.querySelector("h2").focus();
+    }
+    function greet(line) { openTalk(people.find((p) => p.id === SASQUATCH)); const said = panel?.querySelector(".cc-muted"); if (said) { said.className = "cc-camp-line"; said.textContent = line; } }
     const onKey = (e) => { if (panel && e.key === "Escape") { e.preventDefault(); closeTalk(true); } };
     function stop() { if (ended) return; ended = true; closeTalk(false); town.destroy(); removeEventListener("keydown", onKey); open = null; }
     const leave = () => { stop(); ctx.back(); };
@@ -105,11 +125,12 @@
     const asker = call()?.id;
     town = ctx.Town.create(inner, { town: { ...plan, npcs: people }, title: "The Camp", ground: GROUND, centerOnPlayer: plan.SIZE > 18, startAt: plan.start.at, startFacing: plan.start.facing,
       glow: { at: plan.fire, radius: 6, colour: "#ffb45a55" }, decorate,
-      nav: [{ id: "leave", label: "← Back to town" }, ...people.map((p) => ({ id: `talk-${p.id}`, label: `${p.id === asker ? "● " : ""}${p.name}` }))],
-      onTalk: openTalk, onOpen: (id) => (id === "leave" ? leave() : openTalk(people.find((p) => `talk-${p.id}` === id))) });
+      nav: [{ id: "leave", label: "← Back to town" }, ...(holds() ? [{ id: "open-bead", label: "● Open the Sasquatch's bead" }] : []), ...people.map((p) => ({ id: `talk-${p.id}`, label: `${p.id === asker ? "● " : ""}${p.name}` }))],
+      onTalk: openTalk, onOpen: (id) => (id === "leave" ? leave() : id === "open-bead" ? openBead() : openTalk(people.find((p) => `talk-${p.id}` === id))) });
     if (!people.length) { const p = document.createElement("div"); p.className = "cc-camp-empty"; p.innerHTML = `<b>No one is at camp yet</b><span>Allies you earn will gather around this fire.</span>`; inner.appendChild(p); }
     addEventListener("keydown", onKey);
-    open = { town, people, openTalk, close: stop };
+    open = { town, people, openTalk, openBead, greet, close: stop };
+    if (ctx.bead) openBead();
     return open;
   }
   return { mount, current: () => open, layout, barsOf, storyStep, called, callLine, STORIES, KEEPSAKE };

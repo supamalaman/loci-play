@@ -42,6 +42,7 @@
       } else if (it.kind === "bead") {
         const b = beads[it.idx];
         if (!b) return `You don't hold that bead.`;
+        if (b.kind === "sasquatch") return "The Sasquatch's bead can't be staked: it opens at the Camp.";   // R-20261225-68
         if (justWon[beadUid(b)] > 0) return `That bead was just won: it can't be re-staked for ${justWon[beadUid(b)]} battles.`;
         if (seen.has(`b${it.idx}`)) return `The same bead twice? One lot, one bead.`;
         seen.add(`b${it.idx}`);

@@ -95,7 +95,11 @@
       }
       if (card.kind === "equip") {   // C4: the owner and its living allies within the same reach (a familiar counts)
         const R = dat().rules.zone.reach;
-        for (const u of Object.values(s.actors)) if (!u.defeated && !u.escaped && !u.notArrived && u.side === a.side && (u.id === a.id || (card.target !== "self" && dist(s, a.x, a.y, u.x, u.y) <= R)) && H.dreamSame(s, a.x, a.y, u.x, u.y)) out.push([u.x, u.y]);
+        for (const u of Object.values(s.actors)) {
+          if (u.defeated || u.escaped || u.notArrived || u.side !== a.side || H.States.benefitsLocked(s, u)) continue;
+          if (u.id !== a.id && (card.target === "self" || dist(s, a.x, a.y, u.x, u.y) > R)) continue;
+          if (H.dreamSame(s, a.x, a.y, u.x, u.y)) out.push([u.x, u.y]);
+        }
         return card.target === "self" ? out.filter((p) => p[0] === a.x && p[1] === a.y) : out;
       }
       if (card.target === "tile") {
@@ -244,8 +248,9 @@
         const id = `zone:${z.cardId}`;
         for (const u of Object.values(s.actors)) {
           const hit = inZone(s, z, u), held = u.states?.[id];
-          if (hit && !held) H.States.grant(s, u, id, { by: z.owner, count: z.roundsLeft });
-          else if (hit && held) held.count = z.roundsLeft;
+          const barred = z.affects === "own" && H.States.benefitsLocked(s, u);   // This Statement Is False: no new row and no longer one. Asked here, not at grant, because the sweep runs after every action and each refusal would be a log line
+          if (hit && !held && !barred) H.States.grant(s, u, id, { by: z.owner, count: z.roundsLeft });
+          else if (hit && held) held.count = barred ? Math.min(held.count ?? 0, z.roundsLeft) : z.roundsLeft;
           else if (!hit && held) H.States.remove(s, u, id, "it left the zone");
         }
       }
@@ -404,6 +409,10 @@
       if (card.kind === "summon") {   // C3: the owner's summon slot (shared with the palace summon) and an open tile nearby, in the same Dream region
         const slot = familiarSlot(s, a); if (slot) return slot;
         if (!familiarSpot(s, a)) return "There is no open tile nearby for the familiar.";
+      }
+      if (card.kind === "equip") {
+        const wearer = card.target === "self" ? a : Array.isArray(target) && H.actorAt(s, target[0], target[1]);
+        if (wearer && wearer.side === a.side && H.States.benefitsLocked(s, wearer)) return "This Statement Is False prevents equipping that fighter.";
       }
       if (card.kind === "field" || (card.kind === "equip" && card.target !== "self")) {   // C4: the zone's centre tile, or the unit that takes the equip
         const legal = targetsOf(s, a, card), what = card.kind === "field" ? "Choose a tile within " + dat().rules.zone.reach + " of you." : "Choose yourself or an ally within " + dat().rules.zone.reach + ".";

@@ -124,7 +124,7 @@
     main.insertBefore(el, main.querySelector(".cc-arena"));
     cc.classList.add("cc-surface-on");
     let picking = null, asking = false, shown = true;
-    let pressTimer = null, pressOrigin = null, suppressClick = false, detailEl = null;
+    let pressTimer = null, pressOrigin = null, suppressTarget = null, detailEl = null;
 
     const apText = (n) => (n == null ? "" : `<small>${n} AP</small>`);
     const stagePlate = (p, corner) => `<div class="cc-surface-plate${p.defeated ? " is-down" : ""}" data-plate="${esc(p.id)}" data-corner="${corner}"><b>${esc(p.name)}</b>
@@ -152,11 +152,21 @@
         <span data-strip-distance>${esc(v.distance)}</span>
       </div>`;
     };
-    const rangeHint = (m) => {
+    const moveBringsReady = (s, id, move) => {
+      if (!move?.action || !deps.E?.preview) return false;
+      let pv;
+      try { pv = deps.E.preview(s, move.action); } catch (_) { return false; }
+      if (!pv?.ok || !pv.state || pv.state.outcome) return false;
+      const d = deps.E.decider(pv.state);
+      if (!d || d.kind !== "turn" || d.actor !== id) return false;
+      const next = SF.surfaceFor(deps.E, pv.state, id);
+      return !!(next && next.kind === "turn" && (next.abilities || []).some(isReady));
+    };
+    const rangeHint = (s, id, m) => {
       if (!flavorOn() || deps.teach || !m || m.kind !== "turn") return "";
       if ((m.abilities || []).some(isReady)) return "";
-      if (m.advance) return `<p class="cc-surface-hint" data-range-hint>Advance brings one into range.</p>`;
-      if (m.withdraw) return `<p class="cc-surface-hint" data-range-hint>Withdraw brings one into range.</p>`;
+      if (moveBringsReady(s, id, m.advance)) return `<p class="cc-surface-hint" data-range-hint>Advance brings one into range.</p>`;
+      if (moveBringsReady(s, id, m.withdraw)) return `<p class="cc-surface-hint" data-range-hint>Withdraw brings one into range.</p>`;
       return "";
     };
 
@@ -221,13 +231,13 @@
           gap: `<span class="cc-surface-kicker">Forum</span><b data-distance>${esc(v.distance)}</b>`,
           portrait: (t) => { const u = s.actors[t.id]; return u ? `<span class="cc-surface-portrait" data-portrait="${esc(t.id)}">${deps.sprite(u)}<b>${esc(t.name)}</b></span>` : ""; },
         })}</div>
-        <div class="cc-surface-menu">${deps.teach ? `<p class="cc-surface-hint" data-hint>${esc(TEACH_HINT)}</p>` : rangeHint(v.surface)}<div class="cc-surface-whose" data-whose>${esc(v.whose)}</div>${menuHtml(v)}</div>`;
+        <div class="cc-surface-menu">${deps.teach ? `<p class="cc-surface-hint" data-hint>${esc(TEACH_HINT)}</p>` : rangeHint(s, id, v.surface)}<div class="cc-surface-whose" data-whose>${esc(v.whose)}</div>${menuHtml(v)}</div>`;
       el.querySelectorAll(".cc-surface-figure img[data-key]").forEach((img) => {
         const right = !!img.closest(".is-mine"); img.style.transform = `scaleX(${deps.flip(img.dataset.key, right) ? -1 : 1})`;
       });
       el.querySelectorAll("[data-surface]").forEach((b) => {
         b.onclick = () => {
-          if (suppressClick) { suppressClick = false; return; }
+          if (suppressTarget === b) { suppressTarget = null; return; }
           pick(b, v);
         };
       });
@@ -252,7 +262,7 @@
 
     function closeDetail() {
       if (detailEl) { detailEl.remove(); detailEl = null; }
-      suppressClick = false;
+      suppressTarget = null;
     }
 
     function openDetail(a) {
@@ -284,6 +294,7 @@
         b.onpointerdown = (ev) => {
           if (ev.button != null && ev.button !== 0) return;
           clearPress();
+          if (suppressTarget === b) suppressTarget = null;
           pressOrigin = { x: ev.clientX, y: ev.clientY, id: b.dataset.ability };
           const abilityId = b.dataset.ability;
           pressTimer = setTimeout(() => {
@@ -293,14 +304,17 @@
             const fresh = viewFor(deps.E, s, deps.controlledId(s), { busy: deps.busy() });
             const a = fresh.surface?.abilities?.find((x) => x.id === abilityId);
             if (!a) return;
-            suppressClick = true;
             openDetail(a);
+            suppressTarget = b;
           }, LONG_MS);
         };
         b.onpointermove = (ev) => {
           if (!pressOrigin) return;
           const dx = ev.clientX - pressOrigin.x, dy = ev.clientY - pressOrigin.y;
-          if (dx * dx + dy * dy > MOVE_PX * MOVE_PX) clearPress();
+          if (dx * dx + dy * dy > MOVE_PX * MOVE_PX) {
+            clearPress();
+            suppressTarget = b;
+          }
         };
         b.onpointerup = () => clearPress();
         b.onpointercancel = () => clearPress();

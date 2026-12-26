@@ -229,6 +229,23 @@
     return null;
   }
 
+  function onObserveComplete(s, a, t, H) {
+    if (!s || s.preview || !a || !t || t.side === a.side || t.side === "bystander" || t.side === "civilian" || t.category === "bystander") return false;
+    if (a.character !== "the_investor" || a.circleOfCompetenceUsed) return false;
+    const builds = typeof module === "object" && module.exports ? require("../classes/class-builds.js") : globalThis.ConceptCombatClassBuilds;
+    const bonus = builds?.builds?.[a.character]?.passives?.circle_of_competence?.effect?.liquidationPotency ?? 2;
+    a.circleOfCompetenceUsed = true;
+    a.circleOfCompetenceBonus = bonus;
+    a.circleOfCompetenceTarget = t.id;
+    H?.log?.(s, {
+      kind: "ledger",
+      actor: a.id,
+      target: t.id,
+      text: `${a.name} maps ${t.name}'s limits (Circle of Competence: +${bonus} potency on the next Liquidation against ${t.name}).`
+    });
+    return true;
+  }
+
   function resolveLiquidation(s, a, inst, H) {
     const ledger = ledgerOf(s, a.id);
     if (!ledger) return "You have no investment to liquidate.";
@@ -236,18 +253,34 @@
     const gate = spendCapitalGate(a, ledger);
     if (gate) return gate;
     const capital = ledger.capital;
-    const pot = Math.min(LIQUIDATION_CAP, LIQUIDATION_BASE + capital + (a.circleOfCompetenceBonus || 0));
+    const aim = inst.aim || (inst.targets && inst.targets[0] && [inst.targets[0].x, inst.targets[0].y]) || null;
+    let hitTargetId = null;
+    if (aim && H.line && H.actorAt) {
+      const cells = H.line(ledger.x, ledger.y, aim[0], aim[1]) || [[aim[0], aim[1]]];
+      for (const [x, y] of cells.slice(1)) {
+        if (H.barrierAt && H.barrierAt(s, x, y) && !H.barrierAt(s, x, y).passable) break;
+        const cand = H.actorAt(s, x, y);
+        if (cand && cand.side !== a.side && !isAsset(cand) && !cand.defeated) { hitTargetId = cand.id; break; }
+      }
+    } else if (!aim) {
+      hitTargetId = typeof inst.targets?.[0] === "string" ? inst.targets[0] : (inst.targets?.[0]?.id || null);
+    }
+    const bonus = (a.circleOfCompetenceBonus || 0) && (!a.circleOfCompetenceTarget || hitTargetId === a.circleOfCompetenceTarget)
+      ? a.circleOfCompetenceBonus : 0;
+    const pot = Math.min(LIQUIDATION_CAP, LIQUIDATION_BASE + capital) + bonus;
     // Capital is spent when the technique commits, even if a barrier later blocks the line.
     if (!s.preview) {
       ledger.productiveSpent = true;
       closeLedger(s, ledger, H, `${a.name} liquidates the ledger (${capital} capital → ${pot} base).`, "liquidation");
-      a.circleOfCompetenceBonus = 0;
+      if (bonus) {
+        a.circleOfCompetenceBonus = 0;
+        delete a.circleOfCompetenceTarget;
+      }
     }
     inst.potency = pot;
     inst.damageType = inst.damageType || "nigredo";
     inst.originX = ledger.x; inst.originY = ledger.y;
     // Deliver from the ledger tile; Barrier along the line stops the strike (no refund).
-    const aim = inst.aim || (inst.targets && inst.targets[0] && [inst.targets[0].x, inst.targets[0].y]) || null;
     if (!s.preview && aim && H.hit) {
       const blocked = H.barrierAt && (() => {
         // Walk the line; a closed barrier blocks further tiles.
@@ -266,7 +299,8 @@
       if (blocked) H.log?.(s, { kind: "miss", actor: a.id, text: `A Barrier stops Liquidation's line; the capital is already spent.` });
     }
     inst.effect = "none";
-    H?.log?.(s, { kind: "ledger", actor: a.id, text: `${a.name} liquidates: ${pot} nigredo (6 + ${capital}, cap 19).`, why: ["Capital is spent at commit; a Barrier does not refund it."] });
+    const capNote = bonus ? `6 + ${capital} + ${bonus}, cap ${LIQUIDATION_CAP + bonus}` : `6 + ${capital}, cap ${LIQUIDATION_CAP}`;
+    H?.log?.(s, { kind: "ledger", actor: a.id, text: `${a.name} liquidates: ${pot} nigredo (${capNote}).`, why: ["Capital is spent at commit; a Barrier does not refund it."] });
     return null;
   }
 
@@ -345,7 +379,7 @@
     card, CAPITAL_CAP, OPERATIONAL_RANGE, CONTEST_RANGE, BASE_LF, MARGIN_LF, START_CAPITAL, LONG_HOLD_START,
     LIQUIDATION_BASE, LIQUIDATION_CAP, CRITICAL_NEED, CRITICAL_PER_CAP, ACCRUALS, EXPIRE_AT_OWNER_TURN,
     isAsset, ledgerOf, makeLedger, closeLedger, spentWell, ownerTurnStart, onOwnerDefeated, onSideChange,
-    refuse, resolveSeed, resolveLiquidation, resolveCriticalMass, onHit, accrueOnce, advanceAccrualNow, applyConstraint,
+    refuse, resolveSeed, resolveLiquidation, resolveCriticalMass, onObserveComplete, onHit, accrueOnce, advanceAccrualNow, applyConstraint,
     productive, contested, spendCapitalGate,
   };
 });

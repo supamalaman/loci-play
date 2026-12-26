@@ -78,8 +78,8 @@
       explain: "Every turn may hold one stillness: +25 charge, no Guard. Stillness is profitable and punishable — the draft every meditator signs." },
     { id: "sys-overclock-1", topic: "Systems", prompt: "Overclock invests 20 extra AP for ×1.8 potency. Where does the extra AP come from?", choices: ["Nowhere — it's free", "Your ultimate bar", "Your next turn, as tempo debt"], answer: 2,
       explain: "Overclock borrows against a future turn: bigger now, poorer next. Debt compounds, so the desperate pay interest." },
-    { id: "sys-bead-1", topic: "Systems", prompt: "To bead a wild monster you weaken it below 40% and hold a capture ritual. What does the bead release?", choices: ["Nothing — beads are trophies", "The beast as a short-lived ally", "A permanent summon"], answer: 1,
-      explain: "A bead bursts beside you as a 3-turn ally at partial LF, then it's spent. Capture converts this battle's threat into next battle's friend." },
+    { id: "sys-bead-1", topic: "Systems", prompt: "You capture a feral pig in a bead. What does the bead release?", choices: ["Nothing — beads are trophies", "The beast as a short-lived ally", "A permanent summon"], answer: 1,
+      explain: "The pig fights beside you for three turns. Releasing it spends the bead." },
     // ── math frontiers (OpenAI / frontier results → Loci systems)
     { id: "math-info-1", topic: "Math", prompt: "Shannon: information is surprise — a message that always happens carries zero bits. Which Loci habit carries zero bits?", choices: ["Announcing every attack identically", "A Feint the foe has never seen", "Revealing a hidden technique"], answer: 0,
       explain: "An announcement the foe can perfectly predict teaches nothing — but it still costs you the reaction window. Vary the signal or pay for noise." },

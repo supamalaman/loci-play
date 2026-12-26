@@ -38,7 +38,7 @@
     return out;
   }
   const need = (b) => b?.kind === "dream" ? RULES.dream : (b?.maxLF || 0) >= RULES.bigLF ? RULES.big : RULES.wild;
-  const ONLY_ONE = { sasquatch: "There is only one Sasquatch, so his bead can't be swallowed." };   // Mala, R-20261225-68
+  const ONLY_ONE = { sasquatch: "There is only one Sasquatch, so his bead can't be swallowed. Open it at the Camp." };   // Mala, R-20261225-68
   const learnedOf = (a) => Array.isArray(a?.beastSummons) ? a.beastSummons : [];
   const isLearned = (a, key) => learnedOf(a).some((x) => x.key === key);
   function swallow(account, index, monsters = null) {
@@ -71,11 +71,13 @@
   // The bead list's words (Mala, 2026-12-25: she read "you need 5 to summon him" as the price of calling a Sasquatch). Calling comes first.
   function uses(account, index) {
     const b = (account?.beads || [])[index]; if (!b) return null;
+    if (b.kind === "sasquatch") return account.sasquatch?.relationship?.tamed ? { only: false, canSwallow: false, camp: false, call: "The Sasquatch is home already. This bead is a keepsake.", keep: "" }
+      : { only: true, canSwallow: false, camp: true, call: "There is only one Sasquatch. Open his bead at the Camp and he comes home for good.", keep: "His bead can't be swallowed, released in battle or staked." };
     const r = tracker(account).find((x) => x.key === keyOf(b)) || { held: 1 }, stays = b.kind === "dream" && b.mind;
     const call = `One bead calls it once: in a battle, open Rituals and choose Release bead. It fights beside you with ${Math.max(1, Math.ceil((b.maxLF || 20) * 0.5))} LF ${stays ? "until the battle ends" : "for three turns"}, and the bead is spent.`;
     const keep = r.learned ? "You have learned this creature, so you can also call it once a battle without a bead."
-      : ONLY_ONE[b.kind] || `Or swallow it here. Swallow ${r.need} and you learn the creature for good, to call once a battle without a bead. ${r.swallowed} of ${r.need} so far.`;
-    return { only: r.held === 1, canSwallow: !r.learned && !ONLY_ONE[b.kind], call, keep };
+      : `Or swallow it here. Swallow ${r.need} and you learn the creature for good, to call once a battle without a bead. ${r.swallowed} of ${r.need} so far.`;
+    return { only: r.held === 1, canSwallow: !r.learned, camp: false, call, keep };
   }
   // Beads a battle added: "you hold one more", with where that creature's tracker stands.
   function captureLines(before, after, account) {
@@ -85,7 +87,7 @@
       const k = keyOf(b); if ((now[k] || 0) <= (was[k] || 0)) continue; was[k] = now[k];
       const r = tracker(account).find((x) => x.key === k);
       const disp = (b.name || b.kind || "bead").replace(/ bead$/, "");   // legacy wager beads already end in "'s bead"
-      out.push(r?.learned ? `${disp} bead captured: you hold ${now[k]}. Already learned.` : ONLY_ONE[k] ? `${disp} bead captured: you hold ${now[k]}.` : `${disp} bead captured: you hold ${now[k]}. Swallowed ${r ? r.swallowed : 0} of ${need(b)}.`);
+      out.push(r?.learned ? `${disp} bead captured: you hold ${now[k]}. Already learned.` : ONLY_ONE[k] ? `${disp} bead captured: you hold ${now[k]}.${account?.sasquatch?.relationship?.tamed ? "" : " Open it at the Camp."}` : `${disp} bead captured: you hold ${now[k]}. Swallowed ${r ? r.swallowed : 0} of ${need(b)}.`);
     }
     return out;
   }

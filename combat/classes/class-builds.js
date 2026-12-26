@@ -191,6 +191,7 @@
     the_investor: B(["seedCapital", "liquidation", "helpingHand", "directedGiving", "criticalMass", "theGivingPledge"],
       { primaryBasic: "seedCapital", primaryRefined: "liquidation", secondaryBasic: "helpingHand", secondaryRefined: "directedGiving" }, {
         the_allocator: { trait: "stewardship", trigger: "Pay for Directed Giving from the ledger", effect: { exactCapital: true }, bound: "Choose 1 to 4 capital and keep the rest growing", counter: "Move him more than 3 tiles from his ledger." },
+        circle_of_competence: { trigger: "Complete a foe's Observe card", effect: { liquidationPotency: 2 }, bound: "Once a battle, +2 potency on the next Liquidation against that foe (cap 21)", counter: "Finish the fight before the study completes, or keep your distance from the ledger." },
       }, "the-investor", "brief"),
     oil_billionaire: B(["drill", "buyOut", "spill", "flare", "gusher"], {}, {
       reserves: { trigger: "you Drill", effect: { barrelCap: 3, perDrill: 1 }, bound: "3 barrels at most; a barrel is spent when it buys someone out or burns in a Gusher, and for nothing else", counter: "Keep him too busy to drill; make him spend barrels on small buyouts before the surge." },

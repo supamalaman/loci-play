@@ -140,6 +140,12 @@
           why: [`Notice is announced now and lands at the end of the next round. An ally on the tiles can take it; ${s.greedigut.bearer ? host.name : "the host"} stepping off misses; playing dead is read as a corpse.`] });
         return true;
       },
+      // Half-breed HL3: what ending the turn on this tile costs the one he hunts, by landNotice's own rules: nothing off the mark, under an ally, or playing dead.
+      markRisk(s, u, [x, y]) {
+        const n = s.greedigut?.notice, W = R().stepOff; if (!n || !W || n.hostId !== u.id || !Greedigut.present(s) || u.status?.playingDead || !n.tiles.some((t) => t[0] === x && t[1] === y)) return 0;
+        if (Object.values(s.actors).some((o) => o.id !== u.id && o.side === u.side && live(o) && n.tiles.some((t) => t[0] === o.x && t[1] === o.y))) return 0;
+        return u.lf < u.maxLF && u.lf <= (R().notice || 40) ? W.lethal : W.worth;
+      },
       landNotice(s) {
         const n = s.greedigut?.notice, gut = Greedigut.present(s); if (!n || !gut) return;
         s.greedigut.notice = null;

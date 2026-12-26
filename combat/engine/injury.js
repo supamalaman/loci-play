@@ -21,7 +21,8 @@
 //                             wound each time and never stored, so forms, growth and summons may rewrite maxLF freely
 //   holdCaps(s)             → trims every body to capOf and returns what each lost; apply() runs it last (settleCaps)
 //   observeNotes(s, a, t)   → free wound details, newly-changed only
-//   aimHeld(s, t)           → true while no aimed hit may injure t again (R-20261213-48, -50): the round and t's own turn must both have passed
+//   aimHeld(s, t)           → true while no aimed hit may injure t again (R-20261213-48, -50): the round and t's own turn must both have passed.
+//                             The Somatic Colossus keeps this limit for every wound, not only aimed ones (R-20261223-30)
 //   aimHeldText(t)          → the line that refuses an aimed Strike or shot, shared by the engine and the Strike menu
 // Installed half (needs H): wound, overflow, bleedTick, downgrade, ease, stabilize.
 (function (root) {
@@ -99,20 +100,24 @@
   }
   // One aimed wound a round, in any zone and from anyone, and the wounded unit gets a turn before the next.
   const aimHeld = (s, t) => { const w = t?.aimedWound; return !!w && !(s.round > w.round && (t.ownerTurns || 0) > w.turns); };
-  const aimHeldText = (t) => `Not yet: ${t.name} was just hurt. One aimed wound a round, and they get a turn first.`;
+  const aimHeldText = (t) => `Not yet: ${t.name} was just hurt. One ${t.form?.worn ? "" : "aimed "}wound a round, and they get a turn first.`;
   const pure = { aimHeld, aimHeldText, ZONES, fresh, begin, gradeOf, woundedZones, maimedCount, capOf, holdCaps, bleedOf, settle, moveBudget, observeNotes };
   function install(H) {
     return (function () {
       const ensure = (a) => { a.injuries ||= FRESH(); for (const z of ZONES) a.injuries[z] ||= WHOLE(); return a.injuries; };   // a body from before the torso gains the record
       const gradeName = (g) => (g === 2 ? "maimed" : "wounded");
-      function wound(s, src, tgt, zone, cause) {
+      function wound(s, src, tgt, zone, cause, sameBlow = false) {
         if (!tgt || tgt.defeated || !s.actors[tgt.id] || tgt.wild || tgt.awakened) return null;   // a woken structure has no body to wound (tsukumogami contact)
         if (!ZONES.includes(zone)) return null;
         const w = ensure(tgt)[zone];
-        if (cause === "called" && aimHeld(s, tgt)) return null;   // an intercept can move an aimed hit onto a unit that was just hurt: the blow lands, the injury does not
+        const worn = !!tgt.form?.worn, once = cause === "called" || worn;   // the Somatic Colossus: one wound a round from anything, so two heavy blows can't break it early
+        if (once && aimHeld(s, tgt)) {   // an intercept can move an aimed hit onto a unit that was just hurt: the blow lands, the injury does not
+          if (worn && !sameBlow) H.log(s, { kind: "injury", actor: src?.id || null, target: tgt.id, text: `The blow lands, but the ${tgt.form.name} was only just hurt: no new wound.`, why: ["One wound a round, from anything, and it gets a turn first."] });
+          return null;
+        }
         if (w.g >= 2) { H.log(s, { kind: "injury", actor: src?.id || null, target: tgt.id, text: `${src?.name || "The blow"} finds ${tgt.name}'s ${NAMES[zone]} already ruined: nothing new to break.`, why: ["A maimed zone holds no worse injury."] }); return null; }
         w.g += 1; w.s = false; w.c = 0;
-        if (cause === "called") tgt.aimedWound = { round: s.round, turns: tgt.ownerTurns || 0 };
+        if (once) tgt.aimedWound = { round: s.round, turns: tgt.ownerTurns || 0 };
         if (zone === "head" && tgt.focus) { tgt.focus = null; H.log(s, { kind: "injury", actor: src?.id || null, target: tgt.id, text: `${tgt.name}'s concentration shatters with the blow to the head: held Focus drops.` }); }
         if (zone === "torso") {   // the cost is LF, not options: say how much they can hold now
           const cap = capOf(s, tgt), n = Math.max(0, tgt.lf - cap); tgt.lf -= n;
@@ -134,7 +139,7 @@
         const share = R(s).overflowShare ?? 0.25;
         if (dealt < (tgt.maxLF || 1) * share) return null;
         if (aim === "torso") return null;
-        if (aim) return wound(s, src, tgt, "torso", "overflow");
+        if (aim) return wound(s, src, tgt, "torso", "overflow", true);   // the aimed half of this blow has already said what it did
         s.injuryN = (s.injuryN || 0) + 1;
         const roll = H.seededChance(`${s.seed}:injury:${tgt.id}:${s.injuryN}`);
         const zone = roll < 0.5 ? "torso" : roll < 0.75 ? "arms" : "legs";

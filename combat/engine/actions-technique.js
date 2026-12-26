@@ -271,7 +271,7 @@
         const civilianTarget = a.id === "player" && Array.isArray(aimed) ? actorAt(s, ...aimed) : null;
         const inst = { ...m, ...(t.lane ? { lane: t.lane } : {}), ...(act.ability === "drown" ? { phiPaid: internal?.prepaid ? (internal.phiPaid ?? 0) : (!freeFirst && !inspired ? m.cost : 0) } : {}), gap:act.gap||"north", ignoreCover:act.ability==="longView", owner: a.id, origin:[src.x,src.y], sourceHeight: heightAt(s, src.x, src.y), mult, tiles: t.tiles, announcedTiles, deception, claimedRange, part: act.part || "foliage",
           section: t.section || null, sourceTile: t.source || null, projectionProperty: t.property || null, projectionAxis: t.axis || null, projectionStoppedAt: t.stoppedAt || null, fragment: t.fragment || null, fragmentId: act.fragmentId || null,
-          route: t.route || null, borrowSource: t.borrowSource || null, dustFill: !!t.dustFill, cureChoice: t.cureChoice, targets: act.targets || t.targets || [], ...(civilianTarget?.side === "civilian" ? { courtTarget: civilianTarget.id } : {}), aim: t.aim || act.target || null, maidFilth: !!t.maidFilth, objective:act.objective||t.objective||null, surrender:act.surrender||null, stake:act.stake||null, method:act.method||null, force:act.force||null, gear:act.gear||null,
+          route: t.route || null, borrowSource: t.borrowSource || null, dustFill: !!t.dustFill, cureChoice: t.cureChoice, targets: (m.effect === "paradoxQuine" ? t.targets : act.targets || t.targets) || [], ...(civilianTarget?.side === "civilian" ? { courtTarget: civilianTarget.id } : {}), aim: t.aim || act.target || null, maidFilth: !!t.maidFilth, objective:act.objective||t.objective||null, surrender:act.surrender||null, stake:act.stake||null, method:act.method||null, force:act.force||null, gear:act.gear||null,
           misePlan: act.stations || null, miseOrder: act.order || null, rule:act.rule||null, namedChannel: act.channel || act.namedChannel || null, participants:act.participants||null, restriction:act.restriction||null, orderAbility:act.orderAbility||null, orderTarget:act.orderTarget||null,
           announced: !!act.announce, revelation: act.announce ? Math.max(1, Math.min(3, Math.round(+act.revelation || 1))) : 0, quickened, role: act.role || null, directHit: !!(hasTrait(a, "drunkenMonkey") || m.directHit),
           vow: act.vow || null };   // Investor IV1: Compound Interest vows ride Seed Capital; Critical Mass may name up to two targets
@@ -288,6 +288,11 @@
         // Genius wilds (the Sasquatch) watch techniques too: it learns what it sees, and a tamed one keeps what it learned.
         const witnesses = [...Object.values(s.actors), ...(s.wild || []).filter((u) => u.form === "unit" && u.lf > 0 && ((u.traits || []).includes("genius") || (u.traits || []).includes("copyEye")))];
         for (const observer of witnesses) if (!observer.defeated && (observer.id === a.id || hasSight(s, observer.x, observer.y, a.x, a.y))) {
+          // Quine needs the witnesses of this cast. A prior sighting of the same move this round is insufficient.
+          if (!s.preview && observer.id !== a.id && H.States?.quineObserver?.(observer)
+              && (inst.tier === "basic" || inst.tier === "refined") && act.ability !== "quine") {
+            (inst.quineWitnesses ||= []).push(observer.id);
+          }
           const seen = s.observedAbilities[observer.id] ||= [];
           (((((s.observedAt ||= {})[observer.id] ||= {})[a.id] ||= {})[act.ability]) ||= {}).round = s.round;   // Homology H2: when this witness last saw THIS user cast it (a parallel record; the array above stays once-per-id); the Indexing flag, when set, stays until the record is rebuilt (nothing clears it today; loop 1a1a2f77a7a-ae73)
           if (!seen.includes(act.ability)) {

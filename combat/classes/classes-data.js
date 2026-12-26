@@ -680,7 +680,7 @@
     // His own principal pays today's recipient. Civic keeps a place running and Posterity gives to someone yet to come.
     the_investor: C("the_investor", "The Investor", ["Compound Interest", "Charity"], ["Expertise", "Austerity", "Gratitude"],
       [["the_allocator", "When spending ledger capital on Directed Giving, choose exactly 1 to 4. Only the useful amount leaves the book.", { trait: "stewardship" }],
-       ["circle_of_competence", "Planned for IV3b. A complete study will strengthen one Liquidation.", { planned: "IV3b needs observeComplete before Liquidation can gain 2 potency." }]],
+       ["circle_of_competence", "Once a battle, completing a foe's Observe card grants +2 potency on your next Liquidation against that foe (cap 21)."]],
       { primaryBasic: "Seed Capital: plant a ledger and stay nearby for three accruals.", primaryRefined: "Liquidation: spend the ledger on a line from its tile.",
         secondaryBasic: "Helping Hand: give up to 6 of your own Life Force.", secondaryRefined: "Directed Giving: transfer up to 4 ΦF, paying the fee separately." },
       "The Giving Pledge: spend a ledger of 6 capital or more as relief for up to three wounded allies, 2 for each point. No new ledger after it.",
@@ -1050,8 +1050,8 @@
     // No class-builds.js entry on purpose: a build needs a ClassRuntime.CLASS_PAIRS row, and every CLASS_PAIRS row becomes a roster enemy (content.js, the class-pack
     // loop) and an Emissary kit. She is a commune only; her passives' machine form lives in her traits (insight-data.js) and mythic-plants/sammu.js.
     sammu_nikitti: C("sammu_nikitti", "Šammu nikitti", ["Succession", "Preservation"], ["Succession", "Preservation", "Adaptation"],
-      [["juvenescent_sap", "Juvenescent Sap (biology): a heal of hers that restores LF adds half as much again (at most +8) and mends the worst injury one grade, on up to three different living people a battle (herself included), each once.", { appliedBy: "web/combat/content.js ~301" }],
-       ["empathic_tending", "Empathic: with an ally below half LF within her reach, she plants a patch where that ally can use it; Repair the Record still comes first when she can pay for it (her AI).", { appliedBy: "web/combat/content.js ~401" }],
+      [["juvenescent_sap", "Juvenescent Sap (biology): a heal of hers that restores LF adds half as much again (at most +8) and mends the worst injury one grade, on up to three different living people a battle (herself included), each once.", { appliedBy: "web/combat/content.js ~302" }],
+       ["empathic_tending", "Empathic: with an ally below half LF within her reach, she plants a patch where that ally can use it; Repair the Record still comes first when she can pay for it (her AI).", { appliedBy: "web/combat/content.js ~404" }],
        ["borrowed_years", "Borrowed Years (SN1a2): her Protective Sleeve banks the damage it prevents, and her next Repair the Record spends it (at most +6).", { appliedBy: "web/combat/mythic-plants/sammu.js ~169" }]],
       { primaryBasic: "Pioneer Patch: plant a patch on open soil; it matures to a healing patch over rounds.", primaryRefined: "Nurse Log: anchor a patch at a felled log or stump; the remnant shelters what grows.",
         secondaryBasic: "Protective Sleeve: a 12-point ward on a living ally until their next turn.", secondaryRefined: "Repair the Record: restore up to 14 LF to a living ally; never revives." },
@@ -1526,8 +1526,8 @@
     // Maricha (Kedge BD, 2026-11-09; Surpanakha flee chain S1, R-20261108-06: story-only and thin until a later hot-build). Ravana's
     // unwilling uncle, the shape-shifter who became the golden deer. Arrives only through Surpanakha's flight. Fights from concept kits; golden_hide and old_wound wired (SA4d, conditions.js hideUp and oldWound, R-20261201-21..23); merge staged.
     maricha: C("maricha", "Maricha", ["Deception", "Plasticity"], ["Deception", "Plasticity", "Glamour"],
-      [["golden_hide", "While in a borrowed shape, the first single-target technique each round that could reach Maricha must be re-aimed if its caster has another target in range.", { appliedBy: "web/combat/engine/conditions.js ~1514" }],
-       ["old_wound", "Maricha starts each battle afraid of Rama's arrow: his fear checks are 25% likelier while Rama stands within 4 (the usual 95% ceiling still holds).", { appliedBy: "web/combat/engine/conditions.js ~1503" }]],
+      [["golden_hide", "While in a borrowed shape, the first single-target technique each round that could reach Maricha must be re-aimed if its caster has another target in range.", { appliedBy: "web/combat/engine/conditions.js ~1517" }],
+       ["old_wound", "Maricha starts each battle afraid of Rama's arrow: his fear checks are 25% likelier while Rama stands within 4 (the usual 95% ceiling still holds).", { appliedBy: "web/combat/engine/conditions.js ~1506" }]],
       { primaryBasic: "Lure Step: Feint (Deception kit), a glimpse of gold between the trees.", primaryRefined: "False Trail: Feigned Retreat (Deception kit): he runs, and the chaser follows too far.", secondaryBasic: "Borrowed Shape: New Configuration (Plasticity kit): another body, the same rakshasa.", secondaryRefined: "Take the Shape: Take the Shape (Plasticity kit): the deer, the voice, whatever lures." },
       "Ha Lakshmana: Maricha cries out in an ally's voice; the nearest foe must move toward the cry or lose 2 AP. It needs both concepts: Deception's lie, Plasticity's borrowed throat. Staged.",
       { strength: "A lure nobody can ignore: a foe who chases him has left someone else unguarded.", weakness: "Afraid and unwilling: one clean blow ends the illusion, and he runs." },
@@ -1535,8 +1535,8 @@
       { existingAbilities: { primaryBasic: "feint", primaryRefined: "feignedRetreat", secondaryBasic: "newConfiguration", secondaryRefined: "takeTheShape" }, origin: "Ramayana (Valmiki, Aranya Kanda); Surpanakha flee chain (cursor-surpanakha-flee-chain-spec)", art: "mutant-boar" }),
     // Tofu Yokai (Muse Berry BD hot-build, 2026-10-29): the pack anchor. Feints, vanishes, and wobbles through; every gift is a trick and every trick starts as a gift. Fights from concept kits; wobble in engine/damage.js, sample_tray in engine/conditions.js (SA4b2); merge staged.
     tofu_yokai: C("tofu_yokai", "Tofu Yokai", ["Deception", "Stealth"], ["Deception", "Stealth", "Inertia"],
-      [["wobble", "The first hit each round that would deal 6+ to the Yokai deals 2 less (min 0); soft curd absorbs.", { appliedBy: "web/combat/engine/damage.js ~777" }],
-       ["sample_tray", "Enemies ending their turn next to the Yokai smell the tofu: until they walk, jump or climb, their next attack must include it while they stay next to it (through the end of their next turn). Once per enemy per round.", { appliedBy: "web/combat/engine/conditions.js ~1754" }]],
+      [["wobble", "The first hit each round that would deal 6+ to the Yokai deals 2 less (min 0); soft curd absorbs.", { appliedBy: "web/combat/engine/damage.js ~782" }],
+       ["sample_tray", "Enemies ending their turn next to the Yokai smell the tofu: until they walk, jump or climb, their next attack must include it while they stay next to it (through the end of their next turn). Once per enemy per round.", { appliedBy: "web/combat/engine/conditions.js ~1757" }]],
       { primaryBasic: "Feint Gift: Feint (Deception kit), offered as a gift — the threat is the follow-up, not the touch.", primaryRefined: "False Tray: False Horizon (Deception kit) on the Yokai's tile: the tray is set where the enemy must step.", secondaryBasic: "Gone Like Steam: Vanish (Stealth kit): the boy is gone; only the smell of tofu remains.", secondaryRefined: "Curd-Smoke: Smoke Veil (Stealth kit): the pack shuffles behind the veil." },
       "Hundred-Night Vanishing: the Yokai and every ally within 2 Vanish; enemies that strike the empty tiles are Feinted. It needs both concepts: Deception's misdirection, Stealth's exit. Staged.",
       { strength: "Never where the blow lands: feints, veils and wobble stack into unhittability.", weakness: "Soft all the way down: pin it down and squash it; veils don't stop area fire." },
@@ -1545,7 +1545,7 @@
     // Tofu Archer (Muse Berry BD hot-build, 2026-10-29): the eldest sister. Holds the shrine sill at range; the shot is set. Fights from concept kits; both passives wired in engine/damage.js (SA4b1); merge staged.
     tofu_archer: C("tofu_archer", "Tofu Archer", ["Sightline", "Threshold"], ["Sightline", "Threshold", "Deception"],
       [["sill_watch", "Ranged techniques gain +2 potency against enemies that walked, jumped or climbed this round.", { appliedBy: "web/combat/engine/damage.js ~420" }],
-       ["nigari_sets", "The first ranged hit each battle Slows its target 1 (the shot sets like curd).", { appliedBy: "web/combat/engine/damage.js ~931" }]],
+       ["nigari_sets", "The first ranged hit each battle Slows its target 1 (the shot sets like curd).", { appliedBy: "web/combat/engine/damage.js ~936" }]],
       { primaryBasic: "Threaded Shot: Clear Shot (Sightline kit), threaded between the shelves.", primaryRefined: "Survey the Sill: Survey Shot (Sightline kit); what it Reveals, the pack exploits.", secondaryBasic: "Trip the Sill: Trip Threshold (Threshold kit) on the enemy's path.", secondaryRefined: "Break the Sill: Tipping Point (Threshold kit): the held threshold breaks all at once." },
       "The Sill Holds: until your next turn, no enemy may cross the Archer's sightline; crossers take 8 and stop. It needs both concepts: Sightline's thread, Threshold's gate. Staged.",
       { strength: "The longer the sightline, the thinner the enemy: movers pay double.", weakness: "Needs the thread: smoke, dazzle and point-blank rushers tangle it." },
@@ -1553,8 +1553,8 @@
       { existingAbilities: { primaryBasic: "clearShot", primaryRefined: "surveyShot", secondaryBasic: "tripThreshold", secondaryRefined: "tippingPoint" }, origin: "Muse Berry BD hot-build 2026-10-29 (Sightline + Threshold; unused pair)", art: "tofu-archer" }),
     // Tofu Warden (Muse Berry BD hot-build, 2026-10-29): the younger sister. The immovable gate. PROVISIONAL: her sheet hasn't dropped; theme follows the cutter. Fights from concept kits; press_cloth wired in engine/damage.js (SA4b1), gate_stands in engine/conditions.js (SA4b2); merge staged.
     tofu_warden: C("tofu_warden", "Tofu Warden", ["Boundary", "Inertia"], ["Boundary", "Inertia", "Threshold"],
-      [["gate_stands", "An enemy that walks into a tile next to the Warden stops there; it cannot walk past her (jumps, climbs, pushes and flight pass).", { appliedBy: "web/combat/engine/conditions.js ~1736" }],
-       ["press_cloth", "Adjacent allies take 1 less from area damage (min 0).", { appliedBy: "web/combat/engine/damage.js ~783" }]],
+      [["gate_stands", "An enemy that walks into a tile next to the Warden stops there; it cannot walk past her (jumps, climbs, pushes and flight pass).", { appliedBy: "web/combat/engine/conditions.js ~1739" }],
+       ["press_cloth", "Adjacent allies take 1 less from area damage (min 0).", { appliedBy: "web/combat/engine/damage.js ~788" }]],
       { primaryBasic: "Extend the Gate: Fence Line (Boundary kit): the gate extends.", primaryRefined: "None Pass: Closed Domain (Boundary kit): none pass.", secondaryBasic: "Set the Feet: Anchor (Inertia kit): the gate sets its feet.", secondaryRefined: "Full Stop: Immovable (Inertia kit): the gate does not move, full stop." },
       "Press-Cloth Bastion: a 2-tile bastion around the Warden: allies inside cannot be Pushed and the Warden cannot be moved until your next turn. It needs both concepts: Boundary's wall, Inertia's mass. Staged.",
       { strength: "The ground it stands on is settled law: nothing passes, nothing moves it.", weakness: "The law ends at its reach: outrange it or go around." },

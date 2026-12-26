@@ -588,7 +588,10 @@
       s.wild = s.wild.filter(w => w.id !== m.id);
       (a.beads ||= []).push({ kind: m.kind, name: m.name || wildRules?.data?.monsters?.[m.kind]?.name || m.kind, maxLF: m.maxLF });
       H.Rites.recordCapture(s, a, "ok", { kind: m.kind, ok: true });
-      log(s, { kind: "ritual", actor: a.id, tiles: [[m.x, m.y]], captured: m.kind, text: `${a.name} completes the ritual: the ${(m.name || m.kind).toLowerCase()} becomes a bead.`, why: ["A bead can be released beside you as a short-lived ally."] });
+      const tip = H.campBead(a, m)
+        ? "After battle, choose Open at Camp. If he is home already, this bead is a keepsake."
+        : "A bead can be released beside you as a short-lived ally.";
+      log(s, { kind: "ritual", actor: a.id, tiles: [[m.x, m.y]], captured: m.kind, text: `${a.name} completes the ritual: the ${(m.name || m.kind).toLowerCase()} becomes a bead.`, why: [tip] });
       checkOutcome(s);
     }
     // Gaia taken by the ritual (Mala, 2026-10-26): she leaves the field and, for the player's side, answers as a summon in

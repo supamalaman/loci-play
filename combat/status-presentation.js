@@ -239,8 +239,9 @@
         detail: bleed ? `bleed ${bleed}` : "steady", help: `${effect}. MEND downgrades, TEND steadies the bleeding.` });
     }
     const lamps = (globalThis.ConceptCombatGladiatrix || (typeof module === "object" && module.exports ? (() => { try { return require("./classes/gladiatrix.js"); } catch { return null; } })() : null))?.lamps(a);   // the Gladiatrix GL1
-    if (a?.form?.worn && !a.defeated) out.push({ key: "colossus", name: a.form.name, text: null, color: "#a6d85c", icon: null, count: null, detail: "worn",   // the Somatic Colossus (engine/colossus.js)
-      help: "A body grown around this fighter, two tiles by two. It lasts until they let it go, fall, or run out of room for it. Wounds land on it, and go when it goes; the fighter's own wait underneath. A blast that covers more of it hurts it more." });
+    if (a?.form?.worn && !a.defeated) out.push({ key: "colossus", name: a.form.name, text: null, color: "#a6d85c", icon: null, count: null,
+      detail: `worn · ${["head", "arms", "legs", "torso"].filter((z) => a.injuries?.[z]?.g).map((z) => `${z} ${a.injuries[z].g === 2 ? "maimed" : "wounded"}`).join(", ") || "every part whole"}`,   // the Somatic Colossus (engine/colossus.js)
+      help: "A body grown around this fighter, two tiles by two. Two of its four parts maimed break it, and cost 20 AP off the next turn; it also ends if they let it go, fall, or run out of room for it. Wounds land on it, one a round at most, and go when it goes; the fighter's own wait underneath. A blast that covers more of it hurts it more." });
     if (lamps && !a.defeated) out.push({ key: "suspense", name: "Suspense", text: null, color: "#e9c46a", icon: null, count: null,
       lamps: lamps.n ? Array.from({ length: lamps.cap }, (_, i) => ({ text: lamps.lit[i]?.[0] || "", color: lamps.lit[i] ? "#e9c46a" : "#6d6a63", name: lamps.lit[i] || "Unlit" })) : null,   // on the board: a gold disc with the trick's initial, or a grey one
       detail: `${lamps.n} of ${lamps.cap}${lamps.lit.length ? `: ${lamps.lit.join(", ")}` : ""}`,

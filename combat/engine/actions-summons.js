@@ -22,6 +22,7 @@
       if (!room && (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && H.coversTile(w, tx, ty)))) return { why: "That tile is not open." };
       return { at: room || [tx, ty] };
     }
+    H.campBead = (a, b) => a.id === "player" && b?.kind === "sasquatch";   // R-20261225-68: his bead opens at the Camp, so your hero never spends it in a battle
     H.beastSpot = (s, a, creature) => {   // the first tile beside you that will do: straight on first, then the corners
       let why = "";
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
@@ -308,6 +309,7 @@
       },
       bead(s, a, act) {   // C18: release a bead on an adjacent open tile
         const beads = a.beads || [], bead = beads[act.index ?? 0]; if (!bead) return "You have no bead to release.";
+        if (H.campBead(a, bead)) return "The Sasquatch's bead isn't for battle. Open it at the Camp.";
         const [tx, ty] = act.at || [];
         if (!inside(s, tx, ty) || Math.max(Math.abs(a.x - tx), Math.abs(a.y - ty)) > 1 || (tx === a.x && ty === a.y)) return "Release the bead on a tile beside you.";
         const room = beastRoom(s, bead, tx, ty); if (room.why) return room.why;

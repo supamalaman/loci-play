@@ -443,8 +443,15 @@
       psych.shown = trait;
       return trait;
     };
+    const observeComplete = (s, a, t) => {
+      const L = typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
+      L?.onObserveComplete?.(s, a, t, H);
+    };
     const observeTail = (s, a, t, result, { bySubject, invest, free, aiText }) => {
       ClassRuntime?.law?.foundEvidence?.(s, H, a, t, result.revealed);   // I4d: the upgrade lands before recordCards, so findings keep the found text (the callout now leads the find turn's log)
+      const prevKnow = bySubject[t.id] || (s.insight?.decks?.[t.id] ? insightRules?.spawnKnowledge?.(s.insight.decks[t.id]) : null);
+      const deckCards = (s.insight?.decks?.[t.id]?.cards || []).filter((o) => !o.deep && (!o.spiritual || insightRules?.seesSpirits?.(a)));
+      const wasComplete = deckCards.length > 0 && !!prevKnow && deckCards.every((o) => prevKnow.revealed.includes(o.id));
       bySubject[t.id] = result.know; H.Observation.setCognitive(s,a,result.cognitive);
       H.Observation.credit(s,a,t,result.revealed,H.observationH());
       scoutNoted(s, a, t.id); H.Exposure.observed(s, a, t);
@@ -476,6 +483,8 @@
         for (const o of (s.insight.decks[t.id]?.cards || []).filter((o) => o.kind === "trait" && !know.revealed.includes(o.id))) { know.revealed.push(o.id); extra.push(o.name || o.id); }
         if (extra.length) log(s, { kind: "observe", actor: a.id, target: t.id, text: a.id==="player" ? `${a.name}'s telepathy lays ${t.name} bare: ${extra.join(", ")}.` : `${a.name}'s telepathy reads ${t.name}.` });
       }
+      const nowComplete = deckCards.length > 0 && deckCards.every((o) => bySubject[t.id]?.revealed?.includes(o.id));
+      if (!s.preview && !wasComplete && nowComplete) observeComplete(s, a, t);
       if (!free) H.Instinct.discover(s, a, t, invest);   // Survival Instincts: a paid look tests a lie on its invest; a free look (survey flag, Wizard's codex) never does
       ClassRuntime?.law?.debrief?.(s, a, t);   // truth engine: the study debriefs a trial exhibit
     };

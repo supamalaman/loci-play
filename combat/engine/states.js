@@ -311,18 +311,26 @@
     const findName = (q) => q.name || H.pickupRules?.sources?.[q.item]?.name || H.accountItems?.consumables?.[q.item]?.name || q.item;
     const goldSpent = (s, u) => (u.relicGolds || 0) >= (TH(s).goldFormsPerBattle ?? 3);
     // Can this pickup still turn him gold? (engine/ai.js Gold Fever and huntAi ask too.)
-    const goldFind = (s, u, q) => !goldSpent(s, u) && !(u.relicUsed || []).includes(findKey(q));
+    const unusedGoldFind = (s, u, q) => !goldSpent(s, u) && !(u.relicUsed || []).includes(findKey(q));
+    const goldFind = (s, u, q) => !benefitsLocked(s, u) && unusedGoldFind(s, u, q);
+    const goldHere = (s, unit) => isHunter(unit) && !unit.states?.relicGold && defOf("relicGold") &&
+      (s.arena?.pickups || []).find((q) => q.x === unit.x && q.y === unit.y && unusedGoldFind(s, unit, q));
+    const goldBlockedHere = (s, unit) => isHunter(unit) && benefitsLocked(s, unit) && !!goldHere(s, unit);
     function relicClaim(s, unit) {
       if (!live(unit)) return false;
       relicReclaim(s, unit);
-      if (!isHunter(unit) || unit.states?.relicGold || !defOf("relicGold")) return false;
-      const pk = (s.arena?.pickups || []).find((q) => q.x === unit.x && q.y === unit.y && goldFind(s, unit, q));
+      const pk = goldHere(s, unit);
       if (!pk) return false;
+      // A refusal has handled this step. Leave even a pocketable find here instead of falling through to syncPickup.
+      const inst = grant(s, unit, "relicGold", { by: unit.id });
+      if (!inst) return true;
       s.arena = { ...s.arena, pickups: s.arena.pickups.filter((q) => q !== pk) };
       (unit.relicUsed ||= []).push(findKey(pk));
       unit.relicGolds = (unit.relicGolds || 0) + 1;   // how many times he has gone gold this battle (the cap above; TH1b's termination test counts it too)
-      const inst = grant(s, unit, "relicGold", { by: unit.id });
-      if (inst) { inst.treasure = pk.item; if (pk.find) inst.find = pk.find; if (pk.name) inst.treasureName = pk.name; if (pk.relic) inst.relic = pk.relic; }
+      inst.treasure = pk.item;
+      if (pk.find) inst.find = pk.find;
+      if (pk.name) inst.treasureName = pk.name;
+      if (pk.relic) inst.relic = pk.relic;
       log(s, { kind: "pickup", actor: unit.id, item: pk.item, tiles: [[unit.x, unit.y]], text: `${unit.name} seizes ${findName(pk)}: gold spreads over him, and the next blow cracks it.` });
       H.Inspiration?.gain?.(s, unit, 1, `${unit.name} has the treasure in his hands: +1 Inspiration.`);
       return true;
@@ -649,6 +657,12 @@
       const ffV = Math.min(4, foe.pf ?? 0) * 0.3, bV = R.endedBenefit ?? 1.5;
       return ffV <= bV ? "ff" : "benefit";
     }
+    // The name to print, or null while it is hidden from the caster's side (R-20261226-14, -15). The player's own sheet already shows their side's hidden
+    // gear, so an enemy's cast on it says the name; a trait still asleep (latent) isn't on that sheet.
+    function paradoxBenefitName(a, foe, id) {
+      const def = defOf(id);
+      return def && (!def.hidden || foe.states[id].revealed?.includes(a.side) || (foe.side === "player" && id !== "latent")) ? def.name : null;
+    }
     function paradoxForkFoe(s, a, foe, inst) {
       const b = newestBenefit(s, foe);
       if (!b && (foe.pf ?? 0) <= 0) {   // neither: +1 Contradiction (cap holds)
@@ -666,10 +680,10 @@
           ? { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} pays the cheaper horn: ${pay} ΦF.` }
           : { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} takes the ΦF horn: −${pay} ΦF.` });
       } else {
-        const def = defOf(b); remove(s, foe, b, `${a.name}'s Morton's Fork`);
+        const name = paradoxBenefitName(a, foe, b), what = name || "a benefit"; remove(s, foe, b, `${a.name}'s Morton's Fork`, !name);
         log(s, foe.side === "player"
-          ? { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} pays the cheaper horn: ending ${def?.name || b}.` }
-          : { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} takes the benefit horn: ends ${def?.name || b}.` });
+          ? { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} pays the cheaper horn: ending ${what}.` }
+          : { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} takes the benefit horn: ends ${what}.` });
       }
     }
     function paradoxDoorsFoe(s, a, foe, inst) {
@@ -680,12 +694,14 @@
         return;
       }
       foe.states[b].paradoxFlipTurns = 1;
-      log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${a.name}'s Two Doors flips ${foe.name}'s ${defOf(b)?.name || b}: benefit becomes burden for a turn.` });
+      const name = paradoxBenefitName(a, foe, b);
+      const what = name ? `${foe.name}'s ${name}` : `a benefit on ${foe.name}`;
+      log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${a.name}'s Two Doors flips ${what}: benefit becomes burden for a turn.` });
     }
     function paradoxBladeFoe(s, a, foe, inst) {
       const { n, pay, unpaid, ap, ends } = bladeOutcome(s, foe); if (!(n > 0)) return;
       if (ends.length) {
-        for (const id of ends) remove(s, foe, id, `${a.name}'s Barber's Blade`);
+        for (const id of ends) remove(s, foe, id, `${a.name}'s Barber's Blade`, !paradoxBenefitName(a, foe, id));
         log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} ends ${ends.length} benefited effect${ends.length === 1 ? "" : "s"} for ${n} stacks.` });
       } else {
         foe.pf -= pay;
@@ -695,14 +711,92 @@
       }
       remove(s, foe, "contradiction", `${a.name}'s Barber's Blade`);
     }
-    // Technique entry for the three FR1a dilemmas (resolve.js dispatches inst.effect here).
-    function paradoxResolve(s, a, inst) {
-      if (inst.effect === "paradoxFork" || inst.effect === "paradoxDoors") {
-        const foe = s.actors[inst.targets?.[0]];
-        if (!foe || foe.defeated) { log(s, { kind: "miss", actor: a.id, ability: inst.ability, text: `${inst.name} has no living target.` }); return; }
-        if (inst.effect === "paradoxFork") paradoxForkFoe(s, a, foe, inst); else paradoxDoorsFoe(s, a, foe, inst);
+    // R-20261226-06. Keep at most one resolved basic or refined move per user. A new unseen cast
+    // replaces the previous sighting too. Strikes use the same sight test as the technique witness loop.
+    const quineObserver = (u) => live(u) && (paradoxEquipped(u) || u.learned?.includes("quine"));
+    function paradoxRecord(s, a, inst, strikePotency) {
+      if (s.preview || inst.isEcho || inst.ability === "quine") return;
+      const strike = strikePotency != null, tier = strike ? "basic" : inst.tier;
+      if (tier !== "basic" && tier !== "refined") return;
+      const witnesses = strike ? Object.values(s.actors).filter((u) => u.id !== a.id && quineObserver(u)
+        && H.hasSight(s, u.x, u.y, a.x, a.y)).map((u) => u.id) : inst.quineWitnesses;
+      if (!witnesses?.length) {
+        if (s.lastTechByUnit) delete s.lastTechByUnit[a.id];
         return;
       }
+      (s.lastTechByUnit ||= {})[a.id] = { round: s.round, ability: inst.ability, name: inst.name, tier, witnesses,
+        potency: strikePotency ?? Math.round((inst.potency ?? 0) * (inst.mult ?? 1)), damageType: inst.damageType || "nigredo" };
+    }
+    function quineSource(s, a, foe) {
+      const last = s.lastTechByUnit?.[foe.id];
+      return last?.round === s.round && last.witnesses?.includes(a.id) ? last : null;
+    }
+    const quinePotency = (last) => Math.min(8, Math.floor((last?.potency || 0) * 0.5));
+    function paradoxQuineFoe(s, a, foe, inst, H) {
+      const last = quineSource(s, a, foe);
+      if (!last) {
+        log(s, { kind: "miss", actor: a.id, target: foe.id, ability: inst.ability, text: `${a.name} cannot echo ${foe.name}’s last move. Quine needs a basic or refined technique seen this round.` });
+        return;
+      }
+      const echoPot = quinePotency(last);
+      const dmgType = last.damageType || "nigredo";
+      log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${a.name} echoes ${foe.name}'s ${last.name} (${echoPot} ${dmgType}).` });
+      if (echoPot > 0 && H?.hit) {
+        H.hit(s, a, foe, { name: inst.name, ability: inst.ability, concept: "paradox", delivery: "line", isEcho: true, echoGuardBypass: 4, damageType: dmgType }, echoPot, [`Quine echoes ${last.name} at ×0.5 (cap 8).`], { label: inst.name, damageType: dmgType });
+      }
+    }
+    // The largest benefit is the one a flip turns around the most: its strongest damage modifier's departure from 1. A state with no modifier has
+    // nothing to invert, so its count (often only the turns it has left) decides no more than a tie; after that, the newest.
+    function largestBenefit(s, foe) {
+      const magnitude = (id) => Math.max(0, ...(defOf(id)?.mods || []).map((m) => Math.abs((m.mult ?? 1) - 1)));
+      return paradoxBenefits(s, foe).sort((x, y) =>
+        magnitude(y) - magnitude(x) || (foe.states[y].count ?? 0) - (foe.states[x].count ?? 0) || (foe.states[y].since ?? 0) - (foe.states[x].since ?? 0))[0];
+    }
+    function statementFoes(s, a, move) {
+      const radius = move.area?.radius ?? 3;
+      return Object.values(s.actors || {}).filter((u) => live(u) && !u.escaped && u.side !== a.side
+        && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= radius && H.stanceFor(s, a, u) === "enemy"
+        && H.dreamCanReach(s, a, move, u.x, u.y) && H.astralSameRegion(s, a.x, a.y, u.x, u.y));
+    }
+    function paradoxLiar(s, a, inst) {
+      const foes = statementFoes(s, a, inst);
+      if (!foes.length) { log(s, { kind: "miss", actor: a.id, ability: inst.ability, text: `${inst.name} finds no foe in range.` }); return; }
+      for (const foe of foes) {
+        // R-20261226-04: resolving before impact prevents the flip and the lock, even after the new stacks arrive.
+        const pile = foe.states?.contradiction, stacked = (pile?.count ?? 0) > 0;
+        paradoxPlant(s, foe, 2, a.id);
+        if (!stacked) continue;
+        const b = largestBenefit(s, foe);
+        if (b) {
+          foe.states[b].paradoxFlipTurns = 1;
+          const name = paradoxBenefitName(a, foe, b);
+          const what = name ? `${foe.name}'s ${name}` : `A benefit on ${foe.name}`;
+          log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${what} flips for a turn.` });
+        }
+        // Each caster keeps their own deadline. Clearing the pile discards all locks, even on a same-turn replant.
+        (pile.benefitLocks ||= {})[a.id] = { holder: foe.id, untilOwnerTurn: (a.ownerTurns || 0) + 1 };
+        log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} cannot gain or refresh friendly states until Contradiction clears or ${a.name}'s next turn starts.` });
+      }
+    }
+    function benefitsLocked(s, unit) {
+      const pile = unit.states?.contradiction;
+      if (!(pile?.count > 0) || !pile.benefitLocks) return false;
+      return Object.entries(pile.benefitLocks).some(([by, lock]) => {
+        const caster = s.actors?.[by];
+        return unit.id === lock.holder && live(caster) && (caster.ownerTurns || 0) < lock.untilOwnerTurn;
+      });
+    }
+    // Technique entry for the FR1a/FR1b Paradox techniques (resolve.js dispatches inst.effect here).
+    function paradoxResolve(s, a, inst, H) {
+      if (inst.effect === "paradoxFork" || inst.effect === "paradoxDoors" || inst.effect === "paradoxQuine") {
+        const foe = s.actors[inst.targets?.[0]];
+        if (!foe || foe.defeated) { log(s, { kind: "miss", actor: a.id, ability: inst.ability, text: `${inst.name} has no living target.` }); return; }
+        if (inst.effect === "paradoxFork") paradoxForkFoe(s, a, foe, inst);
+        else if (inst.effect === "paradoxDoors") paradoxDoorsFoe(s, a, foe, inst);
+        else paradoxQuineFoe(s, a, foe, inst, H);
+        return;
+      }
+      if (inst.effect === "paradoxLiar") { paradoxLiar(s, a, inst); return; }
       if (inst.effect === "paradoxBlade") {
         const foes = bladeFoes(s, a, inst.area?.radius ?? 2);
         if (!foes.length) { log(s, { kind: "miss", actor: a.id, ability: inst.ability, text: `${inst.name} finds no stacked foe in range; the stacks stand.` }); return; }
@@ -714,12 +808,24 @@
     // forcing the dilemma (tuning, not spec behavior).
     function paradoxAi(s, a, cand) {
       const d = abOf(cand?.ability);
-      if (!d || (d.effect !== "paradoxFork" && d.effect !== "paradoxDoors" && d.effect !== "paradoxBlade")) return null;
+      if (!d || (d.effect !== "paradoxFork" && d.effect !== "paradoxDoors" && d.effect !== "paradoxBlade" && d.effect !== "paradoxLiar")) return null;
       const R = PAR(s).ai || {}, endedBenefit = R.endedBenefit ?? 1.5, premium = R.dilemmaPremium ?? 0.5;
+      const cast = (d.cost ?? 0) * 0.3;
+      // R-20261226-10. Price only new stacks and one visible benefit the announcement could invert now.
+      // A future attempt to add a benefit during the lock is not guaranteed.
+      if (d.effect === "paradoxLiar") {
+        let swing = 0;
+        for (const u of statementFoes(s, a, d)) {
+          if (H.Stealth?.concealed(u) || H.Instinct?.hidden(a, u) || !H.hasSight(s, a.x, a.y, u.x, u.y)) continue;
+          const n = u.states?.contradiction?.count ?? 0;
+          swing += Math.max(0, Math.min(2, paradoxCap(s) - n)) * (R.plantedStack ?? 0.75);
+          if (n > 0 && visibleTo(s, u, a.side).some(st => isBenefited(s, u, st.id))) swing += endedBenefit;
+        }
+        return swing - cast;
+      }
       const foeAt = Array.isArray(cand.target) ? cand.target : null;
       const foe = typeof cand.target === "string" ? s.actors[cand.target]
         : foeAt ? Object.values(s.actors).find((u) => live(u) && u.side !== a.side && u.x === foeAt[0] && u.y === foeAt[1]) : null;
-      const cast = (d.cost ?? 0) * 0.3;
       if (foe && d.effect !== "paradoxBlade" && paradoxBroke(s, foe) && (d.effect === "paradoxDoors" || !(foe.pf > 0)) && (foe.states?.contradiction?.count ?? 0) >= paradoxCap(s)) return -cast;   // the plant would do nothing at the cap
       if (d.effect === "paradoxFork") {
         if (!foe) return 0;
@@ -739,6 +845,11 @@
 
     function grant(s, unit, id, opt = {}) {
       const def = defOf(id); if (!def || !live(unit)) return null;
+      if (id !== "contradiction" && benefitsLocked(s, unit) && granterSide(s, unit, opt) === unit.side) {
+        const label = def.hidden ? "a friendly state" : def.name;
+        log(s, { kind: "state", actor: unit.id, text: `This Statement Is False prevents ${unit.name} from gaining ${label}.` });
+        return null;
+      }
       for (const oid of Object.keys(unit.states || {})) {   // a held state may refuse a grant (refusesGrant: ids): incapacitated cannot be extended, and steadied refuses it for a turn
         const od = defOf(oid);
         if (od?.refusesGrant?.includes(id)) { if (!quiet(od, unit.states[oid])) log(s, { kind: "state", actor: unit.id, text: `${unit.name} is ${od.name} and shrugs off ${def.name}.` }); return null; }
@@ -755,9 +866,9 @@
       if (def.offers) syncOffers(s);
       return inst;
     }
-    function remove(s, unit, id, why = "") {
+    function remove(s, unit, id, why = "", unnamed = false) {
       const inst = unit?.states?.[id], def = defOf(id); if (!inst) return false;
-      const hush = def ? quiet(def, inst) : true;
+      const hush = unnamed || (def ? quiet(def, inst) : true);
       revertBody(unit, inst);
       delete unit.states[id]; if (!Object.keys(unit.states).length) delete unit.states;
       if (def && !hush) log(s, { kind: "state", actor: unit.id, text: `${unit.name} is no longer ${def.name}${why ? `: ${why}` : ""}.`, why: def.why ? [def.why] : [] });
@@ -1096,8 +1207,8 @@
       const t = typeof cand.target === "string" ? s.actors[cand.target]
         : Array.isArray(cand.target) ? Object.values(s.actors).find((u) => !u.defeated && u.x === cand.target[0] && u.y === cand.target[1]) : null;
       const breaks = !!t && Object.keys(t.states || {}).some((id) => (defOf(id)?.breakers || []).some((b) => b.ability === cand.ability && (!b.from || (b.from === "ally") === (a.side === t.side))));
-      const grants = (d.states.grant || []).some((g) => { if (g.to === "allies") return Object.values(s.actors).some((u) => u.id !== a.id && live(u) && u.side === a.side && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= (d.area?.radius ?? 2) && !u.states?.[g.thematic?.[u.character] || g.id]);
-        const to = g.to === "self" ? a : t; return !!to && !to.states?.[g.thematic?.[to.character] || g.id]; });
+      const grants = (d.states.grant || []).some((g) => { if (g.to === "allies") return Object.values(s.actors).some((u) => u.id !== a.id && live(u) && u.side === a.side && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= (d.area?.radius ?? 2) && !benefitsLocked(s, u) && !u.states?.[g.thematic?.[u.character] || g.id]);
+        const to = g.to === "self" ? a : t; return !!to && !(to.side === a.side && benefitsLocked(s, to)) && !to.states?.[g.thematic?.[to.character] || g.id]; });
       return breaks || grants ? w : 0;
     }
 
@@ -1123,6 +1234,6 @@
       return out;
     }
 
-    return { States: { conditionCount, traceTarget, traceResolve, markTrace, refreshMarkTraces, cureTarget, cureResolve, cureBill, relicClaim, goldFind, seizeRelic, statusOver, huntSurvey, huntTarget, huntResolve, paradoxResolve, paradoxTurnEnd, paradoxOffer, relicPathAt, sunWardOpen, sunWardPrimed, grant, remove, refuses, refusesAbility, refusesKind, blocksAll, damageMods, afterHit, turnStart, roundEnd, afterAction, battleStart, aiValue, beforeDefeat, healed, breakFor, observed, visibleTo, defOf, holdBack, anySide, anySideOf: ANY_SIDE, unmasks, traitIgnored, RESTRAINT } };
+    return { States: { conditionCount, traceTarget, traceResolve, markTrace, refreshMarkTraces, cureTarget, cureResolve, cureBill, relicClaim, goldFind, goldBlockedHere, benefitsLocked, seizeRelic, statusOver, huntSurvey, huntTarget, huntResolve, quineObserver, paradoxRecord, paradoxResolve, paradoxTurnEnd, paradoxOffer, relicPathAt, sunWardOpen, sunWardPrimed, grant, remove, refuses, refusesAbility, refusesKind, blocksAll, damageMods, afterHit, turnStart, roundEnd, afterAction, battleStart, aiValue, beforeDefeat, healed, breakFor, observed, visibleTo, defOf, holdBack, anySide, anySideOf: ANY_SIDE, unmasks, traitIgnored, RESTRAINT } };
   })();
 });

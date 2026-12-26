@@ -791,6 +791,20 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       settledBattle: Number.isInteger(s.settledBattle) ? s.settledBattle : null,
     };
   }
+  // His bead (Mala, R-20261225-68): there is one of him, so one bead opened at the Camp brings him home for good. The same saved record a
+  // tamer's win writes: tamed and loyal, and a remembered friend. A bead opened, or one swallowed before the ruling, both end here.
+  const sasquatchHome = (account) => !!normalizeSasquatch(account?.sasquatch, account?.wildFriends)?.relationship.tamed;
+  function bringSasquatchHome(account, when = null) {
+    if (sasquatchHome(account)) return account;
+    const met = addFriends(account, ["sasquatch"], when).account, cur = normalizeSasquatch(account?.sasquatch, met.wildFriends);
+    return { ...met, sasquatch: { ...cur, discovered: true, relationship: { tamed: true, loyal: true, since: met.wildFriends.sasquatch.since, tamedCount: cur.relationship.tamedCount || 1 } } };
+  }
+  function openSasquatchBead(account, when = null) {
+    const beads = account?.beads || [], i = beads.findIndex((b) => b?.kind === "sasquatch");
+    if (i < 0) return { ok: false, account, error: "You hold no Sasquatch bead." };
+    if (sasquatchHome(account)) return { ok: false, account, error: "He is home already. Keep the bead." };
+    return { ok: true, account: bringSasquatchHome({ ...account, beads: beads.filter((_, k) => k !== i) }, when), line: "The bead opens. The Sasquatch steps out, looks around, and stays." };
+  }
   function settleSasquatch(account, state, { test = false, practice = false, autoplay = false, when = null } = {}) {
     if (test || practice || autoplay || !state?.outcome) return { account, lines: [] };
     const wildSq = (state.wild || []).find((m) => m.kind === "sasquatch" && m.individualId);
@@ -1138,6 +1152,7 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     d.cases = Casebook() ? Casebook().normalize(a.cases) : (a.cases && typeof a.cases === "object" ? a.cases : { open: {}, closed: [], convicted: {} });   // Investigate I5a: an old save has none and loads empty
     d.fence = normalizeFence(a.fence);   // Green Fence F0: absent means defaults
     d.sasquatch = normalizeSasquatch(a.sasquatch, d.wildFriends);   // SQ4A: persistent Sasquatch individual + wildFriends.sasquatch migration
+    if ((a.beadSwallows?.sasquatch || 0) > 0 || (d.beastSummons || []).some((b) => b?.key === "sasquatch")) { const h = bringSasquatchHome(d); d.wildFriends = h.wildFriends; d.sasquatch = h.sasquatch; }   // R-20261225-68: a bead swallowed before the ruling counts as opened
     { const m = migrateAccountSouls(d); d.soulSeed = m.soulSeed; d.souls = m.souls; }   // Item Souls IS0: idempotent backfill for owned Care 150+ gear
     d.allies = normalizeAllies(a.allies);   // AL1: an old save has no list and loads empty
     d.allyship = normalizeAllyship(a.allyship);   // Allyship AS1: an old save has none and loads empty
@@ -1158,5 +1173,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { campCall, answerCampCall, ALLYSHIP_STEPS, indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly, grantAllyship, allyshipStep, allyshipEnding };
+  return { campCall, answerCampCall, ALLYSHIP_STEPS, indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, sasquatchHome, openSasquatchBead, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly, grantAllyship, allyshipStep, allyshipEnding };
 });

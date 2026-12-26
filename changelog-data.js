@@ -3,6 +3,53 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.618",
+      "date": "2026-12-26",
+      "items": [
+        {
+          "kind": "changed",
+          "text": "The Somatic Colossus can be broken: two maimed parts end it, and foes now aim at its arms and legs.",
+          "shelf": "claude-ringbolt-c2-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "A foe holding a rite beside an Investment Ledger no longer loses its turn to an error.",
+          "shelf": "claude-sheerleg-ledgercrash-build"
+        },
+        {
+          "kind": "changed",
+          "text": "A computer fighter whom Greedigut has marked steps off the mark now, and keeps fighting.",
+          "shelf": "claude-spindrift-hl3-build"
+        },
+        {
+          "kind": "new",
+          "text": "Open the Sasquatch’s bead at Camp and he comes home for good.",
+          "shelf": "claude-tompion-camp-bead-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Tradition cards show which moves cost less and how to restore a faded Tradition for free.",
+          "shelf": "codex-knotwing-tradition-cards-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "On the phone Forum, holding or dragging an ability no longer uses it. Step hints show only when you'd have an ability left to use.",
+          "shelf": "gemini-crossjack-f1-build"
+        },
+        {
+          "kind": "new",
+          "text": "Paradox gains Quine, which echoes a foe's last move, and This Statement Is False, which flips and locks their benefits.",
+          "shelf": "gemini-crossjack-fr1b-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Investor can study a foe to earn +2 potency on his next Liquidation against that foe, once per battle.",
+          "shelf": "gemini-crossjack-iv3b-build"
+        }
+      ],
+      "behindTheScenes": 3
+    },
+    {
       "version": "1.3.617",
       "date": "2026-12-26",
       "items": [
@@ -145,168 +192,6 @@
         }
       ],
       "behindTheScenes": 0
-    },
-    {
-      "version": "1.3.615",
-      "date": "2026-12-25",
-      "items": [
-        {
-          "kind": "fixed",
-          "text": "the Chitin Bishop, Hot Pot Berserker, Agent Swarm and Sci-Fi Tower have their dark parts back.",
-          "shelf": "claude-bishop-hotpot-tower-swarm-recut-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "Fighters keep their size when they are knocked out.",
-          "shelf": "claude-downed-size-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "the Neo-Warden's dragon form has his beard, his whole coat, and the dragon's head on his fire cast.",
-          "shelf": "claude-dragon-warden-recut-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "Dream monsters now face the one they are fighting.",
-          "shelf": "claude-dream-facing-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "Freestyle no longer gets you stuck in the Forum. It draws lines you can play there, and you can let a line go.",
-          "shelf": "claude-forum-freestyle-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Frogan has his whole body and cape, the dragon ward has its dragon's head, and scraps no longer float beside six others.",
-          "shelf": "claude-frogan-scraps-recut-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "the native fern, the monkeypod and the banyan have their bright leaves and bark back, on maps too.",
-          "shelf": "claude-gold-key-recut-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "the White Jacket Gunner, the Celest Crystal, the Cuban Rooster and several faces are cut cleanly.",
-          "shelf": "claude-gunner-crystal-faces-recut-cut"
-        },
-        {
-          "kind": "art",
-          "text": "The five legendary instruments are drawn whole, in all three states.",
-          "shelf": "claude-instruments-recut-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "Max Khan, Mitsuko Max, the Tofu Yokai and the Tofu Archer no longer carry patches of black, and their lights glow.",
-          "shelf": "claude-khan-mitsuko-tofu-recut-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "When the King falls, his golden statue stands at full height, in a clear golden light.",
-          "shelf": "claude-king-statue-cut"
-        },
-        {
-          "kind": "art",
-          "text": "The Mad Scientist's Lab has its own building in the town, portal and all.",
-          "shelf": "claude-lab-outside-cut"
-        },
-        {
-          "kind": "art",
-          "text": "The stone pillars are whole again, and stray thin lines are gone from about ninety pictures.",
-          "shelf": "claude-last-lines-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "the Ninja, the Chef and Florence Oloo have their hair, eyes and feet back.",
-          "shelf": "claude-ninja-chef-florence-recut-cut"
-        },
-        {
-          "kind": "art",
-          "text": "The Jazz Musician and the Greek Warden attack towards their foe, and the black patches are gone from their lights and the Students'.",
-          "shelf": "claude-odd-poses-cut"
-        },
-        {
-          "kind": "new",
-          "text": "Keep a Public Promise and the battle card you'd most want back returns to your hand.",
-          "shelf": "claude-spindrift-dd1-build"
-        },
-        {
-          "kind": "changed",
-          "text": "An enemy Proficient Summoner keeps one summon at a time now, the same as you.",
-          "shelf": "claude-spindrift-ms2-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Say no to a foe who is winning and it stops making you offers, but it can still challenge you to a battle of minds.",
-          "shelf": "claude-spindrift-o4c-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "A soul drained on the astral plane now wakes in its body, shaken. It used to lose you the whole battle.",
-          "shelf": "claude-spindrift-sy0-build"
-        },
-        {
-          "kind": "changed",
-          "text": "The town is one screen now. Pick a building to go there, and watch day turn to night as you fight.",
-          "shelf": "claude-spindrift-ts2-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "the Telekinetic Hero and the Hooded Cyber Rogue are whole again, faces and all.",
-          "shelf": "claude-telehero-rogue-recut-cut"
-        },
-        {
-          "kind": "changed",
-          "text": "The Threat leaderboard has new scores from a fairer test, with duels and team battles shown apart.",
-          "shelf": "claude-tompion-cv3-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "the Forest Treant and the Ember Judge are drawn whole, with no slices of other pictures beside them.",
-          "shelf": "claude-treant-ember-judge-recut-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "84 fighters, creatures and plants now dodge away from an attack instead of running into it.",
-          "shelf": "claude-turned-dodges-cut"
-        },
-        {
-          "kind": "new",
-          "text": "The Borrowed Body lends you the Somatic Colossus: two tiles wide, slow, and very strong.",
-          "shelf": "claude-waterway-c1-build"
-        },
-        {
-          "kind": "new",
-          "text": "A perk for the Gladiatrix: Long Breath makes each Suspense count for more in her Measured Cut.",
-          "shelf": "claude-waterway-gl2p-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Duck Goliath hits harder and is tough to move. He may drop a Runestone that stops one big hit.",
-          "shelf": "claude-waterway-hg2c-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "rain in Rill Garden now pools only in the low ground instead of flooding the hilltop.",
-          "shelf": "gemini-halyard-rw0-build"
-        },
-        {
-          "kind": "new",
-          "text": "When the Cryptobiosphere rises, a small clip plays at the battlefield edge. The fight keeps going.",
-          "shelf": "grok-mini-player-build"
-        },
-        {
-          "kind": "art",
-          "text": "A giant plant-and-muscle form with a flytrap crown, a glowing heart, root arms and fern-root legs.",
-          "shelf": "grok-somatic-colossus-art"
-        },
-        {
-          "kind": "new",
-          "text": "Wear a mask in battle to hide who you are. You start with one; the other fifteen are in the shop and in battle drops.",
-          "shelf": "muse-masks-and-scholar-msk1-build"
-        }
-      ],
-      "behindTheScenes": 8
     }
   ]
 };

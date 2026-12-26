@@ -251,7 +251,7 @@
         const r = s.rules.colossus; if (!r || a.lentForm !== "colossus") return [];
         const no = H.Colossus.refusal(s, a);
         return [{ act: { type: "growColossus", actor: a.id }, label: `Grow the ${r.name} · ${r.ap} AP, ${r.pf} ΦF, ${r.bar} ULT`, cost: r.ap, off: !!no, why: no || "",
-          help: `Two tiles by two, right and down from where you stand, until you let it go, fall, or run out of room for it. Strikes reach ${r.reach} tiles at +${r.strikeAdd} potency. It walks ${r.moves} tiles a turn at most, and blasts hurt it more.` }];
+          help: `Two tiles by two, right and down from where you stand, until two of its parts are maimed, or you let it go, fall, or run out of room for it. One wound a round can land on it. Strikes reach ${r.reach} tiles at +${r.strikeAdd} potency. It walks ${r.moves} tiles a turn at most, and blasts hurt it more.` }];
       } },
     };
     H.actionCards ||= {};

@@ -1269,18 +1269,18 @@
         mid: { when: { round: 3 }, text: "The way out is still marked. You don't have to win this." },
         result: { player: "Nobody is left to take you in. The street goes quiet.", enemy: "The police have you now.",
           none: "Nobody is taken in today." } } },
-    // The Somatic Colossus (claude-somatic-colossus-spec C1). Appended last, as above.
+    // The Somatic Colossus (claude-somatic-colossus-spec C1, C2). Appended last, as above.
     theBorrowedBody: { id: "theBorrowedBody", name: "The Borrowed Body", minTier: 1, weight: 1,
       arenas: ["neoAndeanPlaza"], phase: "day", weather: "sunny", startAt: [2, 6],   // seven tiles by four of open plaza: room to grow and to walk
-      foes: { fixed: ["soldier"], at: [[5, 6]], lf: { soldier: 140 } },   // three tiles off: the big body is slow, and nobody should have to chase
+      foes: { fixed: ["soldier", "soldier"], at: [[5, 6], [5, 7]], lf: { soldier: 70 } },   // three tiles off: the big body is slow, and nobody should have to chase. Two of them, who aim at its arms and legs
       clear: [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
       lendForm: "colossus", lendGear: { id: "borrowed-bar", passive: { startingUltimateCharge: 100 } },   // the form, and the full bar that pays for it; both for this battle only
       quiet: true,
       objective: { kind: "classic" },
       text: {
-        open: "Something old and green has lent you its body. Open Gear and grow the Somatic Colossus: it takes 60 of your ultimate bar and stands two tiles wide and two deep, so leave room to your right and below you. It is slow, and it hits hard. It stays until you let it go.",
-        mid: { when: { round: 2 }, text: "Its Strikes reach two tiles from any edge. Everyone can reach you too, from all four sides, and a blast hurts a big body more. Letting go is free, but you can't grow it twice." },
-        result: { player: "The soldier is down. The roots loosen, and what is left standing is you.", enemy: "Even a body that size can be brought down. The roots let you go gently.",
+        open: "Something old and green has lent you its body. Open Gear and grow the Somatic Colossus: it takes 60 of your ultimate bar and stands two tiles wide and two deep, so leave room to your right and below you. It is slow, and it hits hard. Two of its four parts maimed will break it.",
+        mid: { when: { round: 2 }, text: "Its Strikes reach two tiles from any edge. The soldiers aim at its arms and legs: your status card says which parts are hurt, and only one wound a round can land. A second maimed part breaks it and leaves your next turn a short one. Letting go first is free, but you can't grow it twice." },
+        result: { player: "The soldiers are down. The roots loosen, and what is left standing is you.", enemy: "Even a body that size can be brought down. The roots let you go gently.",
           none: "The rounds run out, and the green thing takes its body back." } } },
   };
 

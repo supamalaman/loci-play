@@ -1488,9 +1488,9 @@
       const UI = root.ConceptCombatAllyCamp, call = UI && !testBattle() && !U.practiceBattle ? UI.called(U.account) : null;
       return call ? `<button type="button" class="cc-camp-notice" data-camp-notice>${esc(UI.callLine(allyPerson(call.id).name))}</button>` : "";
     }
-    function showAllyCamp() {
+    function showAllyCamp(to = {}) {
       const ov = $("ccOverlay"), UI = root.ConceptCombatAllyCamp; U.mode = "town"; stopAi(); host.classList.add("cc-setting-up"); ov.hidden = false; ov.classList.add("cc-town-host");
-      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, person: allyPerson, Town: TOWN, plays: !testBattle(), back: () => showTown() });
+      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, person: allyPerson, Town: TOWN, plays: !testBattle(), bead: to.bead === true, back: () => showTown() });
     }
     function showDive(from = "town", start) {
       const ov = $("ccOverlay"), UI = root.ConceptCombatDiveUI; U.mode = "town"; stopAi(); ov.hidden = false;
@@ -1588,6 +1588,70 @@
       };
     }
 
+    // A battle offer and its saved card use the same recipe. A fresh zero still
+    // prices its moves. A zero after a successful invocation needs a repeat or a revival.
+    function traditionWords(t, lg) {
+      const p = t.pattern || {}, L = root.ConceptCombatLegacy;
+      const readable = (id) => String(id || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_:>-]+/g, " ").trim().replace(/^./, c => c.toUpperCase());
+      const move = id => C.abilities[id]?.name || lg?.scribed?.find(d => d.id === id)?.name || readable(LB.partsOf(id, C)?.sourceName || id);
+      // The report also counts actions such as Stance and For You. Only
+      // manifested techniques pass through legacyPrice. Sealed Next pays separately.
+      const priced = id => !id.startsWith("boss_sealednext_") &&
+        (Object.hasOwn(C.abilities, id) || lg?.scribed?.some(d => d.id === id) || LB.partsOf(id, C)?.boss);
+      const strength = t.strength || 0, bonus = L.traditionBonus({ strength });
+      const pct = n => Math.round(n * 1000) / 10;
+      const discount = `${pct(bonus.control)}% fewer AP and ${pct(bonus.chargeDiscount)}% less ΦF`;
+      const title = t.name || p.lineOf || "Tradition";
+      if (p.technique) {
+        const name = move(p.technique);
+        const display = title.startsWith(`The ${p.technique} of `) ? title.replace(`The ${p.technique} of `, `The ${name} of `) : title;
+        return { title: display, repeat: `Use ${name} once.`, saves: priced(p.technique) ? `${name} costs ${discount}.` : "" };
+      }
+      if (p.sequence) {
+        const pair = p.sequence.split(">"), [first, second] = pair.map(move);
+        const raw = `'s Answer: ${pair[0]}, then ${pair[1]}`;
+        const display = title.endsWith(raw) ? title.slice(0, -raw.length) + `'s Answer: ${first}, then ${second}` : title;
+        const eligible = pair.filter(priced);
+        const saves = eligible.length === 2 ? `Each move costs ${discount}, even on its own.` :
+          eligible.length ? `Only ${move(eligible[0])} costs ${discount}, even on its own.` : "";
+        return { title: display, repeat: `Use ${first} then ${second}, back to back in one turn.`, saves };
+      }
+      if (p.lineOf) return { title, repeat: `Defeat ${p.lineOf} and win the battle. Only the first defeated boss in the lineup counts. Making peace won’t do it.` };
+      if (p.followUp) {
+        const rite = ({ ritual: "a ritual", riteComplete: "a completed rite", dreamSpace: "Dream Space" })[p.ritual] || readable(p.ritual) || "a ritual";
+        const next = move(p.followUp);
+        // Older generated titles can contain a raw event key or technique ID. Keep custom names intact.
+        const old = !t.name || title === "The Line of undefined" || title === `The ${p.ritual} of ${next}` || title === `The ${p.ritual} of ${p.followUp}`;
+        return { title: old ? `${rite === "a ritual" ? "Ritual" : readable(rite)} → ${next}` : title, repeat: `Follow ${rite} with ${next}. Make it your next technique, this round or next.` };
+      }
+      return { title, repeat: "This record has no readable pattern." };
+    }
+    function traditionCard(t, lg, index = null) {
+      const offer = index !== null, strength = t.strength || 0, dead = !offer && !LB.alive(t), need = LB.BOSS_STRENGTH;
+      const { title, repeat, saves } = traditionWords(t, lg);
+      const tier = root.ConceptCombatLegacy.traditionBonus({ strength }).tier;
+      const status = offer ? "Starts active at strength 0" : dead ? "Faded · strength 0" : !strength ? "New · active at strength 0" : `${tier} · strength ${strength}`;
+      const reward = saves ? (dead ? `When active again, ${saves}` : saves) : "Builds strength for boss arts. No technique discount.";
+      const growth = dead ? "Repeat it to restore strength 1 for free, or revive it now. Skip it next battle and it fades again." :
+        strength >= need ? "This Tradition qualifies for boss arts at the scribing desk." :
+        strength === 1 ? "Skip it next battle and it fades." : "";
+      const button = offer ? `<button type="button" data-found="${index}" aria-label="${esc(t.done ? "Founded" : "Found for 1 Inspiration")} · ${esc(title)}" ${t.done || (U.account.inspiration || 0) < 1 ? "disabled" : ""}>${t.done ? "Founded" : "Found for 1 Inspiration"}</button>` :
+        dead ? `<button type="button" data-revive="${esc(t.id)}" aria-label="Revive ${esc(title)} for free at strength 1">Revive for free · Strength 1</button>` : "";
+      return `<div class="cc-hall-offer" ${offer ? 'data-pattern' : `data-tradition="${esc(t.id)}" tabindex="-1"`}><div style="min-width:0;overflow-wrap:anywhere">
+        <b>${esc(title)}</b> <small>${esc(status)}</small>
+        <p>${esc(repeat)}</p><p>${esc(reward)}</p>${growth ? `<p class="cc-muted">${esc(growth)}</p>` : ""}
+        ${button ? `<p>${button}</p>` : ""}</div></div>`;
+    }
+    function traditionRules(lg) {
+      const need = LB.BOSS_STRENGTH, qualified = lg?.ledger?.traditions.filter(t => t.strength >= need).length || 0;
+      const desk = qualified ? `Boss arts open · ${qualified} qualifying ${qualified === 1 ? "Tradition" : "Traditions"}` : `Boss arts · One Tradition needs strength ${need}`;
+      return `<p><b>${esc(desk)}</b><br>In the Journal, choose Take apart on a completed study of a boss art with usable parts. Use them at the scribing desk before taking that art apart again. Access closes if every Tradition drops below ${need}.</p>
+        <p class="cc-muted">Repeat a pattern for +1 strength per battle. Miss it and lose 1. A new Tradition stays active at zero until it first grows. On a normal cast, only your best discount per move applies. Savings round to whole points.</p>`;
+    }
+    function traditionOfferBalance() {
+      const n = U.account.inspiration || 0;
+      return n < 1 ? "0 Inspiration left. You need 1 to found a Tradition." : `${n} Inspiration available.`;
+    }
     function showCodex(note = "", refused = false) {
       U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
       if (!LB) { ov.innerHTML = `<div class="cc-card"><p>The Codex is closed.</p><button type="button" id="ccCodexBack">← Back</button></div>`; $("ccCodexBack").onclick = () => showSetup(); return; }
@@ -1601,7 +1665,6 @@
       const copyBtn = (id) => { const p = LB.partsOf(id, C), T = root.ConceptCombatDeskMargin?.table?.transcribe; if (!p || !T || !(p.effects || []).length) return ""; const st = lg.journal?.studies?.[id], waived = !!(st?.complete && !st.transcribed), price = T.seeds + T.perComponent * (p.effects || []).length, off = lg.parts.some((x) => x.source === id) || (!waived && (U.account.seeds || 0) < price) || lg.transcribedAt?.[id] === (U.account.battles || 0); return ` <button type="button" data-copy-parts="${esc(id)}"${off ? " disabled" : ""}>Copy parts · ${waived ? "free: study complete" : `${price} Seeds`}</button>`; };   // landing 2 / B1e
       const shelfHeld = lg.memory.held.filter((id) => lg.scribed.some((d) => d.id === id)).length, shelfMax = root.ConceptCombatDeskMargin?.deskSlots?.(U.account), shelfUsed = shelfMax ? Math.min(shelfHeld, shelfMax) : 0;
       const shelfOpen = (() => { const t = root.ConceptCombatDeskMargin?.table?.desk, need = []; if (!shelfMax || !t) return ""; if (!((U.account.fame || 0) >= t.fameAt)) need.push(`fame ${t.fameAt}`); if (!((led.favor || 0) >= t.favorAt)) need.push(`favor ${t.favorAt}`); return need.length ? ` · ${need.join(" or ")} opens more` : ""; })();   // landing 2 / B2d: max 3 (1 + fame≥3 + favor≥4)
-      const pat = (t) => t.pattern?.technique ? nameOf(t.pattern.technique) : t.pattern?.sequence ? t.pattern.sequence.split(">").map(nameOf).join(" → ") : `the line of ${t.pattern?.lineOf}`;
       const studies = Object.values(lg.journal.studies);
       // Collapsible sections (Mala, 2026-10-30: "the Magistrate's codex is cluttered and needs drop down menus"): each section is a header (chevron, name, count, "N ready") that opens or closes its body in place. Closed by default; the choice, and the section you last acted in, are kept (CODEX_KEY).
       const cxOpen = codexOpenMap(), cx = (id, title, count, body) => `<section class="cc-cx ${cxOpen[id] ? "open" : ""}" data-cx="${id}"><h3><button type="button" class="cc-cx-head" data-cx-toggle="${id}" aria-expanded="${!!cxOpen[id]}" aria-controls="ccCx-${id}"><span class="cc-chev" aria-hidden="true">${cxOpen[id] ? "▾" : "▸"}</span>${title}<span class="cc-cx-n">${count}</span><span class="cc-cx-ready" hidden></span></button></h3><div class="cc-cx-body" id="ccCx-${id}" ${cxOpen[id] ? "" : "hidden"}>${body}</div></section>`;
@@ -1609,8 +1672,11 @@
         sysSeen = sysRows.filter((r) => (U.account.seenSystems || {})[r.k]);
       ov.innerHTML = `<div class="cc-card cc-town-hall cc-codex"><div class="cc-codex-head"><!-- slot: a keeper's face goes here --><h2>The Magistrate's Codex</h2></div><p class="cc-muted">${U.account.inspiration || 0} Inspiration · ${U.account.seeds} Seeds · favor ${led.favor || 0}. What your battles founded, what you've studied, what you hold, and what you can build.</p>
         ${note ? `<p class="cc-hall-note" role="status">${esc(note)}</p>` : ""}
-        ${cx("traditions", "Traditions", led.traditions.length, `${led.traditions.length ? led.traditions.map((t) => { const b = root.ConceptCombatLegacy.traditionBonus(t), dead = !LB.alive(t);
-          return `<div class="cc-hall-offer"><div><b>${esc(t.name)}</b> <small>${dead ? "faded" : `${b.tier} · strength ${t.strength}`}</small><p>${esc(pat(t))}${dead ? "" : ` · its techniques cost ${Math.round(b.control * 100)}% fewer AP and ${Math.round(b.chargeDiscount * 100)}% less ΦF`}.</p></div>${dead ? `<button type="button" data-revive="${esc(t.id)}">Revive</button>` : ""}</div>`; }).join("") : `<p class="cc-muted">None yet. Land the same technique three times in one battle (or the same two-technique turn twice) with an ally watching, then found it on the battle's report for 1 Inspiration.</p>`}`)}
+        ${cx("traditions", "Traditions", led.traditions.length, led.traditions.length
+          ? traditionRules(lg) + led.traditions.map(t => traditionCard(t, lg)).join("")
+          : `<p>Start a Tradition on a battle report for 1 Inspiration. Use one technique three times or repeat an ordered pair twice in a battle.</p>
+            <p>Finish with an ally present. Alone, keep a vow or use one technique four times to stand as your own witness.</p>
+            <p>A boss victory or a ritual followed by a technique can also leave a pattern. Repeat a ritual pair twice when alone.</p>`)}
         ${cx("journal", "Journal", studies.length, `${studies.length ? studies.map((st) => { const boss = !!LB.partsOf(st.technique, C)?.boss, canMem = LB.memorizable(st.technique, C), pr = lg.practice[st.technique] || 0;
           return `<div class="cc-hall-offer"><div><b>${esc(nameOf(st.technique))}</b> <small>${st.complete ? `study complete · practice ${pr}/${LB.MEMORIZE_AT}${pr < LB.MEMORIZE_AT ? " · +1 from its book or another study in battle" : ""}` : `${st.notes}/3 notes`}${boss ? " · boss art" : ""}</small></div>
             ${st.complete && !st.donated ? `<button type="button" data-donate="${esc(st.technique)}">Donate (+1 favor)</button>` : ""}${st.complete && canMem && !lg.memory.held.includes(st.technique) ? `<button type="button" data-memorize="${esc(st.technique)}" ${pr < LB.MEMORIZE_AT ? "disabled" : ""}>Memorize</button>` : ""}${st.complete && !canMem ? `<small class="cc-muted">can't be held: ${esc(LB.unmemorizableWhy(st.technique, C) || "sealed")}</small>` : ""}${st.complete && boss ? `<button type="button" data-take="${esc(st.technique)}" ${LB.legendary(lg) && !lg.parts.some(p=>p.source===st.technique) ? "" : "disabled"}>Take apart${LB.legendary(lg) ? "" : " (needs a legendary tradition)"}</button>` : ""}</div>`; }).join("") : `<p class="cc-muted">Empty. In battle, Observe ▸ Take notes on a technique a foe used: it spends your reaction. Three notes finish a study.</p>`}`)}
@@ -1630,7 +1696,12 @@
       ov.querySelectorAll("[data-cx-toggle]").forEach((h) => h.onclick = () => { const now = Date.now(); if (h.dataset.cxAt && now - h.dataset.cxAt < 450) return; h.dataset.cxAt = now;   // a double click toggles once
         const sec = h.closest(".cc-cx"), on = h.getAttribute("aria-expanded") !== "true"; setCodexOpen(h.dataset.cxToggle, on); h.setAttribute("aria-expanded", on); sec.classList.toggle("open", on); sec.querySelector(".cc-cx-body").hidden = !on; h.firstElementChild.textContent = on ? "▾" : "▸"; if (on) root.ConceptCombatKeeperUI?.say("fold:" + h.dataset.cxToggle); });
       ov.querySelectorAll(".cc-cx-body button").forEach((b) => b.addEventListener("click", () => setCodexOpen(b.closest(".cc-cx").dataset.cx, true)));   // the section you act in stays open after the screen redraws
-      ov.querySelectorAll("[data-revive]").forEach((b) => b.onclick = () => { const r = LB.revive(U.account.legacy, b.dataset.revive); r.ok ? save(r.legacy, `${r.tradition.name} is practised again.`) : showCodex(r.error, true); });
+      ov.querySelectorAll("[data-revive]").forEach((b) => b.onclick = () => {
+        const r = LB.revive(U.account.legacy, b.dataset.revive);
+        if (!r.ok) return showCodex(r.error, true);
+        save(r.legacy, `${traditionWords(r.tradition, r.legacy).title} revived for free · strength ${r.tradition.strength}.`);
+        [...ov.querySelectorAll("[data-tradition]")].find(row => row.dataset.tradition === r.tradition.id)?.focus();
+      });
       ov.querySelectorAll("[data-donate]").forEach((b) => b.onclick = () => { const r = LB.donate(U.account.legacy, b.dataset.donate); r.ok ? save(r.legacy, `Donated. Favor ${r.favor}: the Magistrate's shelves fill.`) : showCodex(r.error, true); });
       ov.querySelectorAll("[data-memorize]").forEach((b) => b.onclick = () => { const r = LB.memorizeStudy(U.account.legacy, b.dataset.memorize, C, LB.memoryUse(U.account).desk); r.ok ? save(r.legacy, `Memorized${r.evicted ? `; ${nameOf(r.evicted)} slips from memory` : ""}.`) : showCodex(r.error, true); });
       ov.querySelectorAll("[data-book]").forEach((b) => b.onclick = () => { const book = books.find((x) => x.id === b.dataset.book); if (!book || U.account.seeds < book.price) return;
@@ -2446,7 +2517,7 @@
         const u = BS?.uses(U.account, i); if (!u) return `<li><b>${esc(b.name || b.kind)}</b></li>`;
         const ask = U.swallowAsk === i ? `<p class="cc-bead-ask">This is your only ${esc(b.name || b.kind)} bead. Swallow it and you can't call it in your next battle.</p><button type="button" class="cc-item" data-swallow="${i}">Swallow it</button> <button type="button" class="cc-item" data-swallow-keep>Keep it</button>`
           : `<button type="button" class="cc-item" data-swallow${u.only ? "-ask" : ""}="${i}">Swallow one</button>`;
-        return `<li><b>${esc(b.name || b.kind)}${twins.length > 1 ? ` × ${twins.length}` : ""}</b><p>${esc(u.call)}</p><p class="cc-muted">${esc(u.keep)}</p>${u.canSwallow ? ask : ""}</li>`; }).join("")}</ul>` : `<p class="cc-muted">None. Weaken a wild monster below 40% and hold a capture ritual over it to make one.</p>`;
+        return `<li><b>${esc(b.name || b.kind)}${twins.length > 1 ? ` × ${twins.length}` : ""}</b><p>${esc(u.call)}</p>${u.keep ? `<p class="cc-muted">${esc(u.keep)}</p>` : ""}${u.canSwallow ? ask : u.camp ? (["setup", "town", "over"].includes(U.accountReturnMode) ? `<button type="button" class="cc-item" data-bead-camp>Open at Camp</button>` : `<p class="cc-muted">You can go to the Camp when this battle is over.</p>`) : ""}</li>`; }).join("")}</ul>` : `<p class="cc-muted">None. Weaken a wild monster below 40% and hold a capture ritual over it to make one.</p>`;
       return `<section class="cc-gaia-regard cc-beads"><h3>Beads · ${beads.length}</h3>${list}${tracker}</section>`;
     }
     // PD2: Pariah Dogs waiting for a name. Later is leaving them here: an unnamed dog stays out of the call list.
@@ -2497,8 +2568,8 @@
       const px = (base, kind, vendor, c = null) => { const camp = c && m.campaign && m.campaign.kind === MK.catchTier(c) ? { ...m.campaign, kind } : m.campaign; return MK.vendorPrice(base, vendor, c, { day: m.day, kind, floods: m.floods, campaign: camp, standing: m.standing[vendor] }); };
       const vesselRows = ["shard", "bead", "orb"].map((t) => `<li><b>${esc(SL.VESSEL_NAME[t])}</b> <small>stash ${v[t] || 0}</small> ${Object.keys(MK.VENDORS).map((id) => `<button type="button" class="cc-item" data-stall-vessel="${id}:${t}" ${(v[t] || 0) < 1 ? "disabled" : ""} title="${esc(MK.VENDORS[id].quirk)}">Sell ▸ ${esc(MK.VENDORS[id].name)} · ~${px(MK.RULES.resale[t], t, id)}</button>`).join(" ")}</li>`).join("");
       const penRows = pens.length ? pens.map((c, i) => { const tier = MK.catchTier(c), base = MK.catchBase(c);
-        if (c.free) return `<li><b>${esc(c.name)}</b> <small>${tier}-catch · ${c.maxLF} LF · apprentice shard: practice, not for sale</small> <button type="button" class="cc-item" data-stall-keep="${i}">Keep · bead progress</button></li>`;   // Mala, 2026-10-27
-        return `<li><b>${esc(c.name)}</b> <small>${tier}-catch · ${c.maxLF} LF</small> <button type="button" class="cc-item" data-stall-keep="${i}">Keep · bead progress</button> ${Object.keys(MK.VENDORS).filter((id) => id !== "bank").map((id) => `<button type="button" class="cc-item" data-stall-pen="${id}:${i}" title="${esc(MK.VENDORS[id].quirk)}">Sell ▸ ${esc(MK.VENDORS[id].name)} · ~${px(base, c.key, id, c)}</button>`).join(" ")}</li>`; }).join("") : `<li class="cc-muted">Empty pens. Seal foes in battle and they wait here.</li>`;
+        if (c.free) return `<li><b>${esc(c.name)}</b> <small>${tier}-catch · ${c.maxLF} LF · apprentice shard: practice, not for sale</small> <button type="button" class="cc-item" data-stall-keep="${i}">${c.key === "sasquatch" ? "Keep his bead" : "Keep · bead progress"}</button></li>`;   // Mala, 2026-10-27
+        return `<li><b>${esc(c.name)}</b> <small>${tier}-catch · ${c.maxLF} LF</small> <button type="button" class="cc-item" data-stall-keep="${i}">${c.key === "sasquatch" ? "Keep his bead" : "Keep · bead progress"}</button> ${Object.keys(MK.VENDORS).filter((id) => id !== "bank").map((id) => `<button type="button" class="cc-item" data-stall-pen="${id}:${i}" title="${esc(MK.VENDORS[id].quirk)}">Sell ▸ ${esc(MK.VENDORS[id].name)} · ~${px(base, c.key, id, c)}</button>`).join(" ")}</li>`; }).join("") : `<li class="cc-muted">Empty pens. Seal foes in battle and they wait here.</li>`;
       const camp = m.campaign ? `<p>Campaign: ${esc(m.campaign.kind)} goods ×${MK.RULES.campaignMul} for ${m.campaign.battles} more battle${m.campaign.battles === 1 ? "" : "s"}.</p>` : ["shard", "bead", "orb"].map((t) => `<button type="button" class="cc-item" data-stall-campaign="${t}" ${(U.account.seeds || 0) < MK.RULES.campaignCost ? "disabled" : ""}>Advertise ${t} · ${MK.RULES.campaignCost} Seeds</button>`).join(" ");
       const orderRows = m.orders.length ? m.orders.map((o, i) => { if (o.filled) return `<li class="cc-muted">Order ${esc(o.kind)} — filled.</li>`;
         const tierOrder = o.kind.startsWith("tier:") ? o.kind.slice(5) : null;
@@ -2743,6 +2814,7 @@
         ov.hidden = true; U.mode = resume; render();
         if (resume === "wait" && !U.s?.outcome) pump();
       };
+      ov.querySelector("[data-bead-camp]")?.addEventListener("click", () => showAllyCamp({ bead: true }));   // R-20261225-68
       ov.querySelectorAll("[data-swallow-ask]").forEach(b => b.onclick = () => { U.swallowAsk = +b.dataset.swallowAsk; showAccount(); });   // the only bead of its kind: ask first
       ov.querySelectorAll("[data-swallow-keep]").forEach(b => b.onclick = () => { U.swallowAsk = null; showAccount(); });
       ov.querySelectorAll("[data-swallow]").forEach(b => b.onclick = () => { U.swallowAsk = null; const BS = root.ConceptCombatBeadSwallow; const r = BS ? BS.swallow(U.account, +b.dataset.swallow, W?.data?.monsters) : { ok: false, error: "Swallowing is unavailable." }; if (r.ok) { U.account = r.account; saveAccount(); flashTip(r.line); showAccount(); } else flashTip(r.error); });   // swallow a bead (account/beads.js)
@@ -5448,6 +5520,7 @@
         out.push({ id: "ritual", at, label: `Capture ritual: ${m.name} · ${R.ap} AP`, off: !!no, why: no || "It is weak enough to bind. It hangs suspended while you chant: nothing can hit it and it cannot act. Hold still and unhurt for two of your turns and it becomes a bead." });
       }
       (p.beads || []).forEach((b, index) => {
+        if (b.kind === "sasquatch") return out.push({ id: "bead", index, label: "Sasquatch's bead · Open at Camp", off: true, why: A.sasquatchHome(U.account) ? "He is home already. This bead is a keepsake." : "There is only one of him. Open his bead at the Camp and he comes home for good." });
         const { at, why } = E.beastSpot(s, p.id, b), no = why || (p.tempo < R.beadAp ? `Needs ${R.beadAp} action points.` : "");   // the engine's own room check, a big creature's two by two included
         out.push({ id: "bead", index, at, label: `Release bead: ${b.name} · ${R.beadAp} AP`, off: !!no, why: no || `It fights beside you with ${Math.max(1, Math.ceil(b.maxLF * 0.5))} LF ${b.kind === "dream" && b.mind ? "and stays with you" : "for three turns, then goes back to the wild"}.` });
       });
@@ -6943,7 +7016,7 @@
       if (U.practiceBattle || U.s.focusedDreamTest || U.s.devPlayground || U.setupOpts?.devPlayground || testBattle()) return [];   // test battles never settle a stake (audit 1.3.449: a lost stake came back free; the playground bag farmed beads)
       const leader = E.anteLeader?.(U.s);
       if (!leader) return [];
-      const tender = (U.account.orbs?.length || 0) + (U.account.beads?.length || 0) + Math.max(0, (U.account.level || 1) - 1);
+      const tender = (U.account.orbs?.length || 0) + (U.account.beads || []).filter((b) => b.kind !== "sasquatch").length + Math.max(0, (U.account.level || 1) - 1);
       if (!tender) return [];
       const cd = U.account.stakeCooldowns?.[leader.character || leader.id] || 0;
       if (cd > 0) return [{ id: "stakes", label: `Propose stakes`, off: true, why: `Rematch cooldown: ${cd} battles left vs ${leader.name}.` }];
@@ -6957,7 +7030,7 @@
       ov.innerHTML = `<div class="cc-card cc-vow"><h2>Propose stakes ▸ ${esc(leader.name)}</h2>
         <p class="cc-muted">${esc(leader.name)} posts a bead (worth ${AN.lotValue(carry)}). Your lot, winner takes both; refusal is free and costs nothing. Round 1 only, before first blood. Leaving the fight before it ends forfeits your lot.</p>
         ${orbs.map((id, i) => row("orb", `${id}:${i}`, `Orb: ${id}`, `worth ${AN.RULES.values.orb}`)).join("")}
-        ${beads.map((b, i) => row("bead", `${i}`, `Bead: ${b.name || b.kind || "bead"}`, `worth ${AN.RULES.values.bead}`)).join("")}
+        ${beads.map((b, i) => b.kind === "sasquatch" ? "" : row("bead", `${i}`, `Bead: ${b.name || b.kind || "bead"}`, `worth ${AN.RULES.values.bead}`)).join("")}
         ${maxLv ? `<label>Levels <select id="ccStakesLv">${Array.from({ length: maxLv + 1 }, (_, n) => `<option value="${n}">${n ? `${n} (worth ${n * AN.RULES.values.level})` : "None"}</option>`).join("")}</select></label>` : ""}
         <p id="ccStakesTotal" class="cc-muted"></p>
         <label><input type="checkbox" id="ccStakesConceal"> Conceal the lots (face-down till the duel ends)</label>
@@ -7869,6 +7942,15 @@
           if (LB && U.s.legacy) {   // cultural legacy: traditions performed grow, idle ones decay, notes fill the journal, new patterns may be founded
             const boss = U.s.outcome.winner === "player" ? Object.values(U.s.actors).find((u) => u.boss && A.beaten(u)) : null;
             const st = LB.settle(U.account.legacy, U.s, { battle: U.s.legacy.battle, hero: "player", heroName: U.s.actors.player?.name || "you", successionClaim: boss ? boss.name : null, C });
+            const prior = U.account.legacy?.ledger?.traditions || [];
+            for (const t of st.legacy.ledger.traditions) {
+              const old = prior.find(prev => prev.id === t.id);
+              if (old && old.strength > t.strength) st.lines.push(`${traditionWords(t, st.legacy).title} loses 1 strength${t.strength ? ` (${t.strength})` : " and fades"}.`);
+            }
+            const wasOpen = prior.some(t => t.strength >= LB.BOSS_STRENGTH);
+            if (LB.legendary(st.legacy) !== wasOpen) st.lines.push(wasOpen
+              ? `Boss arts closed at the scribing desk. Bring one Tradition back to strength ${LB.BOSS_STRENGTH}.`
+              : "Boss arts opened at the scribing desk. Look in the Journal for a completed boss study with usable parts.");
             U.account.legacy = st.legacy; U.reward.lines.push(...st.lines); U.reward.legacyOffers = st.offers.map((o) => ({ ...o, done: false }));
           }
           const met = A.recordEmissary(U.account, A.emissaryMet(U.s)); U.account = met.account; U.reward.lines.push(...met.lines);
@@ -8008,8 +8090,9 @@
         ${sealedEnd ? `<section class="cc-campaign-outcome"><b>What the table records</b><p>${esc(sealedEnd)}</p></section>` : ""}
         ${U.campaignResult?.text ? `<section class="cc-campaign-outcome"><b>What the hearing records</b><p>${esc(U.campaignResult.text)}</p>${U.campaignResult.itemMessage ? `<p class="cc-muted">${esc(U.campaignResult.itemMessage)}</p>` : ""}</section>` : ""}
         ${params.campaign ? `<section class="cc-campaign-outcome"><b>${nextSceneTitle ? `Next vignette: ${esc(nextSceneTitle)}` : "Campaign progress saved"}</b><p>${nextSceneTitle ? "Continue to its setup to choose your approach and preparation interval." : "Return to the campaign screen to review your result."}</p><button class="cc-primary" type="button" id="ccCampaignContinue">${esc(campaignContinueLabel)}</button></section>` : ""}
-        ${U.reward?.legacyOffers?.length ? `<section class="cc-legacy-offers"><b>A pattern took shape</b> <span class="cc-muted">Found it as a tradition for 1 Inspiration (you have ${U.account.inspiration || 0}). Traditions grow each battle you perform them, and fade when you don't.</span>
-          ${U.reward.legacyOffers.map((o, i) => `<button type="button" class="cc-item" data-found="${i}" ${o.done || (U.account.inspiration || 0) < 1 ? "disabled" : ""}>${o.done ? "Founded" : "Found"}: ${esc(o.name)}</button>`).join("")}</section>` : ""}
+        ${U.reward?.legacyOffers?.length ? `<section class="cc-legacy-offers"><b>A pattern took shape</b>
+          <p data-tradition-balance role="status">${esc(traditionOfferBalance())}</p>${traditionRules(U.account.legacy)}
+          ${U.reward.legacyOffers.map((o, i) => traditionCard(o, U.account.legacy, i)).join("")}</section>` : ""}
         ${(U.s.postcards || []).map((card) => `<section class="cc-report-postcard"><b>Postcard from the Tourist · ${esc(card.quality)}</b><p class="cc-muted">${esc(card.message)} ${card.photoCount} distinct photos.</p>${postcardPhotos(card)}</section>`).join("")}
         <button type="button" id="ccOpenAccount">Manage gear & stash</button>
         ${U.teachMode && (U.teach.asked || U.teach.wisdom) ? `<div class="cc-teach-tally"><b>Teach mode</b> Inquiries answered ${U.teach.right} of ${U.teach.asked} · Wisdom heard ${U.teach.wisdom}</div>` : ""}
@@ -8026,7 +8109,9 @@
         const r = LB.found(U.account.legacy, o, { heroName: U.s.actors.player?.name || "you", battle: U.s.legacy?.battle });
         if (!r.ok) return;
         U.account.legacy = r.legacy; U.account.inspiration = (U.account.inspiration || 0) - 1; o.done = true; saveAccount();
-        b.textContent = `Founded: ${o.name}`; b.disabled = true;
+        b.textContent = "Founded"; b.disabled = true;
+        b.setAttribute("aria-label", `Founded · ${traditionWords(o, r.legacy).title}`);
+        el.querySelector("[data-tradition-balance]").textContent = traditionOfferBalance();
         if ((U.account.inspiration || 0) < 1) el.querySelectorAll("[data-found]").forEach((x) => { x.disabled = true; });
       }));
       el.querySelector("#ccCampaignContinue")?.addEventListener("click", () => opts.onCampaignContinue?.());

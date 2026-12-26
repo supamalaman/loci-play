@@ -745,8 +745,13 @@
       if (inst?.piercing && tgt.status.ward && dmg > 0) notes.push(`Piercing: the strike passes through the ward (${tgt.status.ward.protection} protection untouched).`);
       const willThroughHide = !!(inst?.carriesWill && tgt.status.ward?.hide && dmg > 0);   // Mala 2026-11-02: Steel will goes through a borrowed hide (Hidefruit counter)
       if (willThroughHide) notes.push(`Steel will: the blow goes through the borrowed hide (${tgt.status.ward.protection} protection untouched).`);
+      const echoStackedBypass = !!(inst?.echoGuardBypass && (tgt.states?.contradiction?.count ?? 0) > 0 && s.paradoxEchoBypassed?.[tgt.id] !== s.round);
       if (tgt.status.ward && dmg > 0 && !inst?.directHit && !sealedHit && !inst?.piercing && !willThroughHide) {
-        const w = tgt.status.ward; const absorbed = Math.min(w.protection, dmg); warded = absorbed; wardHide = !!w.hide; wardBroke = w.protection - absorbed <= 0;
+        const w = tgt.status.ward;
+        const bypass = echoStackedBypass ? Math.min(w.protection, inst.echoGuardBypass) : 0;
+        const effProt = Math.max(0, w.protection - bypass);
+        if (bypass > 0 && !s.preview) (s.paradoxEchoBypassed ||= {})[tgt.id] = s.round;
+        const absorbed = Math.min(effProt, dmg); warded = absorbed; wardHide = !!w.hide; wardBroke = w.protection - absorbed <= 0;
         w.protection -= absorbed; dmg -= absorbed;
         notes.push(`${w.label || "Fortress ward"} absorbs ${absorbed} (${w.protection} left).`);
         if (w.protection <= 0) { tgt.status.ward = null; notes.push("The ward breaks."); }
@@ -1432,7 +1437,7 @@
         for (const id of ids) {
           const from = under.find((m) => rows[m.kind]?.effects?.ally?.state === id), held = u.states?.[id];
           if (from) {
-            const inst = held || H.States.grant(s, u, id, { by: from.owner }); if (!inst) continue;
+            const inst = held || (H.States.benefitsLocked(s, u) ? null : H.States.grant(s, u, id, { by: from.owner })); if (!inst) continue;   // locked by This Statement Is False: asked again after every action, so it waits without a line each time
             const bond = under.some((m) => m.owner === u.id && rows[m.kind]?.effects?.ally?.state === id) ? mossbond(u) : 0;
             inst.at = [u.x, u.y]; delete inst.off; if (bond) inst.bond = bond; else delete inst.bond;
           } else if (held && !bondHolds(s, u, held, !!only, mover)) H.States.remove(s, u, id, held.at[0] === u.x && held.at[1] === u.y ? "the moss under them gave out" : "off the moss");
