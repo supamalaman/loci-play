@@ -56,6 +56,36 @@ code, kbd { font: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) ui
 .cch-go:hover { filter: brightness(1.08); }
 .cch-secret { background: #b0414f !important; color: #fff6f0 !important; }   /* the sealed fight stands apart from the gold Continue */
 .cch-secret:disabled { background: #3a3d44 !important; color: #9a9ea8 !important; cursor: default; filter: none; }
+
+/* Story Mode on the home screen. Extend the campaign controls from combat.css with the portrait and name picker. */
+#storyPanel .story-people { grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(208px * var(--pn-text-step))),1fr)); min-width:0; }
+#storyPanel .story-card { position:relative; display:grid; min-width:0; }
+#storyPanel .story-person { display:grid; grid-template-columns:minmax(0,34%) 1fr; gap:10px; min-height:96px; padding:8px 12px 8px 6px; border-color:#7582b7; color:#e6ebff; text-align:left; }
+#storyPanel .story-person input { width:1px; height:1px; }
+#storyPanel .story-person img { width:100%; height:78px; image-rendering:auto; object-position:center bottom; align-self:end; }
+.story-person span { overflow-wrap:anywhere; line-height:1.35; }
+.story-card:has(.story-alt) span { padding-bottom:36px; }
+#storyPanel .story-alt { position:absolute; left:38%; bottom:8px; padding:5px 9px; min-height:30px; max-width:60%; margin:0; font-size:inherit; }
+#storyPanel .story-alt[aria-pressed=true] { background:#f0d486; color:#142142; }
+#storyPanel .story-person:hover { border-color:#ced7ff; }
+#storyPanel .story-person:has(input:checked) { border-color:#f0d486; color:#ffe6a8; background:#293765; box-shadow:0 0 0 1px #f0d486; }
+#storyPanel .story-person:has(input:focus-visible), #storyPanel :is(input,button,select):focus-visible { outline:3px solid #fff; outline-offset:2px; }
+.story-name-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px 12px; align-items:center; margin:0 0 16px; }
+#storyPanel .story-name-row label { color:#f0d486; font:inherit; font-weight:700; }
+#storyName { min-width:0; width:100%; font:inherit; background:#0b1030; color:#f3f3ff; border:1px solid #8696cf; border-radius:6px; padding:8px 10px; }
+#storyName::placeholder { color:#b8c2e5; }
+#storyName[aria-invalid=true] { border-color:#ffac9f; }
+#storyPanel #storyRandomName { margin:0; min-height:38px; }
+#storyNameNote { grid-column:1/-1; color:#ffdaca; }
+#storyNameNote:empty { display:none; }
+#storyCharacterHint, #storyPanel p, .story-character-choice b { overflow-wrap:anywhere; }
+#storyPanel .story-character-choice:has(img) { grid-template-columns:64px minmax(0,1fr); column-gap:14px; align-items:center; }
+.story-character-choice img { grid-row:1 / span 3; width:64px; height:64px; object-fit:contain; }
+@media (max-width:600px) {
+  .story-name-row { grid-template-columns:minmax(0,1fr) auto; }
+  #storyPanel .story-name-row label { grid-column:1/-1; }
+}
+
 .walks-compact { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
 .walks-compact .wc-title { font-size: max(var(--pn-text-floor), calc(16px * var(--pn-text-step))); }
 .walks-compact .wc-dek { -webkit-line-clamp: 2; }

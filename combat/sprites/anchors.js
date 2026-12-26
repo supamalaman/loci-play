@@ -1386,9 +1386,12 @@
     "monkey-king": {
       "block": {"x":260,"y":117,"w":50,"tilt":0},
       "cast": {"x":305,"y":196,"w":50,"tilt":0},
+      "dodge": {"x":255,"y":116,"w":50,"tilt":7},
       "idle": {"x":221,"y":110,"w":50,"tilt":0},
+      "knockback": {"x":225,"y":91,"w":50,"tilt":-20},
       "knocked-out": {"x":371,"y":131,"w":50,"tilt":15},
       "punch": {"x":303,"y":118,"w":50,"tilt":0},
+      "ultimate": {"x":376,"y":251,"w":50,"tilt":8},
       "walk": {"x":314,"y":77,"w":50,"tilt":0}
     },
     "musician": {

@@ -37,6 +37,11 @@
     surveyFlag:    { name: "Survey flag",       rarity: "uncommon", biomes: ["rim", "terrace"], effect: { observe: 1 }, text: "Reveal one enemy technique (a free Observe)." },
     sandbag:       { name: "Sandbag",           rarity: "uncommon", biomes: ["wetland", "quarry"], effect: { placeBarrier: { protection: 15, duration: 2 } }, text: "Place a 1-tile wall (15 protection, 2 turns)." },
     trailMix:      { name: "Trail mix",         rarity: "common",   biomes: [], dropWeight: 2, effect: { actionPoints: 25 }, text: "+25 action points this turn." },
+    // R-20261225-158. These four finds stay in the Kit until sold.
+    tarnishedCoin: { name: "Tarnished coin", rarity: "rare", biomes: [], dropOnly: true, outsideBattle: true, effect: { keepsake: true }, text: "A green rim hides the date on this coin." },
+    oldCompass:    { name: "Old compass",    rarity: "rare", biomes: [], dropOnly: true, outsideBattle: true, effect: { keepsake: true }, text: "The needle has rusted in place." },
+    clayFigurine:  { name: "Clay figurine",  rarity: "rare", biomes: [], dropOnly: true, outsideBattle: true, effect: { keepsake: true }, text: "A thumbprint survives in the clay." },
+    buriedRation:  { name: "Buried ration",  rarity: "rare", biomes: [], dropOnly: true, outsideBattle: true, effect: { keepsake: true }, text: "A collector might buy this sealed ration. Leave it sealed." },
     // dropOnly: map drops only — never post-battle loot or shop stock (Mala, 2026-10-13).
     dreamFish:     { name: "Dream fish",        rarity: "common",   biomes: [], dropOnly: true, effect: { ultCharge: 20 }, text: "+20 ultimate charge. Caught in the battle's water; the road to a dream." },
     coolantCell:   { name: "Coolant cell",      rarity: "common",   biomes: [], dropOnly: true, effect: { heal: 4 }, text: "Heal 4 LF. Shaken out of a data center." },
@@ -710,6 +715,10 @@
     const maskDef = masks[id] || null;   // MSK1: hovering a mask reads the row's own words
     if (maskDef) return { name: maskDef.name, effect: maskDef.effect, detail: "", text: `${maskDef.name}. ${maskDef.text} It hides who you are until a foe sees through it or you strike. Taking it off is free.` };
     const def = consumables[id] || null, wild = o.wild || null, e = def?.effect || (wild ? { wild: String(id) } : {}), name = def?.name || wild?.name || String(id);
+    if (e.keepsake) {
+      const detail = "Sell it for Seeds. It cannot be used in a fight.";
+      return { name, effect: def.text, detail, text: `${def.text} ${detail}` };
+    }
     const ap = o.ap, sentences = [];   // no default price: without an ap the text names none (a wrong number is worse than none)
     if (e.heal && e.healAdjacentAllies) sentences.push(`Heals ${e.heal} LF, and ${e.healAdjacentAllies} LF to each hurt ally beside you.`);
     else if (e.heal) sentences.push(`Heals ${e.heal} LF.`);

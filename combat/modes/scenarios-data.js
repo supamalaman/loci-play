@@ -1171,7 +1171,7 @@
     hitSquadTeam: { id: "hitSquadTeam", name: "The Team Fight", minTier: 2, weight: 1,
       arenas: "any", chainOnly: true, foes: { squad: true, boss: { "boss-tallyman": "tallyman" } }, objective: { kind: "classic" },
       text: {
-        open: "Squad 1, called by Log 10: Tallyman, Mangaka, Monkey King, Special Agent Grey, Bard.",
+        open: "Squad 2, called by Log 13: Tallyman, Mangaka, Monkey King, Special Agent Grey, Bard.",
         mid: { when: { round: 3 }, text: "Five hunters, one call each. Read which habit is being hunted and refuse its price.",
           short: "One call per hunter. Read which habit is being hunted and refuse its price." },
         result: { player: "The squad falls back to study the tape. They will come again with a proposal.",

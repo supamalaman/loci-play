@@ -10,9 +10,40 @@
   const knownCrime = (kind) => Object.hasOwn(crimes, kind);
   const signature = (entry) => JSON.stringify([entry.kind, entry.victim?.classId, entry.victim?.name, entry.real]);
   const isOpen = (entry) => !entry.absolved;
+  // LI4: the warrant for running from the police (law/dispatch.js ranAway). It stays open until a court acquits or the sentence is served, tried or not.
+  const ran = (entry) => entry.kind === "warrant" && (entry.fled === true || /^pursuit:/.test(entry.source || ""));   // the source: a run saved before the mark existed
+  const fledWarrant = (record) => normalize(record).entries.find((entry) => isOpen(entry) && ran(entry)) || null;
+  // Who the FBI comes for this battle (LI4, R-20261223-95): the open warrant, or null. `kind` is what the battle drew (modes/scenarios.js choose).
+  // Plain and themed battles only, about two in three, so one in four of those is about one battle in six. Never two visits in a row.
+  const FBI = { chance: 1 / 4, kinds: ["plain", "theme"], notTheme: ["heist"] };
+  function fbiVisit(account, { seed = 0, kind = null, theme = null } = {}) {
+    const warrant = fledWarrant(account.record), last = normalize(account.record).fbi, battles = account.battles || 0;
+    if (!warrant || !FBI.kinds.includes(kind) || FBI.notTheme.includes(theme) || (last != null && battles - last <= 1)) return null;
+    let h = 2166136261; for (const c of `${seed}:fbi:${battles}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296 < FBI.chance ? warrant : null;
+  }
+  const noteVisit = (account) => ({ ...account, record: { ...normalize(account.record), fbi: account.battles || 0 } });
 
   function normalize(saved) {
-    const entries = (Array.isArray(saved?.entries) ? saved.entries : []).filter((entry) => entry && knownCrime(entry.kind));
+    // R-20261225-140: before LI4, fighting free and running again could leave two open flight rows.
+    // Use the same fold for a loaded save and a fresh run. Repeats update in place, so array order need not be battle order.
+    const entries = [];
+    let flight = -1;
+    for (const entry of Array.isArray(saved?.entries) ? saved.entries : []) {
+      if (!entry || !knownCrime(entry.kind)) continue;
+      if (ran(entry) && isOpen(entry)) {
+        if (flight >= 0) {
+          const prior = entries[flight];
+          const first = (prior.firstBattle ?? prior.battle) <= (entry.firstBattle ?? entry.battle) ? prior : entry;
+          const latest = prior.battle > entry.battle ? prior : entry;
+          entries[flight] = { ...latest, id: first.id, firstBattle: first.firstBattle ?? first.battle, n: (prior.n || 1) + (entry.n || 1) };
+          continue;
+        }
+        flight = entries.length;
+      }
+      entries.push(entry);
+    }
     const closed = entries.filter((entry) => !isOpen(entry));
     const expired = new Set(closed.slice(0, Math.max(0, closed.length - HISTORY_LIMIT)));
     return {
@@ -20,6 +51,7 @@
       seen: Number.isInteger(saved?.seen) ? saved.seen : 0,
       law: Number.isInteger(saved?.law) ? Math.min(0, saved.law) : 0,
       settledBattle: Number.isInteger(saved?.settledBattle) ? saved.settledBattle : null,
+      ...(Number.isInteger(saved?.fbi) ? { fbi: saved.fbi } : {}),   // LI4: battles fought when the FBI last came
     };
   }
 
@@ -101,7 +133,7 @@
     const breaches = cls.courtBreaches || Object.entries(cls.lawEvidence?.player || {}).flatMap(([by, entries]) =>
       entries.map((entry) => ({ ...entry, by })));
     record.entries = record.entries.map((entry) => ({ ...entry }));
-    const bySource = new Map(record.entries.filter((entry) => isOpen(entry) && !entry.tried)
+    const bySource = new Map(record.entries.filter((entry) => isOpen(entry) && (!entry.tried || ran(entry)))   // a warrant somebody fought their way out of can be heard again
       .map((entry) => [`prior:${entry.id}`, entry]));
     for (const breach of breaches) {
       const entry = add("statuteBreach", { by: breach.by, source: breach.courtKey, grade: breach.grade });
@@ -114,6 +146,7 @@
       if (warrant.target !== "player") continue;
       const matched = breaches.filter((breach) => breach.by === warrant.by);
       const entry = add("warrant", { by: warrant.by, source: warrant.courtKey, grade: matched.length || warrant.fled ? "witnessed" : "unproven", real: matched.length > 0 || !!warrant.fled });   // fled: the police watched them run (pursuit)
+      if (warrant.fled) entry.fled = true;
       if (warrant.courtKey) bySource.set(warrant.courtKey, entry);
       if (warrant.disposition === "acquitted") resolve(entry, "acquitted");
       if (warrant.disposition === "punished") resolve(entry, "guilty", warrant.sentence || "Judgment");
@@ -197,7 +230,8 @@
 
     const entries = record.entries.slice();
     for (const entry of batch) {
-      const index = entries.findIndex((old) => old.tried === entry.tried && old.verdict === entry.verdict && old.severity === entry.severity &&
+      if (ran(entry) && isOpen(entry)) { entries.push(entry); continue; }   // normalize below folds open flights across verdicts
+      const index = entries.findIndex((old) => ran(old) === ran(entry) && old.tried === entry.tried && old.verdict === entry.verdict && old.severity === entry.severity &&
         (isOpen(old) && isOpen(entry) || old.battle === entry.battle && old.absolved?.how === entry.absolved?.how && old.absolved?.sentence === entry.absolved?.sentence) && signature(old) === signature(entry));
       if (index < 0) entries.push(entry);
       else {
@@ -210,5 +244,5 @@
     return { account: { ...account, record: normalize(record) }, lines };
   }
 
-  return { normalize, priors, settle, lawView, review, turnIn };
+  return { FBI, fledWarrant, fbiVisit, noteVisit, normalize, priors, settle, lawView, review, turnIn };
 });

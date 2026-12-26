@@ -1,0 +1,9 @@
+{
+  "origin": ["#shore#", "#garden#", "#ridge#", "#islands#", "#market#", "#valley#"],
+  "shore": ["Avelú Neriol", "Ishara Velun", "Sélin Bria", "Luaro Cevin", "Elani Darro", "Fiora Sennel", "Tevan Alíro", "Esméa Torel"],
+  "garden": ["Meilin Ruon", "Kairu Senmi", "Naomiya Koto", "Hayan Sori", "Boan Yulai", "Suyin Raku", "Daí Noren", "Yeonmi Daeul"],
+  "ridge": ["Tovren Skala", "Astri Fenlo", "Rúnel Torsen", "Mikka Veyr", "Vesna Koril", "Lenka Isel", "Oldren Mirov", "Talis Varru"],
+  "islands": ["Kailuae Pōri", "Moani Taveo", "Anela Kuaro", "Taveli Makoa", "Tevai Rōni", "Kaʻiola Nohea", "Manoa Vaire", "Hāli Aroti"],
+  "market": ["Sahen Javidu", "Naveera Kesh", "Rahimé Talun", "Ziya Nalem", "Ilyan Farou", "Yara Benaliq", "Samiré Jahan", "Aravi Khorel"],
+  "valley": ["Nayeli Sondé", "Oluva Ekiri", "Amari Zolen", "Deka Osuni", "Benu Sayo", "Kemi Oraye", "Zuri Nalé", "Isaro Bedi"]
+}

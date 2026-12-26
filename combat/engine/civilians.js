@@ -19,20 +19,27 @@
     is: (u) => !!u && u.side === "civilian",
     hostileTo: (s, side) => !!s.civilians?.hostileTo.includes(side),
     sideName: (side) => (side === "player" ? "the player's side" : side === "enemy" ? "the opposing side" : `the ${side} side`),
+    // A warrant is between the FBI and one person (LI4): hitting an agent angers the agents and nobody else, and they carry no grudge of the crowd's.
+    angry(s, u, side) { return Roster.onWarrant(u) ? !!s.law?.warrant?.hostileTo?.includes(side) : this.hostileTo(s, side); },
     atWar(s, a, t) {
       if (!a || !t) return true;
-      if (onDuty(a)) return t.side !== "civilian" && t.side !== a.side && (this.hostileTo(s, t.side) || isThief(t) || t.id === a.hunting);
-      if (onDuty(t) && (isThief(a) || t.hunting === a.id)) return true;   // the quarry fights back
+      if (onDuty(a)) return t.side !== "civilian" && t.side !== a.side && (this.angry(s, a, t.side) || (isThief(t) && !Roster.onWarrant(a)) || t.id === a.hunting);
+      if (onDuty(t) && ((isThief(a) && !Roster.onWarrant(t)) || t.hunting === a.id)) return true;   // the quarry fights back
       if (a.side === "civilian") return t.side !== "civilian" && this.hostileTo(s, t.side);
-      if (t.side === "civilian" || onDuty(t)) return this.hostileTo(s, a.side);
+      if (t.side === "civilian" || onDuty(t)) return this.angry(s, t, a.side);
       return true;
     },
     blocked(s, src, tgt) {
-      if (src && tgt && onDuty(src) && (isThief(tgt) || tgt.id === src.hunting)) return false;
-      return !!src && !!tgt && (src.side === "civilian" || onDuty(src)) && tgt.side !== "civilian" && tgt.side !== src.side && src.id !== tgt.id && !this.hostileTo(s, tgt.side);
+      if (src && tgt && onDuty(src) && ((isThief(tgt) && !Roster.onWarrant(src)) || tgt.id === src.hunting)) return false;
+      return !!src && !!tgt && (src.side === "civilian" || onDuty(src)) && tgt.side !== "civilian" && tgt.side !== src.side && src.id !== tgt.id && !this.angry(s, src, tgt.side);
     },
     attacked(s, src, tgt) {
       if (!src || !tgt || src.id === tgt.id || !s.actors[src.id] || src.side === tgt.side || src.side === "civilian" || (tgt.side !== "civilian" && !onDuty(tgt)) || s.preview || src.mirrorOf || tgt.mirrorOf || H.astralRegionOf?.(s, tgt.x, tgt.y) !== "land") return;   // mirrors and pockets (astral, deep): no civilian law there (Mala, 2026-10-26; Sunken BD1, hand-merged into ER1's part at the 1.3.578 stage)
+      if (Roster.onWarrant(tgt)) {
+        const against = (((s.law ||= {}).warrant ||= {}).hostileTo ||= []);
+        if (!against.includes(src.side)) { against.push(src.side); log(s, { kind: "faction", actor: tgt.id, target: src.id, text: `${src.name} attacks ${tgt.name}: the FBI is now hostile to ${this.sideName(src.side)}.` }); }
+        return;   // and nobody else is called over it
+      }
       const book = (s.civilians ||= { hostileTo: [], members: [] });
       if (tgt.side === "civilian" && !book.members.includes(tgt.id)) book.members.push(tgt.id);
       if (!book.hostileTo.includes(src.side)) {
@@ -43,7 +50,7 @@
     },
     // The muscle: a standing officer without a case takes it; otherwise one backup roll per round.
     respond(s, src, tgt) {
-      const free = Object.values(s.actors).find((u) => !u.defeated && !u.notArrived && onDuty(u) && !u.hunting);
+      const free = Object.values(s.actors).find((u) => !u.defeated && !u.notArrived && onDuty(u) && !Roster.onWarrant(u) && !u.hunting);
       const reason = isCop(tgt) ? "officerHarmed" : "harm", didHarm = isCop(tgt) ? "attacked an officer" : "harmed a civilian";   // officers wear civilian colors; the charge names the victim truly
       if (free) {
         free.hunting = src.id; free.forceTarget = src.id; free.forceTargetUntil = 999;
@@ -110,6 +117,6 @@
       return a;
     },
   };
-  const policeRound = (s) => { Roster.takeRound(s, H); H.Dispatch?.pursuitRound(s, H); };   // the Heist's police, and the pursuit's next squad
+  const policeRound = (s) => { Roster.takeRound(s, H); H.Dispatch?.pursuitRound(s, H); H.Dispatch?.warrantRound(s, H); };   // the Heist's police, the pursuit's next squad, and the FBI
   return { Civilian, isCop, onDuty, canArrest: Roster.canArrest, policeRound, isThief };
 });

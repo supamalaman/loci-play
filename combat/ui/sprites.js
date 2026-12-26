@@ -301,6 +301,8 @@
   FACE_ART.pip ||= ["neutral"];   // its other four are named for the Bestiary keeper, not for these moods
   const asleepKaipo = (a) => a.companion?.key === "kaipo" && !!a.knockedOut;   // asleep where he curled up: still drawn, never as a body
   const PORTRAIT_FILES = new Set(["mosaic", "aziza-tenant", "kaipo", "cat-owl", "magical-slug", "the-investor", "aziza", "bengal-tiger", "botanical", "cactusguard", "cactuswar", "cryptobiosphere", "gaia-form", "gambler", "hermes", "instar-imago", "instar-larva", "instar-pupa", "kaikeyi", "kraken", "maid-vocational", "manavu-anti-gravity-blue", "manavu-anti-gravity-soldier", "manavu-future-warrior-crimson-reptilian", "manavu-future-warrior-white-jacket-gunner", "manavu-space-admin-bronze-hooded", "manavu-space-admin-crimson-horned", "mitsuko", "neo-warden-cyborg", "neo-warden-nature", "neo-warden-tallyman", "oak", "owl-observer", "pariah-dog", "pip", "pixel-treant", "remora-adventurer", "scarred-tomboy-warrior", "talisman", "teal-eel", "tomboy-warrior", "triumvirate_hero", "wild-chicken"]);   // their faces are saved as portrait-<x>.png
+  // Story Mode's six people (claude-story-people-cut). Only the sixth came with more moods; the rest always show neutral.
+  for (const key of ["civilian-1", "civilian-2", "civilian-3", "civilian-4", "civilian-5", "civilian-5b", "civilian-6"]) { FACE_ART[key] = key === "civilian-6" ? ["neutral", "happy", "angry", "surprised"] : ["neutral"]; PORTRAIT_FILES.add(key); }
   const faceFile = (sprite, expression = "neutral") => {
     if (sprite && sprite.startsWith("tsukumogami")) {   // Tsukumogami: every type shares the house mecha's five faces
       const has = ["neutral", "happy", "angry", "sad", "surprised"];

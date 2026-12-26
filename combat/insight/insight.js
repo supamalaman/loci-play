@@ -132,6 +132,7 @@
       rareMonsterSummon ||= !!effect.rareMonsterSummon;
       if (effect.extra) for (const [k, v] of Object.entries(effect.extra)) {   // passive effects carried by a trait (Supers)
         if (k === "channelDamageMul") { extra.channelDamageMul ||= {}; for (const [c, m] of Object.entries(v)) extra.channelDamageMul[c] = (extra.channelDamageMul[c] || 1) * m; }
+        else if (k.endsWith("Mul") && typeof v === "number") extra[k] = (typeof extra[k] === "number" ? extra[k] : 1) * v;
         else extra[k] = typeof v === "number" && typeof extra[k] === "number" ? extra[k] + v : v;
       }
       uncontrolledDreamSummons ||= !!effect.uncontrolledDreamSummons;

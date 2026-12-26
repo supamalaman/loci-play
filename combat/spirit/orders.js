@@ -241,7 +241,7 @@
       if ((side === "player" && !s.rules?.evenSides) || s.shotsCalled[side]) continue;   // the player conducts their own (evenSides: the neutral benches have no player); each leader calls it once a battle
       const cache = SP?.cached(s, side, H);
       const leader = Object.values(s.actors || {}).find((u) => u.side === side && living(u) && SP?.cached(s, side)?.roles?.[u.id] === "leader");
-      const focus = cache?.signals?.focus;
+      const focus = leader?.eventRole === "warrant" ? leader.hunting : cache?.signals?.focus;   // LI4: an agent leading calls out the one they came for, never somebody they may not touch
       if (!leader || !focus || !s.actors?.[focus] || s.actors[focus].defeated) continue;
       let issued = false;
       for (const id of watchers(s, side, [leader.id])) {

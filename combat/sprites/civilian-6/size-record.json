@@ -1,0 +1,311 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "qa-evidence/src-civilian-6.jpeg",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    242,
+    355
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    238,
+    351
+   ],
+   "foot_point_px": [
+    121.0,
+    351
+   ],
+   "sha256": "fb777cc30dcf2443c494581ceafd9c8d6d77da2c13d50fdfb70c630ac02d10e4"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    261,
+    402
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    257,
+    398
+   ],
+   "foot_point_px": [
+    130.5,
+    398
+   ],
+   "sha256": "d4a46d43a878f6b83172799e18ca36e56698bdf4d74723ed5420a93f05f92681"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    388,
+    360
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    384,
+    356
+   ],
+   "foot_point_px": [
+    194.0,
+    356
+   ],
+   "sha256": "bbd4e2d38bc406916d49a56a37e6021c34360af1d53690f8d745a04971187a8a"
+  },
+  "cast.png": {
+   "pixel_size": [
+    388,
+    360
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    384,
+    356
+   ],
+   "foot_point_px": [
+    194.0,
+    356
+   ],
+   "sha256": "bbd4e2d38bc406916d49a56a37e6021c34360af1d53690f8d745a04971187a8a"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    247,
+    362
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    243,
+    358
+   ],
+   "foot_point_px": [
+    123.5,
+    358
+   ],
+   "sha256": "cfb0333c51d94a1ceec6e66931d9f1f843b2a490ac6d02eea6990e3148ccf6e6"
+  },
+  "idle.png": {
+   "pixel_size": [
+    187,
+    389
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    183,
+    385
+   ],
+   "foot_point_px": [
+    93.5,
+    385
+   ],
+   "sha256": "994543a810eab06eef097fac8f968269e4c4a8fd80f93a7ae9e744c236fbe3cc"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    251,
+    380
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    247,
+    376
+   ],
+   "foot_point_px": [
+    125.5,
+    376
+   ],
+   "sha256": "1dac1403414a670e4fd8b904084968510d6b174fa9af8dc4f656b8b858975841"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    430,
+    117
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    426,
+    113
+   ],
+   "foot_point_px": [
+    215.0,
+    113
+   ],
+   "sha256": "352ed36babbb73db146be703f886174656957b938412b91a47fb12171fef2a94"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    430,
+    381
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    426,
+    377
+   ],
+   "foot_point_px": [
+    215.0,
+    377
+   ],
+   "sha256": "6a13bb6d0553128ab69011e18b8004d83874ed09ccb886de2035866dd43957d9"
+  },
+  "portrait-determined.png": {
+   "pixel_size": [
+    430,
+    381
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    426,
+    377
+   ],
+   "foot_point_px": [
+    215.0,
+    377
+   ],
+   "sha256": "6a13bb6d0553128ab69011e18b8004d83874ed09ccb886de2035866dd43957d9"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    431,
+    390
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    427,
+    386
+   ],
+   "foot_point_px": [
+    215.5,
+    386
+   ],
+   "sha256": "d8c1890fb73a4c7e5663f6d0b9ead86f9f13c40d80b0836c9446dfa4eade57e8"
+  },
+  "portrait-hurt.png": {
+   "pixel_size": [
+    431,
+    378
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    427,
+    374
+   ],
+   "foot_point_px": [
+    215.5,
+    374
+   ],
+   "sha256": "42e0d145f75ad2bba8fe14204b28e6116243c0e86cd4da6db0f8a2e5e7752944"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    431,
+    390
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    427,
+    386
+   ],
+   "foot_point_px": [
+    215.5,
+    386
+   ],
+   "sha256": "4ee04f37873d5bd4f0f0a807850e59c8c9ebe414d4dc65494f44e3c6fac56442"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    430,
+    390
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    426,
+    386
+   ],
+   "foot_point_px": [
+    215.0,
+    386
+   ],
+   "sha256": "c5e14969033db2795814339ca78d1ca1f4729804156ebe54c7eeed870684341b"
+  },
+  "punch.png": {
+   "pixel_size": [
+    390,
+    362
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    386,
+    358
+   ],
+   "foot_point_px": [
+    195.0,
+    358
+   ],
+   "sha256": "c781b2c75f0c9c078b9d8c51345d9f984cca22e2c76b783131947b157f9ed888"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    288,
+    394
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    284,
+    390
+   ],
+   "foot_point_px": [
+    144.0,
+    390
+   ],
+   "sha256": "0868bee00d4148b0eb088b6e1a5fcf12c117b5e65067923f5eb762fc111a6492"
+  },
+  "walk.png": {
+   "pixel_size": [
+    198,
+    390
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    194,
+    386
+   ],
+   "foot_point_px": [
+    99.0,
+    386
+   ],
+   "sha256": "07dd86f774d5ce334b8696bee807f1bf2b954f96d7be800c685f925cea95806b"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  179,
+  381
+ ],
+ "foot_point": [
+  93,
+  385
+ ],
+ "note": "Spokeshave CU, 2026-12-25; provisional until used"
+}

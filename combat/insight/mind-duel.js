@@ -131,6 +131,13 @@
   function heal(s, u, n) { u.willpower = Math.min(maxWp(u), wp(u) + n); }
   function hurt(s, u, n) { u.willpower = Math.max(0, wp(u) - n); }
 
+  // The exchange can break a will. Even the gentle tongue can only steady a survivor.
+  function empathyHeal(u, move, remaining) {
+    if (move !== "empathize" || remaining <= 0) return 0;
+    const M = MX();
+    return M.MOVES.empathize.heal + (u.status.mindVow?.type === "gentle" ? M.RULES.vowEmpathizeHealAdd : 0);
+  }
+
   function resolveRound(s, H) {
     const du = s.mindDuel, M = MX(), A = s.actors[du.a], B = s.actors[du.b];
     const mvA = du.picks[du.a], mvB = du.picks[du.b], allA = matrixTraits(A), allB = matrixTraits(B);
@@ -162,7 +169,10 @@
       else { const loser = atkA > atkB ? B : A, margin = Math.abs(atkA - atkB); hurt(s, loser, margin); res.winner = loser === B ? "a" : "b"; res.margin = margin;
         labels.push(`${name(loser === B ? A : B)} wins the exchange by ${margin} (${Math.max(atkA, atkB)} over ${Math.min(atkA, atkB)})`); }
     }
-    for (const [u, mv] of [[A, mvA], [B, mvB]]) if (mv === "empathize") { const h = M.MOVES.empathize.heal + (u.status.mindVow?.type === "gentle" ? M.RULES.vowEmpathizeHealAdd : 0); const before = wp(u); heal(s, u, h); res[u === A ? "a" : "b"].heal = wp(u) - before; }
+    for (const [u, mv] of [[A, mvA], [B, mvB]]) {
+      const before = wp(u), h = empathyHeal(u, mv, before);
+      if (h) { heal(s, u, h); res[u === A ? "a" : "b"].heal = wp(u) - before; }
+    }
     for (const [u, mv, foe] of [[A, mvA, B], [B, mvB, A]]) if (mv === "insult" && immuneTo(foe, "insult")) { hurt(s, u, M.MOVES.insult.backfire); res.backfire[u === A ? "a" : "b"] = true; labels.push(`scorn rebounds on ${name(u)} (−${M.MOVES.insult.backfire})`); }
     const text = `Mind round ${du.round}: ${name(A)} ${mvA}s, ${name(B)} ${mvB}s — ${labels.join("; ")} (willpower ${wp(A)} vs ${wp(B)}).`;
     du.rounds.push({ round: du.round, a: mvA, b: mvB, text, res });
@@ -297,8 +307,6 @@
     const du = s.mindDuel, M = MX(), me = s.actors[aiId], foeId = foeOf(du, aiId), foe = s.actors[foeId];
     const known = knownTo(s, aiId, foeId), allFoe = matrixTraits(foe), allMe = matrixTraits(me);
     const stag = du.round === 1 && !!me.status.mindStagger;
-    const myHeal = (m) => (m === "empathize" ? M.MOVES.empathize.heal + (me.status.mindVow?.type === "gentle" ? M.RULES.vowEmpathizeHealAdd : 0) : 0);
-    const foeHeal = (m) => (m === "empathize" ? M.MOVES.empathize.heal + (foe.status.mindVow?.type === "gentle" ? M.RULES.vowEmpathizeHealAdd : 0) : 0);
     if (allFoe.length - known.length >= 2) {
       const worstFull = Math.max(0, ...["debate", "empathize", "insult"].map((fm) => attack(s, foe, me, fm, allMe, {})));
       if (worstFull < wp(me)) return "concede";
@@ -312,7 +320,8 @@
         const f = attack(s, foe, me, fm, allMe, {});
         const backFoe = fm === "insult" && immuneTo(me, "insult") ? M.MOVES.insult.backfire : 0;
         const dealt = mine > f ? mine - f : 0, taken = f > mine ? f - mine : 0;
-        worst = Math.min(worst, (dealt + backFoe - foeHeal(fm)) - (taken + backMe - myHeal(m)));
+        const myHeal = empathyHeal(me, m, wp(me) - taken), foeHeal = empathyHeal(foe, fm, wp(foe) - dealt);
+        worst = Math.min(worst, (dealt + backFoe - foeHeal) - (taken + backMe - myHeal));
       }
       if (worst > bestWorst) { bestWorst = worst; best = m; }
     }

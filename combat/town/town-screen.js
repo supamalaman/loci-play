@@ -11,27 +11,28 @@
   // follow. One line in tests/town-screen-browser.test.mjs (T-E1) names the approved town on purpose; change it too. A row left empty isn't drawn.
   //   a building: id, name, purpose, art; optional size (1 fills its lot, 0.8 is smaller) and nudge ([right, down] in hundredths of its picture's space).
   //   rooms: what the building opens, one [id, name, note] each. One room opens at once; more show as a list. ui.js openRoom knows every id, and a screen
-  //   is in one building only (T-S1). windows: how the panes light at night, "dim" for dark glass and "none" for no glass; bright glass needs nothing.
+  //   is in one building only (T-S1). night: its picture after dark, the same shape as art. A building without one gets its art under the night tint, and can
+  //   say how its panes light there: windows "dim" for dark glass, "none" for no glass, nothing for bright glass.
   //   Five across fit the smallest window and six a wide one; past that, start another row and the town scrolls.
   const ROWS = [
     { name: "Go out", places: [
-      { id: "fight", name: "Fight", purpose: "Choose a battle or a rival", art: "objects/building-townhall", windows: "dim", rooms: [
+      { id: "fight", name: "Fight", purpose: "Choose a battle or a rival", art: "objects/building-townhall", night: "objects/building-townhall-night", rooms: [
         ["scenarios", "Scenarios", "Pick the fight, the foes and the ground"], ["random", "Random Encounter", "Random foes, ground and events"], ["custom", "Custom Game", "Choose your opponent and companion"],
         ["bossRush", "Boss Rush", "Omega threats, one after another"], ["christmas", "Christmas Event", "The Christmas Villain and his daughter"], ["cataclysm", "Protect Pip", "Guard him on his research trip"],
         ["threat", "Threat leaderboard", "Who is strongest, and challenge them"]] },
-      { id: "quests", name: "Quests", purpose: "Jobs to take, places to explore", art: "objects/park-fountain", windows: "none", rooms: [
+      { id: "quests", name: "Quests", purpose: "Jobs to take, places to explore", art: "objects/park-fountain", night: "objects/park-fountain-night", rooms: [
         ["board", "Contract Board", "Take a job and work it"], ["dive", "The Pond", "Dive the sunken ruins"], ["square", "Town square", "Play for tips"], ["story", "Malaman's story", "Read it scene by scene"]] },
-      { id: "practice", name: "Practice", purpose: "Drills and lessons", art: "objects/building-office", rooms: [["school", "School", "Drills"]] },
-      { id: "courthouse", name: "Courthouse", purpose: "Open cases and the laws", art: "objects/building-courthouse", rooms: [
+      { id: "practice", name: "Practice", purpose: "Drills and lessons", art: "objects/building-office", night: "objects/building-office-night", rooms: [["school", "School", "Drills"]] },
+      { id: "courthouse", name: "Courthouse", purpose: "Open cases and the laws", art: "objects/building-courthouse", night: "objects/building-courthouse-night", rooms: [
         ["courthouse", "Courthouse", "Laws and open cases"], ["codex", "The Magistrate's Codex", "Traditions, journal and case record"]] }] },
     { name: "Get ready", places: [
-      { id: "character", name: "Character", purpose: "Your build, concepts and Mind Palace", art: "objects/house-cottage", rooms: [
+      { id: "character", name: "Character", purpose: "Your build, concepts and Mind Palace", art: "objects/house-cottage", night: "objects/house-cottage-night", rooms: [
         ["character", "Build and pack", "Main character, concepts, lenses and items"], ["sheet", "Character sheet", "Fame, skills, body and victories"], ["camp", "The Camp", "Your allies around the fire"],
         ["palace", "Mind Palace", "Visit your summons where they live"], ["save", "Save file", "Export or import your save"]] },
-      { id: "gear", name: "Gear & shop", purpose: "Buy, craft, pack and hire help", art: "objects/building-shop", rooms: [
+      { id: "gear", name: "Gear & shop", purpose: "Buy, craft, pack and hire help", art: "objects/building-shop", night: "objects/building-shop-night", rooms: [
         ["account", "Ledger House", "Gear, shop, orbs and your purse"], ["hall", "Hiring Hall", "Mercenaries and mediators"], ["workshop", "Workshop", "Three benches"]] },
-      { id: "traits", name: "Traits", purpose: "Change your traits in the Lab", art: "objects/building-lab", windows: "none", rooms: [["lab", "The Lab", "Trait surgery"]] },
-      { id: "archive", name: "Archive", purpose: "Fighters, monsters, tapes, museum", art: "objects/building-museum", rooms: [
+      { id: "traits", name: "Traits", purpose: "Change your traits in the Lab", art: "objects/building-lab", night: "objects/building-lab-night", rooms: [["lab", "The Lab", "Trait surgery"]] },
+      { id: "archive", name: "Archive", purpose: "Fighters, monsters, tapes, museum", art: "objects/building-museum", night: "objects/building-museum-night", rooms: [
         ["library", "Character library", "Every fighter and their build"], ["crews", "Crews", "Who runs with whom"], ["art", "Art library", "The game's art and where it's used"], ["bestiary", "Bestiary", "Monsters and what they do"],
         ["tapes", "Fight Tapes", "Your last battles, newest first"], ["graph", "Concept map", "How the concepts connect"], ["traitWeb", "Trait relationships", "What each trait does to the others"], ["museum", "The Museum", "Gear you cherish, on show"]] }] },
   ];
@@ -41,7 +42,7 @@
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  // Night, until the eight night pictures are cut: the day picture under one dark blue tint, with its window glass (the blue in it) turned to lamplight.
+  // The night tint, for scenery and for a building with no night picture: the day picture under one dark blue, its window glass (the blue in it) turned to lamplight.
   // One filter for each way a building's glass is painted: bright, dim (dark glass, so a bright blue flag stays a flag) and none.
   const PANE = { bright: '<feFuncA type="linear" slope="1.2" intercept="-.25"/>', dim: '<feFuncA type="table" tableValues="0 0 0 0 .07 .25 .42 .6 .77 .95 1 1 1 .67 .33 0 0 0 0 0 0"/>', none: '<feFuncA type="linear" slope="0"/>' };
   const night = () => `<svg class="cc-places-night" width="0" height="0" aria-hidden="true">${Object.entries(PANE).map(([id, f]) => `<filter id="ccNight-${id}" color-interpolation-filters="sRGB">
@@ -55,16 +56,17 @@
   // The header's h2 comes first in the host on purpose: a keeper's strip (npc/keeper-ui.js mount) seats itself right after it.
   function create(host, opts = {}) {
     const url = opts.spriteUrl || ((k) => `combat/sprites/${k}.png`), rows = opts.rows || ROWS, scenery = opts.scenery || SCENERY;
-    const fit = (p) => { const css = [p.size == null && !p.nudge ? "" : `transform:translate(${(p.nudge || [0, 0]).map((n) => `${+n}%`).join()}) scale(${+(p.size ?? 1)})`, opts.phase === "night" ? `filter:url(#ccNight-${p.windows || "bright"})` : ""].filter(Boolean).join(";");
+    const dark = opts.phase === "night", pic = (p) => esc(url((dark && p.night) || p.art));   // a painted night is never tinted as well
+    const fit = (p) => { const css = [p.size == null && !p.nudge ? "" : `transform:translate(${(p.nudge || [0, 0]).map((n) => `${+n}%`).join()}) scale(${+(p.size ?? 1)})`, dark && !p.night ? `filter:url(#ccNight-${p.windows || "bright"})` : ""].filter(Boolean).join(";");
       return css && ` style="${esc(css)}"`; };
-    const thing = (t) => `<img class="cc-place-scenery" alt="" src="${esc(url(t.art))}" style="left:${+t.along}%;height:${100 * (t.size ?? 1)}%${opts.phase === "night" ? ";filter:url(#ccNight-none)" : ""}">`;
+    const thing = (t) => `<img class="cc-place-scenery" alt="" src="${esc(url(t.art))}" style="left:${+t.along}%;height:${100 * (t.size ?? 1)}%${dark ? ";filter:url(#ccNight-none)" : ""}">`;
     const roomsOf = (p) => (p.rooms || []).filter(([id]) => !opts.hidden?.(id)), only = (p) => roomsOf(p).length === 1 ? roomsOf(p)[0][0] : null;
     const mark = (ids) => ids.some((id) => opts.marked?.(id)) ? ` <i class="cc-place-new">● New entry</i>` : "";
-    const place = (p) => `<button type="button" class="cc-place" data-place="${p.id}" id="${only(p) ? `ccTown-${only(p)}` : `ccPlace-${p.id}`}"><span class="cc-place-art"><img alt="" src="${esc(url(p.art))}"${fit(p)}></span><span class="cc-place-card"><b>${esc(p.name)}${mark(roomsOf(p).map(([id]) => id))}</b><small>${esc(p.purpose)}</small></span></button>`;
-    const list = (p) => roomsOf(p).length < 2 ? "" : `<section class="cc-rooms" data-rooms="${p.id}" aria-labelledby="ccRooms-${p.id}" hidden><div class="cc-rooms-art"><img alt="" src="${esc(url(p.art))}"${fit({ windows: p.windows })}></div><div class="cc-rooms-list"><h3 id="ccRooms-${p.id}">${esc(p.name)}</h3>${
+    const place = (p) => `<button type="button" class="cc-place" data-place="${p.id}" id="${only(p) ? `ccTown-${only(p)}` : `ccPlace-${p.id}`}"><span class="cc-place-art"><img alt="" src="${pic(p)}"${fit(p)}></span><span class="cc-place-card"><b>${esc(p.name)}${mark(roomsOf(p).map(([id]) => id))}</b><small>${esc(p.purpose)}</small></span></button>`;
+    const list = (p) => roomsOf(p).length < 2 ? "" : `<section class="cc-rooms" data-rooms="${p.id}" aria-labelledby="ccRooms-${p.id}" hidden><div class="cc-rooms-art"><img alt="" src="${pic(p)}"${fit({ night: p.night, windows: p.windows })}></div><div class="cc-rooms-list"><h3 id="ccRooms-${p.id}">${esc(p.name)}</h3>${
       roomsOf(p).map(([id, name, note]) => `<button type="button" class="cc-room" id="ccTown-${id}" data-room="${id}"><b>${esc(name)}${mark([id])}</b><small>${esc(note)}</small></button>`).join("")}<button type="button" class="cc-rooms-back">← Town</button></div></section>`;
     const standing = opts.level == null ? "" : `<p class="cc-places-standing">Level ${esc(opts.level)} · ${esc(opts.seeds ?? 0)} Seeds</p>`;
-    host.innerHTML = `<div class="cc-places${opts.phase === "night" ? " is-night" : ""}">${opts.phase === "night" ? night() : ""}<header class="cc-places-head"><h2>Loci</h2>${standing}</header>${rows.map((r, y) => !r.places.length ? "" : `<section class="cc-places-row" aria-label="${esc(r.name)}"><h3>${esc(r.name)}</h3><div class="cc-places-lots" style="--lots:${r.places.length}">${r.places.map(place).join("")}<span class="cc-places-scenery" aria-hidden="true">${scenery.filter((t) => t.row === y).map(thing).join("")}</span></div></section>`).join("")}${rows.flatMap((r) => r.places).map(list).join("")}</div>`;
+    host.innerHTML = `<div class="cc-places${dark ? " is-night" : ""}">${dark ? night() : ""}<header class="cc-places-head"><h2>Loci</h2>${standing}</header>${rows.map((r, y) => !r.places.length ? "" : `<section class="cc-places-row" aria-label="${esc(r.name)}"><h3>${esc(r.name)}</h3><div class="cc-places-lots" style="--lots:${r.places.length}">${r.places.map(place).join("")}<span class="cc-places-scenery" aria-hidden="true">${scenery.filter((t) => t.row === y).map(thing).join("")}</span></div></section>`).join("")}${rows.flatMap((r) => r.places).map(list).join("")}</div>`;
     const screen = host.firstElementChild, lots = [...screen.querySelectorAll(".cc-places-lots")].map((l) => [...l.querySelectorAll(".cc-place")]);
     const all = rows.flatMap((r) => r.places), button = (id) => lots.flat().find((b) => b.dataset.place === id), lists = [...screen.querySelectorAll(".cc-rooms")];
     // One list at a time, over the rows: the town comes back as it was, on the building just left.

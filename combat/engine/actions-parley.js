@@ -159,7 +159,7 @@
         if (!s.trial || s.trial.accusedId !== a.id) return "Only the accused answers the verdict.";
         return Courtroom.judge(s, H, act.move) || undefined;
       },
-      giveUp(s, a) {   // the police pursuit (PP1): go to court without being taken there
+      giveUp(s, a) {   // the police pursuit (PP1), and the FBI with a warrant (LI4): go to court without being taken there
         const no = H.Dispatch.canGiveUp(s, a); if (no) return no;
         const spend = spendTempo(s, a, H.Dispatch.RULES.kneelAp, "Give yourself up"); if (spend) return spend;
         return H.Dispatch.giveUp(s, H, a) || undefined;
@@ -204,7 +204,7 @@
         return (o?.lines || []).map((l) => judge(s, { type: "talkDown", actor: a.id, line: l.id }, {}, `Talk Her Down: ${l.label}`, o.cost, "What you say matters. Three unkind lines in a row close the talk for this battle."));
       } },
       giveUp: { type: "giveUp", drawer: "talk", options(s, a) {
-        if (!s.modeSetup?.pursuit || a.id !== (s.modeSetup.hero || "player")) return [];
+        if (!H.Dispatch?.wantedHere(s, a)) return [];
         const cost = Math.round(H.Dispatch.RULES.kneelAp * H.costMul(s, a));
         return [judge(s, { type: "giveUp", actor: a.id }, {}, `Give yourself up · ${cost} AP`, cost, "The court hears you now, in this battle. If your record has an open crime, it can join the charge.")];
       } },

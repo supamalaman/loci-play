@@ -8,7 +8,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   const MOVES = {
     debate: { name: "Debate", power: 3, text: "Steady, safe: 3 willpower damage." },
-    empathize: { name: "Empathize", power: 2, heal: 2, text: "2 damage, and heal self 2. Understanding steadies." },
+    empathize: { name: "Empathize", power: 2, heal: 2, text: "2 damage. Regain 2 if you have willpower left." },
     insult: { name: "Insult", power: 5, backfire: 2, text: "5 damage — but scorn rebounds for 2 if they are immune." },
     concede: { name: "Concede", power: 0, yieldHeal: 3, text: "Yield a point: they heal 3, their attack lands full — and you learn one of their traits." },
   };

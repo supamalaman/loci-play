@@ -1242,7 +1242,7 @@
         }
         let terrainPotency = inst.potency * inst.mult;
         if (vegetation && s.arena.objects?.length) {
-          const r = vegetation.lineImpact(moduleArena(s.arena), [a.x,a.y], inst.aim, terrainPotency, { from: [a.x,a.y], channel: inst.damageType, damageMul: a.passives?.objectDamageMul || 1, destructive: !!inst.destructive, ignoreCover:!!inst.ignoreCover, ignoreCoverAt: focusIgnoreAt, skipIds: inst.skipIds });
+          const r = vegetation.lineImpact(moduleArena(s.arena), [a.x,a.y], inst.aim, terrainPotency, { from: [a.x,a.y], channel: inst.damageType, damageMul: a.passives?.objectDamageMul || 1, destructive: !!inst.destructive, ignoreCover:!!inst.ignoreCover, ignoreCoverAt: focusIgnoreAt, skipIds: inst.skipIds, occupied: hitTargets.some((t) => H.coversTile(t, inst.aim[0], inst.aim[1])) });
           s.arena = engineArena(r.arena); terrainPotency = r.potency;
           applyTerrainEvents(s, a, r.events);
         }

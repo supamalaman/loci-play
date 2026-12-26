@@ -214,9 +214,9 @@
     return Math.round(raw * (passives(account).seedsMul ?? 1));
   }
 
-  function addToStash(a, id, n = 1) {
+  function addToStash(a, id, n = 1, keep = false) {
     const total = Object.values(a.stash).reduce((x, y) => x + y, 0);
-    if (total + n > stashLimit(a)) return { a, added: false };
+    if (!keep && total + n > stashLimit(a)) return { a, added: false };
     return { a: { ...a, stash: { ...a.stash, [id]: (a.stash[id] || 0) + n } }, added: true };
   }
 
@@ -418,6 +418,29 @@
     if (!r.ok) return { ...r, reason: "Nothing needs tending." };
     return { ...r, lines: [`Tended ${now.actions} time${now.actions === 1 ? "" : "s"}: ${now.kits} kit${now.kits === 1 ? "" : "s"}, ${now.seeds} Seeds, ${now.cherishes} cherish${now.cherishes === 1 ? "" : "es"}.`, ...r.lines], quote: now };
   }
+  // R-20261225-91. The player's own digs settle once, even after a sale
+  // or a bead release. A spent share cannot be refilled by replaying a receipt.
+  function bankDig(a, result, drops) {
+    const { receiptId, digFinds, winner } = result, mine = digFinds?.player;
+    // Heart Court draws have no winner. Outside that ending a missing
+    // winner by itself is not proof that a battle finished.
+    const finished = ["player", "enemy", "wild", "none"].includes(winner) || (winner === null && result.draw === true);
+    if (!mine || !finished || result.practice || result.test || result.testMenu
+      || typeof receiptId !== "string" || !receiptId || a.digReceipts?.includes(receiptId)) return { account: a };
+    const id = mine.earned?.rare ? mine.rare : null, treasure = I.consumables[id]?.effect?.keepsake;
+    const kind = mine.earned?.bead ? mine.bead?.kind : null;
+    const wild = kind && (typeof module === "object" && module.exports ? require("../wild/monsters-data.js") : globalThis.ConceptCombatWildData);
+    const m = wild?.monsters?.[kind];
+    const bead = m?.form === "unit" && m.lf > 0 && !m.boss && m.ready !== false && m.appear?.some(r => r.biomes?.length) && !["sasquatch", "gaia", "dream"].includes(kind)
+      ? { kind, name: m.name, maxLF: m.lf } : null;
+    if (!bead && !treasure) return { account: a };
+    const account = { ...a, digReceipts: [...(a.digReceipts || []), receiptId] };
+    if (bead) account.beads = [...(a.beads || []), bead];
+    // Append after ordinary loot so it cannot take a regular find's place.
+    if (treasure) drops.push({ kind: "consumable", id, rarity: I.consumables[id].rarity, dug: true });
+    return { account, bead };
+  }
+
   function finishBattle(account, result, { seed = 0, biome = null, stakes = null } = {}) {
     const pass = passives(account);
     const xpResult = A.awardBattle(account, result, { xpMul: pass.xpMul ?? 1 });
@@ -517,12 +540,15 @@
       if (JK) { const jk = JK.check(a, id); a = jk.account; careLines.push(...jk.events.map((e) => e.saga)); battleCues.push(...JK.cues(jk.events, a.trackMixes)); }
     }
     const drops = rollDrops(account, result, { seed, biome });
+    const dug = bankDig(a, result, drops);
+    a = dug.account;
     for (const id of result.fragments || []) if (I.equipment[id]) drops.push({ kind: "equipment", id, rarity: I.equipment[id].rarity, fragment: true });   // SPEC muse-fragments: gold-shed charms grant like gear (dupes convert at rarity sell)
     const kept = result.vowsKept || 0, earned = TR && kept > 0 ? TR.grantFor(a, "vow", kept) : null;   // W6.1: kept vows pay discoveries
     if (earned) a = earned.account;
     const show = Math.max(0, Math.min(40, result.showboat || 0));   // W6.5: the crowd pays for theater (capped, UI-judged)
     if (show > 0) a = { ...a, seeds: a.seeds + show };
     const lines = [...xpResult.lines, `+${seeds - (result.winner === "player" ? result.jackpotSeeds || 0 : 0)} Seeds`, ...bountyLine(account, result), ...bingoLines, ...(result.winner === "player" && result.jackpotSeeds > 0 ? [`Jackpot: +${result.jackpotSeeds} Seeds from the table.`] : []), ...stakeLines, ...(earned ? earned.lines : []), ...pvLines, ...ruinsLines, ...(board.seeds ? [`Contract board pays ${board.seeds} Seeds${board.flag ? ` (${board.flag})` : ""}.`] : board.flag ? [board.flag] : []), ...(scenario.seeds ? [`Scenario bonus pays ${scenario.seeds} Seeds${scenario.flag ? ` (${scenario.flag})` : ""}.`] : scenario.flag ? [scenario.flag] : []), ...titleLines, ...weighLines, ...(result.dopeLines || []), ...(show > 0 ? [`Showboat: +${show} Seeds from the crowd.`] : []), ...wearLines, ...careLines];
+    if (dug.bead) lines.push(`Dug up a bead holding ${dug.bead.name}. It is in your bead list.`);
     for (const d of drops) {
       const it = catalog(d.kind)[d.id];
       if (d.kind === "equipment" && a.gear.owned.includes(d.id)) {
@@ -543,12 +569,12 @@
         a = { ...a, gear: { ...a.gear, owned: [...a.gear.owned, d.id], durability: { ...a.gear.durability, [d.id]: maxDurability(d.id, a) } } };
         lines.push(`New gear: ${it.name} (${rarityOf(a, d.id)}, lasts ${maxDurability(d.id, a)} battles)`);
       } else {
-        const r = addToStash(a, d.id);
-        if (r.added) { a = r.a; lines.push(`Found: ${it.name}`); }
+        const r = addToStash(a, d.id, 1, d.dug);   // a buried keepsake waits for its owner to sell it, even in a full bag
+        if (r.added) { a = r.a; lines.push(`${d.dug ? "Dug up" : "Found"}: ${it.name}`); }
         else { const refund = I.rarities[it.rarity].sell; a = { ...a, seeds: a.seeds + refund }; lines.push(`Stash full: ${it.name} sold for ${refund} Seeds`); d.converted = refund; }
       }
     }
-    return { account: a, xp: xpResult.xp, seeds, drops, unlocked: xpResult.unlocked, lines, cues: battleCues };
+    return { account: a, xp: xpResult.xp, seeds, drops, unlocked: xpResult.unlocked, lines, cues: battleCues, ...(dug.bead ? { dugBead: dug.bead } : {}) };
   }
 
   // ── shop ───────────────────────────────────────────────────────────────
@@ -630,6 +656,7 @@
   function sell(account, kind, id) {
     let a = withBags(account); const it = catalog(kind)[id];
     if (!it) return { ok: false, account: a, reason: "Unknown item." };
+    if (it.effect?.keepsake) return sellConsumable(a, id);   // the Kit's rate, whichever sale entry point was used
     let value = I.rarities[it.rarity].sell;   // sold at the born rarity: Jinki care is sentimental, never Seeds (Mala, 2026-10-27; crafting is the money system)
     if (kind === "equipment") {
       if (id === "orgoniteCharm") return { ok: false, account: a, reason: "The Orcish fence is the only buyer for an orgonite charm." };
@@ -762,6 +789,7 @@
   // A dig moves one copy stash → carried, the same move as packing it; finishBattle (or the next pack) returns it if unused.
   function digCarried(account, id) {
     const a = withBags(account);
+    if (I.consumables[id]?.effect?.keepsake) return { ok: false, account: a, reason: "A buried treasure stays in your Kit until you sell it." };
     if (!(a.stash[id] > 0)) return { ok: false, account: a, reason: `No ${I.consumables[id]?.name || id} in your stash.` };
     const stash = { ...a.stash, [id]: a.stash[id] - 1 }; if (!stash[id]) delete stash[id];
     return { ok: true, account: { ...a, stash, carried: [...a.carried, id] } };

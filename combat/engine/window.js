@@ -36,6 +36,10 @@
     }
     // ── seen attacks (SA1; content.js rules.seenAttacks) ──
     const SA = (s) => (s.rules.seenAttacks?.on ? s.rules.seenAttacks : null);
+    // Close answers (SA2; R-20261222-50 (2)): the techniques on rules.seenAttacks.answersClose also answer from inside minRange, at the same rushed share. Every other
+    // technique stays shut there, so a new one has to be put on the list. seesItComing keeps its range: the ranged-only techniques and the speedster's rule lean on it.
+    const answersClose = (s, id) => !!SA(s)?.answersClose?.includes(id);
+    const seesUpClose = (s, d, inst) => { const a = s.actors[inst.owner]; return !!SA(s) && !!a && !H.Stealth?.concealed(a) && H.hasSight(s, d.x, d.y, a.x, a.y); };
     const isTarget = (s, d, inst) => { const a = s.actors[inst.owner]; return !!a && opponentsOn(s, a, inst.tiles, false).some((u) => u.id === d.id); };
     // Is there anything to brace for? Played out twice on a copy, live and not as a preview, with the reaction already spent in the braced one: a wall or a ward
     // may stop the blow, and an armed Rebound, a Shadow Step or a woven suit answers by itself with the very reaction a brace would spend. Asked of a real attack that is landing, never of one the computer only imagines: those are
@@ -179,14 +183,16 @@
     }
     function reactiveOptions(s, d, inst, truth = false) {
       const R = RD(s); if (!R?.enabled || !d || d.defeated || inst.directHit || s.film?.kind === "banquet" || s.film?.kind === "cardDuel" || inst.quickened || inst.audienceOnly || !(d.reaction > 0)) return [];   // the Chef's table and Card Game: no reaction inside
-      const rescue = lineAnswer(s, d, inst);
+      const rescue = SA(s) && H.Stealth?.concealed(s.actors[inst.owner]) ? null : lineAnswer(s, d, inst);   // nobody sees a Concealed attacker's blow coming, a rescuer included
       if (rescue) return [rescue];
-      if (!inst.announced && !seesItComing(s, d, inst)) return [];
+      const upClose = !inst.announced && !seesItComing(s, d, inst);   // too near for the ranged rule: only the close list answers, and only what they can see
+      if (upClose && !seesUpClose(s, d, inst)) return [];
       const atk = s.actors[inst.owner], out = [], shown = shownDelivery(s, d, inst, truth);   // the delivery the defender believes (truth: what it would see unfooled)
       const targeted = opponentsOn(s, atk, inst.tiles, false).some((u) => u.id === d.id);
       const coverOnly = !targeted && !inst.announced;   // W1c: in a reactive window a non-target answers only by covering (announced keeps wall answers for off-tile defenders)
       for (const x of H.availableAbilities(s, d.id, { answers: true })) {
         const m = x.m, def = H.ab(x.id);
+        if (upClose && !answersClose(s, x.id)) continue;
         if (coverOnly && x.id !== "fixedGaze" && x.id !== "purpleLitany" && x.id !== "guestPortion" && x.id !== "objection" && x.id !== "foldAway") continue;
         if (def?.answer) { if (answerReady(s, d, x, atk, def, inst)) out.push({ kind: "technique", ability: x.id, target: [atk.x, atk.y], apCost: answerAp(s, m, d, inst), pf: H.inspiredPay(s, d, m) ? 0 : m.cost, name: m.name, answer: true, ...(H.inspiredPay(s, d, m) ? { inspired: true } : {}) }); continue; }
         if (!def?.reactive || d.pf < m.cost || !canPayAp(s, d, answerAp(s, m, d, inst)) || (m.lfPrice && d.lf <= m.lfPrice)) continue;
@@ -232,7 +238,7 @@
           if (inst.breakWard && d.id === inst.breakWardFoe) continue;   // Cipher break (Eldritch F6): her next Cipher refined ignores one ward on the marked foe
           if (x.id === "ossifiedWard" && (!seesItComing(s, d, inst) || inst.ability === "strike" || inst.delivery === "contact" || dist(s, atk.x, atk.y, d.x, d.y) < 2 || d.ossifiedRound === s.round)) continue;   // Ossified Ward (Eldritch F6): ranged 2+ only, never a Strike or contact hit, once a round
           if (x.id === "purpleLitany" && coverOnly) { for (const t of opponentsOn(s, atk, inst.tiles, false)) if (t.side === d.side && t.id !== d.id && !t.defeated && !t.status?.ward && dist(s, d.x, d.y, t.x, t.y) <= 2) out.push({ ...opt([t.x, t.y]), coverFor: t.id }); continue; }
-          if (x.id === "sunWard" && !(H.States?.sunWardOpen?.(s, d) && seesItComing(s, d, inst) && dist(s, d.x, d.y, atk.x, atk.y) >= 2)) continue;   // Sun Ward (Treasure Hunter TH1b): base form only, no ward already held, and a shot he sees coming from minRange or more, announced or not (states.js)
+          if (x.id === "sunWard" && !(H.States?.sunWardOpen?.(s, d) && (answersClose(s, x.id) ? seesUpClose(s, d, inst) : seesItComing(s, d, inst) && dist(s, d.x, d.y, atk.x, atk.y) >= 2))) continue;   // Sun Ward (Treasure Hunter TH1b): base form only, no ward already held, and an attack he sees coming, announced or not (states.js); from minRange or more unless the close list is on (SA2)
           if (m.range === 0) { out.push(insSub ? { ...opt([d.x, d.y]), instrumentInspiration: true } : opt([d.x, d.y])); continue; }   // Fortress lens: a ward on yourself
           if (shown !== "line" || !atk) continue;   // a wall stops only line deliveries (as far as the defender can tell)
           const between = new Set(H.line(atk.x, atk.y, d.x, d.y).slice(1, -1).map(([x, y]) => key(x, y)));
@@ -242,7 +248,7 @@
           if ((def.parry?.catches || []).includes(shown) && !(knowsAttack(s, d, inst) && (beaten || inst.ignoreParry))) out.push(opt([d.x, d.y]));
         } else if (m.effect === "membrane") { if (shown === "line" && !(knowsAttack(s, d, inst) && !(inst.concept && H.findOpp("selectivity", inst.concept, "negates", "line")))) out.push(opt([d.x, d.y])); }
         else if (m.effect === "archivistWard" && def?.reactive) {   // Šammu SN1a2: Protective Sleeve answers an eligible attack on the carrier itself, warding the carrier (cast on the own turn it still wards any legal ally)
-          if (targeted && atk && !coverOnly && dist(s, atk.x, atk.y, d.x, d.y) >= (RD(s)?.minRange ?? 2)) out.push(opt([d.x, d.y]));
+          if (targeted && atk && !coverOnly && (answersClose(s, x.id) || dist(s, atk.x, atk.y, d.x, d.y) >= (RD(s)?.minRange ?? 2))) out.push(opt([d.x, d.y]));
         }
       }
       return out;
@@ -286,7 +292,7 @@
       s.phase = "response";
       s.pending = { inst, attacker: a.id, defenders: defenders.map((t) => t.id), responded: [], lookedAway: [], announcedTiles: inst.tiles, reactive: true };
       log(s, { kind: "incoming", actor: a.id, tiles: inst.tiles, text: `${defenders.map((t) => t.name).join(", ")} see${defenders.length === 1 ? "s" : ""} ${a.name}'s ${inst.name} coming.`,
-        why: ["Reactive defense: a ranged attack you can see coming can be answered with a reactive technique (one reaction a round).",
+        why: [`Reactive defense: ${SA(s) ? "an attack" : "a ranged attack"} you can see coming can be answered with a reactive technique${SA(s) ? ", and from right beside you with some of them" : ""} (one reaction a round).`,
           ...(defenders.some((t) => responseOptions(s, t, inst).some((o) => o.quick)) ? [`Quick Guard: anyone who sees it coming, near or far, may brace for ×${SA(s).guard} damage from this one attack (the round's reaction).`] : []),
           ...defenders.filter((t) => shownDelivery(s, t, inst) !== inst.delivery).map((t) => `To ${t.name} it looks like a ${shownDelivery(s, t, inst)} attack.`),
           ...defenders.filter((t) => nothingSudden(s, t, inst)).map((t) => { const k = responseOptions(s, t, inst).map((o) => o.kind); return k.includes("guard") ? `Nothing is sudden to ${t.name}: at speed they see a shot coming at any range, so Guard${k.includes("reposition") ? " and a dodge are" : " is"} open too (one reaction a round).` : null; }).filter(Boolean)] });

@@ -31,7 +31,7 @@
 
   const KEEPERS = {
     arantxa: { name: "Arantxa", role: "Narrator", windows: ["townWalk", "homeHero", "practiceYard", "quietHouse", "classicMenu", "battleOver", "narratorWindow"], art: { status: "live", folder: "arantxa-leisure", pattern: "face-{x}.png", map: { neutral: "neutral", happy: "happy", angry: "angry", sad: "sad", surprised: "surprised" }, fallback: "idle" }, voice: "dry, warm, watchful", lines: "arantxa", hook: "H01", perk: null, wired: true, slice: "S4" },
-    rama: { name: "Rama", role: "Town Hall", windows: ["townHall"], art: std("rama"), voice: "calm, formal, fair", lines: "rama", hook: "H02", perk: null, wired: true, slice: "S0",
+    rama: { name: "Rama", role: "Scenarios", windows: ["townHall"], art: std("rama"), voice: "calm, formal, fair", lines: "rama", hook: "H02", perk: null, wired: true, slice: "S0",
       rematch: ["firstWall", "gapCourt", "rosterScrimmage", "warfare", "bossRush"] },   // the public Town Hall encounters a loss is remembered for (the secret ones never are)
     sita: { name: "Sita", role: "Home", windows: ["home"], art: std("sita"), voice: "gentle, practical", lines: "sita", hook: "H03", perk: null, wired: true, slice: "S1" },
     jatayu: { name: "Jatayu", role: "The Archive", windows: ["archive", "traitWeb", "studioRoster", "studioSheet", "crewWall", "artLibrary", "bondLedger"], art: std("jatayu"), voice: "old, exact, patient", lines: "jatayu", hook: "H04", perk: null, wired: true, slice: "S1" },

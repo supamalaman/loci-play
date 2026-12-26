@@ -116,7 +116,7 @@
    else if(a.forceTarget!==a.hunting){a.forceTarget=a.hunting;a.forceTargetUntil=999;}
   }
   // The call: one per battle. A villain on the field brings 1-2 heroes in 1-3 rounds, aimed at the villain.
-  if(!Roster.onDuty(a)||a.defeated||s.heroCall)return;
+  if(!Roster.onDuty(a)||Roster.onWarrant(a)||a.defeated||s.heroCall)return;
   const villain=Object.values(s.actors).find(u=>!u.defeated&&!u.notArrived&&u.side!=="civilian"&&isVillain(u));
   if(!villain)return;
   const n=H.seededChance(`${s.seed}:herocall:n`)<0.5?1:2;

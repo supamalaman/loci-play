@@ -10,6 +10,7 @@ const Loci = (() => {
   const $ = (id) => document.getElementById(id);
   const VignetteCampaign = window.ConceptCombatVignettes;
   const VerdictScenarios = window.ConceptCombatVerdict;
+  const Mantle = window.ConceptCombatMantle;
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const store = {
     get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -323,6 +324,41 @@ const Loci = (() => {
     const C = window.ConceptCombatContent;
     return `${allowNone ? `<option value="" ${!selected ? "selected" : ""}>None</option>` : ""}` + ids.map(id => `<option value="${esc(id)}" ${id === selected ? "selected" : ""}>${esc(C?.concepts?.[id]?.name || id)}</option>`).join("");
   }
+  // Mantle EB1: the five people you can be in the story. The account remembers your last pick, to offer it first next time.
+  const lastPerson = () => Mantle.person(homeAccount()?.lastPerson)?.id || null;
+  function rememberPerson(id) {
+    const acc = homeAccount(); if (!acc || acc.lastPerson === id) return;
+    try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(window.ConceptCombatAccount.serialize({ ...acc, lastPerson: id }))); } catch {}
+  }
+  // XHR can read the packaged file in the native web view as well as on the site.
+  let storyNames;
+  async function nameGrammar() {
+    if (!storyNames) storyNames = await new Promise((resolve, reject) => {
+      const req = new XMLHttpRequest();
+      req.open("GET", "combat/story/names.json");
+      req.responseType = "json";
+      req.timeout = 5000;
+      req.onload = () => req.response?.origin ? resolve(req.response) : reject();
+      req.onerror = req.ontimeout = reject;
+      req.send();
+    });
+    return storyNames;
+  }
+  const storyPortrait = art => `combat/sprites/${art}/portrait-neutral.png`;
+  function personCards(chosen, art) {
+    return `<fieldset class="story-people"><legend>Who are you?</legend>${Mantle.PEOPLE.map(p => {
+      const face = Mantle.artFor(p.id, p.id === chosen && art);
+      return `<div class="story-card">
+        <label class="story-person"><input type="radio" name="storyPerson" value="${p.id}" data-art="${face}" ${p.id === chosen ? "checked" : ""}>
+          <img src="${storyPortrait(face)}" alt=""><span>${esc(p.look)}</span></label>
+        ${p.alternate ? `<button class="story-alt" type="button" aria-label="Second look for ${esc(p.look)}" aria-pressed="${face === p.alternate}">Switch look</button>` : ""}
+      </div>`;
+    }).join("")}</fieldset>`;
+  }
+  function storyParticipants(state, scene, startingLF) {
+    return scene.participants.map(p => p.id === "player"
+      ? { ...p, ...(state.personName ? { name: state.personName } : {}), ...(startingLF == null ? {} : { startingLF }) } : p);
+  }
   function campaignBoard(stateOverride = null) {
     if (S.engine) { S.engine.destroy(); S.engine = null; }
     if (S.duel) { S.duel.destroy(); S.duel = null; }
@@ -341,7 +377,9 @@ const Loci = (() => {
     const playerCharacter = state?.playerCharacter || "warden";
     const currentScene = state?.current.scene || "quietHouse";
     const inHall = readHall()?.entries || {};   // Hall: steer toward classes that haven't won yet
-    const characterOptions = playerCharacters.map(([id, character]) => `<option value="${esc(id)}" ${id === state?.playerCharacter ? "selected" : ""}>${esc(character.name || id)}${inHall[id] ? " · ✓ in the Hall" : ""}</option>`).join("");
+    const optionsFor = (list) => list.map(([id, character]) => `<option value="${esc(id)}" ${id === state?.playerCharacter ? "selected" : ""}>${esc(character.name || id)}${inHall[id] ? " · ✓ in the Hall" : ""}</option>`).join("");
+    const starters = Mantle.STARTERS.map((id) => playerCharacters.find(([other]) => other === id)).filter(Boolean);
+    const characterOptions = `<optgroup label="To start with">${optionsFor(starters)}</optgroup><optgroup label="More classes">${optionsFor(playerCharacters.filter((row) => !starters.includes(row)))}</optgroup>`;
     const editableLoadout = campaignLoadout(playerCharacter, state, currentScene === "quietHouse");
     const characterConcepts = [editableLoadout.primary, editableLoadout.secondary]
       .filter(Boolean).map(id => window.ConceptCombatContent?.concepts?.[id]?.name || id).join(" + ");
@@ -350,17 +388,22 @@ const Loci = (() => {
     const finalScene = picked && currentScene === "lastVerdict" && state?.status === "active";
     $("storyProgress").textContent = state ? `${state.records.length}/3 scenes · ${state.recognition}` : "No campaign save yet";
     $("storyPanel").innerHTML = !state?.playerCharacter
-      ? `<h2>Choose your character</h2><p>Select your fighter and customize their concepts. Allies, opponents, and scenes follow the story.</p>
-        <label for="storyCharacter">Player character <select id="storyCharacter"><option value="" selected>Choose a character…</option>${characterOptions}</select></label>
-        <button id="storyRandomCharacter" type="button">🎲 Random character + build</button>
+      ? `<h2>Choose your story character</h2>
+        ${personCards(state?.person || lastPerson(), state?.personArt)}
+        <div class="story-name-row"><label for="storyName">Your name</label>
+          <input id="storyName" type="text" autocomplete="off" maxlength="${Mantle.NAME_LIMIT}" value="${esc(state?.personName)}" placeholder="Type a name or use Random" aria-describedby="storyNameNote">
+          <button id="storyRandomName" type="button">Random</button>
+          <small id="storyNameNote" role="status"></small></div>
+        <label for="storyCharacter">Your mantle <select id="storyCharacter"><option value="" selected>Choose a mantle…</option>${characterOptions}</select></label>
+        <button id="storyRandomCharacter" type="button">🎲 Random mantle + build</button>
         <div class="story-loadout-grid"><label for="storyPrimary">Primary concept <select id="storyPrimary" disabled>${conceptOptions(campaignConceptPool("warden"), defaultCampaignLoadout("warden", true).primary)}</select></label>
         <label for="storySecondary">Secondary concept <select id="storySecondary" disabled>${conceptOptions(campaignConceptPool("warden").filter(id => id !== defaultCampaignLoadout("warden", true).primary), defaultCampaignLoadout("warden", true).secondary, true)}</select></label></div>
-        <p id="storyCharacterHint" class="cc-muted">Choose your concepts from this character’s available pool, then continue to the campaign setup.</p>
+        <p id="storyCharacterHint" class="cc-muted">Choose a person, a name and a mantle. Your mantle is the class you fight as.</p>
         <button id="storyCharacterContinue" class="cc-primary" type="button" disabled>Continue to campaign setup ▶</button> <button id="storyRestart" type="button">Restart Campaign</button>`
       : state?.status === "won" || state?.status === "lost"
-      ? `<h2>${state.status === "won" ? "Campaign complete" : "Campaign ended"}</h2><p>${state.records.length} scene records saved. Recognition: ${esc(state.recognition)}.</p><button id="storyRestart" type="button">Restart Campaign</button>`
+      ? `<h2>${state.status === "won" ? "Campaign complete" : "Campaign ended"}</h2><p>${state.personName ? `${esc(state.personName)} · ` : ""}${state.records.length} scene records saved. Recognition: ${esc(state.recognition)}.</p><button id="storyRestart" type="button">Restart Campaign</button>`
       : `<h2>${esc(sceneNames[currentScene])}</h2><p>${state ? `${state.records.length} scene${state.records.length === 1 ? "" : "s"} recorded · player LF ${state.playerLF} · current scene saved.` : "A three-scene case about evidence, recognition, and the limits of a final judgment."}</p>
-        <section class="story-character-choice"><small>PLAYING AS</small><b>${esc(characters[playerCharacter]?.name || "Warden")}</b>${characterConcepts ? `<small>${esc(characterConcepts)}</small>` : ""}</section>
+        <section class="story-character-choice">${state?.person ? `<img alt="" src="${storyPortrait(Mantle.artFor(state.person, state.personArt))}">` : ""}<small>PLAYING AS</small><b>${esc(state?.person ? Mantle.takesUp(Mantle.person(state.person), characters[playerCharacter]?.name || "Warden", state.personName) : characters[playerCharacter]?.name || "Warden")}</b>${characterConcepts ? `<small>${esc(characterConcepts)}</small>` : ""}</section>
         <div class="story-loadout-grid"><label for="storyPrimary">Primary concept <select id="storyPrimary">${conceptOptions(campaignConceptPool(playerCharacter), editableLoadout.primary)}</select></label>
         <label for="storySecondary">Secondary concept <select id="storySecondary">${conceptOptions(campaignConceptPool(playerCharacter).filter(id => id !== editableLoadout.primary), editableLoadout.secondary, true)}</select></label></div>
         ${choices ? `<label>Approach <select id="storyStance"></select></label>
@@ -386,16 +429,64 @@ const Loci = (() => {
       syncStanceOptions(); $("storyInterval").addEventListener("change", syncStanceOptions);
     }
     const picker = $("storyCharacter"), pickerContinue = $("storyCharacterContinue");
+    const nameBox = $("storyName"), roll = $("storyRandomName"), note = $("storyNameNote");
+    const pickedPerson = () => document.querySelector('input[name="storyPerson"]:checked');
+    const identity = () => ({ name: Mantle.cleanName(nameBox.value), art: pickedPerson()?.dataset.art });
+    const readyToContinue = () => {
+      const id = picker.value, who = pickedPerson(), { name } = identity();
+      pickerContinue.disabled = !(who && name && id && campaignConceptPool(id).includes($("storyPrimary").value));
+      const bad = !!nameBox.value && !name;
+      nameBox.setAttribute("aria-invalid", String(bad));
+      note.textContent = bad ? "Use letters or numbers, spaces, apostrophes, dots, & or hyphens." : "";
+      $("storyCharacterHint").textContent = !who ? "Choose who you are." : !name ? "Choose a name to continue."
+        : !id ? "Choose the mantle you take up." : `${Mantle.takesUp(Mantle.person(who.value), characters[id]?.name || id, name)}. You can still change your two concepts.`;
+    };
+    // A name belongs to this story, even if the player reloads before choosing the class.
+    const keepIdentity = () => {
+      readyToContinue();
+      const who = pickedPerson(), current = readStory() || VignetteCampaign.create();
+      if (!who || current.playerCharacter) return;
+      const draft = VignetteCampaign.setPerson(current, who.value, { ...identity(), draft: true });
+      if (draft.ok) saveStory(draft.state);
+    };
     const refreshPickedLoadout = () => {
       const id = picker?.value, primary = $("storyPrimary"), secondary = $("storySecondary");
-      if (!id || !primary || !secondary) { if (pickerContinue) pickerContinue.disabled = true; return; }
+      if (!id || !primary || !secondary) { if (pickerContinue) { pickerContinue.disabled = true; $("storyCharacterHint").textContent = "Choose the mantle you take up."; } return; }
       const pool = campaignConceptPool(id), fit = defaultCampaignLoadout(id, true);
       primary.innerHTML = conceptOptions(pool, fit.primary);
       secondary.innerHTML = conceptOptions(pool.filter(concept => concept !== fit.primary), fit.secondary, true);
       primary.disabled = false; secondary.disabled = false;
-      pickerContinue.disabled = !pool.includes(fit.primary);
-      $("storyCharacterHint").textContent = `Playing as ${characters[id]?.name || id}. Choose a primary and secondary concept from this character’s pool.`;
+      readyToContinue();
     };
+    document.querySelectorAll('input[name="storyPerson"]').forEach(input => input.addEventListener("change", keepIdentity));
+    document.querySelectorAll(".story-alt").forEach(button => button.addEventListener("click", () => {
+      const card = button.closest(".story-card"), input = card.querySelector("input"), who = Mantle.person(input.value);
+      const other = input.dataset.art === who.art;
+      input.checked = true;
+      input.dataset.art = other ? who.alternate : who.art;
+      card.querySelector("img").src = storyPortrait(input.dataset.art);
+      button.setAttribute("aria-pressed", String(other));
+      keepIdentity();
+    }));
+    nameBox?.addEventListener("input", keepIdentity);
+    nameBox?.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing && !pickerContinue.disabled) pickerContinue.click();
+    });
+    roll?.addEventListener("click", async () => {
+      const before = nameBox.value;
+      roll.disabled = true;
+      try {
+        const names = await nameGrammar();
+        if (!nameBox.isConnected || nameBox.value !== before) return;
+        const next = Mantle.rollName(window.EnemyDialogue, names, Mantle.cleanName(before));
+        if (!next) throw new Error("No story name available.");
+        nameBox.value = next;
+        keepIdentity();
+        nameBox.focus(); nameBox.select();
+      } catch {
+        note.textContent = "Random names are unavailable. Type a name or try again.";
+      } finally { roll.disabled = false; }
+    });
     picker?.addEventListener("change", refreshPickedLoadout);
     $("storyRandomCharacter")?.addEventListener("click", () => {
       if (!playerCharacters.length || !picker) return;
@@ -405,16 +496,17 @@ const Loci = (() => {
       picker.value = id; refreshPickedLoadout();
       $("storyPrimary").value = build.primary;
       $("storySecondary").value = build.secondary || "";
-      const conceptName = concept => window.ConceptCombatContent?.concepts?.[concept]?.name || concept;
-      $("storyCharacterHint").textContent = `Random selection: ${characters[id]?.name || id} · ${conceptName(build.primary)}${build.secondary ? ` + ${conceptName(build.secondary)}` : ""}. You can change any choice before continuing.`;
+      readyToContinue();
     });
     pickerContinue?.addEventListener("click", () => {
       if (!picker?.value) return;
-      let result = VignetteCampaign.setPlayerCharacter(readStory() || VignetteCampaign.create(), picker.value);
+      let result = VignetteCampaign.setPerson(readStory() || VignetteCampaign.create(), pickedPerson()?.value, identity());
+      if (!result.ok) { $("storyCharacterHint").textContent = result.error; return; }
+      result = VignetteCampaign.setPlayerCharacter(result.state, picker.value);
       if (!result.ok) { $("storyCharacterHint").textContent = result.error; return; }
       result = VignetteCampaign.setPlayerLoadout(result.state, { primary: $("storyPrimary").value, secondary: $("storySecondary").value || null });
       if (!result.ok) { $("storyCharacterHint").textContent = result.error; return; }
-      saveStory(result.state); campaignBoard(result.state);
+      rememberPerson(result.state.person); saveStory(result.state); campaignBoard(result.state);
     });
     const bindLoadoutEditor = () => {
       const primary = $("storyPrimary"), secondary = $("storySecondary");
@@ -448,7 +540,11 @@ const Loci = (() => {
       }
       const preview = VerdictScenarios.make(scenarioState, interval, scenarioState.playerLF);
       const bossNames = { dragon: "Dragon", oni: "Red Oni", kaiju: "Insect Kaiju" };
-      const cast = preview.participants.map(p => `${p.side === "player" ? "Ally" : "Enemy"}: ${p.character.startsWith("boss-") ? bossNames[preview.branch] : window.ConceptCombatContent.characters[p.character]?.name || p.character}`).join(" · ");
+      const cast = preview.participants.map(p => {
+        const title = p.character.startsWith("boss-") ? bossNames[preview.branch] : characters[p.character]?.name || p.character;
+        if (p.id === "player" && scenarioState.personName) return `You: ${scenarioState.personName} (${title})`;
+        return `${p.side === "player" ? "Ally" : "Enemy"}: ${title}`;
+      }).join(" · ");
       $("storyVerdictPreview").innerHTML = `<article class="cc-card"><h3>${esc(preview.name)}</h3><p><b>Boss:</b> ${esc(bossNames[preview.branch])} · <b>Opening AP:</b> ${Object.values(preview.openingTempo)[0] || 100} · <b>Your LF:</b> ${preview.playerStartingLF}</p>
         <p>${esc(preview.preparation.text)}</p><p><b>Opposing objective:</b> ${esc(preview.enemyObjective.kind)} · <b>Your objective:</b> defeat the boss.</p>
         <p>${esc(cast)}</p><pre style="overflow:auto;padding:12px;background:#111827;border-radius:8px;color:#ddd">${esc(VerdictScenarios.maps[preview.branch].join("\n"))}</pre>
@@ -467,10 +563,10 @@ const Loci = (() => {
     state = ir.state; saveStory(state);
     const playerCharacter = state.playerCharacter || "warden";
     const scene = VignetteCampaign.quietHouseArena(stance, playerCharacter);
-    const participants = scene.participants.map(p => p.id === "player" ? { ...p, startingLF: ir.setup.playerLF } : p);
+    const participants = storyParticipants(state, scene, ir.setup.playerLF);
     const openingTempo = Object.fromEntries(participants.filter(p => p.side === "enemy").map(p => [p.id, ir.setup.enemyOpeningAP]));
     const setupOpts = { encounter: "firstWall", title: "Campaign: The Quiet House", mode: "classic", startingActor: "player", participants, openingTempo,
-      arenaData: scene.arenaData, loadouts: { player: campaignLoadout(playerCharacter, state, true) }, seed: 0 };
+      arenaData: scene.arenaData, mainCharacter: playerCharacter, loadouts: { player: campaignLoadout(playerCharacter, state, true) }, seed: 0 };
     $("story").hidden = true; $("duel").hidden = false;
     storyTitle("The Quiet House · campaign scene 1");
     S.duel = ConceptCombatUI.mount($("duelHost"), { params: { autostart: true, campaign: true, encounter: "firstWall", narration: "quiet-house", setupOpts }, onExit: campaignBoard,
@@ -490,12 +586,12 @@ const Loci = (() => {
     const sr = VignetteCampaign.setStance(previous, $("storyStance").value); if (!sr.ok) return;
     const ir = VignetteCampaign.setInterval(sr.state, $("storyInterval").value); if (!ir.ok) return;
     const state = ir.state, scene = VignetteCampaign.courtyardArena(state, state.current.stance);
-    const participants = scene.participants.map(p => p.id === "player" ? { ...p, startingLF: ir.setup.playerLF } : p);
+    const participants = storyParticipants(state, scene, ir.setup.playerLF);
     saveStory(state); $("story").hidden = true; $("duel").hidden = false;
     storyTitle("The Courtyard Hearing · campaign scene 2");
     S.duel = ConceptCombatUI.mount($("duelHost"), { params: { autostart: true, campaign: true, encounter: "firstWall", narration: "courtyard",
       setupOpts: { encounter: "firstWall", title: "Campaign: The Courtyard Hearing", mode: "classic", startingActor: "player", participants,
-        openingTempo: scene.openingTempo, arenaData: scene.arenaData, loadouts: { player: campaignLoadout(state.playerCharacter || "warden", state, false) }, seed: state.seed } }, onExit: campaignBoard,
+        openingTempo: scene.openingTempo, arenaData: scene.arenaData, mainCharacter: state.playerCharacter || "warden", loadouts: { player: campaignLoadout(state.playerCharacter || "warden", state, false) }, seed: state.seed } }, onExit: campaignBoard,
       onCampaignContinue: campaignBoard, onCampaignFinish: ({ state: battle, account }) => {
         const player = battle.actors.player, stopped = Object.values(battle.actors).filter(a => a.defeated && !a.notArrived).map(a => a.id);
         const bench = battle.arena.objects.find(o => o.role === "evidence:hearing");
@@ -516,8 +612,8 @@ const Loci = (() => {
     saveStory(state); $("story").hidden = true; $("duel").hidden = false;
     storyTitle("The Last Verdict · campaign scene 3");
     S.duel = ConceptCombatUI.mount($("duelHost"), { params: { autostart: true, campaign: true, encounter: "firstWall", narration: `verdict-${scene.branch}`,
-      setupOpts: { encounter: "firstWall", title: "Campaign: The Last Verdict", mode: "classic", startingActor: "player", participants: scene.participants,
-        openingTempo: scene.openingTempo, arenaData: scene.arenaData, loadouts: { player: campaignLoadout(state.playerCharacter || "warden", state, false) }, vignette: scene, seed: state.seed } }, onExit: campaignBoard,
+      setupOpts: { encounter: "firstWall", title: "Campaign: The Last Verdict", mode: "classic", startingActor: "player", participants: storyParticipants(state, scene),
+        openingTempo: scene.openingTempo, arenaData: scene.arenaData, mainCharacter: state.playerCharacter || "warden", loadouts: { player: campaignLoadout(state.playerCharacter || "warden", state, false) }, vignette: scene, seed: state.seed } }, onExit: campaignBoard,
       onCampaignContinue: campaignBoard, onCampaignFinish: ({ state: battle }) => {
         const player = battle.actors.player, stopped = Object.values(battle.actors).filter(a => a.defeated && !a.notArrived).map(a => a.id);
         const completed = VignetteCampaign.finishScene(readStory(), { playerLF: player.maxLF ? Math.round(player.lf / player.maxLF * 100) : 0,

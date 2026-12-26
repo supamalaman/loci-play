@@ -19,6 +19,9 @@
 //   openArrestTrial(s, H, officerId, accusedId, said) → the cuffs hold, but the court hears it (`said`: the opening line when nobody was arrested)
 //   pursuitRound(s, H)                       → the police pursuit, once a round: who comes next, where the way out is, and the clock
 //   canGiveUp(s, a) / giveUp(s, H, a)        → refusal or null / opens the arrest trial without an arrest
+//   warrantRound(s, H)                       → LI4: the FBI, for somebody who ran: the warning, then the two agents
+//   warrantHeard(s, H)                       → the court closed that warrant: they leave
+//   wantedHere(s, a)                         → is anybody here to give yourself up to?
 //   ranAway(s)                               → the one warrant for leaving by the marked exit
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./trial.js"), require("./roster.js"));
@@ -219,23 +222,56 @@
     if (!docketOpen(s) || t.defeated) { p.spent = true; return; }
     if (openArrestTrial(s, H, nearestOf(squad, t).id, t.id, `${t.name} is surrounded.`).ok) p.court = true;
   }
+  // ── The FBI follows a warrant (claude-law-institution-spec LI4, R-20261223-95). s.courtPrior carries the charge; `fbi` on it says they come this battle.
+  const WARRANT = { round: 3, life: 80 };
+  const agentsUp = (s) => Object.values(s.actors).filter((u) => Roster.onWarrant(u) && !u.defeated && !u.notArrived);
+  function warrantRound(s, H) {
+    const w = s.courtPrior, t = s.actors.player;
+    if (!w?.fbi || s.outcome || !t) return;
+    const v = (s.law ||= {}).warrant ||= { sent: false, closed: false };
+    if (s.round === 1) H.log(s, { kind: "dispatch", target: t.id, text: `The FBI has a warrant for ${t.name}.` });
+    if (v.sent || v.closed || s.round < WARRANT.round || t.defeated || t.escaped || inCourt(s) || isKneeling(t)) return;   // nobody new is sent while they kneel or stand in court
+    const sent = Roster.send(s, H, { branch: "fbi", reason: "warrant", target: t.id, near: t, surround: true, together: true,
+      seats: Roster.idsOf("fbi").map((who) => ({ who, id: `warrant-${who}`, life: WARRANT.life, role: "warrant", with: { soulKind: H.C.characters[who].soulKind || null, reaction: s.rules.reactionsPerRound } })) });
+    if (!sent.length) {
+      if (!v.shut) H.log(s, { kind: "dispatch", text: "The FBI is waiting for room for both agents." });
+      v.shut = true;
+      return;   // the same visit is due on the next eligible round
+    }
+    v.sent = true;
+    H.log(s, { kind: "dispatch", beat: "arrive", target: t.id, tiles: sent.map((a) => [a.x, a.y]), text: Roster.cameFor(s, H, sent.map((a) => a.id), t.id, "warrant") });
+  }
+  // Reads the newest docket the way the record will (account/record.js settle): innocent, or guilty with a sentence that was applied.
+  function warrantHeard(s, H) {
+    const w = s.courtPrior, d = (s.trialLedger || []).at(-1);
+    if (!w?.fbi || d?.accused !== "player") return;
+    const count = (d.recordCounts || []).find((c) => c.source === `prior:${w.id}`);
+    const death = d.judgment === "accepted" && d.swordSentenced;   // an accepted death sentence answers for every charge, wherever the Sword fell
+    if (!count || !(count.verdict === "innocent" || death || (d.judgment !== "fought" && count.sentence))) return;
+    ((s.law ||= {}).warrant ||= { sent: false }).closed = true;
+    const left = agentsUp(s); if (!left.length) return;
+    for (const u of left) Object.assign(u, { defeated: true, escaped: true, noXp: true, leaveReason: "the warrant is closed", tempo: 0, hunting: null, forceTarget: null, forceTargetUntil: 0 });
+    H.log(s, { kind: "dispatch", tiles: left.map((u) => [u.x, u.y]), text: "The warrant is closed, and the FBI leaves." });
+  }
+  const wantedHere = (s, a) => !!a && a.id === heroOf(s)?.id && (!!s.modeSetup?.pursuit || !!s.law?.warrant?.sent);
+  const takers = (s) => (s.modeSetup?.pursuit ? squadUp(s) : agentsUp(s));
   function canGiveUp(s, a) {
-    if (!s.modeSetup?.pursuit) return "Nobody here has come to take you in.";
+    if (!s.modeSetup?.pursuit && !s.law?.warrant?.sent) return "Nobody here has come to take you in.";
     if (!a || a.id !== heroOf(s)?.id || a.defeated) return "They only want the one they came for.";
     if (inCourt(s)) return "The court is already hearing you.";
     if (!docketOpen(s)) return "The court sits once a battle, and it already has.";
-    return squadUp(s).length ? null : "Nobody is standing here to take you in.";
+    return takers(s).length ? null : "Nobody is standing here to take you in.";
   }
   function giveUp(s, H, a) {
     const no = canGiveUp(s, a); if (no) return no;
-    const r = openArrestTrial(s, H, nearestOf(squadUp(s), a).id, a.id, `${a.name} gives themselves up.`);
+    const r = openArrestTrial(s, H, nearestOf(takers(s), a).id, a.id, `${a.name} gives themselves up.`);
     if (!r.ok) return r.error;
-    s.modeSetup.pursuit.court = true;
+    if (s.modeSetup?.pursuit) s.modeSetup.pursuit.court = true;
     return null;
   }
   function ranAway(s) {
     const t = heroOf(s); if (!t || s.preview) return;
     ((s.cls ||= {}).warrants ||= []).push({ target: t.id, by: null, round: s.round, courtKey: `pursuit:${s.seed}`, fled: true });
   }
-  return { pursuitRound, holdForCourt, pursuitSettle, pursuitVerdict, pursuitCourt, canGiveUp, giveUp, ranAway, RULES, names, beats, trigger, arrive, kneel, isKneeling, shouldKneel, noteCuff, onDefeat, wantsTrial, openArrestTrial };
+  return { WARRANT, warrantRound, warrantHeard, wantedHere, pursuitRound, holdForCourt, pursuitSettle, pursuitVerdict, pursuitCourt, canGiveUp, giveUp, ranAway, RULES, names, beats, trigger, arrive, kneel, isKneeling, shouldKneel, noteCuff, onDefeat, wantsTrial, openArrestTrial };
 });

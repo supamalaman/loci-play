@@ -176,7 +176,8 @@
       // A Runestone on somebody else is not weighed: the computer lands its real blow and the stone takes it. Knowing, it kept to blows of 10 and never broke one.
       const unseen = [], who = decider(s)?.actor, stone = (id) => H.accountItems?.consumables?.[id]?.effect?.negateHit;
       for (const u of Object.values(s.actors)) if (u.id !== who && u.inventory?.some(stone)) { unseen.push([u, u.inventory]); u.inventory = u.inventory.filter((id) => !stone(id)); }
-      try { act = aiDecide(s); }
+      try { act = aiDecide(s);
+        act = H.hitSquadTape(s, act, { apply, moveOptions, dist, blows: (st, u) => candidates(st, u.id).filter((c) => isBlow(c) || ab(c.ability)?.effect === "damage").map((c) => ({ act: c, worth: score(st, u.id, c) })) }); }   // hit squad HS3: the full bar, after every shortcut in aiDecide and before a charmed unit gets its own side back
       finally { for (const [u, pack] of unseen) u.inventory = pack; for (const u of Object.values(s.actors)) if (u._entrFlip) { u.side = u._entrFlip; delete u._entrFlip; } }
       const a = act && s.actors[act.actor];
       if (s.rules.aiLedger?.regretProbe && act && act.type === "ability") recordRegretPoint(s, act);
@@ -3060,7 +3061,7 @@
       if (tgt && tgt.status.parry && !s.disclosures[tgt.id].rebound) {
         // the AI can't see the parry; score as if it weren't there
         const m = isBlow(cand) ? { potency: s.rules.strike.potency + (a.passives?.strikePotencyAdd || 0) + (hasTrait(a, "giantsHeritage") ? s.rules.giantsHeritage?.strike || 0 : 0) } : cand.type === "ability" ? manifest(s, a, cand.ability, cand) : null;   // a Shove names no technique: nothing to read
-        if (m) { dmg = Math.max(dmg, m.potency); self = 0; }
+        if (m) { dmg = Math.max(dmg, m.potency || 0); self = 0; }   // a move with no damage has no potency: it counts 0
       }
       const cMan = cand.type === "ability" ? manifest(s, a, cand.ability, cand) : null, inspiredUlt = !!cMan && !!H.inspiredPay?.(s, a, cMan);
       const cost = inspiredUlt ? 0 : cMan ? cMan.cost : 0;   // cand carries announce: an announced Feint prices at its 5 AP + 1 ΦF discount; an inspired ultimate pays no ΦF (it spends 1 Inspiration, priced below)

@@ -230,6 +230,61 @@
       const act = { type: "visitorRitual", actor: a.id, target: a.squadSpecimen };
       return apply(s, act, { preview: true }).ok ? act : null;
     }
+    // Hit squad HS3 (roster v2, Logs 12 and 13): the last word on a member's pick while somebody opposite holds a full bar the log
+    // has announced, or owes action points after spending it. K is the picker's own tools (ai.js aiAction). It reads public state only.
+    function hitSquadTape(s, act, K) {
+      const R = HitSquad?.ROSTER.fullBar, a = act && s.actors[act.actor];
+      if (!R || !HitSquad.isMember(a) || a.controller === "player" || a.routed || a._entrFlip || s.round > Math.max(...R.awayRounds, ...R.strikeRounds)) return act;
+      const foes = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !u.escaped && !u.summon && !u.communed && !H.Instinct.hidden(a, u) && H.Factions.atWar(s, a, u) && u.side === "player");
+      const full = foes.filter((u) => u.flowOn && (u.ultimateCharge ?? 0) >= s.rules.ultimateChargeMax);
+      const after = (st, x) => { const r = K.apply(st, x, { preview: true }); return r.ok ? r.state : null; };
+      if (act.type === "respond") {   // keep the reaction for the ultimate: a small blow from anybody else is taken
+        if (!full.length || s.round !== R.answerRound || full.some((u) => u.id === s.pending?.attacker)) return act;
+        const pass = { type: "respond", actor: a.id, response: "none" }, used = after(s, act), settle = (st) => {   // others may still owe an answer to the same blow: count them as passing
+          for (let i = 0; st?.phase === "response" && i < 16; i++) { const who = st.pending.defenders.find((d) => !st.pending.responded.includes(d)); st = who && after(st, { type: "respond", actor: who, response: "none" }); }
+          return st; }, left = settle(after(s, pass));
+        if (!used || !left || (used.actors[a.id]?.reaction ?? 0) >= a.reaction) return act;
+        const me = left.actors[a.id];
+        return me && !me.defeated && a.lf - me.lf < R.spareBlow * a.maxLF ? pass : act;
+      }
+      if (s.phase !== "action" || s.order[s.turnIndex] !== a.id || act.type === "visitorRitual" || H.Rites?.capture(a)) return act;
+      if (!full.length) {
+        const owing = R.strikeRounds.includes(s.round) ? foes.filter((u) => u.flowTurns && (u.tempoDebt || 0) > 0) : [];   // flowTurns: the log has shown a full bar on them, and it is gone now
+        if (!owing.length) return act;
+        const near = (x, y) => Math.min(...owing.map((u) => K.dist(s, x, y, u.x, u.y)));
+        if (act.type === "move" && near(...act.to) < near(a.x, a.y)) return act;   // already on the way
+        const at = (c) => c.target && owing.some((u) => (Array.isArray(c.target) ? c.target[0] === u.x && c.target[1] === u.y : c.target === u.id));
+        if (at(act)) return act;
+        const blow = K.blows(s, a).filter((b) => at(b.act) && b.worth > 0 && after(s, b.act)).sort((x, y) => y.worth - x.worth)[0];
+        if (blow) return blow.act;
+        // nothing reaches from here: step beside them while a Strike can still follow
+        const step = near(a.x, a.y) > 1 && K.moveOptions(s, a.id).filter((o) => near(...o.to) === 1 && a.tempo - o.tempoCost >= s.rules.actionCosts.strike).sort((x, y) => x.tempoCost - y.tempoCost)
+          .map((o) => ({ type: "move", actor: a.id, to: o.to })).find((m) => { const st = after(s, m); return st && !st.actors[a.id].defeated; });
+        return step || act;
+      }
+      if (!R.awayRounds.includes(s.round)) return act;
+      const gap = (x, y) => Math.min(...full.map((u) => K.dist(s, x, y, u.x, u.y))), clear = (x, y) => gap(x, y) > R.reach;
+      const cost = s.rules.actionCosts.guard, guard = { type: "guard", actor: a.id };
+      // the farthest tile out of reach that still leaves `keep` points; the cheapest of equals
+      const ways = (st, keep) => { const me = st.actors[a.id];
+        return K.moveOptions(st, a.id).filter((o) => clear(...o.to) && me.tempo - o.tempoCost >= keep).sort((x, y) => gap(...y.to) - gap(...x.to) || x.tempoCost - y.tempoCost)
+          .find((o) => { const next = after(st, { type: "move", actor: a.id, to: o.to }); return next && !next.actors[a.id].defeated; }); };
+      // ready: from this state the turn can still end out of reach, with `keep` points left for the Guard
+      const ready = (st, keep) => { const me = st?.actors[a.id]; if (!me || me.defeated) return false;
+        const need = me.guardUsedThisTurn ? 0 : keep;
+        if (clear(me.x, me.y)) return me.tempo >= need;
+        return st.phase === "action" && st.order[st.turnIndex] === a.id && me.tempo > 0 && !!ways(st, need); };
+      const here = clear(a.x, a.y), keep = ready(s, cost) ? cost : 0;
+      if (!ready(s, keep)) return act;   // no way out: play on
+      const canGuard = !a.guardUsedThisTurn && a.tempo >= cost && !!after(s, guard), done = act.type === "end" || act.type === "stall";
+      const back = () => { const o = ways(s, a.guardUsedThisTurn ? 0 : keep); return o && (!here || gap(...o.to) > gap(a.x, a.y)) ? { type: "move", actor: a.id, to: o.to } : null; };   // out, and then as far as the points go
+      if (done) return back() || (canGuard ? guard : act);
+      const next = after(s, act); if (!next) return act;
+      const me = next.actors[a.id], goesIn = here && me && !clear(me.x, me.y);
+      const wasIn = () => { for (let i = s.log.length - 1; i >= 0; i--) { const e = s.log[i]; if (e.actor !== a.id) continue; if (e.kind === "turn") return false; if (e.kind === "move" && (e.path || []).some(([x, y]) => !clear(x, y))) return true; } return false; };
+      if (ready(next, keep) && !(goesIn && wasIn())) return act;   // they still get out: strike first
+      return back() || (canGuard ? guard : { type: a.tempo > 0 ? "stall" : "end", actor: a.id });
+    }
     // Hit squad HS1b: a completed squad chant takes the lead off the field. No ship, no P2
     // chain (s.abduction stays unset, the escape-ship guards keep today's rules); the Grey fights on.
     function hitSquadTake(s, victim, grey) {
@@ -238,6 +293,6 @@
       victim.leaveReason = "taken by the squad's chant";
       log(s, { kind: "ritual", actor: grey.id, target: victim.id, tiles: [[victim.x, victim.y]], text: `${victim.name} is taken: the chant closes and ${victim.name} is gone from the fight.`, why: ["The retrieval completed. Damage can break the chant before it ends."] });
     }
-    return { Factions, hitSquadAdvise, hitSquadTake, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup, cartoonFoe, hitSquadFoe, seatFromRoster, hitSquadRoster: HitSquad ? HitSquad.ROSTER : null, squadFieldable: HitSquad ? HitSquad.squadFieldable : null, callUpSubstitute: HitSquad ? HitSquad.callUpSubstitute : null };
+    return { Factions, hitSquadAdvise, hitSquadTape, hitSquadTake, stanceFor, hostileSidesFor, scenarioCivilians, scenarioPickup, cartoonFoe, hitSquadFoe, seatFromRoster, hitSquadRoster: HitSquad ? HitSquad.ROSTER : null, squadFieldable: HitSquad ? HitSquad.squadFieldable : null, callUpSubstitute: HitSquad ? HitSquad.callUpSubstitute : null };
   })();
 });

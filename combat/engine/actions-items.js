@@ -49,6 +49,45 @@
       if (c?.proved) return 1;
       return Math.min(D.cap, (isHunter(a) ? D.hunter : D.base) + (s.placeSeen?.[a.side] || c ? D.observed : 0));
     }
+    // A bead can only hold an ordinary wild creature native to this map.
+    // Use the same habitat rows as natural arrivals. A scripted call or a wave
+    // alone does not establish a habitat, and the Sasquatch has its own story.
+    function nativeBead(s, digKey) {
+      const biome = s.arena.archetype || s.arena.biome;
+      if (!biome) return null;
+      const pool = Object.entries(wildRules?.data?.monsters || {}).filter(([kind, m]) =>
+        m.form === "unit" && m.lf > 0 && !m.boss && m.ready !== false && !["sasquatch", "gaia", "dream"].includes(kind)
+        && m.appear?.some(rule => rule.biomes?.includes(biome)));
+      if (!pool.length) return null;
+      const [kind, m] = pool[Math.floor(H.seededChance(`${s.seed}:dig-bead:${digKey}`) * pool.length)];
+      return { kind, name: m.name, maxLF: m.lf };
+    }
+    // R-20261225-91. One draw after success. A spent share, or one with
+    // nothing eligible, falls back to the original table without a reroll.
+    // Keep these off the ground and out of the carried pack: only a real
+    // player's battle receipt can turn these records into saved finds.
+    const earnsFind = (s, a) => !s.temporaryDigFinds && !s.testBattle && !s.devPlayground && !s.focusedDreamTest
+      && a.id === "player" && a.side === "player";
+    function keepFind(s, a, k, at, pct) {
+      const D = R(s), r = H.seededChance(`${s.seed}:dig-special:${k}`);
+      const kept = s.digFinds?.[a.id];
+      let bead, rare;
+      if (r < D.beadShare) {
+        if (!kept?.bead) bead = nativeBead(s, k);
+      } else if (r < D.beadShare + D.rareShare && !kept?.rare && Object.keys(D.rareItems || {}).length) {
+        rare = pickupRules.weighted(H.seededChance(`${s.seed}:dig-rare:${k}`), D.rareItems);
+      }
+      const name = bead ? `a bead holding ${bead.name}` : accountItems?.consumables?.[rare]?.name;
+      if (!name) return false;
+      // The Heart Court can change sides before settlement, or even between
+      // finds. Record whose dig it was separately for each kind of reward.
+      const slot = bead ? "bead" : "rare";
+      const earned = { ...kept?.earned, [slot]: earnsFind(s, a) };
+      (s.digFinds ||= {})[a.id] = { ...kept, [slot]: bead || rare, earned };
+      log(s, { kind: "dig", actor: a.id, tiles: [at], ...(bead ? { bead: bead.kind } : { rare }),
+        text: `${a.name} digs at (${k}) and keeps ${name}${earned[slot] ? " after battle" : " for this battle"}.`, why: [pct, "Each digger can keep one bead and one treasure per battle."] });
+      return true;
+    }
     const closed = (s, x, y) => {   // ground nobody can dig, whoever asks
       const t = tileAt(s, x, y), o = (s.arena.objects || []).find((q) => q.x === x && q.y === y && q.hp !== 0);
       return t.blocksMove || H.waterAt(s, x, y) || (t.tags || []).some((g) => ["water", "bridge", "structure", "floe", "ice"].includes(g)) || !!barrierAt(s, x, y) || (!!o && (o.blocksMove || o.form !== "groundcover"));
@@ -66,7 +105,7 @@
       return null;
     }
     H.Dig = {
-      cost: digCost, odds: digOdds, refusal: digNo,
+      cost: digCost, odds: digOdds, refusal: digNo, earnsFind,
       tiles: (s, a) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [a.x + dx, a.y + dy]).filter((at) => !digNo(s, a, at)),
       // His Survey also reads the ground (engine/resolve.js): one cache on open ground within reach, as uncertain as any rumor, while his side has none unsettled.
       surveyCache(s, a) {
@@ -107,6 +146,7 @@
         if (s.caches) s.caches = s.caches.filter((q) => !at2(q.at, x, y));   // the ground is open: whoever spoke of a cache here, it is settled
         const pct = `${Math.round(odds * 100)}% to find something.`;
         if (H.seededChance(`${s.seed}:dig:${k}`) >= odds) { log(s, { kind: "dig", actor: a.id, tiles: [[x, y]], text: `${a.name} digs at (${k}). Nothing but dirt.`, why: [pct] }); return; }
+        if (keepFind(s, a, k, [x, y], pct)) return;
         const D = R(s), pool = c?.proved ? D.cache : (s.arena.archetype && pickupRules?.digPool?.(s.arena.archetype)) || D.general;
         const item = pickupRules.weighted(H.seededChance(`${s.seed}:dig-find:${k}`), pool), n = Math.max(0, ...(s.arena.pickups || []).map((q) => +String(q.id).slice(1) || 0)) + 1;
         s.arena = { ...s.arena, pickups: [...(s.arena.pickups || []), { id: `i${n}`, item, x, y, dugBy: a.id }] };
@@ -365,7 +405,7 @@
         if (!R(s)) return [];
         const cost = Math.round(digCost(s, a) * (H.costMul?.(s, a) || 1));
         return H.Dig.tiles(s, a).map((at) => judge(s, { type: "digGround", actor: a.id, at }, extra,
-          `Dig ${at2(at, a.x, a.y) ? "here" : `at (${at.join(",")})`} · ${Math.round(digOdds(s, a, at[0], at[1]) * 100)}% · ${cost} AP`, cost, "Turn over the ground, once a tile. A find lies where it was dug, and anyone can take it."));
+          `Dig ${at2(at, a.x, a.y) ? "here" : `at (${at.join(",")})`} · ${Math.round(digOdds(s, a, at[0], at[1]) * 100)}% · ${cost} AP`, cost, "Turn over the ground, once a tile. Anyone can take a find left on the ground. Each digger can keep one bead and one treasure."));
       } },
     };
     H.actionCards ||= {};

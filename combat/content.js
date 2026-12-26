@@ -115,7 +115,9 @@
     // near or far. guard: what a covered hit is multiplied by (half of what a full Guard stops). landsAt: the standing order's size; an unannounced hit this
     // small lands without stopping the game and keeps the reaction. reactionPrice: Life Force the computer wants saved before it spends its one reaction so.
     // Off unless the battle asks (E.create seenAttacks: true): the game's own battles do (ui.js), tests and recorded replays don't.
-    seenAttacks: { on: false, guard: 0.75, landsAt: 10, ai: { reactionPrice: 3 } },
+    // answersClose (SA2): the reactive techniques that also answer an attack from right beside you; the rest need 2 tiles or more.
+    seenAttacks: { on: false, guard: 0.75, landsAt: 10, ai: { reactionPrice: 3 },
+      answersClose: ["rebound", "membrane", "protectiveSleeve", "sunWard", "guqinUnbrokenListening", "readTheCharge", "myAnswerHasChanged"] },
     reactionDodgeApCost: 50,                     // defensive reposition costs half a turn; off-turn dodges become next-turn AP debt
     keptTool: { hpAdd: 4, range: 1 },             // once per friendly workstation, at a nearby craftsman's turn start
     // Mastery (Mala, 2026-10-13): the trait a Student earns on reaching Master. Ultimates need no charge and spend none
@@ -446,6 +448,8 @@
     // cache rumor of theirs marks the tile; cap: the most a roll can reach. A cache Verify has proved is certain. shovelSpawn: how often he starts
     // with a Digger's Shovel. general: what lies under a map with no finds of its own (weights); cache: the better table a proved cache holds.
     dig: { ap: 30, base: 0.2, observed: 0.25, hunter: 0.9, cap: 0.95, shovelSpawn: 0.4,
+      beadShare: 0.05, rareShare: 0.02,   // R-20261225-91: shares of successes, one of each per digger per battle
+      rareItems: { tarnishedCoin: 1, oldCompass: 1, clayFigurine: 1, buriedRation: 1 },
       general: { trailMix: 5, grayRock: 5, loosePages: 5, earthenwareJar: 4, diggersShovel: 1 },
       cache: { redCrystal: 4, crystalPotion: 4, geode: 3, crystalCluster: 3, diggersShovel: 2 } },
     treasureHunter: { compassApOff: 10, idolStepTiles: 3, relicPathTurns: 2, secondClaimsPerBattle: 1, goldFormsPerBattle: 3, relicRounds: 3,
@@ -1727,11 +1731,11 @@
   abilities.sunWard = { name: "Sun Ward", tier: "refined", concepts: ["discovery", "extraction"], pairOnly: true, pairs: [["discovery", "extraction"], ["discovery", "pathway"]],
     delivery: "self", target: "self", area: { shape: "single" }, cost: 2, tempoCost: 10, range: 0, potency: 0, protection: 10, duration: 1, effect: "barrier", wardLabel: "Sun Ward",
     effectCategory: "conditional", domains: ["ideas", "action", "self"], reactive: true, answerOnly: true, expiry: "ownerNextTurnStart",
-    mechanism: "Catch a shot you see coming from 2 or more tiles on a polished sun disc: a ward of 10 on yourself until your next turn. As a reaction it catches half (5); it catches all 10 when the shooter stands on a tile your own live Survey rumor names.",
+    mechanism: "Catch an attack you see coming on a polished sun disc: a ward of 10 on yourself until your next turn. As a reaction it catches half (5); it catches all 10 when the shooter stands on a tile your own live Survey rumor names.",
     newEffect: "reactive self ward (status.ward); primed by an own live rumor on the attacker's tile; refused while relicGold is held or a ward stands.",
     reveal: "Sun Ward answers only: it is never cast on your own turn. Not while he is gold, and not over a ward he already holds.",
     price: "2 ΦF, 5 AP (owed next turn off-turn) and the round's one reaction.",
-    counter: "Close to 1 tile, or shoot him while he is gold (no Sun Ward then); step off the tile his rumor names and the ward is only half.",
+    counter: "Spend his reaction first, or hit him while he is gold (no Sun Ward then); step off the tile his rumor names and the ward is only half.",
     teaches: "A find you have marked is a shot you have already seen." };
   // Idol Claim (merge ultimate): every pickup within 4 nobody has surveyed is surveyed by him (a compass mark: the AP discount below), and one move this round toward the nearest is free.
   abilities.idolClaim = { name: "Idol Claim", tier: "ultimate", merge: true, concepts: ["discovery", "extraction"], pairOnly: true, pairs: [["discovery", "extraction"]],
@@ -2069,11 +2073,11 @@
   abilities.guqinUnbrokenListening = { name: "Unbroken Listening", tier: "refined", concepts: ["preservation"],
     delivery: "self", target: "self", area: { shape: "single" }, cost: 6, tempoCost: 35, range: 0, potency: 0, protection: 12, duration: 1, effect: "barrier", effectCategory: "conditional", instrument: "guqin",
     reactive: true, ownTurnRange: 3, wardLabel: "Unbroken Listening", expiry: "ownerNextTurnStart",   // ownTurnRange: on your own turn a line to one ally within 3 (targeting.js); as an answer, yourself only (R-20261123-17)
-    mechanism: "A 12-point ward: on your own turn, on yourself or one living ally in line of sight within 3, until their next turn; as an answer to a ranged shot you see coming, on yourself, halved when rushed. Actual prevention it catches banks up to 6 LF in Guqin memory, kept to the end of your next own turn. A refined performance: consumes Tune, or 1 Inspiration instead.",
+    mechanism: "A 12-point ward: on your own turn, on yourself or one living ally in line of sight within 3, until their next turn; as an answer to an attack you see coming, on yourself, halved when rushed. Actual prevention it catches banks up to 6 LF in Guqin memory, kept to the end of your next own turn. A refined performance: consumes Tune, or 1 Inspiration instead.",
     newEffect: "reactive self ward with a tagged prevention bank (s.instruments); no post-cash deposits, no cloning the pool.",
-    reveal: "Unbroken Listening meets the shot whole when prepared, halved when rushed; what it stops, it remembers.",
+    reveal: "Unbroken Listening meets the attack whole when prepared, halved when rushed; what it stops, it remembers.",
     price: "35 AP, 6 ΦF, plus Tune or 1 Inspiration; the round's one reaction as an answer.",
-    counter: "Melee, or pressure after the reaction token is spent; a stopped ward banks nothing.", teaches: "The silence keeps what it catches.", domains: ["action", "self"] };
+    counter: "Pressure after the reaction is spent; a stopped ward banks nothing.", teaches: "The silence keeps what it catches.", domains: ["action", "self"] };
   // JI1c (R-20261123-40): the other four refined performances, 35 AP / 6 ΦF each, plus Tune or 1 Inspiration (paid at commit,
   // never refunded by a miss). The first refined cast each battle that does 10 LF of real work earns 1 Inspiration (True Performance).
   abilities.erhuAnswerAche = { name: "Answer the Ache", tier: "refined", concepts: ["harmony"],

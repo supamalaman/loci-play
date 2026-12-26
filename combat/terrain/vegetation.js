@@ -277,6 +277,9 @@
 
   // lineImpact: a line delivery from `from` to `to` damages every object it passes through.
   // Returns the potency still travelling when it reaches `to` (0 if stopped) and where it stopped.
+  // An object standing alone on `to` is the target and takes the whole blow. With a fighter there too (ctx.occupied) it is one more object in the
+  // way: it takes its hit and the fighter takes what is left (R-20261225-76).
+  // A woven suit's site (o.suit) is worn, not stood in: it still takes the whole shot first, as its card says, until it breaks.
   function lineImpact(arena, from, to, potency, ctx = {}) {
     const L = V.rules.line, top = Math.max(groundH(arena, ...from), groundH(arena, ...to));
     const original = new Set(arena.objects.map((o) => o.id));   // logs that fall mid-line are not re-hit
@@ -285,7 +288,7 @@
       const o = a.objects.find((q) => q.x === x && q.y === y && original.has(q.id) && !(ctx.skipIds || []).includes(q.id));   // skipIds: works founded by this same line (Orbital Drop's Citadel)
       if (!o) continue;
       if (o.crownSuppressed) { events.push({ kind: "note", text: `Crown Raise clears the line over ${label(o)}.` }); continue; }
-      const isTarget = x === to[0] && y === to[1];
+      const isTarget = x === to[0] && y === to[1] && (!ctx.occupied || o.suit);
       if (o.window && !isTarget) { events.push({ kind: "note", text: `The line passes through ${label(o)}.` }); continue; }
       if (!isTarget && groundH(a, x, y) + profile(o) <= top) { events.push({ kind: "note", text: `The line passes over ${label(o)}.` }); continue; }
       if (o.protected || o.maxHp === 0) {

@@ -964,7 +964,7 @@
         log(s, { kind: "summon", actor: tgt.id, text: `${tgt.name} storms home: struck by its own caller. The pact is BROKEN.` });
       }
       if (dmg > 0 || warded > 0) H.fruitAfterHit?.(s, src, tgt, damageType, inst, { dmg, warded, wardHide });   // Sinkerfruit (respec S2a, S1b): Ripe Coilfruit answers an impact hit; the hide and the borrowed move earn feats
-      const civilianHarm = !s.preview && src?.id === "player" && tgt.side === "civilian" && before > tgt.lf
+      const civilianHarm = !s.preview && src?.id === "player" && tgt.side === "civilian" && tgt.eventRole !== "warrant" && before > tgt.lf   // LI4: an agent who came for you is no civilian
         ? { round: s.round, targetId: tgt.id, targeted: inst?.courtTarget === tgt.id, killed: false }
         : null;
       if (civilianHarm) { ((s.cls ||= {}).civilianHarm ||= []).push(civilianHarm); H.Rep?.noteDeed?.(s, "civilianHarm", { actor: src, target: tgt, why: `${tgt.name} was hurt in the fight.` }); }

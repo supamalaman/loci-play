@@ -1,0 +1,175 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "qa-evidence/src-civilian-5b.jpeg",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    165,
+    311
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    161,
+    307
+   ],
+   "foot_point_px": [
+    82.5,
+    307
+   ],
+   "sha256": "90f3cee19549b5067281b596403587681574cd43300e8b41f55ddcee9739436a"
+  },
+  "cast.png": {
+   "pixel_size": [
+    216,
+    324
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    212,
+    320
+   ],
+   "foot_point_px": [
+    108.0,
+    320
+   ],
+   "sha256": "b890d9cb2cc8e1cf5f3267225bac3246c0eb2933824ea1159617727a6157d41f"
+  },
+  "idle.png": {
+   "pixel_size": [
+    160,
+    321
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    156,
+    317
+   ],
+   "foot_point_px": [
+    80.0,
+    317
+   ],
+   "sha256": "6c9fef5d7b5206caeb7fbc4764df9199349a1364760fb910bd8f5d8e4ad850d0"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    301,
+    100
+   ],
+   "alpha_bounds": [
+    5,
+    4,
+    297,
+    96
+   ],
+   "foot_point_px": [
+    150.5,
+    96
+   ],
+   "sha256": "6dc089f40a8c38378a9f3c482e93c64144611e613caf95e0e244470238d53b3f"
+  },
+  "portrait-determined.png": {
+   "pixel_size": [
+    259,
+    266
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    255,
+    262
+   ],
+   "foot_point_px": [
+    129.5,
+    262
+   ],
+   "sha256": "81fbfca4129992ee5386046136b65324afc829e3a04e866bf6e465b0cb50267a"
+  },
+  "portrait-hurt.png": {
+   "pixel_size": [
+    259,
+    263
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    255,
+    259
+   ],
+   "foot_point_px": [
+    129.5,
+    259
+   ],
+   "sha256": "b4fffcfdd609447bbe97fae18d19bef1a9b81352d92057e45c23174e7beb0d30"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    259,
+    266
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    255,
+    262
+   ],
+   "foot_point_px": [
+    129.5,
+    262
+   ],
+   "sha256": "37891bd5ac64873bbbfb773f0867577fe198026a1f5faa48694cfa90d299c865"
+  },
+  "punch.png": {
+   "pixel_size": [
+    244,
+    310
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    240,
+    306
+   ],
+   "foot_point_px": [
+    122.0,
+    306
+   ],
+   "sha256": "795ef44b9e733e16731a4a6896343177539f96800e93ba673eb1ffd51b33b800"
+  },
+  "walk.png": {
+   "pixel_size": [
+    157,
+    326
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    153,
+    322
+   ],
+   "foot_point_px": [
+    78.5,
+    322
+   ],
+   "sha256": "eba7b13dab0e8570dbb662b4564f9e7fe86aaf1be2b6f7aff18a73fc96de78a9"
+  }
+ },
+ "world_height": 0.98,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  152,
+  313
+ ],
+ "foot_point": [
+  80,
+  317
+ ],
+ "note": "Spokeshave CU, 2026-12-25; provisional until used"
+}

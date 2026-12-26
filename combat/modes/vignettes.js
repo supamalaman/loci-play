@@ -2,9 +2,9 @@
 // Deterministic story-campaign data and transitions. This module is intentionally
 // independent of the UI and battle engine so saves/branches can be replay-tested.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.ConceptCombatVignettes = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("../story/mantle.js"));
+  else root.ConceptCombatVignettes = factory(root.ConceptCombatMantle);
+})(typeof self !== "undefined" ? self : this, function (Mantle) {
   const SCHEMA = 1, CAMPAIGN = "phase-one-vignettes";
   const SCENES = ["quietHouse", "courtyard", "lastVerdict"];
   const STANCES = {
@@ -32,7 +32,7 @@
 
   function create(seed = 1) {
     return { schemaVersion: SCHEMA, campaign: CAMPAIGN, seed: seed >>> 0, status: "active", sceneIndex: 0,
-      playerCharacter: null, playerLoadout: null, playerLF: 100, recognition: "unresolved", houseCase: null, hearingCase: null,
+      playerCharacter: null, playerLoadout: null, person: null, personName: null, personArt: null, look: "own", mantles: [], playerLF: 100, recognition: "unresolved", houseCase: null, hearingCase: null,
       current: { scene: SCENES[0], stance: null, interval: null, baseLF: 100, setup: null, completed: false }, records: [] };
   }
   function validState(s) {
@@ -46,16 +46,39 @@
     if (!validState(s)) throw new Error("Invalid vignette campaign state.");
     return JSON.stringify(s);
   }
+  // Mantle EB1: a save from before it has no person and keeps the class's look, so it plays as it always did. A save with no class picked yet is a new
+  // campaign, so it starts in the person's own look. Someone the game doesn't know loads as nobody rather than losing the campaign.
+  function fillMantle(s) {
+    s.person = Mantle.person(s.person) ? s.person : null;
+    s.personName = s.person && Mantle.cleanName(s.personName) || null;
+    s.personArt = Mantle.artFor(s.person, s.personArt);
+    if (s.look !== "own" && s.look !== "class") s.look = s.playerCharacter ? "class" : "own";
+    if (!Array.isArray(s.mantles)) s.mantles = s.playerCharacter ? [s.playerCharacter] : [];
+  }
   // The Paladin re-spec (2026-10-31): a campaign loadout that still names the old Paladin pair is re-slotted on load (account.js migratePaladinPair).
   function deserialize(raw) {
-    try { const s = JSON.parse(raw); if (validState(s)) { if (!Object.hasOwn(s, "playerCharacter")) s.playerCharacter = "warden"; if (!Object.hasOwn(s, "playerLoadout")) s.playerLoadout = null; if (s.playerLoadout?.primary === "interposition" && s.playerLoadout?.secondary === "strategic_commitment") s.playerLoadout = { ...s.playerLoadout, primary: "solfeggio" }; return { ok: true, state: s }; } return fail("Unsupported or invalid campaign save."); }
+    try { const s = JSON.parse(raw); if (validState(s)) { if (!Object.hasOwn(s, "playerCharacter")) s.playerCharacter = "warden"; if (!Object.hasOwn(s, "playerLoadout")) s.playerLoadout = null; if (s.playerLoadout?.primary === "interposition" && s.playerLoadout?.secondary === "strategic_commitment") s.playerLoadout = { ...s.playerLoadout, primary: "solfeggio" }; fillMantle(s); return { ok: true, state: s }; } return fail("Unsupported or invalid campaign save."); }
     catch { return fail("Campaign save is not valid JSON."); }
   }
   function setPlayerCharacter(state, character) {
     if (!validState(state) || state.status !== "active") return fail("No active campaign.");
     if (typeof character !== "string" || !character.trim()) return fail("Choose a player character.");
-    if (state.records.length && character !== (state.playerCharacter || "warden")) return fail("Your character is fixed once the campaign begins.");
-    const s = clone(state); s.playerCharacter = character; return { ok: true, state: s };
+    if (state.records.length && character !== (state.playerCharacter || "warden")) return fail("Your mantle is fixed once the campaign begins.");
+    const s = clone(state); s.playerCharacter = character; s.mantles = [character]; return { ok: true, state: s };
+  }
+  // Older callers can still choose just a person. The new picker supplies the full identity.
+  function setPerson(state, id, identity) {
+    if (!validState(state) || state.status !== "active") return fail("No active campaign.");
+    if (!Mantle.person(id)) return fail("Choose who you are.");
+    const same = state.person === id;
+    const name = identity ? Mantle.cleanName(identity.name) || null : same && state.personName || null;
+    if (identity && !identity.draft && !name) return fail("Enter a name or choose Random.");
+    const art = Mantle.artFor(id, identity ? identity.art : same && state.personArt);
+    if (state.records.length && (!same || name !== (state.personName || null) || art !== Mantle.artFor(id, state.personArt)))
+      return fail("Who you are is fixed once the campaign begins.");
+    const s = clone(state);
+    s.person = id; s.personName = name; s.personArt = art;
+    return { ok: true, state: s };
   }
   function setPlayerLoadout(state, loadout) {
     if (!validState(state) || state.status !== "active") return fail("No active campaign.");
@@ -262,5 +285,5 @@
       transfer: clone(HEARING_TRANSFER), transferQuestion: HEARING_TRANSFER.question };
   }
 
-  return { SCHEMA, CAMPAIGN, SCENES, STANCES, INTERVALS, HEARING_TRANSFER, create, validState, serialize, deserialize, randomBuild, setPlayerCharacter, setPlayerLoadout, setStance, setInterval, finishScene, verdictFor, courtyardOutcome, quietHouseArena, courtyardArena };
+  return { SCHEMA, CAMPAIGN, SCENES, STANCES, INTERVALS, HEARING_TRANSFER, create, validState, serialize, deserialize, randomBuild, setPlayerCharacter, setPerson, setPlayerLoadout, setStance, setInterval, finishScene, verdictFor, courtyardOutcome, quietHouseArena, courtyardArena };
 });

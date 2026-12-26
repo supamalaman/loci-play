@@ -7,6 +7,7 @@
 //   lawIds()                     → the police and FBI rows without the Detective (modes/scenarios-data.js LAW)
 //   isPolice(u) / onDuty(u)      → police by the roster; and on duty when standing with the civilians or on the Heist's "police" side.
 //                                  Only an officer on duty keeps to the wanted: one on the player's or the enemy's side fights like anybody.
+//                                  An FBI agent sent with a warrant is on duty too (LI4).
 //   canArrest(u)                 → false for a Patrol Officer, who holds and never arrests
 //   responders(reason, opts)     → who comes for what, in order: the first name leads the row
 //   cameFor(s, id, sent, reason) → "{Who} came for {name}: {reason}."; hudLine(s) → the same, on the round it happens
@@ -31,7 +32,8 @@
 
   const rowOf = (u) => (u && BRANCHES.police.find((r) => r.id === u.character)) || null;
   const isPolice = (u) => !!rowOf(u);
-  const onDuty = (u) => isPolice(u) && (u.side === "civilian" || u.side === "police");
+  const onWarrant = (u) => u?.eventRole === "warrant" && u.side === "civilian";
+  const onDuty = (u) => (isPolice(u) && (u.side === "civilian" || u.side === "police")) || onWarrant(u);
   const canArrest = (u) => rowOf(u)?.job !== "hold";
 
   // Who comes (R-20261223-89, R-20261223-98 D3). A civilian still within reach of whoever hurt them needs the line held first;
@@ -41,7 +43,8 @@
     const first = reason === "harm" && danger ? ["policeOfficer", "police_officer"] : ["police_officer", "policeOfficer"];
     return [...first, "detective"].slice(0, seats);
   }
-  const REASONS = { harm: "harming a civilian", officerHarmed: "attacking an officer", take: "having the take", villain: "villainy", call: "a call to the precinct", questioning: "questioning" };
+  const REASONS = { harm: "harming a civilian", officerHarmed: "attacking an officer", take: "having the take", villain: "villainy", call: "a call to the precinct", questioning: "questioning", warrant: "an open warrant" };
+  const BANNER = { police: "Police", fbi: "FBI" };
   const listed = (names) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   function cameFor(s, H, ids, targetId, reason) {
     const title = (u) => { const t = H.C.characters[u.character]?.name; return t && t !== u.name ? `${u.name} (${t})` : u.name; };
@@ -50,7 +53,7 @@
   // The banner's copy of that line, for the round they walk in.
   function hudLine(s, C) {
     const r = (s.law?.responses || []).filter((q) => (q.arrivesRound ?? q.round) === s.round && q.members.some((id) => s.actors[id])).at(-1);
-    return r ? { text: `${r.branch === "police" ? "Police" : "Help"} · for ${s.actors[r.target]?.name || "nobody"}`, title: cameFor(s, { C }, r.members, r.target, r.reason) } : null;
+    return r ? { text: `${BANNER[r.branch] || "Help"} · for ${s.actors[r.target]?.name || "nobody"}`, title: cameFor(s, { C }, r.members, r.target, r.reason) } : null;
   }
 
   // The Heist: its police want whoever has the take. The first of the crew still standing has it when they walk in; when that one
@@ -120,11 +123,13 @@
     }, later ? { arrivesFor: target } : {}, seat.with || {});
   }
 
-  // call: { branch, reason, target, seats, side, near, arrivesRound, by, surround }. target: the id they are after. near: the unit
+  // call: { branch, reason, target, seats, side, near, arrivesRound, by, surround, together }. target: the id they are after. near: the unit
   // or tile the first seat is closest to. arrivesRound: null walks in now, a round number waits for it. by: who called.
-  function send(s, H, { branch, reason, target, seats, side = "civilian", near, arrivesRound = null, by = null, surround = false }) {
+  function send(s, H, { branch, reason, target, seats, side = "civilian", near, arrivesRound = null, by = null, surround = false, together = false }) {
     const wanted = seats.filter((q) => H.C.characters[q.who] && !s.actors[q.id]);
     const spots = places(s, H, Array.isArray(near) ? near : [near.x, near.y], wanted.length, surround), sent = [];
+    // A warrant party needs every seat before we add anyone to the fight (R-20261225-150).
+    if (together && spots.length < seats.length) return [];
     spots.forEach((at, i) => {
       const a = body(s, H, wanted[i], at, { target, side, arrivesRound }), id = a.id;
       s.actors[id] = a;
@@ -141,5 +146,5 @@
     if (sent.length) ((s.law ||= {}).responses ||= []).push({ round: s.round, branch, reason, target, by, side, members: sent.map((a) => a.id), arrivesRound });
     return sent;
   }
-  return { BRANCHES, RULES, idsOf, lawIds, isPolice, onDuty, canArrest, responders, cameFor, hudLine, takeRound, openEdge, send };
+  return { BRANCHES, RULES, idsOf, lawIds, isPolice, onDuty, onWarrant, canArrest, responders, cameFor, hudLine, takeRound, openEdge, send };
 });

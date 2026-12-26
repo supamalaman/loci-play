@@ -41,7 +41,7 @@
   function countsFor(s, accusedId) {
     const ev = Object.values(s.cls?.lawEvidence?.[accusedId] || {}).flat();
     const test = (s.cls?.testimony || []).filter((w) => w.target === accusedId || w.subject === accusedId);
-    const counts = TR.countsFromEvidence(ev, test).slice(0, RULES.maxCounts);
+    const counts = TR.countsFromEvidence(ev, test).slice(0, RULES.maxCounts - (accusedId === "player" && s.courtPrior?.fbi ? 1 : 0));   // LI4: the FBI's charge always has a seat
     if (accusedId === "player") {   // M2b: at standing -3 the worst TWO open entries join as priors (3.6); law and the second ride in on courtPrior (engine.js is capped)
       if (s.courtPrior?.id && counts.length < RULES.maxCounts) counts.push(priorCount(s.courtPrior));
       if (s.courtPrior?.second && (s.courtPrior?.law || 0) <= -3 && counts.length < RULES.maxCounts) counts.push(priorCount(s.courtPrior.second));
@@ -324,6 +324,7 @@
       verdicts: tr.t.verdicts?.counts?.map((v) => `${v.count}:${v.verdict}`) || [], round: s.round, recordCounts, swordDispelled, swordSentenced,
       ...(judgment ? { judgment } : {}),
       ...(tr.t.vouch ? { vouch: { ...tr.t.vouch } } : {}) });   // Bonds B6: who was asked to vouch and what they said (account.js settleCourt remembers it)
+    H.Dispatch?.warrantHeard?.(s, H);   // LI4: acquitted or served, the FBI has nothing left to come for
   }
   // Bonds B6 teaching ("The Friend Who Testified", R-20261123-07): the scenario names one count and court opens on the player
   // before the first round, prosecuted by the first standing foe of the named class (spec.by), with the scenario's lent vouch (engine/factions.js).
