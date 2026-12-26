@@ -404,6 +404,7 @@
     trepanation: { name: "Trepanation", category: "biology", text: "A hole in the skull. Weaker in the waking world (ability potency ×0.8, −10 AP each turn). Inside any Dream Space they occupy: potency ×1.4, +3 ΦF regen, +15 AP, and one extra dream Observe point. A dream they open needs less charge and lets more through.", open: true, difficulty: 3 },
     typedSoul: { name: "Typed Soul", category: "biology", text: "Water-signed: their aura has a readable type.", difficulty: 2, planned: "BLOCKED on aura-type system: Water Divination reveals type; on-type +10%, off-type −10%." },
     gyoEyes: { name: "Gyo Eyes", category: "biology", text: "Eyes that never stop looking: a Concealed foe within 3 tiles can't hide from their sight-lines.", open: true },
+    giantsHeritage: { name: "Giant's Heritage", category: "biology", text: "Giant blood: Strikes hit 3 harder, Grapples land 25% more often, a Clinch lasts a turn longer, and shoves and pulls move them 1 tile less.", open: true },   // Mala, R-20261224-14; the numbers are content.js rules.giantsHeritage
     heavyBones: { name: "Heavy Bones", category: "biology", text: "Dense frame: +8 maximum LF; climbing costs double.", open: true, combat: { extra: { maxLFAdd: 8, climbCostMul: 2 } } },
     copyEye: { name: "Copy Eye", category: "biology", text: "Sees once, keeps till dusk: one witnessed technique per battle, this battle only.", difficulty: 2 },
     oneBlindSpot: { name: "One Blind Spot", category: "biology", text: "Near-perfect sight, one flaw: attacks from directly behind land harder.", difficulty: 2, planned: "Attacks from directly behind ×1.25 (needs facing system)." },
@@ -437,7 +438,7 @@
       /* Interaction perks S2 Lab */ "moonBlood", "gentleHands", "marrowBank", "bindersPatience", "bountyScent", "scavengersGut",
       "telepathy", "telekinetic", "denseMuscle", "vegetativePropagation", "highTolerance", "robot", "ceaselessAdaptation", "insaneReflexes", "cybernetic", "distributedIntelligence", "stickyFingers", "visage", "godlyAgility", "theLook", "perfectConcentration", "adhd", "fireblooded", "territorial", "quenchable", "spiritSight", "ruleOfTheThreshold", "purified", "exoskeleton", "broodmind", "molting", "faceless", "unbearable", "hollow", "rootbound", "greenblood", "woundedLand", "takeoff", "overheat", "platform", "goldenParachute", "burnRate"   /* form traits (learned forms, 2026-10-17; formOnly) */, "aerodynamic", "lightFrame", "ascended",
       /* anime theorycraft batch, 2026-10-26 */ "ironJaw", "poisonAffinity", "crushingHands", "typedSoul", "gyoEyes", "heavyBones", "copyEye", "oneBlindSpot", "treeWalker", "vesselBody", "soulLayers", "looseFit", "vatGrown", "shockEater", "pluggedEye", "oldBlood", "deepWells", "redSliver", "automailLimb", "softSoles", "filterLungs", "openVessel", "atlasBones",
-      /* feats batch, 2026-10-27 */ "packMule", "fourArms",
+      /* feats batch, 2026-10-27 */ "packMule", "fourArms", /* Duck Goliath, R-20261224-14 */ "giantsHeritage",
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
       /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody", /* Somatic Colossus T1 */ "vestibularAcuity", "inertialAcclimation", "compartmentalizedPhysiology", "hypertrophicRegeneration", "phototrophicRecovery"],
@@ -967,9 +968,9 @@
       { kind: "tell", text: "Cross her line and the wolf bites; hit her friends and she takes it.", difficulty: 1 },
       { kind: "tell", text: "She keeps to the shade: baked paving in the heat costs her twice what it costs anyone else.", difficulty: 2 },
       { kind: "realization", text: "Stay outside two tiles and shoot whoever stands apart from her, or fight her in the sun.", difficulty: 2, deep: true } ] },
-    duck_goliath: { traits: ["competitive", "stubborn"], obs: [
-      { kind: "tell", text: "The stones light when he gains ground.", difficulty: 1 },
-      { kind: "weakness", text: "Shove him and two go dark. Meet him and he has no ground to gain.", difficulty: 1 },
+    duck_goliath: { traits: ["competitive", "stubborn", "giantsHeritage"], obs: [
+      { kind: "tell", text: "The stones light when he gains ground, and while he has hold of you.", difficulty: 1 },
+      { kind: "weakness", text: "Throw him, or shove him 2 tiles or more, and two go dark; a 1-tile shove doesn't move him. Break his clinch before his turn.", difficulty: 1 },
       { kind: "realization", text: "Running is what he wants.", difficulty: 2 } ] },
     snail_knight: { traits: ["heavyArmor", "animatedBody", "slimeBody"], obs: [
       { kind: "tell", text: "His shell plates ring when anything hits them, and he barely notices.", difficulty: 1 },

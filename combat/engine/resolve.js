@@ -1665,6 +1665,7 @@
       }
       if (!current && direction === "push" && s.modeSetup?.mode === "sumo" && t.status?.edgeStance && t.status.edgeStance.expiresAt > t.ownerTurns) { n = Math.max(0, n - 1); if (n === 0) { log(s, { kind: "resist", actor: t.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name} holds the dohyō edge: the shove moves nothing.` }); return; } }
       if (H.hasTrait?.(t, "packStrong") && (t.states?.relicGold || t.relicBrokeRound === s.round)) { n = Math.max(0, n - 1); if (n === 0) return; }   // Treasure Hunter (TH1), Pack Strong: carrying treasure (or the blow that just cracked the gold, this round) shortens a knock by 1; the gold breaks inside the hit, before this runs
+      if (!current && H.hasTrait?.(t, "giantsHeritage") && s.rules.giantsHeritage) { n = Math.max(0, n - s.rules.giantsHeritage.shoveLess); if (n === 0) { log(s, { kind: "resist", actor: t.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name} doesn't budge: Giant's Heritage.` }); return; } }
       if (s.film?.kind === "banquet" && a && (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet)?.pairHolds(s, a, t)) { log(s, { kind: "resist", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `The meal holds: ${t.name} is not moved.` }); return; }   // the Chef's table, spec 5d G3
       if (bossRules?.formImmovable?.(t)) { log(s, { kind: "resist", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${t.name}'s exoskeleton doesn't budge.` }); return; }   // learned forms: Exoskeleton
       if (t.boss && bossRules?.displacementBlocked(t)) { log(s, { kind:"resist", actor:a.id, target:t.id, tiles:footprint(t), text:`${t.name} holds its ground against the ${direction}.`, why:["The boss rules make this massive body immune to displacement."] }); return; }
@@ -1735,7 +1736,7 @@
       if (t.id === a.id) { log(s, { kind: "note", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} shoves against themselves and goes nowhere.`, why: ["A shove needs someone else to push against."] }); return; }   // zero-vector displacement is undefined; decline it instead of inventing a self-collision
       const sign = direction === "pull" ? -1 : 1;
       const slam = inst?.ability === "boss_kaiju_carapaceSlam";
-      const [hx, hy] = t.wild || t.beast || slam ? H.nearTile(t, a.x, a.y) : [t.x, t.y], [ox, oy] = a.beast || slam ? H.nearTile(a, hx, hy) : [a.x, a.y];   // a beast wider than one tile (the Kraken) is shoved from the side that was hit, not from its corner
+      const [hx, hy] = t.wild || t.beast || t.form?.worn || slam ? H.nearTile(t, a.x, a.y) : [t.x, t.y], [ox, oy] = a.beast || a.form?.worn || slam ? H.nearTile(a, hx, hy) : [a.x, a.y];   // a beast wider than one tile (the Kraken) is shoved from the side that was hit, not from its corner
       const dx = Math.sign(hx - ox) * sign, dy = Math.sign(hy - oy) * sign;
       let [sx, sy] = Math.abs(hx - ox) >= Math.abs(hy - oy) ? [dx, 0] : [0, dy];
       if (waterPull) {
@@ -1880,6 +1881,7 @@
           return stay(`${t.name}'s roots hold against the pocket, but the force topples them: staggered.`, "Root + forced movement: displacement cancelled, balance lost.");
         }
       }
+      if (t.form?.worn && !H.footOpen(s, t, tx, ty, "move")) return stay(`${t.name} is too big for (${tx},${ty}) and stays put.`, "Its whole body has to fit where it lands.");
       if ((t.wild || t.beast) && H.sized(t) && !H.footOpen(s, t, tx, ty, "move")) return stay(`${t.name} is too big for (${tx},${ty}): it stays in the water.`, "The whole body has to fit where it lands, every tile of it in water.");   // the Kraken
       const from = [t.x, t.y];
       t.x = tx; t.y = ty;

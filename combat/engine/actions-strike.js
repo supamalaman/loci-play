@@ -31,13 +31,13 @@
       const G = s.rules.grapple, tx = t.x, ty = t.y;
       if (t.defeated || a.defeated) return;
       if (dist(s, a.x, a.y, tx, ty) > G.range) { log(s, { kind: "grapple", actor: a.id, target: t.id, held: false, tiles: [[tx, ty]], text: `${a.name} grabs at empty air: ${t.name} is out of reach.` }); return; }
-    const grip = strongGrip(s, a), denseG = hasTrait(a, "denseMuscle"), CYg = s.rules.cybernetic && H.hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.grapple : 0, luckG = (H.luckBonus && !grip?.autoSucceed) ? H.luckBonus(s, a) : 0;   // W5.1 rhythm (Strong Grip needs no luck)
-    let chance = grip?.autoSucceed ? 1 : Math.min(0.95, grappleChance(s, t) * (denseG ? 2 : 1) + CYg + luckG + (hasTrait(a, "fourArms") ? 0.25 : 0));   // Cybernetic: +0.25; Dense Muscle: the hold lands twice as often; Four Arms: +0.25 (more hands, surer grip)
+    const grip = strongGrip(s, a), denseG = hasTrait(a, "denseMuscle"), CYg = s.rules.cybernetic && H.hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.grapple : 0, giantG = hasTrait(a, "giantsHeritage") ? s.rules.giantsHeritage?.grapple || 0 : 0, luckG = (H.luckBonus && !grip?.autoSucceed) ? H.luckBonus(s, a) : 0;   // W5.1 rhythm (Strong Grip needs no luck)
+    let chance = grip?.autoSucceed ? 1 : Math.min(0.95, grappleChance(s, t) * (denseG ? 2 : 1) + CYg + luckG + (hasTrait(a, "fourArms") ? 0.25 : 0) + giantG);   // Cybernetic: +0.25; Dense Muscle: the hold lands twice as often; Four Arms: +0.25 (more hands, surer grip)
     const armWeak = (H.Injury?.gradeOf(a, "arms") || 0) === 1 && !grip?.autoSucceed;
     if (armWeak) chance *= (s.rules.injury?.armsWoundedMult ?? 0.8);
     if (luckG) chance = Math.min(0.95, Math.max(0.05, chance));
     s.grappleN = (s.grappleN || 0) + 1;
-    const won = !!grip?.autoSucceed || seededChance(`${s.seed}:grapple:${a.id}:${t.id}:${s.grappleN}`) < chance, why = grip?.autoSucceed ? ["Strong Grip: the hold always lands, whatever the defence."] : [`Grapple: ${Math.round(chance * 100)}% (${Math.round(G.base * 100)}% base${t.status.guard || t.status.stance ? `, −${Math.round(G.guardPenalty * 100)}% against a guard` : ""}${t.status.stun ? `, +${Math.round(G.stunnedBonus * 100)}% on a stunned target` : ""}${denseG ? ", ×2 Dense Muscle" : ""}${hasTrait(a, "fourArms") ? ", +25% Four Arms" : ""}${luckG ? `, luck ${luckG > 0 ? "+" : ""}${Math.round(luckG * 100)}%` : ""}${armWeak ? ", ×0.8 wounded arms" : ""}).`];
+    const won = !!grip?.autoSucceed || seededChance(`${s.seed}:grapple:${a.id}:${t.id}:${s.grappleN}`) < chance, why = grip?.autoSucceed ? ["Strong Grip: the hold always lands, whatever the defence."] : [`Grapple: ${Math.round(chance * 100)}% (${Math.round(G.base * 100)}% base${t.status.guard || t.status.stance ? `, −${Math.round(G.guardPenalty * 100)}% against a guard` : ""}${t.status.stun ? `, +${Math.round(G.stunnedBonus * 100)}% on a stunned target` : ""}${denseG ? ", ×2 Dense Muscle" : ""}${hasTrait(a, "fourArms") ? ", +25% Four Arms" : ""}${giantG ? `, +${Math.round(giantG * 100)}% Giant's Heritage` : ""}${luckG ? `, luck ${luckG > 0 ? "+" : ""}${Math.round(luckG * 100)}%` : ""}${armWeak ? ", ×0.8 wounded arms" : ""}).`];
     if (H.noteLuck && !grip?.autoSucceed) H.noteLuck(s, a, won);   // a Strong Grip hold is not a lucky success: it never rolled
     if (!won) { log(s, { kind: "grapple", actor: a.id, target: t.id, held: false, tiles: [[tx, ty]], text: `${a.name} reaches for ${t.name} and misses the hold.`, why }); return; }
     t.status.grappled = { label: "Grappled", owner: a.id, untilRound: s.round + G.rounds, at: [[t.x, t.y], [a.x, a.y]] };   // at: where both stood, so a forced move of either breaks it (conditions.js settleHolds)
@@ -70,7 +70,7 @@
         log(s,{kind:"fullCourtPress",actor:unit.id,text:`${unit.name} relocates with Full Court Press for 0 AP.`});
       },
       strike(s, a, act, shot = null) {   // shot: the worn gun, passed only by gunShot below (Gun system GU1); a sent action never carries it
-        const reachDist = a.awakened || (a.beast && H.sized(a)) ? (tx, ty) => Math.min(...footprint(a).map(([x, y]) => dist(s, x, y, tx, ty))) : (tx, ty) => dist(s, a.x, a.y, tx, ty);   // a big body strikes from any tile it stands on
+        const reachDist = a.awakened || ((a.beast || a.form?.worn) && H.sized(a)) ? (tx, ty) => Math.min(...footprint(a).map(([x, y]) => dist(s, x, y, tx, ty))) : (tx, ty) => dist(s, a.x, a.y, tx, ty);   // a big body strikes from any tile it stands on
         const awakenedBase = a.awakened ? (Tsukumogami?.data?.rules?.strikeBySize || [])[a.awakened.size] : null;   // size sets the base; effort scales it like any Strike
         if (a.status?.miseLine) delete a.status.miseLine;   // a Chef's spent-station credit belongs to the Strike that spends it: a stale one (a Strike that fizzled) never carries over
         if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; }   // W1.3: no brawling in court
@@ -161,6 +161,7 @@
         const autoArm = hasTrait(a, "automailLimb") ? 3 : 0; if (autoArm) potency += autoArm;   // anime batch: Winry-grade arm (flat, after Dense Muscle like the Foundry's, so it is not doubled)
         const vesselBulk = hasTrait(a, "vesselBody") ? 1 : 0; if (vesselBulk) potency += vesselBulk;   // anime batch: built to contain
         potency += foundryBonus;   // the Foundry's flat +2 lands after Dense Muscle, so it is not doubled
+        if (hasTrait(a, "giantsHeritage")) potency += s.rules.giantsHeritage?.strike || 0;
         const gearBlade = a.passives?.strikePotencyAdd || 0; if (gearBlade) potency += gearBlade;   // a worn weapon, flat, after multipliers
         // Lance Charge (the Knight's passive, class-builds.js): the first Strike of a turn after walking 3 or more tiles in it.
         const CB = chargeBonus(s, a), charged = CB.add;
@@ -243,9 +244,10 @@
         if (unit && unit.side !== a.side && Parley) { const no = Parley.blocks(s, a, unit); if (no) return no; }
         if (!inside(s, tx, ty) || dist(s, a.x, a.y, tx, ty) > T.range || (tx === a.x && ty === a.y) || (tx === px && ty === py)) return `Throw to another tile within ${T.range}.`;
         const free = (x, y) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !actorAt(s, x, y) && !barrierAt(s, x, y) && !s.arena.objects.some((o) => o !== obj && o.x === x && o.y === y && o.blocksMove);
+        const fitsBody = (x, y) => !unit || !H.sized(unit) || H.footOpen(s, unit, x, y, "move");   // all of a big body has to land somewhere
         const struck = actorAt(s, tx, ty);
         // Onto a body it glances off to the nearest open tile beside it (fixed order, so it replays the same).
-        const land = struck ? DIRS.map(([dx, dy]) => [tx + dx, ty + dy]).filter(([x, y]) => free(x, y) || (x === px && y === py)).sort((p, q) => p[1] - q[1] || p[0] - q[0])[0] : free(tx, ty) ? [tx, ty] : null;
+        const land = struck ? DIRS.map(([dx, dy]) => [tx + dx, ty + dy]).filter(([x, y]) => (free(x, y) || (x === px && y === py)) && fitsBody(x, y)).sort((p, q) => p[1] - q[1] || p[0] - q[0])[0] : free(tx, ty) && fitsBody(tx, ty) ? [tx, ty] : null;
         if (!land) return "There is nowhere for it to land there.";
         const spendError = spendTempo(s, a, T.ap, "Fulcrum Throw", true); if (spendError) return spendError;
         const inst = { name: "Fulcrum Throw", ability: "fulcrumThrow", concept: "leverage", delivery: "contact", damageType: "nigredo" };

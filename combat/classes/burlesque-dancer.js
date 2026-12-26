@@ -155,7 +155,7 @@
     }
     return null;
   }
-  function resolve(s, a, inst, H) {
+  function resolve(s, a, inst, H, Stealth) {
     const id = inst.ability || inst.id;
     if (id === "spotlight") {
       const t = s.actors[(inst.targets || [])[0]];
@@ -171,7 +171,7 @@
     }
     if (id === "showstopper") {
       for (const u of audience(s, a, H)) H.addStun(s, a, u, u.boss ? STOP_BOSS : STOP_STUN);
-      a.status.concealed = { until: (a.ownerTurns || 0) + 1 };
+      Stealth.cover(a, (a.ownerTurns || 0) + 1);
       H.log(s, { kind: "effect", actor: a.id, text: `${a.name} stops the show: every eye on her loses its breath, and she is gone.`, why: [`Showstopper: ${STOP_STUN} AP of stun to every enemy within 6 that can see her (a boss ${STOP_BOSS}); she Conceals through her next turn.`] });
       return true;
     }

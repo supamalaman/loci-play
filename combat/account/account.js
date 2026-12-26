@@ -87,6 +87,8 @@
       longArm: { name: "Long Arm", cap: 2, text: "Your Warrant reaches 1 tile farther per rank." },
       // SA4c2p Corner Work (R-20261208-01): reads Settle In's claimed tile through settleMight.
       cornerWork: { name: "Corner Work", cap: 2, text: "+1 potency while standing on your Settle In claim, per point." },
+      // The Gladiatrix GL2p (claude-gladiatrix-spec): default perk cost, no deed. Read in classes/gladiatrix.js price.
+      longBreath: { name: "Long Breath", cap: 2, text: "Gladiatrix: each Suspense adds 1 more to your Measured Cut per rank." },
       // Drift Ice DI2p (claude-drift-ice-spec; R-20261206-19): read in resolve.js groundImpact (ctx.floeMul) and structures.js hitBreakableFloor.
       floeBreaker: { name: "Floe Breaker", cap: 2, requiresDeed: { id: "floeBreaks", n: 2 },
         text: "You know where ice splits: +25% damage to ice floe tiles per rank." },
@@ -499,7 +501,16 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     stanceHold3: "3-round stances held", stanceHeavyAnswer: "heavy attacks answered from a stance",
     dryFooting: "won battles with a Dry Footing mend", talkedHerDown: "Talk Her Down completed", floeBreaks: "ice floes broken",
     floeRides: "rounds ridden on ice floes",
-    breakwaterCast: "Breakwaters cast in won battles", usedItem: "battle items used" };
+    breakwaterCast: "Breakwaters cast in won battles", usedItem: "battle items used",
+    wentMasked: "times went masked",   // MSK1: donning any mythic mask records the deed MSKp requires
+    "unveiled-mask-horned-path": "Horned Path unveiled", "unveiled-mask-moon-hymn": "Moon Hymn unveiled",
+    "unveiled-mask-river-child": "River Child unveiled", "unveiled-mask-painted-muse": "Painted Muse unveiled",
+    "unveiled-mask-sun-rebirth": "Sun Rebirth unveiled", "unveiled-mask-azure-regent": "Azure Regent unveiled",
+    "unveiled-mask-laughing-oni": "Laughing Oni unveiled", "unveiled-mask-void-bull": "Void Bull unveiled",
+    "unveiled-mask-scarlet-oracle": "Scarlet Oracle unveiled", "unveiled-mask-deep-tide": "Deep Tide unveiled",
+    "unveiled-mask-spine-herald": "Spine Herald unveiled", "unveiled-mask-ember-rite": "Ember Rite unveiled",
+    "unveiled-mask-dragon-maw": "Dragon Maw unveiled", "unveiled-mask-night-sovereign": "Night Sovereign unveiled",
+    "unveiled-mask-world-crown": "World Crown unveiled", "unveiled-mask-oracle-empress": "Oracle Empress unveiled" };
   // Single-deed writer for town actions (S1a: busk success, Hall hire buy). Real play only; never spent.
   function noteDeed(account, id, n = 1, { test = false } = {}) {
     if (test || !account || !id || !(n > 0)) return { account, gained: 0 };
@@ -531,7 +542,10 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       floeBreaks: count((e) => e.kind === "deed" && e.deed === "floeBreaks" && mine(e.actor)),
       floeRides: count((e) => e.kind === "deed" && e.deed === "floeRides" && mine(e.actor)),
       breakwaterCast: won && count((e) => e.kind === "effect" && /raises Breakwater/.test(e.text || "") && mine(e.actor)) > 0,
-      usedItem: (state?.usedItemsLog || []).filter((e) => mine(e.actor)).length };
+      usedItem: (state?.usedItemsLog || []).filter((e) => mine(e.actor)).length,
+      wentMasked: count((e) => e.kind === "deed" && e.deed === "wentMasked" && mine(e.actor)),   // MSK1: every don counts for MSKp's requiresDeed
+      unveiled: [...new Set(log.filter((e) => e.kind === "deed" && e.deed === "unveilMask" && e.mask && mine(e.target)).map((e) => e.mask))],   // MSK1 D4: one unlock per unveiled mask
+      songMasks: [...new Set(log.filter((e) => e.deed === "unveilMask" && e.sings && mine(e.target)).map((e) => e.mask))] };
   }
   function noteDeeds(account, rec, { test = false } = {}) {
     if (!rec || rec.boss || test) return { account, gained: {}, lines: [] };
@@ -541,10 +555,15 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     // one memory per character across persuade and seal (D11): the key is the foe, not the deed
     for (const id of ["persuaded", "sealed"]) for (const foe of rec[id] || []) { const k = `foe:${foe}`, seen = memory[k] || 0; memory[k] = seen + 1; add(id, seen === 0 ? 1 : seen === 1 ? 0.5 : 0); }
     for (const id of ["storm", "sun", "nightWins", "nightReveal", "dryFooting", "breakwaterCast"]) if (rec[id]) add(id, 1);
-    for (const id of ["mended", "salvaged", "cooked", "communed", "boardJobs", "matureLedgers", "stanceHold3", "stanceHeavyAnswer", "floeBreaks", "floeRides", "usedItem"]) add(id, Math.max(0, Math.floor(rec[id] || 0)));
+    for (const id of ["mended", "salvaged", "cooked", "communed", "boardJobs", "matureLedgers", "stanceHold3", "stanceHeavyAnswer", "floeBreaks", "floeRides", "usedItem", "wentMasked"]) add(id, Math.max(0, Math.floor(rec[id] || 0)));
+    // MSK1: the masks a reveal answered stay answered — each newly unveiled mask unlocks its Jinki resonance in the same step
+    const masks = { owned: [...(account.masks?.owned || [])], unlocked: { ...(account.masks?.unlocked || {}) } };
+    const sang = [];
+    for (const id of rec.unveiled || []) { add(`unveiled-${id}`, 1); if (!masks.unlocked[id]) { masks.unlocked[id] = true; if (rec.songMasks?.includes(id)) sang.push(`A foe saw through the ${DEED_TEXT[`unveiled-${id}`].replace(/ unveiled$/, "")}. From your next battle it lends you its song while you wear it.`); } }
     const lines = Object.keys(gained).length ? [`Deeds: ${Object.entries(gained).map(([id, n]) => `+${n} ${DEED_TEXT[id] || id}`).join(", ")}.`] : [];
+    lines.push(...sang);
     const talkedDown = [...new Set([...(account.talkedDown || []), ...(rec.persuaded || [])])];   // S3c: they may turn up as allies
-    const next = { ...account, deeds, deedMemory: memory, talkedDown };
+    const next = { ...account, deeds, deedMemory: memory, talkedDown, masks };
     // The Cat-Owl deed (claude-cat-owl-unlock-spec CO2): the unlock is derived, so the count rising refreshes `unlocked`
     // in the same step — the Cat-Owl is owned on the reward screen, not at the next level-up or reload. The reward
     // line fires once, when the count goes from 0.

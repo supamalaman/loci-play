@@ -159,7 +159,7 @@
     add("scribing", "price table only; Bind is deferred");
     add("codex-library", "Codex shelf entry and art manifest key");
     add("consumables-pack", "takes no pack slot; the held-items gate does not stop cards");
-    if (card.kind === "summon") add("widened-perks", "Widened or Proficient Summoner opens the second slot a palace summon needs");
+    if (card.kind === "summon") add("widened-perks", "Widened Palace or Master Summoner opens the second slot a palace summon needs, in a Dream Space");
     add("ai", `goal tag \`${card.goal}\`; necessity read from the board; the AI reads the owner's cards only through the awareness gate (CARDS.md section 18)`);
     for (const c of card.contacts || []) add(c.system, c.how, false);
     return r;

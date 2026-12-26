@@ -131,7 +131,7 @@
     const t = thief || a;
     a.inventory.splice(a.inventory.indexOf(item), 1);
     t.lf = t.maxLF;
-    t.injuries = H.Injury.fresh();
+    t.injuries = H.Injury.fresh(); if (t.form?.own?.injuries) t.form.own.injuries = H.Injury.fresh();   // "every injury": the ones under the Somatic Colossus too
     if (s.sammuTaken && !s.sammuTaken.spent) s.sammuTaken.spent = true;
     if (thief) H.log(s, { kind: "theft", actor: thief.id, target: a.id, item,
       text: `${thief.name} smells the draught and snatches the mouthful: renewed to ${thief.maxLF} LF, every injury cleared. ${a.name} gets none.`,

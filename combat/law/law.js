@@ -172,12 +172,14 @@
     if (abilityId === "statute" && a?.choir) { m.cost = 0; m.notes?.push(`Choir: the caught ${a.choir.delivery} attack is sung back; this Statute names it and costs no ΦF.`); }   // R-20261116-05
   }
   // beforeAbility: a taxed act is a breach; the ledger is what Judgment reads. Runs on the committed clone only.
-  function beforeAbility(s, a, m, H) {
+  function beforeAbility(s, a, m, H, Stealth) {
     if (m.probe) return null;   // targeting's probe (the AI listing options) shares s.cls and s.log: weighing an act is not committing it
     const id = m.id || m.ability, list = taxes(s, a, id, m);
+    const masked = !m.announced && !!Stealth?.unrecognized(a);   // MSK1: an announced act is sworn and recognized despite the mask, and so is any act once the mask's cover is broken (R-20261222-80)
     for (const t of list) {
       if (t.jurisdiction) { (S(s).jurisdiction ||= {})[`${a.id}:${t.owner}`] = s.round; continue; }
       if (!t.statute) continue;
+      if (masked) { say(s, H, a, `${a.name} breaks a Statute masked, and nobody can say who it was: no evidence is filed.`); continue; }
       const L = ((S(s).lawLedger ||= {})[a.id] ||= {}); L[t.owner] = (L[t.owner] || 0) + 1;
       const o = s.actors[t.owner], g = s.rules?.lawTruth === false ? "proven" : grade(s, a, m.announced, (u) => !!o && u.side === o.side, H);   // lawTruth false: the old automatic guilt (sims' baseline)
       const entry = { round: s.round, grade: g, delivery: m.delivery || null };

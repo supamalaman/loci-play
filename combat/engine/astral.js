@@ -370,9 +370,9 @@
       const sf = soulMaxFor(s.rules, a.soulKind, a.character, a.traits);
       let soul = s.actors[id];
       if (soul?.returned) {
-        Object.assign(soul, { x: at[0], y: at[1], lf: sf, maxLF: sf, pf: a.pf, ultimateCharge: 0, tempo: 0, tempoDebt: 0, ownerTurns: 0, defeated: false, returned: false, stranded: false, deathLinked: false, primary: a.primary, secondary: a.secondary, traits: [...(a.traits || [])], side: a.side, status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null } });
+        Object.assign(soul, { x: at[0], y: at[1], lf: sf, maxLF: sf, soul: sf, maxSoul: sf, husk: false, pf: a.pf, ultimateCharge: 0, tempo: 0, tempoDebt: 0, ownerTurns: 0, defeated: false, returned: false, stranded: false, deathLinked: false, primary: a.primary, secondary: a.secondary, traits: [...(a.traits || [])], side: a.side, status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null } });
       } else {
-        soul = { id, name: `${a.name} (soul)`, side: a.side, controller: a.controller, ai: a.ai, character: a.character, sprite: a.sprite,
+        soul = { id, name: `${a.name} (soul)`, side: a.side, controller: a.controller, ai: a.ai, character: a.character, sprite: a.form?.own ? a.form.own.sprite : a.sprite,   // the soul is the person, not the Somatic Colossus
           primary: a.primary, secondary: a.secondary, traits: [...(a.traits || [])], soulKind: a.soulKind || null,
           maxLF: sf, lf: sf, soul: sf, maxSoul: sf, x: at[0], y: at[1], soulOf: a.id, projected: true, ...baseFighter(s, a) };
         soul.pf = Math.min(soul.maxPF, a.pf);
@@ -419,7 +419,7 @@
           : { character: residentKey, sprite: resident.sprite, primary: config.primary, secondary: config.secondary, traits: [] };
         const old = s.actors[id];
         if (old) {
-          Object.assign(old, { ...kit, name: `${src.name} (mirror)`, side: src.side, x: at[0], y: at[1], lf: sf, maxLF: sf, soul: sf, maxSoul: sf, pf: s.rules.maxPF, ultimateCharge: 0, tempo: 0, tempoDebt: 0, ownerTurns: 0, defeated: false, banished: false, residentKit: src.presence ? null : residentKey, status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null } });
+          Object.assign(old, { ...kit, name: `${src.name} (mirror)`, side: src.side, x: at[0], y: at[1], lf: sf, maxLF: sf, soul: sf, maxSoul: sf, husk: false, pf: s.rules.maxPF, ultimateCharge: 0, tempo: 0, tempoDebt: 0, ownerTurns: 0, defeated: false, banished: false, residentKit: src.presence ? null : residentKey, status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null } });
         } else {
           const mirror = { id, name: `${src.name} (mirror)`, side: src.side, controller: "ai", ai: null, ...kit,
             maxLF: sf, lf: sf, soul: sf, maxSoul: sf, x: at[0], y: at[1], mirrorOf: src.id, residentKit: src.presence ? null : residentKey, ...baseFighter(s, {}) };

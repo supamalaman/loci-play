@@ -68,6 +68,7 @@
     const fought = {}, seen = new Set();
     for (const a of Object.values(s.actors)) {
       if (!(a.character && a.side === "player" && !a.summon && !a.communed && !a.notArrived)) continue;
+      if (a.form?.own?.injuries) a.injuries = a.form.own.injuries;   // the Somatic Colossus: the account keeps the fighter's own wounds, never the form's
       seen.add(a.character);
       if (!woundedZones(a).length) continue;
       for (const z of ZONES) a.injuries[z] = restOne(a.injuries[z] || WHOLE());   // a body from before the torso has no torso record
@@ -161,6 +162,7 @@
       // remove: the worst injury eases one step. A clear of everything passes `all`: every zone is whole. Returns the zones it eased.
       function ease(s, by, t, all = false) {
         if (!t || t.defeated) return [];
+        if (all && t.form?.own?.injuries) t.form.own.injuries = FRESH();   // the wounds waiting under the Somatic Colossus are cleared too
         const zones = all ? woundedZones(t) : [worst(t)].filter(Boolean);
         for (const z of zones) {
           const w = t.injuries[z]; w.g = all ? 0 : w.g - 1;

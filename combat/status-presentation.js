@@ -239,6 +239,8 @@
         detail: bleed ? `bleed ${bleed}` : "steady", help: `${effect}. MEND downgrades, TEND steadies the bleeding.` });
     }
     const lamps = (globalThis.ConceptCombatGladiatrix || (typeof module === "object" && module.exports ? (() => { try { return require("./classes/gladiatrix.js"); } catch { return null; } })() : null))?.lamps(a);   // the Gladiatrix GL1
+    if (a?.form?.worn && !a.defeated) out.push({ key: "colossus", name: a.form.name, text: null, color: "#a6d85c", icon: null, count: null, detail: "worn",   // the Somatic Colossus (engine/colossus.js)
+      help: "A body grown around this fighter, two tiles by two. It lasts until they let it go, fall, or run out of room for it. Wounds land on it, and go when it goes; the fighter's own wait underneath. A blast that covers more of it hurts it more." });
     if (lamps && !a.defeated) out.push({ key: "suspense", name: "Suspense", text: null, color: "#e9c46a", icon: null, count: null,
       lamps: lamps.n ? Array.from({ length: lamps.cap }, (_, i) => ({ text: lamps.lit[i]?.[0] || "", color: lamps.lit[i] ? "#e9c46a" : "#6d6a63", name: lamps.lit[i] || "Unlit" })) : null,   // on the board: a gold disc with the trick's initial, or a grey one
       detail: `${lamps.n} of ${lamps.cap}${lamps.lit.length ? `: ${lamps.lit.join(", ")}` : ""}`,
@@ -249,7 +251,8 @@
       detail: `${a.totem.turnsLeft} of the host's turns left`, help: `${T?.[a.totem.kind]?.text || "A woken ingredient buffs allies within 2."} It stands beside its host; it cannot attack or be attacked.` });
     const stones = (globalThis.ConceptCombatDuckGoliath || (typeof module === "object" && module.exports ? (() => { try { return require("./classes/duck-goliath.js"); } catch { return null; } })() : null))?.count(a);   // Duck Goliath HG2
     if (stones && !a.defeated) out.push({ key: "runes", kind: "ready", name: "Runes", text: `${stones.lit}/${stones.cap}`, color: stones.lit ? "#7fc4ff" : "#8a93a0", icon: null, count: null, detail: `${stones.lit} of ${stones.cap} lit`,
-      help: "Every 2 tiles he gains on you in a turn lights one, up to 2 a turn. Shove him and 2 go out; 1 does if two of you stand beside him as his turn starts." });
+      help: "Every 2 tiles he gains on you in a turn lights one, up to 2 a turn, and one more lights if he starts his turn with hold of someone. A shove that moves him puts out 2; two of you beside him as his turn starts, 1." });
+    if (!a?.defeated && a?.inventory?.includes("runestone")) out.push({ key: "runestone", kind: "ready", name: "Runestone", text: "◆", color: "#7fc4ff", icon: null, count: null, detail: "Unbroken", help: "The first hit that would do more than 10 damage does none, and the stone breaks. Smaller hits land as usual and don't break it." });   // R-20261224-14
     for (const row of out) row.kind ||= kindOf(row);
     return out;
   }
@@ -277,7 +280,7 @@
     harm: "poison burning infected seedLodge inebriated tippingPoint bleed drowning exposed quarry dread marked soaked woozy disheartened outlaw contempt hospitalityRejected entranced christmasDebt",
     limit: "stun wrapped soothed asleep entangled rooted stagger silenced choked nigariSlow sampleTray slowStart slimed grounded held hyphalNet lockMove grappled constrained prone foldedAway afraid trapped detained crownEntranced petrified commandment friction",
     protect: "guard stance ward membrane takeRoot sharedBurden lawsProtection rememberedThreats immovable anchor tauntProtection guestRight malnote cushion domeHarmonic establishedGuard inputFilter intercept maidProtected",
-    strengthen: "scramble moveAdd rangeBuff routeBudget catharsis attention cornerAdvice stillStance bloodyHands cyphPocket imaginedRehearsal onePossession order whatIf blur totem",
+    strengthen: "scramble moveAdd rangeBuff routeBudget catharsis attention cornerAdvice stillStance bloodyHands cyphPocket imaginedRehearsal onePossession order whatIf blur totem colossus",
     heal: "recovery hands fullChord hymn heldTones",
     ready: "propagule parry counterHold hometown ambush overwatch warpRun fulcrum verse playing chant suspense",
     pact: "standDown truce oath tenant",

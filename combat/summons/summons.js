@@ -459,7 +459,7 @@
   const ownerState = {
     drop: ["learnedForms", "contractActive", "formsEntered", "formVowSpent", "heartScroll", "aura", "vows", "committed", "embodied", "possessedByCourt", "priorSprite", "priorSide", "priorName", "soulOf", "routed",
       "bond", "beloved", "concedeStall", "communed", "lastHit", "pain", "conditions",
-      "forceTarget", "forceTargetUntil", "role", "roleBase", "typecast", "orbs", "hunting",
+      "forceTarget", "forceTargetUntil", "role", "roleBase", "typecast", "orbs", "hunting", "lentForm", "grown",
       "perkMods", "widenedPalace"],   // the perks the player bought work for the player alone (R-20261224-04); a perk that names a companion reads its owner's ranks
       // taunts, the Actor's role clock, boss orbs, a hunt (1.3.467 audit)
     fresh: () => ({ focus: null, teleology: { heading: null, phiDebt: 0, servings: {} }, inspiredBy: {}, summonGroup: null, perkApAdd: 0,

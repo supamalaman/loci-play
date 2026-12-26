@@ -33,6 +33,7 @@
   // Biology traits she can graft. Left out: weaknesses (nobody buys those), what you are rather than what you have (robot,
   // immortal, divine, touchedByMagic, dreamTouched, visage, distributedIntelligence), and form-only traits.
   // animatedBody is left out the same way (a whole cartoon body, not a part; reference Game-altering 1400, R-20261122-44).
+  // giantsHeritage is left out the same way: giant blood is what you are (Duck Goliath, R-20261224-14).
   // instantRegeneration is not sold (Mala, 2026-11-22: "cant be bought"; reference Game-altering 1400, claude-instant-regeneration-spec).
   const catalog = {
     survivalInstincts: 1, keenSenses: 1, /* the Arctic Guardian, AG1 (graftable at tier 1 like keenSenses) */ coldBorn: 1, nightSighted: 1, hardy: 1, ironStomach: 1, highTolerance: 1, resonantVoice: 1, plantKin: 1, twentyTwentyVision: 1, thinVeil: 1, skyReader: 1, bountyScent: 1,   // skyReader/bountyScent 80; S2 Lab feats

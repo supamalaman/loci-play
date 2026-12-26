@@ -90,7 +90,7 @@
       + `<p class="cc-muted">Deck for: <b>${own ? esc(ctx.className) : "Everyone"}</b> ${own ? `<button type="button" data-deck-scope="shared">Use the shared deck again</button>` : `<button type="button" data-deck-scope="own">Use this deck for ${esc(ctx.className)} only</button>`}</p>`
       + `<h3>Deck · ${deck.length} / ${D.rules.deck.maxCards} cards · ${st.v.points} / ${cap} points</h3><div class="cc-deck-grid" data-deck-zone="deck">${strip}</div>`
       + `<p class="cc-deck-line${st.v.ok ? "" : " is-bad"}" role="status">${esc(st.line)}</p><h3>Collection</h3><div data-deck-zone="collection">${kinds}</div>`
-      + `<p class="cc-muted">Cards are played in battle for no AP and no ΦF: one card a turn, each card once a battle. The deck saves as you change it.</p></div></details>`;
+      + `<p class="cc-muted">Cards are played in battle for no AP and no ΦF: one card a turn, each card once a battle, unless a kept Public Promise returns it. The deck saves as you change it.</p></div></details>`;
   }
   // One move for a click and a drag alike: { id } onto the deck adds a card, { index } onto the collection takes one out.
   function move(ctx, p, zone) {

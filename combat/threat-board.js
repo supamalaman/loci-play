@@ -1,7 +1,7 @@
 "use strict";
 // Threat leaderboard (docs/threat-ratings.md): the rated table as data, for the
-// setup screen's Top-15 board and its challenge buttons. Rows mirror the doc's
-// Control ladder section; tiers reuse the doc's bands. Update this file when the doc
+// setup screen's Top-15 board and its challenge buttons. V2_ROWS mirror the doc's
+// Control v2 ladder; ROWS are the v1 record, kept for the doc and off the screen. Tiers reuse the doc's bands. Update this file when the doc
 // gains a row — never the reverse (ratings are earned by sim, not edited here).
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -69,10 +69,44 @@
     ["jiang_qing", 4, 64, "0/32 duels: the veil doesn't save her"],
     ["hedge_witch", 3, 64],
   ];
+  // Control v2, round 2026-12 (claude-control-v2-spec CV3): the board the setup screen shows. A new board: no v1 row above is mixed into it.
+  // Copied from sims/ladder/2026-12-v2.tsv (tests/threat-board.test.mjs compares them): [id, duels won of 32, team battles won of 32, and of
+  // those the ones won moving first and moving second, 16 each]. Ranked by wins of 64, then by duels, then in row order. Control against herself is the par, not a row.
+  const V2_ROWS = [
+    ["tallyman", 32, 32, 16, 16],
+    ["surpanakha", 32, 24, 15, 9],
+    ["hanuman", 32, 18, 16, 2],
+    ["warden", 32, 16, 16, 0],
+    ["martial_artist", 32, 16, 2, 14],
+    ["rama", 29, 16, 16, 0],
+    ["paladin", 30, 14, 13, 1],
+    ["orgonite_trooper", 30, 13, 8, 5],
+    ["sita", 22, 20, 6, 14],
+    ["jatayu", 32, 8, 8, 0],
+    ["fieldBotanist", 22, 16, 14, 2],
+    ["thief", 31, 1, 1, 0],
+    ["monkey_king", 26, 5, 4, 1],
+    ["kickboxer", 26, 5, 4, 1],
+    ["treasure_hunter", 29, 1, 1, 0],
+    ["kumbhakarna", 27, 0, 0, 0],
+    ["snail_knight", 19, 6, 2, 4],
+    ["director", 18, 7, 7, 0],
+    ["bard", 15, 6, 6, 0],
+    ["musician", 7, 13, 13, 0],
+    ["rapper", 16, 3, 3, 0],
+    ["anime_duelist", 14, 4, 4, 0],
+    ["pioneer", 7, 9, 9, 0],
+    ["cyph", 11, 1, 1, 0],
+    ["shardback", 6, 1, 1, 0],
+    ["jazz_musician", 4, 0, 0, 0],
+    ["engineer", 2, 0, 0, 0],
+  ];
+  const V2 = { version: "v1.3.609", par: { duel: 16, team: 16 } };
   // Rows that are not roster characters: how the board shows them and what Challenge does.
   const SPECIAL = {
     tallyman: { kind: "boss", name: "The Tallyman", sprite: "tallyman", encounter: "secretWarrior" },
     sasquatch: { kind: "wild", name: "Sasquatch", sprite: "sasquatch" },
+    snail_knight: { kind: "wild", name: "Snail Knight", sprite: "snail-knight" },   // a rare chance meeting (randomEventOnly): no Challenge button
     warden: { kind: "main", name: "Warden", sprite: "warden" },   // your own main: rated, nothing to challenge
   };
   function list() {
@@ -83,5 +117,13 @@
       .map((r, i) => ({ ...r, rank: i + 1 }));
   }
   const top = (n = 15) => list().slice(0, n);
-  return { BANDS, SPECIAL, tierOf, list, top };
+  function board(n = Infinity) {
+    return V2_ROWS.map(([id, duel, team, teamFirst, teamSecond], i) => {
+      const wins = duel + team, rate = wins / 64;
+      return { rank: 0, order: i, id, duel, team, teamFirst, teamSecond, wins, battles: 64, rate, tier: tierOf(rate), ...(SPECIAL[id] || {}) };
+    }).sort((a, b) => b.wins - a.wins || b.duel - a.duel || a.order - b.order).map((r, i) => ({ ...r, rank: i + 1 })).slice(0, n);
+  }
+  // Who opens decides many team battles: how often the rated side won when it moved first, and when it moved second.
+  const opening = () => ({ of: V2_ROWS.length * 16, first: V2_ROWS.reduce((n, r) => n + r[3], 0), second: V2_ROWS.reduce((n, r) => n + r[4], 0) });
+  return { BANDS, SPECIAL, V2, tierOf, list, top, board, opening };
 });

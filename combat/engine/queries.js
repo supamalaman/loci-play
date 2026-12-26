@@ -425,12 +425,14 @@
     // rest of the player's running state when summons are loaded; callers then set the body's own fields.
     function freshBody(base, s) {
       const a = H.clone(s?.spawnBase && base?.id === "player" ? s.spawnBase : base);   // start from the battle-start player: nothing gained mid-battle carries over
+      if (a.form?.own) { a.sprite = a.form.own.sprite; a.size = a.form.own.size; }   // a copy of someone in the Somatic Colossus is of the person
       if (H.summonRules?.freshen) H.summonRules.freshen(a);
       else { a.form = null; a.formCooldownUntil = 0; for (const k of ["priorSprite", "priorSide", "priorName", "aura", "vows", "focus", "contractActive", "formsEntered", "formVowSpent", "heartScroll", "learnedForms", "embodied"]) delete a[k]; }
       Object.assign(a, { summon: null, beads: [], ritual: null, dream: null, rite: null, rites: null, riteAugment: null, dance: null, inspiration: 0, audition: null, husk: false, pendingSwap: null, knockedOut: false, escaped: false, hunterQuarry: null });   // H2: a fresh body starts with no Quarry (lifecycle table); Fire Dance D1: dance never clones
       for (const k of ["perkMods", "widenedPalace", "soul", "maxSoul", "soulKind", "fruit", "beastSummons", "stateOffers", "orbitKit", "styleConcept"]) delete a[k];   // setup carries too: bought perks (R-20261224-04), the Sinkerfruit kit and carried creatures are the player's
       delete a.runes;   // Duck Goliath HG2: a copy starts with every stone dark
       delete a.aimedWound;   // a copy has not been hurt yet
+      delete a.lentForm; delete a.grown;   // the Somatic Colossus is lent to one fighter, not to copies of them
       delete a.suspense;   // the Gladiatrix GL1: nobody has watched the copy do anything
       delete a.aiPlan;   // AI Sight I1: a clone or summon never inherits the plan (lifecycle: not copied)
       Object.assign(a, { beliefStrength: 0, level: 1, xp: 0, proficiency: 1, status: Object.fromEntries(Object.keys(a.status || {}).map((k) => [k, null])) });   // sites set their own after   // ensureSoul (damage.js) rebuilds the soul from the body's own character   // not in the summon reset; a spawned body starts without them

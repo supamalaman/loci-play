@@ -8,6 +8,12 @@
 // The banquet stashes the stations and the tile hazards (their tiles are outside tiles); the Director passes none.
 // restore(s, saved) puts every saved key back and returns the stashed actors to s.actors. Positions of the kept actors
 // are the caller's to restore (the Director keeps the mark's, the banquet keeps every seated unit's).
+// Crossing chooser rule (muse-pocket-suspend-merge-spec PS1, R-20261127-20):
+// - Stash (this file's stash/restore): when the room is a battle that must be unreachable and restorable by engine code
+//   (Director film, Chef banquet, card duel).
+// - Suspend (mount over the game, leave engine untouched): when the screen is not a battle and the engine must simply wait
+//   (Green Fence crossing, cartridge console).
+// - Neither: when the battle keeps running on the same map (rope dive, astral plane via engine/astral.js openPocket).
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatPocket = factory();

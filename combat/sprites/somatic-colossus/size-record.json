@@ -1,0 +1,232 @@
+{
+  "size_class": "giant",
+  "minimum_pixel_size_px": 192,
+  "person_reference_px": 96,
+  "warden_idle_opaque_px": 290,
+  "idle_opaque_px": 1204,
+  "idle_draw_px": 192,
+  "world_height": 2.0,
+  "footprint_tiles": [
+    2,
+    2
+  ],
+  "note": "First Somatic Colossus. Giant class, 2x2 tiles. Idle source alpha height is well above the 192 floor. Map draw 192 beside the Warden at 96 (qa-evidence/lineup-warden.png). R-20261223-31 denser art style.",
+  "poses": {
+    "idle.png": {
+      "pixel_size": [
+        676,
+        1216
+      ],
+      "opaque_box": [
+        6,
+        6,
+        670,
+        1210
+      ],
+      "opaque_h": 1204,
+      "foot": [
+        337.5,
+        1209.0
+      ],
+      "sha256": "0a91fb2bbb38a03d53a75813d9eeba6d2072cc1e86980532e7c88aa2340684d7"
+    },
+    "walk.png": {
+      "pixel_size": [
+        711,
+        1181
+      ],
+      "opaque_box": [
+        6,
+        6,
+        705,
+        1175
+      ],
+      "opaque_h": 1169,
+      "foot": [
+        355.0,
+        1174.0
+      ],
+      "sha256": "341c07fef5120d0312e39a454da0718dfe09e4e26020677c7439cc6d0ac2a063"
+    },
+    "punch.png": {
+      "pixel_size": [
+        1028,
+        1226
+      ],
+      "opaque_box": [
+        11,
+        11,
+        1017,
+        1215
+      ],
+      "opaque_h": 1204,
+      "foot": [
+        513.5,
+        1214.0
+      ],
+      "sha256": "ee028577ade35c983455b46b01da658fb2931707a56254994312305a65f219c5"
+    },
+    "cast.png": {
+      "pixel_size": [
+        746,
+        1217
+      ],
+      "opaque_box": [
+        6,
+        6,
+        740,
+        1211
+      ],
+      "opaque_h": 1205,
+      "foot": [
+        372.5,
+        1210.0
+      ],
+      "sha256": "33d018d366614659a617f92aaa46c14645b1b138194382fe5a9e0daa79297ff3"
+    },
+    "cast-off.png": {
+      "pixel_size": [
+        1178,
+        1226
+      ],
+      "opaque_box": [
+        11,
+        11,
+        1167,
+        1215
+      ],
+      "opaque_h": 1204,
+      "foot": [
+        588.5,
+        1214.0
+      ],
+      "sha256": "7bc7fa0157c54770158a64f8a4fa65a2add688b8a537b515480bb69c5ced59e8"
+    },
+    "cast-def.png": {
+      "pixel_size": [
+        672,
+        1219
+      ],
+      "opaque_box": [
+        6,
+        6,
+        666,
+        1213
+      ],
+      "opaque_h": 1207,
+      "foot": [
+        335.5,
+        1212.0
+      ],
+      "sha256": "25bede89780f95443ece9d215000ec6ca7a5134120d9e5ec73ac117c7aab8cde"
+    },
+    "block.png": {
+      "pixel_size": [
+        746,
+        1211
+      ],
+      "opaque_box": [
+        6,
+        6,
+        740,
+        1205
+      ],
+      "opaque_h": 1199,
+      "foot": [
+        372.5,
+        1204.0
+      ],
+      "sha256": "f9d203cfe59ded57d32d7ad0ecfa4ff17266393f801b0677e0c97ace67424c75"
+    },
+    "dodge.png": {
+      "pixel_size": [
+        788,
+        1127
+      ],
+      "opaque_box": [
+        6,
+        6,
+        782,
+        1121
+      ],
+      "opaque_h": 1115,
+      "foot": [
+        393.5,
+        1120.0
+      ],
+      "sha256": "4db8a7c7923ac00a760f64b75ed30ac3c574d8743bdf3ae9d1ad9b74a18b43f5"
+    },
+    "knockback.png": {
+      "pixel_size": [
+        811,
+        1102
+      ],
+      "opaque_box": [
+        6,
+        6,
+        805,
+        1096
+      ],
+      "opaque_h": 1090,
+      "foot": [
+        405.0,
+        1095.0
+      ],
+      "sha256": "5c65c194dffc2573e618447eab20ac2f0fb00f1686f9522dbd581597449aa4b1"
+    },
+    "knocked-out.png": {
+      "pixel_size": [
+        1216,
+        459
+      ],
+      "opaque_box": [
+        6,
+        6,
+        1209,
+        452
+      ],
+      "opaque_h": 447,
+      "foot": [
+        607.5,
+        452.0
+      ],
+      "sha256": "a4b5ad5928d9eb6d6d55dc6404e91e94ceb77ba90d52e3d3984bde8e72b09bc7"
+    },
+    "ultimate.png": {
+      "pixel_size": [
+        821,
+        1206
+      ],
+      "opaque_box": [
+        6,
+        6,
+        815,
+        1200
+      ],
+      "opaque_h": 1194,
+      "foot": [
+        410.0,
+        1199.0
+      ],
+      "sha256": "e9b0c66a17a74fe24f133b51025a9d0ea3438ece56af90f97e73dc926e8ff4c8"
+    },
+    "grow.png": {
+      "pixel_size": [
+        805,
+        1168
+      ],
+      "opaque_box": [
+        6,
+        6,
+        799,
+        1162
+      ],
+      "opaque_h": 1156,
+      "foot": [
+        402.0,
+        1161.0
+      ],
+      "sha256": "d2385e36ace1c5f2f7cda05af8642b6ff71ecc0f33ad624d0c4408585cd91c3f"
+    }
+  }
+}

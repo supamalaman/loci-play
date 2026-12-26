@@ -38,7 +38,7 @@
   function summonProfile(actor, base, maxActive = 1) {
     const idea = active(actor).find(x => x.id === "proficientSummoner"), effect = idea?.effects;
     return { ...base, apCost: Math.max(1, Math.ceil(base.apCost * (effect?.apMul ?? 1))),
-      maxActive: effect?.maxActive ?? maxActive, wardProtection: effect?.wardProtection ?? 0,
+      maxActive, wardProtection: effect?.wardProtection ?? 0,
       emergentIdea: idea?.id || null };
   }
   // One ward slot. A stronger external ward is retained; protection is never added

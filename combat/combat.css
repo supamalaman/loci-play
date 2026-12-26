@@ -50,6 +50,14 @@
 .cc-tip { position: absolute; pointer-events: none; background: #0d0c10ee; border: 1px solid #5a5466; border-radius: 6px; padding: 6px 9px; font: max(var(--pn-text-floor), calc(12px * var(--pn-text-step)))/1.45 ui-monospace, Menlo, monospace; max-width: 340px; z-index: 3; }
 .cc-disheartened { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); z-index: 6; max-width: 28rem; padding: 14px 16px; pointer-events: auto; }
 .cc-disheartened p { margin: 0 0 12px; }
+.cc-mini { position: absolute; top: 8px; right: 8px; z-index: 8; width: 220px; box-sizing: border-box; padding: 6px 6px 8px; background: #0d0c10ee; border: 1px solid #5a5466; border-radius: 10px; pointer-events: auto; box-shadow: 0 8px 24px #0008; }
+.cc-mini-video, .cc-mini-still { width: 100%; height: 124px; object-fit: contain; background: #000; border-radius: 6px; display: block; }
+.cc-mini [hidden] { display: none; }
+.cc-mini-title { margin: 6px 4px 0; font: 600 max(var(--pn-text-floor), calc(12px * var(--pn-text-step)))/1.3 ui-monospace, Menlo, monospace; color: #fff6d8; }
+.cc-mini-close { position: absolute; top: 6px; right: 6px; z-index: 1; padding: 2px 8px; font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); }
+.cc-mini-pointer { position: absolute; left: var(--mini-pointer-x, 50%); width: 12px; height: 12px; margin-left: -6px; background: #0d0c10ee; border-right: 1px solid #5a5466; border-bottom: 1px solid #5a5466; transform: rotate(45deg); }
+.cc-mini-pointer[data-side="bottom"] { bottom: -6px; }
+.cc-mini-pointer[data-side="top"] { top: -6px; transform: rotate(225deg); }
 .cc-film { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: #000; pointer-events: auto; }
 .cc-film-video, .cc-film-still { width: 100%; height: 100%; object-fit: contain; }
 .cc-film [hidden] { display: none; }
@@ -246,7 +254,12 @@
 .cc-generated-sprite svg { height:73px; width:54px; image-rendering:pixelated; filter:drop-shadow(0 3px 2px #0008); }
 .cc-fighter b { font-size:max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); text-align:center; }
 .cc-fighter small { color:#c8c4e8; font-size:max(var(--pn-text-floor), calc(10px * var(--pn-text-step))); }
-.cc-threat-board li { display:flex; align-items:center; gap:8px; }
+.cc-threat-board { padding-left:0; list-style:none; }
+.cc-threat-board li { display:grid; grid-template-columns:2.2em 64px minmax(0,1fr) auto; column-gap:10px; align-items:center; max-width:560px; }
+.cc-threat-board li > :nth-child(-n+2), .cc-threat-board li > :nth-child(5) { grid-row:1 / span 2; }   /* rank, sprite and button stand beside the name and its scores */
+.cc-threat-board li > :nth-child(2) { justify-self:center; }
+.cc-threat-board li > b { grid-area:1 / 3; align-self:end; } .cc-threat-board li > b + small { grid-area:2 / 3; align-self:start; }
+.cc-threat-board li > :nth-child(5) { grid-column:4; }
 .cc-threat-board .cc-threat-sprite { height:56px; max-width:64px; object-fit:contain; image-rendering:pixelated; }
 .cc-threat-board .cc-generated-sprite, .cc-threat-board .cc-generated-sprite svg { height:56px; width:auto; }
 .cc-fighter-badge { color:#e9c46a; font-size:max(var(--pn-text-floor), calc(9px * var(--pn-text-step))); font-weight:800; }
@@ -750,6 +763,24 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-duel-miss {position:absolute;left:50%;bottom:74px;translate:-50% 0;opacity:0;font:bold max(var(--pn-text-floor), calc(20px * var(--pn-text-step))) ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#ffd7a8;text-shadow:0 0 14px #f4a261;pointer-events:none;z-index:3;}
 .is-miss .cc-duel-miss {animation:cc-duel-miss .45s ease-out both;}
 .is-landed .is-dodge .cc-duel-results {opacity:1;}
+/* a Runestone takes the blow: it shows whole, flashes, and parts in two (Mala, R-20261224-35) */
+.cc-duel-stone {position:absolute;left:50%;bottom:110px;width:110px;height:110px;translate:-50% 0;z-index:4;opacity:0;pointer-events:none;}
+.cc-duel-stone img {position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;filter:drop-shadow(0 0 10px #4aa3f0);}
+.cc-duel-stone .left {clip-path:polygon(0 0,54% 0,42% 28%,58% 48%,43% 68%,53% 100%,0 100%);}
+.cc-duel-stone .right {clip-path:polygon(54% 0,100% 0,100% 100%,53% 100%,43% 68%,58% 48%,42% 28%);}
+.cc-duel-stone i {position:absolute;inset:-14px;border:4px solid #8fd0ff;border-radius:50%;opacity:0;box-shadow:0 0 24px #4aa3f0;}
+.cc-duel-stone b {position:absolute;left:50%;bottom:-30px;translate:-50% 0;white-space:nowrap;letter-spacing:.1em;font:bold max(var(--pn-text-floor), calc(20px * var(--pn-text-step))) ui-monospace,Menlo,monospace;color:#cfeaff;text-shadow:0 0 12px #2b7fd0,0 1px 3px #0b1224;}
+.is-hit .cc-duel-stone {opacity:1;}
+.is-hit .cc-duel-stone .left {animation:cc-stone-left .9s ease-in both;}
+.is-hit .cc-duel-stone .right {animation:cc-stone-right .9s ease-in both;}
+.is-hit .cc-duel-stone i {animation:cc-stone-ring .6s .15s ease-out both;}
+.is-hit .defender.has-stone .cc-duel-figure {animation:none;}
+.cc-duel-results .cc-stone-took {color:#8fd0ff;}
+@keyframes cc-stone-left {0% {filter:brightness(1);}22% {filter:brightness(2.6) drop-shadow(0 0 18px #8fd0ff);transform:none;}100% {filter:brightness(1);transform:translate(-34px,30px) rotate(-32deg);opacity:.75;}}
+@keyframes cc-stone-right {0% {filter:brightness(1);}22% {filter:brightness(2.6) drop-shadow(0 0 18px #8fd0ff);transform:none;}100% {filter:brightness(1);transform:translate(34px,30px) rotate(32deg);opacity:.75;}}
+@keyframes cc-stone-ring {0% {opacity:.95;scale:.4;}100% {opacity:0;scale:1.7;}}
+@media(max-width:650px) {.cc-duel-stone {width:84px;height:84px;bottom:96px;}}
+@media(prefers-reduced-motion:reduce) {.is-hit .cc-duel-stone .left,.is-hit .cc-duel-stone .right,.is-hit .cc-duel-stone i {animation:none;}.cc-duel-stone .left {transform:translateX(-8px);}.cc-duel-stone .right {transform:translateX(8px);}}
 .is-landed .cc-duel-results {opacity:1;}
 @keyframes cc-duel-miss {0% {opacity:0;scale:.6;}35% {opacity:1;scale:1.15;}100% {opacity:.85;scale:1;}}
 @media(prefers-reduced-motion:reduce) {.cc-duel .dodger .cc-duel-figure {transition:none;}.is-miss .cc-duel-miss {animation:none;opacity:.9;}}
@@ -918,7 +949,7 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-studio2 .st-asset-state.is-cleanup { color: #ffdfab; border-color: #b99a66; }
 .cc-studio2 .st-viewer-note { overflow-wrap: anywhere; }
 
-/* The town (docs/town-hub.md): the canvas fills the menu overlay; the quick-nav sits on the left. */
+/* The walker (town/town.js: the Pond, the Camp, the Mind Palace): the canvas fills the menu overlay; its side menu sits on the left. */
 .cc-overlay.cc-town-host { display:block; padding:0; overflow:hidden; background:#1c2a22; }
 .cc-town { position:absolute; inset:0; }
 .cc-town-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; image-rendering:pixelated; }
@@ -950,8 +981,11 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-camp-answers button { text-align:left; min-height:44px; }
 .cc-camp-empty { position:absolute; left:50%; top:16%; transform:translateX(-50%); display:grid; gap:4px; text-align:center; padding:12px 20px; background:#15131be6; border-radius:8px; pointer-events:none; }
 .cc-camp-notice { display:block; margin:8px 0; padding:10px 16px; min-height:44px; background:#2a2418; border:1px solid #ffe9a8; border-radius:8px; color:#ffe9a8; cursor:pointer; }
-.cc-town .cc-camp-notice { position:absolute; left:50%; top:14px; transform:translateX(-50%); margin:0; }
-@media (max-width:620px) { .cc-camp-talk .cc-card { grid-template-columns:1fr; } .cc-camp-talk figure { width:auto; } .cc-camp-talk figure img { max-height:120px; } .cc-town .cc-camp-notice { top:auto; bottom:70px; width:80%; } }
+/* While an ally asks to talk, the strip keeps room for its line: the call stands beside it where both fit, else on a line of its own. */
+.cc-places-head .cc-camp-notice { order:3; margin:0; padding:6px 14px; }
+.cc-places-head:has(> .cc-camp-notice) { flex-wrap:wrap; }
+.cc-places-head:has(> .cc-camp-notice) .cc-keeper { min-width:min(calc(620px * var(--pn-text-step)), 60%); }
+@media (max-width:620px) { .cc-camp-talk .cc-card { grid-template-columns:1fr; } .cc-camp-talk figure { width:auto; } .cc-camp-talk figure img { max-height:120px; } }
 /* The town as one screen (town/town-screen.js; R-20261213-107, -120): two rows of four buildings that always fill the host. The art takes
    the height left over once the words have theirs, and the screen scrolls only in a window too small for both rows. The height stops at the window: at
    Largest text in a short one the game's own panel runs past it (100dvh less the panel's 14px above and below). */
@@ -963,7 +997,9 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-places-head .cc-keeper { order:2; flex:1; min-width:0; display:flex; align-items:center; gap:4px 12px; margin:0 0 0 auto; padding:4px 10px; border-color:var(--pn-line); background:var(--pn-surface); }
 .cc-places-head .cc-keeper-portrait { flex:none; width:44px; height:44px; }
 .cc-places-head .cc-keeper-plate { flex:none; }
-.cc-places-head .cc-keeper-speech { flex:1; line-height:1.3; }
+/* Her words keep a readable width; what doesn't fit beside them (the note, then the buttons) goes to the next line. */
+.cc-places-head .cc-keeper { flex-wrap:wrap; }
+.cc-places-head .cc-keeper-speech { flex:1 1 calc(240px * var(--pn-text-step)); line-height:1.3; }
 .cc-places-head .cc-keeper-actions { flex:none; }
 .cc-places-head .cc-keeper-off { order:2; margin:0 0 0 auto; }
 .cc-places-row { min-height:0; display:grid; grid-template-rows:auto minmax(0, 1fr); }
@@ -982,8 +1018,24 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-place:hover, .cc-place:focus-visible { border-color:var(--pn-accent); background:none; outline:none; }
 .cc-place:hover b, .cc-place:focus-visible b { color:var(--pn-accent); }
 @media (max-height:660px) { .cc-place-card { padding:3px 6px; } .cc-place-card b { font-size:max(var(--pn-text-floor), calc(17px * var(--pn-text-step))); } .cc-place-card small { font-size:max(var(--pn-text-floor), calc(13px * var(--pn-text-step))); } .cc-places { gap:2px; padding-block:6px; } }
-@media (max-width:720px) { .cc-places { grid-template-rows:none; grid-auto-rows:auto; align-content:start; } .cc-places-head { min-height:auto; } .cc-places-head, .cc-places-head .cc-keeper { flex-wrap:wrap; } .cc-places-head .cc-keeper { flex-basis:100%; } .cc-places-head .cc-keeper-speech { flex-basis:60%; }
+@media (max-width:720px) { .cc-places { grid-template-rows:none; grid-auto-rows:auto; align-content:start; } .cc-places-head { min-height:auto; } .cc-places-head, .cc-places-head .cc-keeper { flex-wrap:wrap; } .cc-places-head .cc-keeper, .cc-places-head:has(> .cc-camp-notice) .cc-keeper { min-width:0; flex-basis:100%; } .cc-places-head .cc-keeper-speech { flex-basis:60%; }
   .cc-places-row { min-height:auto; grid-template-rows:auto auto; } .cc-places-lots { grid-template:none / repeat(2, minmax(0, 1fr)); grid-auto-rows:130px auto; } .cc-places-scenery { display:none; } }
+/* the rooms of one building (TS2): its picture on the left, the list on the right, where the rows stood */
+.cc-places [hidden] { display:none; }
+.cc-places-night { position:absolute; }
+.cc-places.is-night { background:linear-gradient(#0c1024, var(--pn-ground) 70%); }
+.cc-places.is-night .cc-place-art::before { background:linear-gradient(#17233a, #121a2c); }
+.cc-place-new { font-style:normal; font-weight:600; font-size:.7em; color:var(--pn-accent); white-space:nowrap; }
+.cc-rooms { grid-row:2 / span 2; min-height:0; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 560px); gap:0 28px; align-items:center; }
+.cc-rooms-art { height:min(100%, 420px); min-height:0; } .cc-rooms-art img { width:100%; height:100%; object-fit:contain; }
+.cc-rooms-list { max-height:100%; overflow:hidden auto; display:grid; gap:6px; padding:3px; box-sizing:border-box; }
+.cc-rooms-list h3 { margin:0 0 2px; font:400 max(var(--pn-text-floor), calc(22px * var(--pn-text-step)))/1.2 var(--pn-pixel); color:var(--pn-accent); text-transform:uppercase; }
+.cc-places .cc-room, .cc-places .cc-rooms-back { min-height:44px; padding:6px 14px; border:1px solid var(--pn-line); border-radius:10px; background:var(--pn-surface); color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.cc-places .cc-room { display:flex; align-items:baseline; justify-content:space-between; gap:2px 16px; }
+.cc-room b { font-weight:600; font-size:max(var(--pn-text-floor), calc(18px * var(--pn-text-step))); } .cc-room small { text-align:right; color:var(--pn-muted); font-size:max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); }
+.cc-places .cc-rooms-back { justify-self:start; margin-top:4px; background:none; color:var(--pn-muted); }
+.cc-places .cc-room:hover, .cc-places .cc-room:focus-visible, .cc-places .cc-rooms-back:hover, .cc-places .cc-rooms-back:focus-visible { border-color:var(--pn-accent); color:var(--pn-accent); outline:none; }
+@media (max-width:720px) { .cc-rooms { grid-row:auto; grid-template-columns:minmax(0, 1fr); } .cc-rooms-art { height:150px; } .cc-places .cc-room { flex-wrap:wrap; } }
 .cc-town-lab { max-width:520px; text-align:center; }
 .cc-town-lab-art { height:180px; image-rendering:pixelated; }
 .cc-town-hall { max-width:560px; }

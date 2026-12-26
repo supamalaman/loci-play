@@ -54,6 +54,7 @@
     const durability = { ...gear.durability };
     for (const id of gear.owned) if (durability[id] == null) durability[id] = maxDurability(id, a);
     return { seeds: 0, discoveries: 0, marks: [], stash: {}, trackMixes: a.trackMixes || {}, carried: [], schoolTitles: [], wornSchoolTitle: "", ...a, gear: { ...gear, durability },
+      masks: { unlocked: {}, ...(a.masks || {}), owned: [...new Set([...Object.keys(I.masks).filter((id) => I.masks[id].starter), ...(a.masks?.owned || [])])] },   // R-20261222-57: everyone starts with one; the rest are bought or found
       souls: A?.normalizeSouls ? A.normalizeSouls(a.souls) : (a.souls || { weightVersion: 1, items: {}, loose: {}, nextId: 1 }),
       museum: { placed: [], plinths: MUSEUM_PLINTHS, scene: false, ...(a.museum || {}) } };   // the Museum (M1): placed = enshrined item ids (they stay in gear.owned), plinths = capacity, scene = the first-placement scene has played   // W4.4: the Monomyth wallet and the ledger live here now (old saves normalize on load)
   }
@@ -74,7 +75,7 @@
   // J4: the awakened object speaks — null when voiceless (no soul, no
   // voice build, unknown kind), so soulless lines render byte-identical.
   const soulSays = (account, id, moment) => (JV ? JV.codicil(account, id, moment) : null);
-  const catalog = (kind) => (kind === "equipment" ? I.equipment : I.consumables);
+  const catalog = (kind) => (kind === "equipment" ? I.equipment : kind === "mask" ? I.masks : I.consumables);
   const rarityMul = (level) => { let m = I.dropRules.rarityByLevel[0].mul; for (const r of I.dropRules.rarityByLevel) if (level >= r.level) m = r.mul; return m; };
 
   // EP-01: what awakening adds on top of the base line, in words that match passives(). Empower numbers are TOTALS (Mala, 2026-11-01):
@@ -152,6 +153,15 @@
     return { kind, id, rarity: catalog(kind)[id].rarity };
   }
 
+  // A mask you don't own yet, weighed by its rarity and your level among the ones still missing; null once you own them all.
+  function pickMask(seed, tag, a) {
+    const left = Object.entries(I.masks).filter(([id]) => !a.masks.owned.includes(id)), mul = rarityMul(a.level);
+    if (!left.length) return null;
+    const odds = left.map(([id, it]) => [id, I.rarities[it.rarity].weight * (mul[it.rarity] ?? 1) / left.filter(([, o]) => o.rarity === it.rarity).length]);
+    const id = weighted(roll(seed, tag), odds.some(([, w]) => w > 0) ? odds : odds.map(([one]) => [one, 1]));   // only legendary ones left at a low level: those, then
+    return { kind: "mask", id, rarity: I.masks[id].rarity };
+  }
+
   function rollDrops(account, result, { seed = 0, biome = null } = {}) {
     if (result.parted || result.convicted) return [];   // Stand aside: no loss roll, relic, or tribute drop.
     const D = I.dropRules, a = withBags(account);
@@ -167,6 +177,8 @@
       const d = pickItem(seed, `drop:${i}`, kind, a.level, biome, new Set(), tribute);
       if (d) drops.push(d);
     }
+    // Masks have a roll of their own on a win, for one you don't own yet (R-20261224-127), so they never crowd the gear out.
+    if (result.winner === "player" && roll(seed, "mask") < D.maskChance) { const d = pickMask(seed, "maskPick", a); if (d) drops.push(d); }
     // Story relics (Mala, 2026-10-27): "rare drops based on the stories they represent". Each defeated foe whose character
     // carries relics (items with carriedBy) rolls once; a hit drops one relic it carries that the account does not own yet.
     if (result.winner === "player") for (const [n, ch] of (result.foes || []).entries()) {
@@ -177,6 +189,8 @@
       const id = pool[Math.floor(roll(seed, `relicPick:${n}:${ch}`) * pool.length) % pool.length];
       drops.push({ kind: "equipment", id, rarity: I.equipment[id].rarity, relic: ch });
     }
+    if (result.winner === "player") for (const [n, ch] of (result.foes || []).entries()) { const f = D.foeItems?.[ch];
+      if (f && roll(seed, `foeItem:${n}:${ch}`) < f.chance) drops.push({ kind: "consumable", id: f.id, rarity: I.consumables[f.id].rarity }); }
     return drops;
   }
 
@@ -408,6 +422,7 @@
     const pass = passives(account);
     const xpResult = A.awardBattle(account, result, { xpMul: pass.xpMul ?? 1 });
     let a = withBags(xpResult.account);
+    a.townPhase = account.townPhase === "night" ? "day" : "night";   // TS2: every battle passes the time in town, day first (Mala, 2026-12-17); a backdrop, not the battle's own clock
     let stakeLines = [];
     if (stakes?.state === "agreed" && AN) {   // W1.5: after the award (cooldowns set here tick next battle, not this one)
       const r = AN.applyResolution(a, stakes, result.winner, A.stripLevels);
@@ -522,6 +537,8 @@
           const refund = I.rarities[it.rarity].sell; a = { ...a, seeds: a.seeds + refund };   // AP-01 round 2 (3): the duplicate is a fresh base copy — ascension isn't duplicable
           lines.push(`${it.name} (duplicate) → +${refund} Seeds`); d.converted = refund;
         }
+      } else if (d.kind === "mask") {
+        a = { ...a, masks: { ...a.masks, owned: [...a.masks.owned, d.id] } }; lines.push(`New mask: ${it.name} (${it.rarity})`);
       } else if (d.kind === "equipment") {
         a = { ...a, gear: { ...a.gear, owned: [...a.gear.owned, d.id], durability: { ...a.gear.durability, [d.id]: maxDurability(d.id, a) } } };
         lines.push(`New gear: ${it.name} (${rarityOf(a, d.id)}, lasts ${maxDurability(d.id, a)} battles)`);
@@ -538,7 +555,7 @@
   function shopStock(account, { seed = 0, biome = null } = {}) {
     const a = withBags(account), R = I.shopRules, out = [], seen = new Set();
     for (let i = 0; i < R.consumableStock; i++) { const d = pickItem(seed, `shopC:${i}`, "consumable", a.level, biome, seen); if (d) { seen.add(d.id); out.push(d); } }
-    const ownedOrSeen = new Set([...a.gear.owned]);
+    const ownedOrSeen = new Set(a.gear.owned);
     for (let i = 0; i < R.equipmentStock; i++) {
       let d = pickItem(seed, `shopE:${i}`, "equipment", a.level, biome, ownedOrSeen);
       if (d && d.rarity === "legendary" && out.some((o) => o.rarity === "legendary")) d = pickItem(seed, `shopE:${i}:again`, "equipment", 1, biome, ownedOrSeen);
@@ -546,11 +563,14 @@
     }
     if (MK) for (const id of ["shard", "bead", "orb"]) out.push({ kind: "vessel", id, rarity: "common", base: MK.RULES.buyPrice[id] });   // vessel economy: vessels + parts ride the shop (own ledgers, drifted like everything)
     if (MK) for (const id of ["common", "uncommon", "rare"]) out.push({ kind: "part", id, rarity: "common", base: MK.RULES.partPrice[id] });
-    return out.map((d, i) => {
+    if (roll(seed, "shopMask") < R.maskChance) { const d = pickMask(seed, "shopMaskPick", a); if (d) out.push(d); }   // R-20261224-127; drawn last, so the other rows keep their prices
+    const rows = out.map((d, i) => {
       const drift = 0.75 + roll(seed, `shopDrift:${d.kind}:${d.id}:${i}`) * 0.75;   // W7.2: prices breathe 75%-150% of the rarity base
       if (d.kind === "vessel" || d.kind === "part") return { ...d, price: Math.max(1, Math.round(d.base * drift)), drift, name: d.kind === "vessel" ? d.id : MK.PART_NAME[d.id] };
       return { ...d, price: Math.max(1, Math.round(I.rarities[d.rarity].price * drift)), drift, name: catalog(d.kind)[d.id].name };
     });
+    const spare = (d) => d.kind === "vessel" || d.kind === "part";
+    return [...rows.filter((d) => !spare(d)), ...rows.filter(spare)];   // a mask is shown beside the gear
   }
   // The Hiring Hall (town): merc contracts and letters of safe conduct, always in stock at their fixed price.
   // S1a: fame discount (F1) × Bargain Hall −10%/rank × tomatoed +10%; never under 70% of list.
@@ -590,6 +610,10 @@
     }
     if (offer.kind === "vessel") { const vessels = { shard: 0, bead: 0, orb: 0, ...(a.vessels || {}) }; vessels[offer.id]++; return { ok: true, account: { ...a, seeds: a.seeds - price, vessels }, price, perkSaved }; }   // vessel economy: own ledger, not the stash
     if (offer.kind === "part") { const parts = { common: 0, uncommon: 0, rare: 0, ...(a.parts || {}) }; parts[offer.id]++; return { ok: true, account: { ...a, seeds: a.seeds - price, parts }, price, perkSaved }; }
+    if (offer.kind === "mask") {
+      if (a.masks.owned.includes(offer.id)) return { ok: false, account: a, reason: "You already own that." };
+      return { ok: true, account: { ...a, seeds: a.seeds - price, masks: { ...a.masks, owned: [...a.masks.owned, offer.id] } }, price, perkSaved };
+    }
     if (offer.kind === "equipment") {
       if (a.gear.owned.includes(offer.id)) return { ok: false, account: a, reason: "You already own that." };
       a = { ...a, seeds: a.seeds - price, gear: { ...a.gear, owned: [...a.gear.owned, offer.id], durability: { ...a.gear.durability, [offer.id]: maxDurability(offer.id, a) } } };
@@ -751,11 +775,12 @@
   // After a battle action: a dug copy that left the pack (used, dropped, cooked, taken) leaves carried too, so it is not returned.
   // dugBefore/dugAfter are the player's engine `dug` counts. A useItem of a packed copy keeps today's mirror, but never eats into
   // a dug copy's return (floor copies go first in the engine, R-20261203-06).
-  function mirrorPack(account, dugBefore = {}, dugAfter = {}, act = null) {
+  function mirrorPack(account, dugBefore = {}, dugAfter = {}, act = null, spent = []) {   // spent: packed items that went by themselves (a Runestone)
     let a = withBags(account); const lost = {};
     for (const [id, n] of Object.entries(dugBefore || {})) { const k = n - ((dugAfter || {})[id] || 0); if (k > 0) lost[id] = k; }
     for (const [id, k] of Object.entries(lost)) for (let i = 0; i < k; i++) a = useCarried(a, id);
     if (act?.type === "useItem" && !lost[act.item] && a.carried.filter((x) => x === act.item).length > ((dugAfter || {})[act.item] || 0)) a = useCarried(a, act.item);
+    for (const id of spent) if (!lost[id]) a = useCarried(a, id);
     return a;
   }
   // Use a repair item from the stash on one piece of gear (between battles).
@@ -838,5 +863,5 @@
     return { ok: true, account: out, id, mended: owned, lines };
   }
 
-  return { finishBattle, grantCampaignItem, bankFeathers, featherCapeState, sewFeatherCape, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, backpackOf, digCarried, digAndSave, mirrorPack, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, canCherish, cherishAll, tendAllQuote, tendAllAt, empowerLines, data: I };
+  return { catalog, finishBattle, grantCampaignItem, bankFeathers, featherCapeState, sewFeatherCape, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, backpackOf, digCarried, digAndSave, mirrorPack, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, canCherish, cherishAll, tendAllQuote, tendAllAt, empowerLines, data: I };
 });

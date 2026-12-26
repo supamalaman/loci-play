@@ -549,7 +549,7 @@
       const target = Array.isArray(act.target) ? act.target : null;
       const why = check(s, a, act.card, target, act.trigger || null); if (why) return why;
       const card = L.byId(entry.id);
-      if (by.played >= (by.maxCards ?? dat().rules.deck.maxCards)) return "No more cards can be played this battle.";   // termination: at most one play per deck entry, a deck is at most its holder's maxCards (12; Card Battler 14), fixed at battle start
+      if (by.played >= (by.maxCards ?? dat().rules.deck.maxCards)) return "No more cards can be played this battle.";   // termination: at most one play per deck entry (a card a kept Public Promise returns gives its play back: one a promise, promiseKept), a deck is at most its holder's maxCards (12; Card Battler 14), fixed at battle start
       if (card.kind === "field" || card.kind === "equip") {   // C4: a zone on a tile, or an equip on a unit: a grant or a record, never a hit
         const wearer = card.kind === "equip" ? (card.target === "self" ? a : H.actorAt(s, target[0], target[1])) : null;
         entry.used = true; entry.usedRound = s.round; by.turnStamp = a.ownerTurns; by.played += 1;
@@ -860,14 +860,45 @@
       const bar = (R.ai?.min ?? 0.5) * (1 + (R.ai?.hoardStep ?? 0.25) * (weights.hoard || 0));
       let best = null;
       for (const r of rows) {
-        const card = L.byId(r.id), w = card.goal === "summon" ? Math.max(weights.summon || 0, ((weights.pressure || 0) + (weights.protect || 0)) / 2) : (weights[card.goal] || 0);   // nobody but a dreamer weighs "summon" itself: a summon is pressure or protection, by temperament
-        for (const at of r.needsTarget ? r.targets : [null]) {
-          if (at && H.spared(s, { type: "playCard", actor: a.id, target: at })) continue;
-          const n = necessity(s, a, card, r, at), score = n * w;
-          if (score >= bar && (!best || score > best.score)) best = { score, necessity: n, goal: card.goal, act: { type: "playCard", actor: a.id, card: r.index, target: at } };
-        }
+        const card = L.byId(r.id), u = bestUse(s, a, card, r, weights);
+        if (u && u.score >= bar && (!best || u.score > best.score)) best = { score: u.score, necessity: u.n, goal: card.goal, act: { type: "playCard", actor: a.id, card: r.index, target: u.at } };
       }
       return best && { act: best.act, necessity: best.necessity, goal: best.goal };
+    }
+    const goalWeight = (card, weights) => card.goal === "summon" ? Math.max(weights.summon || 0, ((weights.pressure || 0) + (weights.protect || 0)) / 2) : (weights[card.goal] || 0);   // nobody but a dreamer weighs "summon" itself: a summon is pressure or protection, by temperament
+    function bestUse(s, a, card, r, weights) {   // the best this card could do now, over its targets: need x temperament
+      let best = null;
+      for (const at of r.needsTarget ? r.targets : [null]) {
+        if (at && H.spared(s, { type: "playCard", actor: a.id, target: at })) continue;
+        const n = necessity(s, a, card, r, at), score = n * goalWeight(card, weights);
+        if (!best || score > best.score) best = { score, n, at };
+      }
+      return best;
+    }
+
+    // ── a kept Public Promise returns a spent card (claude-duelist-deck-spec DD1; Mala, R-20261205-82) ──
+    // Copies of this card still at work: a set face-down, a zone, a Lava Ring, a worn equip, a familiar standing. They are played, not spent.
+    function stillOut(s, a, id) {
+      const sets = ["player", "enemy"].reduce((n, side) => n + (s.mystery?.[side] || []).filter((c) => c.kind === "card" && c.unitId === a.id && c.cardId === id).length, 0);
+      const worn = Object.values(s.actors).some((u) => !u.defeated && u.states?.[`equip:${id}`]?.by === a.id), body = s.actors[`familiar-${id}-${a.id}`];
+      return sets + [...zonesOf(s), ...lavaRingsOf(s)].filter((z) => z.owner === a.id && z.cardId === id).length + (worn ? 1 : 0) + (body && !body.defeated && !body.escaped ? 1 : 0);
+    }
+    // The one of most use right now by the AI's own reckoning; when none has a use, the one their temperament and its cost favour. One card a promise; its play is given back.
+    function promiseKept(s, a) {
+      const by = book(s, a.id); if (!live() || !by || a.defeated || a.escaped) return;
+      const L = lib(), weights = H.Workflow?.choose ? H.Workflow.choose(a, aiContext(s, a)).weights : {}, rows = [];
+      by.deck.forEach((entry, index) => {
+        const card = L.byId(entry.id); if (!entry.used || !card || rows.some((r) => r.card.id === card.id)) return;
+        if (by.deck.filter((e) => e.used && e.id === card.id).length <= stillOut(s, a, card.id)) return;
+        const picks = ["foe", "tile", "ally"].includes(card.target), r = { index, needsTarget: picks, targets: picks ? targetsOf(s, a, card) : [] };
+        rows.push({ card, entry, index, now: conditionReason(s, a, card) ? 0 : bestUse(s, a, card, r, weights)?.score || 0, later: goalWeight(card, weights) * card.cost });
+      });
+      const best = rows.sort((x, y) => y.now - x.now || y.later - x.later || y.card.cost - x.card.cost || x.index - y.index)[0]; if (!best) return;
+      best.entry.used = false; best.entry.usedRound = null; by.played = Math.max(0, by.played - 1);
+      // The holder's side reads the card's name, and so does an aware foe who can see them, unless it was a set (its name may never have been shown). Everyone else gets an empty line, which the screen leaves out.
+      const seenBy = Object.values(s.actors).filter((o) => o.side !== a.side && !o.defeated && !o.escaped && !o.notArrived && aware(o) && perceives(s, o, a)).map((o) => o.id);
+      s.cardplay.priv[s.log.length] = { owner: a.id, id: best.card.id, seenBy, text: `${nameless(a)} keeps their word and draws ${best.card.name}.`, ...(best.card.kind === "set" ? { seenText: `${nameless(a)} keeps their word and draws a card.` } : {}) };
+      log(s, { kind: "cardDeck", actor: a.id, text: "" });
     }
     // C6b: a talkative NPC plays Listening on the person they are about to talk to, before the talk (R-20261109-27).
     function listeningPlay(s, a, foe) {
@@ -931,6 +962,6 @@
       // prophecy module rides this part instead of an ENGINE_PARTS entry.
       const Prophecy = { openFor: (s, id) => PR().openFor(s, id), seal: (s, a, def, t) => PR().seal(s, a, def, t, H), before: (s, a) => PR().before(s, a), after: (s, a, act, pre) => PR().after(s, a, act, pre, H), turnEnd: (s, a) => PR().turnEnd(s, a, H) };
       const start = (s, opts) => { init(s, opts); if (opts.encounterRuntime) H.EncounterRuntime?.init(s, opts.encounterRuntime, H); };
-      return { Prophecy, Cards: { init: start, options, check, play, resolveSet, sweep, zoneTick, zoneTiles, lavaTurnStart, lavaDamaged, familiarTurn, glimpse, ripAp, showHand, showOptions, viewFor, logFor, openThreats, openRisk, aware, aiPick, listeningPlay, buildEnemyDeck, eligible: deckEligible } };
+      return { Prophecy, Cards: { init: start, options, check, play, resolveSet, sweep, zoneTick, zoneTiles, lavaTurnStart, lavaDamaged, familiarTurn, glimpse, ripAp, showHand, showOptions, viewFor, logFor, openThreats, openRisk, aware, aiPick, promiseKept, listeningPlay, buildEnemyDeck, eligible: deckEligible } };
   })();
 });

@@ -118,7 +118,7 @@
       const own=entries.filter(e=>e.actor===action.actor);
       const entry=(own.length?own:entries.filter(e=>e.actor===other || e.actor===action.target)).at(-1);
       if(!entry)return;
-      const asked=before.parley?.offers?.[action.target]?.kind==="joinYou"?"Invitation":"Terms";   // what was answered, as the log line says it
+      const offered=before.parley?.offers?.[action.target],asked=offered?.kind==="joinYou"?"Invitation":offered?.letGo?"Offer":"Terms";   // what was answered, as the log line says it
       const title=type==="insight" ? insightRules?.data?.actions?.[action.action]?.name || "Talk" :
         ({parley:"Talk",terms:"Come to terms",comeToTerms:"Come to terms",answerTerms:`${asked} ${action.accept?"accepted":"declined"}`,mediate:"Ask for a truce",tallyTerms:"Terms",mindPick:"Battle of minds",mindVow:"A vow spoken",mindConcede:"A concession"}[type]);
       entry.conversation={actor:action.actor,target:typeof action.target==="string"?action.target:other || entry.target || entry.targets?.[0] || null,action:action.action || type,title};
@@ -129,7 +129,7 @@
     // two-tile Max Genghis Khan), or a big beast, wild or tamed: the Kraken (R-20261213-53), the Sasquatch (sasquatch-remainder S1,
     // D2 R-20261129-33). Big bosses keep their own rules (they are none of these). The water rule stays the Kraken's alone (isKraken).
     const bigBeast = (u) => !!(u.beast || u.wild || (u.form === "unit" && H.wildRules?.data?.monsters?.[u.kind]));
-    const sized = (u) => !!u && !!(u.awakened || u.summon || isKraken(u) || bigBeast(u)) && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1);
+    const sized = (u) => !!u && !!(u.awakened || u.summon || u.form?.worn || isKraken(u) || bigBeast(u)) && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1);
     // Where a MAX form's bigger body goes (MX2: the Khan's winged rhino, 2x1): east of him, else west; null = no room, and
     // the channel is refused before anything is spent. Open = inside, walkable, no water, no closed barrier, no unit, the
     // same dream side and astral region. Never a squeeze or an overlap. The action and the menu ask this one question.
@@ -210,7 +210,7 @@
       // Woodcraft (rules.ranger): a Ranger's step onto soil or a plant costs 1 action point less, never under 1 a step.
       const wood = s.rules.ranger && ClassRuntime?.isRanger(a) ? route.slice(1).filter(([x, y]) => plantUnderfoot(s, x, y) || (tileAt(s, x, y).tags || []).includes("soil")).length * s.rules.ranger.woodcraftAp : 0;
       const slimeSteps = (flying || a?.boss === "gaia" || a?.gaia) ? 0 : route.slice(1).reduce((sum, [nx, ny]) => sum + (H.slimeAt?.(s, nx, ny, a.id) ? 1 : 0), 0);
-      return H.adjustMoveCost(s, a, route, Math.max(wood ? route.length - 1 : 1, Math.round(effective * s.rules.actionCosts.movePerPoint * (a.passives?.moveCostMul || 1) * (ClassRuntime ? ClassRuntime.moveMods(a).costMul : 1) * (blur ? s.rules.trueSpeed.stepApMul : 1)) - wood) + waterSteps * (s.rules.waterMoveApSurcharge ?? 20) + slimeSteps * (s.rules?.slimeMoveApSurcharge ?? 2) + (ClassRuntime?.turnCost ? ClassRuntime.turnCost(s, a, route) : 0));   // movement money (machine P1): discounts/surcharges; ClassRuntime: Flight halves movement AP; Aerodynamic pays to turn; slime: +2 AP/step non-owners
+      return (a.form?.worn ? s.rules.colossus.moveAdd * (route.length - 1) : 0) + H.adjustMoveCost(s, a, route, Math.max(wood ? route.length - 1 : 1, Math.round(effective * s.rules.actionCosts.movePerPoint * (a.passives?.moveCostMul || 1) * (ClassRuntime ? ClassRuntime.moveMods(a).costMul : 1) * (blur ? s.rules.trueSpeed.stepApMul : 1)) - wood) + waterSteps * (s.rules.waterMoveApSurcharge ?? 20) + slimeSteps * (s.rules?.slimeMoveApSurcharge ?? 2) + (ClassRuntime?.turnCost ? ClassRuntime.turnCost(s, a, route) : 0));   // movement money (machine P1): discounts/surcharges; ClassRuntime: Flight halves movement AP; Aerodynamic pays to turn; slime: +2 AP/step non-owners
     }
     function usableRamp(s, x, y, nx, ny) { return tileAt(s, x, y).ramp || tileAt(s, nx, ny).ramp; }
     function moveRefusal(s, a, act) {
@@ -392,6 +392,7 @@
         if (s.outcome || !Object.keys(s.itemBuffs).length) delete s.itemBuffs;
       }
       if (!opt.preview) ClassRuntime?.magenta?.reconcile?.(s, H);
+      H.Colossus?.settle(s);   // the Somatic Colossus: no action ends with it on top of anyone
       H.Injury?.settleCaps(s);   // a hurt torso takes back any healing over its cap, whoever healed it (R-20261223-29)
       return { ok: true, state: s, events: s.log.slice(start) };
     }

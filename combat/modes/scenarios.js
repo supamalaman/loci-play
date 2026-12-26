@@ -570,6 +570,7 @@
     if (boundTandem) out = { ...out, startingActor: "player", tandemTrial: { summon: boundTandem, at: null, rounds: S.objective.deadline, bound: true } };
     if (S.lendTenant) out = { ...out, tenant: { id: S.lendTenant, coherence: S.lendTenantCoherence ?? (ctx?.rules?.tenancy?.rungs?.[1]?.from ?? 20), borrowed: true, ...(S.lendTenantFamiliar ? { lendFamiliar: true } : {}) } };   // Exile T0a: the exile lodges for this battle only (engine/tenancy.js; ui.js keeps it and settles nothing)
     if (Array.isArray(S.lend) && S.lend.length) out = { ...out, lendSummons: S.lend.slice() };
+    if (typeof S.lendForm === "string" && S.lendForm) out = { ...out, lendForm: S.lendForm };   // Somatic Colossus C1: a form the player may grow in this battle only
     if (S.objective.snowball) out = { ...out, startingActor: "player", fixedInitiative: true, noEnemyDecks: true,
       scenario: { ...out.scenario, theyOpen: false } };   // give the player a full first turn before the rush
     if (typeof S.lendConcept === "string" && S.lendConcept) {   // Prophecy S2 teaching: a concept lent as the player's secondary for this battle only; nothing is written to the account

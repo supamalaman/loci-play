@@ -39,7 +39,7 @@
   else root.ConceptCombat = factory(Observation, Tourist, root.ConceptCombatPip, root.ConceptCombatPostures, root.ConceptCombatPresident, Sight, Belief, GraphLive, ClassRuntime, root.ConceptCombatDirector, RandomEvents, Climate, Auras, Parley, Bonds, Vows, MaidSystems, Workflow, UtilityAI, Communion, Traps, Tsukumogami, Imitation, EmergentIdeas, EnemySummons, MindDuel, root.ConceptCombatConversion, root.ConceptCombatCourtroom, root.ConceptCombatDispatch, root.ConceptCombatPresence, root.ConceptCombatDebt, root.ConceptCombatSealing, root.ConceptCombatVisitors, (root.ConceptCombatBuild && root.ConceptCombatBuild.version) || "dev");
 })(typeof self !== "undefined" ? self : this, function (Observation = null, Tourist = null, Pip = null, Postures = null, President = null, Sight = null, Belief = null, GraphLive = null, ClassRuntime = null, Director = null, RandomEvents = null, Climate = null, Auras = null, Parley = null, Bonds = null, Vows = null, MaidSystems = null, Workflow = null, UtilityAI = null, Communion = null, Traps = null, Tsukumogami = null, Imitation = null, EmergentIdeas = null, EnemySummons = null, MindDuel = null, Conversion = null, Courtroom = null, Dispatch = null, Presence = null, Debt = null, Sealing = null, Visitors = null, BUILD = "dev") {
   // The engine's parts, in install order (web/combat/engine/). Node requires them; the pages load them as scripts first.
-  const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","christmas","christmas-toys","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","gaia-moves","kaiju-moves","dragon-moves","anime-orbit","instinct","injury","cards","wheelhouse","encounters"].map((name) => typeof module === "object" && module.exports
+  const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","christmas","christmas-toys","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","gaia-moves","kaiju-moves","dragon-moves","anime-orbit","instinct","injury","colossus","cards","wheelhouse","encounters"].map((name) => typeof module === "object" && module.exports
     ? require("./engine/" + name + ".js") : globalThis.ConceptCombatEngineParts[name.replace(/-([a-z])/g, (_m, ch) => ch.toUpperCase())]), Affinity = typeof module === "object" && module.exports ? require("./vows/affinity.js") : globalThis.ConceptCombatAffinity, VK = typeof module === "object" && module.exports ? require("./vows/vowkit.js") : globalThis.CombatVowKit;   // W4.5-6: vow-drive audit + declaration kit
 
 
@@ -118,6 +118,7 @@
         let cached=borrowedPools.get(s);if(!cached){cached=new Map();borrowedPools.set(s,cached);}const k=a.id+":"+refined;
         if(cached.has(k))return cached.get(k).slice();
         const ids=Performers.pool(a,C,refined).filter(id=>{const m=manifest(s,a,id);
+          if(s.faceToFace&&(["tile","composite"].includes(m.target)||id==="adaptiveBrace"&&!a.lastDamageType))return false;   // the Brace answers a hit already taken (actions-technique.js)
           if(m.target==="self")return target(s,a,m,a.x,a.y).ok;
           if(["enemy","ally","unit"].includes(m.target))return [...Object.values(s.actors),...(s.wild||[]).filter(u=>u.form==="unit")].some(u=>!u.defeated&&footprint(u.form==="unit"?u:{x:u.x,y:u.y}).some(([x,y])=>target(s,a,m,x,y).ok));
           for(let y=0;y<s.arena.h;y++)for(let x=0;x<s.arena.w;x++)if(target(s,a,m,x,y).ok)return true;return false;});cached.set(k,ids);return ids.slice();
@@ -280,7 +281,7 @@
         arena: { ...clone(arena), name: arena.name, w: arena.map[0].length, h: arena.map.length, map: arena.map.slice(), height: height.map((row) => row.slice()), objects: clone(arena.objects || []), structures: clone(arena.structures || []) },
         actors: {}, order: (opts.participants || enc.actors).map((a) => a.id), turnIndex: 0, round: 0, phase: "action",
         barriers: clone(opts.initialBarriers || arena.initialBarriers || []), scheduled: [], pending: null, disclosures: {}, knowledge: {}, observedAbilities: {}, turnDamageCounts: {}, growthMarks: [], pruneBraces: [], terrainEffects: [], successionPatches: [],
-        summonUsed: [], unlockedSummons: Array.isArray(opts.unlockedSummons) ? opts.unlockedSummons.slice() : [], deathDoorUsed: false, communion: { familiarity: {}, closed: {}, communed: 0 }, tsukumogami: { familiarity: {}, warned: false, awakened: 0 }, summonQuestionBoost: 0, summonCorrectAnswers: 0, fragments: [], dreamSpace: null, roundEnvironmentProcessed: false, pactCodes: [], pactActive: null, pactBook: clone(opts.contracts || null),
+        summonUsed: [], unlockedSummons: Array.isArray(opts.unlockedSummons) ? opts.unlockedSummons.slice() : [], unlockedMasks: Array.isArray(opts.unlockedMasks) ? opts.unlockedMasks.slice() : [], deathDoorUsed: false, communion: { familiarity: {}, closed: {}, communed: 0 }, tsukumogami: { familiarity: {}, warned: false, awakened: 0 }, summonQuestionBoost: 0, summonCorrectAnswers: 0, fragments: [], dreamSpace: null, roundEnvironmentProcessed: false, pactCodes: [], pactActive: null, pactBook: clone(opts.contracts || null),   // MSK1 D4: revealed masks unlock their Jinki resonance
         orgonite: { player: Math.max(0, opts.orgonite?.player ?? opts.account?.orgonite ?? 0), enemy: Math.max(0, opts.orgonite?.enemy ?? 0) },
         victories: clone(opts.victories || {}),   // the account's victory ledger, for Contains Multitudes
         emissaryMemory: clone(opts.emissaryMemory || {}),   // what the Emissary remembers of this account (account.js recordEmissary)
@@ -293,6 +294,7 @@
         earthworksMoved: 0, gaiaWarned: false, gaiaAwakeningPending: false, gaiaInvoked: false,
         allyNote: opts.allyNote || null,   // CS3
         seq: 0, log: [], outcome: null, learning: [], stats: { edges: {}, abilityUses: {}, multiHits: 0 },
+        ...(opts.faceToFace ? { faceToFace: true } : {}),   // a Forum fight until its map is opened: nobody can point at bare ground, so no line that needs it is drawn (borrowPool)
         ...(opts.christmas ? { christmas: { villainFellFirst: null } } : {}),   // CVD1
       };
       if (pickupRules && opts.pickups !== false) {   // pickups:false: a field with none (Forum, R-20261111-04)
@@ -370,7 +372,7 @@
           lens: { ...(ch.lens || {}) }, reaction: rules.reactionsPerRound,
           moved: false, acted: false, tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0, guardUsedThisTurn: false,
           ownerTurns: 0, lastRecoverTurn: -99, perkApAdd: a.id === "player" ? opts.perkMods?.maxAPAdd || 0 : 0, widenedPalace: a.id === "player" ? opts.perkMods?.widenedPalace || 0 : 0, perkMods: a.id === "player" ? opts.perkMods || null : null, waterContact: H.waterAt(s,at[0],at[1]) ? key(...at) : null,   // W3.6: vigor pays out at turn start
-          status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null, immovable: null, exposed: null, attention: null, rangeBuff: null, tippingPoint: null, ambush: null, catharsis: null, drowning: null }, inventory: a.id === "player" ? (opts.startingInventory || []).slice() : [],
+          status: { guard: null, ward: null, parry: null, membrane: null, anchor: null, stun: null, entangled: null, immovable: null, exposed: null, attention: null, rangeBuff: null, tippingPoint: null, ambush: null, catharsis: null, drowning: null }, inventory: [...(a.id === "player" ? opts.startingInventory || [] : []), ...(ch.carries || [])], ...(a.id === "player" && opts.masks?.length ? { masks: opts.masks.slice() } : {}),
           inventoryCapacity: (pickupRules?.rules?.slots || 2) + (passives.battleSlotsAdd || 0), passives, ...H.gunMagazine(passives, a.id, opts.perkMods, ch), earthStock: ch.earthStock || 0, lanyardUsed: false,
           bristleconeUsed: false, beliefSummonUsed: false, beliefStrength: traitMods.beliefStrength || 0, lastDamageType: null, heldFragments: [], defeated: false, soul: soulMax, maxSoul: soulMax, soulKind: ch.soulKind || rules.soul?.byCharacter?.[a.character] || null, husk: false,
           persuaded: !!a.persuaded, standDownUntil: a.standDownUntil || null,
@@ -719,7 +721,7 @@
         ? Math.max(0, ((Tsukumogami?.data?.rules?.moveBySize || [])[a.awakened.size] ?? 3) + (H_hasTrait(a, "light") ? 1 : 0) - (H_hasTrait(a, "rigid") ? 1 : 0) - H.tangleCut(a))
         : Math.max(H.moveFloor(a), Math.floor(s.rules.moveBudget/((a.status.slowStart&&a.status.slowStart.expiresAt>a.ownerTurns?2:1)*(a.status.slimed?.expiresAt>a.ownerTurns?2:1))) - (a.status.stagger ? 1 : 0) - H.slowCut(a) - H.tangleCut(a) + (a.status.moveAdd?.expiresAt>a.ownerTurns ? a.status.moveAdd.amount : 0) + (a.pathwayPromise ? 2 : 0) + H.Instinct.move(a) + (ClassRuntime ? ClassRuntime.moveMods(a).budgetAdd : 0) + (a.passives?.moveBudgetAdd || 0) + (s.rules.cybernetic && H_hasTrait(a, s.rules.cybernetic.trait) ? s.rules.cybernetic.move : 0) + (s.rules.ascended && H_hasTrait(a, s.rules.ascended.trait) ? s.rules.ascended.move : 0) + (Auras ? Auras.moveBudgetAdd(s, a, auraH()) : 0) + (Bonds ? Bonds.moveBudgetAdd(s, a) : 0) + (H.Communion?.totemAura?.(s, a, "move", dist)?.def.move || 0) + (flowFull(s, a) ? s.rules.flowState?.moveAdd || 0 : 0));
       const band = H.soulBand(a);
-      return !base || band.band === "husk" ? 0 : Math.max(1, base - band.moveCut) + (H.KaijuMoves?.steps(a) ?? 0);
+      return !base || band.band === "husk" ? 0 : H.Colossus.stepsLeft(s, a, Math.max(1, base - band.moveCut) + (H.KaijuMoves?.steps(a) ?? 0));
     };
     // Stable Dijkstra for weighted movement; route topology stays unit-cost BFS-shaped.
     function paths(s, fromX, fromY, budget, kind, goal) {

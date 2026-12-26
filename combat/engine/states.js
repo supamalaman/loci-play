@@ -285,7 +285,7 @@
     function applyBody(unit, def, inst) {
       const b = def.body; if (!b) return;
       const prior = (inst.prior = {});
-      if (b.sprite) { prior.sprite = unit.sprite ?? null; unit.sprite = b.sprite; }
+      if (b.sprite) { const look = unit.form?.own || unit; prior.sprite = look.sprite ?? null; look.sprite = b.sprite; }   // own: the person inside the Somatic Colossus, whose look comes back when it goes
       if (b.traits) { prior.traits = b.traits.filter((id) => !(unit.traits || []).some((t) => tid(t) === id)); unit.traits = [...(unit.traits || []), ...prior.traits]; }
       if (b.maxLFAdd) { prior.maxLFAdd = b.maxLFAdd; unit.maxLF += b.maxLFAdd; unit.lf += b.maxLFAdd; }
       if (b.moveAdd) { prior.moveAdd = b.moveAdd; (unit.passives ||= {}).moveBudgetAdd = (unit.passives.moveBudgetAdd || 0) + b.moveAdd; }
@@ -293,7 +293,7 @@
     }
     function revertBody(unit, inst) {
       const p = inst?.prior; if (!p) return;
-      if ("sprite" in p) { if (p.sprite == null) delete unit.sprite; else unit.sprite = p.sprite; }
+      if ("sprite" in p) { const look = unit.form?.own || unit; if (p.sprite == null) delete look.sprite; else look.sprite = p.sprite; }
       if (p.traits?.length) unit.traits = (unit.traits || []).filter((t) => !p.traits.includes(tid(t)));
       if (p.maxLFAdd) { unit.maxLF -= p.maxLFAdd; unit.lf = Math.max(1, Math.min(unit.lf, unit.maxLF)); }
       if (p.moveAdd && unit.passives) { const left = (unit.passives.moveBudgetAdd || 0) - p.moveAdd; if (left) unit.passives.moveBudgetAdd = left; else delete unit.passives.moveBudgetAdd; }

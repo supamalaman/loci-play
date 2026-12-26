@@ -66,21 +66,33 @@
     return best ? { action: best.action, apCost: best.apCost } : null;
   }
 
+  // A held verse, as the map's menu offers it: keep one of the written lines, or let the line go. The Rapper's first time is a redraw.
+  function heldLine(E, s, id) {
+    const a = s.actors[id], v = a.status?.verse;
+    if (!v) return null;
+    const redraw = v.freeAp && a.character === "rapper" && !a.status.wordplayUsed, options = [];
+    if (!v.id) for (const x of v.choices) options.push({ label: `Keep ${E.manifest(s, id, x).name}`, note: "", action: { type: "chooseVerse", actor: id, ability: x } });
+    options.push({ label: redraw ? "Draw another line" : "Discard the line", note: redraw ? "once a battle" : v.freeAp ? "half its ΦF back" : "", action: { type: "discardVerse", actor: id } });
+    return { id: v.id, due: !!v.freeAp, options: options.filter((o) => accepted(E, s, o.action)) };
+  }
+
   function menuFor(E, s, id) {
     const foe = nearestFoe(E, s, id);
     const here = s.actors[id];
     const guardAction = { type: "guard", actor: id };
     const endAction = { type: "end", actor: id };
+    const line = heldLine(E, s, id);
     return {
       kind: "turn",
       actor: id,
       foe: foe ? foe.id : null,
       distance: foe ? E.geometry.dist(s, here.x, here.y, foe.x, foe.y) : 0,
-      abilities: abilityEntries(E, s, id),
+      line,
+      abilities: abilityEntries(E, s, id).filter((a) => !line?.due || a.id === line.id),   // a Freestyle line is delivered or dropped before anything else (actions.js)
       advance: gapMove(E, s, id, foe, "near"),
       withdraw: gapMove(E, s, id, foe, "far"),
       guard: accepted(E, s, guardAction) ? { action: guardAction, apCost: s.rules.actionCosts.guard } : null,
-      end: { action: endAction },
+      end: line?.due ? null : { action: endAction },
     };
   }
 

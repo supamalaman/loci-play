@@ -76,8 +76,9 @@
     function observeInvest(a, invest) {   // LH5 Keen Senses: 20% less AP after Director's Vision, never below 10; points stay on the look
       let n = observePoints(a, invest);
       if (hasTrait(a, "keenSenses")) n = Math.max(10, Math.round(n * 0.8));
-      return n;
+      return Math.max(0, n - maskLess(a));
     }
+    function maskLess(a) { return H.accountItems?.masks?.[a.status?.mask?.id]?.effect?.survey || 0; }   // MSK1: what a seeing mask takes off an Observe of a character or the place; every check, charge and row reads it here
     function runInsightObserve(s, a, t, know, invest) {
       return insightRules.observe({ focusPointBonus: hasTrait(a, "perfectConcentration") ? s.rules.concentration?.perfect?.observePoints || 0 : 0, dreamerPointBonus: hasTrait(a, "trepanation") ? dreamSpaceRules?.modsFor(a, s.dreamSpace, s.arena.objects)?.dreamObservePointBonus || 0 : 0,   /* TP-02: only the hole reads the extra point; plain dreamers (casterMods also carries 1) are unchanged */ demonstrated: demonstratedTraits(s, t.id), demonstratedBonus: REVEAL.observeBonus, deck: s.insight.decks[t.id], know, cognitive: H.Observation.cognitive(s, a), subjectKey: t.id, invest, inDreamSpace: !!s.dreamSpace && dreamSpaceRules.contains(s.dreamSpace, a.x, a.y), seed: s.seed + s.round,
         visualPointBonus: (hasTrait(a, "twentyTwentyVision") ? insightRules.data.rules.observe.twentyTwentyBonus : 0) + (hasTrait(a, "directorsVision") ? 2 : 0) + (hasTrait(a, "spiritSight") ? 1 : 0),   // Spirit Sight (Oni-blooded): one more
@@ -213,14 +214,20 @@
         const freeSurvey = a.id === "player" && s.surveyFlag, freeCodex = (a.codexObserve || 0) > 0, free = freeSurvey || freeCodex;
         const spendFree = () => { if (freeSurvey && s.surveyFlag) s.surveyFlag--; else if (a.codexObserve > 0) { a.codexObserve--; log(s, { kind: "observe", actor: a.id, text: "The codex is open: this Observe is free." }); } };   // Wizard's codex: survey flag spends first
         const woundTax = (H.Injury?.gradeOf(a, "head") || 0) === 1 ? (s.rules.injury?.headWoundedObserveAp ?? 10) : 0;
-        const utilityFloor = hasTrait(a, "keenSenses") ? Math.max(10, Math.round((s.rules.actionCosts.utility || 20) * 0.8)) : s.rules.actionCosts.utility;
-        if (a.tempo < utilityFloor + woundTax && !free) return `Observe needs ${utilityFloor + woundTax} action points.`;
+        const utilityFloor = hasTrait(a, "keenSenses") ? Math.max(10, Math.round((s.rules.actionCosts.utility || 20) * 0.8)) : s.rules.actionCosts.utility, maskDisc = maskLess(a), floorAp = Math.max(0, utilityFloor - maskDisc) + woundTax;
+        if (a.tempo < floorAp && !free) return `Observe needs ${floorAp} action points.`;
         const t = s.actors[act.target]; if (!t || t.id === a.id || t.defeated || (!insightRules && t.side === a.side)) return "Choose another living character to Observe.";
+        const surveyReveal = () => {   // MSK1 D4: a survey that names a masked foe reveals them; noteReveal asks whether the sides differ and the mask still hides them
+          if (!t.status?.mask) return;
+          H.Stealth?.noteReveal(s, a, t, "survey");
+          if (!t.status.mask) delete t.status.concealed;
+        };
         if (t.form?.golden || (t.form?.learned && hasTrait(t, "faceless"))) return `${t.name} has no features to read: there is nothing to Observe.`;   // Featureless (the Integrated Self) and Faceless
         observedFx(s, a, t);
         ClassRuntime?.hunterObserved?.(s, a, t);   // H2: her Observe names the Quarry when there is none (Investigate shares the tail above, not this line)
         if (insightRules) {
-          let spend = observeInvest(a, act.invest || 20);   // Director's Vision, then LH5 Keen Senses 20% AP (floor 10)
+          let spend = observeInvest(a, act.invest || 20);   // a seeing mask is already off it; Director's Vision, then LH5 Keen Senses 20% AP (floor 10)
+          if (maskDisc && !free) { log(s, { kind: "observe", actor: a.id, text: `${a.name}'s mask reads the field: this Observe costs ${maskDisc} less.` }); }
           let points = observePoints(a, act.invest || 20);   // the look's insight points; Keen Senses does not shrink them
           const detail = a.focus?.target === t.id && (a.focus.expiresAt ?? 0) > a.ownerTurns && a.focus.detail;   // retained detail: +1 point free
           if (a.tempo < spend + woundTax && !free) return `Observe needs ${spend + woundTax} action points.`;
@@ -248,6 +255,7 @@
           if (free) spendFree(); else { const paid=spendTempo(s,a,spend+woundTax,"Observe");if(paid)return paid; }
           if (detail) { a.focus.detail = false; log(s, { kind: "observe", actor: a.id, target: t.id, text: `${a.name}'s retained detail on ${t.name} adds +1 point to the study.` }); }
           observeTail(s, a, t, result, { bySubject, invest: points + (detail ? 10 : 0), free });
+          surveyReveal();
           { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); } ClassRuntime?.fox?.seen(s, a, t, H);   // Kitsune Gambit (FS1): this side has seen through her doubles
           if (t.side !== a.side) H.mysteryForce?.(s, t.id, undefined, "ripped by Observe", { invest: points + (detail ? 10 : 0), observer: a.id });
           if (t.side !== a.side) H.Cards?.glimpse(s, a, t, points + (detail ? 10 : 0));   // Battle Cards C7: an aware Observer glimpses the unused cards of a foe that carries a deck (private; cards.js)   // Mystery: an Eye-read rips a foe's oldest set plan (a card set needs study AP by its power); allies' cards are left alone (Harbor round-2 item 7 ruling)
@@ -255,7 +263,8 @@
         }
         const k = s.knowledge[a.id][t.id];
         const hidden = abilitiesOf(t).filter((id) => !k.abilities[id]);
-        if (free) { const hadSurvey = freeSurvey && s.surveyFlag; spendFree(); if (hadSurvey) log(s, { kind: "observe", actor: a.id, text: "Survey Flag: this Observe is free." }); } else {const spend=spendTempo(s,a,s.rules.actionCosts.utility+woundTax,"Observe");if(spend)return spend;} k.secondary = true; k.lens = true; a.observes=(a.observes||0)+1;
+        if (free) { const hadSurvey = freeSurvey && s.surveyFlag; spendFree(); if (hadSurvey) log(s, { kind: "observe", actor: a.id, text: "Survey Flag: this Observe is free." }); } else {const spend=spendTempo(s,a,Math.max(0,s.rules.actionCosts.utility-maskDisc)+woundTax,"Observe");if(spend)return spend;} k.secondary = true; k.lens = true; a.observes=(a.observes||0)+1;
+        surveyReveal();
         const learned = hidden.slice(0, 2); for (const id of learned) k.abilities[id] = true;
         ClassRuntime?.law?.debrief?.(s, a, t);   // truth engine: the study debriefs a trial exhibit
         log(s, { kind: "observe", actor: a.id, text: `${a.name} observes ${t.name}: ${conceptName(t.primary)} primary, ${conceptName(t.secondary)} secondary.`,
@@ -269,8 +278,9 @@
         // Investigate the place (I3): all the AP the caller allowed, deepest first (deepLook)
         const invest = Math.max(10, Math.min(50, Math.floor((act.invest || 20) / 10) * 10));
         const wwRank = a.id === "player" ? Math.min(2, a.perkMods?.ranks?.weatherwise || 0) : 0, wwFree = !deep && wwRank > (a.weatherwiseUsed || 0);   // A07 Weatherwise (interaction perks S1b): rank free place surveys a battle; unspent ones end with it
-        if (!deep && !wwFree && a.tempo < s.rules.actionCosts.utility) return `Observe needs ${s.rules.actionCosts.utility} action points.`;
-        if (!deep && !wwFree && a.tempo < invest) return `Observing the place needs ${invest} action points.`;
+        const less = deep || wwFree ? 0 : maskLess(a), floorAp = Math.max(0, s.rules.actionCosts.utility - less), price = Math.max(0, invest - less);
+        if (!deep && !wwFree && a.tempo < floorAp) return `Observe needs ${floorAp} action points.`;
+        if (!deep && !wwFree && a.tempo < price) return `Observing the place needs ${price} action points.`;
         const deck = s.insight.decks[(a.id==="player"?s.placeObservation:s.placeObservations?.[a.id])?.key] || Climate.placeDeck(moduleArena(s.arena), s.weatherState, { seed: s.seed });
         const bySubject = H.Observation.knowledge(s,a,true);
         const know = bySubject[deck.subject.key] || insightRules.spawnKnowledge(deck);
@@ -278,7 +288,7 @@
           : Climate.observePlace({ deck, know, cognitive: H.Observation.cognitive(s,a), invest, dreamField: s.dreamSpace, seed: s.seed + s.round, shared: s.scoutShare?.[a.id]?.[deck.subject.key] || 0 });   // K3: a place word shared by a Messenger (or a Scout's Report) makes this read easier
         if (result.error) return result.lines.join(" ");
         if (wwFree) { a.weatherwiseUsed = (a.weatherwiseUsed || 0) + 1; log(s, { kind: "observePlace", actor: a.id, text: `Weatherwise: this place survey costs no action points (${a.weatherwiseUsed} of ${wwRank} this battle).` }); }
-        else { const spend = spendTempo(s, a, deep ? a.tempo : invest, deep ? "Investigate the place" : "Observe the place"); if (spend) return spend; }
+        else { const spend = spendTempo(s, a, deep ? a.tempo : price, deep ? "Investigate the place" : "Observe the place"); if (spend) return spend; if (less) log(s, { kind: "observe", actor: a.id, text: `${a.name}'s mask reads the field: this Observe costs ${less} less.` }); }
         if (deep) deep.spent = true;
         ClassRuntime?.law?.foundEvidence?.(s, H, a, { name: "the place" }, result.revealed);   // I4d: finding place evidence upgrades its breach — before recordCards, so findings keep the found text
         H.Observation.recordCards(s,a,deck.subject.key,result.revealed,"observePlace");
@@ -636,7 +646,7 @@
       observePlace: { type: "observePlace", drawer: "observe", options(s, a, extra = {}) {
         if (!Climate || !s.weatherState) return [];
         const invest = extra.invest ?? 20;
-        const spend = Math.max(10, Math.min(50, Math.floor(invest / 10) * 10));
+        const spend = Math.max(0, Math.max(10, Math.min(50, Math.floor(invest / 10) * 10)) - maskLess(a));
         const free = a.id === "player" && Math.min(2, a.perkMods?.ranks?.weatherwise || 0) > (a.weatherwiseUsed || 0);   // A07 Weatherwise: a free survey is labelled free and needs no AP
         return [judge(s, { type: "observePlace", actor: a.id, invest }, extra, free ? "Observe the place · free (Weatherwise)" : `Observe the place · ${spend} AP`, free ? 0 : spend,
           "Read the weather, forecast and microclimate here. Place familiarity makes a Dream Space easier to open and hold.")];

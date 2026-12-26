@@ -2695,7 +2695,47 @@
       "seed": 7,
       "style": "isometric"
     },
-    "waterAgenda": true
+    "waterAgenda": {
+      "basin": {
+        "7,0": true,
+        "7,1": true,
+        "7,2": true,
+        "7,3": true,
+        "7,4": true,
+        "7,5": true,
+        "6,6": true,
+        "7,6": true,
+        "8,6": true,
+        "0,7": true,
+        "1,7": true,
+        "2,7": true,
+        "3,7": true,
+        "4,7": true,
+        "5,7": true,
+        "6,7": true,
+        "7,7": true,
+        "8,7": true,
+        "9,7": true,
+        "10,7": true,
+        "11,7": true,
+        "12,7": true,
+        "13,7": true,
+        "14,7": true,
+        "0,8": true,
+        "2,8": true,
+        "3,8": true,
+        "4,8": true,
+        "5,8": true,
+        "6,8": true,
+        "7,8": true,
+        "8,8": true,
+        "9,8": true,
+        "10,8": true,
+        "11,8": true,
+        "12,8": true,
+        "14,8": true
+      }
+    }
   },
   "shipInterior": {
     "name": "Visitor Ship Interior",

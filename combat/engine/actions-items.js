@@ -16,6 +16,22 @@
     // (ENGINE_PARTS order in queries.js), so an install-time destructure would freeze undefined;
     // read H.Injury at call time like actions.js does.
     const { Cooking, Orders, hermitCharge } = K;
+    // Masks MSK1 (muse-masks-and-scholar-spec T1-T3, D1/D4/D5). A mask rides in unit.masks, never in the inventory, so it takes no item slot.
+    // Putting one on hides the wearer (stealth.js putOnMask) and costs the utility price; taking it off is free. Its songs answer once a reveal has unlocked it.
+    function donDoffMask(s, a, item, maskDef) {
+      const worn = a.status?.mask;
+      if (worn && worn.id !== item) return `One head, one mask: take off the ${accountItems?.masks?.[worn.id]?.name || worn.id} first.`;
+      if (worn) {
+        H.Stealth.takeOffMask(a);
+        log(s, { kind: "mask", actor: a.id, text: `${a.name} takes off the ${maskDef.name}.` });
+        return;
+      }
+      const spendError = spendTempo(s, a, s.rules.actionCosts.utility ?? 10, `Don the ${maskDef.name}`); if (spendError) return spendError;
+      const songs = maskDef.effect?.resonance || [], open = (s.unlockedMasks || []).includes(item), hidden = H.Stealth.putOnMask(a, item, open ? songs : [], songs.length > 0);
+      const lines = [`${a.name} dons the ${maskDef.name}${hidden ? " and is concealed" : ", but a foe already knows that face"}.`];
+      if (songs.length) lines.push(open ? `It remembers ${songs.map((id) => C.abilities[id]?.name || id).join(" and ")}.` : "Its song stays silent this battle: a foe has to see through it first, and then it sings in later battles.");
+      log(s, { kind: "deed", deed: "wentMasked", actor: a.id, text: lines.join(" ") });
+    }
     const family = {
       takeFromCart(s, a, act) {   // an ally beside the Maid takes an item out of her cart (Mala, 2026-10-14; classes/class-runtime.js cartOf)
         const maid = s.actors[act.from], cart = ClassRuntime?.cartOf?.(s, maid);
@@ -88,6 +104,8 @@
         const held = (x) => x && (x.until == null || x.until >= a.ownerTurns);
         if(a.status?.scribedItemLock?.expiresAt>a.ownerTurns) return "Items are restricted by a scribed effect.";
         if (held(a.status?.cuffed) || held(a.status?.detained)) return "Cuffed hands can't use items.";
+        const maskDef = accountItems?.masks?.[item];
+        if (maskDef) return (a.masks || []).includes(item) ? donDoffMask(s, a, item, maskDef) : "You don't have that mask.";   // MSK1: put on and taken off, never used up
         const watched = Object.values(s.actors).some((u) => u.side !== a.side && !u.defeated && u.primary === "legitimacy" && u.secondary === "constraint" && Math.abs(u.x - a.x) + Math.abs(u.y - a.y) <= 1);
         if (watched) return "Not on my watch: an adjacent officer bars consumables.";
         if (!a.inventory.includes(item)) return "You are not carrying that item.";
@@ -106,6 +124,7 @@
             (s.usedItemsLog ||= []).push({ actor: a.id, item });
             return;
           }
+          if (effect.negateHit) return `${accountItem.name} works by itself: carry it.`;
           if (!Object.keys(effect).some((k) => USABLE.has(k))) return `${accountItem.name} cannot be used in a fight.`;   // flower-jars S2: unwired keys refuse instead of consuming silently
           const range = effect.placeBarrier || effect.blockSightTiles || effect.observe ? 4 : 0;
           if (!inside(s, at[0], at[1]) || dist(s, a.x, a.y, at[0], at[1]) > range) return `Choose a tile within ${range} spaces.`;
@@ -223,7 +242,7 @@
       useItem: { type: "useItem", drawer: "act", options(s, a, extra = {}) {
         const rows = [];
         const seen = new Set();
-        const itemName = (item) => accountItems?.consumables?.[item]?.name || wildRules?.data?.items?.[item]?.name || pickupRules?.sources?.[item]?.name || item;
+        const itemName = (item) => accountItems?.consumables?.[item]?.name || accountItems?.masks?.[item]?.name || wildRules?.data?.items?.[item]?.name || pickupRules?.sources?.[item]?.name || item;
         const itemRange = (item) => {
           const effect = accountItems?.consumables?.[item]?.effect;
           if (effect && !effect.wild) return (effect.placeBarrier || effect.blockSightTiles || effect.observe) ? 4 : 0;
@@ -242,15 +261,16 @@
           seen.add(rowKey);
           const at = act.target || [a.x, a.y];
           let label = `Use ${itemName(act.item)} → (${at[0]},${at[1]})`;
+          if (accountItems?.masks?.[act.item]) label = `${a.status?.mask?.id === act.item ? "Take off" : "Don"} the ${itemName(act.item)}`;
           if (accountItems?.consumables?.[act.item]?.effect?.rejuvenate) {   // SN1b: the preview names the eligible thief (spec T8)
             const SH = typeof module === "object" && module.exports ? require("../mythic-plants/sammu.js") : globalThis.ConceptCombatSammu;
             const thief = SH?.thiefFor?.(s, a, { hasSight, C, Injury: H.Injury });
             if (thief) label += ` · ${thief.name} will take it within 3`;
           }
-          rows.push(judge(s, act, extra, label, itemCost(act.item), "Use an inventory item."));
+          rows.push(judge(s, act, extra, label, a.status?.mask?.id === act.item ? 0 : itemCost(act.item), "Use an inventory item."));
         };
         for (const act of refRows(s, a, extra, "useItem")) push(act);
-        for (const item of (a.inventory || [])) push({ type: "useItem", actor: a.id, item, target: [a.x, a.y] });
+        for (const item of [...(a.inventory || []), ...(a.masks || [])]) push({ type: "useItem", actor: a.id, item, target: [a.x, a.y] });
         for (const item of (a.inventory || [])) {
           if (itemRange(item) !== 4) continue;
           for (const u of Object.values(s.actors)) {

@@ -9,7 +9,7 @@
   if (root) root.ConceptCombatFX = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   const SHAKE = { base: 1, perSlump: 0.25, maxSlumps: 12 };   // G4 rev 1: board shake in px, 1 px for one slump up to 4 px at 12 or more
-  const DURATIONS = { pose: 200, bodyCast: 640, travel: 420, impact: 220, float: 640, wait: 280, slide: 200, announce: 240, tremor: 300, slump: 450, stagger: 120 };
+  const DURATIONS = { pose: 200, bodyCast: 640, travel: 420, impact: 220, float: 640, shatter: 1000, wait: 280, slide: 200, announce: 240, tremor: 300, slump: 450, stagger: 120 };
   const SHAPES = ["line", "routed", "field", "placed", "self", "delayed", "contact", "release"];
   const MATERIALS = {
     nigredo: { id: "nigredo", gesture: "stamp", width: 7, core: "#c45a3a" },
@@ -322,6 +322,7 @@
     return [0, 0];
   }
 
+  const RUNE = "#8fd0ff";   // the light in a Runestone
   function healAmount(event) {
     if (!event || event.kind === "damage") return null;
     const text = typeof event.text === "string" ? event.text : "";
@@ -375,6 +376,12 @@
     if (!event || !event.kind) return;
     if (event.kind === "damage") {
       const at = pointOf(cue, event, path);
+      if (event.stoneBroke) {   // a Runestone took the blow (Mala, R-20261224-35): it breaks over the fighter, who does not flinch
+        beats.push({ kind: "shatter", dur: "shatter", blocks: false, at, color: RUNE, actor: event.actor || null, target: event.target || null });
+        pushFloat(beats, "Runestone!", RUNE, at, event, beats.length - 1);
+        beats[beats.length - 1].dur = "shatter";
+        return;
+      }
       const damageType = event.damageType || (cue && cue.damageType) || "nigredo";
       const seen = look({ concept: cue && cue.concept, color: cue && cue.color, damageType });
       const color = (event.actor === "collapse" && burialTint && burialTint[event.target]) || tint(seen.color, damageType);
@@ -627,6 +634,7 @@
       { op: "sag", at: beat.points[0].slice(), dir: -1, color: beat.color, p }, { op: "sag", at: beat.points[beat.points.length - 1].slice(), dir: 1, color: beat.color, p }];   // G4 rev 1: the bank's drawn top eases down a level, the hole's eases up
     if (beat.kind === "shake") { const k = (1 - p) * beat.amp, w = p * beat.ms / 40; return [{ op: "shake", dx: Math.round(Math.sin(w * 2.3) * k * 10) / 10, dy: Math.round(Math.cos(w * 3.1) * k * 0.6 * 10) / 10, p }]; }   // G4 rev 1: the board shake (ui.js offsets the canvas)
     if (beat.kind === "crumble") return [{ op: "stamp", at: beat.at, from: null, material: null, color: beat.color, width: beat.width, p, glyph: null }];
+    if (beat.kind === "shatter") return [{ op: "shatter", at: beat.at, color: beat.color, p: beat.ms <= 0 ? 0.35 : p }];   // animations off: the cracked stone, held still
     if (beat.kind === "coil") return [{ op: "coil", at: beat.at, color: beat.color, p }];
     if (beat.kind === "pass") {
       const line = { op: "polyline", points: (beat.points || []).map((pt) => pt.slice()), color: beat.color, width: beat.width, p: 1, head: true, shape: "line", trail: "needle", heavy: true };
@@ -672,6 +680,7 @@
       else if (op.op === "hatch") fillHatch(ctx, op, toPx, size);
       else if (op.op === "stamp") fillStamp(ctx, op, toPx, size);
       else if (op.op === "coil") fillCoil(ctx, op, toPx, size);
+      else if (op.op === "shatter") fillShatter(ctx, op, toPx, size);
       else if (op.op === "float") fillFloat(ctx, op, toPx, size);
       else if (op.op === "pip") strokePip(ctx, op, toPx, size);
       else if (op.op === "layer") paintLayer(ctx, op, toPx, size);
@@ -1298,6 +1307,45 @@
     ctx.beginPath();
     ctx.arc(x, y, size * 0.34, Math.PI * 0.9, Math.PI * 2.2);
     ctx.stroke();
+  }
+
+  // A Runestone breaking: whole for a moment, a flash, then two halves part and fall with chips flying.
+  function fillShatter(ctx, op, toPx, size) {
+    const [x, y0] = pxAt(toPx, size, op.at[0], op.at[1]), p = op.p == null ? 1 : op.p, y = y0 - size * 0.45;
+    const h = size * 0.4, w = size * 0.3, open = Math.max(0, (p - 0.2) / 0.8), fade = Math.min(1, p / 0.08) * (p > 0.7 ? Math.max(0, (1 - p) / 0.3) : 1);
+    const flash = Math.max(0, 1 - Math.abs(p - 0.24) / 0.2);
+    ctx.lineJoin = "round";
+    if (open > 0) {   // the ring of light
+      ctx.globalAlpha = (1 - open) * 0.9; ctx.strokeStyle = op.color; ctx.lineWidth = Math.max(1.5, size * 0.07 * (1 - open));
+      ctx.beginPath(); ctx.arc(x, y, size * (0.3 + open * 0.5), 0, Math.PI * 2); ctx.stroke();
+    }
+    if (flash > 0) { ctx.globalAlpha = flash * 0.75; ctx.fillStyle = "#e6f6ff"; ctx.beginPath(); ctx.arc(x, y, size * 0.44, 0, Math.PI * 2); ctx.fill(); }
+    const crack = [[0.05, -1], [-0.12, -0.45], [0.12, -0.05], [-0.1, 0.4], [0.04, 1]];
+    const rim = [[0.62, -0.72], [1, -0.1], [0.92, 0.5], [0.55, 0.9]];
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(x + side * open * size * 0.34, y + open * open * size * 0.3);
+      ctx.rotate(side * open * 0.4);
+      ctx.beginPath();
+      crack.forEach(([cx, cy], i) => (i ? ctx.lineTo(cx * w, cy * h) : ctx.moveTo(cx * w, cy * h)));
+      for (const [rx, ry] of rim.slice().reverse()) ctx.lineTo(side * rx * w, ry * h);
+      ctx.closePath();
+      ctx.fillStyle = side < 0 ? "#8a90a0" : "#5d6373"; ctx.fill();
+      ctx.lineWidth = Math.max(1, size * 0.03); ctx.strokeStyle = "#14141c"; ctx.stroke();
+      ctx.beginPath();   // the lit edge of the crack
+      crack.forEach(([cx, cy], i) => (i ? ctx.lineTo(cx * w, cy * h) : ctx.moveTo(cx * w, cy * h)));
+      ctx.lineWidth = Math.max(1, size * 0.025); ctx.strokeStyle = "#e6f6ff"; ctx.stroke();
+      ctx.beginPath();   // its half of the rune
+      ctx.moveTo(side * 0.28 * w, -0.5 * h); ctx.lineTo(side * 0.28 * w, 0.5 * h); ctx.moveTo(side * 0.28 * w, -0.05 * h); ctx.lineTo(side * 0.68 * w, -0.32 * h);
+      ctx.lineWidth = Math.max(1.5, size * 0.05); ctx.strokeStyle = "#4aa3f0"; ctx.stroke();
+      ctx.restore();
+    }
+    if (open > 0) for (let i = 0; i < 8; i++) {   // chips
+      const a = i * Math.PI / 4 + 0.35, far = size * (0.2 + open * (i % 2 ? 0.62 : 0.46)), s = size * (i % 3 ? 0.055 : 0.08);
+      ctx.globalAlpha = fade; ctx.fillStyle = i % 2 ? op.color : "#8a90a0";
+      ctx.fillRect(x + Math.cos(a) * far - s / 2, y + Math.sin(a) * far + open * open * size * 0.3 - s / 2, s, s);
+    }
   }
 
   function fillFloat(ctx, op, toPx, size) {

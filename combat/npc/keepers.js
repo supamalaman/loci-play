@@ -30,7 +30,7 @@
   const IDLE_MS = 25000;     // one idle line, once per entry, after this long without input
 
   const KEEPERS = {
-    arantxa: { name: "Arantxa", role: "Narrator", windows: ["homeHero", "practiceYard", "quietHouse", "classicMenu", "battleOver", "narratorWindow"], art: { status: "live", folder: "arantxa-leisure", pattern: "face-{x}.png", map: { neutral: "neutral", happy: "happy", angry: "angry", sad: "sad", surprised: "surprised" }, fallback: "idle" }, voice: "dry, warm, watchful", lines: "arantxa", hook: "H01", perk: null, wired: true, slice: "S4" },
+    arantxa: { name: "Arantxa", role: "Narrator", windows: ["townWalk", "homeHero", "practiceYard", "quietHouse", "classicMenu", "battleOver", "narratorWindow"], art: { status: "live", folder: "arantxa-leisure", pattern: "face-{x}.png", map: { neutral: "neutral", happy: "happy", angry: "angry", sad: "sad", surprised: "surprised" }, fallback: "idle" }, voice: "dry, warm, watchful", lines: "arantxa", hook: "H01", perk: null, wired: true, slice: "S4" },
     rama: { name: "Rama", role: "Town Hall", windows: ["townHall"], art: std("rama"), voice: "calm, formal, fair", lines: "rama", hook: "H02", perk: null, wired: true, slice: "S0",
       rematch: ["firstWall", "gapCourt", "rosterScrimmage", "warfare", "bossRush"] },   // the public Town Hall encounters a loss is remembered for (the secret ones never are)
     sita: { name: "Sita", role: "Home", windows: ["home"], art: std("sita"), voice: "gentle, practical", lines: "sita", hook: "H03", perk: null, wired: true, slice: "S1" },
@@ -46,7 +46,7 @@
     jambavan: { name: "Jambavan", role: "Hiring Hall", windows: ["hiringHall"], art: std("jambavan"), voice: "gruff, fatherly", lines: "jambavan", hook: "H12", perk: "P3", wired: true, slice: "S1" },
     magistrate: { name: "The Magistrate", role: "The Codex", windows: ["codex"], art: { status: "live", folder: "magistrate", pattern: "heads/{x}.png", map: { neutral: "neutral", happy: "smile", angry: "angry", sad: "hurt", surprised: "focused", tired: "tired" }, fallback: "idle" }, voice: "formal, dry", lines: "magistrate", hook: "H13", perk: null, wired: true, slice: "S4" },   // six non-standard heads, mapped (D7); a true surprised head is art request A3
     freemason: { name: "The Freemason", role: "Scribing desk", windows: ["scribingDesk"], art: { status: "live", folder: "freemason", pattern: "face-{x}.png", map: { neutral: "neutral", happy: "amused", angry: "angry", sad: "tired", surprised: "thinking", speaking: "speaking" }, fallback: "idle" }, voice: "measured, craftsmanlike", lines: "freemason", hook: "H14", perk: null, wired: true, slice: "S4" },   // seven non-standard faces, mapped (D7); a true surprised face is art request A4
-    madScientist: { name: "The Mad Scientist", role: "The Lab", windows: ["lab", "townWalk"], art: std("mad-scientist"), voice: "delighted, cross, exact", lines: "madScientist", hook: "H15", perk: "P4", wired: true, slice: "S5" },
+    madScientist: { name: "The Mad Scientist", role: "The Lab", windows: ["lab"], art: std("mad-scientist"), voice: "delighted, cross, exact", lines: "madScientist", hook: "H15", perk: "P4", wired: true, slice: "S5" },
     starfarer: { name: "The Starfarer", role: "Workshop", windows: ["workshop"], art: std("starfarer"), voice: "far-seeing, unhurried", lines: "starfarer", hook: "H16", perk: null, wired: true, slice: "S4" },
     lakshmana: { name: "Lakshmana", role: "School", windows: ["school"], art: std("lakshmana"), voice: "earnest, strict, fair", lines: "lakshmana", hook: "H17", perk: null, wired: true, slice: "S2" },
     gambler: { name: "The Gambler", role: "Town square", windows: ["square", "proposeStakes", "sweatIt", "cardtable"], art: std("gambler", "portrait-{x}.png"), voice: "easy, risky, friendly", lines: "gambler", hook: "H18", perk: null, wired: true, slice: "S2", counters: { cardtable: "gambler" } },   // C6a re-cut: the self counter so counterKeeper("cardtable", "cardtable") resolves and Talk answers fold:cardtable (without it the fold event falls back to fold:scenarios)
@@ -60,9 +60,9 @@
     homeHero: w("arantxa", "app.js:96", ["renderDuels"], "S4"), practiceYard: w("arantxa", "app.js:126", ["renderDuels"], "S4"),
     walkLibrary: w(null, "app.js:57", ["renderLibrary"], null, "Explainer Library content, not the Loci game"),
     quietHouse: w("arantxa", "app.js:262", ["campaignBoard"], "S4"),
-    townWalk: w("madScientist", "ui.js:1074", ["showTown"], "S5"),
+    townWalk: { ...w("arantxa", "ui.js:showTown", ["showTown"], "TS2"), line: "Welcome home. Rest up. You'll need it." },   // the main screen: her one line, in Mala's words, every time; the Mad Scientist speaks in the Lab
     townHall: w("rama", "ui.js:1181", ["showSetup"], "S0"),
-    home: w("sita", "ui.js:1236", ["showSetup"], "S1"), archive: w("jatayu", "ui.js:1255", ["showSetup"], "S1"),
+    home: w("sita", "ui.js:1236", ["showSetup"], "S1"), archive: w("jatayu", "ui.js:showTown", ["showTown"], "S1"),
     bestiary: w("pip", "ui.js:2038", ["showBestiary"], "MSK2"), traitWeb: w("jatayu", "ui.js:1573", ["showTraitWeb"], "S1"),
     studioRoster: w("jatayu", "ui.js:1903", ["showStudio"], "S1"), studioSheet: w("jatayu", "ui.js:1938", ["showStudio"], "S1"),
     crewWall: w("jatayu", "ui.js:1854", ["showStudio"], "S1"), artLibrary: w("jatayu", "ui.js:1801", ["showStudio"], "S1"),

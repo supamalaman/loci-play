@@ -81,7 +81,7 @@
   function promise(actor, objective, surrender, { round = 0, by = round + 2, units = [], abilities = {}, method = null, goalOnly = false } = {}) {
     const usable = surrender === "retreat" || ((actor.abilities || []).includes(surrender) && (abilities[surrender]?.cost ?? 0) <= (actor.phi ?? 0));
     const already = objectiveMet(objective, actor, units);
-    const p = { ...objective, by, surrender, stake: 0, credible: usable, qualifies: !already, inOffice: officeValid(actor), rewarded: false, method, goalOnly };
+    const p = { ...objective, by, surrender, stake: 0, credible: usable, qualifies: !already, inOffice: officeValid(actor), rewarded: false, method, goalOnly, returnsCard: true };   // returnsCard: a Public Promise, not the Accord's or a homeward one
     return { ...actor, promise: p };
   }
 
@@ -134,6 +134,7 @@
     const mul = ratified && p.inOffice ? 2 : 1, hasMandate = (actor.passives || []).includes("mandate"), events = [];
     let a = { ...actor, promise: null };
     if (outcome === "fulfilled") {
+      if (p.returnsCard && p.credible && p.qualifies) a.cardBack = true;   // read once by turns.js: a spent battle card returns (Mala, R-20261205-82)
       if (p.qualifies) a.kept = true;   // read once by the engine (keptWord): a kept promise feeds the ultimate
       a.phi = (a.phi ?? 0) + p.stake;
       if (p.stake) events.push({ kind: "payout", heal: p.stake * RULES.payoutPerStake * mul });

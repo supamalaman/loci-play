@@ -9,7 +9,8 @@
   const rulesFor = s => s.rules.enemySummons || C.rules.enemySummons; // pre-integration saved battles
   // A Proficient Summoner (Imagination + Full Believer), or a carrier of a summoner trait (rules.enemySummons.traits: the
   // wizard's Arcane Mastery), calls the non-palace NPC summons: the dream monsters of its pool (the Vampire, Frankenstein's
-  // Monster, ...). Only the Proficient Summoner gets the half-price calls and the second slot (its emergent idea).
+  // Monster, ...). Only the Proficient Summoner gets the half-price calls and the ward (its emergent idea).
+  // Everyone has one slot; Master Summoner or Widened Palace opens a second inside a Dream Space (MS2, R-20261218-08), as for the player.
   const hasTraitId = (a, id) => (a?.traits || []).some(x => (typeof x === "string" ? x : x?.id) === id);
   const traitSummoner = a => (C.rules.enemySummons?.traits || []).some(t => hasTraitId(a, t));
   const inDream = (s, a, H) => !!s?.dreamSpace && (H?.dreamSpaceRules?.contains
@@ -53,7 +54,7 @@
     if (!qualifies(a, s)) return { ok: false, reason: "Enemy group calls need equipped Imagination and Full Believer on one living caller." };
     if (!H.dreamSpaceRules?.makeEnemyDreamActor) return { ok: false, reason: "Enemy dream summoning is unavailable." };
     const p = profile(s, a, H), used = new Set(a.enemySummonUsed || []);
-    if (p.active.length >= p.maxActive) return { ok: false, reason: `All ${p.maxActive} summon slots are occupied.` };
+    if (p.active.length >= p.maxActive) return { ok: false, reason: p.maxActive === 1 ? "The 1 summon slot is occupied." : `All ${p.maxActive} summon slots are occupied.` };
     if (a.tempo < p.apCost) return { ok: false, reason: `Calling a creature needs ${p.apCost} action points.` };
     if (a.pf < p.phiCost) return { ok: false, reason: `Calling a creature needs ${p.phiCost} ΦF.` };
     const available = Object.keys(group(a, H)).filter(k => !used.has(k));
@@ -106,9 +107,10 @@
     }
     H.standAfter(s, actor.id, a.id);
     EI.refreshSummonWard(s, actor);
-    H.log(s, { kind: "dreamAppear", actor: actor.id, target: a.id, tiles: [at], emergentIdea: "proficientSummoner",
-      text: `${a.name} calls ${actor.name} from their summon group: ${p.apCost} AP, ${p.phiCost} ΦF, ${p.turns} turns and a fresh ${p.wardProtection}-point ward.`,
-      why: ["Imagination + Full Believer: two owned summon slots; each group member once per caller per battle.",
+    H.log(s, { kind: "dreamAppear", actor: actor.id, target: a.id, tiles: [at], ...(p.emergentIdea ? { emergentIdea: p.emergentIdea } : {}),
+      text: `${a.name} calls ${actor.name} from their summon group: ${p.apCost} AP, ${p.phiCost} ΦF, ${p.turns} turns${p.wardProtection ? ` and a fresh ${p.wardProtection}-point ward` : ""}.`,
+      why: [...(p.emergentIdea ? ["Imagination + Full Believer: calls at half the AP, and a ward that renews on the creature's own turn."] : []),
+        `${p.maxActive === 1 ? "One summon at a time" : "Two summons at a time, inside this Dream Space"}; each group member once per caller per battle.`,
         "Fights for the caller's side, retaining its monster rules and drawbacks, including the zombie's mindless targeting."] });
   }
   function afterOwnTurn(s, a, H) {

@@ -1361,6 +1361,7 @@
       for (const t of Object.values(s.actors)) {
         if (t.defeated || t.id === src?.id || t.side === src?.side || !set.has(t.x + "," + t.y)) continue;
         if (fearless(t, s)) continue;
+        if (H.accountItems?.maskWardsFear?.(t.status?.mask?.id)) { log(s, { kind: "effect", actor: t.id, text: `${t.name}'s mask turns the visage aside: no dread.` }); continue; }   // MSK1 fear ward
         gazed++;
         t.status.dread = { round: s.round, by: src?.id || null };
         const allies = Object.values(s.actors).filter(u => !u.defeated && !u.routed && u.side === t.side && u.id !== t.id);
@@ -1904,7 +1905,8 @@
     // caster (and target); and the hero's learned forms carried in from the account (opts.learnedFormsMap by character).
     function formCtx(s, a, t = null) {
       const { tileAt, actorAt, barrierAt, inside, log } = H, living = (u) => { const g = tileAt(s, u.x, u.y).tags || []; return g.includes("soil") || g.includes("plant"); };
-      return { round: s.round, log: (ev) => log(s, ev), fearCheck: (u) => fearCheck(s, u, a), applyPoison: (u, def) => applyPoison(s, u, def, a.id),
+      const maskWardsFear = (u) => !!H.accountItems?.maskWardsFear?.(u?.status?.mask?.id);   // MSK1: one ward gate for dread (visage, death-vision, boss riders via ctx)
+      return { round: s.round, log: (ev) => log(s, ev), fearCheck: (u) => fearCheck(s, u, a), applyPoison: (u, def) => applyPoison(s, u, def, a.id), maskWardsFear,
         free: (x, y) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !actorAt(s, x, y) && !barrierAt(s, x, y) && (!a.awakened || H.footOpen(s, a, x, y, "move")), moveTo: (u, x, y) => { if (u.awakened && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1) && !H.footOpen(s, u, x, y, "move")) return false; u.x = x; u.y = y; return true; },
         allies: () => Object.values(s.actors).filter((u) => !u.defeated && u.side === a.side),
         foes: () => Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander"),

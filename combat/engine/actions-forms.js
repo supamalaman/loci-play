@@ -1,5 +1,5 @@
 "use strict";
-// Actions, the forms family: palingenesis, imitate, resolveTrauma, breakOrb, enterForm, releaseForm, becomeGolden, declarePresence, displayPresence, deathVision, takeKneePresence, swap, embody, dismissEmbodiment.
+// Actions, the forms family: palingenesis, imitate, resolveTrauma, breakOrb, enterForm, growColossus, releaseForm, becomeGolden, declarePresence, displayPresence, deathVision, takeKneePresence, swap, embody, dismissEmbodiment.
 // Split out of actions.js on 2026-11-11 (tools/split-actions.mjs, action seams A2; the map is tools/action-families.json,
 // the lookup docs/action-families.md). Not a module in its own right and not in engine.js's ENGINE_PARTS: actions.js
 // installs it with the host object H and K, the names actions.js has in its own scope (K.handlers is the action table).
@@ -148,7 +148,9 @@
         if (r.error) return r.error;
         Object.assign(a, r.player); for (const ev of r.events) log(s, { ...ev, tiles: [[a.x, a.y]] });
       },
+      growColossus(s, a) { return H.Colossus.grow(s, a); },   // the Somatic Colossus (engine/colossus.js)
       releaseForm(s, a) {
+        if (H.Colossus.worn(a)) return H.Colossus.letGo(s, a);
         if (!a.form?.learned && !a.form?.golden) return "You aren't holding a form you can let go of.";
         const r = bossRules.releaseForm(a); Object.assign(a, r.player); if (!("gun" in r.player)) delete a.gun; if (!r.player.form) a.form = null;
         for (const ev of r.events) log(s, { ...ev, tiles: [[a.x, a.y]] });
@@ -202,8 +204,10 @@
         if (!hasSight(s, a.x, a.y, t.x, t.y)) return "Unseen: no presence without eyes on you.";
         a.tempo -= ap; a.pf -= Presence.RULES.deathVisionPf;
         const p = Presence.press(s, t, Presence.RULES.deathVisionBase + Math.max(0, Presence.beautyOf(a) - Presence.beautyOf(t)));
-        t.status = t.status || {}; t.status.dread = { by: a.id, untilRound: s.round + 1 };
-        log(s, { kind: "presence", actor: a.id, target: t.id, text: `${a.name} shows ${t.name} death: ${p} willpower + dread (awe lands +2 while it lasts). Zero LF.` });
+        t.status = t.status || {};
+        if (H.accountItems?.maskWardsFear?.(t.status?.mask?.id)) { log(s, { kind: "effect", actor: a.id, target: t.id, text: `${t.name}'s mask turns death-vision aside: no dread.` }); }   // MSK1 fear ward
+        else t.status.dread = { by: a.id, untilRound: s.round + 1 };
+        log(s, { kind: "presence", actor: a.id, target: t.id, text: `${a.name} shows ${t.name} death: ${p} willpower${t.status.dread?.by === a.id && t.status.dread.untilRound === s.round + 1 ? " + dread (awe lands +2 while it lasts)" : ""}. Zero LF.` });
         if (p > 0 && t.willpower <= 0) Presence.breakWill(s, H, t, a.id);
       },
       takeKneePresence(s, a, act) {   // W2.1: Rest ▸ Take a knee — all broken, zero blows: victory by presence
@@ -242,5 +246,16 @@
     };
     for (const type of Object.keys(family)) if (Object.prototype.hasOwnProperty.call(K.handlers, type)) throw new Error(`action type ${type} is installed twice (actions-forms.js)`);
     Object.assign(K.handlers, family);
+    const cards = {
+      growColossus: { type: "growColossus", drawer: "forms", options(s, a) {   // the Somatic Colossus (engine/colossus.js); the page's Gear drawer shows this row
+        const r = s.rules.colossus; if (!r || a.lentForm !== "colossus") return [];
+        const no = H.Colossus.refusal(s, a);
+        return [{ act: { type: "growColossus", actor: a.id }, label: `Grow the ${r.name} · ${r.ap} AP, ${r.pf} ΦF, ${r.bar} ULT`, cost: r.ap, off: !!no, why: no || "",
+          help: `Two tiles by two, right and down from where you stand, until you let it go, fall, or run out of room for it. Strikes reach ${r.reach} tiles at +${r.strikeAdd} potency. It walks ${r.moves} tiles a turn at most, and blasts hurt it more.` }];
+      } },
+    };
+    H.actionCards ||= {};
+    for (const type of Object.keys(cards)) if (Object.prototype.hasOwnProperty.call(H.actionCards, type)) throw new Error(`action card ${type} is installed twice (actions-forms.js)`);
+    Object.assign(H.actionCards, cards);
   })();
 });

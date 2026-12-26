@@ -143,7 +143,7 @@
   function show(strip, keeperId, line, dialogueOn) {
     const speech = strip.querySelector(".cc-keeper-speech");
     if (line) { speech.textContent = line.text; strip.dataset.lineId = line.id; setFace(strip, keeperId, line.face); }
-    speech.hidden = !dialogueOn || !speech.textContent; strip.querySelector(".cc-keeper-talk").hidden = !dialogueOn;
+    speech.hidden = !dialogueOn || !speech.textContent; const talk = strip.querySelector(".cc-keeper-talk"); if (talk) talk.hidden = !dialogueOn;
   }
   const choose = (k, event, account, ctx, extra) => {
     const line = M.pick(openLines(L.LINES[k.lines] || [], { account, keeper: k.id }), event, { account, keeper: k.id, tokens: { ...tokensOf(account), ...extra }, ring: S.ring, visits: M.recordOf(account, k.id).visits });
@@ -172,8 +172,9 @@
       b.onclick = () => { o.store.set(MODE_KEY, "full"); mount(ov, windowId, o); const sel = ov.querySelector(".cc-keeper select"); if (sel) sel.focus(); };   // mount rebuilt the strip: keep the keyboard where it was
       row.append(b); place(row); clearTimeout(S.timer); return null;
     }
-    let account = o.account, line = null;
-    if (!S.entered.has(ctx)) {   // the greeting: once per entry; the record updates, the context comes from the old one
+    let account = o.account, line = null; const fixed = K.WINDOWS?.[windowId]?.line;   // a window with one line of its own: always that line, no Talk, nothing said over it
+    if (fixed) line = S.last[ctx] = { id: `fixed:${windowId}`, text: fixed, face: "neutral" };
+    else if (!S.entered.has(ctx)) {   // the greeting: once per entry; the record updates, the context comes from the old one
       S.entered.add(ctx);
       const r = M.enter(account, k.id, k.owes ? { owed: account.debt } : {}); account = r.account;
       // A fame rise since the last greeting speaks this keeper's fame milestone instead (the Fame mile event). The mark is kept
@@ -217,7 +218,7 @@
     const text = HOOKS[k.hook] && HOOKS[k.hook]({ account, ov, facts: o.facts });
     if (text) { const chip = el("p", "cc-keeper-chip", text); chip.dataset.hook = k.hook; chips.append(chip); }
     strip.append(chips);
-    place(strip); cur.strip = strip; show(strip, k.id, line, !!o.dialogueOn); scheduleIdle(cur);
+    place(strip); cur.strip = strip; cur.fixed = !!fixed; show(strip, k.id, line, !!o.dialogueOn); if (fixed) strip.querySelector(".cc-keeper-talk").remove(); else scheduleIdle(cur);
     if (bondOpts) { bondChip(account); BU.mount(strip, bondOpts); }   // a re-mount (the window re-rendered) redraws an open bond window
     return strip;
   }
@@ -261,7 +262,7 @@
     return strip;
   }
   function say(event, extra) {   // extra tokens (S3: { price } for a refused buy) fill the line's {tokens}; without them the line is skipped, never holed
-    const cur = S.cur; if (!cur || !cur.strip || !cur.strip.isConnected) return null;
+    const cur = S.cur; if (!cur || cur.fixed || !cur.strip || !cur.strip.isConnected) return null;
     if (K.BIG_BY_COUNT.has(cur.k.id) && cur.o.onSpend && !/^(err|refuse|idle|leave)$/.test(event)) { cur.o.onSpend(cur.k.id, 1); if (M.noteSpend) cur.o.account = M.noteSpend(cur.o.account, cur.k.id, 1); }   // a per-window keeper's `big` counts things done in its window (R-20261103-04); Bonds B1: the strip's copy takes the same count, so a later bond write (onAccount) does not drop it
     const line = choose(cur.k, event, cur.o.account, cur.ctx, extra); if (line) show(cur.strip, cur.k.id, line, cur.o.dialogueOn);
     return line;

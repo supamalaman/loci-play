@@ -1,7 +1,7 @@
 "use strict";
-// The walkable town that replaces the main menu (Mala, 2026-10-17; docs/town-hub.md). The Warden walks an isometric
+// The walker (docs/town-hub.md), for the Pond, the Camp and the Mind Palace. It was the main menu until TS2 (town-screen.js). The Warden walks an isometric
 // grid with WASD or the arrow keys; E (or Enter, or Space) at a door or beside an NPC opens what is there. A side menu
-// jumps straight to any door. The layout is town-data.js; what each door opens is ui.js (showTown).
+// jumps straight to any door. Each caller gives its own layout; town-data.js is the default, and no screen walks it now.
 //
 // Movement is screen-relative: W walks up the screen, D to the right, and two keys walk the diagonals. The art has two
 // walk cycles, both drawn facing right: toward the camera (front) and away from it (back). Moving up the screen shows

@@ -179,7 +179,7 @@
       const a = s.actors[id];
       if (!a?.possessedByCourt || a.defeated) return;
       if (a.priorName) a.name = a.priorName;
-      if ("priorSprite" in a) a.sprite = a.priorSprite;
+      if ("priorSprite" in a) (a.form?.own || a).sprite = a.priorSprite;   // own: the person inside the Somatic Colossus
       if (a.priorSide) a.side = a.priorSide;
       a.possessedByCourt = false; a.forceTarget = null; a.forceTargetUntil = 0;
     }
@@ -254,8 +254,9 @@
     function possess(s, target) {
       if (!eligible(s, target)) return false;
       const priorName = target.name;
-      target.priorName = priorName; target.priorSprite = target.sprite; target.priorSide = target.side;
-      target.sprite = "gaia-possessed"; target.side = "wild"; target.possessedByCourt = true;
+      const look = target.form?.own || target;   // own: the person inside the Somatic Colossus
+      target.priorName = priorName; target.priorSprite = look.sprite; target.priorSide = target.side;
+      look.sprite = "gaia-possessed"; target.side = "wild"; target.possessedByCourt = true;
       target.name = `Gaia, in ${priorName}`;
       target.courtAnimal = false; target.boss = null; target.holdsField = false;
       const prey = preyFor(s, target.id);
@@ -441,7 +442,7 @@
     function courtVesselFell(s, tgt) {
       if (!tgt?.possessedByCourt) return;
       if (tgt.priorName) tgt.name = tgt.priorName;
-      if ("priorSprite" in tgt) tgt.sprite = tgt.priorSprite;
+      if ("priorSprite" in tgt) (tgt.form?.own || tgt).sprite = tgt.priorSprite;
       if (tgt.priorSide) tgt.side = tgt.priorSide;
       tgt.possessedByCourt = false; tgt.forceTarget = null;
     }

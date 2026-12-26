@@ -182,7 +182,7 @@
       deeds: ["spared", "persuade", "sealed", "presence", "trial", "clean", "perform", "tamed", "dirty", "trap", "betrayal", "vowKept", "vowBroken", "civilianHarm", "stoodTogether", "allyFell"] },
     allyFavor: { chance: 60 },   // The Errand (Jambavan): a main character with allyFavors rolls a starting ally 60% of the time (else 35%), half of them the favored
     ramaWord: { aiValue: 14 },   // Rama's word (docs/rama-build.md): what the AI scores giving it, once a battle
-    emergentIdeas: { proficientSummoner: { apMul: 0.5, maxActive: 2, wardProtection: 5 },
+    emergentIdeas: { proficientSummoner: { apMul: 0.5, wardProtection: 5 },   // price and ward only: a second slot comes from Master Summoner or Widened Palace in a Dream Space, for either side (MS2, R-20261218-08)
       breakthrough: { inspiration: 1 },   // Genius + Imagination: per technique learned by watching (emergent-ideas.js)
       // Fulcrum Throw (Mala, 2026-10-11): Timing + Leverage held together. Lift a unit or a loose object from an adjacent
       // tile and throw it up to `range` tiles. A thrown opponent takes `damage` (times `heldMul` if it was held, which
@@ -359,6 +359,9 @@
     // technique is cast that round; old_wound (engine/conditions.js fearCheck) multiplies his fear-check chance by `mul` while an
     // undefeated `of` stands within `radius`.
     maricha: { goldenHide: { states: ["marichaDeer"] }, oldWound: { mul: 1.25, radius: 4, of: "rama" } },
+    // The Somatic Colossus (claude-somatic-colossus-spec section 1; R-20261223-24): engine/colossus.js. ap, pf and bar are its price; reach is counted
+    // from its edge; moves is the most tiles it walks in a turn, moveAdd what each costs on top; hide comes off each Nigredo hit while its arms aren't maimed.
+    colossus: { name: "Somatic Colossus", sprite: "somatic-colossus", ap: 35, pf: 6, bar: 60, minLf: 20, reach: 2, strikeAdd: 4, moves: 2, moveAdd: 5, hide: 2 },
     injury: { overflowShare: 0.25, aimAp: 10, aimMiss: 0.15, armsWoundedMult: 0.8, legsWoundedMove: 1, legsMaimedDodgeTiles: 1, legsMaimedDodgeMult: 2, headWoundedObserveAp: 10, bleedWounded: 1, bleedMaimed: 2, routMaimWeight: 1, torsoWoundedCut: 0.1, torsoMaimedCut: 0.25 },   // body-part injuries (Mala, 2026-10-27; torso 2026-12-23, R-20261223-29: a hurt torso cuts maximum LF by 10%, maimed 25%): overflow wounds at 25% maxLF; called Strike aims +10 AP/−15%; rout +5% per maimed zone while routMaimWeight is on
     // Grapple (Mala, 2026-10-11; numbers are Claude's): a Strike-menu hold on an adjacent opponent. A roll, no damage. On
     // success the target cannot move, jump, climb or dodge for the rest of this round and all of the next, and loses apCut AP.
@@ -605,6 +608,8 @@
       sanjeevani: { reach: 1, says: "no flight, only for an ally beside you" },
       heist: { says: "no step away afterwards" },
     },
+    // Giant's Heritage (Mala, R-20261224-14; Duck Goliath): a surer Grapple, a longer Clinch, shoves that carry less, and harder Strikes.
+    giantsHeritage: { trait: "giantsHeritage", strike: 3, grapple: 0.25, clinchTurns: 1, shoveLess: 1 },
     grapple: { ap: 35, range: 1, base: 0.6, guardPenalty: 0.25, stunnedBonus: 0.2, apCut: 30, rounds: 1,
       // break (Mala, 2026-10-11): on its own turn a held unit can break the hold. It always works and costs more than
       // the `apCut` the hold already took, so staying held is the cheaper choice and breaking is the freer one.
@@ -2986,7 +2991,7 @@
       conceptPool: ["interposition", "threshold", "preservation"],
       configs: [{ id: "arctic_guardian-1", label: "Interposition + Threshold", primary: "interposition", secondary: "threshold", reserve: ["preservation"], lens: {} }] });   // one config, so an NPC keeps Winter Wolf but for the 10% wheelhouse swap; a player reaches Hearthkeeper by swapping Preservation in from reserve
     // Duck Goliath (claude-heiress-and-goliath-rivals-spec HG2, R-20261219-35): a rival, never a class to pick. He is met in his own scenario only.
-    if (characters.duck_goliath) { Object.assign(characters.duck_goliath, { maxLF: 130, randomEventOnly: true, traits: ["competitive", "stubborn"] }); delete characters.duck_goliath.configs; }
+    if (characters.duck_goliath) { Object.assign(characters.duck_goliath, { maxLF: 130, randomEventOnly: true, traits: ["competitive", "stubborn", "giantsHeritage"], carries: ["runestone"] }); delete characters.duck_goliath.configs; }
     if (characters.snail_knight) Object.assign(characters.snail_knight, { randomEventOnly: true, cartoon: true, traits: ["heavyArmor", "animatedBody", "slimeBody"] });
     // The Dark Elf Warrior (claude-dark-elf-warrior-spec DE2): Night-Sighted, Vengeful, Proud; playable now that her art has landed.
     if (characters.dark_elf_warrior) Object.assign(characters.dark_elf_warrior, { traits: ["nightSighted", "vengeful", "proud"], wheelhouse: "tension", wheelhouseEnabled: true, reserve: ["tension"], conceptPool: ["stealth", "constraint", "tension"],

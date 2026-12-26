@@ -94,6 +94,12 @@
       tgt.soul = Math.max(0, before - dealt);
       const lost = before - tgt.soul;
       log(s, { kind: "ritual", actor: src?.id || null, target: tgt.id, tiles: [[tgt.x, tgt.y]], spiritual: true, amount: lost, text: `${src?.name || "The blow"} strikes ${tgt.name} on the soul for ${lost} soul (${tgt.soul}/${tgt.maxSoul}).`, why });
+      if (tgt.soul <= 0 && (tgt.soulOf || tgt.mirrorOf)) {   // SY0: on the plane there is no body to leave empty, so a drained soul or mirror falls as it would at 0 LF (astralDeathLink sends it home shaken)
+        if (tgt.defeated) return lost;
+        tgt.lf = 0; hit(s, src, tgt, null, 0, [`${tgt.name} has no soul left.`], { label: "Drained soul", bleedOut: true });
+        if (!tgt.defeated) tgt.soul = 1;   // something kept it standing at the last: it keeps a thread
+        return lost;
+      }
       if (tgt.soul <= 0 && !tgt.husk) {
         tgt.husk = true; tgt.tempo = 0;
         log(s, { kind: "ritual", actor: tgt.id, text: `${tgt.name} is an empty husk. The body remains, and nothing is left to fight with.`, why: ["Soul at 0. Not a kill: the body still has its life force, and it does not hold the battle open."] });
@@ -380,7 +386,14 @@
     }
     // After shields, before lethal saves. A fully absorbed hit spends neither fighter's item.
     function itemHit(s, src, tgt, inst, amount, notes) {
-      if (!s.itemBuffs || amount <= 0) return amount;
+      if (amount <= 0) return amount;
+      // A Runestone (Mala, R-20261224-14) breaks by itself on the first hit above its limit: no action points, no reaction.
+      const stone = s.actors[tgt.id] === tgt && !tgt.defeated ? (tgt.inventory || []).find((id) => amount > (accountItems?.consumables?.[id]?.effect?.negateHit ?? Infinity)) : null;
+      if (stone) {
+        const name = accountItems.consumables[stone].name; tgt.inventory.splice(tgt.inventory.indexOf(stone), 1); (s.usedItemsLog ||= []).push({ actor: tgt.id, item: stone, auto: true });
+        notes.push(`${name} (${tgt.name}) ${amount} → 0 damage.`); log(s, { kind: "item", actor: tgt.id, text: `${tgt.name}'s ${name} cracks and takes the whole blow: ${amount} damage gone.` }); return 0;
+      }
+      if (!s.itemBuffs) return amount;
       const held = (u) => u && !u.defeated && s.actors[u.id] === u && accountItems?.consumables?.[s.itemBuffs[u.id]];
       const spend = (u, item, sign) => {
         const before = amount;
@@ -702,6 +715,7 @@
       { const gf = potency > 0 ? (ClassRuntime?.graniteFlat?.(s, src, tgt, inst, potency) || 0) : 0; if (gf) { formFlat += gf; notes.push(`Granite Chin: ${-gf} off the first damage this round.`); } }   // MMA Alternate SA4c2
       { const sm = potency > 0 ? (ClassRuntime?.settleMight?.(s, src, tgt, inst, potency) || 0) : 0; if (sm) { formFlat += sm; notes.push(`Settled${src.status?.hometown ? " Hometown" : ""}: +${sm} potency on its claimed tile.`); } }   // MMA Alternate SA4c2
       if (bossRules?.formDamage && (tgt.form?.learned || src?.form?.learned)) { const fd = bossRules.formDamage(src, tgt, inst, damageType, potency); mult *= fd.mul; formFlat += fd.flat; notes.push(...fd.notes); }   // learned forms
+      if (tgt.form?.worn && damageType === "nigredo" && potency > 0 && H.Injury.gradeOf(tgt, "arms") < 2) { const hide = s.rules.colossus.hide; formFlat -= hide; notes.push(`${tgt.form.name}: its arms take ${hide} off a Nigredo hit.`); }
       // Ceaseless Adaptation (the Cyborg form, docs/brain-chip.md): the count lives on the form, one number per damage
       // type, for as long as the form lasts. Never an immunity. Adaptation's own auto-attune takes its place if he has it.
       if (tgt.form?.adaptation && potency > 0) {
@@ -776,7 +790,9 @@
       const christmasDebt = tgt.status?.christmasDebt || null;
       const invoice = christmasDebt && opts.label !== "Burial" && dmg > 0 ? H.Christmas?.collect(s, tgt, inst, notes) : null;
       if (invoice) dmg += invoice.add;
+      const packed = tgt.inventory?.length || 0;
       if (opts.label !== "Burial") dmg = itemHit(s, src, tgt, inst, dmg, notes);
+      const stoneBroke = (tgt.inventory?.length || 0) < packed;   // a Runestone took the blow: the screen shows it break (Mala, R-20261224-35)
       let parachute = false;
       if (opts.label !== "Burial" && dmg > 0 && tgt.form?.learned && bossRules?.formBeforeApply) { const pb = bossRules.formBeforeApply(tgt, dmg); if (pb.release) { dmg = pb.dmg; parachute = true; tgt.parachuteUsed = true; notes.push("Golden Parachute: the form gives out before the founder does."); } }
       if (opts.label !== "Burial" && dmg > 0 && dmg >= tgt.lf && tgt.passives?.surviveLethalOnce && !tgt.bristleconeUsed) {
@@ -906,7 +922,7 @@
       if (bossRules?.wantsLarva && dmg > 0 && !tgt.defeated && bossRules.wantsLarva(tgt, dmg, Object.values(s.actors).filter((u) => !u.defeated && u.companion?.key === "brood_larva" && u.companion.owner === tgt.id).length)) H.spawnFormLarva(s, tgt);   // Broodmind
       const applied = dmg, remaining = tgt.form?.golden ? `${tgt.form.lf}/${tgt.form.maxLF} gold LF` : `${tgt.lf}/${tgt.maxLF}`;
       // warded: what a ward took off this hit (structured, so the map and the duel scene can show it; Muse 2026-10-10).
-      log(s, { kind: "damage", actor: src ? src.id : null, target: tgt.id, at:[tgt.x,tgt.y], amount: applied, lfLost: Math.max(0, before - tgt.lf), ability: inst && inst.ability, ...(warded ? { warded, wardBroke } : {}),
+      log(s, { kind: "damage", actor: src ? src.id : null, target: tgt.id, at:[tgt.x,tgt.y], amount: applied, lfLost: Math.max(0, before - tgt.lf), ability: inst && inst.ability, ...(warded ? { warded, wardBroke } : {}), ...(stoneBroke ? { stoneBroke } : {}),
         damageType, text: `${opts.label || (inst ? inst.name : "Hit")} → ${tgt.name}: ${applied} LF (${remaining}) · ${C.damageTypes[damageType]?.name || damageType}.`, why: notes, edge: opts.edge });
       latchDoseBank(s, src, tgt, Math.max(0, before - tgt.lf), inst);   // Florence (F2): a ranged hit on her or a near ally banks Dose
       if (!s.preview && applied > 0 && src && !tgt.defeated && src.side !== tgt.side && !src.nigariSet && tofuHas(src, "tofu_archer", "nigari_sets") && tofuRanged(src, tgt, inst)) {   // Nigari Sets (Tofu Archer SA4b1): once a battle
@@ -1066,6 +1082,7 @@
       if (target.dance?.form === "lava") H.FireDance?.onMoved(s, target);   // Fire Dance D2: a link leaving adjacency breaks the ring
       eatMushroom(s, target, x, y);                                            // true forms: Zherm's Sporefall
       if (target.form?.golden || (cause === "enters" && H.DragonMoves?.hovering(target))) return;
+      if (target.form?.worn) { const [first, ...rest] = H.Colossus.entered(s, target, x, y, from); [x, y] = first; for (const [tx, ty] of rest) { springTraps(s, source, target, tx, ty); if (target.defeated) return; } }   // the Somatic Colossus: every tile it comes onto counts, and the worst ground hurts it once
       if (ClassRuntime && ClassRuntime.onEntry(s, target, x, y, cause, H.waterAt(s, x, y), classH())) return;   // ClassRuntime: flyers pass over hazards; knocked into water = grounded
       springTraps(s, source, target, x, y); if (target.defeated) return;
       reconcileFields(s, target); dragFoe(s, target);   // living tiles L3: the ground under a new arrival acts at once

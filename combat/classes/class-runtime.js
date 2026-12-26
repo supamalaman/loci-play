@@ -1076,7 +1076,8 @@
   }
   function graduate(s, a, H, now, lived = false, inst = null) {
     const st0 = studyOf(a), got = lived ? hardLesson(s, a, H, inst) : null; if (got) { (a.learned ||= []).push(got.id); st0.learned.push(got.id); }
-    if (a.character === STUDY.of && STUDY.forms[now.name] && (a.sprite === STUDY.of || Object.values(STUDY.forms).includes(a.sprite))) a.sprite = STUDY.forms[now.name];
+    const look = a.form?.own || a;   // own: the person inside the Somatic Colossus, whose look comes back when it goes
+    if (a.character === STUDY.of && STUDY.forms[now.name] && (look.sprite === STUDY.of || Object.values(STUDY.forms).includes(look.sprite))) look.sprite = STUDY.forms[now.name];
     a.maxLF += now.lf; a.lf += now.lf; st0.lf += now.lf; const was = a.name;
     st0.gifts = (st0.gifts || 0) + 1;
     if (a.character === STUDY.of) { st0.named ||= a.name; a.name = now.name; }
@@ -1587,7 +1588,7 @@
     const teleologyError=Teleology.beforeAbility(s,a,m); if(teleologyError)return teleologyError;
     const miseError=Mise.beforeAbility(s,a,m); if(miseError)return miseError;
     const actorError=Actor.beforeAbility(s,a,m,H); if(actorError)return actorError;
-    Law.beforeAbility(s,a,m,H);   // Laws of Gods of Men: taxed acts go on the ledger
+    Law.beforeAbility(s,a,m,H,Stealth);   // Laws of Gods of Men: taxed acts go on the ledger
     if (active(st(a).detained, a)) return "Detained: no actions until the hold ends.";
     if (active(st(a).crownEntranced, a) && ((m.potency || 0) > 0 || m.effect === "damage")) return "Entranced: you cannot attack until the hold ends.";   // Bishop Crown of Plates: cannot attack, may still move, Guard and support
     if ((m.id === "crownOfPlates" || m.ability === "crownOfPlates") && !liveFixed(s, a).length) return "Crown of Plates needs a foe you have Fixed.";
@@ -2463,7 +2464,7 @@
     if(Magenta.resolve(s,a,inst,H))return true;
     if (Duck.resolve(s, a, inst, duckH(H))) return true;   // Duck Goliath HG2
     if(Clown.resolve(s,a,inst,H))return true;
-    if (Dancer.resolve(s, a, inst, H)) return true;   // Burlesque Dancer SA4c
+    if (Dancer.resolve(s, a, inst, H, Stealth)) return true;   // Burlesque Dancer SA4c
     if (Mma.resolve(s, a, inst, H)) return true;   // MMA Alternate SA4c2
     if (Glad.resolve(s, a, inst, { ...H, pounceSpot })) return true;   // the Gladiatrix GL1
     if(Performers.resolve(s,a,inst,H))return true;
@@ -3091,7 +3092,7 @@
       case "hold": if (tgt) {
           if (w.markedFirst && (!active(st(tgt).marked, tgt) || st(tgt).marked.by !== a.id)) { say(`${tgt.name} isn't marked by ${a.name}'s gaze: mark them first.`); break; }
           if (w.gaze && gazeReflected(s, a, tgt, H)) { say(`${a.name}'s gaze comes back off the water: no hold on ${tgt.name}.`, ["A reflected gaze can't hold."]); break; }
-          st(tgt).held = { by: a.id, freedoms: w.freedoms.slice(), until: tgt.ownerTurns + w.turns, heldSince: tgt.ownerTurns, ...(w.gaze ? { gaze: true } : { reach: w.range || 1 }) };
+          st(tgt).held = { by: a.id, freedoms: w.freedoms.slice(), until: tgt.ownerTurns + w.turns + ((inst.ability || inst.id) === "clinch" && hasT(a, "giantsHeritage") ? s.rules.giantsHeritage?.clinchTurns || 0 : 0), heldSince: tgt.ownerTurns, ...(w.gaze ? { gaze: true } : { reach: w.range || 1 }) };
           if (w.freedoms.includes("recoil")) st(tgt).parry = null; if (w.stun) H.addStun(s, a, tgt, w.stun);
           if ((inst.ability === "clinch" || inst.id === "clinch") && a.character === "dark_elf_warrior" && a.clinchFreeTurn !== s.round) {   // Quick Chains: her first Clinch each turn costs 0 ΦF (AP still paid)
             a.clinchFreeTurn = s.round;
@@ -3110,7 +3111,7 @@
           for (const u of caught) st(u).held = { by: a.id, freedoms: ["move"], until: u.ownerTurns + (w.turns || 3), heldSince: u.ownerTurns, gaze: true };
           say(caught.length ? `${a.name} opens the Stone Garden: ${caught.map((u) => u.name).join(", ")} held while each gaze line holds.` : `${a.name} opens the Stone Garden, but no open gaze meets anyone.`, ["Break a line and that unit is freed."]); } break;
       case "shadowShackles": {   // Dark Elf Warrior DE1: conceal, then hold every foe within 2 (replaced, never stacked)
-        st(a).concealed = { until: a.ownerTurns + 1 };
+        Stealth.cover(a, a.ownerTurns + 1);
         const caught = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 2));
         const turns = caught.length && H.spendInspiration?.(s, a, 1, "perform") ? 2 : 1;   // Inspiration: spent only when someone is caught; that Shackles holds for 2 turns
         for (const u of caught) st(u).held = { by: a.id, freedoms: ["move"], until: u.ownerTurns + turns, heldSince: u.ownerTurns, reach: w.radius || 2 };
@@ -3118,7 +3119,7 @@
         if (caught.length) say(`${a.name}'s Shadow Shackles hold ${caught.map((u) => u.name).join(", ")}: no movement for ${turns === 2 ? "two turns" : "one turn"}.`, ["A held foe is replaced, never stacked. Break holds with Resonance."]);
         else say(`${a.name}'s Shadow Shackles close on nothing in reach.`); break; }
       case "chainAmbush": {   // Dark Elf Warrior DE1: conceal, then chain the nearest foe within 3 (one move hold, 1 turn; replaced, never stacked)
-        st(a).concealed = { until: a.ownerTurns + 1 };
+        Stealth.cover(a, a.ownerTurns + 1);
         say(`${a.name} vanishes: one chain, one quarry.`);
         const foe = live(s).filter((u) => u.id !== a.id && !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "bystander" && u.companion?.key !== "kaipo" && !(a.truceWith === u.id && a.truceUntil >= s.round) && !(u.truceWith === a.id && u.truceUntil >= s.round) && H.dist(s, a.x, a.y, u.x, u.y) <= (w.radius || 3)).sort((p, q) => H.dist(s, a.x, a.y, p.x, p.y) - H.dist(s, a.x, a.y, q.x, q.y))[0];
         if (foe) { st(foe).held = { by: a.id, freedoms: ["move"], until: foe.ownerTurns + 1, heldSince: foe.ownerTurns, reach: w.radius || 3 }; say(`${a.name}'s Chain Ambush catches ${foe.name}: no movement for one turn.`, ["One chain at reach 3; Shadow Shackles is the ring at 2. Break holds with Resonance."]); }
@@ -3245,7 +3246,7 @@
           if (!st(a)[buff]) { st(a)[buff] = { ...heldBuff, owner: a.id }; buffTake = buff; } }   // INVENTION-ROGUE-8: a lifted buff the Rogue already holds is cut, not pocketed (protections never stack)
         const step = H.bodyHold(s, a) ? null : rogueVanishStep(s, a, tgt, H);   // a hold keeps the theft and loses the step (R-20261219-59)
         if (step) { a.x = step[0]; a.y = step[1]; a.moved = true; }
-        st(a).concealed = { until: a.ownerTurns + 1 };
+        Stealth.cover(a, a.ownerTurns + 1);
         rogueCutBlind(s, tgt);
         say(`${a.name} pulls the heist on ${tgt.name}: ${takes.length ? takes.join(", ") : "empty pockets"}${buffTake ? `, ${buffTake} lifted` : buff ? `, ${buff} cut loose` : ""} — then ${step ? `one quiet step to (${step[0]},${step[1]})` : "vanishes in place"} (Concealed 1 round).`); break; }
       case "ltSkim": H.Longtermism?.skim(s, a, tgt, s.rules.longtermism?.skimLf ?? 6); break;
@@ -3300,7 +3301,7 @@
         say(`${a.name} rows the Last Crossing: ${ferried} ferried home, and he owes 20 AP for every fare at once.`,
           [riders.length > ferried ? "The crossing only rows so many seats." : "Nobody left standing out there."]); break; }
       case "diveDescend": { const still = tx === a.x && ty === a.y; a.x = tx; a.y = ty; a.moved = true;
-        st(a).concealed = { until: a.ownerTurns + 1 + (hasT(a, "breathHolder") ? 1 : 0) };
+        Stealth.cover(a, a.ownerTurns + 1 + (hasT(a, "breathHolder") ? 1 : 0));
         say(still ? `${a.name} goes still in the shallows (Concealed${hasT(a, "breathHolder") ? ", long breath" : ""}).`
           : `${a.name} slips to (${tx},${ty}) and goes quiet (Concealed${hasT(a, "breathHolder") ? ", long breath" : ""}).`,
           [hasT(a, "breathHolder") ? "Breath-Holder: the quiet lasts an extra turn." : "Still water hides everything."]); break; }
@@ -3507,7 +3508,7 @@
       const d = H.dist(s, src.x, src.y, tgt.x, tgt.y);
       if (d >= 2 && inst?.delivery !== "contact" && (tgt.reaction ?? 1) > 0 && !tgt.status?.held && tgt.shadowStepRound !== s.round && !Stealth.bloodTrailRefusal?.(s, tgt)) {   // a Blood-Trailed Quarry cannot vanish (H2), so no Shadow Step
         tgt.reaction = Math.max(0, (tgt.reaction ?? 1) - 1); tgt.shadowStepRound = s.round;
-        st(tgt).concealed = { until: tgt.ownerTurns + 1 };
+        Stealth.cover(tgt, tgt.ownerTurns + 1);
         m(0.5, `${tgt.name}'s Shadow Step: the shot grazes her at half weight, and she is gone (Concealed until her next turn).`);
       } }
     if (aeroForce(tgt) === "drag" && inst?.delivery === "line") m(AERO.dragMul, `${tgt.name} is streamlined (Drag): line attacks ×${AERO.dragMul}.`);

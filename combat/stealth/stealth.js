@@ -34,6 +34,35 @@
   const lies=!!t.status?.playingDead,veiled=concealed(t);
   if(how==='lie'?!lies||veiled:!veiled||lies)return;
   (s.reveals||=[]).push({by:by.id,bySide:by.side,target:t.id,targetSide:t.side,how,round:s.round,night:!!s.rules?.time&&s.time?.phase==='night'});
+  if(t.status?.mask){if(NEAR.has(how))t.maskKnown=true;else unmask(s,by,t,how);}   // MSK1: a reveal takes the mask off and unlocks its songs; a foe who only comes close breaks the cover, and the mask stays on (R-20261222-80)
+ }
+ // Masks (MSK1). putOnMask and takeOffMask are the only two writers of status.mask. maskKnown: a foe has seen who this is, so no mask hides them again
+ // this battle (R-20261222-80). arts: the songs this mask lent, taken back with it.
+ const NEAR=new Set(["thinVeil","spiritSight"]);
+ function putOnMask(a,id,arts=[],sings=false){
+  const st=status(a),had=a.passives?.instrumentArtIds||[],lent=arts.filter(x=>!had.includes(x));
+  st.mask={id,...(lent.length?{arts:lent}:{}),...(sings?{sings:true}:{})};
+  if(lent.length)a.passives={...(a.passives||{}),instrumentArtIds:[...had,...lent]};
+  if(!a.maskKnown){const under=active(st.concealed,a)?st.concealed:null;st.concealed={until:null,mask:id,...(under?{under}:{})};}
+  return !a.maskKnown;
+ }
+ function takeOffMask(a){
+  const st=status(a),m=st.mask;if(!m)return null;
+  if(st.concealed?.mask!==m.id)a.maskKnown=true;   // the mask's cover broke while it was on
+  else if(active(st.concealed.under,a))st.concealed=st.concealed.under;
+  else delete st.concealed;
+  if(m.arts?.length)a.passives={...a.passives,instrumentArtIds:(a.passives?.instrumentArtIds||[]).filter(x=>!m.arts.includes(x))};
+  delete st.mask;return m.id;
+ }
+ // Whoever wears a mask that still hides them goes unrecognized. Once its cover breaks they are known: a later Vanish hides the body, not the name.
+ const unrecognized=a=>concealed(a)&&!!a.status.mask&&a.status.concealed.mask===a.status.mask.id;
+ // Every timed cover (Vanish, smoke, a dive) starts here. A worn mask's own cover outlasts it, so the timed one waits underneath and is there when the mask comes off.
+ function cover(a,until){const st=status(a);if(st.concealed?.mask)st.concealed.under={until};else st.concealed={until};}
+ // A reveal (muse-masks-and-scholar-spec T3/D4): the mask comes off and is kept, and the deed
+ // names the moment; the resonance unlock lands at settle via deedsFrom/noteDeeds (unveiled-<mask>).
+ function unmask(s,by,t,how){
+  const sings=!!t.status.mask.sings,id=takeOffMask(t);t.maskKnown=true;
+  (s.log||=[]).push({kind:"deed",deed:"unveilMask",mask:id,sings,actor:by.id,target:t.id,text:`${by.name} sees through ${t.name}'s mask, and the ${id.replace(/^mask-/,"").replace(/(^|-)(\w)/g,(m,d,c)=>(d?" ":"")+c.toUpperCase())} comes off.`});
  }
  function breakConceal(s,H,a,why){if(a.status?.concealed){delete a.status.concealed;say(s,H,a,`${a.name} is revealed${why?`: ${why}`:""}.`);}}
  // ── theft: best consumable by rarity; tempo moves as debt-to-bank; ghost hands never break cover ──
@@ -75,7 +104,7 @@
   const night=typeof H?.isNight==="function"?H.isNight(s):(!!s.rules?.time&&s.time?.phase==="night");
   // I-08: night +1 for everyone (D10 symmetric). LH2 Night-Sighted +1 more. A08 Night Shift +1 per rank at night.
   const extra=(night?1:0)+(night&&hasTrait(a,"nightSighted")?1:0)+(night?Math.max(0,a.perkMods?.ranks?.nightShift||0):0);
-  status(a).concealed={until:a.ownerTurns+turns+extra};say(s,H,a,`${a.name} vanishes${why?` (${why})`:""}.`);
+  cover(a,a.ownerTurns+turns+extra);say(s,H,a,`${a.name} vanishes${why?` (${why})`:""}.`);
  }
  // Blood Trail (Big Game Hunter H2): a Quarry Cross-Referenced by the Hunter cannot vanish until she takes another
  // turn. The mark sits on the target in her owner-turns; a hunter who fell or left releases it. Generic reads only
@@ -126,7 +155,7 @@
    const [tx,ty]=inst.tiles[0];
    for(let y=0;y<s.arena.h;y++)for(let x=0;x<s.arena.w;x++)if(H.dist(s,tx,ty,x,y)<=3)
     s.barriers.push({id:"b"+(++s.seq),owner:a.id,x,y,protection:0,duration:2,expiresAt:a.ownerTurns+2,concept:"smoke",blocksSight:true});
-   for(const u of Object.values(s.actors))if(!u.defeated&&u.side===a.side&&H.dist(s,tx,ty,u.x,u.y)<=3)status(u).concealed={until:u.ownerTurns+1};
+   for(const u of Object.values(s.actors))if(!u.defeated&&u.side===a.side&&H.dist(s,tx,ty,u.x,u.y)<=3)cover(u,u.ownerTurns+1);
    say(s,H,a,`${a.name} calls a Blackout on (${tx},${ty}): sight fails in radius 3 for 2 rounds; allies inside vanish.`,["Blast the dark; leave it; wait two rounds."]);return true;
   }
   if(id==='wait'){
@@ -265,7 +294,7 @@
  function endTurn(s,a){
   if(!a||a.defeated||concealed(a))return;
   const smoke=(s.barriers||[]).some(b=>b.concept==='smoke'&&b.blocksSight&&b.x===a.x&&b.y===a.y&&(!b.expiresAt||b.expiresAt>=(s.actors[b.owner]?.ownerTurns??99)));
-  if(smoke){status(a).concealed={until:a.ownerTurns+1};}
+  if(smoke)cover(a,a.ownerTurns+1);
  }
  const foeNear=(s,a,n,H)=>Object.values(s.actors).some(u=>u.side!==a.side&&!u.defeated&&H.dist(s,a.x,a.y,u.x,u.y)<=n);
  function aiValue(s,a,cand,H){
@@ -293,5 +322,5 @@
    return take>=need?9:5+4*(take/need);}
   return null;
  }
- return {IDS,concealed,noteReveal,entranced,isNinja,hasTrait,seesThroughBarrier,beforeAbility,target,resolve,beforeStrike,afterHit,redirect,turnStart,endTurn,aiValue,decoysOf,liveDecoy,markerEats,bloodTrailRefusal};
+ return {IDS,concealed,noteReveal,putOnMask,takeOffMask,unrecognized,cover,entranced,isNinja,hasTrait,seesThroughBarrier,beforeAbility,target,resolve,beforeStrike,afterHit,redirect,turnStart,endTurn,aiValue,decoysOf,liveDecoy,markerEats,bloodTrailRefusal};
 });

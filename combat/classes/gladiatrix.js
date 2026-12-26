@@ -50,9 +50,11 @@
     log?.(s, { kind: "effect", actor: a.id, suspense: trick, text: `${TRICKS[trick]}: the crowd holds its breath: ${suspense(a)} of ${R.cap}.` });
     return true;
   }
+  // The perk Long Breath (GL2p): 1 more a Suspense, a rank, on the player's own cut. Summons and echoes copy the player's body, so the id is asked too.
+  const longBreath = (a) => (a.id === "player" ? Math.max(0, Math.floor(a.perkMods?.ranks?.longBreath || 0)) : 0);
   // Potency at the price hook, so the computer and the card compare the real blow.
   function price(s, a, id, m) {
-    if (id === "measuredCut") m.potency += R.cutPer * suspense(a);
+    if (id === "measuredCut") m.potency += (R.cutPer + longBreath(a)) * suspense(a);
     if (id === "theSandDecides") m.potency += R.ultPer * suspense(a);
   }
   function beforeAbility(s, a, m) {

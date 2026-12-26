@@ -6,10 +6,10 @@
   else root.ConceptCombatDuckGoliath = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const THR = "threshold", CON = "constraint", PAIR = [THR, CON];
-  const R = { cap: 4, per: 2, perTurn: 2, shoved: 2, crowded: 1, crowd: 2, run: 3, fist: 10, fistPer: 3, guard: 8, guardAp: 10, ult: 10, ultPer: 4, ultShove: 2, aiRun: 5, aiGuard: 21, aiHurt: 0.75, aiLate: 60, aiClinch: 14, aiClinchAt: 2 };
+  const R = { cap: 4, begin: 2, clinched: 1, per: 2, perTurn: 2, shoved: 2, crowded: 1, crowd: 2, run: 3, fist: 10, fistPer: 3, guard: 8, guardAp: 10, ult: 10, ultPer: 4, ultShove: 2, aiRun: 5, aiGuard: 21, aiHurt: 0.75, aiLate: 60, aiClinch: 14, aiClinchAt: 2 };
   const WORD = ["No", "One", "Two", "Three", "Four"];
   const is = (a) => !!a && a.primary === THR && a.secondary === CON;   // the stones answer the pair, never a name
-  const lit = (a) => (is(a) && a.runes?.lit) || 0;
+  const lit = (a) => is(a) ? a.runes?.lit ?? R.begin : 0;   // he walks in with some lit, before anything has been counted
   const runes = (n) => `${n === 1 ? "a rune" : `${WORD[n].toLowerCase()} runes`}`;
 
   const def = (name, concepts, tier, more) => ({
@@ -23,7 +23,7 @@
       counter: "Hold him, or leave something in his line.", teaches: "The ring gets smaller for whoever backs up.", newEffect: "a run that stops beside a foe" }),
     litFist: def("Lit Fist", [THR], "basic", { cost: 3, potency: R.fist,
       reveal: `${R.fist} impact, +${R.fistPer} for each lit rune. The runes stay lit.`, mechanism: "A bare fist with lit stones behind it.",
-      potencyDefinition: `${R.fist} impact, +${R.fistPer} for each lit rune.`, targetRule: "One foe beside you.", price: "3 ΦF, 25 AP.", counter: "Shove him first, or meet him before he closes.",
+      potencyDefinition: `${R.fist} impact, +${R.fistPer} for each lit rune.`, targetRule: "One foe beside you.", price: "3 ΦF, 25 AP.", counter: "Throw him or shove him 2 tiles first, or break his clinch.",
       teaches: "Distance covered is force stored.", newEffect: "potency from lit runes" }),
     runeGuard: def("Rune Guard", [THR], "refined", { cost: 4, actionCost: R.guardAp, tempoCost: R.guardAp, range: 0, target: "self", delivery: "self", effect: "barrier", protection: R.guard, duration: 1, wardLabel: "Rune Guard", classNeeds: "litRune",
       expiry: "Until your next turn, or until it is used up.", reveal: `Puts out 1 rune for a ward of ${R.guard} until your next turn.`, mechanism: "One stone goes dark and its light covers him.",
@@ -40,7 +40,7 @@
   const nearest = (s, a, H, at = [a.x, a.y]) => { let best = null;
     for (const u of foes(s, a, H)) { const d = H.dist(s, at[0], at[1], u.x, u.y); if ((best == null || d < best) && H.hasSight(s, at[0], at[1], u.x, u.y)) best = d; }
     return best; };
-  const open = (s, a, H, at) => { a.runes = { lit: a.runes?.lit || 0, start: nearest(s, a, H, at), gained: 0 }; };
+  const open = (s, a, H, at) => { a.runes = { lit: lit(a), start: nearest(s, a, H, at), gained: 0 }; };
   // How many runes standing at `at` would light now: every 2 tiles nearer than at the start of his turn, 2 a turn at most.
   function wouldLight(s, a, H, at = [a.x, a.y]) {
     const r = a.runes; if (!is(a) || r?.start == null) return 0;
@@ -58,6 +58,7 @@
   const r2 = (a, s, H) => { const d = a.runes.start - nearest(s, a, H); return `${d} tile${d === 1 ? "" : "s"}`; };
   function dim(s, a, n, why, H) {
     const out = Math.min(n, lit(a)); if (!out) return;
+    a.runes ||= { lit: lit(a), start: null, gained: 0 };
     a.runes.lit -= out;
     H.log(s, { kind: "effect", actor: a.id, runes: a.runes.lit, text: `${why}: ${runes(out)} go${out === 1 ? "es" : ""} out.` });
   }
@@ -65,7 +66,10 @@
     if (!is(a) || a.defeated || s.preview) return;
     if (foes(s, a, H).filter((u) => H.dist(s, a.x, a.y, u.x, u.y) <= 1).length >= R.crowd) dim(s, a, R.crowded, "Crowded", H);
     open(s, a, H);
+    const held = foes(s, a, H).find((u) => holds(a, u)), had = lit(a);   // a clinch feeds the stones: there is no ground left to gain on someone he is holding
+    if (held && had < R.cap) { a.runes.lit = Math.min(R.cap, had + R.clinched); H.log(s, { kind: "effect", actor: a.id, runes: a.runes.lit, text: `He has hold of ${held.name}. One rune lights: ${a.runes.lit} of ${R.cap}.` }); }
   }
+  const holds = (a, u) => (u.status?.held?.by === a.id && (u.status.held.until == null || u.status.held.until >= u.ownerTurns)) || u.status?.grappled?.owner === a.id;
   // Called where a body has really moved by force. A current or an ally is no foe.
   function forcedMove(s, mover, unit, H, hazard) {
     if (!lit(unit) || s.preview || hazard || !mover || mover.side === unit.side) return;

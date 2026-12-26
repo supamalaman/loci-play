@@ -34,6 +34,7 @@
 //   lendTenantCoherence: n, lendTenantFamiliar: true    optional overrides on lendTenant: set starting coherence and allow Familiar call while staying borrowed (settles nothing)
 //   lend: [summonId...]                                 summons lent to the player for this battle only (Tandem T2b: the Mosaic); never an unlock
 //   lendConcept: conceptId, lendPrimary: conceptId      concepts lent as the player's secondary / primary for this battle only (Prophecy S2; Chef W2); never an unlock
+//   lendForm: "colossus"                                a form the player may grow in this battle only (engine/colossus.js); never an unlock
 //   quiet: true                                        a quiet duel: no rolled ally, no event arrivals (participants or schedule); weather stands. Teaching duels (SC22+).
 //   objective: { kind }                                 required; slice 1 has only "classic" (no deadline field)
 //   text: { open, mid: { when, text }, result: { player, enemy, none } }   same beats as a theme (Arantxa narrates them); a result line may be a function of the narrator ctx (Break-Up ends on whether a floe broke); when: { round } | { houseOwned } | { firstFall } | { foeHolds: trigger | true }; `none` is the
@@ -1237,8 +1238,8 @@
       clear: [5, 6, 7, 8, 9, 10, 11, 12, 13].flatMap((x) => [1, 2, 3].map((y) => [x, y])),
       objective: { kind: "classic" },
       text: {
-        open: "Duck Goliath waits six tiles off with four dark stones on his bracers. Every 2 tiles he gains on you in a turn lights one, up to 2 a turn, and each lit stone makes his fists hit harder.",
-        mid: { when: { round: 2 }, text: "Running lights his stones: he only has to follow. Shove him and two go dark. Meet him and he has no ground to gain." },
+        open: "Duck Goliath waits six tiles off with four stones on his bracers, and two are lit already. Every 2 tiles he gains on you in a turn lights one, up to 2 a turn, and each lit stone makes his fists hit harder.",
+        mid: { when: { round: 2 }, text: "Running lights his stones: he only has to follow. So does letting him hold you. A small push won't move him, but a throw or a long shove puts two out." },
         result: { player: "He nods to you from the ground, and the light goes out of his stones.",
           ways: { terms: "You found the words for it. He lowers his fists and gives you the ground.", sealed: "The seal closes over him, and the ground is yours.", fled: "He leaves the ground to you, and he does not look back." },
           enemy: "He got the ground he wanted, and you were standing on it.",
@@ -1268,6 +1269,19 @@
         mid: { when: { round: 3 }, text: "The way out is still marked. You don't have to win this." },
         result: { player: "Nobody is left to take you in. The street goes quiet.", enemy: "The police have you now.",
           none: "Nobody is taken in today." } } },
+    // The Somatic Colossus (claude-somatic-colossus-spec C1). Appended last, as above.
+    theBorrowedBody: { id: "theBorrowedBody", name: "The Borrowed Body", minTier: 1, weight: 1,
+      arenas: ["neoAndeanPlaza"], phase: "day", weather: "sunny", startAt: [2, 6],   // seven tiles by four of open plaza: room to grow and to walk
+      foes: { fixed: ["soldier"], at: [[5, 6]], lf: { soldier: 140 } },   // three tiles off: the big body is slow, and nobody should have to chase
+      clear: [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
+      lendForm: "colossus", lendGear: { id: "borrowed-bar", passive: { startingUltimateCharge: 100 } },   // the form, and the full bar that pays for it; both for this battle only
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "Something old and green has lent you its body. Open Gear and grow the Somatic Colossus: it takes 60 of your ultimate bar and stands two tiles wide and two deep, so leave room to your right and below you. It is slow, and it hits hard. It stays until you let it go.",
+        mid: { when: { round: 2 }, text: "Its Strikes reach two tiles from any edge. Everyone can reach you too, from all four sides, and a blast hurts a big body more. Letting go is free, but you can't grow it twice." },
+        result: { player: "The soldier is down. The roots loosen, and what is left standing is you.", enemy: "Even a body that size can be brought down. The roots let you go gently.",
+          none: "The rounds run out, and the green thing takes its body back." } } },
   };
 
   return { SCENARIOS, LAW };

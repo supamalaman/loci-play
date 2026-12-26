@@ -94,6 +94,7 @@
   }
   function endOfTurnForms(player) {
     if (!player.form || typeof player.form !== "object") return { player, events: [] };   // string forms are a species tag (dream monsters), not a transform timer
+    if (player.form.worn) return { player, events: [] };   // the Somatic Colossus has no clock (engine/colossus.js)
     if (player.form.golden) {   // gold: four free turns, then the form holds on convention rates (never fades by clock)
       if (player.form.held) return { player, events: [] };   // held gold never times out (return fix 2026-10-30: the learned guard, same line)
       const left = player.form.turnsLeft - 1;
@@ -319,7 +320,10 @@
     if (rider.apLoss && !t.defeated) { t.tempoDebt = (t.tempoDebt || 0) + rider.apLoss; ctx.log?.({ kind: "effect", actor: a.id, target: t.id, text: `${t.name} is thrown off: ${rider.apLoss} AP down next turn.` }); }
     if (rider.apSteal && !t.defeated && a.form?.learned && a.form.stoleTurn !== a.ownerTurns) { a.form.stoleTurn = a.ownerTurns;   // once per turn: a cheap Strike must never pay for the next one
       t.tempoDebt = (t.tempoDebt || 0) + rider.apSteal; a.tempo = (a.tempo || 0) + rider.apSteal; ctx.log?.({ kind: "effect", actor: a.id, target: t.id, text: `${a.name} takes ${rider.apSteal} AP from ${t.name}.` }); }
-    if (rider.dread && !t.defeated) t.status.dread = { round: ctx.round ?? 0, by: a.id };
+    if (rider.dread && !t.defeated) {   // MSK1 fear ward: dread cannot mark the wearer (ward rides formCtx, so no new script edge)
+      if (ctx.maskWardsFear?.(t)) ctx.log?.({ kind: "effect", actor: a.id, target: t.id, text: `${t.name}'s mask turns dread aside.` });
+      else t.status.dread = { round: ctx.round ?? 0, by: a.id };
+    }
     if (rider.fear && !t.defeated) ctx.fearCheck?.(t);
     if ((rider.root || (rider.rootOnLiving && ctx.livingBoth)) && !t.defeated && !t.boss) t.status.entangled = { lostMove: 99, expiresAt: (t.ownerTurns ?? 0) + 1 };
     if (rider.drainPf && !t.defeated) { const n = Math.min(t.pf || 0, rider.drainPf); t.pf -= n; a.pf = Math.min(a.maxPF || 30, (a.pf || 0) + Math.min(n, rider.gainPf || 0)); ctx.log?.({ kind: "effect", actor: a.id, target: t.id, text: `${t.name} loses ${n} ΦF; ${a.name} takes ${Math.min(n, rider.gainPf || 0)}.` }); }

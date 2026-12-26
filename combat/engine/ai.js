@@ -173,8 +173,11 @@
       obsMemo = null;
       aiLastWorkflow = null;
       let act;
+      // A Runestone on somebody else is not weighed: the computer lands its real blow and the stone takes it. Knowing, it kept to blows of 10 and never broke one.
+      const unseen = [], who = decider(s)?.actor, stone = (id) => H.accountItems?.consumables?.[id]?.effect?.negateHit;
+      for (const u of Object.values(s.actors)) if (u.id !== who && u.inventory?.some(stone)) { unseen.push([u, u.inventory]); u.inventory = u.inventory.filter((id) => !stone(id)); }
       try { act = aiDecide(s); }
-      finally { for (const u of Object.values(s.actors)) if (u._entrFlip) { u.side = u._entrFlip; delete u._entrFlip; } }
+      finally { for (const [u, pack] of unseen) u.inventory = pack; for (const u of Object.values(s.actors)) if (u._entrFlip) { u.side = u._entrFlip; delete u._entrFlip; } }
       const a = act && s.actors[act.actor];
       if (s.rules.aiLedger?.regretProbe && act && act.type === "ability") recordRegretPoint(s, act);
       // Truthy read kept on purpose: uses are recorded per actor, and a side without the switch never reads the bonus (V1).
@@ -1453,7 +1456,7 @@
       }
       // A beast wider than one tile (the Kraken) strikes from, and is struck on, its nearest tile. The lists below measure corner to corner, so only what they miss is added here.
       if (!a.status?.soothed && a.tempo >= s.rules.actionCosts.strikeMin) for (const f of [...foes, ...(s.wild || []).filter((w) => provokersOf(s, a).has(w.id))]) {
-        if (!(a.beast && H.sized(a)) && !((f.beast || f.form === "unit") && H.sized(f))) continue;
+        if (!((a.beast || a.form?.worn) && H.sized(a)) && !((f.beast || f.form === "unit" || f.form?.worn) && H.sized(f))) continue;
         const reach = H.strikeRange(s, a), at = H.nearTile(f, ...H.nearTile(a, f.x, f.y));
         if (dist(s, a.x, a.y, f.x, f.y) > reach && dist(s, ...H.nearTile(a, ...at), ...at) <= reach && !ClassRuntime?.bowBlocked?.(s, a, f, classH())) out.push({ type: "strike", actor: id, target: at, effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });
       }
@@ -2907,7 +2910,7 @@
         const book = G.byTheBook, held = t.status?.cuffed && (t.status.cuffed.until == null || t.status.cuffed.until >= t.ownerTurns);   // cuffed as police.js reads it
         const bookWorth = (a.ultimateCharge || 0) >= (s.rules.ultimateChargeMax ?? 100) ? G.ai.value : book.aiCuffedValue;   // a full bar means the arrest is ready: finish, don't posture
         const worth = book && held && hasTrait(a, book.trait) ? bookWorth : hasTrait(a, G.grappler.trait) ? G.ai.grapplerValue : G.ai.value;
-        return (H.strongGrip(s, a)?.autoSucceed ? 1 : H.grappleChance(s, t)) * worth;
+        return (H.strongGrip(s, a)?.autoSucceed ? 1 : Math.min(0.95, H.grappleChance(s, t) + (hasTrait(a, "giantsHeritage") ? s.rules.giantsHeritage?.grapple || 0 : 0))) * worth;
       }
       if (cand.type === "guard") return 3;   // AI inner dialogue ID1: Guard is scored when the switch is on (candidates above); care and the inner term scale it in the decide loop
       if (cand.type === "recover") return H.snapBackReady(s, a) ? (H.animatedBodyRules?.()?.aiSnapBackValue ?? 3) : 3;   // Animated Body AB1a: straightening an injury grade outweighs the ΦF
@@ -3050,7 +3053,7 @@
       const killBonus = killBeatsAll(s, a, pv, (d, t) => robotMul(t) * (answering?.has(d.id) && (t.reaction > 0 || t.freeReactionVs === a.id || t.status?.guard) ? 0.5 : 1) * (1 - (pv.hidden?.[d.id] || 0)));
       if (tgt && tgt.status.parry && !s.disclosures[tgt.id].rebound) {
         // the AI can't see the parry; score as if it weren't there
-        const m = isBlow(cand) ? { potency: s.rules.strike.potency + (a.passives?.strikePotencyAdd || 0) } : cand.type === "ability" ? manifest(s, a, cand.ability, cand) : null;   // a Shove names no technique: nothing to read
+        const m = isBlow(cand) ? { potency: s.rules.strike.potency + (a.passives?.strikePotencyAdd || 0) + (hasTrait(a, "giantsHeritage") ? s.rules.giantsHeritage?.strike || 0 : 0) } : cand.type === "ability" ? manifest(s, a, cand.ability, cand) : null;   // a Shove names no technique: nothing to read
         if (m) { dmg = Math.max(dmg, m.potency); self = 0; }
       }
       const cMan = cand.type === "ability" ? manifest(s, a, cand.ability, cand) : null, inspiredUlt = !!cMan && !!H.inspiredPay?.(s, a, cMan);

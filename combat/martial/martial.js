@@ -35,7 +35,7 @@ const vowKey=(id)=>id==='vowOpenHand'?'openHand':id==='vowNeverQuench'?'neverQue
  function transform(s,a,H,why){
   const st=asc(a);if(st.transformed)return;
   st.transformed=true;
-  if(a.sprite==='martial-artist')a.sprite='martial-artist-ascended';
+  { const look=a.form?.own||a; if(look.sprite==='martial-artist')look.sprite='martial-artist-ascended'; }   // own: the person inside the Somatic Colossus
   if(!(a.traits||[]).includes('ascended'))(a.traits||=[]).push('ascended');
   a.maxLF+=RULES.ascendLF;a.lf+=RULES.ascendLF;
   say(s,H,a,`${a.name} ascends past her limits: gold hair, gold fire, +${RULES.ascendLF} Life Force.`,[why||'The fight taught her.']);

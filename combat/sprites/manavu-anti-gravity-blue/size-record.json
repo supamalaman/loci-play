@@ -172,7 +172,7 @@
   "knocked-out.png": {
    "pixel_size": [
     284,
-    128
+    103
    ],
    "alpha_bounds": [
     18,
@@ -184,7 +184,7 @@
     142.0,
     115
    ],
-   "sha256": "2ad8b1f6e28338eff2849d4d736cdd9139d4734273858a7bfc51885d6ce87e7e"
+   "sha256": "67934760b6f04a7af61aec2b62bfd13e82e0e656e40595e1918037362f083d2d"
   },
   "ultimate.png": {
    "pixel_size": [

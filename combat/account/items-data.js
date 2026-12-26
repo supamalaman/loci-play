@@ -51,6 +51,7 @@
     // "contracts for Mercs, letters of safe conduct for mediators"; engine/hires.js, docs/mercs-and-mediators.md).
     mercContract:  { name: "Merc contract",     rarity: "rare",     biomes: [], hallOnly: true, price: 120, effect: { hire: "merc" }, text: "Call a mercenary: they arrive next round and fight beside you for 4 of their turns (they run below 30% LF). One merc a battle." },
     safeConduct:   { name: "Letter of safe conduct", rarity: "rare", biomes: [], hallOnly: true, price: 90, effect: { hire: "mediator" }, text: "Call a mediator: they arrive next round, can't be attacked, and ask one enemy a turn for a 2-round truce. One mediator a battle." },
+    runestone:     { name: "Runestone",         rarity: "rare",     biomes: [], dropOnly: true, effect: { negateHit: 10 }, text: "Carry it into battle: the first hit that would do more than 10 damage to you does none, and the stone breaks. Costs nothing, not even your reaction." },   // dropOnly: Duck Goliath's, dropRules.foeItems
     smokeCandle:   { name: "Smoke candle",      rarity: "rare",     biomes: ["quarry"], effect: { blockSightTiles: { radius: 1, duration: 2 } }, text: "Smoke blocks sight in a plus for 2 turns." },
 
     // Staged-sprite expansion (2026-10-22). Effects are the ones useItem already applies.
@@ -213,6 +214,32 @@
     specimenJar: { name: "Specimen jar", rarity: "uncommon", biomes: ["wetland"], dropWeight: 0.4, effect: { heal: 14 }, text: "Heal 14 LF. Do not ask what floats in it." },
     supplyCrate: { name: "Supply crate", rarity: "uncommon", biomes: [], dropWeight: 0.4, outsideBattle: true, effect: { repair: "half" }, text: "Restore 50% of one gear piece's durability (rounded up). Parts and patience." },
     iceFlower: { name: "Ice flower", rarity: "common", biomes: ["rim"], dropWeight: 0.4, effect: { heal: 8 }, text: "Heal 8 LF. It melts on the tongue." },
+  };
+
+  // Masks MSK1 (muse-masks-and-scholar-spec T1-T3, D1/D4/D5): the 16 cleared mythic masks.
+  // Donned from useItem ("Don the mask"), never consumed: don sets status.concealed + status.mask,
+  // doff or a reveal takes it off (spec: "mask drops, kept"). A mask is carried in unit.masks and never fills an item slot; an account
+  // starts with the one marked `starter`, and the rest come from the field shop and battle drops (R-20261222-57). Each mask conceals
+  // plus exactly one closed-list effect (D1, builder's pick below): survey = Observe tempo discount,
+  // fear = dread immunity, resonance = Jinki instrument art while worn once unlocked by a reveal deed.
+  // Art: web/combat/sprites/items/<id>.png, cut in gemini-ornate-mythic-masks-cut (consumer: this slice).
+  const masks = {
+    "mask-horned-path":    { conceal: true, starter: true, rarity: "common", biomes: [], name: "Horned Path",     effect: { survey: 5 }, text: "Observing a character or the place costs 5 less AP while worn. The path knows where to look." },
+    "mask-moon-hymn":      { conceal: true, rarity: "uncommon", biomes: [], name: "Moon Hymn",       effect: { survey: 5 }, text: "Observing a character or the place costs 5 less AP while worn. It hums what the dark hides." },
+    "mask-river-child":    { conceal: true, rarity: "uncommon", biomes: [], name: "River Child",     effect: { survey: 5 }, text: "Observing a character or the place costs 5 less AP while worn. The current carries rumors." },
+    "mask-painted-muse":   { conceal: true, rarity: "uncommon", biomes: [], name: "Painted Muse",    effect: { survey: 5 }, text: "Observing a character or the place costs 5 less AP while worn. It poses the questions for you." },
+    "mask-sun-rebirth":    { conceal: true, rarity: "uncommon", biomes: [], name: "Sun Rebirth",     effect: { survey: 5 }, text: "Observing a character or the place costs 5 less AP while worn. Dawn sees everything once." },
+    "mask-azure-regent":   { conceal: true, rarity: "uncommon", biomes: [], name: "Azure Regent",    effect: { survey: 5 }, text: "Observing a character or the place costs 5 less AP while worn. Command sees further." },
+    "mask-laughing-oni":   { conceal: true, rarity: "rare", biomes: [], name: "Laughing Oni",    effect: { fearWard: true }, text: "Dread cannot mark the wearer. It laughs first." },
+    "mask-void-bull":      { conceal: true, rarity: "rare", biomes: [], name: "Void Bull",       effect: { fearWard: true }, text: "Dread cannot mark the wearer. Nothing frightens an empty field." },
+    "mask-scarlet-oracle": { conceal: true, rarity: "rare", biomes: [], name: "Scarlet Oracle",  effect: { fearWard: true }, text: "Dread cannot mark the wearer. It has seen worse." },
+    "mask-deep-tide":      { conceal: true, rarity: "rare", biomes: [], name: "Deep Tide",       effect: { fearWard: true }, text: "Dread cannot mark the wearer. The deep does not hurry." },
+    "mask-spine-herald":   { conceal: true, rarity: "rare", biomes: [], name: "Spine Herald",    effect: { fearWard: true }, text: "Dread cannot mark the wearer. Stand up straight." },
+    "mask-ember-rite":     { conceal: true, rarity: "rare", biomes: [], name: "Ember Rite",      effect: { fearWard: true }, text: "Dread cannot mark the wearer. Hold the hot coal steady." },
+    "mask-dragon-maw":     { conceal: true, rarity: "legendary", biomes: [], name: "Dragon Maw",      effect: { resonance: ["erhuWanderingNote"] }, text: "After a foe sees through it in a battle with no boss, it sings the Erhu's Wandering Note in later battles. The maw remembers the song." },
+    "mask-night-sovereign":{ conceal: true, rarity: "legendary", biomes: [], name: "Night Sovereign", effect: { resonance: ["guzhengCrossingStrings"] }, text: "After a foe sees through it in a battle with no boss, it plays Crossing Strings in later battles. Night keeps the beat." },
+    "mask-world-crown":    { conceal: true, rarity: "legendary", biomes: [], name: "World Crown",     effect: { resonance: ["guqinQuietLine"] }, text: "After a foe sees through it in a battle with no boss, it plays the Quiet Line in later battles. The crown listens." },
+    "mask-oracle-empress": { conceal: true, rarity: "legendary", biomes: [], name: "Oracle Empress",  effect: { resonance: ["ruanSteadyMeasure"] }, text: "After a foe sees through it in a battle with no boss, it keeps a Steady Measure in later battles. She counts every step." },
   };
 
   // Keep chart, hover, log and damage on the same numbers. Only these items share a buff slot.
@@ -644,6 +671,8 @@
   // Drop table: how many rolls, and what each roll can be.
   const dropRules = {
     relicChance: 0.03,   // a defeated story character drops one relic it carries (items with carriedBy), on a win (Mala, 2026-10-27)
+    foeItems: { duck_goliath: { id: "runestone", chance: 0.15 } },   // what a defeated foe may leave behind, on a win (Mala, R-20261224-14: "a small chance to drop when defeated")
+    maskChance: 1 / 25,                           // a win drops a mask you don't own (R-20261224-127)
     rollsOnWin: 1, extraRollPerEnemies: 2,        // +1 roll for every 2 enemies defeated
     lossRollChance: 0.25,                         // a loss gives one roll 25% of the time
     modeBonusRolls: { escape: 0, survive: 0, assassinate: 1, totalVictory: 1 },
@@ -658,7 +687,7 @@
     duplicateEquipment: "repairOrSell",           // a duplicate fully repairs your worn copy; if it's already at full, it sells
   };
 
-  const shopRules = { consumableStock: 4, equipmentStock: 2, restock: "afterEachBattle", sellShare: "rarity.sell", maxLegendaryPerStock: 1 };
+  const shopRules = { consumableStock: 4, equipmentStock: 2, maskChance: 1 / 8 /* a stock offers a mask you don't own, R-20261224-127 */, restock: "afterEachBattle", sellShare: "rarity.sell", maxLegendaryPerStock: 1 };
 
   // Mercs and Mediators (engine/hires.js). delay: rounds until they arrive. Merc: turns of its own, leaves below retreatAt
   // of its LF. Mediator: one truce ask a turn (cost AP), truceRounds both ways on a yes, refusalTempoTax AP off the enemy on
@@ -677,6 +706,8 @@
   //   ap     what the engine charges; tempo is the user's current AP, so the row can say why it is greyed
   // Returns { name, effect, detail, text }: effect is what it does, detail is cost, target and refusals, text is both.
   function itemHelp(id, o = {}) {
+    const maskDef = masks[id] || null;   // MSK1: hovering a mask reads the row's own words
+    if (maskDef) return { name: maskDef.name, effect: maskDef.effect, detail: "", text: `${maskDef.name}. ${maskDef.text} It hides who you are until a foe sees through it or you strike. Taking it off is free.` };
     const def = consumables[id] || null, wild = o.wild || null, e = def?.effect || (wild ? { wild: String(id) } : {}), name = def?.name || wild?.name || String(id);
     const ap = o.ap, sentences = [];   // no default price: without an ap the text names none (a wrong number is worse than none)
     if (e.heal && e.healAdjacentAllies) sentences.push(`Heals ${e.heal} LF, and ${e.healAdjacentAllies} LF to each hurt ally beside you.`);
@@ -702,6 +733,7 @@
     if (!sentences.length) sentences.push(def?.text || wild?.text || "No effect is listed for this item.");
     const range = e.placeBarrier || e.blockSightTiles || e.observe ? 4 : (wild?.range || 0);
     const how = e.repair ? "It cannot be used in a fight."
+      : e.negateHit ? "It works by itself."
       : e.hire ? "Click your own tile to send it."
       : e.observe ? "It opens Observe next."
       : e.wild || e.placeBarrier || e.blockSightTiles ? (range ? `Click a tile within ${range} spaces.${e.placeBarrier ? " It must be an empty floor tile." : ""}` : "Click your own tile.")
@@ -712,10 +744,13 @@
     if (e.heal && e.phiForce) full.push("your LF and ΦF are both full");
     if (!def?.buff && !e.heal && e.phiForce) full.push("your ΦF is full");
     if (e.ultCharge) full.push("your ultimate bar is full");
-    const detail = [e.repair ? how : `${ap == null ? "" : `Costs ${ap} AP. `}${how}`, full.length ? `Refused, with no AP spent, if ${full.join(" or if ")}.` : "",
-      ap != null && o.tempo != null && o.tempo < ap ? `Not enough AP: it needs ${ap} and you have ${o.tempo}.` : ""].filter(Boolean).join(" ");
+    const detail = [e.repair || e.negateHit ? how : `${ap == null ? "" : `Costs ${ap} AP. `}${how}`, full.length ? `Refused, with no AP spent, if ${full.join(" or if ")}.` : "",
+      !e.negateHit && ap != null && o.tempo != null && o.tempo < ap ? `Not enough AP: it needs ${ap} and you have ${o.tempo}.` : ""].filter(Boolean).join(" ");
     const effect = sentences.join(" ");
     return { name, effect, detail, text: `${effect} ${detail}` };
   }
-  return { rarities, slots, rules, consumables, equipment, seedRules, dropRules, shopRules, hires, itemHelp };
+  // MSK1: fear-ward lookup shared by every dread setter (conditions.js visage, actions-forms.js
+  // death-vision, bosses.js form riders): dread cannot mark the wearer of a fear-ward mask.
+  function maskWardsFear(maskId) { return !!masks[maskId]?.effect?.fearWard; }
+  return { rarities, slots, rules, consumables, equipment, masks, maskWardsFear, seedRules, dropRules, shopRules, hires, itemHelp };
 });

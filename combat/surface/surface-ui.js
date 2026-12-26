@@ -52,6 +52,7 @@
       participants: [{ id: "player", character: "warden", side: "player", at: at[0] }, { id: "forum-foe", character: foe, side: "enemy", at: at[1] }],
       arenaData: teach ? planeField() : openGround(), initialWild: [], randomEventSchedule: [],
       tourist: false, kaiba: false,   // randomizeNPCs would let a Tourist (one seed in five) or Kaiba (15%) walk on (engine create)
+      faceToFace: true,   // no line that needs the map is drawn until the map is opened (ui.js openMap)
       pickups: false,   // no field pickups: the surface never shows them (R-20261111-04)
     };
   }
@@ -197,10 +198,10 @@
         if (rest.length) html += `<div class="cc-surface-list">${rest.map(ability).join("")}</div>`;
         return html;
       };
-      return `${abilitiesHtml()}
+      return `${abilitiesHtml()}${m.line?.options.length ? `<div class="cc-surface-list" data-held-line>${m.line.options.map((o, i) => btn(`data-surface="line" data-i="${i}"`, esc(o.label), o.note ? `<small>${esc(o.note)}</small>` : "")).join("")}</div>` : ""}
         <div class="cc-surface-list cc-surface-moves">
         ${m.advance ? btn('data-surface="advance"', "Advance", apText(m.advance.apCost)) : ""}${m.withdraw ? btn('data-surface="withdraw"', "Withdraw", apText(m.withdraw.apCost)) : ""}
-        ${m.guard ? btn('data-surface="guard"', "Guard", apText(m.guard.apCost)) : ""}${btn('data-surface="end"', "End turn")}</div>${open}`;
+        ${m.guard ? btn('data-surface="guard"', "Guard", apText(m.guard.apCost)) : ""}${m.end ? btn('data-surface="end"', "End turn") : ""}</div>${open}`;
     }
 
     function render() {
@@ -322,6 +323,7 @@
         if (a.targets.length > 1) { picking = a.id; return render(); }
         action = a.targets[0].action;
       } else if (what === "target") action = m.abilities.find((x) => x.id === picking)?.targets[+b.dataset.i]?.action;
+      else if (what === "line") action = m.line?.options[+b.dataset.i]?.action;
       else if (what === "advance") action = m.advance?.action;
       else if (what === "withdraw") action = m.withdraw?.action;
       else if (what === "guard") action = m.guard?.action;

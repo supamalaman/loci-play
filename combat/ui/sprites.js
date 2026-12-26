@@ -112,6 +112,13 @@
     "aziza-tenant": 1,
     raven: 0.25, "raven-flying": 0.38, "cat-owl": 0.5, "magical-slug": 0.5, "monkey-companion": 0.5, cryptobiosphere: 1.9, kaipo: 0.6, "golden-stag": 0.95, "maricha-deer": 0.9 };   // FW1: the three cuts are small, world height 0.5 (size.json / size-record.json)   // Raven K2: tiny, world height 0.25 of a person (Mala, 2026-10-31); pinned equal to sprites/raven/size.json; the flying set stands 1.5 times as tall with its wings up (373 px to 246), so 0.38 draws the same body
   for (const look of C?.characters?.arantxa?.variants || []) { SPRITE_DIR[look] ||= look; SPRITE[look] ||= SPRITE.arantxa; }   // Arantxa's gowns (seeded per battle in the engine)
+  // Everyone keeps their standing scale when they fall, like every other pose (Mala, 2026-12-25, R-20261225-71). It was .23 of a tile high for all, which
+  // shrank a fighter with a plume or smoke above the body and stretched one lying flat.
+  const DOWNED_SCALE = { thief: .6, magistrate: .6 };   // their downed pictures were drawn larger than their standing ones
+  // No fallen picture yet: these reuse the standing one. They stay low, so nobody takes the fallen for the living. (The King isn't one of them: he falls as a golden statue; Mala, R-20261225-103.)
+  const DOWNED_STANDS = new Set(["ancestral-fox", "celest-crystal", "cuban-rooster", "spirit-raven", "spirit-totem"]);
+  // The height to draw, in tile widths. ratio: the downed picture's height over the standing one's, or 0 before the standing one has loaded.
+  const downedHeight = (key, ratio) => { const folder = SPRITE_DIR[key] || key; return !ratio || DOWNED_STANDS.has(folder) ? .23 : .568 * ratio * (DOWNED_SCALE[folder] || 1); };
   const SPRITE_POSES = Object.fromEntries([...new Set(Object.values(SPRITE_DIR))].map((folder) => [folder, PLAYER_POSES]));
   for (const folder of ["dragon-boss", "oni-boss", "kaiju-boss", "sealedr3", "sealednext"]) SPRITE_POSES[folder] = ["idle", "walk", "cast", "block", "punch", "enraged", "knocked-out"];
   for (const folder of ["golden-stag", "maricha-deer"]) SPRITE_POSES[folder] = ["idle", "walk"];   // a lure that never attacks: these and the recoil are all the drawings there are
@@ -142,6 +149,7 @@
   SPRITE_FACES_RIGHT["neo-warden-dragon"]=true; SPRITE_FACES_RIGHT["neo-warden-cyberpunk"]=true; SPRITE_FACES_RIGHT["neo-warden-purple-neon"]=true;   // learned forms: the Warden's Dragon-blooded and Founder Mode sheets (2026-10-17); purple-neon alt (2026-10-23, walk mirrored at import)
   SPRITE_FACES_RIGHT["hooded-cyber-rogue"]=true; SPRITE_FACES_RIGHT["child-of-the-future"]=true;   // Longtermism (2026-10-22): cutter-verified right; the ninja reads left (default)
   SPRITE_DIR["neo-warden-cyborg"]="neo-warden-cyborg"; SPRITE["neo-warden-cyborg"]=SPRITE.warden; SPRITE_FACES_RIGHT["neo-warden-cyborg"]=true; SPRITE_FACES_RIGHT["gaia-form"]=true;   // the Brain Chip's form (docs/brain-chip.md) and One With Nature: new Cybernetic and Nature-Tech art (Muse cuts, 2026-10-26) aims right in every attack pose
+  SPRITE_DIR["somatic-colossus"]="somatic-colossus"; SPRITE["somatic-colossus"]="#6f9a3c"; SPRITE_FACES_RIGHT["somatic-colossus"]=true; SPRITE_SCALE["somatic-colossus"]=2;   // the Somatic Colossus (engine/colossus.js): twice the Warden, as its size-record.json says; every pose looked at, faces right
   SPRITE_FACES_RIGHT.dream_customer = true;
   SPRITE_FACES_RIGHT.customer = true;
   for(const key of ["rapper","musician","bard"]) {SPRITE_FACES_RIGHT[key]=true;SPRITE[key]="#cf9ddd";}
@@ -202,8 +210,8 @@
   SPRITE_FACES_RIGHT["brood-mite"] = true; SPRITE["brood-mite"] = "#7d8a3a";   // idle, walk, punch, cast and block face right, dodge and knockback recoil left (eye-checked 2026-11-08; six files were mirrored at the cut on Mala's 2026-11-01 ruling)
   Object.assign(SPRITE, { orgonite_trooper: "#c4a35a", leviathan_suit: "#3a6ea8", scale_firmware: "#a33a3a", white_jacket_gunner: "#e8e4dc", bronze_admin: "#b07a3a", horned_suit: "#8a2e3a",
     "manavu-anti-gravity-soldier": "#c4a35a", "manavu-anti-gravity-blue": "#3a6ea8", "manavu-future-warrior-crimson-reptilian": "#a33a3a", "manavu-future-warrior-white-jacket-gunner": "#e8e4dc", "manavu-space-admin-bronze-hooded": "#b07a3a", "manavu-space-admin-crimson-horned": "#8a2e3a" });   // Posterity suits (Mala, 2026-11-04); facing unreviewed, default left until eye-checked
-  // Dream monsters render under their full-path sprite key ("combat/sprites/dream-<key>"), which never hit the registry, so the ?? true default drew the left-facing art unflipped. Verified pose by pose; cast x7 + skeleton/vampire punch flipped left to match (Mala's screenshot via Muse-2, 2026-10-15).
-  for (const m of ["frankenstein", "ghost", "mummy", "skeleton", "vampire", "werewolf", "zombie"]) SPRITE_FACES_RIGHT[`combat/sprites/dream-${m}`] = false;
+  // Dream monsters are drawn under two keys, the full path ("combat/sprites/dream-<key>") and the plain folder name. All seven sheets face right (looked at pose by pose, Spokeshave CU, 2026-12-25; the 2026-10-15 note said left, and they fought with their backs turned).
+  for (const m of ["frankenstein", "ghost", "mummy", "skeleton", "vampire", "werewolf", "zombie"]) SPRITE_FACES_RIGHT[`combat/sprites/dream-${m}`] = SPRITE_FACES_RIGHT[`dream-${m}`] = true;
   // Right-facing art that fell through to the left-facing default (Mala, 2026-10-17: Special Agent Grey shot away from
   // Genghis Khan). Found by tools/check-sprite-facing.mjs and checked by eye on contact sheets.
   for (const sprite of ["visitor-grey", "visitor-scientist", "warden-symbiote", "black_armor", "cloaked_drifter", "fbi_agent", "forest_spirit",
@@ -347,7 +355,7 @@
     const faces = PB.heads[folder], pick = faces && (faces.includes(mood) ? mood : faces.includes("neutral") ? "neutral" : null);
     return pick ? `combat/sprites/${folder}/heads/${pick}.png` : faceFile(folder, mood || "neutral");
   }
-  root.ConceptCombatUiSprites = { SPRITE, TRUE_FORM_SPRITES, MAX_SPRITES, PLAYER_POSES, SPRITE_DIR, TREEANT_SPRITES, CARD_FAMILIARS, SUMMON_SPRITES, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, SPRITE_POSES, SPRITE_FACES_RIGHT, shouldFlipSprite, FACE_ART, asleepKaipo, faceFile, moodFile, headBox, portraitSource, trueFormSummary, eventScenes, isWardenSkin, wardenPose };
+  root.ConceptCombatUiSprites = { SPRITE, TRUE_FORM_SPRITES, MAX_SPRITES, PLAYER_POSES, SPRITE_DIR, TREEANT_SPRITES, CARD_FAMILIARS, SUMMON_SPRITES, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, DOWNED_SCALE, DOWNED_STANDS, downedHeight, SPRITE_POSES, SPRITE_FACES_RIGHT, shouldFlipSprite, FACE_ART, asleepKaipo, faceFile, moodFile, headBox, portraitSource, trueFormSummary, eventScenes, isWardenSkin, wardenPose };
   // Keep any fieldNoteCard ui.js already registered (VM load is ui.js then parts). Do not replace the bag.
   root.ConceptCombatUiParts = { sprites: function install() { return {}; } };
 })(typeof self !== "undefined" ? self : this);

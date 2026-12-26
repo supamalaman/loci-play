@@ -5,13 +5,14 @@
 //   • While someone stands down, "Come to terms" opens: try to agree to end the conflict. It doesn't always work; when
 //     they decide it has to be fought, talk is locked between those two for the rest of the battle.
 //   • NPCs talk from traits and side pressure. A successful talk means the player can't make hostile moves against them for
-//     2 turns, and they offer terms the player may accept or decline (declining locks talk, just as their refusal does).
+//     2 turns, and they offer terms the player may accept or decline (declining locks talk, just as their refusal does;
+//     a winning foe's offer is the exception: declining it ends their offers to you, and they may still open a battle of minds).
 //     Or they distract: the player can only target them. Annoying makes distractions likelier and longer.
 //   • Stubborn units resist standing down and coming to terms; Agreeable ones lean in. Persuasive characters (actors,
 //     politicians, leaders, lawyers, natural deceivers) talk better.
 //   • Come to terms with every enemy left standing → non-lethal victory: Enemy Persuaded.
 //
-// State lives on s.parley = { locked: {"a|b": round}, holds: {"attacker>target": untilRound}, offers: {npcId: {to, until, kind, fromSide, toSide}}, made: {npcId: {kind: true}},
+// State lives on s.parley = { locked: {"a|b": round}, holds: {"attacker>target": untilRound}, offers: {npcId: {to, until, kind, fromSide, toSide}}, made: {npcId: {kind: true}}, refused: {npcId: round},
 // lastTalk: {npcId: round} }; persuaded units carry a.persuaded = { with, round }; distracted ones a.distracted = { by, until }.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(() => require("../bonds/bonds.js"));
@@ -342,6 +343,7 @@
     if (t && t.id !== "player" && t.side === "player") {   // O3: the ask is for one of the player's allies; talk at anyone else keeps its old rules
       return !used.joinAlly && winning ? "joinAlly" : null;
     }
+    if (t && t.id === "player" && s.parley?.refused?.[npc.id] != null) return "minds";   // O4c (R-20261224-55): you turned a winning foe down, so no more offers; a battle of minds is still theirs to open
     if (t && t.id === "player" && !used.pass && winning && mayPass(s, npc) && hp(t) <= rules.letGoAt) return "pass";   // O4b: you are hurt and they are winning, so they let you go
     if (t && t.id === "player" && !used.joinYou && winning) return "joinYou";   // O4: the player invitation is its own kind
     if (used.pass || !mayPass(s, npc)) return used.standDown ? null : "standDown";
@@ -390,6 +392,8 @@
   }
   const passHelp = (s, npc, o) => `${o.letGo ? `Leave while ${name(npc)} lets you.` : `Let ${name(npc)} pass and take what they came for.`} ${partingTerms(s, o)}`;
   const joinHelp = (s, npc, o) => `Join ${name(npc)}. Nobody is hired and the story doesn't change. ${partingTerms(s, o)}`;
+  const fromWinner = (o) => o.kind === "joinYou" || !!o.letGo;   // both are made by a foe whose side is winning
+  const refuseHelp = (npc) => `Decline for free. ${name(npc)} makes you no more offers this battle, but can still open a battle of minds.`;
   function validOffer(s, npc, o) {
     const t = o && s.actors[o.to];
     return !!(o && t && npc && !s.outcome && o.until >= s.round && !npc.defeated && !npc.persuaded && !npc.notArrived &&
@@ -479,18 +483,18 @@
     if (r < talk && kind === "pass") {
       const offer = makeOffer(s, npc, t, kind, H);
       H.log(s, { kind: "parley", actor: npc.id, target: t.id, offer: kind, text: spokenOffer(s, offer.letGo ? "letGo" : "pass", npc),
-        why: [passHelp(s, npc, offer), "Decline for free and close talk for this battle."] });
+        why: [passHelp(s, npc, offer), offer.letGo ? refuseHelp(npc) : "Decline for free and close talk for this battle."] });
       return "pass";
     }
     if (r < talk && kind === "joinYou" && t.id === "player") {
       const offer = makeOffer(s, npc, t, kind, H);
       const line = spokenOffer(s, "joinYou", npc);
       H.log(s, { kind: "parley", actor: npc.id, target: t.id, speaker: npc.id, recipient: t.id, line, offer: kind, text: line,
-        why: [joinHelp(s, npc, offer), "Decline for free and close talk for this battle."] });
+        why: [joinHelp(s, npc, offer), refuseHelp(npc)] });
       return "joinYou";
     }
     if (r < talk && H.MindDuel) return "talk";   // Mind duel: the handler opens a battle of minds instead of the old hold+offer
-    if (r < talk) {
+    if (r < talk && kind !== "minds") {
       const holdRounds = has(t, "perfectConcentration") ? (s.rules?.concentration?.perfect?.holdRounds ?? rules.holdRounds) : rules.holdRounds;
       s.parley.holds[`${t.id}>${npc.id}`] = s.round + holdRounds;
       makeOffer(s, npc, t, kind, H);
@@ -526,10 +530,12 @@
     if (accept) {
       persuade(s, npc, a);
       H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} accepts. ${name(a)} and ${name(npc)} come to terms. ${outNow(s, npc)}` });
+    } else if (fromWinner(offer)) {   // O4c: the offers close, the conversation doesn't
+      (s.parley.refused ||= {})[npc.id] = s.round; delete s.parley.offers[npc.id];
+      H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} declines ${name(npc)}'s ${offer.letGo ? "offer" : "invitation"}. ${name(npc)} makes ${name(a)} no more offers this battle, but can still open a battle of minds.` });
     } else {
       lock(s, a.id, npc.id);
-      const what = offer.kind === "joinYou" ? "invitation" : "terms";
-      H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} declines ${name(npc)}'s ${what}. Talk is closed between them for the rest of the battle.` });
+      H.log(s, { kind: "parley", actor: a.id, target: npc.id, text: `${name(a)} declines ${name(npc)}'s terms. Talk is closed between them for the rest of the battle.` });
     }
     return null;
   }
@@ -569,6 +575,7 @@
         const option = { from: t.id, name: name(t), kind: o.kind || "standDown" };
         if (o.kind === "pass") { option.help = passHelp(s, t, o); if (o.letGo) option.letGo = true; }
         if (o.kind === "joinYou") option.help = joinHelp(s, t, o);
+        if (fromWinner(o)) option.refuseHelp = refuseHelp(t);
         out.offers.push(option);
       }
     }
