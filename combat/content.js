@@ -111,6 +111,11 @@
       // late (a reactive answer catches this share instead of rushed), and return fire at that shooter is cut by its cover.
       fromCover: { rushed: 0.25 }, ai: { learn: true, debtPain: 1, apWeight: 0.1, pfWeight: 0.3, returnedWeight: 1, keep: 2, answerBarWeight: 0.15, inspirationWeight: 3,   // an answer ultimate gives up this share of what its bar would deal on his own turn (not when the blow would kill); 1 Inspiration is worth this much
       dodge: { on: true, lowLf: 1, chunk: 5, lethal: 1, inevitable: 0.5 } } },
+    // Seen attacks (muse-seen-attacks-spec SA1; R-20261222-50, -54, -55, -78): the quick Guard anyone may take against an unannounced attack they see coming,
+    // near or far. guard: what a covered hit is multiplied by (half of what a full Guard stops). landsAt: the standing order's size; an unannounced hit this
+    // small lands without stopping the game and keeps the reaction. reactionPrice: Life Force the computer wants saved before it spends its one reaction so.
+    // Off unless the battle asks (E.create seenAttacks: true): the game's own battles do (ui.js), tests and recorded replays don't.
+    seenAttacks: { on: false, guard: 0.75, landsAt: 10, ai: { reactionPrice: 3 } },
     reactionDodgeApCost: 50,                     // defensive reposition costs half a turn; off-turn dodges become next-turn AP debt
     keptTool: { hpAdd: 4, range: 1 },             // once per friendly workstation, at a nearby craftsman's turn start
     // Mastery (Mala, 2026-10-13): the trait a Student earns on reaching Master. Ultimates need no charge and spend none
@@ -436,11 +441,21 @@
     // with `line`. ai: what her AI scores (damage scale, class-runtime aiValue): Apex while Charged with the Quarry adjacent, and
     // Planted Feet while Charged with an enemy that can move her (a knockback, pull or swap technique) within `plantedNear`.
     bigGameHunter: { catalogued: { known: 3, line: "Catalogued." }, ai: { apexCharged: 8, plantedFeet: 4, plantedNear: 3 } },
-    treasureHunter: { compassApOff: 10, idolStepTiles: 3, relicPathTurns: 2, secondClaimsPerBattle: 1,
+    // Dig (TD2, claude-treasure-dig-spec; R-20261205-67, -68, -71): anyone turns over the ground under them or beside them, each tile once a battle.
+    // base: the chance to find something; hunter: the Treasure Hunter's; observed: added when the digger's side Observed the place this battle, or a
+    // cache rumor of theirs marks the tile; cap: the most a roll can reach. A cache Verify has proved is certain. shovelSpawn: how often he starts
+    // with a Digger's Shovel. general: what lies under a map with no finds of its own (weights); cache: the better table a proved cache holds.
+    dig: { ap: 30, base: 0.2, observed: 0.25, hunter: 0.9, cap: 0.95, shovelSpawn: 0.4,
+      general: { trailMix: 5, grayRock: 5, loosePages: 5, earthenwareJar: 4, diggersShovel: 1 },
+      cache: { redCrystal: 4, crystalPotion: 4, geode: 3, crystalCluster: 3, diggersShovel: 2 } },
+    treasureHunter: { compassApOff: 10, idolStepTiles: 3, relicPathTurns: 2, secondClaimsPerBattle: 1, goldFormsPerBattle: 3, relicRounds: 3,
+      trinkets: ["loosePages", "cologneBottle", "driedBerries", "grayRock"],   // TD1 (claude-treasure-dig-spec): what Chandrahasa cuts loose from a foe who carries nothing
       ai: { survey: 6, idolClaimPerPickup: 5, idolClaimCap: 12, relicPath: 6, secondClaim: 5, nearTiles: 6 } },
     // Paradox FR1a (claude-formal-rabbit-spec): whoever equips it. ai: horn math on the damage scale (ΦF × 0.3, rules.aiLedger reserve):
-    // ending one benefited effect is worth endedBenefit; forcing the dilemma is worth dilemmaPremium to the caster.
-    paradox: { stackCap: 3, ai: { endedBenefit: 1.5, dilemmaPremium: 0.5 } },
+    // ending one benefited effect is worth endedBenefit; forcing the dilemma is worth dilemmaPremium to the caster; a stack planted on
+    // a foe who can't pay is worth plantedStack more; apWeight is an AP lost. unpaidAp: Barber's Blade takes this much AP from the
+    // next turn for each stack a foe can't pay, unpaidApMax at most a cast (R-20261222-47, starting figures; the Blade's text says both).
+    paradox: { stackCap: 3, unpaidAp: 10, unpaidApMax: 30, ai: { endedBenefit: 1.5, dilemmaPremium: 0.5, plantedStack: 0.75, apWeight: 0.1 } },
     // AI ledgers (least-used build, 2026-10-12): score() prices what previews can't show. Threat: protection is worth
     // the incoming LF it stops on covered allies (cover fractions per effect), capped by the protector's own LF.
     // Info: an observe-on-hit rider or focus mark is worth hidden cards × perCard when it lands. Order: threat → info.
@@ -1744,7 +1759,7 @@
     effectCategory: "conditional", domains: ["ideas", "action", "self"],
     mechanism: "Spend 1 Inspiration, no action: one item that already turned you gold this battle can do it once more (the one lying nearest on the field, or the last one you used). Once a battle.",
     newEffect: "removes one item id from unit.relicUsed; unit.secondClaims counts the use (cap rules.treasureHunter.secondClaimsPerBattle).",
-    reveal: "Second Claim needs an item he has already turned to gold with, and it is once a battle. He is still gold with one treasure at a time.",
+    reveal: "Second Claim needs an item he has already turned to gold with, and it is once a battle. He is still gold with one treasure at a time, and three times a battle at most.",
     price: "1 Inspiration.",
     counter: "Pick the cracked treasure up yourself before he walks back to it.",
     teaches: "A second claim on the same find costs more than the first." };

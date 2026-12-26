@@ -1,5 +1,5 @@
 "use strict";
-// Actions, the items family: takeFromCart, dropItem, digBackpack, cook, playCard, showHand, useItem, catchFish.
+// Actions, the items family: digGround, takeFromCart, dropItem, digBackpack, cook, playCard, showHand, useItem, catchFish.
 // Split out of actions.js on 2026-11-11 (tools/split-actions.mjs, action seams A2; the map is tools/action-families.json,
 // the lookup docs/action-families.md). Not a module in its own right and not in engine.js's ENGINE_PARTS: actions.js
 // installs it with the host object H and K, the names actions.js has in its own scope (K.handlers is the action table).
@@ -32,7 +32,88 @@
       if (songs.length) lines.push(open ? `It remembers ${songs.map((id) => C.abilities[id]?.name || id).join(" and ")}.` : "Its song stays silent this battle: a foe has to see through it first, and then it sings in later battles.");
       log(s, { kind: "deed", deed: "wentMasked", actor: a.id, text: lines.join(" ") });
     }
+    // ── Dig (TD2, claude-treasure-dig-spec; R-20261205-67). Not "Dig in Backpack" (digBackpack below): this one turns over the ground. Anyone can,
+    // on their own tile or one beside them they can see, once a tile a battle. s.dugTiles: which tiles are turned over. s.caches: buried things a
+    // Treasure Hunter's Survey spoke of ({ at, side, truth, proved }), which last until they are settled or dug up. They are not s.rumors: those
+    // fade in two rounds and other techniques read them. The numbers are rules.dig in content.js.
+    const R = (s) => s.rules.dig, SHOVEL = "diggersShovel";
+    const isHunter = (u) => u?.character === "treasure_hunter", at2 = (q, x, y) => q[0] === x && q[1] === y;
+    // A rumor belongs to the side that heard it. A cache Verify has proved was said aloud, so it is there for whoever digs next.
+    const cacheAt = (s, side, x, y) => { const here = (s.caches || []).filter((c) => at2(c.at, x, y)); return here.find((c) => c.proved) || here.find((c) => c.side === side); };
+    function digCost(s, a) {   // a shovel worn in the tool slot, brought along, or picked up here
+      const carried = (a.inventory || []).includes(SHOVEL) ? accountItems?.equipment?.[SHOVEL]?.passive?.digAp : null;
+      return Math.min(R(s).ap, ...[a.passives?.digAp, carried].filter((n) => n > 0));
+    }
+    function digOdds(s, a, x, y) {
+      const D = R(s), c = cacheAt(s, a.side, x, y);
+      if (c?.proved) return 1;
+      return Math.min(D.cap, (isHunter(a) ? D.hunter : D.base) + (s.placeSeen?.[a.side] || c ? D.observed : 0));
+    }
+    const closed = (s, x, y) => {   // ground nobody can dig, whoever asks
+      const t = tileAt(s, x, y), o = (s.arena.objects || []).find((q) => q.x === x && q.y === y && q.hp !== 0);
+      return t.blocksMove || H.waterAt(s, x, y) || (t.tags || []).some((g) => ["water", "bridge", "structure", "floe", "ice"].includes(g)) || !!barrierAt(s, x, y) || (!!o && (o.blocksMove || o.form !== "groundcover"));
+    };
+    function digNo(s, a, at) {
+      if (!R(s) || !pickupRules) return "There is nothing to dig for here.";
+      if (!Array.isArray(at) || at.length !== 2 || !inside(s, at[0], at[1])) return "Choose a tile to dig.";
+      const [x, y] = at, on = actorAt(s, x, y);
+      if (dist(s, a.x, a.y, x, y) > 1 || !hasSight(s, a.x, a.y, x, y)) return "Dig where you stand, or on a tile beside you that you can see.";
+      if ((s.site?.tiles || []).some((q) => at2(q, x, y))) return "This is a dig site. Document it; its layers aren't to be dug by chance.";
+      if (closed(s, x, y)) return "There is no open ground to dig here.";
+      if (on && on.id !== a.id) return "Someone is standing there.";   // no name: they may be hidden
+      if (s.dugTiles?.[`${x},${y}`]) return "This ground has already been dug.";
+      if ((s.arena.pickups || []).some((q) => q.x === x && q.y === y)) return "Something is already lying there. Pick it up first.";
+      return null;
+    }
+    H.Dig = {
+      cost: digCost, odds: digOdds, refusal: digNo,
+      tiles: (s, a) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [a.x + dx, a.y + dy]).filter((at) => !digNo(s, a, at)),
+      // His Survey also reads the ground (engine/resolve.js): one cache on open ground within reach, as uncertain as any rumor, while his side has none unsettled.
+      surveyCache(s, a) {
+        const F = C.concepts.discovery.finds;
+        if (s.preview || !R(s) || !isHunter(a) || (s.caches || []).some((c) => c.side === a.side && !c.proved)) return false;
+        const site = new Set((s.site?.tiles || []).map((q) => q.join(","))), open = [];
+        for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++)
+          if (dist(s, a.x, a.y, x, y) <= F.surveyRange && !at2([a.x, a.y], x, y) && !closed(s, x, y) && !actorAt(s, x, y) && !site.has(`${x},${y}`) && !s.dugTiles?.[`${x},${y}`]
+            && !cacheAt(s, a.side, x, y) && !(s.arena.pickups || []).some((q) => q.x === x && q.y === y)) open.push([x, y]);
+        if (!open.length) return false;
+        const tag = `${s.seed}:cache:${a.id}:${s.round}:${Object.keys(s.dugTiles || {}).length}`, at = open[Math.floor(H.seededChance(`${tag}:tile`) * open.length)];
+        (s.caches ||= []).push({ at, side: a.side, truth: H.seededChance(tag) >= F.rumorFalse, proved: false });
+        log(s, { kind: "rumor", actor: a.id, tiles: [at], text: `${a.name}'s compass dips at (${at.join(",")}): something is buried here.`,
+          why: [`${Math.round(F.rumorFalse * 100)}% of rumors point at nothing. Digging there is likelier to find something; Verify settles it, and a true cache is certain.`] });
+        return true;
+      },
+      verifyCache(s, a, x, y) {
+        const c = cacheAt(s, a.side, x, y); if (!c || c.proved) return false;
+        if (c.truth) c.proved = true; else s.caches = s.caches.filter((q) => q !== c);
+        log(s, { kind: "verify", actor: a.id, tiles: [[x, y]], text: c.truth ? `${a.name} verifies (${x},${y}): true, a cache is buried here. The next Dig there finds it.` : `${a.name} verifies (${x},${y}): a dead end. Nothing is buried here.` });
+        return true;
+      },
+      // R-20261205-71: a seeded share of Treasure Hunters bring one, never over a tool the player chose or a scenario gave him.
+      spawnShovel(s, a, ch, opts, passives) {
+        const D = R(s), tool = (id) => accountItems?.equipment?.[id]?.slot === "tool";
+        if (!D || a.character !== "treasure_hunter" || a.tool || ch.tool || passives.digAp || !accountItems?.equipment?.[SHOVEL]) return;
+        if (a.id === "player" && (opts.equippedGear || []).some(tool)) return;
+        if (H.seededChance(`${s.seed}:shovel:${a.id}`) < D.shovelSpawn) passives.digAp = accountItems.equipment[SHOVEL].passive.digAp;
+      },
+    };
     const family = {
+      digGround(s, a, act) {
+        const no = digNo(s, a, act.at); if (no) return no;
+        const [x, y] = act.at, k = `${x},${y}`, odds = digOdds(s, a, x, y), c = cacheAt(s, a.side, x, y);
+        const spend = spendTempo(s, a, digCost(s, a), "Dig"); if (spend) return spend;
+        if (s.preview) return;   // a preview says what it costs, never what is down there
+        (s.dugTiles ||= {})[k] = true;
+        if (s.caches) s.caches = s.caches.filter((q) => !at2(q.at, x, y));   // the ground is open: whoever spoke of a cache here, it is settled
+        const pct = `${Math.round(odds * 100)}% to find something.`;
+        if (H.seededChance(`${s.seed}:dig:${k}`) >= odds) { log(s, { kind: "dig", actor: a.id, tiles: [[x, y]], text: `${a.name} digs at (${k}). Nothing but dirt.`, why: [pct] }); return; }
+        const D = R(s), pool = c?.proved ? D.cache : (s.arena.archetype && pickupRules?.digPool?.(s.arena.archetype)) || D.general;
+        const item = pickupRules.weighted(H.seededChance(`${s.seed}:dig-find:${k}`), pool), n = Math.max(0, ...(s.arena.pickups || []).map((q) => +String(q.id).slice(1) || 0)) + 1;
+        s.arena = { ...s.arena, pickups: [...(s.arena.pickups || []), { id: `i${n}`, item, x, y, dugBy: a.id }] };
+        const name = pickupRules.sources?.[item]?.name || accountItems?.consumables?.[item]?.name || item;
+        log(s, { kind: "dig", actor: a.id, item, tiles: [[x, y]], text: `${a.name} digs at (${k}) and turns up ${name}.`, why: [pct, "It lies where it was dug. Anyone can take it."] });
+        if (a.x === x && a.y === y && !H.States?.relicClaim?.(s, a)) H.syncPickup(s, a);   // dug from under their own feet: they are already standing on it
+      },
       takeFromCart(s, a, act) {   // an ally beside the Maid takes an item out of her cart (Mala, 2026-10-14; classes/class-runtime.js cartOf)
         const maid = s.actors[act.from], cart = ClassRuntime?.cartOf?.(s, maid);
         if (!maid || maid.defeated || !cart) return "There is no Maid's cart to take from.";
@@ -135,7 +216,7 @@
           if (lfFull && !otherBenefit && !hurtBeside.length && (!effect.phiForce || pfFull)) return "Life Force is already full.";
           if (pfFull && !otherBenefit && !effect.heal) return "ΦF is already full.";
           if (effect.ultCharge && (a.ultimateCharge || 0) >= s.rules.ultimateChargeMax) return "Your ultimate charge is already full.";
-          if (effect.placeBarrier && (actorAt(s, at[0], at[1]) || barrierAt(s, at[0], at[1]) || tileAt(s, at[0], at[1]).blocksMove)) return "Choose an empty floor tile for the sandbag.";
+          if (effect.placeBarrier && (actorAt(s, at[0], at[1]) || barrierAt(s, at[0], at[1]) || tileAt(s, at[0], at[1]).blocksMove)) return `Choose an empty floor tile for the ${accountItem.name.toLowerCase()}.`;
           const useAp = Cooking()?.useCost(item, s.rules.actionCosts.utility, a) ?? s.rules.actionCosts.utility;   // food by preparation, other consumables 10 AP or 5 for legendary (account/cooking.js)
           const spendError = spendTempo(s, a, useAp, `Use ${accountItem.name}`); if (spendError) return spendError;
           a.inventory.splice(a.inventory.indexOf(item), 1);
@@ -279,6 +360,12 @@
           }
         }
         return rows;
+      } },
+      digGround: { type: "digGround", drawer: "act", options(s, a, extra = {}) {   // TD2: one row a tile, each with its own odds
+        if (!R(s)) return [];
+        const cost = Math.round(digCost(s, a) * (H.costMul?.(s, a) || 1));
+        return H.Dig.tiles(s, a).map((at) => judge(s, { type: "digGround", actor: a.id, at }, extra,
+          `Dig ${at2(at, a.x, a.y) ? "here" : `at (${at.join(",")})`} · ${Math.round(digOdds(s, a, at[0], at[1]) * 100)}% · ${cost} AP`, cost, "Turn over the ground, once a tile. A find lies where it was dug, and anyone can take it."));
       } },
     };
     H.actionCards ||= {};

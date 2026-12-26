@@ -10,6 +10,7 @@
 //   swallow(account, index, monsters?)            → { ok, account, learned, line } | { ok: false, error }
 //   tracker(account)                   → [{ key, name, swallowed, need, learned, held }] (every creature you have touched)
 //   trackerLine(row)                   → "Feral pig · 2 of 3 swallowed" / "Feral pig · Learned"
+//   uses(account, index)               → { only, canSwallow, call, keep } (what this bead can do, in the words the bead list shows)
 //   captureLines(before, after, account) → battle-over lines for beads a battle added
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -37,6 +38,7 @@
     return out;
   }
   const need = (b) => b?.kind === "dream" ? RULES.dream : (b?.maxLF || 0) >= RULES.bigLF ? RULES.big : RULES.wild;
+  const ONLY_ONE = { sasquatch: "There is only one Sasquatch, so his bead can't be swallowed." };   // Mala, R-20261225-68
   const learnedOf = (a) => Array.isArray(a?.beastSummons) ? a.beastSummons : [];
   const isLearned = (a, key) => learnedOf(a).some((x) => x.key === key);
   function swallow(account, index, monsters = null) {
@@ -44,6 +46,7 @@
     if (!b) return { ok: false, error: "No bead there to swallow." };
     if (monsters && !carriable(b, monsters)) return { ok: false, error: `${b.name || "That bead"} holds no creature to learn: keep it as a trophy or a stake.` };   // a person or legacy bead can never be summoned (audit 1.3.449)
     if (b.kind === "gaia") return { ok: false, error: "Gaia is not a bead: she answers as a summon already." };
+    if (ONLY_ONE[b.kind]) return { ok: false, error: ONLY_ONE[b.kind] };
     const key = keyOf(b), n = need(b);
     if (isLearned(account, key)) return { ok: false, error: `${b.name} is learned already: it answers your summons. Keep the bead to release it.` };
     const counts = { ...(account.beadSwallows || {}) }, got = (counts[key] || 0) + 1; counts[key] = got;
@@ -62,9 +65,18 @@
     for (const b of account?.beads || []) { const k = keyOf(b); const r = rows.get(k) || { key: k, name: b.name, need: need(b), held: 0 }; r.held++; rows.set(k, r); }
     for (const l of learnedOf(account)) if (!rows.has(l.key)) rows.set(l.key, { key: l.key, name: l.name, need: need(l), held: 0 });
     for (const k of Object.keys(counts)) if (!rows.has(k)) rows.set(k, { key: k, name: k.replace(/^dream:/, ""), need: k.startsWith("dream:") ? RULES.dream : RULES.wild, held: 0 });
-    return [...rows.values()].map((r) => ({ ...r, swallowed: Math.min(r.need, counts[r.key] || 0), learned: isLearned(account, r.key) }));
+    return [...rows.values()].filter((r) => !ONLY_ONE[r.key] || isLearned(account, r.key)).map((r) => ({ ...r, swallowed: Math.min(r.need, counts[r.key] || 0), learned: isLearned(account, r.key) }));
   }
   const trackerLine = (r) => r.learned ? `${r.name} · Learned` : `${r.name} · ${r.swallowed} of ${r.need} swallowed`;
+  // The bead list's words (Mala, 2026-12-25: she read "you need 5 to summon him" as the price of calling a Sasquatch). Calling comes first.
+  function uses(account, index) {
+    const b = (account?.beads || [])[index]; if (!b) return null;
+    const r = tracker(account).find((x) => x.key === keyOf(b)) || { held: 1 }, stays = b.kind === "dream" && b.mind;
+    const call = `One bead calls it once: in a battle, open Rituals and choose Release bead. It fights beside you with ${Math.max(1, Math.ceil((b.maxLF || 20) * 0.5))} LF ${stays ? "until the battle ends" : "for three turns"}, and the bead is spent.`;
+    const keep = r.learned ? "You have learned this creature, so you can also call it once a battle without a bead."
+      : ONLY_ONE[b.kind] || `Or swallow it here. Swallow ${r.need} and you learn the creature for good, to call once a battle without a bead. ${r.swallowed} of ${r.need} so far.`;
+    return { only: r.held === 1, canSwallow: !r.learned && !ONLY_ONE[b.kind], call, keep };
+  }
   // Beads a battle added: "you hold one more", with where that creature's tracker stands.
   function captureLines(before, after, account) {
     const count = (list) => { const m = {}; for (const b of list || []) { const k = keyOf(b); m[k] = (m[k] || 0) + 1; } return m; };
@@ -73,9 +85,9 @@
       const k = keyOf(b); if ((now[k] || 0) <= (was[k] || 0)) continue; was[k] = now[k];
       const r = tracker(account).find((x) => x.key === k);
       const disp = (b.name || b.kind || "bead").replace(/ bead$/, "");   // legacy wager beads already end in "'s bead"
-      out.push(r?.learned ? `${disp} bead captured: you hold ${now[k]}. Already learned.` : `${disp} bead captured: you hold ${now[k]}. Swallowed ${r ? r.swallowed : 0} of ${need(b)}.`);
+      out.push(r?.learned ? `${disp} bead captured: you hold ${now[k]}. Already learned.` : ONLY_ONE[k] ? `${disp} bead captured: you hold ${now[k]}.` : `${disp} bead captured: you hold ${now[k]}. Swallowed ${r ? r.swallowed : 0} of ${need(b)}.`);
     }
     return out;
   }
-  return { RULES, keyOf, need, swallow, tracker, trackerLine, captureLines, carriable, benched, withoutEscrow, isStaked };
+  return { RULES, keyOf, need, swallow, tracker, trackerLine, uses, captureLines, carriable, benched, withoutEscrow, isStaked };
 });

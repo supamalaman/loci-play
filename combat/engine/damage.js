@@ -607,7 +607,7 @@
       const divineHit = divineStore ? (divineStore[damageType] || 0) + (potency > 0 ? 1 : 0) : 0;
       if (divineStore && potency > 0) divineStore[damageType] = divineHit;
       const divineMultiplier = isTakeoffUnit(tgt) ? 1 : divineHit >= 3 ? autoRules.laterHitMultiplier : divineHit === 2 ? autoRules.secondHitMultiplier : 1;
-      let braceMultiplier = 1, physicallyBlocked = false;
+      let braceMultiplier = 1, physicallyBlocked = false; const beforeCover = mult;
       // The stance covers its own line. A hit is halved once (R-20261213-125): beside a Guard the better of the two counts, never both.
       const stance = tgt.status.stance, hitLine = stance && potency > 0 && !inst?.directHit && !sealedHit && !inst?.bypassGuard ? attackLine(s, src, tgt, inst) : null, covered = !!hitLine && hitLine === stance.line;
       let stanceMultiplier = covered ? s.rules.guardMultiplier : 1;
@@ -638,6 +638,9 @@
         if (stanceMultiplier < 1) { physicallyBlocked = mult > 0 && roundFn(s)(potency * mult) > roundFn(s)(potency * mult * stanceMultiplier); mult *= stanceMultiplier; notes.push(`${tgt.name}'s ${name} covers the ${hitLine} line: ×${stanceMultiplier}.`); }
         else if (!covered) notes.push(`${tgt.name}'s ${name} covers the ${stance.line} line; this comes in ${hitLine}.`);
       }
+      // The quick Guard (window.js, R-20261222-50): a hit is halved once, so it only makes up the difference to a weaker Guard and adds nothing to a stronger one.
+      { const quick = potency > 0 && !inst?.directHit && !sealedHit && inst?.quickGuard?.[tgt.id], had = beforeCover > 0 ? mult / beforeCover * (hasAdaptation ? braceMultiplier : 1) : 0;
+        if (quick && had > quick) { physicallyBlocked ||= roundFn(s)(potency * mult) > roundFn(s)(potency * mult * quick / had); mult *= quick / had; notes.push(`${tgt.name} braces quickly (quick Guard): ×${quick}.`); } }
       if (covered && (inst?.announce || inst?.delayed) && !s.preview) {
         log(s, { kind: "deed", deed: "stanceHeavyAnswer", actor: tgt.id, text: `${tgt.name} answers a heavy attack from ${s.rules.stance.names[stance.line]}.` });
         if ((tgt.perkMods?.ranks?.riposte || 0) > 0) {
@@ -1095,7 +1098,7 @@
       }
       if (terrain.hazard > 0 && !target.defeated && !fold) {
         if((s.treeBraces||[]).some(b=>b.x===x&&b.y===y&&s.actors[b.owner]?.ownerTurns<b.expiresAt)){
-          log(s,{kind:"posture",actor:source?.id||target.id,target:target.id,tiles:[[x,y]],text:`${terrain.name} hazard is suppressed by the Arborist's tree brace.`,why:["The brace affects the shared tree edge only and lasts only as long as its Shield Wall."]});syncPickup(s,target);return;
+          log(s,{kind:"posture",actor:source?.id||target.id,target:target.id,tiles:[[x,y]],text:`${terrain.name} hazard is suppressed by the Arborist's tree brace.`,why:["The brace affects the shared tree edge only and lasts only as long as its Shield Wall."]});if (!H.States?.relicClaim?.(s, target)) syncPickup(s,target);return;
         }
         if (target.passives?.hazardImmune) {
           log(s, { kind: "resist", actor: target.id, target: target.id, tiles: [[x, y]], text: `${target.name} is immune to the ${terrain.name} entry hazard.`, why: ["Hazard immunity prevents this terrain-entry hit."] });

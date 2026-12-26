@@ -3,6 +3,73 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.616",
+      "date": "2026-12-25",
+      "items": [
+        {
+          "kind": "art",
+          "text": "Aziza's human form has clean edges now, without the black flecks around her.",
+          "shelf": "claude-aziza-fleck-recut-cut"
+        },
+        {
+          "kind": "new",
+          "text": "The dream werewolf and dream zombie are redrawn, with new moves and faces of their own.",
+          "shelf": "claude-dream-pair-recut-cut"
+        },
+        {
+          "kind": "new",
+          "text": "The Inner Child, Ancestral Fox, Crystal, Rooster and Monkey King have new fallen pictures.",
+          "shelf": "claude-fallen-six-cut"
+        },
+        {
+          "kind": "changed",
+          "text": "Barber's Blade takes 10 AP from the next turn of a foe who can't pay, for each stack, 30 at most.",
+          "shelf": "claude-fidlock-pr1-build"
+        },
+        {
+          "kind": "art",
+          "text": "Cleaner pictures for the Coin Pile and the communed Hibiscus and Monstera. The Hibiscus guards in a ring of light.",
+          "shelf": "claude-hibiscus-monstera-recut-cut"
+        },
+        {
+          "kind": "changed",
+          "text": "The Treasure Hunter cuts loot out of his foes now, and can turn gold on it, up to three times a battle.",
+          "shelf": "claude-spindrift-td1-build"
+        },
+        {
+          "kind": "new",
+          "text": "Anyone can dig the ground for something useful, and the Treasure Hunter nearly always finds it. Look for a shovel.",
+          "shelf": "claude-spindrift-td2-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Other fighters can now sit on a bench or arm themselves at a weapon stand, just as you can.",
+          "shelf": "claude-sprint-ix5-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Seize and Controlled Removal no longer waste themselves on a status that has already run out.",
+          "shelf": "claude-sprint-td1b-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Your bead list says what one bead does. Swallowing your only one asks first.",
+          "shelf": "claude-tompion-beads-build"
+        },
+        {
+          "kind": "new",
+          "text": "See an attack coming? Brace with a Quick Guard. Small hits now land without stopping the fight.",
+          "shelf": "claude-waterway-sa1-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Burlesque Dancer's Spotlight and Tease tax Strikes, watching foes pay 1 ΦF at turn end, and misses draw a Fan Dance flourish.",
+          "shelf": "gemini-halyard-bs1-build"
+        }
+      ],
+      "behindTheScenes": 0
+    },
+    {
       "version": "1.3.615",
       "date": "2026-12-25",
       "items": [
@@ -370,58 +437,6 @@
         }
       ],
       "behindTheScenes": 8
-    },
-    {
-      "version": "1.3.613",
-      "date": "2026-12-24",
-      "items": [
-        {
-          "kind": "fixed",
-          "text": "A battle no longer breaks when the fighter who declared Due Process falls.",
-          "shelf": "claude-law-holder-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Perks you buy now work for you alone. Summons, Kaiba and officers no longer borrow them.",
-          "shelf": "claude-waterway-cp-build"
-        },
-        {
-          "kind": "changed",
-          "text": "The Super Villain, the Christmas Villain and the police call now talk in the talk box, with portraits.",
-          "shelf": "claude-waterway-d3-build"
-        },
-        {
-          "kind": "new",
-          "text": "Missed a line? What was said, beside the battle log, keeps every line spoken in this battle.",
-          "shelf": "claude-waterway-d4-build"
-        },
-        {
-          "kind": "changed",
-          "text": "The Gladiatrix now waits for her third lamp before she cuts, if she has a trick ready.",
-          "shelf": "claude-waterway-gl1b-build"
-        },
-        {
-          "kind": "new",
-          "text": "Duck Goliath waits in Four Stones. Running lights his stones; shove him and two go dark.",
-          "shelf": "claude-waterway-hg2-build"
-        },
-        {
-          "kind": "new",
-          "text": "The perk Moving Target: Greedigut's Notice takes 10 less from you per rank.",
-          "shelf": "claude-waterway-hl2p-build"
-        },
-        {
-          "kind": "new",
-          "text": "See the turn order in battle: a row of faces shows who acts now and who comes next.",
-          "shelf": "claude-waterway-in3-build"
-        },
-        {
-          "kind": "new",
-          "text": "Enemies with reserve concepts now swap when their ready secondary kit is spent.",
-          "shelf": "muse-ai-full-kit-kf1-build"
-        }
-      ],
-      "behindTheScenes": 4
     }
   ]
 };

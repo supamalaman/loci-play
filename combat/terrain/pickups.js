@@ -26,6 +26,14 @@
     fish:        { name: "Raw salema",         biomes: {}, near: ["w", "~"], text: "A salema porgy, fresh from the water. Eat it for vivid dreams." },
     feather:     { name: "Feathers",            biomes: {}, near: [], text: "Flight feathers where a bird fell. Crafting material: carry them to the end of the battle, and at the Kiln 4 feathers and 30 Seeds make or mend a Feather cape." },   // W4: ducks, chicken and moa kills can drop it (R-20261127-15)
   };
+  // TD1 (claude-treasure-dig-spec; R-20261205-67): what the Treasure Hunter's Seize pulls loose. Never placed on a map (no biomes, as the coolant cell).
+  Object.assign(sources, {
+    seizedRelic:   { name: "Seized relic",    biomes: {}, near: [], text: "A status the Treasure Hunter pulled loose. Its owner can step onto it to take it back." },
+  });
+  // TD2 (R-20261205-68): a shovel lying in the field, or dug up. `rare`: no pool below draws it; now and then it takes the place of a map's first pair.
+  Object.assign(sources, {
+    diggersShovel: { name: "Digger's Shovel", rare: true, biomes: { terrace: 1, quarry: 1 }, near: [], text: "A short, worn shovel. While you carry it, Dig costs 10 AP. It stays behind when the battle ends." },
+  });
   // Food the account catalog already defines (account/items-data.js consumables). `weight` is its share of the one edible pair a
   // biome gets; the item's own effect (heal, ultCharge) is what useItem applies, so nothing is repeated here.
   const edibleSources = {
@@ -66,7 +74,7 @@
   // Damaged-but-standing objects (the loosePanels trait) shake something small loose: same shape, gentler table.
   const shakenDrops = [["dataCenter", "coolantCell", 1]];
   const fruitTrees = ["milo", "kukui", "monkeypod", "kiawe", "kou"];
-  const rules = { slots: 2, pairs: [1, 2], ediblePairs: 1, jarPairs: 1 };
+  const rules = { slots: 2, pairs: [1, 2], ediblePairs: 1, jarPairs: 1, shovelChance: 0.15 };
 
   function roll(seed, tag) {                        // FNV-1a + fmix32 (bare FNV correlates neighbouring keys)
     let h = 2166136261;
@@ -125,9 +133,10 @@
     const taken = new Set(), pickups = [];
     for (let p = 0; p < want; p++) {
       const already = new Set(pickups.map((q) => q.item));        // prefer variety between pairs
-      const pool = Object.fromEntries(Object.entries(sources).map(([k, s]) => [k, (s.biomes[biome] || 0) * (already.has(k) ? 0.25 : 1)]));
+      const pool = Object.fromEntries(Object.entries(sources).map(([k, s]) => [k, (s.rare ? 0 : s.biomes[biome] || 0) * (already.has(k) ? 0.25 : 1)]));
       if (!Object.values(pool).some((v) => v > 0)) break;   // a setting no field item grows in (the ship's interior): none are placed (Terrain: Visitor Ship Interior crashed here)
-      const item = weighted(roll(seed, "item" + p), pool), src = sources[item];
+      const shovel = p === 0 && sources.diggersShovel.biomes[biome] && roll(seed, "shovel") < rules.shovelChance;   // TD2: on its own roll, so every map without one is as it was
+      const item = shovel ? "diggersShovel" : weighted(roll(seed, "item" + p), pool), src = sources[item];
       placePair(arena, src, item, taken, pickups, seed, "c" + p);
     }
     // Food: its own pass and its own roll tags, so the pairs above are exactly what they were. A biome nothing edible grows in gets none.
@@ -146,10 +155,15 @@
     }
     return { ...arena, pickups: [...(arena.pickups || []), ...pickups] };
   }
+  // What the ground here can hold (Dig, engine/actions-items.js): this biome's field items and food by their own weights, or null where nothing is found.
+  function digPool(biome) {
+    const pool = Object.fromEntries(Object.entries({ ...sources, ...edibleSources }).map(([k, s]) => [k, s.rare ? 0 : s.biomes[biome] || 0]).filter(([, w]) => w > 0));
+    return Object.keys(pool).length ? pool : null;
+  }
 
   // A unit stepping onto (or ending on) a pickup tile takes it if a slot is free.
   function collect(arena, unit, inventory = [], capacity = rules.slots) {
-    const p = (arena.pickups || []).find((q) => q.x === unit.x && q.y === unit.y);
+    const p = (arena.pickups || []).find((q) => q.x === unit.x && q.y === unit.y && !q.relic);   // a seized relic (TD1, engine/states.js) is a status: nobody pockets it
     if (!p) return { arena, inventory, event: null };
     const label = named[p.item]?.name || p.name || p.item;   // loot v1: battle consumables aren't in sources; never crash on the name
     if (capacity <= 0) return { arena, inventory, event: null };   // no hands, no announcement (Mala 2026-10-22: 0-slot units spammed pickupFull twice a move)
@@ -183,5 +197,5 @@
     return { arena: { ...arena, pickups: [...(arena.pickups || []), ...added] }, events: out };
   }
 
-  return { placePickups, collect, dropsFrom, sources: named, edibleSources, jarSources, drops, shakenDrops, rules };
+  return { placePickups, digPool, weighted, collect, dropsFrom, sources: named, edibleSources, jarSources, drops, shakenDrops, rules };
 });

@@ -334,8 +334,8 @@
     // the roster-ready gate (tests/class-build.test.mjs) applies. Sun Ward (answer-only) and Second Claim (his Crescendo) are pair-gated in content.js, outside the kit of six.
     treasure_hunter: B(["survey", "verify", "chandrahasa", "seize", "idolClaim", "relicPath"], { primaryBasic: "survey", primaryRefined: "verify", secondaryBasic: "chandrahasa", secondaryRefined: "seize" }, {
       pack_strong: { trigger: "a shove or knock while he carries treasure (the relicGold state), or later in the round its gold cracked", effect: { knockbackLess: 1 }, bound: "minimum 0; only while gold or in the round the gold cracks", counter: "Crack the gold first: the first blow that lands ends the form." },
-      gold_fever: { trigger: "he chooses where to step", effect: { moveBias: "toward unclaimed pickups" }, bound: "not while a foe at 6 LF or less is within 2 tiles; not toward an item id he already used", counter: "Put loot where you want him; he walks to it." },
-      finders_keepers: { trigger: "someone on the other side picks up the treasure he dropped", effect: { inspiration: 1 }, bound: "once per battle", counter: "Leave the drop on the ground." },
+      gold_fever: { trigger: "he chooses where to step", effect: { moveBias: "toward unclaimed pickups" }, bound: "not while a foe at 6 LF or less is within 2 tiles; not toward a find he already used, nor after his third gold form", counter: "Put loot where you want him; he walks to it." },
+      finders_keepers: { trigger: "someone on the other side takes treasure he dropped or cut loose", effect: { inspiration: 1 }, bound: "once per battle", counter: "Leave the drop on the ground." },
     }, "treasure-hunter"),
     // Lakshmana (Mala, 2026-10-24; docs/lakshmana-build.md): Boundary + Interposition, crew ayodhya. The line, the guard, and the
     // brother who is felled but not slain. Rule 6: every technique works on anyone, stronger on Sita (the line) and Rama (the guard).

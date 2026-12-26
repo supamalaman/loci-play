@@ -7,7 +7,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   const TEN = "tension", GLAM = "glamour", LYR = "lyricism";
   const PAIR = [TEN, GLAM], BLEND = [TEN, LYR];
-  const SIGHT = 6, SPOT_TAX = 4, TEASE_TAX = 3, SMIZE_WARD = 2, FAN_POT = 6, FAN_LEN = 3;
+  const SIGHT = 6, SPOT_TAX = 4, TEASE_TAX = 3, SPOT_STRIKE_AP = 15, TEASE_STRIKE_AP = 10, GAZE_PF = 1, GAZE_CAP = 3, FLOURISH_POT = 6, SMIZE_WARD = 2, FAN_POT = 6, FAN_LEN = 3;
   const STOP_STUN = 30, STOP_BOSS = 15, TORCH_POT = 6, STAGE_AP = 20, ENCORE_MOVE = 1;
   const live = (u) => !!u && !u.defeated && !u.notArrived && !u.escaped && !u.status?.foldedAway;
   const pair = (a) => !!a && a.primary === TEN && a.secondary === GLAM;
@@ -30,26 +30,26 @@
     spotlight: def("Spotlight", [TEN], "basic", SIGHT, {
       cost: 4, pairs: [PAIR, BLEND], freeFirst: "turn", freeFirstFor: ["burlesque_dancer"],
       prerequisites: "Tension + Glamour or Tension + Lyricism equipped.",
-      reveal: "One enemy that can see her within 6 is Spotlit: its next technique on its own turn costs +4 ΦF unless it is aimed at her.",
-      mechanism: "Pull one enemy's gaze: until the end of its next turn, a technique it casts on its own turn that is not aimed at her costs +4 ΦF. Its next cast spends the Spotlight either way, and she gains 1 Inspiration.",
-      potencyDefinition: "No damage. +4 ΦF on the Spotlit enemy's next own-turn technique unless it targets her; the Spotlight ends at that cast. Answers, face-down sets and the ordinary Strike are untaxed and spend nothing.",
+      reveal: `One enemy that can see her within 6 is Spotlit: its next attack on its own turn costs +${SPOT_TAX} ΦF (technique) or +${SPOT_STRIKE_AP} AP (Strike) unless aimed at her.`,
+      mechanism: `Pull one enemy's gaze: until the end of its next turn, its next own-turn attack not aimed at her pays +${SPOT_TAX} ΦF (technique) or +${SPOT_STRIKE_AP} AP (Strike). Its next attack spends the Spotlight either way, and she gains 1 Inspiration.`,
+      potencyDefinition: `No damage. +${SPOT_TAX} ΦF on the Spotlit enemy's next own-turn technique or +${SPOT_STRIKE_AP} AP on its next Strike unless aimed at her; the Spotlight ends at that attack. Answers and face-down sets are untaxed.`,
       targetRule: "One visible hostile within 6 that has line of sight to her.",
       price: "4 ΦF, 25 AP; her first Spotlight on her own turn each round is free.",
       counter: "Break line of sight before she casts, or aim the next technique at her.",
       teaches: "Attention is a price: look at her, or pay to look away.",
-      newEffect: "status.spotlit: +4 ΦF tax until the next cast; 1 Inspiration when spent"
+      newEffect: `status.spotlit: +${SPOT_TAX} ΦF (technique) or +${SPOT_STRIKE_AP} AP (Strike) until the next attack; 1 Inspiration when spent`
     }),
     tease: def("Tease", [TEN], "refined", 0, {
       cost: 5, target: "self", delivery: "field", area: { shape: "radius", radius: SIGHT }, pairs: [PAIR, BLEND],
       prerequisites: "Tension + Glamour or Tension + Lyricism equipped.",
-      reveal: "Every enemy within 6 that can see her pays +3 ΦF on its next technique on its own turn, once.",
-      mechanism: "A promise the room cannot stop watching: every enemy within 6 that can see her is Teased until the end of its next turn; its next technique on its own turn costs +3 ΦF, then the Tease is spent.",
-      potencyDefinition: "No damage. +3 ΦF on each Teased enemy's next technique.",
+      reveal: `Every enemy within 6 that can see her pays +${TEASE_TAX} ΦF (technique) or +${TEASE_STRIKE_AP} AP (Strike) on its next own-turn attack, once.`,
+      mechanism: `A promise the room cannot stop watching: every enemy within 6 that can see her is Teased until the end of its next turn; its next own-turn attack pays +${TEASE_TAX} ΦF (technique) or +${TEASE_STRIKE_AP} AP (Strike), then the Tease is spent.`,
+      potencyDefinition: `No damage. +${TEASE_TAX} ΦF on each Teased enemy's next technique or +${TEASE_STRIKE_AP} AP on its next Strike.`,
       targetRule: "Self; every hostile within 6 with line of sight to her.",
       price: "5 ΦF, 35 AP.",
       counter: "Stand where you cannot see her (behind walls or smoke) or beyond 6 when she casts it.",
       teaches: "A whole room can be taxed for looking.",
-      newEffect: "status.teased: +3 ΦF on the next technique"
+      newEffect: `status.teased: +${TEASE_TAX} ΦF (technique) or +${TEASE_STRIKE_AP} AP (Strike) on the next attack`
     }),
     smize: def("Smize", [GLAM], "basic", 0, {
       cost: 3, target: "self", delivery: "self", effect: "barrier", protection: SMIZE_WARD, duration: 1, wardLabel: "Smize",
@@ -66,9 +66,9 @@
     fanDance: def("Fan Dance", [GLAM], "refined", FAN_LEN, {
       cost: 6, potency: FAN_POT, channel: "rubedo", damageType: "rubedo", effect: "damage", delivery: "line",
       area: { shape: "line", length: FAN_LEN }, knockback: 1, prerequisites: "Tension + Glamour equipped.",
-      reveal: "6 rubedo to every enemy in a line of 3, Pushed 1. With 1 Inspiration, everyone it hits is Spotlit too.",
-      mechanism: "A wave of fans: enemies in a line of 3 take 6 and are Pushed 1. If she holds Inspiration, she spends 1 and every enemy the fans hit is Spotlit.",
-      potencyDefinition: "6 rubedo, line 3, Push 1; 1 Inspiration (spent on the cast) Spotlights every enemy hit.",
+      reveal: `${FAN_POT} rubedo to every enemy in a line of ${FAN_LEN}, Pushed 1. With 1 Inspiration, everyone it hits is Spotlit too. When a Spotlit or Teased foe's attack on her misses or is dodged, she answers with a free ${FLOURISH_POT}-potency flourish once per foe turn.`,
+      mechanism: `A wave of fans: enemies in a line of ${FAN_LEN} take ${FAN_POT} and are Pushed 1. If she holds Inspiration, she spends 1 and every enemy the fans hit is Spotlit. Also answers a missed or dodged attack from a Spotlit or Teased foe with a free ${FLOURISH_POT}-potency flourish (no AP, no push, once per foe turn).`,
+      potencyDefinition: `${FAN_POT} rubedo, line ${FAN_LEN}, Push 1; 1 Inspiration (spent on the cast) Spotlights every enemy hit. Miss/dodge flourish: ${FLOURISH_POT} rubedo, free, once per foe turn.`,
       targetRule: "Hostiles in a line of 3 from her.",
       price: "6 ΦF, 35 AP; 1 Inspiration when she holds one.",
       counter: "Do not line up; drain her Inspiration.",
@@ -106,7 +106,7 @@
   function spotlight(s, d, u, H, why) {
     if (!live(u) || u.side === d.side) return;
     u.status.spotlit = { label: "Spotlit", by: d.id, expiresAt: (u.ownerTurns || 0) + 2 };
-    H?.log?.(s, { kind: "status", actor: d.id, target: u.id, text: `${u.name} is Spotlit by ${d.name}: its next technique costs +${SPOT_TAX} ΦF unless it is aimed at her.`, why: [why || "Spotlight: until the end of its next turn; its next cast spends it."] });
+    H?.log?.(s, { kind: "status", actor: d.id, target: u.id, text: `${u.name} is Spotlit by ${d.name}: its next attack costs +${SPOT_TAX} ΦF (technique) or +${SPOT_STRIKE_AP} AP (Strike) unless aimed at her.`, why: [why || "Spotlight: until the end of its next turn; its next attack spends it."] });
   }
   // The tax, at manifest time (previews too, so the AI prices it). options.target is the aim tile.
   function price(s, a, abilityId, m, options) {
@@ -125,11 +125,12 @@
   function commit(s, a, m, H) {
     if (!a || !m || s.preview) return;
     if (m.spotlightBy && a.status?.spotlit) {
+      a.dancerGazeTurn = `${a.id}:${a.ownerTurns || 0}`;
       const d = s.actors[m.spotlightBy]; delete a.status.spotlit;
       if (d && !d.defeated) H?.inspire?.(s, d, 1, m.spotlightTax ? `${a.name} paid to look away.` : `${a.name} looked right at her.`);
       H?.log?.(s, { kind: "effect", actor: a.id, target: d?.id, text: m.spotlightTax ? `${a.name} pays ${SPOT_TAX} ΦF to look away from ${d?.name}; the Spotlight is spent.` : `${a.name} plays to ${d?.name}'s Spotlight; it is spent.`, why: ["Spotlight: the next cast spends it either way; the Dancer gains 1 Inspiration."] });
     }
-    if (m.teased && a.status?.teased) delete a.status.teased;
+    if (m.teased && a.status?.teased) { a.dancerGazeTurn = `${a.id}:${a.ownerTurns || 0}`; delete a.status.teased; }
     if ((m.ability || m.id) === "fanDance" && m.fanSpotlight && isDancer(a)) H?.spendInspiration?.(s, a, 1, "perform");
   }
   function beforeAbility(s, a, m) {
@@ -166,7 +167,7 @@
     if (id === "tease") {
       const room = audience(s, a, H);
       for (const u of room) u.status.teased = { label: "Teased", by: a.id, expiresAt: (u.ownerTurns || 0) + 2 };
-      H.log(s, { kind: "effect", actor: a.id, text: room.length ? `${a.name} teases the room: ${room.map((u) => u.name).join(", ")} pay +${TEASE_TAX} ΦF on their next technique.` : `${a.name} teases an empty room.`, why: ["Tease: every enemy within 6 that can see her, once, until the end of its next turn."] });
+      H.log(s, { kind: "effect", actor: a.id, text: room.length ? `${a.name} teases the room: ${room.map((u) => u.name).join(", ")} pay +${TEASE_TAX} ΦF (technique) or +${TEASE_STRIKE_AP} AP (Strike) on their next attack.` : `${a.name} teases an empty room.`, why: ["Tease: every enemy within 6 that can see her, once, until the end of its next turn."] });
       return true;
     }
     if (id === "showstopper") {
@@ -221,5 +222,53 @@
     if (id === "torchSong") { const n = audience(s, a, H).length; return n >= 2 ? 12 : n ? 5 : 0; }
     return null;
   }
-  return { abilities, PAIR, BLEND, isDancer, pair, blend, audience, spotlight, price, commit, beforeAbility, target, resolve, afterHit, smizeAnswer, stagePresence, encore, encoreMove, aiValue };
+  // Strike AP tax (BS1): Spotlit (+15 AP unless aimed at her) and Teased (+10 AP), on own turn only.
+  function attackTax(s, a, tgt) {
+    const out = { ap: 0, spotlightBy: null, spotlightTax: false, teased: false };
+    if (!a || s.order?.[s.turnIndex] !== a.id || s.phase === "response") return out;
+    const sp = a.status?.spotlit, by = sp && s.actors?.[sp.by];
+    if (active(sp, a) && live(by) && by.side !== a.side) {
+      const atHer = !!tgt && tgt.id === by.id;
+      if (!atHer) { out.ap += SPOT_STRIKE_AP; out.spotlightTax = true; }
+      out.spotlightBy = by.id;
+    }
+    if (active(a.status?.teased, a)) { out.ap += TEASE_STRIKE_AP; out.teased = true; }
+    return out;
+  }
+  function commitAttackTax(s, a, tax, H) {
+    if (!a || !tax || s.preview) return;
+    if (tax.spotlightBy && a.status?.spotlit) {
+      a.dancerGazeTurn = `${a.id}:${a.ownerTurns || 0}`;
+      const d = s.actors[tax.spotlightBy]; delete a.status.spotlit;
+      if (d && !d.defeated) H?.inspire?.(s, d, 1, tax.spotlightTax ? `${a.name} paid to look away.` : `${a.name} looked right at her.`);
+      H?.log?.(s, { kind: "effect", actor: a.id, target: d?.id, text: tax.spotlightTax ? `${a.name} pays ${SPOT_STRIKE_AP} AP to strike away from ${d?.name}; the Spotlight is spent.` : `${a.name} strikes at ${d?.name}'s Spotlight; it is spent.`, why: ["Spotlight: the next attack spends it either way; the Dancer gains 1 Inspiration."] });
+    }
+    if (tax.teased && a.status?.teased) { a.dancerGazeTurn = `${a.id}:${a.ownerTurns || 0}`; delete a.status.teased; }
+  }
+  // Every eye pays her (BS1): at the end of each enemy's turn, if it can see her within 6, she gains 1 ΦF (cap 3/round).
+  function turnEnd(s, u, H) {
+    if (!live(u) || s.preview || ["civilian", "bystander"].includes(u.side)) return;
+    for (const d of Object.values(s.actors || {})) {
+      if (!live(d) || d.side === u.side || !isDancer(d) || d.status?.concealed) continue;
+      if (dist(s, d.x, d.y, u.x, u.y, H) > SIGHT || !sees(s, u, d, H)) continue;
+      if (d.gazeRound !== s.round) { d.gazeRound = s.round; d.gazeCount = 0; }
+      if ((d.gazeCount || 0) >= GAZE_CAP) continue;
+      d.gazeCount = (d.gazeCount || 0) + 1;
+      const cap = d.maxPF ?? d.pf + GAZE_PF, old = d.pf || 0;
+      d.pf = Math.min(cap, old + GAZE_PF);
+      if (d.pf > old) H?.log?.(s, { kind: "effect", actor: d.id, target: u.id, text: `${u.name} ends its turn watching ${d.name}: +${d.pf - old} ΦF.`, why: [`Every eye pays her: +${GAZE_PF} ΦF per watching enemy turn within ${SIGHT}, up to ${GAZE_CAP} a round.`] });
+    }
+  }
+  // Fan Dance answers a miss (BS1): free 6-potency flourish against a Spotlit or Teased attacker, once per foe turn.
+  function flourish(s, d, atk, H) {
+    if (s.preview || !live(d) || !isDancer(d) || !live(atk) || atk.side === d.side) return;
+    const turnKey = `${atk.id}:${atk.ownerTurns || 0}`;
+    if (!active(atk.status?.spotlit, atk) && !active(atk.status?.teased, atk) && atk.dancerGazeTurn !== turnKey) return;
+    if (d.flourishTurn === turnKey) return;
+    d.flourishTurn = turnKey;
+    const inst = { name: "Fan Dance (flourish)", ability: "fanDance", delivery: "line", damageType: "rubedo", potency: FLOURISH_POT };
+    H?.log?.(s, { kind: "effect", actor: d.id, target: atk.id, text: `${atk.name} misses ${d.name}: she answers with a free Fan Dance flourish (${FLOURISH_POT}).`, why: [`Fan Dance flourish: ${FLOURISH_POT} rubedo, no AP, no knockback, once per foe turn against a Spotlit or Teased attacker.`] });
+    H?.hit?.(s, d, atk, inst, FLOURISH_POT, [`Fan Dance flourish: ${FLOURISH_POT}.`], { label: "Fan Dance (flourish)", damageType: "rubedo" });
+  }
+  return { abilities, PAIR, BLEND, SPOT_TAX, TEASE_TAX, SPOT_STRIKE_AP, TEASE_STRIKE_AP, GAZE_PF, GAZE_CAP, FLOURISH_POT, isDancer, pair, blend, audience, spotlight, price, commit, attackTax, commitAttackTax, turnEnd, flourish, beforeAbility, target, resolve, afterHit, smizeAnswer, stagePresence, encore, encoreMove, aiValue };
 });

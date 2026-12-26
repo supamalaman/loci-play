@@ -247,7 +247,7 @@
       const rescue = answerLine(st, d, known);
       if (rescue) return rescue;
       const react = reactChoice(st, d, known), asReact = react && { type: "respond", actor: who, response: "technique", ability: react.ability, target: react.target };
-      if (st.pending.reactive && !(opts.some((o) => o.kind === "guard") && sawDodge(root, who))) return asReact || { type: "respond", actor: who, response: "none" };   // a speedster's window offers Guard and the dodge; the model uses them only for a unit it has seen dodge
+      if (st.pending.reactive && !(opts.some((o) => o.quick) || (opts.some((o) => o.kind === "guard") && sawDodge(root, who)))) return asReact || { type: "respond", actor: who, response: "none" };   // a speedster's window offers Guard and the dodge; the model uses them only for a unit it has seen dodge; the quick Guard is everyone's, so it is expected (SA1)
       { const DG = st.rules.reactiveDefense?.ai?.dodge; if (DG?.on && (!DG.sides || DG.sides.includes(d.side))) return defendChoice(st, d, known, react); }
       const step = known.find((o) => (o.kind === "dodgeThrow" || o.kind === "reposition") && o.safe);
       if (step) return { type: "respond", actor: who, response: step.kind, to: step.to };
@@ -914,7 +914,7 @@
         // The Treasure Hunter's Gold Fever (TH1): his steps lean toward a pickup he can still turn into gold (+8 for ending on one, +1.5 a tile closer), unless a kill is
         // open this turn (approximated here as a foe within 2 tiles at 6 LF or less; the plan scorer's own kill bonus still decides the strike).
         if (moverTraits.has("goldFever") && !a.states?.relicGold && (s.arena?.pickups || []).length) {
-          const open = s.arena.pickups.filter((q) => !(a.relicUsed || []).includes(q.item));
+          const open = s.arena.pickups.filter((q) => H.States.goldFind(s, a, q));
           const finish = Object.values(s.actors).some((t) => t.side !== a.side && t.side !== "bystander" && t.side !== "civilian" && !t.defeated && !t.notArrived && t.lf <= 6 && dist(s, a.x, a.y, t.x, t.y) <= 2);
           if (open.length && !finish) {
             const d = (x, y) => Math.min(...open.map((q) => dist(s, x, y, q.x, q.y)));
@@ -1208,7 +1208,9 @@
           const step = approach(s, a, { x: fordGoal[0], y: fordGoal[1] });
           if (step) return traceAiReturn("ford-approach", step);
         }
+        const armed = armUp(s, a, holdingExit); if (armed) return traceAiReturn("aiDecide:armUp", armed);
         const app = !holdingExit && approach(s, a); if (app) return traceAiReturn("aiDecide:L570", (app));
+        const seat = H.Interact?.sit(s, a, H); if (seat && apply(s, seat, { preview: true }).ok) return traceAiReturn("aiDecide:sit", seat);
         if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L571", ({ type: "guard", actor: a.id }));
         return traceAiReturn("aiDecide:L572", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id }));
       }
@@ -1519,6 +1521,7 @@
         if ((s.aiBans?.[id]?.[x.id] ?? -1) > s.round) continue;
         if (Vows && Vows.refuses(s, a, "ability", ab(x.id))) continue;   // Vows
         if (H.States?.refusesAbility(s, a, x.id)) continue;   // States: a gate holds this technique; previews skip apply's check
+        if (H.States?.paradoxOffer?.(s, a, x.m) === false) continue;   // Paradox PR1: no Barber's Blade where it would do nothing
         // Sieve Verdict is player-only by design ("not used by the demo AI"); confirmed, not a bug. The one exception is a
         // unit with Mastery (rules.mastery): a Master casts his ultimate, or the trait would do nothing for the Student who earns it.
         if (!x.affordable || (x.id === "sieveVerdict" && !(s.rules.mastery && hasTrait(a, s.rules.mastery.trait)))) { if (aiTrace) traceAiEvent("unscored", { stage: "ability-generation", actor: id, ability: x.id, reason: !x.affordable ? "unaffordable" : "mastery-gate" }); continue; }
@@ -1807,6 +1810,9 @@
         const lost = a.lf - base.lf, def = ab(t.ability), back = def?.effect === "parry" ? (def.parry?.reflectFraction || 0) : 0, lf = base.lf + lost * caught;
         return { lf, down: base.down && lf <= 0, ap: react?.apCost || 0, returned: base.returned + lost * caught * back }; };   // unrevealed: what the answer normally does (it may not know Selectivity breaks Rebound)
       const stay = react && react.overGuard > 0 ? { response: "technique", ability: react.ability, target: react.target } : opts.some((o) => o.kind === "guard") ? { response: "guard" } : { response: "none" };
+      // The quick Guard spends the round's one reaction on a small saving, so the computer keeps it unless this blow is worth it (SA1; SA4 refines the saving).
+      if (stay.response === "guard" && opts.some((o) => o.quick)) { const g = play(stay), price = s.rules.seenAttacks?.ai?.reactionPrice ?? 0, saved = g ? g.lf - base.lf : 0;
+        if (!g || (!(base.down && !g.down) && saved * danger < price)) return { type: "respond", actor: a.id, ...(react ? { response: "technique", ability: react.ability, target: react.target } : { response: "none" }) }; }
       const so = stay.response === "technique" && !known ? guessTech(stay) : stay.response === "none" ? base : play(stay);
       const stayV = so ? value(so) - (stay.response === "technique" ? (ab(stay.ability)?.answer ? (react?.inspired ? R.inspirationWeight ?? 3 : (manifest(s, a, stay.ability).cost || 0) * R.pfWeight) + (base.down ? 0 : (R.answerBarWeight ?? 0.15) * ((manifest(s, a, stay.ability).potency || 0) + Math.min(30, s.cls?.stored?.[a.id] || 0))) : (manifest(s, a, stay.ability).cost || 0) * R.pfWeight) : 0) : 0;   // an answer also gives up its bar
       let best = null;
@@ -3377,6 +3383,13 @@
       const way = u && paths(s, a.x, a.y, 99, "move", [u.x, u.y]).pathTo(u.x, u.y);
       return way ? H.movementTempoCost(s, a, way.slice(0, -1)) : Infinity;
     }
+    // IX5: a weapon stand on the way in (interact/interact.js arm). Holding a post, it takes only what it can reach from there.
+    function armUp(s, a, stay) {
+      const foe = Object.values(s.actors).find((f) => killFoe(s, a, f)); if (!H.Interact || !foe) return null;
+      const safe = (o) => { if (routeCrossesKnownTrap(s, a, o.to)) return false; const r = apply(s, { type: "move", actor: a.id, to: o.to }, { preview: true }), u = r.ok && r.state.actors[a.id]; return u && !u.defeated && u.lf >= a.lf; };
+      const act = H.Interact.arm(s, a, H, { walks: () => stay ? [] : moveOptions(s, a.id), left: (x, y) => walkApTo(s, { ...a, x, y }, foe), safe });
+      return act && (act.type === "move" || apply(s, act, { preview: true }).ok) ? act : null;
+    }
     function approach(s, a, toward = null) {
       if (!toward && canPursueDeep(s, a)) {   // BD2: Swimmer/water-breathing pursuer walks to nearest water tile to dive
         const landFoe = Object.values(s.actors).some((f) => H.Instinct.standing(f) && !H.Tourist?.is(f) && !H.Pip?.is(f) && f.side !== a.side && f.side !== "bystander" && H.astralSameRegion(s, a.x, a.y, f.x, f.y));
@@ -3510,6 +3523,6 @@
       }
       return null;
     }
-    return { withAiTrace, traceAiEvent, aiLastWorkflow, warpChoice, shownTrait, aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, motivesOf, concentrationValue, approach, retreat, lessonsOf, lessonMul, cannotDodge, traitDriveBonus, driveChecks, instrumentReady, instrumentNeed };
+    return { withAiTrace, traceAiEvent, aiLastWorkflow, warpChoice, shownTrait, aiAction, apWorth, demonstratedTraits, recordShown, aiDecide, candidates, score, motivesOf, concentrationValue, approach, retreat, lessonsOf, lessonMul, cannotDodge, traitDriveBonus, driveChecks, instrumentReady, instrumentNeed };
   })();
 });

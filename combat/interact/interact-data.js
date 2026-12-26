@@ -3,8 +3,10 @@
 //   object   the object's type in terrain/vegetation-data.js
 //   name     what the command list calls it
 //   does     what it gives, read before the AP is spent; {n} words are this row's own numbers
+//   doesSeen the same, under somebody else's line in the log
 //   handler  which function in interact.js does it
 //   said     the line when the player uses it
+//   seen     the same line when somebody else does; {name} is theirs
 //   ap       its price, when it isn't rules.actionCosts.utility
 // A person uses each row once a battle. A new use adds a row here and a handler there, and touches nothing else.
 (function (root, factory) {
@@ -15,19 +17,21 @@
     REACH: [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]],   // your own tile and the four beside it
     CLIMB: 1,                                            // the most levels up or down: what a plain step can manage
     THINGS: {
-      bench: { object: "bench", name: "Bench", does: "Bench: sit for a moment. {nextTurnAp} AP on your next turn.", handler: "rest", said: "you take a brief sit", nextTurnAp: 40 },
+      bench: { object: "bench", name: "Bench", does: "Bench: sit for a moment. {nextTurnAp} AP on your next turn.", doesSeen: "{name} gets {nextTurnAp} AP on their next turn.", handler: "rest", said: "you take a brief sit", seen: "{name} takes a brief sit.", nextTurnAp: 40 },
       // Points of a hundred: guardAdd is what the shield adds to the cut of any Guard you set, and guardMax is the most it can cut.
-      weaponStand: { object: "weaponStand", name: "Weapon stand", does: "Weapon stand: +{strikeAdd} to your Strikes, and your Guard stops {guardAdd} more of every 100 damage, this battle.", handler: "arm",
-        said: "You grabbed a weapon  and shield from the stand", strikeAdd: 2, guardAdd: 15, guardMax: 65 },
+      weaponStand: { object: "weaponStand", name: "Weapon stand", does: "Weapon stand: +{strikeAdd} to your Strikes, and your Guard stops {guardAdd} more of every 100 damage, this battle.", doesSeen: "{name}: +{strikeAdd} to their Strikes, and their Guard stops {guardAdd} more of every 100 damage, this battle.", handler: "arm",
+        said: "You grabbed a weapon  and shield from the stand", seen: "{name} grabbed a weapon and shield from the stand.", strikeAdd: 2, guardAdd: 15, guardMax: 65 },
     },
     // Where an ordinary random battle puts one (interact.js placeStand). near: how many tiles from you, so it is worth the walk.
     STAND: { type: "weaponStand", chance: 1 / 6, near: [2, 5] },
+    NOT_PEOPLE: ["agi", "eldritch", "kraken", "mech_jellyfish", "mutant_boar", "ornithopter", "shardback", "steam_walker", "teal_eel", "visitor_ship"],   // fighters with no use for a seat or a sword
     TEXT: {
       used: "You already did that this battle.",
       held: "You are held.",
       nothing: "There is nothing to use there.",
-      notYou: "Only the fighter you play can do that.",
+      notYou: "Only a person can do that.",
       rested: "Rested: {n} more AP this turn.",
+      restedSeen: "{name} is rested: {n} more AP this turn.",
       full: "You were already holding all the AP you can, so the rest adds nothing.",
     },
   };

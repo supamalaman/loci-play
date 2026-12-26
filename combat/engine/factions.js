@@ -190,10 +190,11 @@
     // SC17 salvage (slice 4): a pickup by a player-side unit counts toward Salvage Run's n. Moved here from engine.js at merge (engine cap).
     function scenarioPickup(s, unit, got) {
       if (s.mirror && got.event?.kind === "pickup" && unit.side === "player") s.mirror.salvagePicked = (s.mirror.salvagePicked || 0) + 1;
-      // Treasure Hunter (TH1), Finder's Keepers: the first time each battle someone on the other side picks up the treasure he dropped, he gains +1 Inspiration.
-      const dropper = got.event?.kind === "pickup" ? s.actors?.[s.relicDrops?.[got.event.id]] : null;
-      if (got.event?.kind === "pickup" && s.relicDrops) delete s.relicDrops[got.event.id];   // taken by anyone: the id may be handed to a later pickup, which must not read as his drop
-      if (dropper && !dropper.defeated && dropper.side !== unit.side && H.hasTrait?.(dropper, "findersKeepers") && !dropper.findersKept) { dropper.findersKept = true; H.Inspiration?.gain?.(s, dropper, 1, `${dropper.name}: finders keepers, and the loss was a lure. +1 Inspiration.`); }
+      // Treasure Hunter (TH1), Finder's Keepers: the first time each battle someone on the other side picks up treasure he dropped or cut loose, he gains +1 Inspiration.
+      const took = got.event?.kind === "pickup" || got.event?.kind === "reclaim";   // reclaim: the owner of a seized relic stepped back onto it (TD1, states.js relicReclaim)
+      const dropper = took ? s.actors?.[s.relicDrops?.[got.event.id]] : null;
+      if (took && s.relicDrops) delete s.relicDrops[got.event.id];   // taken by anyone: the id may be handed to a later pickup, which must not read as his drop
+      if (dropper && !dropper.defeated && dropper.side !== unit.side && H.hasTrait?.(dropper, "findersKeepers") && !dropper.findersKept) { dropper.findersKept = true; H.Inspiration?.gain?.(s, dropper, 1, `${dropper.name}: finders keepers, and somebody took the bait. +1 Inspiration.`); }
     }
     // Snail Knight K1 (R-20261201-44/-45): a Cartoon walks into a one-foe random battle on his own seed hash (rules.cartoons.rareFoe), so the
     // stream that picks the roster never moves and the Tallyman's roll is untouched; never over a boss. Moved out of engine.js (engine cap).

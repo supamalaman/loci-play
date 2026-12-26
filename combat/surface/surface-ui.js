@@ -169,7 +169,7 @@
       const open = btn('data-surface="open" class="cc-surface-open"', "Open the map", `<small>full control, one way</small>${openNote}`);
       if (m.kind === "mind") return `<p class="cc-surface-wait">An argument: answer it in its own window.</p>${open}`;
       if (m.kind === "response") return `<div class="cc-surface-list">
-        ${m.guard ? btn('data-surface="r-guard"', "Guard") : ""}${m.dodge ? btn('data-surface="r-dodge"', "Dodge", apText(m.dodge.apCost)) : ""}
+        ${m.guard ? (m.guard.quick ? btn('data-surface="r-guard"', "Quick Guard", `<small>×${m.guard.quick} damage</small>`) : btn('data-surface="r-guard"', "Guard")) : ""}${m.dodge ? btn('data-surface="r-dodge"', "Dodge", apText(m.dodge.apCost)) : ""}
         ${btn('data-surface="r-take"', "Take it")}</div>${open}`;
       if (picking) {
         const a = m.abilities.find((x) => x.id === picking);

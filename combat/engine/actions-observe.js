@@ -298,6 +298,7 @@
         const recalled = H.recallFamiliarity?.(a, result.familiarity, Climate.cardShare(deck), Climate.data.observe.familiarityShare) ?? result.familiarity;   // Perfect Recall (S6c; R-20261130-17): one more hidden card's share on every Observe, never past the cap
         const place={key:deck.subject.key,grants:result.grants,familiarity:recalled};
         if(a.id==="player")s.placeObservation=place;else(s.placeObservations ||= {})[a.id]=place;
+        (s.placeSeen ||= {})[a.side] = true;   // TD2: this side Observed the place in this battle (a reading carried in from an earlier one is not that)
         for (const line of result.lines) log(s, { kind: "observePlace", actor: a.id, text: line });
         if (recalled > result.familiarity) log(s, { kind: "observePlace", actor: a.id, text: `Perfect Recall adds one more card of the sky: place familiarity (sky) ${Math.round(recalled * 100)}%.` });
         const forecast = Climate.forecast(s.weatherState, moduleArena(s.arena), { seed: s.seed, round: s.round, rounds: result.grants.forecastRounds });

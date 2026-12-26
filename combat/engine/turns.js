@@ -859,6 +859,7 @@
       }
       ClassRuntime?.mma?.turnEnd(s, a, log, { tileAt: H.tileAt });   // MMA Alternate SA4c2: Home Cage tops the ward by the wall
       ClassRuntime?.eldritch?.turnEnd(s, a, log);   // Eldritch F6: Amber Spine, +1 ΦF per foe ending its turn on her spine
+      ClassRuntime?.dancer?.turnEnd?.(s, a, classH());   // Burlesque Dancer BS1: every eye pays her (+1 ΦF, cap 3/round)
       ClassRuntime?.chef?.turnEnd(s, a, log);   // Chef W6: Guest Right heals 2 at the receiver's turn end
       if (s.law?.dispatch?.pending && H.Dispatch) { s.law.dispatch.autoArrived = true; H.Dispatch.arrive(s, H); }   // no UI played the call (sims, headless): the officers still come
       if (a) { a._unspent = a._heldAtEnd ?? a.tempo; a._heldAtEnd = null; }   // W5.3: heat reads banked-first (stall zeroes tempo before this runs)

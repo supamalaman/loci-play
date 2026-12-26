@@ -302,36 +302,129 @@
 
     // ── Treasure Hunter (TH1, cursor-treasure-hunter-spec; Mala 2026-11-15: his own flag and his own sprites per form). Stepping onto a
     // pickup turns him gold: the item leaves the field and he carries it as treasure (state relicGold: x0.25 taken, the golden-relic-hunter
-    // sprite). Each item id does it once a battle (unit.relicUsed), so gold forms never outnumber the distinct items on the map; a
-    // second pickup while gold, or a used item id, is an ordinary pickup (returns false and the caller collects it as usual).
+    // sprite). Each find does it once a battle (unit.relicUsed holds findKey), and no more than rules.treasureHunter.goldFormsPerBattle times in
+    // all; a second pickup while gold, or a used find, is an ordinary pickup (returns false and the caller collects it as usual).
+    // TD1 (claude-treasure-dig-spec; R-20261205-67): he makes his own finds. A keepsake is a real item with its own `find` key; a seized relic
+    // is a pickup with a `relic` ({ of, key, value }: whose status, which, and the status itself), which nobody can pocket (pickups.js collect).
     const isHunter = (u) => u?.character === "treasure_hunter";
+    const findKey = (q) => q.find || q.item;
+    const findName = (q) => q.name || H.pickupRules?.sources?.[q.item]?.name || H.accountItems?.consumables?.[q.item]?.name || q.item;
+    const goldSpent = (s, u) => (u.relicGolds || 0) >= (TH(s).goldFormsPerBattle ?? 3);
+    // Can this pickup still turn him gold? (engine/ai.js Gold Fever and huntAi ask too.)
+    const goldFind = (s, u, q) => !goldSpent(s, u) && !(u.relicUsed || []).includes(findKey(q));
     function relicClaim(s, unit) {
-      if (!isHunter(unit) || !live(unit) || unit.states?.relicGold || !defOf("relicGold")) return false;
-      const pk = (s.arena?.pickups || []).find((q) => q.x === unit.x && q.y === unit.y);
-      if (!pk || (unit.relicUsed || []).includes(pk.item)) return false;
+      if (!live(unit)) return false;
+      relicReclaim(s, unit);
+      if (!isHunter(unit) || unit.states?.relicGold || !defOf("relicGold")) return false;
+      const pk = (s.arena?.pickups || []).find((q) => q.x === unit.x && q.y === unit.y && goldFind(s, unit, q));
+      if (!pk) return false;
       s.arena = { ...s.arena, pickups: s.arena.pickups.filter((q) => q !== pk) };
-      (unit.relicUsed ||= []).push(pk.item);
-      unit.relicGolds = (unit.relicGolds || 0) + 1;   // how many times he has gone gold this battle (TH1b: the termination test counts it against the distinct items and the one Second Claim)
+      (unit.relicUsed ||= []).push(findKey(pk));
+      unit.relicGolds = (unit.relicGolds || 0) + 1;   // how many times he has gone gold this battle (the cap above; TH1b's termination test counts it too)
       const inst = grant(s, unit, "relicGold", { by: unit.id });
-      if (inst) inst.treasure = pk.item;
-      log(s, { kind: "pickup", actor: unit.id, item: pk.item, tiles: [[unit.x, unit.y]], text: `${unit.name} seizes ${pk.name || pk.item}: gold spreads over him, and the next blow cracks it.` });
+      if (inst) { inst.treasure = pk.item; if (pk.find) inst.find = pk.find; if (pk.name) inst.treasureName = pk.name; if (pk.relic) inst.relic = pk.relic; }
+      log(s, { kind: "pickup", actor: unit.id, item: pk.item, tiles: [[unit.x, unit.y]], text: `${unit.name} seizes ${findName(pk)}: gold spreads over him, and the next blow cracks it.` });
       H.Inspiration?.gain?.(s, unit, 1, `${unit.name} has the treasure in his hands: +1 Inspiration.`);
       return true;
     }
-    // The breaking blow still landed at x0.25; now the treasure drops on an open tile beside him (his own tile if none is open).
-    function dropTreasure(s, holder, inst) {
-      const item = inst?.treasure; if (!item) return;
+    // An open tile beside a unit for something that falls there (its own tile if none is open).
+    function openBeside(s, holder) {
       const taken = (x, y) => (s.arena.pickups || []).some((q) => q.x === x && q.y === y);
-      const open = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [holder.x + dx, holder.y + dy]).find(([x, y]) => {
+      return [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [holder.x + dx, holder.y + dy]).find(([x, y]) => {
         if (!H.inside(s, x, y) || H.actorAt(s, x, y) || taken(x, y)) return false;
         const tile = H.tileAt(s, x, y);
         return !tile.blocksMove && !((s.arena.objects || []).some((o) => o.x === x && o.y === y && o.blocksMove));
       }) || [holder.x, holder.y];
-      const n = Math.max(0, ...(s.arena.pickups || []).map((q) => +String(q.id).slice(1) || 0)) + 1, id = `i${n}`;
-      s.arena = { ...s.arena, pickups: [...(s.arena.pickups || []), { id, item, x: open[0], y: open[1], droppedBy: holder.id }] };
-      (s.relicDrops ||= {})[id] = holder.id;
+    }
+    // Put a find on the field for `hunter` (Finder's Keepers reads s.relicDrops: whose treasure it was).
+    function layFind(s, hunter, at, find) {
+      const id = `i${Math.max(0, ...(s.arena.pickups || []).map((q) => +String(q.id).slice(1) || 0)) + 1}`;
+      s.arena = { ...s.arena, pickups: [...(s.arena.pickups || []), { id, ...find, x: at[0], y: at[1], droppedBy: hunter.id }] };
+      (s.relicDrops ||= {})[id] = hunter.id;
+    }
+    // The breaking blow still landed at x0.25; now the treasure drops on an open tile beside him (his own tile if none is open).
+    function dropTreasure(s, holder, inst) {
+      const item = inst?.treasure; if (!item) return;
       holder.relicBrokeRound = s.round;   // Pack Strong (resolve.js knock) reads this: the blow that cracked the gold still meets the knock at 1 tile less
+      if (inst.relic && relicOver(s, inst.relic)) { log(s, { kind: "drop", actor: holder.id, item, text: `${holder.name}'s gold cracks: the seized relic he carried has run out, and nothing falls.` }); return; }
+      const open = openBeside(s, holder);
+      layFind(s, holder, open, { item, ...(inst.find ? { find: inst.find } : {}), ...(inst.treasureName ? { name: inst.treasureName } : {}), ...(inst.relic ? { relic: inst.relic } : {}) });
       log(s, { kind: "drop", actor: holder.id, item, tiles: [open], text: `${holder.name}'s gold cracks: the treasure drops at (${open.join(",")}).` });
+    }
+    // Chandrahasa in his hands (afterHit asks after every blow that took LF): the first time it wounds each foe, once a battle, a keepsake falls
+    // beside them: the first consumable they carry, else a trinket on its own seeded roll (no other roll moves).
+    function cutKeepsake(s, src, tgt, inst) {
+      if (s.preview || inst?.ability !== "chandrahasa" || !isHunter(src) || !tgt || tgt.side === src.side || s.actors[tgt.id] !== tgt || tgt.keepsakeCut) return;
+      tgt.keepsakeCut = true;
+      const defs = H.accountItems?.consumables || {}, held = (tgt.inventory || []).findIndex((id) => defs[id] && !defs[id].outsideBattle), trinkets = TH(s).trinkets || [];
+      let item;
+      if (held >= 0) { item = tgt.inventory[held]; tgt.inventory = tgt.inventory.filter((_, i) => i !== held); }
+      else item = trinkets[Math.floor(H.seededChance(`${s.seed}:keepsake:${tgt.id}`) * trinkets.length)];
+      if (!item) return;
+      const at = openBeside(s, tgt), find = { item, find: `keepsake:${tgt.id}` };
+      layFind(s, src, at, find);
+      log(s, { kind: "drop", actor: src.id, target: tgt.id, item, tiles: [at], text: `${src.name} cuts a keepsake loose from ${tgt.name}: ${findName(find)} falls at (${at.join(",")}).`,
+        why: ["Chandrahasa, in the Treasure Hunter's hands: the first time it wounds each foe, once a battle. Anyone can take it."] });
+    }
+    // Seize in his hands (class-runtime.js maidRemove, the moment the status is stripped): it falls on the owner's own tile (beside them if
+    // something lies there already). `value` is kept as it was: its deadlines are turn numbers, so the turns left come back with it.
+    const statusWords = (key, value) => String(value?.label || key).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    function seizeRelic(s, src, tgt, inst, key, value) {
+      if (s.preview || inst?.ability !== "seize" || !isHunter(src) || !tgt || tgt.side === src.side || s.actors[tgt.id] !== tgt) return;
+      const lying = (s.arena.pickups || []).some((q) => q.x === tgt.x && q.y === tgt.y), at = lying ? openBeside(s, tgt) : [tgt.x, tgt.y];
+      const words = statusWords(key, value);
+      layFind(s, src, at, { item: "seizedRelic", name: `${tgt.name}'s ${words}`, find: `seized:${++s.seq}`, relic: { of: tgt.id, key, value, turn: tgt.ownerTurns || 0, round: s.round, ...(value?.flow && !tgt.flowOn && !tgt.form?.golden ? { afterFlow: true } : {}) } });
+      log(s, { kind: "drop", actor: src.id, target: tgt.id, item: "seizedRelic", tiles: [at], text: `${tgt.name}'s ${words} falls at (${at.join(",")}) as a relic: ${tgt.name} can step back onto it to take it back while it lasts.`,
+        why: [`Seize, in the Treasure Hunter's hands: the relic lasts as long as the status would have (${TH(s).relicRounds ?? 3} rounds if it has no set end), and goes if ${tgt.name} falls; he can claim it to turn gold.`] });
+    }
+    // Has the status inside a relic run out? The same clocks turns.js and conditions.js read: its granter's turns (expiresAt; entangled counts the holder's), the holder's
+    // (until, forTurn), rounds (untilRound, expiresRound), or a count that drops once on each of the holder's turns (turnsLeft: poison). Those that end without writing down when
+    // come first: a stun is spent as its holder's next turn begins, a tuning goes as its singer's does, Flow's ward leaves with Flow, rage cools, a recovery reaches its last stage. Anything else (a stance, an oath) lasts three rounds.
+    // These write `until` as a round, not as a turn of the holder's: cards.js, chef.js, class-runtime.js, banquet.js, hyper.js, kaipo.js, guests.js.
+    const BY_ROUND = ["standIn", "listening", "guestRight", "referent", "holdFire", "denounced", "teaBreach", "hospitalityRejected", "exhausted", "sit", "forestCover", "mossMuffle", "moonExpose"];
+    const turnsPast = (s, relic) => (s.actors[relic.of]?.ownerTurns || 0) - relic.turn;
+    function relicOver(s, relic) {
+      const v = relic.value, unwritten = () => s.round - relic.round >= (TH(s).relicRounds ?? 3);   // no end the relic can read: three rounds, and no more (R-20261224-109, -119)
+      if (!s.actors[relic.of] || s.actors[relic.of].defeated) return true;   // it goes with the fighter it was taken from (R-20261224-119)
+      if (!v || typeof v !== "object") return unwritten();
+      const holder = s.actors[relic.of], turns = holder?.ownerTurns || 0;
+      if (relic.key === "stun") return turnsPast(s, relic) >= 1;
+      if (relic.key === "inTune") { const singer = s.actors[v.source]; return !singer || singer.defeated || (singer.ownerTurns || 0) > v.sourceTurn; }
+      if (relic.key === "rage") { const past = s.round - (v.lastHurt ?? v.since); return past > 2 || (past === 2 && s.order.indexOf(relic.of) <= s.turnIndex); }   // cools as their turn starts, a full round after the last hurt
+      if (relic.key === "recovery") return v.stage + turnsPast(s, relic) >= 3;   // a stage at each of their turns; the third is the last
+      if (v.flow && !relic.afterFlow) return !holder?.flowOn && !holder?.form?.golden;
+      if (relic.key === "soothed") return turns > v.throughTurn || (turns === v.throughTurn && s.order[s.turnIndex] !== relic.of);
+      if (relic.key === "care") return turns > v.turn;
+      if (BY_ROUND.includes(relic.key) && v.until != null) return relic.key === "exhausted" ? s.round >= v.until : s.round > v.until;   // exhausted is over as its round starts (hyper.js)
+      const clock = relic.key !== "entangled" && s.actors[v.owner] || holder;
+      if (clock !== holder && clock.defeated) return true;   // a fallen granter's statuses go with them (damage.js releaseOwnedStatuses)
+      if (v.expiresAt != null) return relic.key === "entangled" ? (clock?.ownerTurns || 0) > v.expiresAt : (clock?.ownerTurns || 0) >= v.expiresAt;
+      if (v.until != null) return (holder?.ownerTurns || 0) > v.until;
+      if (v.untilTurn != null) return (clock?.ownerTurns || 0) > v.untilTurn;   // a held fire (its holder's), Conserved Joint (its granter's)
+      if (v.forTurn != null) return (holder?.ownerTurns || 0) > v.forTurn;
+      if (v.untilRound != null) return s.round > v.untilRound;
+      if (v.turnsLeft != null) return turnsPast(s, relic) >= v.turnsLeft;
+      if (v.expiresRound != null) return s.round >= v.expiresRound;
+      return unwritten();
+    }
+    // Has a status a fighter still carries already run out? The same clocks, as if it fell as a relic this moment. Flow's ward is the exception: on its
+    // holder it outlasts the flow and still absorbs damage (turns.js). Taken then, its relic has no end to read and lasts three rounds.
+    function statusOver(s, u, key, value) { return !!s.actors[u.id] && !value?.flow && relicOver(s, { of: u.id, key, value, turn: u.ownerTurns || 0, round: s.round }); }
+    function relicSweep(s) {
+      const gone = (s.arena?.pickups || []).filter((q) => q.relic && relicOver(s, q.relic)); if (!gone.length) return;
+      s.arena = { ...s.arena, pickups: s.arena.pickups.filter((q) => !gone.includes(q)) };
+      for (const q of gone) { delete s.relicDrops?.[q.id]; log(s, { kind: "expire", item: q.item, tiles: [[q.x, q.y]], text: `The relic at (${q.x},${q.y}) crumbles: ${findName(q)} has run out.` }); }
+    }
+    // The owner steps back onto it: the status returns as it was. Refused (and left lying) while they hold that status again.
+    function relicReclaim(s, unit) {
+      const q = (s.arena?.pickups || []).find((p) => p.relic?.of === unit.id && p.x === unit.x && p.y === unit.y);
+      if (!q || relicOver(s, q.relic) || unit.status?.[q.relic.key]) return;
+      s.arena = { ...s.arena, pickups: s.arena.pickups.filter((p) => p !== q) };
+      const v = q.relic.value;
+      (unit.status ||= {})[q.relic.key] = v?.turnsLeft == null && q.relic.key !== "recovery" ? v
+        : { ...v, ...(v.turnsLeft != null ? { turnsLeft: v.turnsLeft - turnsPast(s, q.relic) } : {}), ...(q.relic.key === "recovery" ? { stage: v.stage + turnsPast(s, q.relic) } : {}) };   // the stages that passed are gone, and what they would have healed
+      log(s, { kind: "pickup", actor: unit.id, item: q.item, tiles: [[unit.x, unit.y]], text: `${unit.name} steps back onto the relic and takes back the ${statusWords(q.relic.key, q.relic.value)}.` });
+      H.scenarioPickup?.(s, unit, { event: { kind: "reclaim", id: q.id } });
     }
 
     // ── Treasure Hunter TH1b (cursor-treasure-hunter-spec section 1; R-20261115-26): the Survey mark on a pickup, Idol Claim, Relic Path, Second Claim
@@ -362,7 +455,7 @@
       const pk = pickupsOf(s).filter((q) => !q.surveyedBy && far(s, a, q) <= R).sort(nearestFirst(s, a))[0];
       if (!pk) return false;
       compassMark(s, a, pk);
-      log(s, { kind: "effect", actor: a.id, tiles: [[pk.x, pk.y]], text: `${a.name}'s compass settles on ${pk.name || pk.item} at (${pk.x},${pk.y}).`,
+      log(s, { kind: "effect", actor: a.id, tiles: [[pk.x, pk.y]], text: `${a.name}'s compass settles on ${findName(pk)} at (${pk.x},${pk.y}).`,
         why: [`Surveyed loot: his next move that ends on that tile costs ${TH(s).compassApOff ?? 10} AP less (never under the move floor), once.`] });
       return true;
     }
@@ -408,6 +501,7 @@
       const fail = (error) => ({ ok: false, error }), hunt = abOf(m.ability)?.hunt;
       if (hunt === "secondClaim") {
         if (!(a.relicUsed || []).length) return fail("Second Claim needs an item that already turned you gold this battle.");
+        if (goldSpent(s, a)) return fail(`You have turned gold ${a.relicGolds} times: that is all this battle allows.`);
         if ((a.secondClaims || 0) >= (TH(s).secondClaimsPerBattle ?? 1)) return fail("Second Claim is spent for this battle.");
         return null;
       }
@@ -422,11 +516,11 @@
     function secondClaim(s, a, inst) {
       const used = a.relicUsed || [];
       if (!used.length || (a.secondClaims || 0) >= (TH(s).secondClaimsPerBattle ?? 1)) { log(s, { kind: "effect", actor: a.id, ability: inst.ability, text: `${a.name} has nothing to claim a second time.` }); return; }
-      const lying = pickupsOf(s).filter((q) => used.includes(q.item)).sort(nearestFirst(s, a))[0];
-      const item = lying ? lying.item : used[used.length - 1];
+      const lying = pickupsOf(s).filter((q) => used.includes(findKey(q))).sort(nearestFirst(s, a))[0];
+      const item = lying ? findKey(lying) : used[used.length - 1];
       a.relicUsed = used.filter((id) => id !== item);
       a.secondClaims = (a.secondClaims || 0) + 1;
-      log(s, { kind: "effect", actor: a.id, ability: inst.ability, item, tiles: lying ? [[lying.x, lying.y]] : [], text: `${a.name} stakes a second claim: ${lying?.name || item} can turn him gold once more.`,
+      log(s, { kind: "effect", actor: a.id, ability: inst.ability, item, tiles: lying ? [[lying.x, lying.y]] : [], text: `${a.name} stakes a second claim: ${lying ? findName(lying) : item.startsWith("keepsake:") ? "the keepsake" : item.startsWith("seized:") ? "the seized relic" : findName({ item })} can turn him gold once more.`,
         why: ["Second Claim: one item he has already used is eligible again, once a battle. He is still gold with one treasure at a time."] });
     }
     // resolve.js hands the three techniques here once the cast is committed (after an announced window closes).
@@ -451,7 +545,7 @@
     // (the spec lists these under the trait, and traits drive behaviour): a hunter without the trait surveys and casts as any Discovery holder would.
     function huntAi(s, a, cand) {
       const d = abOf(cand.ability), T = TH(s).ai || {}, used = a.relicUsed || [], fever = isHunter(a) && !!H.hasTrait?.(a, "goldFever");
-      const wanted = (q) => !used.includes(q.item);   // loot that can still turn him gold
+      const wanted = (q) => goldFind(s, a, q);   // loot that can still turn him gold
       if (d?.effect === "survey") {
         if (!fever || a.states?.relicGold) return null;
         const R = H.C.concepts?.discovery?.finds?.surveyRange ?? 4;
@@ -470,7 +564,7 @@
         return (H.moveOptions?.(s, a.id) || []).some((o) => o.to[0] === tx && o.to[1] === ty) ? 0 : (T.relicPath ?? 6);
       }
       if (hunt === "secondClaim") {   // when the only loot left is loot he has used, and some of it lies near
-        if (!used.length || (a.secondClaims || 0) >= (TH(s).secondClaimsPerBattle ?? 1) || pickupsOf(s).some(wanted)) return 0;
+        if (!used.length || goldSpent(s, a) || (a.secondClaims || 0) >= (TH(s).secondClaimsPerBattle ?? 1) || pickupsOf(s).some(wanted)) return 0;
         return pickupsOf(s).some((q) => far(s, a, q) <= (T.nearTiles ?? 6)) ? (T.secondClaim ?? 5) : 0;
       }
       return 0;
@@ -536,6 +630,19 @@
       if (n <= 0) remove(s, a, "contradiction", "resolved");
       else { inst.count = n; log(s, { kind: "effect", actor: a.id, text: `${a.name} cannot pay for ${n} Contradiction; ${n === 1 ? "it persists" : "they persist"}.` }); }
     }
+    const paradoxBroke = (s, u) => (u.pf ?? 0) < 2 && !newestBenefit(s, u);   // cannot settle even one stack, so a planted one stands
+    // What Barber's Blade does to one foe (presidency PR1, R-20261222-47), read by the cast, the AI's price and the AI's
+    // offer alike. A stack is paid at 2 ΦF; each stack left unpaid takes rules.paradox.unpaidAp from the foe's next turn, unpaidApMax
+    // at most a cast. Or the foe ends every benefited effect. They take the cheaper on the damage scale.
+    function bladeOutcome(s, foe) {
+      const R = PAR(s), n = foe.states?.contradiction?.count ?? 0, benefits = paradoxBenefits(s, foe);
+      const pay = Math.min(2 * n, foe.pf ?? 0), unpaid = n - Math.floor(pay / 2), ap = Math.min(R.unpaidApMax ?? 30, unpaid * (R.unpaidAp ?? 10));
+      const horn = pay * 0.3 + ap * (R.ai?.apWeight ?? 0.1), end = benefits.length * (R.ai?.endedBenefit ?? 1.5);
+      return benefits.length && end < horn ? { n, pay: 0, unpaid: 0, ap: 0, ends: benefits } : { n, pay, unpaid, ap, ends: [] };
+    }
+    const bladeFoes = (s, a, radius) => Object.values(s.actors || {}).filter((u) => live(u) && u.side !== a.side && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= radius && (u.states?.contradiction?.count ?? 0) > 0);
+    // The AI is offered the Blade only when somebody in reach would pay, lose a benefit or lose AP.
+    const paradoxOffer = (s, a, m) => m?.effect !== "paradoxBlade" || bladeFoes(s, a, m.area?.radius ?? 2).some((u) => { const o = bladeOutcome(s, u); return o.pay || o.ap || o.ends.length; });
     // The foe always picks the cheaper horn (damage-scale: 1 ΦF = 0.3; ending one benefited effect = rules.paradox.ai.endedBenefit).
     function paradoxHorn(s, foe) {
       const R = PAR(s).ai || {};
@@ -576,15 +683,15 @@
       log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${a.name}'s Two Doors flips ${foe.name}'s ${defOf(b)?.name || b}: benefit becomes burden for a turn.` });
     }
     function paradoxBladeFoe(s, a, foe, inst) {
-      const n = foe.states?.contradiction?.count ?? 0; if (!(n > 0)) return;
-      const R = PAR(s).ai || {}, ends = paradoxBenefits(s, foe);
-      const ffV = Math.min(2 * n, foe.pf ?? 0) * 0.3, bV = ends.length * (R.endedBenefit ?? 1.5);
-      if (ends.length && bV < ffV) {
+      const { n, pay, unpaid, ap, ends } = bladeOutcome(s, foe); if (!(n > 0)) return;
+      if (ends.length) {
         for (const id of ends) remove(s, foe, id, `${a.name}'s Barber's Blade`);
         log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} ends ${ends.length} benefited effect${ends.length === 1 ? "" : "s"} for ${n} stacks.` });
       } else {
-        const pay = Math.min(2 * n, foe.pf ?? 0); foe.pf -= pay;
-        log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} pays ${pay} ΦF for ${n} Contradiction.` });
+        foe.pf -= pay;
+        if (ap) foe.nextActionCostAdd = (foe.nextActionCostAdd || 0) + ap;   // taken as their next turn starts (engine/turns.js)
+        log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: !ap ? `${foe.name} pays ${pay} ΦF for ${n} Contradiction.`
+          : `${foe.name} ${pay ? `pays ${pay} ΦF and ` : ""}cannot pay for ${unpaid} Contradiction: ${ap} AP comes off their next turn.` });
       }
       remove(s, foe, "contradiction", `${a.name}'s Barber's Blade`);
     }
@@ -597,8 +704,7 @@
         return;
       }
       if (inst.effect === "paradoxBlade") {
-        const R = inst.area?.radius ?? 2;
-        const foes = Object.values(s.actors || {}).filter((u) => live(u) && u.side !== a.side && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= R && (u.states?.contradiction?.count ?? 0) > 0);
+        const foes = bladeFoes(s, a, inst.area?.radius ?? 2);
         if (!foes.length) { log(s, { kind: "miss", actor: a.id, ability: inst.ability, text: `${inst.name} finds no stacked foe in range; the stacks stand.` }); return; }
         for (const foe of foes) paradoxBladeFoe(s, a, foe, inst);
         return;
@@ -614,6 +720,7 @@
       const foe = typeof cand.target === "string" ? s.actors[cand.target]
         : foeAt ? Object.values(s.actors).find((u) => live(u) && u.side !== a.side && u.x === foeAt[0] && u.y === foeAt[1]) : null;
       const cast = (d.cost ?? 0) * 0.3;
+      if (foe && d.effect !== "paradoxBlade" && paradoxBroke(s, foe) && (d.effect === "paradoxDoors" || !(foe.pf > 0)) && (foe.states?.contradiction?.count ?? 0) >= paradoxCap(s)) return -cast;   // the plant would do nothing at the cap
       if (d.effect === "paradoxFork") {
         if (!foe) return 0;
         const b = newestBenefit(s, foe);
@@ -622,12 +729,11 @@
       }
       if (d.effect === "paradoxDoors") {
         if (!foe) return 0;
-        return (newestBenefit(s, foe) ? endedBenefit * 0.5 : 0.6) - cast;
+        return (newestBenefit(s, foe) ? endedBenefit * 0.5 : 0.6) + (paradoxBroke(s, foe) ? R.plantedStack ?? 0.75 : 0) - cast + premium;
       }
-      const Rr = d?.area?.radius ?? 2;
-      const foes = Object.values(s.actors || {}).filter((u) => live(u) && u.side !== a.side && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= Rr && (u.states?.contradiction?.count ?? 0) > 0);
-      const swing = foes.reduce((t, u) => { const n = u.states.contradiction.count, ends = paradoxBenefits(s, u).length;
-        return t + (ends ? Math.min(Math.min(2 * n, u.pf ?? 0) * 0.3, ends * endedBenefit) : Math.min(2 * n, u.pf ?? 0) * 0.3); }, 0);
+      const foes = bladeFoes(s, a, d?.area?.radius ?? 2);
+      // Clearing a foe's pile is worth at least one ended benefit. AP lost is priced as everywhere in ai.js: that fighter's best damage per point.
+      const swing = foes.reduce((t, u) => { const o = bladeOutcome(s, u); return t + Math.max(endedBenefit, o.pay * 0.3 + o.ends.length * endedBenefit + (o.ap ? o.ap * Math.max(R.apWeight ?? 0.1, H.apWorth?.(s, u) ?? 0) : 0)); }, 0);
       return swing - cast + (foes.length ? premium : 0);
     }
 
@@ -822,6 +928,7 @@
       if (!(dealt > 0)) return;
       H.Cards?.lavaDamaged?.(s, tgt, dealt);   // Fire Dance D0: damage to the centre breaks the prototype Lava ring at once
       const ctx = { src, dealt, family: damageType || inst?.damageType };
+      cutKeepsake(s, src, tgt, inst);   // Treasure Hunter (TD1)
       if (tgt?.states) {
         each(tgt, (st, def) => {
           fire(s, tgt, st, def, "hit", ctx);
@@ -897,6 +1004,7 @@
     function afterAction(s, a, action) {
       placeSweep(s, a?.id);   // any action can move a holder (a step, a shove, a pull): moved and apart breakers look after every one
       H.Cards?.sweep(s);   // Battle Cards C4: so does a zone: a unit that stepped or was pushed out loses its row, one that stepped in gains it
+      relicSweep(s);     // Treasure Hunter (TD1): a seized relic goes when its status would have (a turn's end is an action, so the next turn starts without it)
       compassSweep(s);   // Treasure Hunter (TH1b): a compass mark goes when its pickup does
       if (action?.type === "move" && s.terrainEffects?.length && relicPathOf(s, a)) s.terrainEffects = s.terrainEffects.filter((e) => !(e.kind === "relicPath" && e.owner === a.id));   // Relic Path: his next move spends it, walked or not
       if (action?.type !== "ability" || !action.ability) return;
@@ -1015,6 +1123,6 @@
       return out;
     }
 
-    return { States: { conditionCount, traceTarget, traceResolve, markTrace, refreshMarkTraces, cureTarget, cureResolve, cureBill, relicClaim, huntSurvey, huntTarget, huntResolve, paradoxResolve, paradoxTurnEnd, relicPathAt, sunWardOpen, sunWardPrimed, grant, remove, refuses, refusesAbility, refusesKind, blocksAll, damageMods, afterHit, turnStart, roundEnd, afterAction, battleStart, aiValue, beforeDefeat, healed, breakFor, observed, visibleTo, defOf, holdBack, anySide, anySideOf: ANY_SIDE, unmasks, traitIgnored, RESTRAINT } };
+    return { States: { conditionCount, traceTarget, traceResolve, markTrace, refreshMarkTraces, cureTarget, cureResolve, cureBill, relicClaim, goldFind, seizeRelic, statusOver, huntSurvey, huntTarget, huntResolve, paradoxResolve, paradoxTurnEnd, paradoxOffer, relicPathAt, sunWardOpen, sunWardPrimed, grant, remove, refuses, refusesAbility, refusesKind, blocksAll, damageMods, afterHit, turnStart, roundEnd, afterAction, battleStart, aiValue, beforeDefeat, healed, breakFor, observed, visibleTo, defOf, holdBack, anySide, anySideOf: ANY_SIDE, unmasks, traitIgnored, RESTRAINT } };
   })();
 });

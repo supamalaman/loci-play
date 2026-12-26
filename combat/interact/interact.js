@@ -12,7 +12,9 @@
 })(typeof self !== "undefined" ? self : this, function (D) {
   const T = D.TEXT, fill = (text, v) => text.replace(/\{(\w+)\}/g, (_, k) => v[k]);
   const priceOf = (s, row) => row.ap ?? s.rules.actionCosts.utility;
-  const may = (a) => a?.id === "player";   // the fighter you play, and no summon, ally or soul out of its body; IX5 opens it to the computer
+  // The fighter you play, and any other person in the fight (IX5). Not a summon, a soul out of its body, an animal, a thing that woke up, a boss or a passer-by.
+  const may = (a) => a?.id === "player" || !!a && !a.summon && !a.soulOf && !a.companion && !a.beast && !a.courtAnimal && !a.awakened && !a.toy && !a.boss
+    && a.side !== "civilian" && a.side !== "bystander" && !D.NOT_PEOPLE.includes(a.character);
   const kindOf = (o) => Object.keys(D.THINGS).find((k) => D.THINGS[k].object === o.type) || null;
   const used = (s, a, kind) => s.interact?.used?.[a.id]?.[kind] != null;
 
@@ -45,7 +47,7 @@
     const short = H.spendTempo(s, a, priceOf(s, row), `Interact: ${row.name}`); if (short) return short;
     (((s.interact ||= {}).used ||= {})[a.id] ||= {})[kind] = s.round;
     handlers[row.handler](s, a, row, o, H);
-    H.log(s, { kind: "effect", actor: a.id, interact: kind, tiles: [[o.x, o.y]], text: row.said, why: [fill(row.does, row)] });
+    H.log(s, { kind: "effect", actor: a.id, interact: kind, tiles: [[o.x, o.y]], text: a.id === "player" ? row.said : fill(row.seen, a), why: [fill(a.id === "player" ? row.does : row.doesSeen, { ...row, name: a.name })] });
   }
 
   // The menu rows, one for each thing in reach, already priced and refused by the engine.
@@ -62,8 +64,36 @@
     const owed = s.interact?.rest?.[a.id]; if (!owed) return 0;
     delete s.interact.rest[a.id];
     const n = Math.min(owed, Math.max(0, (s.rules.maxBankedActionPoints ?? 100) - held));
-    H.log(s, { kind: "tempo", actor: a.id, text: n ? fill(T.rested, { n }) : T.full });
+    if (a.id === "player") H.log(s, { kind: "tempo", actor: a.id, text: n ? fill(T.rested, { n }) : T.full });
+    else if (n) H.log(s, { kind: "tempo", actor: a.id, text: fill(T.restedSeen, { n, name: a.name }) });
     return n;
+  }
+
+  // What the computer does here when it has nothing better to do (ai.js asks, after its own acts came to nothing). Behind rules.interactAi === false it never does.
+  const asks = (s, a) => s.rules.interactAi !== false && may(a) && !!s.arena.objects?.length;
+  const beside = (s, a, kind, H) => used(s, a, kind) ? null : inReach(s, a, H).find((o) => kindOf(o) === kind);
+  const act = (a, o) => ({ type: "interact", actor: a.id, target: [o.x, o.y] });
+
+  // Sit: a bench beside it, the price left over, more AP next turn for doing it, and no foe able to step in and strike.
+  function sit(s, a, H) {
+    const row = D.THINGS.bench, ap = priceOf(s, row), cap = s.rules.maxBankedActionPoints ?? 100;
+    if (!asks(s, a) || a.tempo < ap || Math.min(cap, a.tempo - ap + row.nextTurnAp) <= a.tempo) return null;
+    const o = beside(s, a, "bench", H); return o && !H.Instinct.threatened(s, a) ? act(a, o) : null;
+  }
+
+  // Arm: a stand beside it, or one walk away with the AP to take from it on arrival. The walk may not pass where a foe can strike, nor cost more than
+  // one move over the straight way to `foe`. `walks` are the moves it could make and `left(x, y)` is the AP from a tile to that foe; `safe` says a walk ends unhurt. Everybody `may` lets in can Strike, so there is no kit to check.
+  function arm(s, a, H, { walks, left, safe }) {
+    const row = D.THINGS.weaponStand, ap = priceOf(s, row);
+    if (!asks(s, a) || a.tempo < ap || used(s, a, "weaponStand")) return null;
+    const stands = s.arena.objects.filter((o) => kindOf(o) === "weaponStand"); if (!stands.length) return null;
+    const here = beside(s, a, "weaponStand", H); if (here) return act(a, here);
+    const foes = H.Instinct.threats(s, a), exposed = ([x, y]) => foes.some((f) => H.dist(s, x, y, f.x, f.y) <= H.strikeRange(s, f));
+    const oneMove = H.Injury.moveBudget(s, a, H.moveBudgetFor(s, a)) * s.rules.actionCosts.movePerPoint, straight = left(a.x, a.y);
+    const ways = walks().filter((o) => o.tempoCost + ap <= a.tempo && beside(s, { ...a, x: o.to[0], y: o.to[1] }, "weaponStand", H) && !o.path.slice(1).some(exposed))
+      .map((o) => ({ to: o.to, ap: o.tempoCost, all: o.tempoCost + left(...o.to) })).filter((w) => !Number.isFinite(straight) || w.all - straight <= oneMove);
+    ways.sort((p, q) => p.all - q.all || p.ap - q.ap || p.to[1] - q.to[1] || p.to[0] - q.to[0]);
+    const way = ways.find(safe); return way ? { type: "move", actor: a.id, to: way.to } : null;
   }
 
   // How much a Guard cuts (0 to 1), once the shield is counted. Only a Guard: a stance, Adaptive Brace and a Cower don't ask.
@@ -95,5 +125,5 @@
     return opts;
   }
 
-  return { inReach, use, rows, rested, guardCut, placeStand, data: D };
+  return { inReach, use, rows, rested, sit, arm, guardCut, placeStand, data: D };
 });

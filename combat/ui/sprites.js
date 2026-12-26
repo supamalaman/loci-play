@@ -115,8 +115,9 @@
   // Everyone keeps their standing scale when they fall, like every other pose (Mala, 2026-12-25, R-20261225-71). It was .23 of a tile high for all, which
   // shrank a fighter with a plume or smoke above the body and stretched one lying flat.
   const DOWNED_SCALE = { thief: .6, magistrate: .6 };   // their downed pictures were drawn larger than their standing ones
-  // No fallen picture yet: these reuse the standing one. They stay low, so nobody takes the fallen for the living. (The King isn't one of them: he falls as a golden statue; Mala, R-20261225-103.)
-  const DOWNED_STANDS = new Set(["ancestral-fox", "celest-crystal", "cuban-rooster", "spirit-raven", "spirit-totem"]);
+  // Anyone whose fallen picture is only a copy of the standing one goes here and stays low, so nobody takes the fallen for the living. Empty since the last five got
+  // their own fallen pictures (2026-12-25). (The King isn't one: he falls as a golden statue; Mala, R-20261225-103.)
+  const DOWNED_STANDS = new Set();
   // The height to draw, in tile widths. ratio: the downed picture's height over the standing one's, or 0 before the standing one has loaded.
   const downedHeight = (key, ratio) => { const folder = SPRITE_DIR[key] || key; return !ratio || DOWNED_STANDS.has(folder) ? .23 : .568 * ratio * (DOWNED_SCALE[folder] || 1); };
   const SPRITE_POSES = Object.fromEntries([...new Set(Object.values(SPRITE_DIR))].map((folder) => [folder, PLAYER_POSES]));
@@ -284,6 +285,7 @@
   FACE_ART.bard = ["neutral", "happy", "angry", "sad", "surprised"];   // the Bard's faces (Mala approved the art, 2026-12-13): the cut's portrait-<x>.png land as face-<x>.png
   FACE_ART["aziza-tenant"] = FACE_ART.kaipo = ["neutral", "happy", "angry", "sad", "surprised"];   // Kaipo: the "angry" file is the sheet's Playful face
   FACE_ART.mosaic = ["neutral", "happy", "angry", "sad", "surprised"];   // Mosaic (T2a summon / Ordeal): five mood portraits
+  for (const key of ["dream-werewolf", "dream-zombie"]) FACE_ART[key] = ["neutral", "angry", "sad", "surprised"];   // Mala's sheets, 2026-12-25. Neither has a happy face, so that one falls back to neutral; portrait-roar.png is spare
   FACE_ART["vesper"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["vesper"] = true; SPRITE["vesper"] = "#8f0f1a";   // Vesper Vale MK1: the cut's portrait-<x>.png land as face-<x>.png; the sheet faces right; dress-red token fallback sampled from idle.png
   for (const key of ["mad-scientist", "smith"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // NPC faces S5 keepers (cursor-npc-faces-s5-cut): registered at merge (Bowsprit IN, 1.3.569); the keepers read them through keepers.js artPath
   // Hot-build cuts F1 (cursor-hotbuilds-cuts-spec): the Forum five (folders in SPRITE_DIR above). A colour for the token fallback; the five
@@ -295,6 +297,7 @@
   SPRITE_FACES_RIGHT["creature-combat"] = false;   // Shardback's head and bite point left in idle, walk, punch and cast-off (the SPRITE_DIR default; said here so nobody "fixes" it)
   // Portraits in bubbles (R-20261223-10): these packages came with five faces that no list named, so no screen showed them.
   for (const key of ["aziza","bengal-tiger","botanical","cactusguard","cactuswar","cryptobiosphere","gaia-form","gambler","hermes","instar-imago","instar-larva","instar-pupa","kaikeyi","kraken","maid-vocational","manavu-anti-gravity-blue","manavu-anti-gravity-soldier","manavu-future-warrior-crimson-reptilian","manavu-future-warrior-white-jacket-gunner","manavu-space-admin-bronze-hooded","manavu-space-admin-crimson-horned","mitsuko","neo-warden-cyborg","neo-warden-nature","neo-warden-tallyman","oak","owl-observer","pariah-dog","pixel-treant","remora-adventurer","scarred-tomboy-warrior","talisman","teal-eel","tomboy-warrior","triumvirate_hero","wild-chicken"]) FACE_ART[key] ||= ["neutral", "happy", "angry", "sad", "surprised"];
+  FACE_ART["monkey-king"] = ["neutral", "happy", "angry", "sad", "surprised"];   // Mala's sheet, 2026-12-25
   FACE_ART.pip ||= ["neutral"];   // its other four are named for the Bestiary keeper, not for these moods
   const asleepKaipo = (a) => a.companion?.key === "kaipo" && !!a.knockedOut;   // asleep where he curled up: still drawn, never as a body
   const PORTRAIT_FILES = new Set(["mosaic", "aziza-tenant", "kaipo", "cat-owl", "magical-slug", "the-investor", "aziza", "bengal-tiger", "botanical", "cactusguard", "cactuswar", "cryptobiosphere", "gaia-form", "gambler", "hermes", "instar-imago", "instar-larva", "instar-pupa", "kaikeyi", "kraken", "maid-vocational", "manavu-anti-gravity-blue", "manavu-anti-gravity-soldier", "manavu-future-warrior-crimson-reptilian", "manavu-future-warrior-white-jacket-gunner", "manavu-space-admin-bronze-hooded", "manavu-space-admin-crimson-horned", "mitsuko", "neo-warden-cyborg", "neo-warden-nature", "neo-warden-tallyman", "oak", "owl-observer", "pariah-dog", "pip", "pixel-treant", "remora-adventurer", "scarred-tomboy-warrior", "talisman", "teal-eel", "tomboy-warrior", "triumvirate_hero", "wild-chicken"]);   // their faces are saved as portrait-<x>.png

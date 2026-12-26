@@ -554,7 +554,7 @@
     const P = H.pickupRules, owner = s.actors[summon.summon?.owner];
     if (!P?.collect || !owner || owner.defeated) return false;
     const near = (p) => H.dist(s, summon.x, summon.y, p.x, p.y);
-    const p = (s.arena?.pickups || []).filter((q) => near(q) <= fx.range).sort((a, b) => near(a) - near(b) || (a.id < b.id ? -1 : 1))[0];
+    const p = (s.arena?.pickups || []).filter((q) => !q.relic && near(q) <= fx.range).sort((a, b) => near(a) - near(b) || (a.id < b.id ? -1 : 1))[0];
     if (!p) return false;
     const got = P.collect(s.arena, { id: owner.id, name: owner.name, x: p.x, y: p.y }, owner.inventory || [], owner.inventoryCapacity);
     if (got.event?.kind !== "pickup") return false;

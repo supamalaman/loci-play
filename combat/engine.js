@@ -263,7 +263,7 @@
     const EM = dreamSpaceRules?.enemyMonsters || null;
     function create(opts = {}) {
       const enc = C.encounters[opts.encounter || "gapCourt"];
-      const rules = { ...C.rules, ...(opts.rules || {}) };
+      const rules = { ...C.rules, ...(opts.rules || {}) }; if (opts.seenAttacks) rules.seenAttacks = { ...rules.seenAttacks, on: true };   // the quick Guard (window.js)
       const arena = opts.arenaData || C.arenas[opts.arena || enc.arena];
       const rawHeight = opts.height || arena.height || arena.map.map((row) => Array(row.length).fill(0));
       const height = rawHeight.map((row) => typeof row === "string" ? Array.from(row, Number) : row);
@@ -353,6 +353,7 @@
           if (k === "channelDamageMul") { passives.channelDamageMul = { ...(passives.channelDamageMul || {}) }; for (const [c, m] of Object.entries(v)) passives.channelDamageMul[c] = (passives.channelDamageMul[c] || 1) * m; }
           else passives[k] = typeof v === "number" && typeof passives[k] === "number" ? (/Mul$/.test(k) ? passives[k] * v : passives[k] + v) : v;   // feats stack with gear (a mule in a seed pouch carries both); multipliers multiply
         }
+        H.Dig?.spawnShovel(s, a, ch, opts, passives);   // TD2: the Treasure Hunter sometimes brings a Digger's Shovel
         const maxLF = (a.maxLF || ch.maxLF || rules.maxLF) + (passives.maxLFAdd || 0) + (a.id === "player" ? opts.perkMods?.maxLFAdd || 0 : 0);   // W3.6: vitality rides the account in
         const soulMax = H.soulMaxFor(rules, ch.soulKind, a.character, runtimeTraits);
         s.actors[a.id] = {
@@ -1248,7 +1249,7 @@
       moveOptions, jumpOptions, climbOptions, targeting, preview, availableAbilities, actionOptions, seededChance, beliefSummonCandidate, aiLastWorkflow, shownTrait,
       aiAction, demonstratedTraits, recordShown, aiDecide, candidates, score, motivesOf, approach, retreat, lessonsOf, lessonMul, cannotDodge
     } = H;
-    return { cards: H.Cards, rep: H.Rep, lines: H.lines, warfareEventOptions, eventParticipantsFor, create, apply, preview, targeting, moveOptions, jumpOptions, climbOptions, movementBudget: (s, id) => moveBudgetFor(s, s.actors[id]), movementStepCost: (...a) => H.stepCost(...a), maxRoomFor: (...a) => H.maxRoomFor(...a), availableAbilities, actionOptions, randomEncounterOptions, manifest: (s, id, abId) => H.quotedManifest(s, s.actors[id], abId),
+    return { cards: H.Cards, dig: H.Dig, rep: H.Rep, lines: H.lines, warfareEventOptions, eventParticipantsFor, create, apply, preview, targeting, moveOptions, jumpOptions, climbOptions, movementBudget: (s, id) => moveBudgetFor(s, s.actors[id]), movementStepCost: (...a) => H.stepCost(...a), maxRoomFor: (...a) => H.maxRoomFor(...a), availableAbilities, actionOptions, randomEncounterOptions, manifest: (s, id, abId) => H.quotedManifest(s, s.actors[id], abId),
       conveneOptions: (s, id) => Courtroom?.hasBench(s.actors[id], H) ? {
         cost: Courtroom.conveneCost(s, H, s.actors[id]),
         targets: Object.values(s.actors).filter((target) => !Courtroom.canConvene(s, H, id, target.id)).map((target) => target.id),
@@ -1269,7 +1270,7 @@
       dodgeCost: (s, id, attackerId = null) => H.Injury.dodgeCost(s, s.actors[id], dodgeCostFor(s, s.actors[id], attackerId)), dodgeReach: (s, id) => H.Injury.dodgeReach(s, s.actors[id]), communeDiscount: (s, id, kind = "plant") => H.communeDiscount(s.actors[id], kind), auditionOptions: (s, id) => ClassRuntime?.actor ? ClassRuntime.actor.options(s, s.actors[id], { C, seededChance: H.seededChance }) : [], auditionLabel: (roleId) => ClassRuntime?.actor ? ClassRuntime.actor.pairLabel({ C }, roleId) : roleId,
       knownEnemyTraps: (s, id) => knownEnemyTraps(s, s.actors[id]).map(t => ({ x: t.x, y: t.y, potency: t.potency })),
       fearCheck: (s, tgtId, srcId) => fearCheck(s, s.actors[tgtId], s.actors[srcId]),
-      aiCandidates: (s, id) => H.candidates(s, id), toyOption: (s, id) => H.ChristmasToys.option(s, s.actors[id]), dispatchArrive: (s) => { const r = Dispatch.arrive(s, H); H.checkOutcome(s); return r; }, dispatchTrigger: (s, id, opts) => Dispatch.trigger(s, H, id, opts),
+      aiCandidates: (s, id) => H.candidates(s, id), toyOption: (s, id) => H.ChristmasToys.option(s, s.actors[id]), beastSpot: (s, id, creature) => H.beastSpot(s, s.actors[id], creature), dispatchArrive: (s) => { const r = Dispatch.arrive(s, H); H.checkOutcome(s); return r; }, dispatchTrigger: (s, id, opts) => Dispatch.trigger(s, H, id, opts),
       heldCostMul: (s, id) => H.heldCostMul(s, s.actors[id]), costMul: (s, id) => H.costMul(s, s.actors[id]), slimedCostMul: (s, id) => H.slimedCostMul(s, s.actors[id]), cleanseSlimed: (s, id) => H.cleanseSlimed(s, s.actors[id]), breakCost: (s, id) => H.breakCost(s, s.actors[id]), strongGrip: (s, id) => H.strongGrip(s, s.actors[id]), climbCost: (s, id) => H.climbCost(s, s.actors[id]), jumpCost: (s, id) => H.jumpCost(s, s.actors[id]), reportCheck: (s, id) => H.reportCheck(s, s.actors[id]), roundsToFlip: (s) => { let n = 1; while (n < 99 && phaseAt(s, s.round + n) === phaseAt(s, s.round)) n++; return n; }, phaseAt: (s, round) => phaseAt(s, round), isNight, dreamOpening: (s, openLess) => dreamOpening(s, openLess), testAdvanceTime: (s) => { advanceTime(s); return s; }, floePlan: (s) => H.floePlan(s), afterDrift: (s, id, goal) => H.afterDrift(s, s.actors[id], s.actors[goal]), talkCost: (s, id, action, base) => H.talkCost(s.actors[id], action, base), mindset: (s, id) => mindset(s.actors[id]), craftMax: (s, id) => craftMax(s.actors[id]),
       testTurnStart: (s, id) => { const a = s.actors[id]; H.cornerAdvice(s, a); const ally = H.callCompanion(s, a); H.squeeze(s, a); return ally; },
       strikeRange: (s, id) => H.strikeRange(s, s.actors[id]), grappleCost: (s, id) => H.grappleCost(s, s.actors[id]),

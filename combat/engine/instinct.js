@@ -141,6 +141,6 @@
     };
     Object.assign(H.handlers, handlers);
 
-    return { Instinct: { lying, standing, hidden, holder, wounded, canLie, hasAlly, neverFlees, move, left, escapesLeft, autoEnd, restTick, restTurn, painCheck, discover, runWorks, threatened, rise, inst } };
+    return { Instinct: { lying, standing, hidden, holder, wounded, canLie, hasAlly, neverFlees, move, left, escapesLeft, autoEnd, restTick, restTurn, painCheck, discover, runWorks, threats, threatened, rise, inst } };
   })();
 });

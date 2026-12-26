@@ -14,6 +14,23 @@
       dist, dreamSame, dreamSpaceRules, footprint, hasTrait, inside, insightRules, liveSummon, log, classH, saveWildWorld, spendTempo, summonProfile,
       summonQuestions, summonReadiness, summonRules, summonSnapshot, target, tileAt, wildRules, wildSnapshot } = H;
     const { Dream, OG, PactLib, maxRoomFor, moduleArena, openResponseWindow, score, seededChance } = K;
+    // Where a creature out of a bead (released, or learned and called) can be set down: { at } its counting tile, or { why }.
+    // bead and callBeast refuse with these words and the Rituals rows are greyed with them, so the row never offers a tile the engine turns down.
+    function beastRoom(s, creature, tx, ty) {
+      const room = H.bigBeastRoom(s, creature.kind, tx, ty);
+      if (room === null) return { why: creature.kind === "kraken" ? "The kraken needs open water two tiles by two." : `The ${creature.name || "beast"} needs open ground two tiles by two.` };   // the Sasquatch is big on land (S1)
+      if (!room && (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && H.coversTile(w, tx, ty)))) return { why: "That tile is not open." };
+      return { at: room || [tx, ty] };
+    }
+    H.beastSpot = (s, a, creature) => {   // the first tile beside you that will do: straight on first, then the corners
+      let why = "";
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const at = [a.x + dx, a.y + dy]; if (!inside(s, ...at)) continue;
+        const r = beastRoom(s, creature, ...at); if (r.at) return { at, why: "" };
+        if (H.bigBeastRoom(s, creature.kind, ...at) === null) why = `${r.why.slice(0, -1)} beside you.`;
+      }
+      return { at: null, why: why || "No open tile beside you." };
+    };
     const family = {
       attend(s, a, act) {   // Shaman SH3: call one nature spirit. A utility action, so it does not pulse. (moved here from actions.js at the 1.3.564 merge, Bitt IN)
         if (!ClassRuntime?.attend) return "Attendants are unavailable.";
@@ -293,11 +310,10 @@
         const beads = a.beads || [], bead = beads[act.index ?? 0]; if (!bead) return "You have no bead to release.";
         const [tx, ty] = act.at || [];
         if (!inside(s, tx, ty) || Math.max(Math.abs(a.x - tx), Math.abs(a.y - ty)) > 1 || (tx === a.x && ty === a.y)) return "Release the bead on a tile beside you.";
-        const room = H.bigBeastRoom(s, bead.kind, tx, ty); if (room === null) return bead.kind === "kraken" ? "The kraken needs open water two tiles by two." : `The ${bead.name || "beast"} needs open ground two tiles by two.`;   // the Sasquatch is big on land (S1)
-        if (!room && (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && H.coversTile(w, tx, ty)))) return "That tile is not open.";
+        const room = beastRoom(s, bead, tx, ty); if (room.why) return room.why;
         const spendError = spendTempo(s, a, RITUAL.beadAp, "Release bead"); if (spendError) return spendError;
         beads.splice(beads.indexOf(bead), 1);
-        const beast = beadBeast(s, a, bead, room || [tx, ty]);
+        const beast = beadBeast(s, a, bead, room.at);
         H.Rites.recordCapture(s, a, "released", { released: beast.id, kind: bead.kind, lf: beast.lf });
         log(s, { kind: "summon", actor: beast.id, target: a.id, tiles: [[tx, ty]], bead: true, text: beast.tamed ? `${beast.name} steps out of the bead at (${tx},${ty}) with ${beast.lf} LF, tamed: it fights for ${a.name} for the rest of the battle.` : `${beast.name} bursts from the bead at (${tx},${ty}) with ${beast.lf} LF. It stays ${RITUAL.beadTurns} turns.` });
       },
@@ -306,8 +322,7 @@
         const once = `${a.id}:${learned.key}`; if ((s.beastCalled ||= {})[once]) return `${learned.name} has answered once this battle already.`;
         const [tx, ty] = act.at || [];
         if (!inside(s, tx, ty) || Math.max(Math.abs(a.x - tx), Math.abs(a.y - ty)) > 1 || (tx === a.x && ty === a.y)) return "Call it to a tile beside you.";
-        const room = H.bigBeastRoom(s, learned.kind, tx, ty); if (room === null) return learned.kind === "kraken" ? "The kraken needs open water two tiles by two." : `The ${learned.name || "beast"} needs open ground two tiles by two.`;   // the Sasquatch is big on land (S1)
-        if (!room && (actorAt(s, tx, ty) || tileAt(s, tx, ty).blocksMove || (s.wild || []).some(w => w.form === "unit" && H.coversTile(w, tx, ty)))) return "That tile is not open.";
+        const room = beastRoom(s, learned, tx, ty); if (room.why) return room.why;
         const profile = summonRules ? summonProfile(s, a.id) : { apCost: 80, phiCost: 8, active: [], maxActive: 1 };   // the price of any summon (Dream discounts ride summonProfile)
         // PD2: a named Pariah Dog is a Familiar, not a bead beast: it takes the normal Familiar slot, which
         // summonProfile counts both ways (a called dog appears in profile.active for later summon checks).
@@ -317,7 +332,7 @@
         if (a.pf < cost.phiCost) return `Calling needs ${cost.phiCost} ΦF.`;
         const spend = spendTempo(s, a, cost.apCost, `Call ${learned.name}`); if (spend) return spend;
         a.pf -= cost.phiCost; s.beastCalled[once] = true;
-        const beast = beadBeast(s, a, learned, room || [tx, ty]);
+        const beast = beadBeast(s, a, learned, room.at);
         if (learned.source === "petBond") beast.beast.petDog = learned.key;   // marks the body for the Familiar slot; ordinary learned beasts keep their road
         log(s, { kind: "summon", actor: beast.id, target: a.id, tiles: [[tx, ty]], bead: true, text: learned.source === "petBond" ? `${a.name} calls ${beast.name}, the Pariah Dog who chose to stay: it answers at (${tx},${ty}) with ${beast.lf} LF for ${RITUAL.beadTurns} turns.` : `${a.name} calls ${beast.name}, learned from swallowed beads: it answers at (${tx},${ty}) with ${beast.lf} LF${beast.tamed ? " and fights for the rest of the battle" : ` for ${RITUAL.beadTurns} turns`}.` });
       },

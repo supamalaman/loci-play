@@ -31,7 +31,70 @@
     };
     function seesItComing(s, d, inst) {
       const a = s.actors[inst.owner];
+      if (SA(s) && H.Stealth?.concealed(a)) return false;   // R-20261222-78 (6): nobody sees a Concealed attacker's blow coming
       return !!a && H.hasSight(s, d.x, d.y, a.x, a.y) && dist(s, a.x, a.y, d.x, d.y) >= (H.blur(s, d) && pointShot(inst) ? 0 : (RD(s)?.minRange ?? 2));
+    }
+    // ── seen attacks (SA1; content.js rules.seenAttacks) ──
+    const SA = (s) => (s.rules.seenAttacks?.on ? s.rules.seenAttacks : null);
+    const isTarget = (s, d, inst) => { const a = s.actors[inst.owner]; return !!a && opponentsOn(s, a, inst.tiles, false).some((u) => u.id === d.id); };
+    // Is there anything to brace for? Played out twice on a copy, live and not as a preview, with the reaction already spent in the braced one: a wall or a ward
+    // may stop the blow, and an armed Rebound, a Shadow Step or a woven suit answers by itself with the very reaction a brace would spend. Asked of a real attack that is landing, never of one the computer only imagines: those are
+    // unfinished, and it weighs the brace against taking the blow anyway.
+    function braceSaves(s, d, inst) {
+      if (s.preview) return true;
+      const left = (braced) => { const t = liveCopy(s), blow = H.clone(inst); Object.assign(t, { pending: null, phase: "action" });
+        if (braced) { blow.quickGuard = { ...blow.quickGuard, [d.id]: SA(s).guard }; t.actors[d.id].reaction -= 1; }
+        H.resolveAbility(t, t.actors[inst.owner], blow); return Math.max(0, t.actors[d.id]?.lf ?? 0); };
+      const whole = left(false); return whole <= 0 || left(true) > whole;   // a blow that would fell them always asks (R-20261222-52), even when a brace isn't enough
+    }
+    // The quick Guard: one unannounced attack, seen from any distance, covered with all its parts. A hit is halved once, so under a stance or a
+    // Guard at least as strong it saves nothing (braceSaves). openReactionWindow has already refused announced, quickened and direct hits.
+    function quickGuard(s, d, inst, truth = false) {
+      const R = SA(s), a = s.actors[inst.owner];
+      if (!R || !a || inst.bypassGuard || inst.convene || inst.grab) return null;
+      if (!(d.reaction > 0) || d.status.overwatch?.expiresAt > d.ownerTurns || !isTarget(s, d, inst)) return null;
+      if (H.Stealth?.concealed(a) || !H.hasSight(s, d.x, d.y, a.x, a.y)) return null;
+      if (shownDelivery(s, d, inst, truth) !== inst.delivery) return null;   // a believed lie: they brace for nothing, once (openReactionWindow says so and they learn)
+      return { kind: "guard", quick: true, multiplier: R.guard };
+    }
+    // The standing order: a small unannounced hit that does nothing but damage just lands. One that could fell somebody always asks, and so does one that
+    // does anything else, whether it comes from the technique or from who sent it (R-20261224-09, R-20261224-55). The attack is played out on a copy, live and
+    // not as a preview, because a preview leaves out what follows a real hit (a poisoned blade, the Wizard's curse, a slow). Then everything that changed must
+    // be on a short list of what damage and book-keeping touch, or be what a stranger's blow of the same size would do to that body too (what every hit does is what a hit is). Anything else asks.
+    const PLAIN = new Set(["lf", "pain", "ego", "lastHit", "lastBasicHit", "lastDamageType", "inspiredBy", "waterDepth", "waterSafeAt", "waterContact", "birdMountain"]);   // what any hit leaves on a body, and the note of the water underfoot
+    const RECORDS = new Set(["actors", "preview", "answerPreview", "seq", "log", "revealFeed", "stats", "knowledge", "observedAbilities", "observedAt", "auditMemory", "turnDamageCounts", "mirror", "rivalAimRound", "spirit", "cls", "lastClashRound", "performers",
+      "corollaSeen", "corpseMade", "fearN", "fleeLog", "insight", "maidMaintenance", "floes", "land", "lookHit", "wildRecent", "dreamRecent", "deeds", "injuryN", "copRolledRound", "kaibaSwats"]);   // what was seen, said and counted (actors are read one by one)
+    const WEAR = new Set(["terrainDamage", "terrainSkin"]);   // of the arena, the ground's own wear
+    const STANDS = new Set(["terrainEffects", "prophecies", "barriers", "traps", "scheduled", "wildTelegraphs", "trueFormFields", "propertyClaims", "magentaThreads", "wild", "objects"]);   // things that stand on the board, scenery and animals too: one worn, hurt or broken by the blow is damage, a new one is not
+    const differs = (a, b) => a !== b && JSON.stringify(a) !== JSON.stringify(b);
+    const keysOf = (a, b) => new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+    const added = (was, now) => { const had = new Set(Object.values(was || {}).map((e) => e?.id ?? JSON.stringify(e))); return Object.values(now || {}).some((e) => !had.has(e?.id ?? JSON.stringify(e))); };
+    const moved = (k, was, now) => (STANDS.has(k) ? added(was, now) : differs(was, now));
+    // Everything a blow did besides plain damage, as a set of names: the body's own fields, its statuses and states one by one, and the battle's.
+    function beyondDamage(s, t, side) {
+      const out = new Set();
+      for (const k of keysOf(s, t)) if (k === "arena") { for (const f of keysOf(s.arena, t.arena)) if (!WEAR.has(f) && moved(f, s.arena?.[f], t.arena?.[f])) out.add(`arena.${f}`); }
+        else if (!RECORDS.has(k) && moved(k, s[k], t[k])) out.add(k);
+      for (const id of keysOf(s.actors, t.actors)) { const u = s.actors[id], v = t.actors[id];
+        if (!u || !v) { out.add(`${id} comes or goes`); continue; }
+        if (u.side === side) continue;   // what it does for its own side is not done to you
+        for (const k of keysOf(u, v)) if (k === "status" || k === "states") { for (const q of keysOf(u[k], v[k])) if (differs(u[k]?.[q] || null, v[k]?.[q] || null)) out.add(`${id}.${k}.${q}${v[k]?.[q] ? "" : " gone"}`); }   // a ward worn down is not a ward taken away
+          else if (!PLAIN.has(k) && differs(u[k], v[k])) out.add(`${id}.${k}`); }
+      return out;
+    }
+    const falls = (s, t) => Object.values(t.actors).some((v) => s.actors[v.id] && !s.actors[v.id].defeated && s.actors[v.id].lf > 0 && (v.defeated || v.lf <= 0));
+    const lasting = (s, t) => Object.values(t.actors).some((v) => (v.routed && !s.actors[v.id]?.routed) || (v.injuries && differs(s.actors[v.id]?.injuries, v.injuries)));   // running away and a wound: any blow this heavy may cause them, so a stranger's would too, and they are asked about by name
+    const liveCopy = (s) => { const { log: history, ...rest } = s, t = H.clone(rest); t.log = history.slice(); delete t.preview; delete t.answerPreview; return t; };   // the log is only added to, so its entries are shared (as in apply)
+    const stranger = (a) => ({ id: a.id, name: a.name, side: a.side, x: a.x, y: a.y, lf: a.lf, maxLF: a.maxLF, pf: 0, maxPF: a.maxPF, tempo: a.tempo, level: a.level, proficiency: a.proficiency, ownerTurns: a.ownerTurns, ego: a.ego, character: null, primary: null, secondary: null, traits: [], abilities: [], inventory: [], passives: {}, status: {}, lens: {} });
+    function justLands(s, a, inst, targets) {
+      const R = SA(s), size = Math.round((inst.potency || 0) * (inst.mult ?? 1)); if (!R || size > R.landsAt) return false;
+      if (targets.some((t) => size >= t.lf) || H.ab(inst.ability)?.states?.grant?.some((g) => g.to === "target")) return false;   // a state put on the target comes after the hit (states.js), so the copy can't show it
+      const whole = liveCopy(s); H.resolveAbility(whole, whole.actors[a.id], H.clone(inst));
+      if (falls(s, whole) || lasting(s, whole)) return false;
+      const more = beyondDamage(s, whole, a.side); if (!more.size) return true;
+      const bare = liveCopy(s), by = (bare.actors[a.id] = stranger(bare.actors[a.id]));
+      for (const u of targets) H.hit(bare, by, bare.actors[u.id], { name: inst.name, delivery: inst.delivery, damageType: inst.damageType, tier: inst.tier, owner: a.id, potency: inst.potency }, size, [], {});
+      const plain = beyondDamage(s, bare, a.side); return [...more].every((k) => plain.has(k));
     }
     // What the defender can know about the attack (Mala, 2026-10-15): a revealed technique says out loud what it does, so
     // the defender is told which answers it beats; an unrevealed one is judged by what each answer normally stops, and a
@@ -186,11 +249,18 @@
     }
     // Opened by the ability handler (actions.js) for an unannounced attack. False when nobody can answer it. Previews skip
     // it, except the AI's answer model (s.answerPreview, engine/ai.js), which plays out the answer it expects.
+    // Said once a battle, the first time the order lets a hit through to the player's side.
+    function tellOrder(s, targets) {
+      const t = targets.find((u) => u.side === "player" && u.reaction > 0); if (s.preview || s.toldSmallHits || !t) return;
+      s.toldSmallHits = true;
+      log(s, { kind: "act", actor: t.id, text: `${t.name} lets a small hit come and keeps the reaction.`, why: [`Unannounced hits of ${SA(s).landsAt} potency or less that do nothing but damage land without stopping the game, unless one could fell you.`] });
+    }
     function openReactionWindow(s, a, inst, d) {
       const R = RD(s); if (!R?.enabled || (s.preview && !s.answerPreview) || inst.announced || inst.deception || inst.audienceOnly || inst.quickened || inst.directHit || s.film?.kind === "banquet" || s.film?.kind === "cardDuel") return false;   // the Chef's table and Card Game: no window opens inside
       const eff = d.effect === "prototype" ? inst.effect : d.effect, tgt = ["prototype", "recombine"].includes(d.effect) ? inst.target : d.target;   // Innovation: judge a copy by what it became (its manifest), not the slot
       if (d.timing === "delayed" || !(inst.potency > 0) || (eff !== "damage" && d.effect !== "recombine") || !["enemy", "tile"].includes(tgt)) return false;   // an attack aimed at a unit, or at tiles you stand on
       const targets = opponentsOn(s, a, inst.tiles, false);
+      if (justLands(s, a, inst, targets)) { tellOrder(s, targets); return false; }
       const cover = [];   // W1c: Fixed Gaze covers an ally of a target (reactiveOptions offers it; only it)
       for (const t of targets) for (const g of Object.values(s.actors)) if (g.side === t.side && g.id !== t.id && !g.defeated && !g.notArrived && !targets.some((u) => u.id === g.id) && !cover.some((u) => u.id === g.id) &&
           (dist(s, g.x, g.y, t.x, t.y) <= 2 || lineAnswer(s, g, inst))) cover.push(g);
@@ -203,11 +273,11 @@
         if (Object.values(s.actors).some((g) => !g.defeated && g.companion?.guest && g.companion.owner === o.id && dist(s, g.x, g.y, t.x, t.y) <= 4)) cover.push(o);
       }
       for(const d of Object.values(s.actors))if(!targets.includes(d)&&!cover.includes(d)&&reactiveOptions(s,d,inst).some(o=>o.ability==="objection"))cover.push(d);   // Auditor Goblin W2: an Objection holder anywhere may answer
-      const defenders = [...targets, ...cover].filter((t) => reactiveOptions(s, t, inst).length || (nothingSudden(s, t, inst) && seesItComing(s, t, inst) && responseOptions(s, t, inst).length));   // SS2: a speedster with Guard or a dodge to spend counts too
+      const defenders = [...targets, ...cover].filter((t) => reactiveOptions(s, t, inst).length || (quickGuard(s, t, inst) && responseOptions(s, t, inst).length && braceSaves(s, t, inst)) || (nothingSudden(s, t, inst) && seesItComing(s, t, inst) && responseOptions(s, t, inst).length));   // SS2: a speedster with Guard or a dodge to spend counts too
       // Deception, the other way: a line that looks like a field finds a defender who would have walled it offering
       // nothing. It lands; the defender sees what it really was, and is not fooled by this deceiver again this battle.
       for (const t of targets) { const shown = shownDelivery(s, t, inst);
-        if (defenders.includes(t) || shown === inst.delivery || !reactiveOptions(s, t, inst, true).length) continue;
+        if (defenders.includes(t) || shown === inst.delivery || !(reactiveOptions(s, t, inst, true).length || (quickGuard(s, t, inst, true) && braceSaves(s, t, inst)))) continue;
         ((s.seenThrough ||= {})[t.id] ||= {})[a.id] = s.round;
         log(s, { kind: "insight", actor: t.id, target: a.id, text: `${t.name} reads ${a.name}'s ${inst.name} as a ${shown} attack and lets it come: it was a ${inst.delivery} shot. Not again.`,
           why: ["Deception: the attack looked like something no answer of theirs could stop. Fooled once, they read this deceiver's attacks as they are for the rest of the battle."] });
@@ -217,6 +287,7 @@
       s.pending = { inst, attacker: a.id, defenders: defenders.map((t) => t.id), responded: [], lookedAway: [], announcedTiles: inst.tiles, reactive: true };
       log(s, { kind: "incoming", actor: a.id, tiles: inst.tiles, text: `${defenders.map((t) => t.name).join(", ")} see${defenders.length === 1 ? "s" : ""} ${a.name}'s ${inst.name} coming.`,
         why: ["Reactive defense: a ranged attack you can see coming can be answered with a reactive technique (one reaction a round).",
+          ...(defenders.some((t) => responseOptions(s, t, inst).some((o) => o.quick)) ? [`Quick Guard: anyone who sees it coming, near or far, may brace for ×${SA(s).guard} damage from this one attack (the round's reaction).`] : []),
           ...defenders.filter((t) => shownDelivery(s, t, inst) !== inst.delivery).map((t) => `To ${t.name} it looks like a ${shownDelivery(s, t, inst)} attack.`),
           ...defenders.filter((t) => nothingSudden(s, t, inst)).map((t) => { const k = responseOptions(s, t, inst).map((o) => o.kind); return k.includes("guard") ? `Nothing is sudden to ${t.name}: at speed they see a shot coming at any range, so Guard${k.includes("reposition") ? " and a dodge are" : " is"} open too (one reaction a round).` : null; }).filter(Boolean)] });
       skipUnable(s);
@@ -404,6 +475,8 @@
       const freeRead = d.freeReactionVs === inst.owner;
       const reactive = inst.convene || inst.grab ? [] : reactiveOptions(s, d, inst);
       if (s.pending?.rescuers?.includes(d.id)) return reactive.filter(o => o.ability === "throw_a_line");
+      const unannounced = s.pending?.inst === inst ? !!s.pending.reactive : !s.pending && !inst.announced;   // a delayed attack's landing keeps the full Guard and the dodge
+      if (unannounced && !nothingSudden(s, d, inst)) { const quick = quickGuard(s, d, inst); if (quick && (s.pending?.inst !== inst || braceSaves(s, d, inst))) return [quick, ...reactive]; }
       if (s.pending?.reactive && !nothingSudden(s, d, inst)) return reactive;   // unannounced: only a reactive technique answers it (a blurred speedster answers it in full: SS2)
       if (d.reaction <= 0 && !freeRead) return [];
       const watching = d.status.overwatch?.expiresAt > d.ownerTurns;   // Overwatch (Muse-2): the held reaction is spent — no guard, no dodge (reactive techniques still answer)
@@ -477,6 +550,10 @@
       if (p.inst.submissionFinish && !['breakHold', 'none'].includes(act.response)) return 'Break the hold or tap out.';
       if (act.response === 'breakHold' && p.inst.submissionFinish) { if (d.reaction <= 0) return 'No reaction left to break the hold.'; d.reaction -= 1; d.tempoDebt = (d.tempoDebt || 0) + s.rules.submission.finishBreakAp; p.broke = true; H.slipFree(s, d, `breaks the finishing hold (${s.rules.submission.finishBreakAp} AP owed next turn)`); p.responded.push(id); skipUnable(s); return; }
       if(act.response === "lookAway"&&p.inst.audienceOnly){d.reaction-=1;p.lookedAway.push(id);log(s,{kind:"respond",actor:id,text:`${d.name} looks away from the Actor's performance (reaction spent).`});}
+      else if (act.response === "guard" && responseOptions(s, d, p.inst).some((o) => o.quick)) {
+        d.reaction -= 1; (p.inst.quickGuard ||= {})[d.id] = SA(s).guard;   // on the attack itself, so it covers this one with all its parts and nothing after it
+        log(s, { kind: "respond", actor: id, response: "guard", quick: true, text: `${d.name} braces quickly (quick Guard, reaction spent).` });
+      }
       else if (act.response === "guard") {
         if (!freeRead) d.reaction -= 1; else d.freeReactionVs = null;
         const bare = 1 - s.rules.guardMultiplier, cut = H.Interact ? H.Interact.guardCut(s, d.id, bare) : bare;   // IX2: the weapon stand's shield
@@ -492,6 +569,7 @@
         if (!freeRead) d.reaction -= 1; else d.freeReactionVs = null;
         d.x = opt.to[0]; d.y = opt.to[1];
         if (opt.safe) ClassRuntime?.dancer?.encore(s, d, s.actors[p.attacker], H);   // Burlesque Dancer SA4c: Encore Call, a dodge out of the attack's reach
+        if (opt.safe && !p.inst.gradeCollapse && !p.inst.convene) ClassRuntime?.dancer?.flourish?.(s, d, s.actors[p.attacker], H);   // Burlesque Dancer BS1: Fan Dance flourish on dodge/miss
         if (opt.safe) ClassRuntime?.mma?.counterHoldAnswer(s, d, s.actors[p.attacker], p.inst, H);   // MMA Alternate SA4c2: Counter Hold answers a dodged contact attack
         log(s, { kind: "respond", actor: id, response: "reposition", safe: !!opt.safe, apCost: dodgeAp, text: `${d.name} dodges to (${d.x},${d.y})${p.inst.convene ? (opt.safe ? ", beyond the court’s reach" : ", still in the court’s reach") : (opt.safe ? ", out of the announced area" : ", still inside the area")}; ${dodgeAp ? `${dodgeAp} AP ${spendsNow ? "spent now" : hasAgility(d, s) ? "debt-free (godly agility)" : "charged as next-turn tempo debt"}` : "no action points"}${freeRead ? "; free reaction" : "; reaction spent"}.` });
       } else if (act.response === "dodgeThrow") {
@@ -505,6 +583,7 @@
         d.x = opt.to[0]; d.y = opt.to[1];
         if (d.status?.concealed) delete d.status.concealed;
         if (opt.safe) ClassRuntime?.dancer?.encore(s, d, s.actors[p.attacker], H);   // Burlesque Dancer SA4c: Encore Call
+        if (opt.safe && !p.inst.gradeCollapse && !p.inst.convene) ClassRuntime?.dancer?.flourish?.(s, d, s.actors[p.attacker], H);   // Burlesque Dancer BS1: Fan Dance flourish on dodge/miss
         if (opt.safe) ClassRuntime?.mma?.counterHoldAnswer(s, d, s.actors[p.attacker], p.inst, H);   // MMA Alternate SA4c2
         const atk = s.actors[p.attacker], bleedTurns = 2 + ((s.log.length * 7 + s.round * 13) % 4);   // deterministic 2-5 (this H has no seededChance)
         log(s, { kind: "respond", actor: id, response: "dodgeThrow", safe: !!opt.safe, apCost: throwAp, text: `${d.name} throws mid-dodge to (${d.x},${d.y}) (${throwAp ? `${throwAp} AP${spendsNow ? " spent now" : " charged as next-turn tempo debt"}` : "no action points"}; reaction spent).` });

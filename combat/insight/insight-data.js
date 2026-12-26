@@ -307,7 +307,7 @@
     packStrong: { name: "Pack Strong", category: "biology", text: "A back and shoulders built to haul: a shove moves him one tile less far while he carries treasure, and until the end of the round in which his gold cracks.", difficulty: 2 },
     goldFever: { name: "Gold Fever", category: "psychology", text: "He is drawn to loot: his steps lean toward any pickup he can still turn to gold, unless a foe within 2 tiles at 6 LF or less is open.", difficulty: 1 },
     sparesThePieces: { name: "Spares the Pieces", category: "values", text: "Her pieces are worth more than the board: she never gives an order to an ally below 30% LF. With no one fit, the order is refused.", difficulty: 2 },   // the Fox Strategist (FS1)
-    findersKeepers: { name: "Finder's Keepers", category: "values", text: "Whatever he finds is his; the first time each battle someone takes the treasure he dropped, he gains an Inspiration.", difficulty: 2 },
+    findersKeepers: { name: "Finder's Keepers", category: "values", text: "Whatever he finds is his; the first time each battle someone on the other side takes treasure he dropped or cut loose, he gains an Inspiration.", difficulty: 2 },
     // The Anime Duelist (codex-anime-duelist-spec AD1a; Mala R-20261112-27: "card battler", which increases efficacy and size of his deck). Psychology, portable:
     // any deck holder may carry it. Numbers: cards/cards-data.js rules.cardBattler, read by cards.js limitsFor and engine/cards.js battlerBonus.
     cardBattler: { name: "Card Battler", category: "psychology", text: "Card Battler: +4 deck points, +2 card slots; the first direct damage, healing or ward of 5 or more on each instant or set card gains 20%, at most +3 once per card. Points still stop at 30.", difficulty: 2 },

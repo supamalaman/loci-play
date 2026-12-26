@@ -511,6 +511,20 @@
       "knockback",
       "ultimate"
     ],
+    "dream-werewolf": [
+      "cast-def",
+      "cast-off",
+      "dodge",
+      "knockback",
+      "ultimate"
+    ],
+    "dream-zombie": [
+      "cast-def",
+      "cast-off",
+      "dodge",
+      "knockback",
+      "ultimate"
+    ],
     "duck-goliath": [
       "cast-def",
       "cast-off",

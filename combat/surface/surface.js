@@ -99,11 +99,12 @@
   function responsesFor(E, s, id) {
     const options = E.responseOptions(s);
     const guard = options.some((o) => o.kind === "guard") ? { type: "respond", actor: id, response: "guard" } : null;
+    const quick = options.find((o) => o.quick) || null;   // the quick Guard (SA1): half a full one, for an attack nobody announced
     const safe = options.find((o) => o.kind === "reposition" && o.safe) || null;
     return {
       kind: "response",
       actor: id,
-      guard: guard && accepted(E, s, guard) ? { action: guard } : null,
+      guard: guard && accepted(E, s, guard) ? { action: guard, ...(quick ? { quick: quick.multiplier } : {}) } : null,
       dodge: safe && accepted(E, s, { type: "respond", actor: id, response: "reposition", to: safe.to })
         ? { action: { type: "respond", actor: id, response: "reposition", to: safe.to }, to: safe.to, apCost: safe.apCost } : null,
       takeIt: { action: { type: "respond", actor: id, response: "none" } },

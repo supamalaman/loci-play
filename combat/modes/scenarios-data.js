@@ -666,7 +666,7 @@
       // the SC17 guarantee on top duplicates ids and tiles (placePickups restarts both; loop filed by Thwartship BD, 2026-11-15).
       objective: { kind: "classic" },
       text: {
-        open: "One Treasure Hunter, and treasure all over the terraces. When he steps onto an item he seizes it and turns gold: he takes a quarter of the damage until a blow hurts him, and that blow cracks the gold.",
+        open: "One Treasure Hunter, and treasure all over the terraces. When he steps onto an item he seizes it and turns gold, up to three times a battle: he takes a quarter of the damage until a blow hurts him, and that blow cracks the gold.",
         mid: { when: { round: 3 }, text: "Crack the gold first: any blow that hurts him, even a little, breaks it. Then hit him for real. The treasure he drops is anyone's, but the first time one of you takes it, he gains an Inspiration." },
         result: { player: "The Treasure Hunter is down, gold and all.", enemy: "The Treasure Hunter wins the terraces. Next time crack the gold first: any blow that hurts him breaks it.",
           none: "The rounds run out with the treasure still in play." } } },

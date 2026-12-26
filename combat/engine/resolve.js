@@ -1050,7 +1050,7 @@
         const learnTrap = (t) => { H.Observation.recordFact(s,a,{id:`trap:${s.traps.indexOf(t)}:${t.owner}:${t.x},${t.y}`,kind:"trap",index:s.traps.indexOf(t),owner:t.owner,at:[t.x,t.y],text:`Verified trap at (${t.x},${t.y}).`},inst.effect); for (const u of Object.values(s.actors).filter((u) => !u.defeated && u.side === a.side)) { (u.trapSeen ||= {})[trapKey(t)] = true; } };
         const unveil = (u, why) => { H.Observation.recordFact(s,a,{id:`location:${u.id}:${u.x},${u.y}:${s.round}`,kind:"location",subject:u.id,at:[u.x,u.y],text:`${u.name} revealed at (${u.x},${u.y}).`},why); H.Stealth?.noteReveal(s, a, u, why); delete u.status.concealed; log(s, { kind: "reveal", actor: a.id, target: u.id, tiles: [[u.x, u.y]], text: `${u.name} is revealed: ${why}.` }); };
         if (inst.effect === "survey") {
-          const loot = !!H.States?.huntSurvey?.(s, a);   // Treasure Hunter (TH1b): his Survey also marks the nearest unsurveyed pickup (engine/states.js); everyone else's is unchanged
+          const cache = !!H.Dig?.surveyCache(s, a), loot = !!H.States?.huntSurvey?.(s, a) || cache;   // Treasure Hunter (TH1b): his Survey also marks the nearest unsurveyed pickup (engine/states.js); everyone else's is unchanged
           const cands = [];
           for (const t of (s.traps || []).filter((t) => !t.spent && t.ownerSide !== a.side && !trapKnown(a, t) && dist(s, a.x, a.y, t.x, t.y) <= F.surveyRange))
             cands.push({ tile: [t.x, t.y], claimed: "trap", d: dist(s, a.x, a.y, t.x, t.y) });
@@ -1075,6 +1075,7 @@
         if (inst.effect === "verify") {
           const [tx, ty] = inst.tiles[0];
           const i = (s.rumors || []).findIndex((r) => r.ownerSide === a.side && r.tile[0] === tx && r.tile[1] === ty && r.expiresRound > s.round);
+          if (H.Dig?.verifyCache(s, a, tx, ty) && i < 0) return;   // TD2: a buried cache answers Verify too
           if (i < 0) { log(s, { kind: "effect", actor: a.id, tiles: [[tx, ty]], text: `${a.name} verifies (${tx},${ty}): no live rumor of theirs there.`, why: ["Rumors fade after 2 rounds; each side verifies its own."] }); return; }
           const [r] = s.rumors.splice(i, 1);
           if (!r.truth) { log(s, { kind: "verify", actor: a.id, tiles: [[tx, ty]], text: `${a.name} verifies (${tx},${ty}): a dead end. Nothing was ever there.`, why: ["False rumors clear; the field keeps its secrets."] }); return; }

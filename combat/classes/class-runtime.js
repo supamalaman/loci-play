@@ -1128,6 +1128,13 @@
   }
   // Bedside read: treating a patient tells him what ails it. A free diagnosis, not yet confirmed.
   function readPatient(s, doc, u) { if (!u.status?.diagnosed) st(u).diagnosed = { by: doc.id, cause: ailment(u), confirmed: false }; }
+  // What Controlled Removal and Seize lift off a fighter: the first real status they hold (R-20261224-119, -123). A status is a
+  // record, or one of the three the status panel shows from a bare number. Plain flags, counts, names and lists are the game's own bookkeeping, and so
+  // are seven records: the last four are a banquet guest's meals, a burnt Paper Route, a remembered technique and a boar's growth (R-20261224-137).
+  const KEPT = ["guard", "anchor", "parry", "drowning", "maidProtected"], BARE = ["burning", "infected", "entangled"], NOTES = ["agSaved", "lineageLedger", "petTrust", "hpBank", "paperBurn", "recount", "growth"];
+  const realStatus = (key, value) => (typeof value === "object" && !Array.isArray(value) ? !NOTES.includes(key) : BARE.includes(key));
+  // One that has run out but was never cleared is passed over too, by the clock its relic would keep (states.js statusOver).
+  const strippable = (s, u, H) => Object.entries(u?.status || {}).find(([key, value]) => value && !KEPT.includes(key) && realStatus(key, value) && !H?.States?.statusOver?.(s, u, key, value));
   // One stage's effect on the patient. Returns the text of what it did.
   function stageEffect(s, u, H) {
     const r = u.status.recovery, table = r.full ? DOCTOR.full : DOCTOR.heal, d = u.status.diagnosed, did = [];
@@ -1282,15 +1289,15 @@
   // Traps and ground items go in the cart too (Mala, 2026-10-14: "does her kit work on traps? ... Also pick up items on the
   // ground ... if you go up to her as an ally you can grab things from her receptacle"). A trap she knows of comes up
   // disarmed and stays that way (only trappers set traps); an item can be handed to an ally beside her, or put back down.
-  const pickupAt = (s, x, y) => (s.arena.pickups || []).find(p => p.x === x && p.y === y);
+  const pickupAt = (s, x, y) => (s.arena.pickups || []).find(p => p.x === x && p.y === y && !p.relic);   // a seized relic (TD1) is a status, not a thing to carry
   const knownTrapAt = (s, a, x, y, H) => H.Traps ? (s.traps || []).find(t => !t.spent && t.x === x && t.y === y && H.Traps.known(a, t)) : null;
   const unloadAt = (s, old, x, y) => {   // what comes out of a full cart: an item back to the ground; a disarmed trap is thrown away
     if (old.kind === "object") s.arena.objects.push({ ...old.object, x, y });
     else if (old.kind === "effect") { old.effect.tiles = [[x, y]]; s.terrainEffects.push(old.effect); }
-    else if (old.kind === "item") (s.arena.pickups ||= []).push({ id: `cart-${old.item}-${s.round}-${x}-${y}`, item: old.item, x, y });
+    else if (old.kind === "item") (s.arena.pickups ||= []).push({ id: `cart-${old.item}-${s.round}-${x}-${y}`, item: old.item, ...(old.find ? { find: old.find } : {}), x, y });   // find: a Treasure Hunter's keepsake stays the same keepsake (TD1)
   };
   const storeTrap = (s, a, t, receptacle, H) => { t.spent = true; t.removedBy = a.id; receptacle.stored.push({ kind: "trap", name: "Disarmed trap" }); };
-  const storePickup = (s, p, receptacle, H) => { s.arena.pickups = (s.arena.pickups || []).filter(q => q !== p); receptacle.stored.push({ kind: "item", item: p.item, name: H.itemName ? H.itemName(p.item) : p.item }); };
+  const storePickup = (s, p, receptacle, H) => { s.arena.pickups = (s.arena.pickups || []).filter(q => q !== p); receptacle.stored.push({ kind: "item", item: p.item, ...(p.find ? { find: p.find } : {}), name: H.itemName ? H.itemName(p.item) : p.item }); };
   // An ally standing beside her (or beside the map's receptacle) can take an item out: engine/actions.js takeFromCart.
   const cartOf = (s, maid) => (maid?.character === "maid" ? mapReceptacle(s) || maid.maidCart || null : null);
 
@@ -2677,7 +2684,7 @@
         const room = 3 - receptacle.stored.length, near = (q) => H.dist(s, tx, ty, q.x, q.y) <= w.radius;
         const traps = (s.traps || []).filter(t => !t.spent && near(t) && H.Traps?.known(a, t)).slice(0, room);
         for (const t of traps) storeTrap(s, a, t, receptacle, H);
-        const items = (s.arena.pickups || []).filter(near).slice(0, room - traps.length);
+        const items = (s.arena.pickups || []).filter(p => near(p) && !p.relic).slice(0, room - traps.length);
         for (const p of items) storePickup(s, p, receptacle, H);
         const found = (s.arena.objects || []).filter(o => o !== receptacle && !o.protected && o.role !== "scenario-objective" && near(o)).slice(0, room - traps.length - items.length);
         for (const object of found) { receptacle.stored.push({ kind: "object", object: { ...object, x: null, y: null }, name: object.name || object.type }); s.arena.objects = s.arena.objects.filter(o => o !== object); }
@@ -2687,8 +2694,8 @@
       case "maidRemove": {
         if (!tgt) break;
         if (tgt.longtermismBequest) { tgt.longtermismBequest = null; say(`${a.name} strips ${tgt.name}'s unpaid bequest from the books.`, ["The future's bill is void when the patron is stripped."]); break; }   // stripThePatron
-        const removable = Object.entries(tgt.status || {}).find(([key, value]) => value && !["guard", "anchor", "parry", "drowning", "maidProtected"].includes(key));
-        if (removable) { tgt.status[removable[0]] = null; say(`${a.name} removes ${removable[0]} from ${tgt.name}.`); }
+        const removable = strippable(s, tgt, H);
+        if (removable) { tgt.status[removable[0]] = null; say(`${a.name} removes ${removable[0]} from ${tgt.name}.`); H.States?.seizeRelic?.(s, a, tgt, inst, removable[0], removable[1]); }   // TD1: in the Treasure Hunter's hands it falls as a relic
         else if (vocational(s, a) && tgt.side !== a.side) say(`${a.name} finds nothing to strip from ${tgt.name}, so removes ${tgt.name}.`);
         else { tgt.nextActionCostAdd = (tgt.nextActionCostAdd || 0) + 25; say(`${a.name} removes 25 AP from ${tgt.name}'s next turn; no Life Force damage.`); }
         if (vocational(s, a) && tgt.side !== a.side && tgt.lf > 0) H.hit(s, a, tgt, inst, s.rules.vocational.removal, ["Vocational: the foe is removed along with the interference."], { label: "Controlled Removal" });
@@ -4539,7 +4546,7 @@
         if ((s.terrainEffects || []).some(e => (e.tiles || []).some(q => q[0] === cand.target[0] && q[1] === cand.target[1]))) return 3;
         return (s.arena.objects || []).some(o => o.x === cand.target[0] && o.y === cand.target[1] && o.evidenceId !== "receptacle" && o.role !== "service-receptacle") ? 0.5 : 0;
       }
-      case "maidRemove": return (tgt && Object.values(tgt.status || {}).some(Boolean) ? 4 : tgt ? 2 : 0) + (tgt && vocational(s, a) && tgt.side !== a.side ? s.rules.vocational.removal : 0);
+      case "maidRemove": return (tgt && strippable(s, tgt, H) ? 4 : tgt ? 2 : 0) + (tgt && vocational(s, a) && tgt.side !== a.side ? s.rules.vocational.removal : 0);
       case "maidSweep": return vocational(s, a) && cand.target ? foes.filter((u) => H.dist(s, cand.target[0], cand.target[1], u.x, u.y) <= w.radius).length * s.rules.vocational.sweep : 1;   // the plain maid's sweep keeps the default 1
       case "maidRestore": return tgt && Object.values(tgt.status || {}).some(Boolean) ? 4.5 : receptacleHasContents(s, a) ? 3 : 0;
       case "foldPanel": {   // panel placement vs approaches: one panel at a time, facing a live approach
