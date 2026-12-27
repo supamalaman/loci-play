@@ -77,7 +77,7 @@
     workshop: w("starfarer", "ui.js:1386", ["showWorkshop", "showWorkshopHub"], "S4"), school: w("lakshmana", "ui.js:1514", ["showSchool"], "S2"),
     square: w("gambler", "ui.js:1551", ["showBusk"], "S2"), cardtable: w("gambler", "ui.js:showCardTable", ["showCardTable"], "S6"), classicMenu: w("arantxa", "ui.js:1181", ["showSetup"], "S4"),
     battleSidePanel: w(null, "ui.js:673", [], null, "control surface: owns the Dialogue toggle, no keeper"),
-    teachCard: w("contextual", "ui.js:2653", ["showTeachCard"], "S6"), mindDuel: w("served", "ui.js:4450", [], null, "already served: portraitMarkup"),
+    teachCard: w("contextual", "ui.js:2653", ["showTeachCard"], "S6"), mindDuel: w("served", "ui.js:4450", [], null, "already served: portraitMarkup"), sumoPicks: w("served", "modes/sumo-window.js", [], null, "already served: portraitMarkup"),
     multitudes: w("contextual", "ui.js:4692", ["showMultitudesCard"], "S6"), audition: w("contextual", "ui.js:4703", ["showAuditionCard"], "S6"),
     proposeStakes: w("gambler", "ui.js:4760", ["showStakesCard"], "S6"), sweatIt: w("gambler", "ui.js:4800", ["showStakeCard"], "S6"),
     vowCard: w("contextual", "ui.js:4819", ["showVowCard", "showVowConfirm"], "S6"),

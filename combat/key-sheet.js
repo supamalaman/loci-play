@@ -30,6 +30,7 @@
     { group: "menu", keys: ["ArrowLeft", "Backspace"], label: "← or Backspace", does: "Back one step", when: "in the command menu" },
     { group: "menu", keys: ["/"], label: "/", does: "Search the commands", when: "on the main page of the command menu" },
     { group: "menu", keys: pinKeys, label: `1 to ${PINS}`, does: "Use a command pinned to the quick bar", when: "in the command menu, with no battle card open" },
+    { group: "menu", keys: ["1", "2", "3"], label: "1 to 3", does: "Pick Charge, Grip or Sidestep", when: "in a Sumo Match" },
     { group: "menu", keys: ["Enter"], label: "Enter", does: "Start the battle", when: "on the setup screen" },
     { group: "menu", keys: ["Tab"], label: "Tab", does: "Move to the Refuge proof", when: "in the Cards drawer, when a proof is shown" },
     { group: "map", keys: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d"], label: "Arrows or W A S D", does: "Move the tile cursor", when: "while choosing a tile" },

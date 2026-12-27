@@ -84,7 +84,7 @@
   const active = (st, u) => !!st && st.expiresAt > (u.ownerTurns || 0);
   // Curable conditions Weather It scrubs (live harmful states; wards, stances, merge charge and hidden
   // information states like concealed/marked stay).
-  const WEATHERABLE = ["poison", "burning", "wrapped", "infected", "seedLodge", "entangled", "rooted", "stagger", "silenced", "choked", "nigariSlow", "slowStart", "grounded", "held", "lockMove", "prone", "afraid", "soothed", "stun", "woozy", "dread", "soaked"];
+  const WEATHERABLE = ["poison", "burning", "wrapped", "infected", "seedLodge", "entangled", "rooted", "stagger", "silenced", "choked", "nigariSlow", "reagentSlow", "slowStart", "grounded", "held", "lockMove", "prone", "afraid", "soothed", "stun", "woozy", "dread", "soaked"];
   function scrub(s, a, H) {
     const gone = [];
     for (const k of WEATHERABLE) if (a.status?.[k] != null) { delete a.status[k]; gone.push(k); }

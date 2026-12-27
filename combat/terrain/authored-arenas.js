@@ -758,6 +758,7 @@
     "id": "driftIce",
     "name": "Drift Ice",
     "archetype": "floe",
+    "sky": "cold",
     "map": [
       "..wwwwwwwwwww..",
       "..ff~~~ff~~ff..",
@@ -3478,6 +3479,137 @@
       },
       "features": [],
       "shelf": "water"
+    }
+  },
+  "detentionPark": {
+    "schemaVersion": 1,
+    "id": "detentionPark",
+    "name": "Detention Park",
+    "archetype": "wetland",
+    "biome": "tropicalGarden",
+    "map": [
+      "T,,T,,,,,.,,,,,T,,T",
+      ",.................,",
+      ",.,,,hh,,.,,hh,,,.,",
+      ",.,mmmhmm,mmhmmm,.,",
+      ",.,mhmmmm,mmmmhm,.,",
+      ",.hmm,,.,,,.,,mmh.,",
+      ",.,mm,,.,,,.,,mm,.,",
+      "...,,,,.,,,.,,,,...",
+      ",.,mm,,.,,,.,,mm,.,",
+      ",.hmm,,.,,,.,,mmh.,",
+      ",.,mhmmmm,mmmmhm,.,",
+      ",.,mmmhmm,mmhmmm,.,",
+      ",.,,,hh,,.,,hh,,,.,",
+      ",.................,",
+      "T,,T,,,,,.,,,,,T,,T"
+    ],
+    "height": [
+      "2222222222222222222",
+      "2222222222222222222",
+      "2222222222222222222",
+      "2221111111111111222",
+      "2221111111111111222",
+      "2221100000000011222",
+      "2221100000000011222",
+      "2221100000000011222",
+      "2221100000000011222",
+      "2221100000000011222",
+      "2221111111111111222",
+      "2221111111111111222",
+      "2222222222222222222",
+      "2222222222222222222",
+      "2222222222222222222"
+    ],
+    "spawns": {
+      "player": [
+        [
+          9,
+          1
+        ]
+      ],
+      "enemy": [
+        [
+          8,
+          13
+        ],
+        [
+          9,
+          13
+        ],
+        [
+          10,
+          13
+        ]
+      ]
+    },
+    "requirements": {
+      "walkableLevels": true
+    },
+    "note": "Kotchakorn Voraakhom's flood-resilient park (Chulalongkorn Centenary Park): a sunken detention lawn (height 0, two paved weirs) inside planted banks (1) and a high rim (2). The lawn is the agenda's basin: rain fills it a volume a round to deep water (maxDepth 3), so its crossings close and the rim becomes the fight; dry rounds drain the turf again. Fluid Grounds F2; fords close by ruling R-20261121-24 (no fordTiles).",
+    "visual": {
+      "style": "isometric",
+      "seed": 34,
+      "lighting": "day",
+      "palette": {
+        "stone": "#b8b2a6",
+        "soil": "#5f4a35",
+        "turf": "#5a9147",
+        "water": "#3f8aa3",
+        "wall": "#706a60",
+        "ramp": "#a39a8c"
+      }
+    },
+    "waterAgenda": {
+      "basin": {
+        "5,5": true,
+        "6,5": true,
+        "7,5": true,
+        "8,5": true,
+        "9,5": true,
+        "10,5": true,
+        "11,5": true,
+        "12,5": true,
+        "13,5": true,
+        "5,6": true,
+        "6,6": true,
+        "7,6": true,
+        "8,6": true,
+        "9,6": true,
+        "10,6": true,
+        "11,6": true,
+        "12,6": true,
+        "13,6": true,
+        "5,7": true,
+        "6,7": true,
+        "7,7": true,
+        "8,7": true,
+        "9,7": true,
+        "10,7": true,
+        "11,7": true,
+        "12,7": true,
+        "13,7": true,
+        "5,8": true,
+        "6,8": true,
+        "7,8": true,
+        "8,8": true,
+        "9,8": true,
+        "10,8": true,
+        "11,8": true,
+        "12,8": true,
+        "13,8": true,
+        "5,9": true,
+        "6,9": true,
+        "7,9": true,
+        "8,9": true,
+        "9,9": true,
+        "10,9": true,
+        "11,9": true,
+        "12,9": true,
+        "13,9": true
+      },
+      "maxDepth": 3,
+      "rainDepth": 3
     }
   }
 };});

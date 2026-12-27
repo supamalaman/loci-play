@@ -152,8 +152,8 @@
     if (!charm && !drilled(attacker)) return 1;
     return RULES.damageMul;
   }
-  function armDrilled(s) {   // battle start: one puck on each drilled unit's own actor (a clone or a later arrival gets none)
-    for (const u of Object.values(s.actors || {})) if (drilled(u) && u.orgonite == null) u.orgonite = REACT.puck;
+  function armDrilled(s, units = Object.values(s.actors || {})) {   // one puck on each drilled unit's own actor: everybody at battle start, and whoever the law sends as they are seated (law/roster.js send). A clone gets none
+    for (const u of units) if (drilled(u) && u.orgonite == null) u.orgonite = REACT.puck;
   }
   function groundSites(s, owner) {   // the open tiles beside the dreamer, in the plantSites scan order
     const out = [];

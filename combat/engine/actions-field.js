@@ -18,11 +18,12 @@
         if (s.modeSetup?.mode !== "sumo") return "There is no crowd here: a performance needs the bout.";
         if (s.crowdPerformed?.[a.id]) return `${a.name} has performed for this crowd already.`;
         if (!H.Inspiration || H.Inspiration.of(a) < 1) return "Performing takes 1 Inspiration.";
-        if ((a.tempo || 0) < 20) return "Performing takes 20 action points.";
-        const spendError = spendTempo(s, a, 20, "Perform"); if (spendError) return spendError;
+        const ap = s.phase === "bout" ? 0 : 20;   // TR1: a pick bout has no turns, so nothing to spend but the Inspiration
+        if ((a.tempo || 0) < ap) return "Performing takes 20 action points.";
+        if (ap) { const spendError = spendTempo(s, a, ap, "Perform"); if (spendError) return spendError; }
         if (!H.Inspiration.spend(s, a, 1, "perform")) return "Performing takes 1 Inspiration.";
         (s.crowdPerformed ||= {})[a.id] = true;
-        log(s, { kind: "performance", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} turns to the crowd and performs: the dohyō roars.`, why: ["20 AP and 1 Inspiration, spent on the crowd. Fame remembers a performance."] });
+        log(s, { kind: "performance", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} turns to the crowd and performs: the dohyō roars.`, why: [`${ap ? "20 AP and " : ""}1 Inspiration, spent on the crowd. Fame remembers a performance.`] });
       },
       touristPhoto(s,a,act) { return H.Tourist.photo(s,a,act,H.touristH()); },
       touristExit(s,a,act) { return H.Tourist.exit(s,a,act,H.touristH()); },
@@ -199,8 +200,8 @@
     const performCards = {
       perform: { type: "perform", drawer: "act", options(s, a, extra = {}) {
         if (s.modeSetup?.mode !== "sumo") return [];
-        const off = s.crowdPerformed?.[a.id] ? `${a.name} has performed for this crowd already.` : (H.Inspiration?.of(a) || 0) < 1 ? "Performing takes 1 Inspiration." : (a.tempo || 0) < 20 ? "Performing takes 20 action points." : "";
-        return [{ act: { type: "perform", actor: a.id }, label: "Perform for the crowd · 20 AP · 1 Inspiration", cost: 20, off: !!off, why: off, help: "Play to the crowd once this bout: Fame remembers a performance." }];
+        const ap = s.phase === "bout" ? 0 : 20, off = s.crowdPerformed?.[a.id] ? `${a.name} has performed for this crowd already.` : (H.Inspiration?.of(a) || 0) < 1 ? "Performing takes 1 Inspiration." : (a.tempo || 0) < ap ? "Performing takes 20 action points." : "";
+        return [{ act: { type: "perform", actor: a.id }, label: `Perform for the crowd · ${ap ? "20 AP · " : ""}1 Inspiration`, cost: ap, off: !!off, why: off, help: "Play to the crowd once this bout: Fame remembers a performance." }];
       } },
     };
     const interactCards = {

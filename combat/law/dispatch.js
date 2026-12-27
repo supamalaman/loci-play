@@ -90,7 +90,7 @@
     const squad = Roster.responders(d.reason, { seats: crew.length });   // one of each: the cuffs by the sentenced, the line held opposite
     const sent = Roster.send(s, H, { branch: "police", reason: d.reason, target: t.id, by: d.by || null, near: t, surround: true, seats: crew.map((name, i) => ({
       who: squad[i], id: `dispatch-${surname(name).toLowerCase()}`, name, life: 80, role: "dispatch",
-      with: { dispatch: { cutscene: true, target: t.id }, soulKind: H.C.characters[squad[i]].soulKind || null } })) });
+      with: { dispatch: { cutscene: true, target: t.id } } })) });
     const ids = sent.map((a) => a.id);
     d.officers.push(...sent.map((a) => ({ id: a.id, name: a.name })));
     H.log(s, { kind: "dispatch", beat: "arrive", target: d.sentenced, tiles: sent.map((a) => [a.x, a.y]),
@@ -168,8 +168,8 @@
     const used = state(s).usedNames ||= [], named = step.branch === "police" ? pickNames(s, H) : [];
     used.push(...named);
     const sent = Roster.send(s, H, { branch: step.branch, reason: "questioning", target: t.id, side: "enemy", near: start,
-      seats: step.seats.map((q, i) => ({ who: q.who, id: `pursuit-${n + 1}-${i + 1}`, name: q.name || named[i], life: q.life, role: "pursuit",
-        with: { forceTarget: null, forceTargetUntil: 0, reaction: s.rules.reactionsPerRound } })) });   // they came for one person and fight whoever stands with them; and they walk in ready to answer
+      seats: step.seats.map((q, i) => ({ who: q.who, id: `pursuit-${n + 1}-${i + 1}`, name: q.name || named[i], life: q.life, role: "pursuit", sprite: q.sprite, gun: q.gun,
+        with: { forceTarget: null, forceTargetUntil: 0, ...(q.kit || {}) } })) });   // they came for one person and fight whoever stands with them; and they walk in ready to answer
     if (!sent.length) { H.log(s, { kind: "dispatch", text: "The call goes out, but no unit can reach the scene." }); return; }   // the step is still owed: they try again next round, and nobody has beaten them
     if (s.round === 1) for (const a of sent) H.rollIn?.(s, a.id);   // here before anybody has acted, so they roll like everybody else; a later squad joins the end
     Object.assign(p, { step: n, since: s.round, opens: s.round + 1 });
@@ -180,7 +180,7 @@
   }
   // Falling (PP4): whatever would take the one they came for out of the fight opens the arrest trial instead, once a battle. True when they are held.
   // The hit, bleed and trap gates ask first (engine/states.js beforeDefeat), and so does a tap-out (engine/conditions.js submitFoe); pursuitSettle catches the rest.
-  const HELD = { fall: "falls, and the police hold them where they are.", tap: "taps out.", arrest: "is under arrest.", talk: "is talked down." };
+  const HELD = { fall: "falls, and is held where they are.", tap: "taps out.", arrest: "is under arrest.", talk: "is talked down." };
   const policeCourt = (s) => !!s.trial?.arrestTrial && s.trial.accusedId === heroOf(s)?.id;
   const lastDown = (s) => { const e = (s.log || []).slice().reverse().find((l) => /^pursuit-/.test(l.target || "") && (l.kind === "defeat" || l.kind === "submitted")); return e && s.actors[e.target]; };
   function holdForCourt(s, H, t, how = "fall", officer = null) {
@@ -232,7 +232,7 @@
     if (s.round === 1) H.log(s, { kind: "dispatch", target: t.id, text: `The FBI has a warrant for ${t.name}.` });
     if (v.sent || v.closed || s.round < WARRANT.round || t.defeated || t.escaped || inCourt(s) || isKneeling(t)) return;   // nobody new is sent while they kneel or stand in court
     const sent = Roster.send(s, H, { branch: "fbi", reason: "warrant", target: t.id, near: t, surround: true, together: true,
-      seats: Roster.idsOf("fbi").map((who) => ({ who, id: `warrant-${who}`, life: WARRANT.life, role: "warrant", with: { soulKind: H.C.characters[who].soulKind || null, reaction: s.rules.reactionsPerRound } })) });
+      seats: Roster.idsOf("fbi").map((who) => ({ who, id: `warrant-${who}`, life: WARRANT.life, role: "warrant" })) });
     if (!sent.length) {
       if (!v.shut) H.log(s, { kind: "dispatch", text: "The FBI is waiting for room for both agents." });
       v.shut = true;

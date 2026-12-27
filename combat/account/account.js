@@ -123,6 +123,9 @@
         text: "Night is yours: concealment you cast lasts 1 more turn per rank at night." },
       fieldMedicsHabit: { name: "Field Medic's Habit", cap: 2, requiresDeed: { id: "mended", n: 4 },
         text: "MEND heals 2 more per rank, up to 14; MEND and TEND cost 3 AP less per rank, down to 15." },
+      // Treasure Dig TD2p (claude-treasure-dig-spec; R-20261221-03, R-20261225-151): read in engine/actions-items.js digNo/digGround.
+      secondShovelful: { name: "Second Shovelful", cap: 1,
+        text: "Once per battle, pay Dig's full price to retry a tile you personally dug and missed." },
       hearthCook: { name: "Hearth Cook", cap: 2, requiresDeed: { id: "cooked", n: 4 },
         text: "Cooking in a fight costs 5 AP less per rank, down to 10 (Chef Knives go lower); at rank 2 rain does not spoil your fire." },
       keeperOfHeirlooms: { name: "Keeper of Heirlooms", cap: 2, requiresDeed: { id: "careSessions", n: 6 },
@@ -204,6 +207,7 @@
 
   // Bonds B1 (claude-bonds-spec 1.1, R-20261122-11): the bond ledger, looked up when used (bonds/ledger.js loads before this
   // file: web/script-manifest.json). Absent, account.bonds stays a plain object.
+  const treeRules = typeof module === "object" && module.exports ? () => require("./skill-trees.js") : () => self.ConceptCombatSkillTrees, SkillTrees = () => treeRules() || null;   // ST3: the general trees grow where the account is paid; asked for late, since they load after this file
   const BondLedger = () => (typeof module === "object" && module.exports ? require("../bonds/ledger.js") : (typeof self !== "undefined" ? self.ConceptCombatBondLedger : null)) || null;
   // Investigate I5a (claude-investigate-spec 12.3): the casebook, looked up when used (account/casebook.js loads before this file).
   const Casebook = () => (typeof module === "object" && module.exports ? require("./casebook.js") : (typeof self !== "undefined" ? self.ConceptCombatCasebook : null)) || null;
@@ -280,13 +284,13 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
 
   // Win: everything. Loss or draw: a share of the combat XP, but correct answers always pay in full
   // (learning shouldn't be punished for losing), with a small floor.
+  const perAnswer = (account) => rules.xpPerCorrectAnswer + rules.perkMenu.quickStudy.per * (account?.perks?.quickStudy || 0);
   function battleXp(result, account = null) {
     const p = account?.perks || {};
     const share = rules.lossShare + rules.perkMenu.goodLoser.per * (p.goodLoser || 0);
-    const perAnswer = rules.xpPerCorrectAnswer + rules.perkMenu.quickStudy.per * (p.quickStudy || 0);
     const combat = (result.winner === "player" ? rules.victoryXp : 0) + (result.enemiesDefeated || 0) * rules.xpPerDefeat
       + (result.monstersDefeated || 0) * rules.xpPerMonster;
-    const learning = (result.correctAnswers || 0) * perAnswer + (result.pvXp || 0);   // W4.4: kept vows pay XP like answered questions — full value, never loss-shared
+    const learning = (result.correctAnswers || 0) * perAnswer(account) + (result.pvXp || 0);   // W4.4: kept vows pay XP like answered questions — full value, never loss-shared
     if (result.parted || result.convicted) return Math.round(combat * share) + learning;   // Keep earlier defeats and study, with no loss minimum.
     if (result.winner === "player") return combat + learning;
     return Math.max(rules.minLossXp, Math.round(combat * share) + learning);
@@ -315,6 +319,9 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       history: [...account.history, { mode: result.mode || null, winner: result.winner, ...(result.parted ? { parted: true } : {}), xp, round: result.round ?? null, scenario: result.scenario ?? null, arena: result.arena ?? null, ...(result.random ? { random: true } : {}) }].slice(-50),
       foughtBeside: [...new Set([...(account.foughtBeside || []), ...(result.foughtBeside || [])])],
     };
+    // Skill trees ST3: the same XP, once, to the tree that earned it: right answers to Mind, the rest of the battle to Combat.
+    const learned = Math.min(xp, Math.round((result.correctAnswers || 0) * perAnswer(account) * (opts.xpMul ?? 1)));
+    if (SkillTrees()) next.trees = SkillTrees().grow(next, { combat: xp - learned, mind: learned }).trees;
     if (BondLedger()) next.bonds = BondLedger().noteBattle(next, result.foughtBeside).bonds || next.bonds;   // Bonds B1: fought beside a character you have met is one `battle` memory, once (spec 1.2)
     const bondSettle = BondLedger() && BondLedger().settlePromises ? BondLedger().settlePromises(next, result) : null;   // Bonds B2a: every promise made before this battle is checked by its result (spec 1.4)
     if (bondSettle) next.bonds = bondSettle.account.bonds || next.bonds;
@@ -366,7 +373,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   }
 
   function awardLearning(account, correctAnswers = 0) {
-    const xp = Math.max(0, Math.floor(correctAnswers)) * (rules.xpPerCorrectAnswer + rules.perkMenu.quickStudy.per * (account.perks?.quickStudy || 0));
+    const xp = Math.max(0, Math.floor(correctAnswers)) * perAnswer(account);
     if (!xp) return { account, xp: 0, levelsGained: 0, unlocked: [], lines: [] };
     const before = account.level, totalXp = account.xp + xp, level = levelFor(totalXp);
     const unlocked = unlocksUpTo(account, level).filter((id) => !account.unlocked.includes(id));
@@ -376,7 +383,8 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       ...(account.familiars ? { familiars: { ...account.familiars, tokens: account.familiars.tokens + Math.max(0, tokensEarnedAt(level) - tokensEarnedAt(before)) } } : {}),
       perkPoints: (account.perkPoints || 0) + Math.max(0, gained), titles: [...(account.titles || []), ...newTitles],
       inspiration: (account.inspiration || 0) + muse };
-    return { account: next, xp, levelsGained: gained, unlocked, lines: [`+${xp} learning XP`, ...(level > before ? [`Level ${level}!`] : []), ...(gained > 0 ? [`+${gained} account point${gained === 1 ? "" : "s"}`] : []), ...(next.familiars && next.familiars.tokens > account.familiars.tokens ? [`+${next.familiars.tokens - account.familiars.tokens} familiar token${next.familiars.tokens - account.familiars.tokens === 1 ? "" : "s"}`] : []), ...(muse > 0 ? [`+${muse} Inspiration`] : []), ...newTitles.map((t) => `Title earned: ${t.name}.`), ...(before < rules.neonWardenLevel && level >= rules.neonWardenLevel ? [`New look unlocked: Purple Neon Warden.`] : []), ...unlocked.map((id) => `New familiar: ${id}`)] };
+    if (SkillTrees()) next.trees = SkillTrees().grow(next, { mind: xp }).trees;
+    return { account: next, xp, levelsGained: gained, unlocked, lines: [`+${xp} learning XP`, ...(SkillTrees()?.gains(account, next) || []), ...(level > before ? [`Level ${level}!`] : []), ...(gained > 0 ? [`+${gained} account point${gained === 1 ? "" : "s"}`] : []), ...(next.familiars && next.familiars.tokens > account.familiars.tokens ? [`+${next.familiars.tokens - account.familiars.tokens} familiar token${next.familiars.tokens - account.familiars.tokens === 1 ? "" : "s"}`] : []), ...(muse > 0 ? [`+${muse} Inspiration`] : []), ...newTitles.map((t) => `Title earned: ${t.name}.`), ...(before < rules.neonWardenLevel && level >= rules.neonWardenLevel ? [`New look unlocked: Purple Neon Warden.`] : []), ...unlocked.map((id) => `New familiar: ${id}`)] };
   }
 
   // ── Levels value: spend, strip, read (W3.6) ──
@@ -516,7 +524,8 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     if (test || !account || !id || !(n > 0)) return { account, gained: 0 };
     const deeds = { ...(account.deeds || {}) };
     deeds[id] = (deeds[id] || 0) + n;
-    return { account: { ...account, deeds }, gained: n };
+    const next = { ...account, deeds };
+    return { account: SkillTrees()?.growByDeeds(next, { [id]: n }) || next, gained: n };
   }
   function deedsFrom(state) {
     const acts = state?.actors || {}, mine = (id) => acts[id]?.side === "player", log = state?.log || [];
@@ -525,6 +534,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const foes = Object.values(acts).filter((a) => a.side !== "player");
     const count = (pred) => log.filter(pred).length;
     return { boss,
+      studied: studiedIn({ ...state, log: log.filter((e) => e.actor === "player") }).length, imitated: new Set(log.filter((e) => e.kind === "imitate" && e.ok && e.actor === "player").map((e) => e.trait)).size,   // Skill trees ST3: not deeds, but they pay the Mind tree, once for each foe and trait in a battle; your own only, not a companion's
       persuaded: foes.filter((a) => a.persuaded && mine(a.persuaded.with)).map((a) => a.character || a.id),
       sealed: foes.filter((a) => a.status?.sealedBeast && mine(a.status.sealedBeast.by)).map((a) => a.character || a.kind || a.id),
       storm: won && (weather === "rain" || weather === "squall"), sun: won && !night && (weather === "sunny" || weather === "heat"), nightWins: won && night,
@@ -563,7 +573,8 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     const lines = Object.keys(gained).length ? [`Deeds: ${Object.entries(gained).map(([id, n]) => `+${n} ${DEED_TEXT[id] || id}`).join(", ")}.`] : [];
     lines.push(...sang);
     const talkedDown = [...new Set([...(account.talkedDown || []), ...(rec.persuaded || [])])];   // S3c: they may turn up as allies
-    const next = { ...account, deeds, deedMemory: memory, talkedDown, masks };
+    let next = { ...account, deeds, deedMemory: memory, talkedDown, masks };
+    next = SkillTrees()?.growByDeeds(next, { ...gained, studied: rec.studied, imitated: rec.imitated }) || next;
     // The Cat-Owl deed (claude-cat-owl-unlock-spec CO2): the unlock is derived, so the count rising refreshes `unlocked`
     // in the same step — the Cat-Owl is owned on the reward screen, not at the next level-up or reload. The reward
     // line fires once, when the count goes from 0.

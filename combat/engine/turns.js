@@ -346,7 +346,11 @@
         }
       }
       const band = H.soulBand(a);
+      if (starting) delete a.thrillAp;   // set below on the turns it pays, read by Adrenaline Junkie the same turn
       if (band.band === "husk") return 0;
+      const thrill = starting && a.returnAp != null ? 0 : H.thrillAp?.(s, a) || 0;   // Thrill Seeker: up to +20 AP as his life falls; Adrenaline Junkie then adds only what is above it. A body just put back together has its own fixed turn (returnAp below)
+      budget += thrill;
+      if (starting && thrill) { a.thrillAp = thrill; log(s, { kind: "tempo", actor: a.id, text: `${a.name} is enjoying this: +${thrill} AP this turn (Thrill Seeker).` }); }
       if (band.apCut <= 0) return budget;
       const next = Math.min(budget, Math.max(15, budget - band.apCut));   // the floor of 15 never lifts a turn that began below it
       if (starting && next !== budget) log(s, { kind: "ritual", actor: a.id, text: `${a.name}'s thinning soul leaves ${next} action points this turn.` });
@@ -517,6 +521,7 @@
       if (a.status.inebriated && a.status.inebriated.expiresAt < a.ownerTurns) { a.status.inebriated = null; log(s, { kind: "expire", actor: a.id, text: `${a.name} sobers up.` }); }
       a.tempoSpent = 0; a.actionsThisTurn = 0;
       const firstBudget = turnIncome(s, a, true);
+      H.steadyNerve?.(s, a);
       s.openingTempoUsed[a.id] = true;
       const tallyFloor = H.Tally?.turnStart(s, a) || 0;   // the ledger boss: loans fall due, collection leaves a floor (engine/tally.js)
       const bankHeld = ClassRuntime?.Teleology?.holdsRetro(a) && (a.bankedTempo || 0) > 0;   // Echo Return: the bank waits for its release
@@ -1006,8 +1011,8 @@
       if (s.outcome) return;
       advance(s);
     }
-    function armDrilledPucks(s) {   // Orgonite reactions S1: battle start, one puck on each drilled unit's own actor (engine.js create)
-      const O = OG(); if (O) O.armDrilled(s);
+    function armDrilledPucks(s, units) {   // Orgonite reactions S1: one puck on each drilled unit's own actor, at battle start (engine.js create) and through the law's door (law/roster.js send)
+      const O = OG(); if (O) O.armDrilled(s, units);
     }
 
     function revealDreamSummons(s) {

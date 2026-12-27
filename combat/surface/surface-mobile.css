@@ -18,11 +18,11 @@
 [data-flavor="forum-mobile"] .cc-surface-side.is-foe { grid-row: 2; justify-items: center; }
 [data-flavor="forum-mobile"] .cc-surface-gap { grid-row: 3; padding-bottom: 0; }
 [data-flavor="forum-mobile"] .cc-surface-side:not(.is-foe) { grid-row: 4; justify-items: center; }
-[data-flavor="forum-mobile"] .cc-surface-figure { height: clamp(88px, 16vh, 150px); }
-[data-flavor="forum-mobile"] .cc-surface-figure .cc-duel-art { height: clamp(80px, 15vh, 140px); }
+[data-flavor="forum-mobile"] .cc-surface-figure.is-big { --art: clamp(80px, 15vh, 140px); }
 [data-flavor="forum-mobile"] .cc-surface-plate { min-width: 0; width: 100%; max-width: 100%; }
-/* FS1: the foe stands above you, so it has a strip of ground of its own; the portrait sits beside the words to keep the stage short. */
-[data-flavor="forum-mobile"] .cc-surface-side.is-foe { margin: 0 -8px; background: linear-gradient(180deg, transparent 62%, #4a5a3a 62%, #2e3a24 100%); }
+/* FS2: the foe stands above you, so the painting is held closer and its floor reaches under both; the portrait sits beside the words to keep the stage short. */
+[data-flavor="forum-mobile"] .cc-surface-backdrop:not([data-backdrop="plain"]) { background-size: auto 165%; }
+[data-flavor="forum-mobile"] .cc-surface-ground.is-painted, [data-flavor="forum-mobile"] .cc-surface-tint { height: 60%; }
 [data-flavor="forum-mobile"] .cc-surface-gap { grid-template-columns: auto auto; column-gap: 14px; justify-content: center; align-items: center; }
 [data-flavor="forum-mobile"] .cc-surface-gap .cc-surface-portrait { grid-column: 1; grid-row: 1 / span 2; }
 [data-flavor="forum-mobile"] .cc-surface-gap .cc-surface-kicker { align-self: end; }

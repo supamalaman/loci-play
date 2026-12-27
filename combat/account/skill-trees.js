@@ -12,6 +12,9 @@
 //   migrate(account)                  → the account with its trees (the same object when it has them)
 //   levelOf / pointsOf / rankOf       → reads
 //   addXp(account, treeId, xp)        → { account, levels }
+//   grow(account, { treeId: xp })     → the account, each tree paid its own XP
+//   growByDeeds(account, { deed: n }) → the account, each tree paid for its own deeds (account.js noteDeed, noteDeeds)
+//   gains(before, after)              → the lines that say what the trees earned between two accounts
 //   tierOpen(account, tree, skill)    → may this tree's points buy it? Account points ask for no tier: they were earned when perks had none
 //   price(account, treeId, id, opts)  → { tree, account }: the tree's own points pay first, account points the rest
 //   refusal(account, treeId, id, opts)→ why it can't be bought now, or null
@@ -31,7 +34,7 @@
     for (const [id, t] of Object.entries({ ...Data.trees, ...extra })) {
       const perks = Object.entries(t.perks || {}).flatMap(([tier, ids]) => ids.filter((x) => menu()[x]).map((x) => line(x, tier)));
       const own = (t.skills || []).filter((k) => k.effect).map((k) => ({ shape: "skill", kind: "passive", tier: "novice", cost: 1, cap: 1, ...k, requires: { skills: [], ...k.requires } }));
-      out[id] = { id, name: t.name, kind: t.kind, track: t.track, tiers: { ...R.tiers, ...t.tiers }, skills: [...perks, ...own] };
+      out[id] = { id, name: t.name, kind: t.kind, track: t.track, deeds: t.deeds, tiers: { ...R.tiers, ...t.tiers }, skills: [...perks, ...own] };
     }
     out[R.homeless].skills.push(...Object.keys(menu()).filter((x) => !placed.has(x)).map((x) => line(x, "novice")));
     return out;
@@ -57,6 +60,13 @@
   function addXp(account, id, xp) {
     const t = stateOf(account, id), next = t.xp + nat(xp), levels = levelFor(next) - levelFor(t.xp);
     return { account: withState(account, id, { ...t, xp: next, points: t.points + levels }), levels };
+  }
+
+  const grow = (account, xp) => Object.entries(xp).reduce((a, [id, n]) => (nat(n) ? addXp(a, id, n).account : a), account);
+  const growByDeeds = (account, done) => grow(account, Object.fromEntries(Object.entries(Data.trees).map(([id, t]) => [id, (t.deeds || []).reduce((n, d) => n + Math.min(R.deedCap, Math.max(0, done[d] || 0)) * R.deedXp, 0)])));
+  function gains(before, after) {
+    const rows = Object.entries(Data.trees).map(([id, t]) => ({ name: t.name, xp: stateOf(after, id).xp - stateOf(before, id).xp, level: levelOf(after, id), up: levelOf(after, id) - levelOf(before, id) })).filter((r) => r.xp > 0);
+    return [...(rows.length ? [`Skill trees: ${rows.map((r) => `+${r.xp} ${r.name} XP`).join(", ")}.`] : []), ...rows.filter((r) => r.up > 0).map((r) => `${r.name} tree level ${r.level}: +${r.up} ${r.name} point${r.up === 1 ? "" : "s"}`)];
   }
 
   const skillOf = (tree, id) => tree?.skills.find((x) => x.id === id);
@@ -131,5 +141,5 @@
     return { account: next, tree: back, accountPoints: due };
   }
 
-  return { rules: R, treesFor, migrate, kept: Data.kept, levelOf, pointsOf, accountPoints, rankOf, tierOpen, addXp, price, refusal, buy, respec };
+  return { rules: R, treesFor, migrate, kept: Data.kept, levelOf, pointsOf, accountPoints, rankOf, tierOpen, addXp, grow, growByDeeds, gains, price, refusal, buy, respec };
 });

@@ -469,7 +469,17 @@
       log(s, { kind: "incoming", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text: `${a.name} reaches for a hold on ${t.name}.`, why: [`${t.name} may spend the reaction to Guard, which makes the hold harder, or to dodge out of reach.`] });
       return true;
     }
+    // Morton's Fork (Formal Rabbit FR3): when the player could take either horn, the battle waits for them to pick. It is a price and not a
+    // defence, so it costs no reaction. Only the player is asked: everybody else, and every preview, takes the cheaper horn at once.
+    // So does an echoed Fork (performers.js borrowPerform): it can land while a turn is still starting, which mustn't stop halfway.
+    function openForkWindow(s, a, foe, source) {
+      if (s.preview || s.pending || source.performanceEcho || (foe.id !== "player" && foe.soulOf !== "player")) return false;
+      s.phase = "response";
+      s.pending = { inst: { hornChoice: true, owner: a.id, target: foe.id, name: source.name, tier: source.tier, ability: source.ability, tiles: [[foe.x, foe.y]] }, attacker: a.id, defenders: [foe.id], responded: [], lookedAway: [], announcedTiles: [[foe.x, foe.y]] };
+      return true;
+    }
     function responseOptionsAll(s, d, inst) {
+      if (inst.hornChoice) return H.States.forkHorns(s, s.actors[inst.owner], d);
       if (inst.gradeCollapse) return gradeDodgeOptions(s, d, inst);
       if (H.Instinct.lying(d)) return [];   // a lying unit has no response window
       if(inst.audienceOnly) return d.reaction>0?[{kind:"lookAway"}]:[];
@@ -546,6 +556,10 @@
       const p = s.pending; const id = p.defenders[p.responded.length];
       if (act.actor !== id) return `Waiting for ${s.actors[id].name}'s response.`;
       const d = s.actors[id];
+      if (p.inst.hornChoice) {   // "none" lets the cheaper horn be taken
+        if (act.response !== "none" && !responseOptions(s, d, p.inst).some((o) => o.kind === act.response)) return "Pay the ΦF or end the benefit.";
+        p.horn = act.response; p.responded.push(id); skipUnable(s); return;
+      }
       if (d.soulless && act.response !== "none") return "The body lies soulless and cannot answer.";
       if ((H.Injury?.gradeOf(d, "head") || 0) === 2 && act.response !== "none") return "Too dazed to answer (maimed head: no reactions).";
       if (p.rescuers?.includes(d.id) && act.response !== "none" && !(act.response === "technique" && act.ability === "throw_a_line")) return "Throw a Line or let the attack land.";
@@ -648,6 +662,11 @@
         maybeEndTurn(s, a);
         return;
       }
+      if (p.inst.hornChoice) {
+        const t = s.actors[p.inst.target]; if (a && t && !t.defeated) H.States.paradoxPayHorn(s, a, t, p.inst, p.horn);
+        maybeEndTurn(s, a);
+        return;
+      }
       if (p.inst.grab) {   // Kenjutsu K2: answered, and now the hold lands or misses
         const t = s.actors[p.inst.target]; if (t) H.landGrab(s, a, t);
         if (t) H.speedSync?.(s, t);   // Kenjutsu K5: the respond path skips the engine's post-action speedSync, so a hold landed here would never start Friction
@@ -709,6 +728,6 @@
       else maybeEndTurn(s, a);
     }
 
-    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, lineRescuers, openReactionWindow, openGrabWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow, lfRefuse, lfPay };   // lfRefuse/lfPay: the class hook's borrowPerform (engine.js) pays an echo's LF price through these too (Ajin L1b)
+    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, lineRescuers, openReactionWindow, openGrabWindow, openForkWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow, lfRefuse, lfPay };   // lfRefuse/lfPay: the class hook's borrowPerform (engine.js) pays an echo's LF price through these too (Ajin L1b)
   })();
 });

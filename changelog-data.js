@@ -3,6 +3,108 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.619",
+      "date": "2026-12-27",
+      "items": [
+        {
+          "kind": "new",
+          "text": "the Drift Ice arena opens under a pale arctic sky.",
+          "shelf": "claude-drift-ice-di1b-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Forum fights play out on the stage, in front of painted places that change with the time of day.",
+          "shelf": "claude-forum-stage-fs2-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Nine more fighters slide much less to one side when they punch or block.",
+          "shelf": "claude-punch-speck-trims"
+        },
+        {
+          "kind": "new",
+          "text": "Detention Park opens: a sunken garden whose lawn floods when it rains.",
+          "shelf": "claude-ringbolt-detention-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Bronze Administrator's and the Horned Suit's faces no longer show a scrap of frame along the bottom.",
+          "shelf": "claude-ringbolt-faces-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "On Drift Ice, fire, moss and thorns go into the sea with the ice they stood on.",
+          "shelf": "claude-ringbolt-ice-fire-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "When the computer plays your fighter, it counts Moving Target before running from Greedigut's Notice.",
+          "shelf": "claude-ringbolt-moving-target-build"
+        },
+        {
+          "kind": "new",
+          "text": "Your four skill trees now level up from what you do, and each level gives a point to spend in that tree.",
+          "shelf": "claude-ringbolt-st3-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Sumo Match is now a duel of picks. Charge beats Grip, Grip beats Sidestep, Sidestep beats Charge.",
+          "shelf": "claude-ringbolt-tr2-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Samurai no longer slides to one side when they punch.",
+          "shelf": "claude-samurai-punch-trim"
+        },
+        {
+          "kind": "fixed",
+          "text": "Finished studies of the World Goddess's and Christmas Villain's moves can now be taken apart for parts.",
+          "shelf": "claude-sheerleg-bossarts-build"
+        },
+        {
+          "kind": "new",
+          "text": "A crew that thinks badly enough of you holds a grudge: its people care more about hurting you. The Crews wall says who.",
+          "shelf": "claude-sheerleg-cs4-build"
+        },
+        {
+          "kind": "changed",
+          "text": "When a foe casts Morton's Fork on you, you pick what to lose: ΦF or one of your benefits.",
+          "shelf": "claude-sheerleg-fr3-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Magenta Trickster is a Thrill Seeker: the more you hurt him, the bolder he gets and the longer his turns.",
+          "shelf": "claude-sheerleg-ms1-build"
+        },
+        {
+          "kind": "new",
+          "text": "Beat the police in Wanted for Questioning and the military comes: a Special Operations Officer and a Heavy Soldier.",
+          "shelf": "claude-sheerleg-pp2-build"
+        },
+        {
+          "kind": "changed",
+          "text": "A fighter facing Duck Goliath can throw him onto open ground to put out his glowing stones.",
+          "shelf": "claude-sprint-hg2b-build"
+        },
+        {
+          "kind": "new",
+          "text": "the Marine Chemist. Swear a vow, let a swale drink the shot, and spend what you learn.",
+          "shelf": "claude-tompion-mc1-build"
+        },
+        {
+          "kind": "new",
+          "text": "Second Shovelful, a Field skill. Once a battle, you can dig again on a tile you dug and missed.",
+          "shelf": "gemini-crossjack-td2p-build"
+        },
+        {
+          "kind": "art",
+          "text": "Twelve painted Forum places, day dusk and night, with ground under the fighters.",
+          "shelf": "grok-forum-backdrops-art"
+        }
+      ],
+      "behindTheScenes": 7
+    },
+    {
       "version": "1.3.618",
       "date": "2026-12-26",
       "items": [
@@ -125,73 +227,6 @@
         }
       ],
       "behindTheScenes": 6
-    },
-    {
-      "version": "1.3.616",
-      "date": "2026-12-25",
-      "items": [
-        {
-          "kind": "art",
-          "text": "Aziza's human form has clean edges now, without the black flecks around her.",
-          "shelf": "claude-aziza-fleck-recut-cut"
-        },
-        {
-          "kind": "new",
-          "text": "The dream werewolf and dream zombie are redrawn, with new moves and faces of their own.",
-          "shelf": "claude-dream-pair-recut-cut"
-        },
-        {
-          "kind": "new",
-          "text": "The Inner Child, Ancestral Fox, Crystal, Rooster and Monkey King have new fallen pictures.",
-          "shelf": "claude-fallen-six-cut"
-        },
-        {
-          "kind": "changed",
-          "text": "Barber's Blade takes 10 AP from the next turn of a foe who can't pay, for each stack, 30 at most.",
-          "shelf": "claude-fidlock-pr1-build"
-        },
-        {
-          "kind": "art",
-          "text": "Cleaner pictures for the Coin Pile and the communed Hibiscus and Monstera. The Hibiscus guards in a ring of light.",
-          "shelf": "claude-hibiscus-monstera-recut-cut"
-        },
-        {
-          "kind": "changed",
-          "text": "The Treasure Hunter cuts loot out of his foes now, and can turn gold on it, up to three times a battle.",
-          "shelf": "claude-spindrift-td1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Anyone can dig the ground for something useful, and the Treasure Hunter nearly always finds it. Look for a shovel.",
-          "shelf": "claude-spindrift-td2-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Other fighters can now sit on a bench or arm themselves at a weapon stand, just as you can.",
-          "shelf": "claude-sprint-ix5-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Seize and Controlled Removal no longer waste themselves on a status that has already run out.",
-          "shelf": "claude-sprint-td1b-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Your bead list says what one bead does. Swallowing your only one asks first.",
-          "shelf": "claude-tompion-beads-build"
-        },
-        {
-          "kind": "new",
-          "text": "See an attack coming? Brace with a Quick Guard. Small hits now land without stopping the fight.",
-          "shelf": "claude-waterway-sa1-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Burlesque Dancer's Spotlight and Tease tax Strikes, watching foes pay 1 ΦF at turn end, and misses draw a Fan Dance flourish.",
-          "shelf": "gemini-halyard-bs1-build"
-        }
-      ],
-      "behindTheScenes": 0
     }
   ]
 };

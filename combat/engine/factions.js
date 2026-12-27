@@ -64,7 +64,14 @@
       hate(s, a, t) {
         const base = Factions.feud(s, a, t) ? s.rules.factions?.feudHate ?? s.rules.factions?.villainHate ?? 2   // its own number (Muse F5), defaulting to the villains' weight
           : a?.side === "villain" && t?.side === "hero" ? s.rules.factions?.villainHate ?? 2 : 1;
-        return base * Factions.rivalry(s, a, t);
+        return base * Factions.rivalry(s, a, t) * Factions.grudge(s, a, t);
+      },
+      // Crew standing CS4 (claude-crew-standing-spec section 6, R-20261211-10): a foe whose crew thinks badly enough of the player
+      // (an Independent: whose own opinion is that low) counts hurting the main character for more. A choice, never extra damage.
+      // Nobody else is named: not an ally, a summon or a copy. No standing in the battle reads neutral, so practice has no grudge.
+      grudge(s, a, t) {
+        const G = s.rules?.crewStanding?.grudge, key = G && t?.id === "player" && a?.side !== t.side ? Factions.standingKey(a) : null;
+        return key && H.Rep.repOf(s, key) <= G.at ? G.mul : 1;
       },
       // Rivalrous (Mala, 2026-10-24): a character may name rivals (`rivals: [characterId]`); a rivalrous unit's hostility toward a
       // named rival on the field is multiplied by rules.factions.rivalHate. Surpanakha's rival is Sita.

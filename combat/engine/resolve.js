@@ -973,11 +973,13 @@
       if (inst.effect === "berm" || inst.effect === "swale") {
         const [x, y] = inst.tiles[0];
         const isBerm = inst.effect === "berm";
+        if (!isBerm) inst.duration += ClassRuntime?.marine?.hold(s, a, H) || 0;   // Marine Chemist MC1: Tidal Containment
         s.barriers.push({ id: "b" + (++s.seq), owner: a.id, x, y, protection: 0, duration: inst.duration, expiresAt: a.ownerTurns + inst.duration,
           concept: isBerm ? "berm" : "swale", blocksSight: false, blocksMove: false, blocksRoute: false, passable: isBerm, heightDelta: isBerm ? 1 : 0,
           coverFraction: isBerm ? 0.5 : 0, absorbsLine: !isBerm, returnFraction: isBerm ? 0 : inst.returnFraction });
         log(s, { kind: "effect", actor: a.id, tiles: [[x, y]], text: `${isBerm ? "Berm" : "Bioswale"} is placed at (${x},${y}) for ${inst.duration} owner turns.`,
           why: [isBerm ? "This passable earthwork raises the tile by one level for its duration. Line attacks crossing it lose 50% damage to an adjacent target; elevation also affects movement and line range." : "This shallow basin does not block movement or routes; it absorbs the first opposing line delivery that crosses its tile, then is spent."] });
+        if (!isBerm) ClassRuntime?.marine?.trim(s, a, H);   // Marine Chemist MC1: the pair keeps two
         if (isBerm && inst.impactPotency > 0) for (const t of Object.values(s.actors).filter(t => !t.defeated && !t.status?.buried && t.side !== a.side && dist(s, t.x, t.y, x, y) <= 1))
           hit(s, a, t, null, inst.impactPotency * inst.mult, [`Scree Face chips opponents beside the new berm; its shortened ${inst.duration}-turn duration is the tradeoff.`], { label: "Scree Face" });
         return;
@@ -1355,6 +1357,7 @@
       { const fr = ab(inst.ability)?.formRider; if (fr && bossRules?.formCastRider && !s.outcome) bossRules.formCastRider(a, fr, H.formCtx(s, a), inst.tiles || []); }
       settleDeferredCharge(s, a, inst, targets.length);
       applyTerrainDamage(s, a, inst);
+      ClassRuntime?.marine?.landed(s, a, inst, H);   // Marine Chemist MC1: what the blast leaves behind
     }
 
     // Large-footprint splash (Mala ruling): a blast catching N footprint tiles hits ×(1+0.25N),
@@ -1490,7 +1493,7 @@
     function applyTerrainDamage(s, source, inst) {
       const definition = ab(inst.ability);
       if (vegetation && s.arena.objects?.length) {
-        const area = (["radius", "plus", "line"].includes(inst.area.shape) || inst.ability === "boss_dragon_fireBreath") && inst.delivery !== "line";
+        const area = (["radius", "plus", "burst", "line"].includes(inst.area.shape) || inst.ability === "boss_dragon_fireBreath") && inst.delivery !== "line";
         let result = null;
         if (area) result = vegetation.areaImpact(moduleArena(s.arena), inst.tiles, inst.potency * inst.mult, { from: [source.x,source.y], channel: inst.damageType, wallMul: inst.wallMul, damageMul: source.passives?.objectDamageMul || 1, destructive: !!inst.destructive });
         else if (inst.delivery === "placed") {

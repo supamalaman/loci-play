@@ -98,6 +98,7 @@
 
   function responsesFor(E, s, id) {
     const options = E.responseOptions(s);
+    if (s.pending?.inst?.hornChoice) return { kind: "response", actor: id, by: s.pending.inst.name, horns: options.map((horn) => ({ horn, action: { type: "respond", actor: id, response: horn.kind } })) };   // Morton's Fork: one of two prices (FR3)
     const guard = options.some((o) => o.kind === "guard") ? { type: "respond", actor: id, response: "guard" } : null;
     const quick = options.find((o) => o.quick) || null;   // the quick Guard (SA1): half a full one, for an attack nobody announced
     const safe = options.find((o) => o.kind === "reposition" && o.safe) || null;

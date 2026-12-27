@@ -140,11 +140,16 @@
           why: [`Notice is announced now and lands at the end of the next round. An ally on the tiles can take it; ${s.greedigut.bearer ? host.name : "the host"} stepping off misses; playing dead is read as a corpse.`] });
         return true;
       },
+      // What his Notice takes from this fighter. HL2p Moving Target: 10 less a rank, for the player's own fighter only, on any mark. Summons are built from the player's body and bring its ranks along, so ask who it is.
+      noticeFor(u) {
+        const slip = u.id !== "player" ? 0 : 10 * Math.min(2, Math.max(0, Math.floor(u.perkMods?.ranks?.movingTarget || 0)));
+        return { slip, potency: Math.max(0, (R().notice || 40) - slip) };
+      },
       // Half-breed HL3: what ending the turn on this tile costs the one he hunts, by landNotice's own rules: nothing off the mark, under an ally, or playing dead.
       markRisk(s, u, [x, y]) {
         const n = s.greedigut?.notice, W = R().stepOff; if (!n || !W || n.hostId !== u.id || !Greedigut.present(s) || u.status?.playingDead || !n.tiles.some((t) => t[0] === x && t[1] === y)) return 0;
         if (Object.values(s.actors).some((o) => o.id !== u.id && o.side === u.side && live(o) && n.tiles.some((t) => t[0] === o.x && t[1] === o.y))) return 0;
-        return u.lf < u.maxLF && u.lf <= (R().notice || 40) ? W.lethal : W.worth;
+        return u.lf < u.maxLF && u.lf <= Greedigut.noticeFor(u).potency ? W.lethal : W.worth;
       },
       landNotice(s) {
         const n = s.greedigut?.notice, gut = Greedigut.present(s); if (!n || !gut) return;
@@ -155,8 +160,7 @@
         const ally = Object.values(s.actors).find((u) => u.id !== host.id && u.side === host.side && on(u));
         const tgt = ally || (on(host) ? host : null);
         if (!tgt) { log(s, { kind: "miss", actor: gut.id, text: s.greedigut.bearer ? named("missed", host.name) : R().miss || "Notice lands on empty tiles: the host stepped off the mark." }); return; }
-        const slip = tgt.id !== "player" ? 0 : 10 * Math.min(2, Math.max(0, Math.floor(tgt.perkMods?.ranks?.movingTarget || 0)));   // HL2p Moving Target: the player's own fighter only, on any mark. Summons are built from the player's body and bring its ranks along, so ask who it is
-        const pot = Math.max(0, (R().notice || 40) - slip);
+        const { slip, potency: pot } = Greedigut.noticeFor(tgt);
         const dmg = tgt.id === host.id && host.lf === host.maxLF ? Math.min(pot, host.maxLF - 1) : pot;
         const why = [ally ? (R().ally || "An ally takes the Notice.") : "Notice lands.", `It cannot take ${s.greedigut.bearer ? host.name : "a host"} from full Life Force to zero in one resolution.`, ...(slip ? [`Moving Target: ${slip} less.`] : [])];
         hit(s, gut, tgt, { name: "Notice", ability: "boss_greedigut_notice", damageType: "albedo" }, dmg, why, { label: "Notice" });

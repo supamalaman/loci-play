@@ -537,7 +537,7 @@
     if (ford) out = { ...out, arenaData: prepareFord(out.arenaData, ford) };
     if (S.dohyo && out.arenaData?.map) {   // Sumo S1: the clay, its keys in rules.sumo (modes.js setupMode), the player and the first foe on their marks
       const arena = prepareDohyo(out.arenaData, S.dohyo), marks = { player: S.dohyo.marks[0], foe: S.dohyo.marks[1] };
-      out = { ...out, arenaData: arena, rules: { ...(out.rules || {}), sumo: { dohyo: arena.dohyo.slice() } }, tourist: false, kaiba: false,   // one bout, two fighters: no Tourist or Kaiba wanders onto the clay (engine.js create)
+      out = { ...out, arenaData: arena, rules: { ...(out.rules || {}), sumo: { dohyo: arena.dohyo.slice(), ...(S.dohyo.picks ? { picks: true, marks: S.dohyo.marks.map((m) => m.slice()) } : {}) } }, tourist: false, kaiba: false,   // one bout, two fighters: no Tourist or Kaiba wanders onto the clay (engine.js create)
         participants: out.participants.map((p) => (p.id === "player" ? { ...p, at: marks.player.slice() } : /^random-foe-1$/.test(p.id) ? { ...p, at: marks.foe.slice() } : p)) };
     }
     if (S.phase) out.startPhase = S.phase;
@@ -573,6 +573,7 @@
     if (typeof S.lendForm === "string" && S.lendForm) out = { ...out, lendForm: S.lendForm };   // Somatic Colossus C1: a form the player may grow in this battle only
     if (S.objective.snowball) out = { ...out, startingActor: "player", fixedInitiative: true, noEnemyDecks: true,
       scenario: { ...out.scenario, theyOpen: false } };   // give the player a full first turn before the rush
+    if (typeof S.playAs === "string" && S.playAs) out = { ...out, keepPlayerCharacter: true, participants: out.participants.map((p) => (p.id === "player" ? { ...p, character: S.playAs } : p)) };   // Marine Chemist MC1 (The Tide Sample): the player fights as this class, in its own kit, for this battle only; gear, level and cards ride along
     if (typeof S.lendConcept === "string" && S.lendConcept) {   // Prophecy S2 teaching: a concept lent as the player's secondary for this battle only; nothing is written to the account
       const P = out.loadouts?.player || {};
       out = { ...out, loadouts: { ...(out.loadouts || {}), player: { ...P, secondary: S.lendConcept } } };
@@ -675,6 +676,7 @@
     const W = S.text.mid.when;
     if (W.round) return (state.round || 0) >= W.round;
     if (W.houseOwned) return (state.arena?.objects || []).some((o) => o.type === "house" && o.house && o.house.side);
+    if (W.habitNamed) return !!state.sumoBout?.named;   // Sumo TR2: the rival has shown their habit twice
     if (W.firstFall) return Object.values(state.actors || {}).some((u) => /^random-foe-/.test(u.id) && u.defeated);
     if (W.foeHolds) return (state.mystery?.enemy || []).some((c) => W.foeHolds === true || c.trigger === W.foeHolds);   // teaching: the lesson lands the moment a face-down card of that trigger exists
     if (W.aimProgress) { const a = (state.rivalAims || []).find((x) => x && x.id === W.aimProgress.aim); return !!a && !a.closed && a.progress >= (W.aimProgress.at || 0); }   // DB2: the mid text fires when the clock reaches its mark, fired or not

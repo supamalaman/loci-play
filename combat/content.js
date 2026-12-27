@@ -187,6 +187,7 @@
     factions: { villainHate: 2, rivalHate: 2, feuds: [["ayodhya", "lanka"]], bondValence: [0, 0, 0, 1, 2, 3] },   // villains score hero targets ×2 (muse/factions/SPEC.md); feuds: crew pairs always at war, never on one side (docs/ramayana-faction.md); bondValence: a player's bond by rank feeds valence (Bonds B2a, spec 1.3: Close +1, Allied +2, Full Bond +3)
     // Crew Standing CS2 (claude-crew-standing-spec section 4, R-20261205-24/-28/-111): everyday deeds move standing for crews whose members witness them; cap 3 each way per crew per battle; own crew doubled; Independents (rogues) take no faction standing.
     crewStanding: { capPerBattle: 3, honorsDelta: 1, scornsDelta: -1, ownCrewMul: 2,
+      grudge: { at: 25, mul: 1.5 },   // CS4: at this standing or under, a foe of that crew scores hurting the main character this much higher (engine/factions.js grudge); 25 is also where a crew refuses to come
       deeds: ["spared", "persuade", "sealed", "presence", "trial", "clean", "perform", "tamed", "dirty", "trap", "betrayal", "vowKept", "vowBroken", "civilianHarm", "stoodTogether", "allyFell"] },
     allyFavor: { chance: 60 },   // The Errand (Jambavan): a main character with allyFavors rolls a starting ally 60% of the time (else 35%), half of them the favored
     ramaWord: { aiValue: 14 },   // Rama's word (docs/rama-build.md): what the AI scores giving it, once a battle
@@ -354,6 +355,8 @@
       preBuilt: { chance: 0.10, bossRush: 1 } },
     // An AGI's nerve (same doc). Before it transcends, every fear check and every hero-down rout is this flat chance,
     // whether it is his escaped AGI or an encounter's. indifference: a fourth Post-Humanity result; leaves: the half that walks away at once.
+    // Thrill Seeker (Magenta Trickster, R-20261205-29): his nerve's floor is nerve + nervePerLife × the share of life lost; ap × that share joins his turn.
+    thrillSeeker: { nerve: 0.25, nervePerLife: 0.75, ap: 20 },
     agiNerve: { flee: 0.05, indifference: true, leaves: 0.5 },
     // reach (Mala, 2026-10-11; first named Long Legs, renamed the same day because she punches from there too): a biology trait, first carried by the Kickboxer. Strike reaches 2 tiles; Grapple still needs contact.
     strike: { potency: 6, range: 1, reach: { trait: "reach", range: 2 }, telekinetic: { trait: "telekinetic", range: 3 }, bow: { characters: ["ranger"], range: 5 } },   // bow: needs sight, and cover on the line reduces it            // no-ΦF fallback
@@ -1109,7 +1112,7 @@
       area: { shape: "single" },
       mechanism: "The opening clash of a sumo bout: shoulder first, everything behind it, one body driven back.",
       cost: 5, range: 1, potency: 9, effect: "damage", knockback: 2,
-      reveal: "Tachiai deals 9 potency and shoves its target 2 tiles away. In a sumo bout, a target at the clay's edge goes out.",
+      reveal: "Tachiai deals 9 potency and shoves its target 2 tiles away.",
       prompt: "Why does the first contact of a bout carry the whole body's mass?",
     },
     // The Christmas Villain's daughter (CVD1): her two tricks ride learned, like the Sumo kit above.
@@ -1149,9 +1152,9 @@
     dohyoEdge: {
       name: "Dohyō Edge", tier: "refined", concepts: ["inertia"], delivery: "self", target: "self",
       area: { shape: "single" },
-      mechanism: "In a sumo bout, set your feet at the clay's edge and become part of the ring: shoves move you one tile less.",
+      mechanism: "Set your feet against the straw and refuse, once, to leave the ring.",
       cost: 5, range: 0, potency: 0, effect: "damage",
-      reveal: "In a sumo bout, Dohyō Edge braces you for two of your turns: every shove against you carries 1 tile less. Outside a bout there is no edge to dig into, and it does nothing.",
+      reveal: "In a Sumo Match, the first pick that would put you out moves nobody instead. Once a bout. Outside a bout it does nothing.",
       prompt: "Why does a fighter rooted at the edge give ground slower than one braced in the middle?",
     },
     recoilCascade: {
@@ -2611,7 +2614,7 @@
   // A class's own pool first, then the shared fallback; seeded by the battle, never twice in one battle. Characters who
   // are already individuals (unique) keep their own name. All names are invented for the game: no real people.
   const NAME_POOLS = {
-    unique: ["maricha", "arantxa", "odysseus", "artemesia", "mao_zedong", "daedalus", "medusa", "bastet", "monkey_king", "hanuman", "jambavan", "rama", "lakshmana", "sita", "ravana", "kumbhakarna", "indrajit", "mandodari", "surpanakha", "jatayu", "jiang_qing", "frogan", "esker", "tallyman", "visitor_grey", "visitor_ship", "duck_goliath", "navy_officer", "tech_fighter"],   // the last two carry titles only (PP5)
+    unique: ["maricha", "arantxa", "odysseus", "artemesia", "mao_zedong", "daedalus", "medusa", "bastet", "monkey_king", "hanuman", "jambavan", "rama", "lakshmana", "sita", "ravana", "kumbhakarna", "indrajit", "mandodari", "surpanakha", "jatayu", "jiang_qing", "frogan", "esker", "tallyman", "visitor_grey", "visitor_ship", "duck_goliath", "navy_officer", "tech_fighter", "heavy_soldier"],   // the last three carry titles only (PP5, PP2)
     byClass: {
       soldier: ["Reyes", "Okafor", "Brandt", "Kealoha", "Sato", "Mendez", "Novak", "Duarte", "Haugen", "Achebe"],
       policeOfficer: ["Officer Lum", "Officer Park", "Officer Akana", "Officer Vance", "Officer Diaz", "Officer Ng"],
@@ -2653,6 +2656,7 @@
     hanuman: "ayodhya", jambavan: "ayodhya", rama: "ayodhya", lakshmana: "ayodhya", sita: "ayodhya", jatayu: "ayodhya", ravana: "lanka", maricha: "lanka", kumbhakarna: "lanka", indrajit: "lanka", mandodari: "lanka", surpanakha: "lanka",
     hot_pot_berserker: "interdimensional",
     arctic_guardian: "wilds",   // AG1: "A beast, or a person whose partner in the fight is a living thing outside the city": her partner is the frost wolf
+    marine_chemist: "lab",   // MC1 (R-20261205-18): "A researcher, a machine, or the person who built that machine."
     duck_goliath: "street",   // HG2: "The fight is hands, a hustle, or a night shift"
     snail_knight: "cosmic",   // a Cartoon: on Cosmic's wall, sub-crew the Cartoons (SUBCREW_OF below; R-20261123-39, R-20261201-44)
     chef: "street", treasure_hunter: "street", anime_duelist: "stage", gladiatrix: "stage",   // the Treasure Hunter (TH1; crew street: "hands, a hustle, or a night shift", he scavenges the map)
@@ -2660,7 +2664,7 @@
     memorialist: "posterity",
     seedkeeper: "posterity",
     orgonite_trooper: "posterity",
-    navy_officer: "court", tech_fighter: "posterity",   // police pursuit PP5: each sits with the kit it carries
+    navy_officer: "court", heavy_soldier: "court", tech_fighter: "posterity",   // police pursuit PP5: each sits with the kit it carries
     leviathan_suit: "posterity",
     scale_firmware: "posterity",
     white_jacket_gunner: "posterity",
@@ -2986,6 +2990,7 @@
     Object.assign(abilities, ClassRuntime.magenta.abilities);
     Object.assign(abilities, ClassRuntime.clown.abilities);
     Object.assign(abilities, ClassRuntime.dancer.abilities);   // Burlesque Dancer SA4c graduate
+    Object.assign(abilities, ClassRuntime.marine.abilities);   // Marine Chemist MC1
     Object.assign(abilities, ClassRuntime.duckGoliath.abilities);   // Duck Goliath HG2
     Object.assign(abilities, ClassRuntime.mma.abilities);   // MMA Alternate SA4c2 graduate
     Object.assign(abilities, ClassRuntime.gladiatrix.abilities);   // the Gladiatrix GL1
@@ -3035,13 +3040,14 @@
     if (characters.kraken) Object.assign(characters.kraken, { randomEventOnly: true, primary: "swale", secondary: "tension", conceptPool: ["swale", "tension"] });
     if (characters.kraken) delete characters.kraken.configs;
     if (characters.auditor_goblin) Object.assign(characters.auditor_goblin,{traits:["twentyTwentyVision","attentionToDetail","citesPrecedent"],wheelhouse:"indexing",wheelhouseEnabled:true,reserve:["indexing"],conceptPool:["laws_of_gods_of_men","discovery","indexing"],configs:[{id:"auditor-main",label:"Law + Discovery",primary:"laws_of_gods_of_men",secondary:"discovery",reserve:["indexing"],lens:{}},{id:"auditor-ledger",label:"Law + Indexing",primary:"laws_of_gods_of_men",secondary:"indexing",reserve:["discovery"],lens:{}}]});
-    if (characters.magenta_trickster) Object.assign(characters.magenta_trickster,{traits:["competitive","playfulness","looseWrist"],wheelhouse:"sightline",wheelhouseEnabled:true,reserve:["sightline"],conceptPool:["deception","elasticity","sightline"],configs:[{id:"magenta-main",label:"Deception + Elasticity",primary:"deception",secondary:"elasticity",reserve:["sightline"],lens:{}}]});
+    if (characters.magenta_trickster) Object.assign(characters.magenta_trickster,{traits:["competitive","playfulness","looseWrist","thrillSeeker"],wheelhouse:"sightline",wheelhouseEnabled:true,reserve:["sightline"],conceptPool:["deception","elasticity","sightline"],configs:[{id:"magenta-main",label:"Deception + Elasticity",primary:"deception",secondary:"elasticity",reserve:["sightline"],lens:{}}]});
     if (characters.clown) Object.assign(characters.clown,{traits:["fool","playfulness"],wheelhouse:"deception",wheelhouseEnabled:true,reserve:["deception"],conceptPool:["folding","collage","deception"],configs:[{id:"clown-main",label:"Folding + Collage",primary:"folding",secondary:"collage",reserve:["deception"],lens:{}},{id:"clown-box",label:"Folding + Deception",primary:"folding",secondary:"deception",reserve:["collage"],lens:{}}]});
     if (abilities.foldAway) Object.assign(abilities.foldAway, { freeFirst: "turn", freeFirstFor: ["clown"], reactive: true, reveal: `${abilities.foldAway.reveal} The Clown's first Fold Away on its own turn each round is free; answers pay full.` });
     // Burlesque Dancer SA4c (R-20261129-13): the headliner, packed with her wheelhouse Lyricism blend (Tension + Lyricism holds Torch Song).
     if (characters.burlesque_dancer) Object.assign(characters.burlesque_dancer,{traits:["theLook","playfulness","ambitious"],wheelhouse:"lyricism",wheelhouseEnabled:true,reserve:["lyricism"],conceptPool:["tension","glamour","lyricism"],configs:[{id:"dancer-main",label:"Tension + Glamour",primary:"tension",secondary:"glamour",reserve:["lyricism"],lens:{}},{id:"dancer-torch",label:"Tension + Lyricism",primary:"tension",secondary:"lyricism",reserve:["glamour"],lens:{}}]});
     // MMA Fighter Alternate SA4c2 (R-20261201-38): the grinder, packed with Antifragility + Settlement.
     if (characters.mma_fighter_alternate) Object.assign(characters.mma_fighter_alternate,{conceptPool:["antifragility","settlement","leverage"],configs:[{id:"mma-main",label:"Antifragility + Settlement",primary:"antifragility",secondary:"settlement",reserve:["leverage"],lens:{}}]});
+    if (characters.marine_chemist) Object.assign(characters.marine_chemist, { traits: ["curious", "swimmer", "fieldProtocol"], playerOnly: true });   // MC1. playerOnly until MC3 teaches the computer the kit: in 16 battles it used 2 of 11 techniques. No wheelhouse swap: with Diffusion in, the pair and its kit would be gone
     if (characters.gladiatrix) Object.assign(characters.gladiatrix, { traits: ["interdimensionalLineage", "ambitious", "courageous"] });   // GL1. No wheelhouse here (spec D4): the 10% swap would bring her out with no kit
     if (characters.hanuman) Object.assign(characters.hanuman, { traits: ["loyal", "courageous", "playfulness", "rivalrous"], startStates: ["hanumanBase", "hanumanForgotten"],
       learned: ["formBase", "formMonkey", "formGiant", "vanish"], allyFavors: ["jambavan"] });
@@ -3121,6 +3127,8 @@
     const staged = (id, from, own) => { if (!characters[from]) return; const { configs, classPack, artist, traits, ...row } = characters[from]; characters[id] = { ...row, conceptPool: row.conceptPool.slice(), reserve: [], lens: { ...row.lens }, ai: id, randomEventOnly: true, ...own }; };
     staged("navy_officer", "general", { name: "Steel-Armed Officer", sprite: "navy-officer" });
     staged("tech_fighter", "orgonite_trooper", { name: "Orange-Haired Tech Fighter", sprite: "orange-tech-fighter" });
+    // PP2: the Soldier's other kit, for the military step. A row with only kits to choose from has no pair of its own, so this one names it.
+    staged("heavy_soldier", "soldier", { name: "Heavy Soldier", sprite: "heavy-duty-soldier", primary: "threshold", secondary: "inertia" });
     if (characters.leviathan_suit) Object.assign(characters.leviathan_suit, { traits: ["hardy", "restless", "dreamer"], artist: "@ManavuArt" });
     if (characters.scale_firmware) Object.assign(characters.scale_firmware, { traits: ["heavyArmor", "imaginative", "ambitious"], artist: "@ManavuArt" });
     if (characters.white_jacket_gunner) Object.assign(characters.white_jacket_gunner, { traits: ["hardy", "tinkerer", "ambitious"], artist: "@ManavuArt" });

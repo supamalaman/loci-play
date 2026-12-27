@@ -24,6 +24,7 @@
     entangled: { name: "Entangled", help: "Tangled growth: movement reduced while it holds." }, rooted: { name: "Rooted", help: "Movement is unavailable while the binding holds." },
     stagger: { name: "Staggered", help: "Knocked off stride by a fall: −1 movement while it lasts." }, silenced: { name: "Silenced", help: "That harm channel is refused until your next turn — and no singing." }, choked: { name: "Choked" },
     nigariSlow: { name: "Slowed (nigari)", help: "The Tofu Archer's first shot set like curd: −1 movement until the end of your next turn." },
+    reagentSlow: { name: "Slowed (reagent)", help: "A Marine Chemist's Reagent Beam caught you on wet ground: −1 movement until the end of your next turn." },
     sampleTray: { name: "Smells the tofu", help: "The Tofu Yokai's tray: while you stay next to it and until you walk, jump or climb, your next attack must include it (through the end of your next turn)." },
     slowStart: { name: "Slow start", help: "Slow off the mark: movement halved while it lasts." },
     slimed: { name: "Slimed", help: "Slimed: movement halved; every action costs half again as much." }, grounded: { name: "Grounded", help: "Wet wings: a grounded flyer walks until dry." }, held: { name: "Held", help: "No listed freedoms while the hold lasts. Get out of its reach (or a gaze's sight), hit a clinch or chain holder with Resonance, or wait it out." },
@@ -254,6 +255,9 @@
     if (stones && !a.defeated) out.push({ key: "runes", kind: "ready", name: "Runes", text: `${stones.lit}/${stones.cap}`, color: stones.lit ? "#7fc4ff" : "#8a93a0", icon: null, count: null, detail: `${stones.lit} of ${stones.cap} lit`,
       help: "Every 2 tiles he gains on you in a turn lights one, up to 2 a turn, and one more lights if he starts his turn with hold of someone. A shove that moves him puts out 2; two of you beside him as his turn starts, 1." });
     if (!a?.defeated && a?.inventory?.includes("runestone")) out.push({ key: "runestone", kind: "ready", name: "Runestone", text: "◆", color: "#7fc4ff", icon: null, count: null, detail: "Unbroken", help: "The first hit that would do more than 10 damage does none, and the stone breaks. Smaller hits land as usual and don't break it." });   // R-20261224-14
+    const torn = a?.defeated ? 0 : a?.states?.contradiction?.count || 0, most = state?.rules?.paradox?.stackCap ?? 3;   // Formal Rabbit FR3: one pip a stack
+    if (torn) out.push({ key: "contradiction", kind: "harm", name: "Contradiction", text: null, color: null, icon: null, count: null, detail: `${"●".repeat(torn)}${"○".repeat(Math.max(0, most - torn))} ${torn} of ${most}`,
+      help: "At the end of this fighter's turn, each one costs 2 ΦF. With less than 2 ΦF, it ends one of their own benefits instead. One they can't pay for stays." });
     for (const row of out) row.kind ||= kindOf(row);
     return out;
   }
@@ -279,7 +283,7 @@
   };
   const KIND_KEYS = {
     harm: "poison burning infected seedLodge inebriated tippingPoint bleed drowning exposed quarry dread marked soaked woozy disheartened outlaw contempt hospitalityRejected entranced christmasDebt",
-    limit: "stun wrapped soothed asleep entangled rooted stagger silenced choked nigariSlow sampleTray slowStart slimed grounded held hyphalNet lockMove grappled constrained prone foldedAway afraid trapped detained crownEntranced petrified commandment friction",
+    limit: "stun wrapped soothed asleep entangled rooted stagger silenced choked nigariSlow reagentSlow sampleTray slowStart slimed grounded held hyphalNet lockMove grappled constrained prone foldedAway afraid trapped detained crownEntranced petrified commandment friction",
     protect: "guard stance ward membrane takeRoot sharedBurden lawsProtection rememberedThreats immovable anchor tauntProtection guestRight malnote cushion domeHarmonic establishedGuard inputFilter intercept maidProtected",
     strengthen: "scramble moveAdd rangeBuff routeBudget catharsis attention cornerAdvice stillStance bloodyHands cyphPocket imaginedRehearsal onePossession order whatIf blur totem colossus",
     heal: "recovery hands fullChord hymn heldTones",

@@ -543,6 +543,7 @@
 .cc-studio2 .st-grid.st-independents { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .cc-studio2 .st-opinion { margin: 4px 6px 0; border-top: 1px solid var(--st-line); padding: 8px 0 0; color: var(--st-accent); }
 .cc-studio2 .st-reason { color: var(--st-fg); overflow-wrap: anywhere; }
+.cc-studio2 .st-grudge { color: var(--st-fg); overflow-wrap: anywhere; }   /* CS4: who holds a grudge, beside the tier */
 .cc-studio2 .st-px { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cc-studio2 .st-glyph { width: 64px; height: 64px; margin-bottom: 14px; display: grid; place-items: center; border: 2px solid var(--sprite); border-radius: 8px; color: var(--sprite); font: 400 max(var(--pn-text-floor), calc(32px * var(--pn-text-step))) var(--st-display); }
 .cc-studio2 .st-glyph.big { width: 120px; height: 120px; font-size: max(var(--pn-text-floor), calc(64px * var(--pn-text-step))); margin-bottom: 40px; position: relative; z-index: 1; }
@@ -1122,7 +1123,7 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-skills-title { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0; font:400 max(var(--pn-text-floor), calc(30px * var(--pn-text-step)))/1 var(--pn-pixel, monospace); color:var(--lit); }
 .cc-skills-title small, .cc-skill-kind, .cc-skills .cc-muted { color:var(--pn-muted, #b3aabd); font:400 max(var(--pn-text-floor), calc(13px * var(--pn-text-step)))/1.4 var(--pn-sans, sans-serif); }
 .cc-skills p { margin:0; }
-.cc-skill-pane { display:flex; flex-direction:column; gap:12px; min-height:290px; padding:16px; border-radius:10px; background:var(--pn-surface, #26232c); }
+.cc-skill-pane { position:sticky; top:0; z-index:1; display:flex; flex-direction:column; gap:12px; min-height:290px; padding:16px; border-radius:10px; background:var(--pn-surface, #26232c); }
 .cc-skill-pane header { display:flex; align-items:center; gap:12px; }
 .cc-skill-pane h3 { margin:0; font:600 max(var(--pn-text-floor), calc(19px * var(--pn-text-step)))/1.2 var(--pn-sans, sans-serif); }
 .cc-skill-face { flex:none; width:38px; height:38px; color:var(--lit); }
@@ -1174,7 +1175,7 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 @media (max-width:820px) {
   .cc-skills > header { flex-wrap:wrap; gap:10px; padding:12px; } .cc-skills > header h2 { flex:1; } .cc-skills nav { order:3; flex-basis:100%; } .cc-skills nav kbd { display:none; } .cc-skills [role="tab"] { padding:8px 9px; }
   .cc-skills-body { grid-template-columns:minmax(0, 1fr); } .cc-skills aside { display:contents; } .cc-skills-tree { border-left:0; } .cc-skills-title { padding:14px 12px 0; } .cc-skill-pane { position:sticky; top:0; z-index:2; min-height:0; max-height:46vh; overflow:auto; margin:12px; box-shadow:0 10px 24px #0008; } .cc-skills-tree { order:1; } .cc-skill-purse { order:2; padding:14px 12px; border-top:1px solid var(--edge); }
-  .cc-skill-grid { padding:14px 4px; } .cc-skill-grid > .cc-skill { width:92px; } .cc-skill-band h4 { width:34px; }
+  .cc-skill-grid { padding:14px 4px; } .cc-skill-grid > .cc-skill { width:92px; } .cc-skill-band h4 { width:40px; gap:2px; }
 }
 .cc-hall-offer { display:flex; gap:12px; align-items:center; justify-content:space-between; padding:10px 0; border-top:1px solid #3a3550; }
 .cc-offer-buy { flex:none; display:flex; flex-direction:column; gap:6px; }   /* the price, and credit under it */
@@ -1297,7 +1298,7 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 @media(prefers-reduced-motion:reduce) {
   .cc-conversation,.cc-mind-dialog,.cc-mind-choices button { animation:none; transition:none; }
 }
-.cc-overlay.cc-mind-host { position:fixed; inset:0; z-index:20; box-sizing:border-box; backdrop-filter:blur(3px); }
+.cc-overlay.cc-mind-host,.cc-overlay.cc-sumo-host { position:fixed; inset:0; z-index:20; box-sizing:border-box; backdrop-filter:blur(3px); }
 
 /* Codex scribing workbench: the magistrate's drafting plate.
    One task surface on the shared game overlay. Architectural-plate language:
@@ -1938,3 +1939,51 @@ button.cc-gold:focus-visible { outline: 2px solid #fff6d8; outline-offset: 2px; 
 .cc-sumo-boss-meter i { display: block; height: 100%; background: #ef9c79; }
 .cc-sumo-boss-lf, .cc-sumo-boss-stance { white-space: nowrap; }
 .cc-sumo-boss-stance { padding: 2px 6px; border: 1px solid #c89d89; border-radius: 10px; }
+/* Sumo Match, the pick window (modes/sumo-window.js, TR2): the battle-of-minds card, with a line of clay across it. */
+.cc-card.cc-sumo-dialog { width:min(820px,100%); --sumo-you:#9fcbbf; --sumo-them:#e6a58c; --sumo-clay:#c9a06c; }
+.cc-sumo-rival { margin:4px 0 0; color:var(--sumo-them); font-size:max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); }
+.cc-sumo-count { color:#d3d8e6; font-size:max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); flex-shrink:0; }
+.cc-sumo-ring { --w:calc(100% / var(--tiles)); position:relative; height:164px; padding:0 14px; background:linear-gradient(#0000 58%,#39513a 58%); border-radius:12px; }
+.cc-sumo-clay { position:absolute; left:0; right:0; bottom:16px; height:46px; display:flex; }
+.cc-sumo-clay i { flex:1; background:linear-gradient(#dcb682,var(--sumo-clay) 45%,#8a653c); border-left:1px solid #7f5d3777; }
+.cc-sumo-clay i.is-edge:first-child { border-left:9px solid #ead9a0; border-radius:9px 0 0 9px; }
+.cc-sumo-clay i.is-edge:last-child { border-right:9px solid #ead9a0; border-radius:0 9px 9px 0; }
+.cc-sumo-man { position:absolute; bottom:40px; left:calc(var(--w) * var(--at)); width:var(--w); display:flex; flex-direction:column; align-items:center; gap:4px; }
+.cc-sumo-man .cc-conversation-portrait { width:78px; height:88px; border-width:2px; border-color:var(--sumo-them); }
+.cc-sumo-man.is-you .cc-conversation-portrait { border-color:var(--sumo-you); }
+.cc-sumo-man b { font-size:max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); line-height:1.2; text-align:center; padding:1px 8px; border-radius:9px; background:#131b2be0; color:var(--sumo-them); order:-1; white-space:nowrap; }
+.cc-sumo-man.is-you b { color:var(--sumo-you); }
+.cc-sumo-man.is-out { opacity:.35; transform:translateY(26px) rotate(-10deg); }
+.cc-sumo-man.is-them.is-out { transform:translateY(26px) rotate(10deg); }
+.cc-sumo-man.is-sliding { animation:cc-sumo-slide .45s .42s cubic-bezier(.3,.8,.4,1) both; }
+@keyframes cc-sumo-slide { from { left:calc(var(--w) * var(--from)); opacity:1; transform:none; } to { left:calc(var(--w) * var(--at)); } }
+.cc-sumo-shown { display:flex; justify-content:center; align-items:center; gap:14px; margin:16px 0 8px; color:#b5bfd1; font-size:max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); }
+.cc-sumo-card { display:flex; align-items:center; justify-content:center; gap:9px; min-width:128px; min-height:46px; border:1px solid #66738b; border-radius:9px; background:#1b2538; color:#c6cddd; }
+.cc-sumo-card strong { font:600 max(var(--pn-text-floor), calc(16px * var(--pn-text-step))) Georgia,serif; }
+.cc-sumo-card.is-you.is-winner { border-color:var(--sumo-you); color:var(--sumo-you); }
+.cc-sumo-card.is-them.is-winner { border-color:var(--sumo-them); color:var(--sumo-them); }
+.cc-sumo-shown.is-fresh .cc-sumo-card { animation:cc-sumo-turn .4s ease-out both; }
+@keyframes cc-sumo-turn { from { transform:perspective(500px) rotateY(90deg); } to { transform:none; } }
+.cc-sumo-icon { width:30px; height:28px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.cc-sumo-result { min-height:24px; text-align:center; }
+.cc-sumo-result p { margin:3px 0; color:#f2dfb2; font:600 max(var(--pn-text-floor), calc(17px * var(--pn-text-step)))/1.4 Georgia,serif; }
+.cc-sumo-result p.is-end { color:#fff6dd; }
+.cc-sumo-edge { margin:12px 0 0; padding:9px 14px; border-left:3px solid #ead9a0; background:#ead9a01c; color:#f4e6bb; font-size:max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); }
+.cc-sumo-dialog .cc-mind-prompt { margin:16px 0 12px; }
+.cc-sumo-choices { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.cc-sumo-choices .cc-sumo-icon { color:#ead9a0; margin-bottom:6px; }
+.cc-sumo-habit { margin:14px 0 0; color:#e7e2f4; font-size:max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); line-height:1.5; }
+.cc-sumo-habit b { color:#c9b4ea; margin-right:6px; }
+.cc-sumo-past h3 { margin:16px 0 8px; color:#c5bfda; font-size:max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); font-weight:600; }
+.cc-sumo-past ol { display:flex; flex-wrap:wrap; gap:6px; list-style:none; margin:0; padding:0; }
+.cc-sumo-past li { display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 7px 6px; border:1px solid #4c566c; border-top-width:3px; border-radius:7px; color:#d1d8e6; }
+.cc-sumo-past li.is-won { border-top-color:var(--sumo-you); } .cc-sumo-past li.is-lost { border-top-color:var(--sumo-them); border-top-style:double; }
+.cc-sumo-past li .cc-sumo-icon { width:21px; height:20px; }
+.cc-sumo-past small,.cc-sumo-past p,.cc-sumo-why { color:#b3bfd6; font-size:max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); margin:6px 0 0; } .cc-sumo-past li small { margin:0; }
+.cc-sumo-crowd { margin-top:16px; border:1px solid #66738b; border-radius:8px; background:none; color:#e3e9f5; font:inherit; font-size:max(var(--pn-text-floor), calc(13px * var(--pn-text-step))); padding:9px 14px; cursor:pointer; }
+.cc-sumo-crowd:disabled { color:#a4aec1; border-color:#424d60; cursor:default; } .cc-sumo-why { margin-left:10px; }
+@media (max-width:650px) {
+  .cc-sumo-ring { height:140px; } .cc-sumo-man .cc-conversation-portrait { width:54px; height:62px; } .cc-sumo-shown { gap:8px; } .cc-sumo-card { min-width:124px; }
+  .cc-sumo-choices { grid-template-columns:1fr; } .cc-sumo-choices button { display:grid; grid-template-columns:38px 1fr; column-gap:8px; } .cc-sumo-choices .cc-sumo-icon { grid-row:span 2; margin:0; } .cc-mind-choices.cc-sumo-choices button strong { margin-bottom:2px; }
+}
+@media (prefers-reduced-motion: reduce) { .cc-sumo-man.is-sliding,.cc-sumo-shown.is-fresh .cc-sumo-card { animation:none; } }

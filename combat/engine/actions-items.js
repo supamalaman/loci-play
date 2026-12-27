@@ -33,7 +33,7 @@
       log(s, { kind: "deed", deed: "wentMasked", actor: a.id, text: lines.join(" ") });
     }
     // ── Dig (TD2, claude-treasure-dig-spec; R-20261205-67). Not "Dig in Backpack" (digBackpack below): this one turns over the ground. Anyone can,
-    // on their own tile or one beside them they can see, once a tile a battle. s.dugTiles: which tiles are turned over. s.caches: buried things a
+    // on their own tile or one beside them they can see, once a tile a battle (Second Shovelful: one retry of your own miss). s.dugTiles: which tiles are turned over, by whom, and whether it missed. s.caches: buried things a
     // Treasure Hunter's Survey spoke of ({ at, side, truth, proved }), which last until they are settled or dug up. They are not s.rumors: those
     // fade in two rounds and other techniques read them. The numbers are rules.dig in content.js.
     const R = (s) => s.rules.dig, SHOVEL = "diggersShovel";
@@ -68,14 +68,14 @@
     // player's battle receipt can turn these records into saved finds.
     const earnsFind = (s, a) => !s.temporaryDigFinds && !s.testBattle && !s.devPlayground && !s.focusedDreamTest
       && a.id === "player" && a.side === "player";
-    function keepFind(s, a, k, at, pct) {
-      const D = R(s), r = H.seededChance(`${s.seed}:dig-special:${k}`);
+    function keepFind(s, a, k, at, pct, seedKey = k) {
+      const D = R(s), r = H.seededChance(`${s.seed}:dig-special:${seedKey}`);
       const kept = s.digFinds?.[a.id];
       let bead, rare;
       if (r < D.beadShare) {
-        if (!kept?.bead) bead = nativeBead(s, k);
+        if (!kept?.bead) bead = nativeBead(s, seedKey);
       } else if (r < D.beadShare + D.rareShare && !kept?.rare && Object.keys(D.rareItems || {}).length) {
-        rare = pickupRules.weighted(H.seededChance(`${s.seed}:dig-rare:${k}`), D.rareItems);
+        rare = pickupRules.weighted(H.seededChance(`${s.seed}:dig-rare:${seedKey}`), D.rareItems);
       }
       const name = bead ? `a bead holding ${bead.name}` : accountItems?.consumables?.[rare]?.name;
       if (!name) return false;
@@ -92,6 +92,12 @@
       const t = tileAt(s, x, y), o = (s.arena.objects || []).find((q) => q.x === x && q.y === y && q.hp !== 0);
       return t.blocksMove || H.waterAt(s, x, y) || (t.tags || []).some((g) => ["water", "bridge", "structure", "floe", "ice"].includes(g)) || !!barrierAt(s, x, y) || (!!o && (o.blocksMove || o.form !== "groundcover"));
     };
+    const holdsRetry = (s, a) => (a.perkMods?.ranks?.secondShovelful || 0) >= 1 && !s.digRetries?.[a.id];
+    const digLimit = (s, a) => `Each tile can be dug once.${holdsRetry(s, a) ? " Second Shovelful can retry one miss." : ""}`;   // the words on the menu row and the Dig panel
+    function canRetryDig(s, a, k) {
+      const prev = s.dugTiles?.[k];
+      return holdsRetry(s, a) && !!prev && typeof prev === "object" && prev.by === a.id && prev.miss === true;
+    }
     function digNo(s, a, at) {
       if (!R(s) || !pickupRules) return "There is nothing to dig for here.";
       if (!Array.isArray(at) || at.length !== 2 || !inside(s, at[0], at[1])) return "Choose a tile to dig.";
@@ -100,12 +106,12 @@
       if ((s.site?.tiles || []).some((q) => at2(q, x, y))) return "This is a dig site. Document it; its layers aren't to be dug by chance.";
       if (closed(s, x, y)) return "There is no open ground to dig here.";
       if (on && on.id !== a.id) return "Someone is standing there.";   // no name: they may be hidden
-      if (s.dugTiles?.[`${x},${y}`]) return "This ground has already been dug.";
+      if (s.dugTiles?.[`${x},${y}`] && !canRetryDig(s, a, `${x},${y}`)) return "This ground has already been dug.";
       if ((s.arena.pickups || []).some((q) => q.x === x && q.y === y)) return "Something is already lying there. Pick it up first.";
       return null;
     }
     H.Dig = {
-      cost: digCost, odds: digOdds, refusal: digNo, earnsFind,
+      cost: digCost, odds: digOdds, refusal: digNo, limit: digLimit, earnsFind,
       tiles: (s, a) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [a.x + dx, a.y + dy]).filter((at) => !digNo(s, a, at)),
       // His Survey also reads the ground (engine/resolve.js): one cache on open ground within reach, as uncertain as any rumor, while his side has none unsettled.
       surveyCache(s, a) {
@@ -139,16 +145,23 @@
     const family = {
       digGround(s, a, act) {
         const no = digNo(s, a, act.at); if (no) return no;
-        const [x, y] = act.at, k = `${x},${y}`, odds = digOdds(s, a, x, y), c = cacheAt(s, a.side, x, y);
+        const [x, y] = act.at, k = `${x},${y}`, retrying = !!(s.dugTiles?.[k] && canRetryDig(s, a, k));
+        const drawKey = retrying ? `${k}:retry` : k;
+        const odds = digOdds(s, a, x, y), c = cacheAt(s, a.side, x, y);
         const spend = spendTempo(s, a, digCost(s, a), "Dig"); if (spend) return spend;
         if (s.preview) return;   // a preview says what it costs, never what is down there
-        (s.dugTiles ||= {})[k] = true;
+        if (retrying) (s.digRetries ||= {})[a.id] = true;
         if (s.caches) s.caches = s.caches.filter((q) => !at2(q.at, x, y));   // the ground is open: whoever spoke of a cache here, it is settled
         const pct = `${Math.round(odds * 100)}% to find something.`;
-        if (H.seededChance(`${s.seed}:dig:${k}`) >= odds) { log(s, { kind: "dig", actor: a.id, tiles: [[x, y]], text: `${a.name} digs at (${k}). Nothing but dirt.`, why: [pct] }); return; }
-        if (keepFind(s, a, k, [x, y], pct)) return;
+        if (H.seededChance(`${s.seed}:dig:${drawKey}`) >= odds) {
+          (s.dugTiles ||= {})[k] = { by: a.id, miss: true };
+          log(s, { kind: "dig", actor: a.id, tiles: [[x, y]], text: `${a.name} digs at (${k}). Nothing but dirt.`, why: [pct] });
+          return;
+        }
+        (s.dugTiles ||= {})[k] = { by: a.id, miss: false };
+        if (keepFind(s, a, k, [x, y], pct, drawKey)) return;
         const D = R(s), pool = c?.proved ? D.cache : (s.arena.archetype && pickupRules?.digPool?.(s.arena.archetype)) || D.general;
-        const item = pickupRules.weighted(H.seededChance(`${s.seed}:dig-find:${k}`), pool), n = Math.max(0, ...(s.arena.pickups || []).map((q) => +String(q.id).slice(1) || 0)) + 1;
+        const item = pickupRules.weighted(H.seededChance(`${s.seed}:dig-find:${drawKey}`), pool), n = Math.max(0, ...(s.arena.pickups || []).map((q) => +String(q.id).slice(1) || 0)) + 1;
         s.arena = { ...s.arena, pickups: [...(s.arena.pickups || []), { id: `i${n}`, item, x, y, dugBy: a.id }] };
         const name = pickupRules.sources?.[item]?.name || accountItems?.consumables?.[item]?.name || item;
         log(s, { kind: "dig", actor: a.id, item, tiles: [[x, y]], text: `${a.name} digs at (${k}) and turns up ${name}.`, why: [pct, "It lies where it was dug. Anyone can take it."] });

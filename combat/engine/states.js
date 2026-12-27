@@ -651,7 +651,7 @@
     const bladeFoes = (s, a, radius) => Object.values(s.actors || {}).filter((u) => live(u) && u.side !== a.side && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= radius && (u.states?.contradiction?.count ?? 0) > 0);
     // The AI is offered the Blade only when somebody in reach would pay, lose a benefit or lose AP.
     const paradoxOffer = (s, a, m) => m?.effect !== "paradoxBlade" || bladeFoes(s, a, m.area?.radius ?? 2).some((u) => { const o = bladeOutcome(s, u); return o.pay || o.ap || o.ends.length; });
-    // The foe always picks the cheaper horn (damage-scale: 1 ΦF = 0.3; ending one benefited effect = rules.paradox.ai.endedBenefit).
+    // The cheaper horn, which everybody but the player takes (damage-scale: 1 ΦF = 0.3; ending one benefited effect = rules.paradox.ai.endedBenefit).
     function paradoxHorn(s, foe) {
       const R = PAR(s).ai || {};
       const ffV = Math.min(4, foe.pf ?? 0) * 0.3, bV = R.endedBenefit ?? 1.5;
@@ -663,26 +663,41 @@
       const def = defOf(id);
       return def && (!def.hidden || foe.states[id].revealed?.includes(a.side) || (foe.side === "player" && id !== "latent")) ? def.name : null;
     }
-    function paradoxForkFoe(s, a, foe, inst) {
+    // The two horns a fighter may choose between, each with its price; none when only one is open to them (FR3).
+    function forkHorns(s, a, foe) {
+      const b = newestBenefit(s, foe), pf = foe?.pf ?? 0; if (!b || pf <= 0 || !live(foe)) return [];
+      const name = paradoxBenefitName(a, foe, b);
+      return [{ kind: "payHorn", pf: Math.min(4, pf) }, { kind: "endHorn", name, text: name ? defOf(b).text || null : null }];
+    }
+    function paradoxForkFoe(s, a, foe, inst, H) {
       const b = newestBenefit(s, foe);
       if (!b && (foe.pf ?? 0) <= 0) {   // neither: +1 Contradiction (cap holds)
         paradoxPlant(s, foe, 1, a.id);
         log(s, { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${a.name}'s Morton's Fork finds ${foe.name} holding neither ΦF nor benefit: Contradiction.` });
         return;
       }
+      if (forkHorns(s, a, foe).length && H?.openForkWindow?.(s, a, foe, inst)) return;   // the player picks their own horn (FR3, engine/window.js)
+      paradoxPayHorn(s, a, foe, inst, null);
+    }
+    // `chosen` is what the player answered, payHorn or endHorn; anything else takes the cheaper horn. Read again here, so a horn that closed
+    // while they were choosing is never charged.
+    function paradoxPayHorn(s, a, foe, inst, chosen) {
+      const b = newestBenefit(s, foe); if (!b && (foe.pf ?? 0) <= 0) return;
+      const picked = !!forkHorns(s, a, foe).length && (chosen === "payHorn" || chosen === "endHorn"), says = picked ? "chooses their horn" : "pays the cheaper horn";
       let horn = "ff";
       if (!b) horn = "ff";                     // no benefit: must pay
       else if ((foe.pf ?? 0) <= 0) horn = "benefit";   // 0 ΦF: must end an effect
+      else if (picked) horn = chosen === "payHorn" ? "ff" : "benefit";
       else horn = paradoxHorn(s, foe);         // both: the cheaper horn
       if (horn === "ff") {
         const pay = Math.min(4, foe.pf ?? 0); foe.pf -= pay;
         log(s, foe.side === "player"
-          ? { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} pays the cheaper horn: ${pay} ΦF.` }
+          ? { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} ${says}: ${pay} ΦF.` }
           : { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} takes the ΦF horn: −${pay} ΦF.` });
       } else {
         const name = paradoxBenefitName(a, foe, b), what = name || "a benefit"; remove(s, foe, b, `${a.name}'s Morton's Fork`, !name);
         log(s, foe.side === "player"
-          ? { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} pays the cheaper horn: ending ${what}.` }
+          ? { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} ${says}: ending ${what}.` }
           : { kind: "effect", actor: a.id, target: foe.id, ability: inst.ability, text: `${foe.name} takes the benefit horn: ends ${what}.` });
       }
     }
@@ -791,7 +806,7 @@
       if (inst.effect === "paradoxFork" || inst.effect === "paradoxDoors" || inst.effect === "paradoxQuine") {
         const foe = s.actors[inst.targets?.[0]];
         if (!foe || foe.defeated) { log(s, { kind: "miss", actor: a.id, ability: inst.ability, text: `${inst.name} has no living target.` }); return; }
-        if (inst.effect === "paradoxFork") paradoxForkFoe(s, a, foe, inst);
+        if (inst.effect === "paradoxFork") paradoxForkFoe(s, a, foe, inst, H);
         else if (inst.effect === "paradoxDoors") paradoxDoorsFoe(s, a, foe, inst);
         else paradoxQuineFoe(s, a, foe, inst, H);
         return;
@@ -1234,6 +1249,6 @@
       return out;
     }
 
-    return { States: { conditionCount, traceTarget, traceResolve, markTrace, refreshMarkTraces, cureTarget, cureResolve, cureBill, relicClaim, goldFind, goldBlockedHere, benefitsLocked, seizeRelic, statusOver, huntSurvey, huntTarget, huntResolve, quineObserver, paradoxRecord, paradoxResolve, paradoxTurnEnd, paradoxOffer, relicPathAt, sunWardOpen, sunWardPrimed, grant, remove, refuses, refusesAbility, refusesKind, blocksAll, damageMods, afterHit, turnStart, roundEnd, afterAction, battleStart, aiValue, beforeDefeat, healed, breakFor, observed, visibleTo, defOf, holdBack, anySide, anySideOf: ANY_SIDE, unmasks, traitIgnored, RESTRAINT } };
+    return { States: { conditionCount, traceTarget, traceResolve, markTrace, refreshMarkTraces, cureTarget, cureResolve, cureBill, relicClaim, goldFind, goldBlockedHere, benefitsLocked, seizeRelic, statusOver, huntSurvey, huntTarget, huntResolve, quineObserver, paradoxRecord, paradoxResolve, paradoxTurnEnd, paradoxOffer, forkHorns, paradoxPayHorn, relicPathAt, sunWardOpen, sunWardPrimed, grant, remove, refuses, refusesAbility, refusesKind, blocksAll, damageMods, afterHit, turnStart, roundEnd, afterAction, battleStart, aiValue, beforeDefeat, healed, breakFor, observed, visibleTo, defOf, holdBack, anySide, anySideOf: ANY_SIDE, unmasks, traitIgnored, RESTRAINT } };
   })();
 });

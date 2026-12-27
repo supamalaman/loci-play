@@ -1,0 +1,199 @@
+{
+  "size_class": "person",
+  "world_height": 1.0,
+  "minimum_pixel_size_px": 96,
+  "runtime_consumed": false,
+  "source": "source/Marine Chemist Pixel Sprite Sheet.png",
+  "poses": {
+    "idle": {
+      "canvas": [
+        288,
+        220
+      ],
+      "content_w": 119,
+      "content_h": 212,
+      "foot": [
+        140.5,
+        216
+      ]
+    },
+    "walk": {
+      "canvas": [
+        281,
+        220
+      ],
+      "content_w": 156,
+      "content_h": 212,
+      "foot": [
+        139.0,
+        216
+      ]
+    },
+    "dodge": {
+      "canvas": [
+        277,
+        220
+      ],
+      "content_w": 202,
+      "content_h": 172,
+      "foot": [
+        129.0,
+        216
+      ]
+    },
+    "knockback": {
+      "canvas": [
+        281,
+        220
+      ],
+      "content_w": 173,
+      "content_h": 190,
+      "foot": [
+        149.5,
+        216
+      ]
+    },
+    "punch": {
+      "canvas": [
+        286,
+        217
+      ],
+      "content_w": 236,
+      "content_h": 199,
+      "foot": [
+        161.0,
+        213
+      ]
+    },
+    "cast-off": {
+      "canvas": [
+        288,
+        227
+      ],
+      "content_w": 256,
+      "content_h": 219,
+      "foot": [
+        156.0,
+        223
+      ]
+    },
+    "cast": {
+      "canvas": [
+        281,
+        227
+      ],
+      "content_w": 129,
+      "content_h": 219,
+      "foot": [
+        141.5,
+        223
+      ]
+    },
+    "block": {
+      "canvas": [
+        277,
+        227
+      ],
+      "content_w": 222,
+      "content_h": 215,
+      "foot": [
+        145.0,
+        223
+      ]
+    },
+    "knocked-out": {
+      "canvas": [
+        281,
+        225
+      ],
+      "content_w": 199,
+      "content_h": 139,
+      "foot": [
+        137.5,
+        221
+      ]
+    },
+    "ultimate": {
+      "canvas": [
+        286,
+        227
+      ],
+      "content_w": 234,
+      "content_h": 219,
+      "foot": [
+        144.0,
+        223
+      ]
+    },
+    "face-neutral": {
+      "canvas": [
+        288,
+        200
+      ],
+      "content_w": 227,
+      "content_h": 192,
+      "foot": [
+        145.5,
+        196
+      ]
+    },
+    "face-happy": {
+      "canvas": [
+        281,
+        200
+      ],
+      "content_w": 240,
+      "content_h": 192,
+      "foot": [
+        144.0,
+        196
+      ]
+    },
+    "face-angry": {
+      "canvas": [
+        277,
+        200
+      ],
+      "content_w": 247,
+      "content_h": 192,
+      "foot": [
+        136.5,
+        196
+      ]
+    },
+    "face-sad": {
+      "canvas": [
+        281,
+        200
+      ],
+      "content_w": 246,
+      "content_h": 192,
+      "foot": [
+        139.0,
+        196
+      ]
+    },
+    "face-surprised": {
+      "canvas": [
+        286,
+        200
+      ],
+      "content_w": 233,
+      "content_h": 192,
+      "foot": [
+        148.5,
+        196
+      ]
+    }
+  },
+  "idle_alpha_size_px": [
+    119,
+    212
+  ],
+  "content_height_px": 212,
+  "foot_point_px": [
+    140.5,
+    216
+  ],
+  "note": "world_height 1.0 (person) by default: no consumer or class names this figure yet; the consumer slice sets it."
+}

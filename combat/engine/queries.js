@@ -186,6 +186,7 @@
       if (s.answerOffer) return { actor: s.answerOffer.user, kind: "answer" };   // Tandem T5b: the Answer holds the battle until its user chooses (summons/tandem-answer.js)
       if (s.trial?.awaitingJudgment) return { actor: s.trial.accusedId, kind: "judgment" };   // M2b (1.3): an unanswered guilty verdict holds the field until the accused chooses
       if (s.phase === "response") return { actor: s.pending.defenders[s.pending.responded.length], kind: "response" };
+      if (s.phase === "bout") return { actor: s.sumoBout.player, kind: "bout" };   // TR1: only the player is asked; the rival's pick is worked out when both are shown
       if (s.phase === "mind" && s.mindDuel) {   // Mind duel: the concession waits on its loser; picks wait on the player first, then whoever is left
         const du = s.mindDuel;
         if (du.concede) return { actor: du.concede.by, kind: "mind" };
@@ -330,12 +331,15 @@
       if (a.status?.sealed && ab(id)?.tier !== "basic") return `${ab(id)?.name || id} is sealed (${a.status.sealed.by || "debt"}): techniques and ults are closed; basics remain.`;   // W1.3: confiscation binds
       return null;
     }
+    const personHeld = (a) => (a.controller ? a.controller === "player" : a.id === "player");
     function availableAbilities(s, id, opts = {}) {
       const a = s.actors[id];
       // Resonant Heirlooms JI1: instrument arts ride the separate passives.instrumentArtIds record
       // (soulArtIds are never overwritten). Granted here, beside the loadout list, so menus, the AI
       // and reactive answers see them; engine.js abilitiesOf stays at its size cap untouched.
-      const ids = [...new Set([...abilitiesOf(a), ...((a.passives?.instrumentArtIds || []).filter((x) => ab(x)))])].filter((x) => !ab(x)?.readings || a.controller === "player" || a.id === "player");   // Prophecy S2 (spec T8): only the player's own units seal; every AI path reads this list   // includes anything learned by watching, for every class (tests/learned.test.mjs)
+      const ids = [...new Set([...abilitiesOf(a), ...((a.passives?.instrumentArtIds || []).filter((x) => ab(x)))])].filter((x) => !ab(x)?.readings || a.controller === "player" || a.id === "player")
+        .filter((x) => !personHeld(a) || !C.concepts[ab(x)?.concepts?.[0]]?.aiOnly);   // Marine Chemist MC1: a concept no person can cast yet (Homology until its picker, L3) stays off a person's list; the computer keeps it
+      // Prophecy S2 (spec T8): only the player's own units seal; every AI path reads this list   // includes anything learned by watching, for every class (tests/learned.test.mjs)
       return ids.map((abId) => {
         const m = quotedManifest(s, a, abId);
         const mastered = !!s.rules.mastery && (a.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === s.rules.mastery.trait);

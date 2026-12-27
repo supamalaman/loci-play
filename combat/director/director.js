@@ -248,6 +248,7 @@
     }
     if (!hasT(a, "knowsPeople")) return;
     if (Object.values(s.actors).some((u) => u.cameo?.owner === a.id && !u.defeated)) return;
+    if (s.modeSetup?.mode === "sumo" && s.modeSetup.picks) return;   // a sumo bout of picks is for two: a third body on the clay would call it off
     if (roll(s.seed, `cameo:${a.id}:${a.ownerTurns}`) >= rules.cameoProc) return;
     const C = H.C, ch = C.characters.actor, cfg = ch.configs[0];
     const open = ([x, y]) => H.inside(s, x, y) && !H.tileAt(s, x, y).blocksMove && !H.actorAt(s, x, y)

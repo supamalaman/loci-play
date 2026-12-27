@@ -38,10 +38,10 @@
     // Random-scenario objectives (SCENARIOS.md section 3.2; modes/objectives.js): the mode a scenario with a survive or hold objective runs in. Never offered
     // on a setup screen and never rolled as a mode of its own (`hidden`): modes/scenarios.js sets it, and the objective rides in rules.scenario.
     scenario:     { name: "Scenario", hidden: true, text: "A random scenario's own objective, with a clock.", teaches: "Reading the objective: the clock ends the fight whether or not you understood it." },
-    // Sumo match S1 (cursor-sumo-match-spec, R-20261109-20, R-20261115-53): a bout on a marked dohyo; win by ring-out (off the clay) or submission.
+    // Sumo match S1 (cursor-sumo-match-spec, R-20261109-20, R-20261115-53): a bout on a marked dohyo. The live row sets `picks` (TR2): sumo-picks.js runs it. Without picks, only in tests, a ring-out or a submission wins.
     // Never offered on a setup screen (`hidden`): the sumoBout scenario row sets it and lays the clay keys in rules.sumo.dohyo.
-    sumo:         { name: "Sumo match", hidden: true, text: "Ring-out or submit: force the other fighter off the clay, or make them tap out. Stepping off the clay yourself is a loss.",
-                    teaches: "Position as the win condition: the edge of the ring matters more than the damage." },
+    sumo:         { name: "Sumo match", hidden: true, text: "Pick Charge, Grip or Sidestep at the same moment as your rival. Win a pick to push them back. Lose one at the edge and you are out.",
+                    teaches: "Reading a rival: what they did last tells you what they may do next." },
     melee:        { name: "Melee", text: "Every crew fights every other crew. Last crew standing wins; your side falling is a loss whatever rivals remain.",
                     teaches: "Multi-sided conflict: rivals damage each other while you pick the moment." },
   };
@@ -159,6 +159,7 @@
       s.targets = ranked.slice(0, count).map((e) => e.id);
     }
     if (mode === "sumo") s.dohyo = (rules?.sumo?.dohyo || arena?.dohyo || []).slice();   // the clay, as "x,y" keys (Sumo S1)
+    if (mode === "sumo" && rules?.sumo?.picks) Object.assign(s, { picks: true, marks: (rules.sumo.marks || []).map((m) => m.slice()) });   // TR1: the bout is hidden picks (modes/sumo-picks.js)
     if (mode === "escape") {
       const found = farExit(arena, seed, enemies);
       if (!found) throw new Error("escape: no reachable exit tile on the far edge");
@@ -202,6 +203,7 @@
       }
       return { winner: "none", reason: "Every faction has fallen." };
     }
+    if (setup.verdict) return { ...setup.verdict };   // TR1: the judges ended a pick bout (modes/sumo-picks.js)
     if (setup.mode === "sumo") {   // Sumo match S1: last side with a fighter still on the clay wins (D4: ring-out and submit wins are non-lethal)
       const stood = (u) => u.side === "player" && !!u.standDownUntil && u.standDownUntil >= snap.round;   // Parley: a player side that has all stood down loses on forced terms, as in a classic battle
       const out = (u) => !!u.ringOut || !!u.submitted || !!u.persuaded || stood(u);   // Parley: a fighter come to terms is out of the bout
@@ -322,7 +324,7 @@
     if (setup.mode === "scenario") return OBJ ? OBJ.text(setup, snap, snap.rules) : "Scenario";
     if (setup.mode === "survive") return `Survive: ${Math.max(0, setup.rounds - snap.round + 1)} round${setup.rounds - snap.round + 1 === 1 ? "" : "s"} left`;
     if (setup.mode === "escape") return `Escape: reach (${setup.exits[0].join(",")})`;
-    if (setup.mode === "assassinate") return `Assassinate: ${setup.targets.join(" and ")}`;   if (setup.mode === "sumo") return "Sumo match: the last fighter on the clay wins";   // 1.3.586 merge fix (Thimbleful IN): a bout fell through to the Total victory line
+    if (setup.mode === "assassinate") return `Assassinate: ${setup.targets.join(" and ")}`;   if (setup.mode === "sumo") return "Sumo match: push them out of the ring";   // 1.3.586 merge fix (Thimbleful IN): a bout fell through to the Total victory line
     const e = snap.units.filter((u) => u.side === "enemy" && !u.defeated).length, m = (snap.wild || []).filter((w) => !(w.form === "field" && w.owner != null)).length;   // a mat somebody seeded is not a monster to beat
     return `Total victory: ${e} enem${e === 1 ? "y" : "ies"}, ${m} monster${m === 1 ? "" : "s"} left`;
   }

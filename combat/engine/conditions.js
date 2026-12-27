@@ -369,6 +369,26 @@
       const plan = floePlan(s);
       if (plan.length) log(s, { kind: "drift", tiles: plan.flatMap((p) => p.tiles), text: `The wind may carry the floes ${windName(plan[0].by)} next round (${plan[0].weather}): ${plan[0].steps} tile${plan[0].steps === 1 ? "" : "s"}.` });
     }
+    // What lies over a broken floe tile goes with that tile and keeps the rest of its ground; gone from its last tile, it is over. Returns the names to log.
+    // Two stores: s.terrainEffects (thorns, a Rain Garden, a Statute), and a wild field (fire, moss, creeper), which keeps its tiles on itself.
+    const UNSEEN = new Set(["planView", "sectionCut", "removedFragment"]);   // a drawing or a bookkeeping row: nothing the sea is seen to take
+    function sinkEffects(s, x, y) {
+      const k = H.key(x, y), lost = [], here = (t) => { const at = tilePair(t); return !!at && at[0] === x && at[1] === y; };
+      s.terrainEffects = (s.terrainEffects || []).filter((e) => {
+        if (e.tiles?.length ? !e.tiles.some(here) : e.x !== x || e.y !== y) return true;
+        if (!UNSEEN.has(e.kind)) lost.push(e.label || e.kind.replace(/[A-Z]/g, (c) => " " + c.toLowerCase()));
+        if (!e.tiles?.length) return false;
+        e.tiles = e.tiles.filter((t) => !here(t)); if (e.remaining) delete e.remaining[k];
+        return e.tiles.length > 0;
+      });
+      for (const m of s.wild || []) {
+        if (m.form !== "field" || !m.tiles || !(k in m.tiles)) continue;
+        for (const store of [m.tiles, m.tileHp, m.dormant, m.moist, m.transitions]) if (store) delete store[k];
+        lost.push(m.kind === "brushfire" ? "the fire" : (m.name || m.kind).toLowerCase());
+        if (!Object.keys(m.tiles).length) m.done = "lost with the ice";
+      }
+      return lost;
+    }
     // DI2: after the ground breaks floe tiles open, re-derive the bodies, lose what the sea took, and mark new ice cakes.
     // A floe is re-read, never authored: each remaining group keeps its id, each split-off group is a new floe from next round.
     function refreshFloes(s, events = []) {
@@ -393,6 +413,7 @@
           const hit = (get() || []).filter((o) => o.x === x && o.y === y);
           if (hit.length) { set((get() || []).filter((o) => o.x !== x || o.y !== y)); lost.push(...hit.map(name)); }
         }
+        lost.push(...sinkEffects(s, x, y));
         if (lost.length) H.log(s, { kind: "effect", tiles: [[x, y]], text: `The sea takes ${lost.join(", ")} at (${x},${y}).`, why: ["A floe tile that breaks to open water keeps nothing it carried."] });
       }
       if (!s.arena?.map?.some((r) => r.includes(FLOE))) { s.floes = []; return; }   // no floe tiles, no floes: never keep bodies for water
@@ -1169,7 +1190,7 @@
     // instead of 1; with no cut the ordinary floor of 1 stands. Writers keep expiresAt = victimTurns + 1.
     const tangleCut = (a) => { const ent = a.status?.entangled; return typeof ent === "number" ? ent : (ent?.expiresAt >= a.ownerTurns ? ent.lostMove || 0 : 0); };   // entangled { lostMove, expiresAt } slows the move budget (creepers, roots, Arcane Mastery)
     const Law = () => (typeof module === "object" && module.exports ? require("../law/law.js") : globalThis.ConceptCombatLaw);
-    const slowCut = (a) => (a.status?.nigariSlow?.expiresAt > a.ownerTurns ? a.status.nigariSlow.amount : 0) + (Law()?.contemptSlow(a) || 0);   // named slows that moveBudgetFor takes off: Nigari Sets, In Contempt
+    const slowCut = (a) => (a.status?.nigariSlow?.expiresAt > a.ownerTurns ? a.status.nigariSlow.amount : 0) + (H.ClassRuntime?.marine?.slowOf(a) || 0) + (Law()?.contemptSlow(a) || 0);   // named slows that moveBudgetFor takes off: Nigari Sets, Reagent Beam (MC1), In Contempt
     const moveFloor = (a) => (tangleCut(a) > 0 ? 0 : 1);   // a positive entangled cut drops the movement floor to 0, so a cut meeting the budget pins it there (moved out of engine.js for its size cap)
     // One refusal for every relocation verb the unit takes on its own feet (Move, Jump, Climb and their option lists):
     // a root, a position lock (Long View, Drawing, Digging) or a full entangled hold (budget pinned at 0) denies all three.
@@ -1297,7 +1318,17 @@
         why: [`An AGI's nerve: a flat ${Math.round(p * 100)}% on every fear check until it transcends.`, "It has to reach the edge of the map to leave. It does not vanish where it stands."] });
       return true;
     }
+    // Thrill Seeker (rules.thrillSeeker; claude-magenta-strings-spec MS1, R-20261205-29): the more he is hurt, the bolder he gets.
+    // Nothing is stored: the floor under his nerve and the extra action points are read from his Life Force each time.
+    const missingLife = (a) => 1 - Math.max(0, Math.min(1, (a.lf ?? 1) / (a.maxLF || 1)));
+    function steadyNerve(s, a) {
+      const T = s.rules.thrillSeeker; if (!T || !hasTrait(a, "thrillSeeker")) return;
+      const floor = Math.min(1, T.nerve + T.nervePerLife * missingLife(a));
+      if ((a.ego ?? 0.5) < floor) a.ego = floor;
+    }
+    const thrillAp = (s, a) => (s.rules.thrillSeeker && hasTrait(a, "thrillSeeker") ? Math.round(s.rules.thrillSeeker.ap * missingLife(a)) : 0);
     function fearCheck(s, tgt, src) {
+      steadyNerve(s, tgt);   // Thrill Seeker: before the check below decides whether there is a roll at all
       if (agiNerve(s, tgt) != null && tgt.lf > 0) return agiFlinch(s, tgt, src, "fear");
       // Inner Citadel refuses a fear check that would otherwise have run: it pays once for the refusal (Greek Hero GH2).
       // Only when the Citadel is the sole reason it is fearless, so a controlled or boss unit never pays for a check that never happened.
@@ -1704,6 +1735,7 @@
       if (a.status?.slowStart?.expiresAt > a.ownerTurns) return "a slow start";
       if (a.status?.stagger) return "a stagger";
       if (a.status?.nigariSlow?.expiresAt > a.ownerTurns) return "a nigari slow";   // Tofu Archer SA4b1
+      if (a.status?.reagentSlow?.expiresAt > a.ownerTurns) return "a clinging reagent";   // Marine Chemist MC1
       if (slowCut(a) > 0) return "contempt of court";   // Magistrate MJ1
       if (H.tangleCut(a) > 0) return "a tangle";
       if (a.status?.moveAdd?.expiresAt > a.ownerTurns && a.status.moveAdd.amount < 0) return "slowed steps";
@@ -1984,7 +2016,7 @@
       return { gun: { item: g.name, shots: cap, cap, range: g.range, ...(p.gun?.cap > 0 ? {} : { drawn: true }) } };
     };
     const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; const base = frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); const add = H.dreamSpaceRules?.lightRangeAdd?.(s.dreamSpace, a) || 0; return add < 0 ? Math.max(1, base + add) : base + add; };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
-    return { riteStepAp, riteStepRefusal, signSpeed, signSpeedAp, signsSpent, floesOf, floePlan, driftFloes, refreshFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, releaseOrphanedChants, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,
+    return { steadyNerve, thrillAp, riteStepAp, riteStepRefusal, signSpeed, signSpeedAp, signsSpent, floesOf, floePlan, driftFloes, refreshFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, releaseOrphanedChants, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, communeHpMul, communeWhy, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

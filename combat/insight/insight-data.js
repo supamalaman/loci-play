@@ -81,6 +81,7 @@
     weakToAlbedo:    { name: "Critical weakness: piercing", text: "Fine, selective force finds the gap: Albedo ×1.75.", difficulty: 2, combat: { extra: { channelDamageMul: { albedo: 1.75 } } } },
     weakToCitrinitas:{ name: "Critical weakness: propagation", text: "What spreads, gets in: Citrinitas ×1.75.", difficulty: 2, combat: { extra: { channelDamageMul: { citrinitas: 1.75 } } } },
     weakToRubedo:    { name: "Critical weakness: resonance", text: "The right frequency undoes them: Rubedo ×1.75.", difficulty: 2, combat: { extra: { channelDamageMul: { rubedo: 1.75 } } } },
+    fieldProtocol: { name: "Field Protocol", text: "While a vow they swore holds: +1 Inspiration when their own swale absorbs a foe's line, or when a comparison comes back CONSERVED. Once a round.", difficulty: 1, open: true },   // Marine Chemist MC1: a discipline, so any bearer can use it and nobody grafts it
     swimmer: { name: "Swimmer", text: "Keeps their head above water during unexpected immersion.", difficulty: 1, open: true },
     breathHolder: { name: "Breath-Holder", text: "Holds a long breath: going under in the shallows keeps them Concealed a turn longer, the first shove each battle does not move them, and +2 turns of breath below the surface.", open: true },   // Pearl Diver; its readers: class-runtime.js diveDescend and the displacement hold, astral.js deepBreathFor (1.3.578 merge fix: categorised, so it needs a row)
     theDeep: { name: "The Deep", text: "Can open an underwater map of its own from a water tile. Drown returns 2 ΦF for each other owned basin, no more than the ΦF paid.", difficulty: 1, open: true },
@@ -124,6 +125,7 @@
     // charge is halved (engine/charge.js chargeUltimate reads the trait, so it holds for a player-controlled Mangaka too).
     // The Aviator Hero's (Mala, 2026-10-18; class-runtime.js AERO).
     aerodynamic:   { name: "Aerodynamic", text: "Built for a straight line: +2 movement while moving straight; every change of heading costs 5 AP, and the extra tiles can't be spent on a route that turns.", difficulty: 2, open: true },
+    thrillSeeker: { name: "Thrill Seeker", text: "Loves the thrill of battle: the more he is hurt, the bolder he gets. Every blow and every new turn lifts his nerve to at least 25% plus three quarters of the life he has lost, and he gains up to +20 AP a turn as his life falls. With Adrenaline Junkie, only the larger AP bonus counts.", difficulty: 1, open: true },
     adrenalineJunkie: { name: "Adrenaline Junkie", text: "Comes alive when it's going badly: below half LF, +10 AP and +2 ΦF at each turn's start; below a quarter, +20 AP and +4 ΦF.", difficulty: 2, open: true },
     // The Starfarer's (Mala, 2026-10-19; class-runtime.js Light Frame, actions.js Ship's Engineer).
     lightFrame:    { name: "Light Frame", text: "A light hull is fast and fragile: −10 max LF, +1 movement every turn.", difficulty: 1, open: true },
@@ -442,12 +444,12 @@
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
       /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody", /* Somatic Colossus T1 */ "vestibularAcuity", "inertialAcclimation", "compartmentalizedPhysiology", "hypertrophicRegeneration", "phototrophicRecovery"],
-    psychology: ["theFare", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "afraidOfFalling", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
+    psychology: ["theFare", "fieldProtocol", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "afraidOfFalling", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
       /* Bicameral Mind BM1, 2026-12-19 */ "bicameralMind",
       /* CVD1t2, R-20261219-52 */ "toymaker",
-      "attentionToDetail", "culinaryTraining", "directorsVision", "knowsPeople", "methodActing", "focused", "scattered", "sampler", "adrenalineJunkie", "artist", "unendingChant", "shipsEngineer", "arcaneMastery",
+      "attentionToDetail", "culinaryTraining", "directorsVision", "knowsPeople", "methodActing", "focused", "scattered", "sampler", "adrenalineJunkie", /* Magenta Trickster MS1 */ "thrillSeeker", "artist", "unendingChant", "shipsEngineer", "arcaneMastery",
       /* tsukumogami self-trait, 2026-10-29 */ "animist", /* ingredient totems, 2026-11-07 */ "kitchenAnimism",
       /* the Paladin, 2026-10-31 (PALADIN.md) */ "consecrated", "faithful", "compassionate",
       /* the respec fruit, 2026-11-01 */ "fruitbound",
@@ -894,9 +896,10 @@
     tactical_operative: { traits: ["dutiful", "scout"], obs: [{ kind: "tell", text: "Signals the dog before moving; the K9 goes first, she covers its line.", difficulty: 1 }] },
     frogan: { traits: ["curious", "restless"], obs: [{ kind: "tell", text: "Tests doorways that aren't there before moving; the fight relocates where he points.", difficulty: 1 }] },
     shaman: { traits: ["contemplative", "empathic", "thinVeil"], chanceTraits: [["culinaryTraining", 0.35], ["kitchenAnimism", 0.10], ["masterSummoner", 0.10]], obs: [{ kind: "tell", text: "Introduces someone you can't see before acting; the guest arrives where she gestures.", difficulty: 1 }] },
-    magenta_trickster: { traits: ["competitive", "playfulness", "looseWrist"], obs: [
+    magenta_trickster: { traits: ["competitive", "playfulness", "looseWrist", "thrillSeeker"], obs: [
       { kind: "tell", text: "Names the strongest body on the field before he moves; a card keeps walking between his fingers.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Walk toward him: the thread goes slack and the snap is just a slap.", difficulty: 1 },
+      { kind: "tell", text: "He grins wider with every wound. Leave him nearly beaten and he gets a longer turn, so save your big hit for the finish.", difficulty: 1 },
       { kind: "realization", text: "If an ally uniquely leads the field in Life Force, he Palms and Snaps them; a tied or weaker teammate is still illegal. Answer none and the cheap Palm never comes.", difficulty: 2 } ] },
     spirit_raven: { traits: [], obs: [{ kind: "tell", text: "A guest on a clock; Observe shows how many of its turns remain.", difficulty: 1 }] },
     ancestral_fox: { traits: [], obs: [{ kind: "tell", text: "A guest on a clock; Observe shows how many of its turns remain.", difficulty: 1 }] },
@@ -1114,6 +1117,10 @@
     tech_fighter: { traits: ["heavyArmor", "dutiful", "steward", "orgoniteDrilled"], obs: [
       { kind: "tell", text: "The light in the chest comes up before the first shot.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "The woven site on their body takes the shots first. Break it and they land, until it grows back on their turn.", difficulty: 1 } ] },
+    // Police pursuit PP2: the Soldier's four, in plate.
+    heavy_soldier: { traits: ["heavyArmor", "stubborn", "loyal", "dutiful", "brave"], obs: [
+      { kind: "tell", text: "Points before swinging: the mark goes down now, and the blow lands as your next turn starts.", difficulty: 1 },
+      { kind: "weakness", channel: "nigredo", text: "The plate stops a little less every round. Outlast it, then hit hard.", difficulty: 1 } ] },
     leviathan_suit: { traits: ["hardy", "restless", "dreamer"], crew: ["orgoniteDrilled"], obs: [
       { kind: "tell", text: "The suit hums like a plant under glass before they steal a breath of the present.", difficulty: 1 },
       { kind: "weakness", channel: "citrinitas", text: "Kill the plant. Pulse has nothing to restore; the merge only mends and knocks.", difficulty: 1 },
@@ -1143,6 +1150,10 @@
       { kind: "tell", text: "Watches one of you and ignores the rest; hefts the greatsword before she commits.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Move her: a knockback or a drag shakes her Charge loose unless she has planted her feet, and only another catch wins it back.", difficulty: 2 },
       { kind: "realization", text: "She hits hardest what she has studied. Hide from her, feed her a different quarry, and count her Charge.", difficulty: 2 } ] },
+    marine_chemist: { traits: ["curious", "swimmer", "fieldProtocol"], obs: [
+      { kind: "tell", text: "Takes a sample before every shot, and steps into the shallows to do it.", difficulty: 1 },
+      { kind: "weakness", channel: "nigredo", text: "The swales only drink a straight line: walk up, or hit the ground around the Chemist.", difficulty: 1 },
+      { kind: "realization", text: "The notes only count while a promise is being kept. Spend the swale on a cheap shot, or make the Chemist break the vow.", difficulty: 2 } ] },
     burlesque_dancer: { traits: ["theLook", "playfulness", "ambitious"], chanceTraits: [["methodActing", 0.5]], obs: [
       { kind: "tell", text: "Holds still for one beat too long before the reveal: whoever she catches looking pays to look away (Spotlit, Teased).", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "No audience, no leverage: smoke, walls, and anyone who cannot see her.", difficulty: 1 },

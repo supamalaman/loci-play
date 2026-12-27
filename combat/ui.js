@@ -93,7 +93,7 @@
   const bodyZones = () => root.ConceptCombatInjury?.ZONES || [];
   const capLF = (s, a) => root.ConceptCombatInjury?.capOf(s, a) ?? a.maxLF;
   function sumoBossMarkup(s) {
-    const a = sumoFeatured(s); if (!a) return "";
+    const a = sumoFeatured(s); if (!a || s.sumoBout) return "";   // TR2: life force decides nothing in a pick bout
     const max = Math.max(1, Number(capLF(s, a)) || 1), lf = Math.max(0, Math.min(max, Number(a.lf) || 0)), pct = Math.round(100 * lf / max);
     const ring = (a.vows || []).some(v => v.on === "technique" && v.boon === "vowOfTheRing" && (v.untilTurn ?? -1) >= (a.ownerTurns ?? 0));
     const edge = a.status?.edgeStance && a.status.edgeStance.expiresAt > (a.ownerTurns ?? 0);
@@ -263,7 +263,7 @@
   // Every committed engine action leaves the targeting/response subview. Set
   // this before render(): a closed response has no pending record to render.
   function modeAfterEngineAction(s) {
-    if (s.phase === "mind") return "mind";
+    if (s.phase === "mind" || s.phase === "bout") return s.phase;
     if (s.phase === "response") return "response";
     return s.outcome ? "over" : "menu";
   }
@@ -457,7 +457,7 @@
   root.ConceptCombatUiSpritesDeps = { fieldNoteCard };
   // The concepts a human can pick in the setup dropdowns and the concept grid: not sealed ones, and not `aiOnly` ones (Homology until its casting picker exists, L3: the engine needs the
   // two compared techniques and a recipient, and the UI cannot send them yet, so a human who chose it would hold five techniques that all refuse).
-  function pickableConceptIds(concepts) { return Object.keys(concepts).filter((id) => !concepts[id].sealed && !concepts[id].aiOnly); }
+  function pickableConceptIds(concepts, own) { return Object.keys(concepts).filter((id) => !concepts[id].sealed && (!concepts[id].aiOnly || own?.includes(id))); }   // own: the class's own pair is always offered (the Marine Chemist holds Homology before a person can cast it, MC1)
   function portraitMarkup(unit, expression="speaking", facesRight=true) {
     const { portraitSource, shouldFlipSprite } = root.ConceptCombatUiSprites;
     const p=portraitSource(unit,expression),name=unit?.name || "Speaker";
@@ -556,12 +556,13 @@
   const lexiconOrder = (terms, query) => query ? terms : [...terms.filter((t) => LEXICON_ART.includes(t.slug)), ...terms.filter((t) => !LEXICON_ART.includes(t.slug))];
   // Which sky is behind the arena. `dim` is how much dark is laid over the picture; `unlit` is what is drawn while the
   // picture has not loaded (nothing for day, so a slow load never darkens a daytime field).
-  const SKY = { storm: { image: "storm", dim: 0.3, unlit: 0.6 }, night: { image: "night", dim: 0.35, unlit: 0.9 }, day: { image: "day", dim: 0.25, unlit: 0 }, astral: { image: "astral", dim: 0.35, unlit: 0.9 } };
+  const SKY = { storm: { image: "storm", dim: 0.3, unlit: 0.6 }, night: { image: "night", dim: 0.35, unlit: 0.9 }, day: { image: "day", dim: 0.25, unlit: 0 }, astral: { image: "astral", dim: 0.35, unlit: 0.9 }, cold: { image: "cold", dim: 0.2, unlit: 0.15 } };
   const STORM_WEATHER = ["rain", "squall"];
   function skyFor(s) {
     if (!s) return null;
     if (s.astral?.ready && Object.values(s.actors || {}).some((a) => a.soulOf && !a.defeated && !a.returned)) return SKY.astral;   // a soul out on the plane re-skins the scene; once the plane collapses the world's own sky returns
     if (s.weatherState && STORM_WEATHER.includes(s.weatherState.id) && !s.dreamSpace) return SKY.storm;
+    if (s.arena?.sky && SKY[s.arena.sky]) return SKY[s.arena.sky];   // DI1b: the arena's own sky (Drift Ice's cold) once astral and storm have passed
     return s.time ? SKY[s.time.phase] || null : null;
   }
   // Which drawing a living tile shows: asleep, worn below its full hit points, or whole.
@@ -1655,8 +1656,16 @@
     function showCodex(note = "", refused = false) {
       U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
       if (!LB) { ov.innerHTML = `<div class="cc-card"><p>The Codex is closed.</p><button type="button" id="ccCodexBack">← Back</button></div>`; $("ccCodexBack").onclick = () => showSetup(); return; }
-      const lg = LB.fresh(U.account.legacy), led = lg.ledger, nameOf = (id) => C.abilities[id]?.name || LB.partsOf(id, C)?.sourceName || lg.scribed.find((d) => d.id === id)?.name || id;
+      const lg = LB.fresh(U.account.legacy), led = lg.ledger, nameOf = (id) => C.abilities[id]?.name || LB.partsOf(id, C)?.sourceName || lg.scribed.find((d) => d.id === id)?.name || "A technique with no record here";
       const takeInfo=id=>{const p=LB.partsOf(id,C),count=lg.parts.filter(x=>x.source===id).length;return count?`Unspent parts already owned ×${count}`:p?.effects?.length?`Recover: ${p.effects.map(e=>e.label).join(", ")}`:"No adapters yet: it can still be Taken apart for its carrier.";};
+      // What a finished study of a boss's move is good for now. It says one thing: the next step, or why there is none.
+      const bossStudyLine = (id, parts) => {
+        const own = "The move itself stays with its boss.";
+        if (!parts) return `This study has no usable parts. ${own}`;
+        if (lg.parts.some(p => p.source === id)) return `You still have unspent parts from it. Use them at the scribing desk first. ${own}`;
+        if (!LB.legendary(lg)) return `To take it apart, get one Tradition to strength ${LB.BOSS_STRENGTH}. ${own}`;
+        return `${takeInfo(id).replace(/\.?$/, ".")} ${own}`;
+      };
       const books = LB.shop(lg, U.account.battles || 0), save = (l, msg) => { U.account.legacy = l; saveAccount(); showCodex(msg); };
       const cases = root.ConceptCombatCourtRecord?.review(U.account.record);
       const openCount = cases && cases.open.length + cases.alleged.length;
@@ -1677,9 +1686,9 @@
           : `<p>Start a Tradition on a battle report for 1 Inspiration. Use one technique three times or repeat an ordered pair twice in a battle.</p>
             <p>Finish with an ally present. Alone, keep a vow or use one technique four times to stand as your own witness.</p>
             <p>A boss victory or a ritual followed by a technique can also leave a pattern. Repeat a ritual pair twice when alone.</p>`)}
-        ${cx("journal", "Journal", studies.length, `${studies.length ? studies.map((st) => { const boss = !!LB.partsOf(st.technique, C)?.boss, canMem = LB.memorizable(st.technique, C), pr = lg.practice[st.technique] || 0;
-          return `<div class="cc-hall-offer"><div><b>${esc(nameOf(st.technique))}</b> <small>${st.complete ? `study complete · practice ${pr}/${LB.MEMORIZE_AT}${pr < LB.MEMORIZE_AT ? " · +1 from its book or another study in battle" : ""}` : `${st.notes}/3 notes`}${boss ? " · boss art" : ""}</small></div>
-            ${st.complete && !st.donated ? `<button type="button" data-donate="${esc(st.technique)}">Donate (+1 favor)</button>` : ""}${st.complete && canMem && !lg.memory.held.includes(st.technique) ? `<button type="button" data-memorize="${esc(st.technique)}" ${pr < LB.MEMORIZE_AT ? "disabled" : ""}>Memorize</button>` : ""}${st.complete && !canMem ? `<small class="cc-muted">can't be held: ${esc(LB.unmemorizableWhy(st.technique, C) || "sealed")}</small>` : ""}${st.complete && boss ? `<button type="button" data-take="${esc(st.technique)}" ${LB.legendary(lg) && !lg.parts.some(p=>p.source===st.technique) ? "" : "disabled"}>Take apart${LB.legendary(lg) ? "" : " (needs a legendary tradition)"}</button>` : ""}</div>`; }).join("") : `<p class="cc-muted">Empty. In battle, Observe ▸ Take notes on a technique a foe used: it spends your reaction. Three notes finish a study.</p>`}`)}
+        ${cx("journal", "Journal", studies.length, `${studies.length ? studies.map((st) => { const boss = LB.isBossArt(st.technique), parts = LB.partsOf(st.technique, C), canMem = LB.memorizable(st.technique, C), pr = lg.practice[st.technique] || 0;
+          return `<div class="cc-hall-offer"><div><b>${esc(nameOf(st.technique))}</b> <small>${st.complete ? `study complete${canMem ? ` · practice ${pr}/${LB.MEMORIZE_AT}${pr < LB.MEMORIZE_AT ? " · +1 from its book or another study in battle" : ""}` : ""}` : `${st.notes}/3 notes`}${boss ? " · boss art" : ""}</small>${st.complete && boss ? `<p>${esc(bossStudyLine(st.technique, parts))}</p>` : ""}</div>
+            ${st.complete && !st.donated ? `<button type="button" data-donate="${esc(st.technique)}">Donate (+1 favor)</button>` : ""}${st.complete && canMem && !lg.memory.held.includes(st.technique) ? `<button type="button" data-memorize="${esc(st.technique)}" ${pr < LB.MEMORIZE_AT ? "disabled" : ""}>Memorize</button>` : ""}${st.complete && !canMem && !boss ? `<small class="cc-muted">can't be held: ${esc(LB.unmemorizableWhy(st.technique, C) || "sealed")}</small>` : ""}${st.complete && boss && parts ? `<button type="button" data-take="${esc(st.technique)}" ${LB.legendary(lg) && !lg.parts.some(p=>p.source===st.technique) ? "" : "disabled"}>Take apart</button>` : ""}</div>`; }).join("") : `<p class="cc-muted">Empty. In battle, Observe ▸ Take notes on a technique a foe used: it spends your reaction. Three notes finish a study.</p>`}`)}
         ${cx("notebook", "Field notebook", lg.findingNotebook.length, `${lg.findingNotebook.length ? lg.findingNotebook.map(f=>`<p>${esc(f.text)} <small>· ${esc(f.method)} · via ${esc(f.viaName||f.originName||f.via||f.origin)}</small></p>`).join("") : `<p class="cc-muted">Record a learned or verified finding during battle to preserve it here.</p>`}`)}
         ${cx("systems", "Systems studied", `${sysSeen.length}/${sysRows.length}`, `<p class="cc-muted">The first look at each kind of Observe is kept here. A system you have not studied yet is marked “Not studied yet”.</p>${sysRows.map((r) => (U.account.seenSystems || {})[r.k] ? `<div class="cc-hall-offer"><div><b>${esc(r.n.title)}</b><p>${esc(r.n.text)}</p></div></div>` : `<div class="cc-hall-offer"><div><b>${esc(r.n.title)}</b> <small class="cc-muted">Not studied yet</small></div></div>`).join("")}`)}
         ${cases || root.ConceptCombatPracticeTrial ? cx("court", "The court", openCount ? `${openCount} open` : "practice", `${cases ? courtBlock(cases) : ""}
@@ -1687,8 +1696,8 @@
         ${PF && CM ? (() => { const rows = PF.species().map((t) => ({ t, pr: CM.profile(t), nt: PF.notes(U.account.plantFacts, t) })).filter((r) => r.pr && r.nt.N), heard = rows.reduce((n, r) => n + r.nt.n, 0), all = rows.reduce((n, r) => n + r.nt.N, 0);
           return cx("plantnotes", "Plant field notes", `${heard}/${all}`, `<p class="cc-muted">What each plant has told you when it answered a commune. A fact you have not heard yet shows as a numbered blank. Each time a plant answers a commune you hear one of its facts, a new one first until you have heard them all.</p>${rows.map((r) => `<details class="cc-fn-species"><summary><b>${esc(r.pr.common)}</b> <small>${r.nt.n} of ${r.nt.N} heard${r.nt.cycles ? ` · ${r.nt.n >= r.nt.N ? "all" : "the earlier facts"} ${r.nt.cycles > 1 ? `${r.nt.cycles} times` : "once"}` : ""}</small></summary><ol>${r.nt.bank.map((f, i) => r.nt.heard.includes(f.id) ? `<li><span>${esc(f.text)}</span> <small class="cc-muted">Source: ${esc(f.source)}</small></li>` : `<li class="cc-fn-blank" aria-label="Not heard yet">Not heard yet</li>`).join("")}</ol></details>`).join("")}`); })() : ""}
         ${CardsUI?.almanac ? (() => { const al = CardsUI.almanac(U.account); return cx("cardalmanac", "Card almanac", `${al.playable}/${al.total}`, al.html); })() : ""}
-        ${cx("books", "The Magistrate's books", books.length, `${books.length ? books.map((b) => `<div class="cc-hall-offer"><div><b>${esc(nameOf(b.technique))}</b> <small>${esc(b.tier)} · ${b.price} Seeds</small><p>Practice +1 toward memorizing it.</p></div><button type="button" data-book="${esc(b.id)}" ${U.account.seeds < b.price ? "disabled" : ""}>Buy · ${b.price}</button></div>`).join("") : `<p class="cc-muted">The shelves stock what the codex holds: found a tradition or donate a study.</p>`}`)}
-        ${cx("memory", "Memory", (() => { const mu = LB.memoryUse(U.account); return `${mu.general}/${mu.slots}`; })(), `<p class="cc-muted">Held techniques come into every battle with you. Learned techniques share the general slots; a scribed work sits on the desk shelf first and takes a general slot only when the shelf is full. A new memory in a full set pushes out the oldest learned technique (the oldest scribed work past the shelf if none is learned); relearning takes half the practice.</p>${lg.memory.held.map((id) => `<div class="cc-hall-offer"><div><b>${esc(nameOf(id))}</b><small>${esc(takeInfo(id))}</small></div>${LB.partsOf(id, C) ? `<button type="button" data-take="${esc(id)}" ${lg.parts.some(p=>p.source===id)?"disabled":""}>Take apart</button>${copyBtn(id)}` : `<small class="cc-muted">resists analysis</small>`}</div>`).join("") || `<p class="cc-muted">Nothing held.</p>`}`)}
+        ${cx("books", "The Magistrate's books", books.length, `${books.length ? books.map((b) => `<div class="cc-hall-offer"><div><b>${esc(nameOf(b.technique))}</b> <small>${esc(b.tier)} · ${b.price} Seeds</small><p>${LB.isBossArt(b.technique) ? "A boss art can’t be held in Memory, so its book would teach you nothing." : "Practice +1 toward memorizing it."}</p></div><button type="button" data-book="${esc(b.id)}" ${U.account.seeds < b.price || LB.isBossArt(b.technique) ? "disabled" : ""}>Buy · ${b.price}</button></div>`).join("") : `<p class="cc-muted">The shelves stock what the codex holds: found a tradition or donate a study.</p>`}`)}
+        ${cx("memory", "Memory", (() => { const mu = LB.memoryUse(U.account); return `${mu.general}/${mu.slots}`; })(), `<p class="cc-muted">Held techniques come into every battle with you. Learned techniques share the general slots; a scribed work sits on the desk shelf first and takes a general slot only when the shelf is full. A new memory in a full set pushes out the oldest learned technique (the oldest scribed work past the shelf if none is learned); relearning takes half the practice.</p>${LB.mistakenHolds(lg).map((id) => `<p class="cc-muted" data-mistaken-hold="${esc(id)}">${esc(nameOf(id))} is a boss art and can’t be held. It takes no slot and won’t come into battle.${lg.journal.studies[id] ? " Your study of it is safe in the Journal." : ""}</p>`).join("")}${LB.heldNow(lg).map((id) => `<div class="cc-hall-offer"><div><b>${esc(nameOf(id))}</b><small>${esc(takeInfo(id))}</small></div>${LB.partsOf(id, C) ? `<button type="button" data-take="${esc(id)}" ${lg.parts.some(p=>p.source===id)?"disabled":""}>Take apart</button>${copyBtn(id)}` : `<small class="cc-muted">resists analysis</small>`}</div>`).join("") || `<p class="cc-muted">Nothing held.</p>`}`)}
         ${cx("scribing", "Scribing desk", `${lg.parts.length} parts`, `<button type="button" class="cc-primary" id="ccOpenWorkshop">Open scribing desk ↗</button>${lg.parts.length >= 1 ? `<p class="cc-muted">Shape recovered parts into a technique at the desk: draft, test, inscribe, equip. Parts come from taking a held technique apart (above).</p>` : `<p class="cc-muted">Take apart a held technique to get its parts (the notebook copy is used up). With no parts the desk lends you training parts.</p>`}
           ${shelfMax ? `<p class="cc-muted">Desk shelf ${shelfUsed}/${shelfMax}${shelfOpen}</p>` : ""}${lg.scribed.length ? lg.scribed.map((d) => `<div class="cc-hall-offer"><div><b>${esc(d.name)}</b> <small>${d.ap} AP, ${d.cost} ΦF${lg.memory.held.includes(d.id) ? ", held" : ""}</small></div>${W?.recopy && d.workshop && (d.tariff ?? 1) < TARIFF_STAMP && d.pricing?.effects && d.pricing?.inputs ? `<button type="button" data-recopy="${esc(d.id)}">Recopy under the new tariff</button>` : ""}</div>`).join("") : ""}`)}
         <div class="cc-row"><button type="button" class="cc-primary" id="ccCodexBack">← Back to town</button></div></div>`;
@@ -2044,7 +2053,7 @@
           <div class="cc-loadout-pair">
             <label>Primary concept <select id="ccSetupPrimary">${pickableConceptIds(C.concepts).map(id => `<option value="${id}" ${U.character.primary === id ? "selected" : ""}>${esc(C.concepts[id].name)}</option>`).join("")}</select></label>
             <span class="cc-pair-arrow" aria-hidden="true">＋</span>
-            <label>Secondary concept <select id="ccSetupSecondary"><option value="">None</option>${pickableConceptIds(C.concepts).filter(id => id !== U.character.primary).map(id => `<option value="${id}" ${U.character.secondary === id ? "selected" : ""}>${esc(C.concepts[id].name)}</option>`).join("")}</select></label>
+            <label>Secondary concept <select id="ccSetupSecondary"><option value="">None</option>${pickableConceptIds(C.concepts, (C.characters[mainClass()]?.configs || []).map((c) => c.secondary)).filter(id => id !== U.character.primary).map(id => `<option value="${id}" ${U.character.secondary === id ? "selected" : ""}>${esc(C.concepts[id].name)}</option>`).join("")}</select></label>
           </div>
           <div class="cc-setup-lenses"><h4>Lens profiles <small>free before battle</small></h4><div id="ccSetupLensGrid">${[U.character.primary, U.character.secondary].filter(Boolean).map(lensSel).join("")}</div></div>
           <div class="cc-save-build"><label>Build name <input id="ccCharacterName" placeholder="${esc(C.characters[mainClass()].name)} build"></label><button type="button" id="ccSaveBuild">Save character</button></div>
@@ -3026,19 +3035,20 @@
       return crew.members.map((m) => ({ id: m.id, name: m.name, group: crew.name, sub: Crews.cardSub(m), folder: SPRITE_DIR[m.sprite] || null }));
     }
     function renderCrewWall(ov) {
-      const wall = Crews ? Crews.wall(C.characters, C.subfactions, C.subcrews, U.account.crewRep, U.account.crewRepWhy) : [];
+      const wall = Crews ? Crews.wall(C.characters, C.subfactions, C.subcrews, U.account.crewRep, U.account.crewRepWhy, C.rules.crewStanding?.grudge?.at) : [];
+      const grudgeLine = "They hold a grudge: hurting you counts for more with them.";   // CS4 (engine/factions.js grudge)
       const count = wall.reduce((n, c) => n + c.members.length, 0);
       const card = (m) => {
         const folder = SPRITE_DIR[m.sprite];
         const art = folder ? `<img class="st-px" alt="" src="combat/sprites/${folder}/idle.png" loading="lazy">` : `<span class="st-glyph" style="--sprite:${SPRITE[m.sprite] || "#9ad1ff"}">${esc(m.name.slice(0, 1))}</span>`;
-        const opinion = m.tier ? `<strong class="st-card-sub st-opinion">${esc(m.tier)}</strong>${m.why ? `<span class="st-card-sub st-reason">${esc(m.why)}</span>` : ""}<span class="st-card-sub">${esc(m.valuesNote)}</span>` : "";
+        const opinion = m.tier ? `<strong class="st-card-sub st-opinion">${esc(m.tier)}</strong>${m.grudge ? `<span class="st-card-sub st-grudge">${grudgeLine}</span>` : ""}${m.why ? `<span class="st-card-sub st-reason">${esc(m.why)}</span>` : ""}<span class="st-card-sub">${esc(m.valuesNote)}</span>` : "";
         return `<button type="button" class="st-card${m.id === U.sheet ? " on" : ""}" data-sheet="${m.id}"><span class="st-card-stage">${art}</span><span class="st-card-name">${esc(m.name)}</span><span class="st-card-sub">${esc(Crews.cardSub(m))}</span>${opinion}</button>`;
       };
       ov.innerHTML = `<div class="cc-card cc-studio2" role="dialog" aria-label="Crews">
         <header class="st-head"><div><p class="st-kicker">The Index</p><h2 class="st-title">Crews</h2></div>
           <div class="st-head-right"><p>${count} people · ${wall.length} crews</p><button type="button" class="st-btn" id="ccStudioClose">${U.townOn ? "Back to town" : "Back to setup"}</button></div></header>
         <p class="st-lede">Who stands with whom. The line under each crew is the test a new character has to pass.</p>
-        ${wall.map((c) => `<h3 class="st-group">${esc(c.name)} · ${c.members.length}</h3>${c.tier ? `<p class="st-tier">${esc(c.tier)}</p>` : ""}<p class="st-group-blurb">${esc(c.blurb)}</p>
+        ${wall.map((c) => `<h3 class="st-group">${esc(c.name)} · ${c.members.length}</h3>${c.tier ? `<p class="st-tier">${esc(c.tier)}</p>` : ""}${c.grudge ? `<p class="st-tier st-grudge">${grudgeLine}</p>` : ""}<p class="st-group-blurb">${esc(c.blurb)}</p>
           ${c.id === "rogues" ? `<p class="st-tier">${esc(c.valuesNote)}</p>` : ""}<div class="st-grid${c.id === "rogues" ? " st-independents" : ""}">${c.members.map(card).join("")}</div>`).join("")}
         ${wall.length ? "" : `<p class="st-lede">The crew list did not load.</p>`}
         <p class="st-keys"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open sheet · <kbd>Esc</kbd> back to setup</p></div>`;
@@ -3240,7 +3250,7 @@
       if (!page) { resume(); return; }
       U.narrationHold = true;
       const prior = U.mode;
-      U.mode = "narration";
+      U.mode = "narration"; sumoWindow?.sync(U.s);   // the pick window steps aside while the story speaks
       stopAi();
       try {
         N.open(page, {
@@ -3408,7 +3418,7 @@
       U.setupOpts.beads = (U.account.beads || []).map((b) => ({ ...b })); U.setupOpts.beastSummons = (U.account.beastSummons || []).map((b) => ({ ...b })); U.setupOpts.fruit = root.ConceptCombatFruit?.battleOpts(U.account) || null;   // beads kept from earlier battles; fixed at the start so a resumed battle replays the same
       U.setupOpts.tenant = U.setupOpts.tenant?.borrowed ? U.setupOpts.tenant : practice || U.wasTestBattle ? null : root.ConceptCombatTenancy?.battleOpts(U.account)?.tenant || null;   // Exile tenancy (T0a): the main tenant rides into every real battle
       if (root.ConceptCombatFruit?.RULES.respec) U.setupOpts.fruitWorld = { held: root.ConceptCombatFruit.battleOpts(U.account)?.id || null }; else delete U.setupOpts.fruitWorld;   // respec S4c: the anime orbit knows the feat model is on and which fruit you hold
-      { const enc = !practice && !christmas && root.ConceptCombatFruit ? root.ConceptCombatFruit.encounterFor(U.account, { seed }) : { hunter: null, rival: null }; U.setupOpts.hunter = enc.hunter; if (enc.rival && o && o.randomEncounter && !testBattle()) U.setupOpts.rival = enc.rival; else delete U.setupOpts.rival; }   // a rival eater only in a real random battle (not story, practice, test or autoplay)   // OP1 §6: a posted head draws a hunter, ~1 real battle in 8 (practice draws none)
+      { const enc = !practice && !christmas && root.ConceptCombatFruit ? root.ConceptCombatFruit.encounterFor(U.account, { seed }) : { hunter: null, rival: null }; if (U.setupOpts.rules?.sumo?.picks) enc.hunter = enc.rival = null;   /* TR2: nobody else walks into a pick bout */ U.setupOpts.hunter = enc.hunter; if (enc.rival && o && o.randomEncounter && !testBattle()) U.setupOpts.rival = enc.rival; else delete U.setupOpts.rival; }   // a rival eater only in a real random battle (not story, practice, test or autoplay)   // OP1 §6: a posted head draws a hunter, ~1 real battle in 8 (practice draws none)
       { const ids = Object.keys(U.account.allies?.list || {}); if (ids.length) U.setupOpts.earnedAllies = ids; else delete U.setupOpts.earnedAllies; }   // AL2: who no foe can turn (engine/kaipo.js)
       U.setupOpts.orderCarry = root.ConceptCombatOrders && !practice ? root.ConceptCombatOrders.carryOpts(U.account) : null;   // talk orders: trust rides whole, respect rides halved
       U.setupOpts.crewRep = U.setupOpts.seedCrewRep || (practice || testBattle() ? null : { ...(U.account.crewRep || {}) });   // Reputation R1b (muse-reputation-ledger-spec, R-20261130-39): the save's crew standing rides into a real battle (engine/ledgers.js carryOrder seeds s.crewRep); a scenario seed (Word Travels, CS3) rides instead
@@ -3537,6 +3547,8 @@
     function surfaceDeps() {
       return { E, state: () => U.s, controlledId, act: (a) => act(a), busy: () => !!U.closeup || U.mode === "wait" || !!U.narrationHold || !!U.reading,
         sprite: (unit) => popupSprite(unit, "idle"), flip: (key, right) => shouldFlipSprite(key, right),
+        pose: stagePose, skip: () => closeAttackPopup(),
+        scale: (u) => SPRITE_SCALE[u.sprite] || ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1 ? BIG_UNIT_SCALE : 1),   // as the map draws them (draw(), imageH)
         openMap: () => { surfaceUI = null; U.surface = false; delete U.s.faceToFace; render(); }, teach: !!U.forumTeach };
     }
     // Forum (FORUM.md section 5): one foe on open ground, the surface showing. o.seed, o.setupOpts and o.teach are for tests and later arenas.
@@ -3590,7 +3602,7 @@
     // without WebGL, and while the library is still loading (the 2D close-up covers the first cast) —
     // in all of those FX3 cannot paint, so `mine` alone is not the question.
     function fx3ReplacesPopup(sc, folded) {
-      if (!sc || (sc.kind && sc.kind !== "dodge")) return false;
+      if (U.surface || !sc || (sc.kind && sc.kind !== "dodge")) return false;   // the 3D effect is painted on the map, which Forum hides
       if (typeof sc.ability === "undefined" || !(folded || []).length) return false;
       if (!root.FX3 || typeof root.FX3.mine !== "function" || typeof root.FX3.webgl !== "function") return false;
       if (!U.fx3 || !U.fullAnimation || params.fast) return false;
@@ -3607,7 +3619,7 @@
       const now=performance.now();let end=0;const ends=scenes.map(sc=>(end+=sceneMs(sc)));U.closeup={scenes,ends,index:0,started:now,until:now+end,focus:document.activeElement};
       host.querySelector(".cc-main").inert=true;host.querySelector(".cc-side").inert=true;$("ccOverlay").inert=true;
       $("ccAttackPopup").onkeydown=e=>{if(e.key==="Tab"){e.preventDefault();$("ccAttackSkip").focus();}};
-      drawAttackPopup();$("ccAttackSkip").focus();
+      drawAttackPopup();focusSkip();
     }
     // The Tourist's photos, on his postcard and again on the battle-over report (Mala, 2026-10-26: they flashed by too fast to see).
     function postcardPhotos(card) {
@@ -3619,8 +3631,39 @@
       const c=U.closeup,sc=c?.scenes[c.index];
       return sc?.kind==="postcard"&&performance.now()-(c.shownAt||0)<REPORT_GUARD_MS;
     }
+    const duelSprite = (unit) => unit.form?.golden ? "gold-form" : unit.form?.formId === "one_with_nature" ? "gaia-form" : unit.sprite;
+    const setPose = (element, unit, pose, ability = null) => {
+      const key = duelSprite(unit);
+      const folder = SPRITE_DIR[key] || (key === "gaia-form" ? key : null);
+      if (!element || !folder) return;
+      const special=ability&&POSES?.special?POSES.special(ability):null;
+      const art = !special && (!ability || ability === "strike") && wardenDrawing(key, pose, unit);
+      const rp = art ? null : resolvePose(key, pose, `${U.closeup.started}:${U.closeup.index}:${unit.id}`, special).pose;
+      const url = `combat/sprites/${art ? art.path : folder + "/" + rp}.png`;
+      if (element.getAttribute("src") !== url) element.setAttribute("src", url);
+      if (art) element.dataset.standingHeight = art.height;
+      else delete element.dataset.standingHeight;
+      const prev = element.dataset.special;
+      if (prev) { element.classList.remove("cc-duel-special", `cc-duel-special-${prev}`); delete element.dataset.special; }
+      if (special && rp === special) { element.classList.add("cc-duel-special", `cc-duel-special-${special}`); element.dataset.special = special; }
+    };
+    // Forum FS2: a blow, a dodge or a gift plays on the stage (surface-ui.js), on this same clock; every other scene keeps this window.
+    const onStage = () => { const c = U.closeup; return !!(c && U.surface && surfaceUI?.stages(c.scenes[c.index])); };
+    const focusSkip = () => (onStage() ? host.querySelector('#ccSurface [data-surface="skip"]') : $("ccAttackSkip"))?.focus({ preventScroll: true });
+    // A stage figure's picture for a pose. A flinch is their own knocked-back drawing if they have one, else their idle (the stage shakes it).
+    // Returns the drawing's height against their idle, so every pose keeps one scale.
+    function stagePose(img, unit, pose, ability) {
+      const wanted = pose === "flinch" ? (resolvePose(img.dataset.key, "knockback").pose === "knockback" ? "knockback" : "idle") : pose;
+      setPose(img, { ...unit, sprite: img.dataset.key || unit.sprite }, wanted, wanted === "idle" ? null : ability);   // the key the stage drew them with: a communed plant keeps its own art
+      const standing = Number(img.dataset.standingHeight) || poseSprites[img.dataset.key]?.idle?.naturalHeight;
+      return !img.dataset.special && standing && img.naturalHeight ? img.naturalHeight / standing : 1;
+    }
     function drawAttackPopup() {
-      const scene=U.closeup.scenes[U.closeup.index],popup=$("ccAttackPopup");popup.hidden=false;
+      const scene=U.closeup.scenes[U.closeup.index],popup=$("ccAttackPopup"),staged=onStage();
+      if(U.surface)host.querySelector(".cc-main").inert=!staged;   // the stage is inside the main column, and its Skip must answer
+      popup.hidden=staged;
+      if(staged){surfaceUI.play(U.closeup.scenes,U.closeup.index,!!scene.still);return;}
+      if(U.surface)surfaceUI?.play(null);
       popup.setAttribute("aria-label",scene.kind==="conversation"?`Conversation: ${scene.name}`:scene.kind==="learning"?"Genius learns a technique":"Attack close-up");
       const tile=u=>E.geometry.tileAt(U.s,u.x,u.y);
       const fighter=(u,side,pose="idle",ability=null)=>{const terrain=tile(u);return `<div class="cc-duel-fighter ${side}" style="--tile-color:${esc(terrain?.color||"#345447")}"><div class="cc-duel-name">${esc(u.name)}</div><div class="cc-duel-figure">${popupSprite(u,pose,ability)}</div><div class="cc-duel-tile"></div><small>(${u.x}, ${u.y}) · ${esc(terrain?.name||"terrain")}</small></div>`;};
@@ -3678,8 +3721,9 @@
       const c=U.closeup;if(!c)return;
       const elapsed=performance.now()-c.started;let index=c.ends.findIndex(end=>elapsed<end);
       if(index<0){closeAttackPopup();return;}
-      if(index!==c.index){c.index=index;drawAttackPopup();$("ccAttackSkip").focus();}
+      if(index!==c.index){c.index=index;drawAttackPopup();focusSkip();}
       const phase=elapsed-(index?c.ends[index-1]:0),scene=c.scenes[index],popup=$("ccAttackPopup"),leaveAt=sceneMs(scene)-SCENE_LEAVE_MS;
+      if(onStage()){surfaceUI.tick(phase);return;}
       if(scene.kind==="dream"){   // the hands come together, the space opens, the scene leaves
         const T=scene.timeline;popup.classList.toggle("is-cast",phase>=T.open);popup.classList.toggle("is-hit",phase>=T.flare);popup.classList.toggle("is-leaving",phase>=leaveAt);
         const img=popup.querySelector(".opener img.cc-duel-art"),key=scene.unit.sprite,folder=SPRITE_DIR[key];
@@ -3706,22 +3750,6 @@
       popup.classList.toggle("is-cast",phase>=(dodging?T.attack:300));popup.classList.toggle("is-hit",!dodging&&phase>=850);popup.classList.toggle("is-leaving",phase>=leaveAt);
       // Dodge order: vacated (in transit) → the attack misses the empty square → landed.
       popup.classList.toggle("is-vacated",dodging&&phase>=T.vacate);popup.classList.toggle("is-miss",dodging&&phase>=T.miss);popup.classList.toggle("is-landed",dodging&&phase>=T.land);
-      const duelSprite = (unit) => unit.form?.golden ? "gold-form" : unit.form?.formId === "one_with_nature" ? "gaia-form" : unit.sprite;
-      const setPose = (element, unit, pose, ability = null) => {
-        const key = duelSprite(unit);
-        const folder = SPRITE_DIR[key] || (key === "gaia-form" ? key : null);
-        if (!element || !folder) return;
-        const special=ability&&POSES?.special?POSES.special(ability):null;
-        const art = !special && (!ability || ability === "strike") && wardenDrawing(key, pose, unit);
-        const rp = art ? null : resolvePose(key, pose, `${c.started}:${index}:${unit.id}`, special).pose;
-        const url = `combat/sprites/${art ? art.path : folder + "/" + rp}.png`;
-        if (element.getAttribute("src") !== url) element.setAttribute("src", url);
-        if (art) element.dataset.standingHeight = art.height;
-        else delete element.dataset.standingHeight;
-        const prev = element.dataset.special;
-        if (prev) { element.classList.remove("cc-duel-special", `cc-duel-special-${prev}`); delete element.dataset.special; }
-        if (special && rp === special) { element.classList.add("cc-duel-special", `cc-duel-special-${special}`); element.dataset.special = special; }
-      };
       setPose(popup.querySelector(".attacker img"),scene.source,phase>=(dodging?T.attack:300)?scene.pose:"idle",scene.ability);
       if(dodging){setPose(popup.querySelector(".dodger img"),scene.dodger.before,phase>=T.land?"idle":phase>=T.vacate?"dodge":"idle");}
       else popup.querySelectorAll(".defender img.cc-duel-art").forEach((img, i) => {
@@ -3744,7 +3772,7 @@
       const c=U.closeup;if(!c)return;
       const pendingReports=c.scenes.slice(c.index+1).filter(sc=>["postcard","conversation","learning"].includes(sc.kind));
       if(pendingReports.length){openAttackPopup(pendingReports);U.closeup.focus=c.focus;return;}
-      U.closeup=null;$("ccAttackPopup").hidden=true;
+      U.closeup=null;$("ccAttackPopup").hidden=true;if(U.surface)surfaceUI?.play(null);
       host.querySelector(".cc-main").inert=false;host.querySelector(".cc-side").inert=false;$("ccOverlay").inert=false;
       if(c.focus?.isConnected)c.focus.focus();
       const later = U.followAfter; U.followAfter = null; if (later) followAction(later.a, later.before, later.logFrom);   // Follow: frame the action now that the close-up is gone
@@ -3906,11 +3934,13 @@
       const full=U.fullAnimation && !params.fast;
       const scenes=closeupScenes(fxBefore,U.s,a,r.events);
       const watched=scenes.filter((sc) => sc.ability === "overwatch");
+      if(U.surface)for(const sc of scenes){const def=C.abilities[sc.ability];if(def?.area&&!["single","none"].includes(def.area.shape))sc.area=C.concepts[def.concept]?.color||"#e9c46a";}   // FS2: the ground an area effect covers takes its concept's colour
+      const held=U.surface&&!full&&!params.fast?[...scenes.filter((sc)=>!watched.includes(sc)),...boonScenes(fxBefore,U.s,a)]:[];if(U.surface&&!full)for(const sc of [...watched,...held])Object.assign(sc,{still:true,ms:1000});   // FS2: with little motion the stage holds each pose instead of playing it
       const words=[...conversationScenes(fxBefore,U.s,U.s.log.slice(logFrom)),...learningScenes(fxBefore,U.s,U.s.log.slice(logFrom))];
       const eventsOf=eventScenes(U.s,U.s.log.slice(logFrom),factCtx());
       for(const sc of eventsOf)if(sc.factId&&!U.testSnapshot){U.account.plantFacts=PF.markHeard(U.account.plantFacts,sc.plantType,sc.factId);saveAccount();}   // heard when its card opens (a skip counts); a test battle writes nothing
       if(full) openAttackPopup([...dreamScenes(U.s,a,U.s.log.slice(logFrom)),...scenes,...boonScenes(fxBefore,U.s,a),...pepTalkScenes(fxBefore,U.s,U.s.log.slice(logFrom)),...missedCallScenes(fxBefore,U.s,U.s.log.slice(logFrom)),...arrivalScenes(fxBefore,U.s,U.s.log.slice(logFrom)),...eventsOf,...words,...heldBeliefScenes(beliefScenes(U.s,U.s.log.slice(logFrom)))]);
-      else openAttackPopup([...watched,...words.map(sc=>({...sc,ms:1600})),...eventsOf.filter(sc=>sc.fieldNote||sc.breach||sc.witness).map(sc=>({...sc,ms:Infinity}))]);   // reduced motion: a teaching card, held until dismissed; a vow breach holds too
+      else openAttackPopup([...watched,...held,...words.map(sc=>({...sc,ms:1600})),...eventsOf.filter(sc=>sc.fieldNote||sc.breach||sc.witness).map(sc=>({...sc,ms:Infinity}))]);   // reduced motion: a teaching card, held until dismissed; a vow breach holds too
       if(reports.length)openAttackPopup([...(U.closeup?.scenes||[]),...reports]);
       if (paceMul > 1 && isAi(a.actor)) {   // Slow: this AI action's lines appear one at a time once its scenes and effects have played (pump starts the wait)
         const lines = U.s.log.slice(logFrom).map((e, i) => ({ upto: logFrom + i + 1, len: String(e.text || "").length })).filter((l) => l.len > 0);
@@ -4228,6 +4258,7 @@
         }
       }
       if (U.reading) { if (!U.readTimer) startReading(); return; }   // a pump from elsewhere never advances a wait already running
+      const look = params.fast ? 0 : sumoWindow?.holdMs(U.s) || 0; if (look) { render(); U.timer = setTimeout(() => { U.timer = null; pump(); }, look); return; }   // Sumo TR2: the last pick is seen before the result
       if (U.s.outcome) {
         offerMiniFromLog();
         if (MP && MP.holdResults(U.miniWait, U.mini, U.s.outcome)) { try { render(); } catch { /* the clip is holding results */ } return; }
@@ -4283,7 +4314,7 @@
           runBuiltinAI(current.actor);
         }, params.fast ? 0 : 650);
       } else {
-        U.mode = d.kind === "answer" ? "answer" : d.kind === "banquet" ? "banquet" : d.kind === "judgment" ? "judgment" : d.kind === "mind" ? "mind" : d.kind === "response" ? "response" : (U.mode === "move" || U.mode === "target" ? U.mode : "menu");
+        U.mode = d.kind === "answer" ? "answer" : d.kind === "banquet" ? "banquet" : d.kind === "judgment" ? "judgment" : d.kind === "mind" || d.kind === "bout" ? d.kind : d.kind === "response" ? "response" : (U.mode === "move" || U.mode === "target" ? U.mode : "menu");
         render();
       }
     }
@@ -5799,6 +5830,7 @@
       renderPanel("party", renderParty);
       renderPanel("unit window", renderUnitInfo);
       renderPanel("mind duel", renderMindDuel);
+      if (sumoWindow) renderPanel("sumo match", () => sumoWindow.sync(U.s));
       if (U.surface) renderPanel("surface", () => surfaceUI.render());   // Forum S2
       if (!$("ccGraph").hidden) renderPanel("concept map", renderGraph);
     }
@@ -5876,7 +5908,7 @@
       const eventNow = s.randomEventSchedule?.find(e => e.round === s.round);
       const nextEvent = s.randomEventSchedule?.find(e => !e.resolved);
       $("ccBanner").innerHTML = s.outcome ? `<b>${s.outcome.parted ? "Parted" : s.outcome.winner === "player" ? "Victory" : s.outcome.winner === "enemy" ? "Defeat" : "Stopped"}</b><span class="cc-pip">Seeds ${U.account.seeds}</span>`
-        : `<span>Round ${s.round} · ${esc(s.arena.name)}${s.film?.kind === "banquet" ? " (the battle holds its breath)" : ""}</span><b style="color:${SPRITE[a.sprite] || "#e5e7eb"}">${esc(a.name)}${d.kind === "response" ? " · responding" : d.kind === "mind" ? " · arguing" : d.kind === "banquet" ? " · choosing" : "'s turn"}</b>` +
+        : `<span>Round ${s.round} · ${esc(s.arena.name)}${s.film?.kind === "banquet" ? " (the battle holds its breath)" : ""}</span><b style="color:${SPRITE[a.sprite] || "#e5e7eb"}">${esc(a.name)}${d.kind === "response" ? " · responding" : d.kind === "mind" ? " · arguing" : d.kind === "bout" ? " · picking" : d.kind === "banquet" ? " · choosing" : "'s turn"}</b>` +
           `<span class="cc-pip" title="Persistent account currency">Seeds ${U.account.seeds}</span>` +
           (Board && U.account.board?.accepted ? `<span class="cc-pip" title="Contract: ${esc(Board.describe((U.account.board.postings || []).find((m) => m.id === U.account.board.accepted) || { condition: "gone", payout: 0 }, U.account))}">📋 Contract</span>` : "") +
           (s.themedBattle === "jackpot" && E.jackpotMeter ? `<span class="cc-pip" title="The table's pot: 10 a round, 25 a fallen rival. Winner takes it.">Jackpot ${E.jackpotMeter(s)}</span>` : "") +
@@ -6035,7 +6067,7 @@
         }) : []),
         ...E.actionOptions(s, controlledId(s), "interact").map((c) => ({ id: `interact:${c.act.target.join(",")}`, at: c.act.target, ap: c.cost, label: c.label, off: c.off, why: c.off ? c.why : c.help })),   // IX1: only what is in reach (interact/interact.js); `at` lights its tile on the board
         ...(E.dig && s.rules.dig ? [(() => { const D = s.rules.dig, open = E.dig.tiles(s, p), ap = Math.round(E.dig.cost(s, p) * itemHeldMul());   // TD2: turn over the ground (the pack's own row is "Dig in Backpack")
-          return { id: "digGround", ap, label: `Dig the ground · ${ap} AP`, off: !open.length || p.tempo < ap, why: !open.length ? "There is no fresh ground to dig here." : digText(D, ap) + (p.tempo < ap ? ` Needs ${ap} AP; you have ${p.tempo}.` : "") }; })()] : []),
+          return { id: "digGround", ap, label: `Dig the ground · ${ap} AP`, off: !open.length || p.tempo < ap, why: !open.length ? "There is no fresh ground to dig here." : digText(s, p, D, ap) + (p.tempo < ap ? ` Needs ${ap} AP; you have ${p.tempo}.` : "") }; })()] : []),
         ...((s.fish || []).filter((f) => Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)) <= 1).slice(0, 1).map((f) => ({ id: `catchFish:${f.x},${f.y}`, label: `Catch a dream fish · ${s.rules.fish?.catchAp ?? 20} AP`,
           off: p.tempo < (s.rules.fish?.catchAp ?? 20), why: `Into your pack (eat it from Gear for +${s.rules.fish?.ultCharge ?? 20} ultimate charge); eaten at once if the pack is full.` }))),
         ...(E.findingNoteOptions ? E.findingNoteOptions(s,controlledId(s)).map(o=>({id:`finding:${o.id}`,label:`Record finding: ${o.name} · reaction`,off:(p.reaction??0)<=0,why:"Preserve this fact and its source in your field notebook; no technique practice is granted."})) : []),
@@ -6199,8 +6231,8 @@
       if (!canSaveDig(s)) return "Nothing goes home from this battle.";
       return E.dig.earnsFind(s, p) ? "Yours go home after battle." : "This digger's finds stay in battle.";
     }
-    function digPanel(s, p) { const D = s.rules.dig, at = [U.hover, U.cursor].find((t) => t && !E.dig.refusal(s, p, t)), odds = at && E.dig.odds(s, p, at[0], at[1]), ap = Math.round(E.dig.cost(s, p) * itemHeldMul()); return `<div class="cc-title">Dig the ground · ${ap} AP</div>${at ? `<p><b>${Math.round(odds * 100)}%</b> to find something at (${at.join(", ")}).</p>` : ""}<p>${at ? `${odds < D.cap && !s.placeSeen?.[p.side] ? "Observe the place first for better odds. " : ""}Each tile can be dug once.` : esc(digText(D, ap))}</p><p class="cc-muted">Anyone can take a find left on the ground. Each digger can keep one bead and one treasure. ${digRewardText(s, p)} Choose a ringed tile. Escape cancels.</p>`; }   // its own function, so the shared panel reads no engine
-    const digText = (D, ap) => `Dig here (${ap} AP): ${Math.round(D.base * 100)}% to find something, better after Observing the place; the Treasure Hunter finds something ${{ 0.9: "nine times in ten" }[D.hunter] || `${Math.round(D.hunter * 100)}% of the time`}. Each tile can be dug once.`;
+    function digPanel(s, p) { const D = s.rules.dig, at = [U.hover, U.cursor].find((t) => t && !E.dig.refusal(s, p, t)), odds = at && E.dig.odds(s, p, at[0], at[1]), ap = Math.round(E.dig.cost(s, p) * itemHeldMul()); return `<div class="cc-title">Dig the ground · ${ap} AP</div>${at ? `<p><b>${Math.round(odds * 100)}%</b> to find something at (${at.join(", ")}).</p>` : ""}<p>${at ? `${odds < D.cap && !s.placeSeen?.[p.side] ? "Observe the place first for better odds. " : ""}${esc(E.dig.limit(s, p))}` : esc(digText(s, p, D, ap))}</p><p class="cc-muted">Anyone can take a find left on the ground. Each digger can keep one bead and one treasure. ${digRewardText(s, p)} Choose a ringed tile. Escape cancels.</p>`; }   // its own function, so the shared panel reads no engine
+    const digText = (s, p, D, ap) => `Dig here (${ap} AP): ${Math.round(D.base * 100)}% to find something, better after Observing the place; the Treasure Hunter finds something ${{ 0.9: "nine times in ten" }[D.hunter] || `${Math.round(D.hunter * 100)}% of the time`}. ${E.dig.limit(s, p)}`;
     function digAp() { return Math.round(U.s.rules.actionCosts.utility * itemHeldMul()); }   // Q2: the utility price as spendTempo charges it (a hold doubles it)
     // Q2 Dig in Backpack: one row per item left in the backpack (s.backpack, set at launch), each greyed with the engine's own refusal
     function digRows(s, p) { if (p?.id !== "player") return []; return Object.entries(s.backpack?.player || {}).filter(([, n]) => n > 0).map(([id, n]) => { const name = Loot.data.consumables[id]?.name || id, pv = E.preview(s, { type: "digBackpack", actor: p.id, item: id }); return { id: `dig:${id}`, dig: id, label: `Dig out ${name} · ${n} left`, off: !pv.ok, why: pv.ok ? `Move one ${name} into a free pack slot: ${digAp()} AP, and no more moving this turn.` : pv.error }; }); }
@@ -6438,10 +6470,12 @@
         el.querySelector("[data-court-command]")?.addEventListener("click", openCourt);
         return;
       }
+      if (U.mode === "bout") { el.innerHTML = `<div class="cc-title">Sumo Match</div><div class="cc-muted">Pick your move in the window. Keys 1, 2 and 3 work too.</div>`; return; }
       if (U.mode === "mind") { el.innerHTML = `<div class="cc-title">Battle of minds</div><div class="cc-muted">Argue in the window. Turn order does not exist here — only reads matter.</div>`; return; }
       if (U.mode === "response") {
         const d = s.actors[E.decider(s).actor], ro = E.responseOptions(s), safe = ro.filter((r) => r.kind === "reposition" && r.safe).length;
         const throws = ro.filter((r) => r.kind === "dodgeThrow");   // Insane Reflexes: the engine offers throw tiles; the card arms them
+        if (s.pending.inst.hornChoice) { const P = root.ConceptCombatHornPanel; el.innerHTML = P.html(s, ro, { esc }); P.wire(el, s, act); return; }   // Morton's Fork: the player picks a horn (FR3)
         const price = defensiveResponsePrices(s, d, ro);
         if (s.pending.inst.gradeCollapse) {
           el.innerHTML = `<div class="cc-title cc-alarm">The ground is collapsing</div><p>${safe ? `Click a green tile to dodge · ${price.dodge} AP · 1 reaction.` : "No safe dodge is available."}</p><button type="button" class="cc-item" data-resp="none">Take the collapse · keep reaction</button>`;
@@ -6679,6 +6713,10 @@
     };
     function closeCard() { const c = openCardCancel(); if (!c) return false; c.click(); return true; }
     function back() { if (closeCard()) return; U.mode = "menu"; U.sel = null; U.pendingSummon = null; U.audRole = null; U.audVow = null; U.seedVow = undefined; U.strikeAim = null; if (U.menu !== "root") { U.menu = U.menuFrom || "root"; U.menuFrom = null; } U.menuIndex = 0; render(); }   // ◂ steps to the parent menu, not always the root (Grok Keystone, 2026-10-27)
+    // The Sumo Match window (modes/sumo-window.js, TR2): it draws only what E.sumoView gives.
+    const sumoWindow = root.ConceptCombatSumoWindow?.create({ overlay: () => $("ccOverlay"), sumoView: E.sumoView, face: (u, right) => portraitMarkup(u, "thinking", right), afterDraw: bindPortraitFallbacks, act: (a) => act(a),
+      crowd: (s) => { const row = E.actionOptions(s, "player", "act").find((r) => r.act?.type === "perform"); return row ? { label: row.label, off: row.off, why: row.why } : null; },
+      hidden: () => !!U.narrationHold || (U.mode === "over" ? !!U.report : ["setup", "town", "narration"].includes(U.mode)), still: () => !!params.fast || matchMedia("(prefers-reduced-motion: reduce)").matches });
     // Mind duel modal (battle of minds): two willpower panels, intel reads, four arguments, vows, concessions.
     function renderMindDuel() {
       const ov = $("ccOverlay"), ix = U.s.phase === "mind" && E.mindIntel ? E.mindIntel(U.s, controlledId(U.s)) : null;
@@ -7494,6 +7532,7 @@
         el.innerHTML = `<div class="cc-title">🎬 On set · Take ${f.turn}</div><p>${esc(mark?.name || "The star")} vs ${esc(star2?.name || "the co-star")}${f.cameoId && s.actors[f.cameoId] ? ` + ${esc(s.actors[f.cameoId].name)}` : ""}. The star falls: CUT and a premiere. The cast falls: ruin, a dud with no premiere.</p>${f.owner === "player" ? `<p class="cc-muted">Your film. Wrap it early from the banner above (counts as a dud).</p>` : `<p class="cc-muted">Someone else's film. The battle resumes when the scene ends.</p>`}`; return; }
       if (U.mode === "response" && s.pending) {
         const inst = s.pending.inst;
+        if (inst.hornChoice) { el.innerHTML = root.ConceptCombatHornPanel.detail(s, { esc }); return; }
         if (inst.convene) {
           el.innerHTML = `<div class="cc-title">Convene the Court</div><p>“The court is in session.” The hearing opens after your response if you are still within the caller’s sight and reach.</p>`;
           return;
@@ -7584,9 +7623,9 @@
       const m = x.m, d = C.abilities[id];
       const feintBait = id === "feint" && U.announce;   // Mala's Feint ruling: announced Feint discounts instead of buffing
       const category = C.effectCategories[m.effectCategory] || C.effectCategories.uncategorized;
-      const area = d.areaText || (m.area.shape === "radius" ? `radius ${m.area.radius} around you` : m.area.shape === "plus" ? "target + 4 neighbours" : m.area.shape === "line" ? "every tile on the line" : "single target");
+      const area = d.areaText || (m.area.shape === "radius" ? `radius ${m.area.radius} around you` : m.area.shape === "plus" ? "target + 4 neighbours" : m.area.shape === "burst" ? `every tile within ${m.area.radius} of the target` : m.area.shape === "line" ? "every tile on the line" : "single target");
       const reach = d.reachText || (m.delivery === "routed" ? `route ≤ ${m.routeBudget}` : m.effect === "barrier" ? (m.range ? `place ≤ ${m.range}` : d?.ownTurnRange ? `self, or an ally ≤ ${d.ownTurnRange} on your turn` : "self only") : m.range ? `range ${m.range}` : "self");
-      const multi = ["radius", "plus", "line"].includes(m.area.shape);
+      const multi = ["radius", "plus", "burst", "line"].includes(m.area.shape);
       const pv = U.mode === "target" ? previewFor(U.sel.self ? null : U.hover) : null;
       const foes = Object.values(s.actors).filter((a) => (s.mode === "warfare" ? a.side !== p.side : s.mode === "melee" ? a.side !== p.side && a.side !== "civilian" && a.side !== "bystander" : a.side === "enemy") && !a.defeated);
       const responseFoes = pv?.ok && U.announce && m.timing !== "delayed" ? (pv.pending?.defenders || []).map(id => s.actors[id]).filter(Boolean) : foes;
@@ -7865,6 +7904,7 @@
                 const boardRoster = () => Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs)).map(([id]) => id);
                 const preNodes = (U.account.ownedNodes || []).length;
                 if (U.packSources && !U.wasTestBattle && !U.practiceBattle) U.account = { ...U.account, carried: currentPack(), packPrefs: currentPack() };   // Q1: only the packed copies still in hand go home and stay the default
+                const beforePay = U.account;
                 const result = Loot.finishBattle(U.account, { winner: U.s.outcome.winner, parted: !!U.s.outcome.parted, convicted: !!U.s.outcome.convicted, mode: U.s.mode, scenario: SCN?.tagOf(U.s) ?? null, random: !!SCN?.isRandomBattle(U.s), arena: SCN?.arenaOf(U.s) ?? null, jackpotSeeds: E.jackpotMeter ? E.jackpotMeter(U.s) : 0, vowsKept, showboat: dopeVoid > 0 ? 0 : showboat, enemiesDefeated: defeated.filter(a => !a.monster).length, foes: defeated.filter((a) => !a.mirrorOf && !a.soulOf && !a.clone && !a.summon).map((a) => a.character).filter(Boolean),   // copies drop no relics
           bingoHeads, monstersDefeated, correctAnswers: (U.answered?.correct ? 1 : 0) + (U.s.summonCorrectAnswers || 0), round: U.s.round, foughtBeside, royalTribute: U.s.royalTribute || null,
           pvSeeds: pv.seeds, pvXp: pv.xp, pvCredits: pv.credits, pvMarks: pv.marks, pvLines: pv.lines, boardSeeds, scenarioBonusSeeds, titleTransfer, weighing, dopeLines, convertMarks: U.s.convertMarks || [], fragments: U.s.fragments || [], ruins: E.astral?.ruinsResult ? E.astral.ruinsResult(U.s) : null,   // Sunken Ruins BD3: reads pay win or lose, finds on a win
@@ -7989,6 +8029,7 @@
         if (FM && !testBattle() && !U.practiceBattle) { const fame = FM.award(U.account, FM.eventsFrom(U.s, C.characters), { battles: U.account.battles || 0 }); U.account = fame.account; U.reward.lines.push(...fame.lines); }   // Fame F0b: persuaded, spared, knocked out, sealed, tamed or knelt foes pay; a kill pays 0
         if (SCH) { const k = SCH.earnKeys(U.account, SCH.proofsFrom({ ...U.s, crowdBattle: !!(BK && BK.crowdBattle(U.s.themedBattle, THB?.THEMES)) }, U.account, C)); U.account = k.account; U.reward.lines.push(...k.lines); }   // W8.4: what this battle proved opens a school's gate, once
         if (IM && INS) { const im = IM.settle(U.account, (U.s.imitated || []).filter((e) => e.actor === "player"), (t) => INS.data.imitateDifficulty(t) || 1, (t) => INS.data.traits[t]?.name || t); U.account = im.account; U.reward.lines.push(...im.lines); }   // Imitate: copies age, practice accrues   // Gaia's regard (account/gaia-bond.js)
+        U.reward.lines.push(...root.ConceptCombatSkillTrees.gains(beforePay, U.account));   // Skill trees ST3: what each tree earned, XP and deeds together
         saveAccount();
         const before = U.profile; U.progress = E.progress(before, result.xp);
         U.profile = { xp: U.account.xp, level: U.account.level }; if (!U.testSnapshot) store.set(PROFILE_KEY, U.profile);
@@ -8518,7 +8559,7 @@
       if (U.closeup) { if(e.key==="Escape"||e.key===" "||e.key==="Enter") {e.preventDefault();if(!(e.repeat&&U.closeup.scenes[U.closeup.index]?.kind==="postcard")&&!reportGuarded())closeAttackPopup();} return; }
       if (U.reading && e.key === " " && !e.target.closest("input,textarea,select,button")) { e.preventDefault(); skipReading(false); return; }   // Slow pace: Space skips the wait for the line on screen
       if (U.narrationHold) return;
-      if (U.s?.phase === "mind") return;
+      if (U.s?.phase === "mind" || sumoWindow?.key(e, U.s)) return;
       if (U.surface) return;   // Forum S2: the surface's own buttons take the keys; the hidden map menu must not
       if (U.mode === "teach") return;
       const map = $("ccGraph");   // the concept map, over the setup card or the town

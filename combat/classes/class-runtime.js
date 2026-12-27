@@ -31,10 +31,12 @@
     mutant_boar: ["plasticity", "inertia"], boarman: ["leverage", "elasticity"], anime_protagonist: ["plasticity", "elasticity"], barbarian: ["threshold", "elasticity"], clockwork: ["pipeline", "timing"], rogue: ["pruning", "extraction"], hooded_cyber_rogue: ["longtermism", "stealth"], medusa: ["sightline", "constraint"], magistrate: ["laws_of_gods_of_men", "threshold"], cleric: ["reciprocal_obligation", "complementarity"], steam_walker: ["inertia", "threshold"], ornithopter: ["section", "adjacency"], engineer: ["gradingDrainage", "load_distribution"], origamist: ["adjacency", "tension"],
     mma_fighter: ["leverage", "constraint"], kickboxer: ["timing", "leverage"], odysseus: ["strategic_commitment", "pathway"], president: ["legitimacy", "strategic_commitment"], triumvirate_hero: ["cooperative_principle", "load_distribution"], detective: ["inference", "selectivity"], maid: ["selectivity", "extraction"], paladin: ["solfeggio", "strategic_commitment"],
     big_game_hunter: ["discovery", "indexing"], treasure_hunter: ["discovery", "extraction"], hypebeast: ["diffusion", "deception"], anime_duelist: ["strategic_commitment", "deception"], snail_knight: ["inertia", "interposition"], duck_goliath: ["threshold", "constraint"], mma_fighter_alternate: ["antifragility", "settlement"], arctic_guardian: ["interposition", "threshold"], ranger: ["pathway", "inference"], tech_billionaire: ["adjacency", "dependency"], oil_billionaire: ["extraction", "diffusion"], doctor: ["succession", "inference"], animalTamer: ["resonance", "transmigration"], modern_artist: ["hardware", "software"], cyph: ["lyricism", "selectivity"], general: ["delegation", "timing"], bastet: ["focus", "elasticity"], ninja: ["stealth", "threshold"], police_officer: ["legitimacy", "constraint"], thief: ["stealth", "deception"], monkey_king: ["deception", "leverage"], hanuman: ["aeronautics", "elasticity"], jambavan: ["indexing", "delegation"], rama: ["strategic_commitment", "focus"], lakshmana: ["boundary", "interposition"], sita: ["imagination", "preservation"], hypnotist: ["focus", "imagination"], florence_oloo: ["diffusion", "innovation"], chitinous_archbishop: ["laws_of_gods_of_men", "transmigration"], chitin_bishop: ["glamour", "focus"], shardback: ["gradingDrainage", "thorn"], eldritch: ["cipher", "discovery"], ravana: ["extraction", "delegation"], kumbhakarna: ["inertia", "timing"], indrajit: ["deception", "constraint"], mandodari: ["inference", "harmony"], surpanakha: ["glamour", "plasticity"], jatayu: ["interposition", "timing"], director: ["boundary", "delegation"], mangaka: ["collage", "innovation"], aviator_hero: ["aeronautics", "inertia"], jiang_qing: ["glamour", "legitimacy"], starfarer: ["settlement", "sightline"], pioneer: ["sightline", "boundary"], martial_artist: ["bird_mountain", "adaptation"], memorialist: ["preservation", "longtermism"], hot_pot_berserker: ["antifragility", "hospitality"], chef: ["mise_en_place", "hospitality"], seedkeeper: ["longtermism", "succession"], ferryman: ["pathway", "reciprocal_obligation"], pearl_diver: ["swale", "stealth"], bear_anchor: ["swale", "inertia"], teal_eel: ["boundary", "preservation"], remora_adventurer: ["leverage", "extraction"], orgonite_trooper: ["longtermism", "hardware"], leviathan_suit: ["longtermism", "cybernetic_ecology"], scale_firmware: ["imagination", "hardware"], white_jacket_gunner: ["software", "longtermism"], bronze_admin: ["delegation", "longtermism"], horned_suit: ["imagination", "delegation"], shaman: ["threshold", "hospitality"], magenta_trickster: ["deception", "elasticity"], clown: ["folding", "collage"], burlesque_dancer: ["tension", "glamour"], greek_hero: ["stoicism", "austerity"], dark_elf_warrior: ["stealth", "constraint"], fox_strategist: ["delegation", "deception"],
+    marine_chemist: ["swale", "homology"],   // MC1
     the_investor: ["compound_interest", "charity"] };
 
   // Content overrides. kind = runtime handler for "classEffect"; extra = damage-path extras keyed by ability id.
   const Duck = typeof module === "object" && module.exports ? require("./duck-goliath.js") : globalThis.ConceptCombatDuckGoliath;   // Duck Goliath HG2
+  const Marine = typeof module === "object" && module.exports ? require("./marine-chemist.js") : globalThis.ConceptCombatMarineChemist;   // Marine Chemist MC1
   const D = (o) => ({ effect: "damage", ...o }), X = (kind, o = {}) => ({ effect: "classEffect", kind, ...o });
   const wire = {
     ...Object.fromEntries([...Performers.IDS].map(id=>[id,X("performance",{target:["lullaby","enchantingAir","dissTrack"].includes(id)?"enemy":id==="riff"?"ally":"self",range:["lullaby","enchantingAir"].includes(id)?4:id==="dissTrack"?5:id==="riff"?4:0})])),
@@ -346,6 +348,7 @@
     myAnswerHasChanged: D({ target: "enemy", delivery: "line", range: 5, releaseStored: true }),   // no revision prerequisite (Mala, 2026-10-27): the answer itself is the revision; also a hard reaction (window.js answerOptions)
     // MMA Fighter (Leverage + Constraint) and Detective (Inference + Selectivity)
     offBalance: D({ target: "enemy", delivery: "contact", range: 1, needs: "fulcrum", leverAnchor: 1 }),
+    reagentBeam: D({ target: "enemy", delivery: "line", range: 4 }), chemBomb: D({ target: "tile", delivery: "placed", range: 4 }), tidalSynthesis: D({ target: "tile", delivery: "field", range: 4 }), reagentCatalyst: X("marine_chemist", { target: "self", range: 0 }),   // Marine Chemist MC1
     cutOffTheRing: X("ringCut", { target: "tile", range: 3 }), litFist: D({ target: "enemy", delivery: "contact", range: 1 }), lastRune: D({ target: "enemy", delivery: "contact", range: 1 }),   // Duck Goliath HG2
     clinch: X("hold", { target: "enemy", range: 1, freedoms: ["move"], turns: 2 }), jointControl: X("holdMore", { target: "enemy", range: 1 }),
     controlledDescent: D({ target: "enemy", delivery: "contact", range: 1, needs: "fulcrum" }),
@@ -423,7 +426,7 @@
   (PAIRS.theFutureArrives ||= []).push(["longtermism", "stealth"]);   // the Cyber Punk Rogue's arrival ult, outside his four slots; the Seedkeeper's kit holds it too
   (PAIRS.hearthkeeper ||= []).push(["interposition", "preservation"]);   // the Arctic Guardian's wheelhouse blend (AG1, spec 2e): Hearthkeeper is the blend's merge, not her main pair's
   (PAIRS.cutOut ||= []).push(["collage", "innovation"]);   // the Mangaka's vow form of Clip, outside the four slots   // origamist pair extras outside the four slots (vow hooks)
-  const pairsFor = (id) => ["consonance","lullaby","chorus","freestyle","writtenVerse","headlineVerse","riff","vanish","smokeVeil","rackAndLabel","parallelPrep","standIn","nameThePeril","surrogateWard"].includes(id)?null:PAIRS[id] || null;   // the Chef's kit lists Mise en Place's two shared techniques, which stay open to whoever equips the concept; Substitution (S1) is the same door
+  const pairsFor = (id) => ["consonance","lullaby","chorus","freestyle","writtenVerse","headlineVerse","riff","vanish","smokeVeil","rackAndLabel","parallelPrep","standIn","nameThePeril","surrogateWard","comparativeAnatomy"].includes(id)?null:PAIRS[id] || null;   // the Chef's kit lists Mise en Place's two shared techniques, which stay open to whoever equips the concept; Substitution (S1) is the same door, and so is Homology's Comparative Anatomy (the Field Botanist held it before the Marine Chemist, MC1)
   // Does this unit hold exactly this pair? Its own, or, while the Warden contains multitudes, the embodied class's
   // (his own secondary is set aside then, so his own pair does not count).
   const pairIs = (a, p, s) => !!a && (a.embodied && !a.defeated ? a.embodied.primary === p && a.embodied.secondary === s : a.primary === p && a.secondary === s);
@@ -788,8 +791,10 @@
     let hp = HotPot.beforeStrike(s, src, tgt, inst, potency);
     const line = inst?.ability === "strike" ? Mise.strikeBonus(s, src, true) : 0;   // the Chef's stocked_line: +2 per fresh station, max +6
     if (line) hp = { potency: (hp ? hp.potency : potency) + line, why: [...(hp?.why || []), `Stocked line: +${line} potency (fresh stations).`] };
+    const mark = Homology?.markOf(s, tgt);   // read before the hit spends it (Marine Chemist MC1)
     const corr = Homology ? Homology.strikeBonus(s, src, tgt, inst) : 0;   // Homology: the Correspondence mark, once
     if (corr) hp = { potency: (hp ? hp.potency : potency) + corr, why: [...(hp?.why || []), `Correspondence: +${corr} potency on the marked fighter.`] };
+    { const mc = Marine.beforeStrike(s, src, tgt, inst, corr, mark, H); if (mc) hp = { potency: (hp ? hp.potency : potency) + mc.add, why: [...(hp?.why || []), mc.why] }; }   // Marine Chemist MC1
     const eye = trophyEyeOf(s, src, tgt);
     if (src?.trophyEyePending) src.trophyEyePending = null;   // a mark left by a blow that never landed (intercepted, escaped) does not carry to this one
     if (eye) { src.trophyEyePending = tgt.id; hp = { potency: (hp ? hp.potency : potency) + eye.effect.potencyAdd, why: [...(hp?.why || []), `Trophy Eye: +${eye.effect.potencyAdd} potency (bigger game).`] }; }
@@ -1580,6 +1585,7 @@
 
   // ── gates on any ability or move ──
   function beforeAbility(s, a, m, H) {
+    { const mc = Marine.beforeAbility(s, a, m); if (mc) return mc; }   // Marine Chemist MC1
     { const du = Duck.beforeAbility(s, a, m); if (du) return du; }   // Duck Goliath HG2
     const auditError=Auditor.beforeAbility(s,a,m); if(auditError)return auditError;
     const magentaError=Magenta.beforeAbility(s,a,m); if(magentaError)return magentaError;
@@ -1861,6 +1867,7 @@
   function target(s, a, m, tx, ty, H) {
     const auditTarget=Auditor.target(s,a,m,tx,ty);if(auditTarget)return auditTarget;
     const magentaTarget=Magenta.target(s,a,m,tx,ty,H);if(magentaTarget)return magentaTarget;
+    { const mc = Marine.target(s, a, m); if (mc) return mc; }   // Marine Chemist MC1: Reagent Catalyst
     { const du = Duck.target(s, a, m, tx, ty, duckH(H)); if (du) return du; }   // Duck Goliath HG2: the straight run
     const clownTarget=Clown.target(s,a,m,tx,ty,H);if(clownTarget)return clownTarget;
     { const dt = Dancer.target(s, a, m, tx, ty, H); if (dt) return dt; }   // Burlesque Dancer SA4c
@@ -2469,6 +2476,7 @@
   function resolve(s, a, inst, H) {
     if(Auditor.resolve(s,a,inst,H))return true;
     if(Magenta.resolve(s,a,inst,H))return true;
+    if (Marine.resolve(s, a, inst)) return true;   // Marine Chemist MC1
     if (Duck.resolve(s, a, inst, duckH(H))) return true;   // Duck Goliath HG2
     if(Clown.resolve(s,a,inst,H))return true;
     if (Dancer.resolve(s, a, inst, H, Stealth)) return true;   // Burlesque Dancer SA4c
@@ -2485,7 +2493,7 @@
     if(Mise.resolve(s,a,inst,H))return true;
     if (Charity()?.resolve(s, a, inst, H)) return true;   // Charity (classes/charity.js)
     if (Chef()?.resolve(s, a, inst, H)) return true;   // the Chef's Welcome and Guest Right (classes/chef.js)
-    if(Homology?.resolve(s,a,inst,H))return true;
+    if(Homology?.resolve(s,a,inst,{...H,verified:(s,a)=>Marine.verified(s,a,H)}))return true;
     if(Director.resolve(s,a,inst,H))return true;
     if(Actor.resolve(s,a,inst,H))return true;
     let w = wire[inst.ability]; if (!w || w.effect !== "classEffect") return false;
@@ -3729,8 +3737,9 @@
   function adrenaline(s, a, H) {
     if (!hasTr(a, "adrenalineJunkie") || a.defeated) return;
     const frac = a.lf / Math.max(1, a.maxLF), tier = AERO.adrenaline.find(([below]) => frac < below); if (!tier) return;
-    const [, ap, pf] = tier; a.tempo += ap; a.tempoCapacity = Math.max(a.tempoCapacity || 0, a.tempo); a.pf = Math.min(a.maxPF ?? s.rules.maxPF, (a.pf || 0) + pf);
-    H.log(s, { kind: "tempo", actor: a.id, text: `${a.name}'s adrenaline kicks in: +${ap} AP and +${pf} ΦF (below ${Math.round(tier[0] * 100)}% LF).` });
+    const [, full, pf] = tier, ap = Math.max(0, full - (a.thrillAp || 0));   // Thrill Seeker does not stack: the larger of the two AP bonuses counts
+    a.tempo += ap; a.tempoCapacity = Math.max(a.tempoCapacity || 0, a.tempo); a.pf = Math.min(a.maxPF ?? s.rules.maxPF, (a.pf || 0) + pf);
+    H.log(s, { kind: "tempo", actor: a.id, text: `${a.name}'s adrenaline kicks in: ${ap ? `+${ap} AP and ` : ""}+${pf} ΦF (below ${Math.round(tier[0] * 100)}% LF).` });
   }
   function forcesResolve(s, a, inst, H) {
     const force = ["lift", "weight", "thrust", "drag"].includes(inst.force) ? inst.force : "thrust";
@@ -3788,6 +3797,7 @@
     returnTrait(s, e.fragment, H);
   }
   function afterHit(s, src, tgt, inst, dealt, H) {
+    Marine.afterHit(s, src, tgt, inst, dealt, H);   // Marine Chemist MC1: Reagent Beam on wet ground
     Fox.cashed(s, src, tgt, dealt, H);   // The Fox Strategist (FS1): an order cashed on its objective
     afterHitGuests(s, src, tgt, inst, dealt, H);   // Shaman guests: leave when the host falls; a hit ends the Raven
     spendTrophyEye(s, src, dealt);
@@ -4672,7 +4682,7 @@
     return !forced && flies(t);
   }
 
-  const CLASS_NAMES = { gladiatrix: "Gladiatrix", greek_hero: "Greek Hero", auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", mma_fighter_alternate: "MMA Fighter Alternate", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
+  const CLASS_NAMES = { marine_chemist: "Marine Chemist", gladiatrix: "Gladiatrix", greek_hero: "Greek Hero", auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", mma_fighter_alternate: "MMA Fighter Alternate", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
     super_hero: "Super Hero", esker: "Esker", super_heroine: "Super Heroine", super_villain: "Super Villain", defective_machine: "Defective Machine", teleporter: "Teleporter", clockwork: "Clockwork",
     magistrate: "Magistrate", duck_goliath: "Duck Goliath", arctic_guardian: "The Arctic Guardian", mutant_boar: "Mutant Boar", triumvirate_hero: "African Triumvirate Hero", boarman: "Boarman", animalTamer: "Animal Tamer", anime_protagonist: "Anime Protagonist", mma_fighter: "MMA Fighter", kickboxer: "Kickboxer", hypebeast: "Hypebeast", anime_duelist: "Anime Duelist", snail_knight: "Snail Knight", treasure_hunter: "Treasure Hunter", ranger: "Ranger", tech_billionaire: "Tech Billionaire", oil_billionaire: "Oil Billionaire", doctor: "Doctor", odysseus: "Odysseus", president: "President", detective: "Detective", modern_artist: "Modern Artist", cyph: "Cyph", maid: "Maid", general: "General", bastet: "Bastet", ninja: "Ninja", police_officer: "Arresting Officer", thief: "Thief", monkey_king: "Monkey King", hanuman: "Hanuman", jambavan: "Jambavan", rama: "Rama", lakshmana: "Lakshmana", sita: "Sita", hypnotist: "The Hypnotist", florence_oloo: "Florence Oloo", chitinous_archbishop: "Chitinous Archbishop", chitin_bishop: "Chitin Bishop", shardback: "Shardback", eldritch: "Eldritch Intruder", ravana: "Ravana", kumbhakarna: "Kumbhakarna", indrajit: "Indrajit", mandodari: "Mandodari", surpanakha: "Surpanakha", jatayu: "Jatayu", director: "Director", actor: "Actor", barbarian: "Barbarian", paladin: "Paladin", rogue: "Rogue", hooded_cyber_rogue: "Cyber Punk Rogue", medusa: "Medusa", cleric: "Cleric", steam_walker: "Steam Walker", ornithopter: "Ornithopter", engineer: "Engineer", origamist: "Origamist", mangaka: "Mangaka", aviator_hero: "Aviator Hero", jiang_qing: "Jiang Qing", starfarer: "Starfarer", pioneer: "Pioneer", martial_artist: "Ascending Martial Artist", memorialist: "Memorialist", hot_pot_berserker: "Hot Pot Berserker", chef: "Chef", seedkeeper: "Seedkeeper", ferryman: "Ferryman", pearl_diver: "Pearl Diver", bear_anchor: "The Bear, Anchor", orgonite_trooper: "Orgonite Trooper", leviathan_suit: "Leviathan Suit", scale_firmware: "Scale Firmware", white_jacket_gunner: "White-Jacket Gunner", bronze_admin: "Bronze Administrator", horned_suit: "Horned Suit", teal_eel: "Teal Eel", remora_adventurer: "Remora Adventurer", dark_elf_warrior: "The Dark Elf Warrior", fox_strategist: "The Fox Strategist", the_investor: "The Investor" };
   // ── The Emissary's memory (docs/emissary.md, "What it remembers") ──
@@ -4841,5 +4851,5 @@
     },
   };
   function seesThrough(o, b) { return Stealth.seesThroughBarrier(null, o, b); }   // Night-Sighted (DE1): engine.js hasSight asks here
-  return { coverOnLine, holdReaches, seesThrough, holyOf, canFundGift, austerity: Austerity, designBuild: DesignBuild, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, gladiatrix: Glad, duckGoliath: Duck, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
+  return { coverOnLine, holdReaches, seesThrough, holyOf, canFundGift, austerity: Austerity, designBuild: DesignBuild, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, gladiatrix: Glad, duckGoliath: Duck, marine: Marine, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
 });

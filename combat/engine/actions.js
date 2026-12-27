@@ -262,6 +262,7 @@
         if (action.type === "revealIntent") {   // MY-04: the pending responder may voluntarily reveal mid-window; the pending attack waits (pendingStack) while the revealed attack runs its own window
           const p = s.pending, id = p.defenders[p.responded.length];
           if (action.actor !== id) return err(`Waiting for ${s.actors[id].name}'s response.`);
+          if (p.inst.hornChoice) return err("Choose a horn first.");
           const r = handlers.revealIntent(s, s.actors[action.actor], action); if (r) return err(r);
         } else { const r = respond(s, action); if (r) return err(r); }
       } else if (s.phase === "mind") {   // Mind duel: the battle is paused; only argue, swear, or concede
@@ -273,6 +274,13 @@
           : MindDuel.applyConcede(s, action.actor, action.choice, { log, Parley });
         if (r) return err(r);
         if (s.phase !== "mind") checkOutcome(s);   // while the concession menu holds the duel open, no outcome yet
+      } else if (s.phase === "bout") {   // TR1: a pick bout holds the battle; a pick, or one performance for the crowd (modes/sumo-picks.js)
+        if (!["sumoPick", "perform"].includes(action.type)) return err("The bout is waiting: pick Charge, Grip or Sidestep.");
+        if (action.type === "sumoPick" && opt.preview) return err("A pick can't be tried first: both are shown at once.");
+        if (action.actor !== s.sumoBout.player) return err("Only the player acts here: the rival's move is shown with yours.");
+        const r = action.type === "sumoPick" ? H.SumoPicks.pick(s, action.move, { log, markRingOut: H.modeRules.markRingOut }) : handlers.perform(s, s.actors[action.actor], action);
+        if (r) return err(r);
+        checkOutcome(s);
       } else if (s.film?.kind === "banquet" && s.film.phase === "choice" && Banquet()?.chooser(s)) {   // the Chef's table: the guest chooses before anyone acts; nothing else is taken (banquet/banquet.js)
         if (action.type !== "banquetChoose") return err("Choose: accept the meal or reject hospitality.");
         const a = s.actors[action.actor], B = Banquet(); if (!a || !B) return err("There is no meal to choose.");

@@ -103,7 +103,7 @@
     }
     // ClassRuntime helpers: the engine primitives the class runtime is allowed to use.
     const relayH = () => ({ ...classH(), strikeRange: (s, a) => H.strikeRange(s, a), manifest: (s, a, id) => manifest(s, a, id), target: (...p) => H.target(...p) });
-    const classH = () => ({ bodyHold: H.bodyHold, footprint: H.footprint, lensOf, coversTile, States: H.States, Injury: H.Injury, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, standAfter: H.standAfter, carry: H.carry, dist, actorAt, unitAt, inside, tileAt, barrierAt, heightAt, addStun, applyEntryEffects, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
+    const classH = () => ({ bodyHold: H.bodyHold, footprint: H.footprint, lensOf, coversTile, States: H.States, Injury: H.Injury, Observation: H.Observation, Hires: H.Hires, spreadIdea: (...x) => H.spreadIdea(...x), Traps, insightRules, traitPassives, soulMaxFor: H.soulMaxFor, gunMagazine: H.gunMagazine, armDrilledPucks: H.armDrilledPucks, Longtermism: H.Longtermism, Dispatch, Courtroom, vesselOf: (s, a) => H.vesselOf?.(s, a), summonPack: (s, a) => H.summonPack?.(s, a), itemName: (id) => pickupRules?.sources?.[id]?.name || accountItems?.consumables?.[id]?.name || id, exposure: H.Exposure, abilitiesOf: (a) => abilitiesOf(a), inspire: (s, a, n, why) => H.Inspiration.gain(s, a, n, why), cash: (...x) => H.Inspiration.cash(...x), inspireWitnesses: (s, at, key, except) => H.Inspiration.witness(s, at, key, except), rollSession: (s, a, n) => H.Inspiration.rollSession(s, a, n), spendInspiration: (s, a, n, kind) => H.Inspiration.spend(s, a, n, kind), line, log, hit, knock, standAfter: H.standAfter, carry: H.carry, dist, actorAt, unitAt, inside, tileAt, barrierAt, heightAt, addStun, applyEntryEffects, waterAt: H.waterAt, surfaceAt, C, seededChance, dreamSame, hasSight: (s, ...p) => hasSight(s, ...p), actor: (s, id) => s.actors[id], startTurn: (s) => H.startTurn(s), freshBody: (b, s) => H.freshBody(b, s),
       ability:id=>ab(id), conceptChannel:id=>C.conceptDamageTypes[id], accountItems,
       releaseSong:(s,a,radius)=>{for(const u of Performers.units(s))if(dist(s,a.x,a.y,u.x,u.y)<=radius&&dreamSame(s,a.x,a.y,u.x,u.y)&&s.actors[u.status?.held?.by]?.side!==u.side)delete u.status?.held;
         s.terrainEffects=(s.terrainEffects||[]).filter(e=>!(e.kind==="pastedFragment"&&e.side!==a.side&&e.tiles.some(([x,y])=>dist(s,a.x,a.y,x,y)<=radius&&dreamSame(s,a.x,a.y,x,y))));},
@@ -261,6 +261,24 @@
     const FEAR = { heroDown: 0.35, loyalResist: 0.15, egoBelow: 0.3, base: 0.5, steadyPerAlly: 0.15, steadyMax: 0.6, steadyRadius: 3, timidMul: 1.5, lastStandingMul: 1.5, lfPow: 1.5, ...(C.rules.fear || {}) };
     // Classic dream monsters (dream/enemy-monsters.js); a monster is an actor with `monster`.
     const EM = dreamSpaceRules?.enemyMonsters || null;
+    // What a fighter's traits change, folded over what they already have. Battle start and the law's door (law/roster.js) both ask here, so somebody
+    // who walks in later is the same person (police pursuit PP2, R-20261224-03 D12). ids: their traits. who: { seed, characterKey }.
+    function traitPassives(ids, basePassives, who) {
+      const traitMods = insightRules?.combatModsForTraits?.(ids, who) || { abilityDamageMul: 1, ultimateChargeMul: 1 };
+      const passives = { ...basePassives };
+      if (traitMods.abilityDamageMul !== 1 || basePassives.abilityDamageMul != null)
+        passives.abilityDamageMul = (basePassives.abilityDamageMul || 1) * traitMods.abilityDamageMul;
+      if (traitMods.ultimateChargeMul !== 1 || basePassives.ultimateChargeMul != null)
+        passives.ultimateChargeMul = (basePassives.ultimateChargeMul || 1) * traitMods.ultimateChargeMul;
+      if (traitMods.summonDamageDealtMul && traitMods.summonDamageDealtMul !== 1) passives.summonDamageDealtMul = traitMods.summonDamageDealtMul;
+      if (traitMods.summonDamageTakenMul && traitMods.summonDamageTakenMul !== 1) passives.summonDamageTakenMul = traitMods.summonDamageTakenMul;
+      if (traitMods.rareMonsterSummon) passives.rareMonsterSummon = true;
+      if (traitMods.extra) for (const [k, v] of Object.entries(traitMods.extra)) {   // trait-carried passives (Supers: powers + critical weakness)
+        if (k === "channelDamageMul") { passives.channelDamageMul = { ...(passives.channelDamageMul || {}) }; for (const [c, m] of Object.entries(v)) passives.channelDamageMul[c] = (passives.channelDamageMul[c] || 1) * m; }
+        else passives[k] = typeof v === "number" && typeof passives[k] === "number" ? (/Mul$/.test(k) ? passives[k] * v : passives[k] + v) : v;   // feats stack with gear (a mule in a seed pouch carries both); multipliers multiply
+      }
+      return { passives, traitMods };
+    }
     function create(opts = {}) {
       const enc = C.encounters[opts.encounter || "gapCourt"];
       const rules = { ...C.rules, ...(opts.rules || {}) }; if (opts.seenAttacks) rules.seenAttacks = { ...rules.seenAttacks, on: true };   // the quick Guard (window.js)
@@ -340,19 +358,7 @@
         const authoredTraits = fixed ? [] : (insightRules?.profileTraitIds?.(a.character, s.seed) || []).filter(t => a.id !== "player" || !(insightRules.data?.beliefTraits || []).includes(t));
         const characterTraits = ownSelf ? s.self.traits : [...new Set([...authoredTraits, ...ids(a.traits)])];   // a granted trait (scenario foes.traits, an event) folds like the draw, once (R-20261115-38, -59)
         const runtimeTraits = [...new Set([...(ch.traits || []), ...(a.traits || []), ...authoredTraits, ...(ownSelf ? [...(opts.imitatedTraits || []).filter(t => insightRules?.imitable?.(t)), ...ids(s.self.traits)] : [])])];   // C11: copies carried in from the account
-        const traitMods = insightRules?.combatModsForTraits?.(characterTraits, { seed: s.seed, characterKey: a.character }) || { abilityDamageMul: 1, ultimateChargeMul: 1 };
-        const passives = { ...basePassives };
-        if (traitMods.abilityDamageMul !== 1 || basePassives.abilityDamageMul != null)
-          passives.abilityDamageMul = (basePassives.abilityDamageMul || 1) * traitMods.abilityDamageMul;
-        if (traitMods.ultimateChargeMul !== 1 || basePassives.ultimateChargeMul != null)
-          passives.ultimateChargeMul = (basePassives.ultimateChargeMul || 1) * traitMods.ultimateChargeMul;
-        if (traitMods.summonDamageDealtMul && traitMods.summonDamageDealtMul !== 1) passives.summonDamageDealtMul = traitMods.summonDamageDealtMul;
-        if (traitMods.summonDamageTakenMul && traitMods.summonDamageTakenMul !== 1) passives.summonDamageTakenMul = traitMods.summonDamageTakenMul;
-        if (traitMods.rareMonsterSummon) passives.rareMonsterSummon = true;
-        if (traitMods.extra) for (const [k, v] of Object.entries(traitMods.extra)) {   // trait-carried passives (Supers: powers + critical weakness)
-          if (k === "channelDamageMul") { passives.channelDamageMul = { ...(passives.channelDamageMul || {}) }; for (const [c, m] of Object.entries(v)) passives.channelDamageMul[c] = (passives.channelDamageMul[c] || 1) * m; }
-          else passives[k] = typeof v === "number" && typeof passives[k] === "number" ? (/Mul$/.test(k) ? passives[k] * v : passives[k] + v) : v;   // feats stack with gear (a mule in a seed pouch carries both); multipliers multiply
-        }
+        const { passives, traitMods } = traitPassives(characterTraits, basePassives, { seed: s.seed, characterKey: a.character });
         H.Dig?.spawnShovel(s, a, ch, opts, passives);   // TD2: the Treasure Hunter sometimes brings a Digger's Shovel
         const maxLF = (a.maxLF || ch.maxLF || rules.maxLF) + (passives.maxLFAdd || 0) + (a.id === "player" ? opts.perkMods?.maxLFAdd || 0 : 0);   // W3.6: vitality rides the account in
         const soulMax = H.soulMaxFor(rules, ch.soulKind, a.character, runtimeTraits);
@@ -476,6 +482,7 @@
       H.petsArrive(s, opts); H.Cards?.init(s,opts);   // Kaiba the cat, and Kaipo (engine/kaipo.js)
       H.armDrilledPucks?.(s); H.States?.battleStart(s); H.openCourt?.(s, opts); beginRound(s);   // States: startStates + presence breakers
       startTurn(s);
+      if (H.SumoPicks?.canOpen(s)) H.SumoPicks.open(s);   // TR1: a pick bout holds the battle from the first moment (modes/sumo-picks.js)
       return s;
     }
 
@@ -1218,8 +1225,9 @@
       presidentEffects, presidentRules, presidentUnits, processRandomEvents, proficiencyFor, progress, rangeEnvelope,
       recordBattleMirrorOutcome, recordEarthMoved, recordMirrorEvent, refreshDrowning, refreshFloes, replay, report, reserveSlotsFor, restoreRandomTerrain,
       runWildEnvironment, saveWildWorld, settleHomeward, spendTempo, summonProfile, summonReadiness, springTraps, structures, summonQuestions, summonRules,
-      summonTrueFormTestOptions, surfaceAt, syncPickup, syncPresidentUnit, terrainData, tileAt, traitKey, unitAt, unitOccupied, updateWildTelegraphs,
-      vegetation, weatherTileValue, wildRules, wildSnapshot
+      summonTrueFormTestOptions, surfaceAt, syncPickup, syncPresidentUnit, terrainData, tileAt, traitKey, traitPassives, unitAt, unitOccupied, updateWildTelegraphs,
+      vegetation, weatherTileValue, wildRules, wildSnapshot,
+      SumoPicks: typeof module === "object" && module.exports ? require("./modes/sumo-picks.js") : globalThis.ConceptCombatSumoPicks || null   // hidden-pick sumo (TR1)
     };
     for (const part of ENGINE_PARTS) Object.assign(H, part(H));
     const { clone } = H;   // 1a27c690f5f
@@ -1230,7 +1238,7 @@
     // costMul: recheck at the real price, else break/guard/bank.
     { const decide = H.aiAction; H.aiAction = (s) => {
         const act = decide(s), a = act && s.actors[act.actor];
-        if (!a || H.costMul(s, a) === 1 || ["end", "stall", "respond"].includes(act.type) || H.apply(s, act, { preview: true }).ok) return act;
+        if (!a || H.costMul(s, a) === 1 || ["end", "stall", "respond", "sumoPick"].includes(act.type) || H.apply(s, act, { preview: true }).ok) return act;   // a pick has no price and can't be tried first (TR1)
         for (const alt of [{ type: "breakGrapple", actor: a.id }, { type: "guard", actor: a.id }]) if (H.apply(s, alt, { preview: true }).ok) { H.traceAiEvent("postprocess", { reason: "held-affordability", before: act, after: alt }); return alt; }
         const fallback = { type: a.tempo > 0 ? "stall" : "end", actor: a.id };
         H.traceAiEvent("postprocess", { reason: "held-affordability", before: act, after: fallback }); return fallback;
@@ -1291,6 +1299,7 @@
       parleyOptions: (s, id) => (Parley ? Parley.options(s, id) : { terms: [], offers: [] }), talkDownOptions: (s, id) => H.Christmas?.talkOptions(s, id) || null, tallyStatus: (s, id) => (H.Tally ? H.Tally.status(s, id) : null), anteLeader: (s) => H.anteLeader(s), anteCarry: (s) => H.anteCarry(s), antePreBlood: (s) => H.antePreBlood(s), gamblerHeat: (s, id) => H.heatOf(s, id), myolOffer: (s) => s.lastRoll, hyperRules: () => H.hyperRules, jackpotMeter: (s) => H.jackpotMeter(s),   // Parley menu entries; tally (engine/tally.js), ante (W1.5), hyper (W5.3)
       talkChance: (s, id, targetId) => (Parley && s.actors[targetId] ? (Parley.cannotTalk(s, s.actors[id], s.actors[targetId]) ? 0 : Parley.talkChance(s, s.actors[id], s.actors[targetId])) : null),
       mindIntel: (s, viewerId) => (MindDuel ? MindDuel.intel(s, viewerId) : null),   // Mind duel: window data for the UI
+      sumoView: (s) => H.SumoPicks?.view(s) || null,   // TR1: a pick bout as the player may know it: no coming pick, no habit before it is named
       placeCivilian: (s, spec) => H.Civilian.present(s, spec),
       touristTestOptions: () => ({ encounter:"firstWall",title:"The Tourist · postcard test",seed:5,tourist:{at:[2,3]},startingActor:"player",arenaData:{name:"Camera Garden",map:Array(8).fill("............"),objects:[{id:"fern",kind:"plant",type:"Fern",form:"groundcover",material:"plant",x:5,y:1,hp:12,blocksMove:false}]},participants:[{id:"player",character:"warden",side:"player",at:[5,3]},{id:"student",character:"student",side:"enemy",at:[10,6]}] }),
       refugeLabTestOptions: () => H.refugeLabTestOptions(),   // Growth Gap GG1 lab (queries.js)

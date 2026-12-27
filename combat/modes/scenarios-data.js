@@ -33,6 +33,7 @@
 //   lendTenant: exileId                                 the exile lodges with the player at Guest for this battle only, borrowed: it settles nothing (Exile T0a: Aziza)
 //   lendTenantCoherence: n, lendTenantFamiliar: true    optional overrides on lendTenant: set starting coherence and allow Familiar call while staying borrowed (settles nothing)
 //   lend: [summonId...]                                 summons lent to the player for this battle only (Tandem T2b: the Mosaic); never an unlock
+//   playAs: classId                                     the player fights as this class, in its own kit, for this battle only (The Tide Sample); nothing is written to the account
 //   lendConcept: conceptId, lendPrimary: conceptId      concepts lent as the player's secondary / primary for this battle only (Prophecy S2; Chef W2); never an unlock
 //   lendForm: "colossus"                                a form the player may grow in this battle only (engine/colossus.js); never an unlock
 //   quiet: true                                        a quiet duel: no rolled ally, no event arrivals (participants or schedule); weather stands. Teaching duels (SC22+).
@@ -919,21 +920,19 @@
         result: { player: "The last note lands. The soldier is down.", enemy: "He hit you between the Tune and the piece.",
           none: "The rounds run out with the strings still humming." } } },
 
-    // Sumo match S1 (cursor-sumo-match-spec; R-20261109-20, R-20261115-53): one bout on a dohyō laid over Tileset Court's centre dais. Win by
-    // ring-out (shove the foe off the clay) or submission; stepping off the clay yourself loses. The Yokozuna is the featured foe (Decision 2).
+    // Sumo match S1 (cursor-sumo-match-spec; R-20261109-20, R-20261115-53): one bout on a dohyō laid over Tileset Court's centre dais. TR2
+    // (R-20261226-16): `picks` makes it a run of hidden picks, Charge, Grip or Sidestep (modes/sumo-picks.js); lose one at the edge and you are out. The Yokozuna is the featured foe (Decision 2).
     sumoBout: { id: "sumoBout", name: "Sumo Match", minTier: 1, weight: 1,
       arenas: ["tilesetCourt"],
-      dohyo: { name: "Dohyō Court", centre: [6, 4], radius: 2.5, apron: 3.7, marks: [[5, 4], [7, 4]] },   // 21 clay tiles, a turf apron round them
+      dohyo: { name: "Dohyō Court", centre: [6, 4], radius: 2.5, apron: 3.7, marks: [[5, 4], [7, 4]], picks: true },   // 21 clay tiles, a turf apron round them
       foes: { fixed: ["oni_yokozuna"] },
-      lendConcept: "elasticity",   // Elasticity lent as the secondary for this bout only (Shockwave, Leaping Strike shove), so every class has a ring-out in hand
       quiet: true,
       mode: "sumo",
       objective: { kind: "classic" },
       text: {
-        open: "Salt on the clay, a ring of straw, one opponent. Push them out of the ring or make them tap out. If you step off the clay, you lose.",
-        mid: { when: { round: 3 }, text: "The edge is closer than it looks. Shove when they stand near it; never back onto the apron." },
-        result: { player: "The bout is yours: the other corner is done, and you are still standing on the clay.", enemy: "The bout goes to the other corner.",
-          none: "Nobody takes the bout: the rounds run out, or both corners leave the ring together." } } },
+        open: "Salt on the clay, a ring of straw, one opponent. Charge beats Grip, Grip beats Sidestep, Sidestep beats Charge. Watch what they do after each pick.",
+        mid: { when: { habitNamed: true }, text: "They have a habit. Watch what they do next." },
+        result: { player: "The bout is yours.", enemy: "The bout goes to the other corner.", none: "Nobody takes the bout." } } },
 
     theRingOfLaw: { id: "theRingOfLaw", name: "The Ring of Law", minTier: 2, weight: 1,   // teaching Bearer Law BL1 (claude-bearer-law-spec; R-20261204-01): Magistrate walks with a Commandment on line against a mostly-line kit (Sightline + Barrier lent). Appended last (C11); tier 2 so tier-1 lists stay pinned
       arenas: ["punchbowlRim"],
@@ -1263,11 +1262,14 @@
       arenas: "any", foes: { door: true }, noExtraFoes: true,
       objective: { kind: "pursuit", steps: [
         { branch: "police", clock: 8, exitAt: 10, seats: [{ who: "police_officer", life: 100 }, { who: "policeOfficer", life: 100 }] },
+        { branch: "military", clock: 12, exitAt: 10, seats: [   // PP2, R-20261223-125, R-20261224-03: 60 life each, and one of the Soldier's two kits each
+          { who: "soldier", name: "Special Operations Officer", life: 60, sprite: "special-ops-officer", gun: { name: "Service rifle", kind: "assault", range: 5, cap: 6 }, kit: { primary: "inertia", secondary: "barrier" } },   // the rifle is in the picture, so it is in the game (R-20261213-49)
+          { who: "heavy_soldier", life: 60, kit: { primary: "threshold", secondary: "inertia" } }] },
       ] },
       text: {
         open: "The police want you for questioning. You can fight them, you can give yourself up (it's under Talk) and let a court hear it, or you can run. The way out is marked. Running wins nothing and leaves a warrant.",
         mid: { when: { round: 3 }, text: "The way out is still marked. You don't have to win this." },
-        result: { player: "Nobody is left to take you in. The street goes quiet.", enemy: "The police have you now.",
+        result: { player: "Nobody is left to take you in. The street goes quiet.", enemy: "They have you now.",
           none: "Nobody is taken in today." } } },
     // The Somatic Colossus (claude-somatic-colossus-spec C1, C2). Appended last, as above.
     theBorrowedBody: { id: "theBorrowedBody", name: "The Borrowed Body", minTier: 1, weight: 1,
@@ -1282,6 +1284,20 @@
         mid: { when: { round: 2 }, text: "Its Strikes reach two tiles from any edge. The soldiers aim at its arms and legs: your status card says which parts are hurt, and only one wound a round can land. A second maimed part breaks it and leaves your next turn a short one. Letting go first is free, but you can't grow it twice." },
         result: { player: "The soldiers are down. The roots loosen, and what is left standing is you.", enemy: "Even a body that size can be brought down. The roots let you go gently.",
           none: "The rounds run out, and the green thing takes its body back." } } },
+    // The Marine Chemist's lesson (gemini-marine-chemist-spec MC1): swear, lay a swale from the shallows, let it drink the shot, spend the note. Appended last, as above.
+    theTideSample: { id: "theTideSample", name: "The Tide Sample", minTier: 1, weight: 1,
+      arenas: ["canalGarden"], phase: "day", weather: "sunny", startAt: [6, 5], playAs: "marine_chemist",
+      foes: { fixed: ["tactical_operative"], at: [[11, 5]], holdTurns: 3 },   // it keeps its tile for its first two turns, so its shot comes straight down the row
+      clear: [5, 6, 7, 8, 9, 10, 11].map((x) => [x, 5]),
+      quiet: true,
+      objective: { kind: "classic" },
+      text: {
+        open: "You are the Marine Chemist today, standing in the shallows with a Tactical Operative across the canal. Swear a vow on your techniques first (giving up your Guard is price enough), because your notes only count while a promise holds. Then lay a Bioswale between you and the Operative. It drinks the first shot that crosses it.",
+        mid: { when: { round: 2 }, text: "When your swale drinks a shot while your vow holds, you gain 1 Inspiration. Spend it on Reagent Catalyst, and your next Bioswale and Reagent Beam that turn cost nothing. A foe standing in water moves one tile less after the Beam." },
+        result: { player: "The Operative is down, and you have a clean page of notes.",
+          ways: { terms: "The Operative puts the rifle away. You both make a note of it.", sealed: "The seal closes over the Operative, and the canal is quiet.", fled: "The Operative packs up and goes. The sample is yours." },
+          enemy: "You are down. A swale only stops a straight shot, and only one: lay the next before you need it.",
+          none: "The rounds run out. The tide will be here tomorrow." } } },
   };
 
   return { SCENARIOS, LAW };

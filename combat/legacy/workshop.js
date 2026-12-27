@@ -229,7 +229,7 @@
     if(!l.scribed.some(d=>d.id===id&&d.workshop))return {ok:false,error:"Choose an inscribed workshop blueprint.",account};
     if(m.held.includes(id))return {ok:true,account};
     // B2c (landing 1): a free desk slot, then a free general slot; only a full memory asks for a replacement.
-    if(needsReplace(account)){if(!replace||!m.held.includes(replace))return {ok:false,error:"Memory is full. Choose which technique to replace.",account};m.held=m.held.filter(x=>x!==replace);m.forgotten[replace]=true;}
+    if(needsReplace(account)){if(!replace||!LB.heldNow(l).includes(replace))return {ok:false,error:"Memory is full. Choose which technique to replace.",account};m.held=m.held.filter(x=>x!==replace);m.forgotten[replace]=true;}
     m.held.push(id);delete m.forgotten[id];return {ok:true,account:{...account,legacy:l}};
   }
   const needsReplace=(account)=>{const u=LB.memoryUse(account);return !u.deskFree&&!u.generalFree;};

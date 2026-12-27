@@ -3,7 +3,7 @@
 // the chosen skill does, needs and costs. It replaces the Perks list (ui.js opens it from the character sheet and the Ledger House). The rules
 // are in skill-trees.js; the look is Palace Night (.cc-skills in combat.css).
 //
-//   card(account)     the character sheet's Skills card: points to spend, ranks in each tree, and the button
+//   card(account)     the character sheet's Skills card: points to spend, each tree's level and ranks, and the button
 //   mount(host, ctx)  draw and wire; ctx = { account(), setAccount(a), back(), backLabel, tree, trees }   `trees` stands in for treesFor() in a test
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./skill-trees.js"), require("./skill-icons.js"), require("./account.js"));
@@ -26,7 +26,7 @@
 
   function card(account) {
     const n = T.accountPoints(account);
-    return `<section class="cc-gaia-regard cc-skills-card"><h3>Skills · ${count(n, "account")}</h3><ul>${Object.values(T.treesFor()).map((t) => { const [have, all] = ranks(account, t); return `<li><b>${esc(t.name)}</b> ${have} of ${all} ranks</li>`; }).join("")}</ul><p><button type="button" id="ccSheetSkills">Open Skills</button></p></section>`;
+    return `<section class="cc-gaia-regard cc-skills-card"><h3>Skills · ${count(n, "account")}</h3><ul>${Object.values(T.treesFor()).map((t) => { const [have, all] = ranks(account, t); return `<li><b>${esc(t.name)}</b> level ${T.levelOf(account, t.id)} · ${count(T.pointsOf(account, t.id), t.name)} · ${have} of ${all} ranks</li>`; }).join("")}</ul><p><button type="button" id="ccSheetSkills">Open Skills</button></p></section>`;
   }
 
   function node(account, tree, k, trees, picked) {
@@ -39,8 +39,8 @@
   function band(account, tree, tier, trees, pick) {
     const list = tree.skills.filter((k) => k.tier === tier); if (!list.length) return "";
     const wide = Math.max(0, ...tree.skills.map((k) => k.at?.[0] || 0));   // every band as wide as the widest, so a line runs straight from tier to tier
-    const shut = T.rules.growing && T.levelOf(account, tree.id) < tree.tiers[tier];
-    return `<section class="cc-skill-band${shut ? " is-shut" : ""}" data-tier="${tier}"><div class="cc-skill-grid${wide ? " is-placed" : ""}"${wide ? ` style="grid-template-columns:repeat(${wide}, 108px)"` : ""}>${list.map((k) => node(account, tree, k, trees, k.id === pick)).join("")}</div><h4><span>${TIERS[tier]}</span>${T.rules.growing ? `<small>Level ${tree.tiers[tier]}</small>` : ""}</h4></section>`;
+    const shut = T.levelOf(account, tree.id) < tree.tiers[tier];
+    return `<section class="cc-skill-band${shut ? " is-shut" : ""}" data-tier="${tier}"><div class="cc-skill-grid${wide ? " is-placed" : ""}"${wide ? ` style="grid-template-columns:repeat(${wide}, 108px)"` : ""}>${list.map((k) => node(account, tree, k, trees, k.id === pick)).join("")}</div><h4><span>${TIERS[tier]}</span><small>Level ${tree.tiers[tier]}</small></h4></section>`;
   }
 
   // What the chosen skill asks for, besides points: [words, met].
@@ -62,7 +62,7 @@
     const pick = k.choice === "summon" && state === "open" ? `<label>Summon <select data-seat-pick>${account.order.filter((x) => !held.includes(x)).map((x) => `<option value="${esc(x)}">${esc(nameOf(x))} · level ${A.rules.unlockLevels[account.order.indexOf(x)]}</option>`).join("")}</select></label>` : "";
     const why = no && state !== "full" && !asks.some(([, met]) => !met) ? `<p class="cc-skill-no">${esc(no)}</p>` : "";
     // A general tree's tier holds back its own points, never the skill: account points still pay.
-    const tier = T.rules.growing && tree.kind === "general" && state !== "full" && !T.tierOpen(account, tree, k) ? `<p class="cc-muted">Account points only, until ${esc(tree.name)} level ${tree.tiers[k.tier]}.</p>` : "";
+    const tier = tree.kind === "general" && state !== "full" && !T.tierOpen(account, tree, k) ? `<p class="cc-muted">Account points only, until ${esc(tree.name)} level ${tree.tiers[k.tier]}.</p>` : "";
     return `<div class="cc-skill-pane" id="ccSkillPane"><header><i class="cc-skill-face">${Icons.svg(k.id)}</i><div><h3>${esc(k.name)}</h3><p class="cc-skill-kind">${k.kind === "active" ? "Active" : "Passive"} skill · rank ${have} of ${k.cap}</p></div></header>
       ${asks.length ? `<dl><dt>Requires</dt>${asks.map(([words, met]) => `<dd class="${met ? "is-met" : "is-unmet"}">${esc(words)}</dd>`).join("")}</dl>` : ""}
       <p class="cc-skill-text">${esc(k.text)}</p>${pick}${tier}${why}
@@ -72,7 +72,7 @@
 
   function purse(account, tree, taking, trees) {
     const lvl = T.levelOf(account, tree.id), per = T.rules.xpPerLevel, xp = Math.max(0, account.trees?.[tree.id]?.xp || 0) % per, r = T.respec(account, tree.id, { trees });
-    const own = T.rules.growing ? `<dl class="cc-skill-level"><dt>${esc(tree.name)} level</dt><dd>${lvl}</dd><dt>To the next</dt><dd>${xp} of ${per} XP</dd></dl><div class="cc-skill-bar"><i style="width:${(xp / per) * 100}%"></i></div><p class="cc-muted">Grows from: ${esc(tree.track)}</p><dl class="cc-skill-points"><dt>${esc(tree.name)} points</dt><dd>${T.pointsOf(account, tree.id)}</dd></dl>` : "";
+    const own = `<dl class="cc-skill-level"><dt>${esc(tree.name)} level</dt><dd>${lvl}</dd><dt>To the next</dt><dd>${xp} of ${per} XP</dd></dl><div class="cc-skill-bar"><i style="width:${(xp / per) * 100}%"></i></div><p class="cc-muted">Grows from: ${esc(tree.track)}.${tree.deeds ? ` Each deed pays up to ${T.rules.deedCap} times a battle.` : ""}</p><dl class="cc-skill-points"><dt>${esc(tree.name)} points</dt><dd>${T.pointsOf(account, tree.id)}</dd></dl>`;
     const gone = r.account ? (account.unlocked || []).filter((x) => !r.account.unlocked.includes(x)) : [], stays = tree.skills.filter((k) => T.kept[k.id] && T.rankOf(account, k.id));
     const back = !ranks(account, tree)[0] ? "" : !r.account ? `<p class="cc-muted">${esc(r.error)}</p>` : taking
       ? `<div class="cc-skill-take"><p>You unlearn this tree, and ${both(r.tree, r.accountPoints, tree)} come${r.tree + r.accountPoints === 1 ? "s" : ""} back.${stays.map((k) => ` ${esc(k.name)} stays: ${esc(T.kept[k.id])}.`).join("")}${gone.length ? ` ${esc(gone.map(nameOf).join(", "))} leaves your palace.` : ""} You can do this for one tree, once between battles.</p><button type="button" data-take="yes">Take the points back</button><button type="button" data-take="no">Keep my skills</button></div>`

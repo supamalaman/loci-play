@@ -843,6 +843,7 @@
             u.lf = Math.max(AB()?.bleedFloor(s, u, abDeps()) || 0, u.lf - share); u.lastDamageType = damageType; concentrationCheck(s, u, beforeShare - u.lf); H.Instinct.painCheck(s, u, beforeShare - u.lf);
             if (src?.id && src.id !== u.id && beforeShare > u.lf) u.lastHit = { by: src.id, round: s.round };   // C6 retaliation: remember who hurt you
             if (potency > 0 && beforeShare > u.lf) u.ego = Math.min(1, Math.max(0, (u.ego ?? 0.5) - (mult >= 0.99 ? 0.12 : 0.03)));   // C7 ego
+            H.steadyNerve?.(s, u);
             if(beforeShare>u.lf) u.pain={v:Math.min(1,(u.pain?.v||0)*Math.pow(0.5,Math.max(0,s.round-(u.pain?.round||s.round)))+(beforeShare-u.lf)/(u.maxLF||30)),round:s.round};
             log(s, { kind: "damage", actor: src?.id || null, target: u.id, at: [u.x,u.y], amount: beforeShare-u.lf, damageType,
               text: lashed ? `${u.name} takes ${beforeShare - u.lf} LF of the blow through Make Fast.` : carried && u === carrier ? `${u.name} carries ${beforeShare-u.lf} LF of the blow through the link, ${weakest.name}'s share included.` : `${u.name} shares ${beforeShare-u.lf} LF of the blow through ${summonRules?.data?.summons?.mitsuko?.name || "Mitsuko"}'s link.`,
@@ -902,8 +903,10 @@
       if (src?.id && src.id !== tgt.id && potency > 0) {
         const landed = before > tgt.lf || sharedVictims.some(u => u.lastHit?.by === src.id && u.lastHit.round === s.round);
         src.ego = Math.min(1, Math.max(0, (src.ego ?? 0.5) + (landed ? 0.08 : -0.15)));
+        H.steadyNerve?.(s, src);
       }
       if (potency > 0 && before > tgt.lf) tgt.ego = Math.min(1, Math.max(0, (tgt.ego ?? 0.5) - (mult >= 0.99 ? 0.12 : 0.03)));
+      if (before > tgt.lf) H.steadyNerve?.(s, tgt);   // Thrill Seeker: the blow that hurts him is the blow that wakes him
       // The Perimeter Guardian's true form (summons-data.js trueForm.adapt): a type that wounds it is resisted a step more from then on.
       const adapt = tgt.trueFormTraits?.includes("whatHuntedMe") && tgt.lf > 0 && before > tgt.lf ? summonRules?.data.summons[tgt.summon?.key]?.trueForm?.adapt : null;
       if (adapt) {
@@ -1149,6 +1152,7 @@
         const swaleEdge = findOpp("swale", inst.concept, "negates", "line");
         s.barriers = s.barriers.filter((x) => x !== b);
         if (swaleEdge) edgeUsed(s, swaleEdge.id);
+        if (owner) ClassRuntime?.marine?.absorbed(s, owner, src, inst, b, H);   // Field Protocol (Marine Chemist MC1): the trait pays its bearer, whoever it is
         if (owner?.character === "bear_anchor" && !owner.defeated && b.concept === "swale" &&
             inst.delivery === "line" && H.waveFoe(s, owner, src)) {
           H.Inspiration.cash(s, owner, "Backwash!");

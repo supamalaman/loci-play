@@ -69,10 +69,10 @@
       if (H.seededChance(`${s.seed}:coprespond:${(s.copN || 0) + 1}`) >= 0.5) return;
       s.copN = (s.copN || 0) + 1;
       const danger = H.dist(s, src.x, src.y, tgt.x, tgt.y) <= Roster.RULES.dangerTiles;   // the one who did it still stands near them: somebody to hold the line comes first
-      const [who] = Roster.responders(reason, { danger, seats: 1 }), id = `officer-${s.copN}`, ch = C.characters[who], soul = H.soulMaxFor(s.rules, ch.soulKind, who, ch.traits);
+      const [who] = Roster.responders(reason, { danger, seats: 1 }), id = `officer-${s.copN}`;
       const [a] = Roster.send(s, H, { branch: "police", reason, target: src.id, by: tgt.id, near: tgt, seats: [{
         who, id, name: `Officer ${s.copN}`, life: 80, pockets: pickupRules?.rules?.slots || 2,
-        from: s.actors.player || Object.values(s.actors)[0], with: { soul, maxSoul: soul, soulKind: ch.soulKind || null } }] });
+        from: s.actors.player || Object.values(s.actors)[0] }] });
       if (!a) { log(s, { kind: "faction", text: "The call goes out, but no unit can reach the scene." }); return; }
       log(s, { kind: "faction", actor: id, target: src.id, tiles: [[a.x, a.y]], text: Roster.cameFor(s, H, [a.id], src.id, reason), why: ["The officer stays hostile until the offender is subdued."] });
     },

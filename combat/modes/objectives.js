@@ -148,12 +148,12 @@
     }
     if (o.kind === "pursuit") {
       const p = setup.pursuit; if (p?.verdict === "acquitted") return { winner: "none", parted: true, reason: "Acquitted. The charges are dropped, and you walk away." };
-      if (p?.verdict === "convicted") return { winner: "enemy", convicted: true, nonLethal: true, reason: "Guilty, and you accept it. The police lead you out." };   // convicted: no Seeds, like an acquittal (account/loot.js)
+      if (p?.verdict === "convicted") return { winner: "enemy", convicted: true, nonLethal: true, reason: "Guilty, and you accept it. You are led out." };   // convicted: no Seeds, like an acquittal (account/loot.js)
       if (!p || p.step < 0 || snap.court) return null;   // nobody has come yet, or the court is sitting: nothing is decided until it has
       const hero = snap.units.find((u) => u.id === (setup.hero || "player"));
       if (alive(hero) && snap.round >= p.opens && inZone(setup.exits, hero)) return { winner: "none", parted: true, fled: true, reason: "You got away. There is a warrant out for you." };
       if (p.step >= o.steps.length - 1 && !enemyStanding(snap)) return win("cleared", "Nobody is left to take you in.");
-      if (p.spent) return lose(alive(hero) ? "You are surrounded, and the court won't sit again today." : "The time is up, and the police take you in.");
+      if (p.spent) return lose(alive(hero) ? "You are surrounded, and the court won't sit again today." : "The time is up, and you are taken in.");
       return null;
     }
     return null;

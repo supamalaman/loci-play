@@ -206,87 +206,87 @@
   "portrait-neutral.png": {
    "pixel_size": [
     144,
-    208
+    197
    ],
    "alpha_bounds": [
     4,
     4,
     140,
-    204
+    193
    ],
    "foot_point_px": [
     72.0,
-    204
+    193
    ],
-   "sha256": "4c2573b3905099f4119668b175906c06fa275aba1f9da86fc7a8ef0437d42bb0"
+   "sha256": "b66a5fc9242250c403af353397905b90df4c79b8bb7ccc5ebdb34536d9b995c8"
   },
   "portrait-happy.png": {
    "pixel_size": [
     148,
-    208
+    197
    ],
    "alpha_bounds": [
     4,
     4,
     144,
-    204
+    193
    ],
    "foot_point_px": [
     74.0,
-    204
+    193
    ],
-   "sha256": "3ce5710026b2931d381b1b0fff89a856b74b56ca27d18ef9276b192eff46ac7e"
+   "sha256": "276bdc0546df103fc72b1c51dcf7a0ca11d475d6e8498ed9ddf81d897fb8778c"
   },
   "portrait-angry.png": {
    "pixel_size": [
     148,
-    208
+    197
    ],
    "alpha_bounds": [
     4,
     4,
     144,
-    204
+    193
    ],
    "foot_point_px": [
     74.0,
-    204
+    193
    ],
-   "sha256": "e1d6a6f86276dab953e32acf73787f86bcb193887f8746808b1558dbc2e5bce1"
+   "sha256": "772462a89a5ede2298d8b324029f01a000bef1f622c1c640a886707f614519d3"
   },
   "portrait-sad.png": {
    "pixel_size": [
     194,
-    206
+    194
    ],
    "alpha_bounds": [
     4,
     4,
     190,
-    201
+    190
    ],
    "foot_point_px": [
     97.0,
-    201
+    190
    ],
-   "sha256": "9fedfcf45202b36e737eec470f15db86e76bfd720c8b5b80a78950b801368398"
+   "sha256": "f6f6b3f7398abace3be911efd8efb7e02cac5f1aa6e7ed396594bf43f422f87e"
   },
   "portrait-surprised.png": {
    "pixel_size": [
     201,
-    206
+    194
    ],
    "alpha_bounds": [
     4,
     4,
     197,
-    200
+    190
    ],
    "foot_point_px": [
     100.5,
-    200
+    190
    ],
-   "sha256": "da6f745d67e48cd98c015e5c23b014d38800eae834092c0d5e7224b7fa92c1e4"
+   "sha256": "ad23b7078f70f3a92f1008ecc101b7cf07d3ea11346e9ed7d04dddbc509c96d3"
   }
  },
  "cleanup": "2026-11-04 chrome strip (frame bars, caption lines, corner specks)"

@@ -97,6 +97,7 @@
       a.status.lineageLedger = { members: [{ user: p.a.user, ability: p.a.ability }, { user: p.b.user, ability: p.b.ability }], feature: p.feature, result: res, until: a.ownerTurns + LEDGER_TURNS }; text += " The pair is entered in the Lineage Ledger.";
     }
     if (res === L.OUTCOMES.CONSERVED) {
+      H.verified?.(s, a);   // Field Protocol (Marine Chemist MC1)
       // The active CONSERVED pair (what Conserved Joint needs): this verification, until the end of the caster's second following turn; a newer one replaces it.
       a.status.conservedPair = { members: [{ user: p.a.user, ability: p.a.ability }, { user: p.b.user, ability: p.b.ability }], feature: p.feature, until: a.ownerTurns + 2 };
       if (recip && !recip.defeated) {

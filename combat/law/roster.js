@@ -19,11 +19,11 @@
   else root.ConceptCombatRoster = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   // job: arrest (reaches the wanted and cuffs), hold (keeps the wanted from moving), cover (stays back and shoots).
-  // leads: 1 takes command first, then 2; 0 never leads. A row with `waits` has no character yet: that slice adds it.
+  // leads: 1 takes command first, then 2; 0 never leads. A row with `title` serves under that name and not the character's.
   const BRANCHES = {
     police: [{ id: "detective", job: "cover", leads: 1 }, { id: "police_officer", job: "arrest", leads: 2 }, { id: "policeOfficer", job: "hold", leads: 0 }],
     fbi: [{ id: "fbi_agent", job: "arrest", leads: 1 }, { id: "tactical_operative", job: "cover", leads: 2 }],
-    military: [{ id: null, title: "Special Operations Officer", job: "arrest", leads: 1, waits: "muse-police-pursuit-spec#PP2" }, { id: "soldier", job: "hold", leads: 2 }],
+    military: [{ id: "soldier", title: "Special Operations Officer", job: "hold", leads: 1 }, { id: "heavy_soldier", job: "hold", leads: 2 }],   // neither can cuff (police pursuit PP2)
     department: [],   // the seven choose their own lineup: claude-department-agents-spec#DA1 adds the rows
   };
   const idsOf = (branch) => (BRANCHES[branch] || []).map((r) => r.id).filter(Boolean);
@@ -44,10 +44,11 @@
     return [...first, "detective"].slice(0, seats);
   }
   const REASONS = { harm: "harming a civilian", officerHarmed: "attacking an officer", take: "having the take", villain: "villainy", call: "a call to the precinct", questioning: "questioning", warrant: "an open warrant" };
-  const BANNER = { police: "Police", fbi: "FBI" };
+  const BANNER = { police: "Police", fbi: "FBI", military: "Military" };
+  const titled = (u) => Object.values(BRANCHES).some((rows) => rows.some((r) => r.id === u.character && r.title === u.name));
   const listed = (names) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   function cameFor(s, H, ids, targetId, reason) {
-    const title = (u) => { const t = H.C.characters[u.character]?.name; return t && t !== u.name ? `${u.name} (${t})` : u.name; };
+    const title = (u) => { const t = H.C.characters[u.character]?.name; return t && t !== u.name && !titled(u) ? `${u.name} (${t})` : u.name; };
     return `${listed(ids.map((id) => s.actors[id]).filter(Boolean).map(title))} came for ${s.actors[targetId]?.name || "somebody gone"}: ${REASONS[reason] || "the court's sentence"}.`;
   }
   // The banner's copy of that line, for the round they walk in.
@@ -103,22 +104,27 @@
   const blank = () => ({ arrivesFor: null, summonGroup: null, beliefStrength: 0, beliefSummonUsed: false, birdMountain: { charge: 0, red: null, feast: null, vows: {} }, bossAbilityIds: [],
     bristleconeUsed: false, earthStock: 0, flowOn: false, focus: null, heldFragments: [], inspiredBy: {}, lanyardUsed: false, lastChargeConcept: null, lastDamageType: null, lastRecoverTurn: -99,
     lastTechniqueConcept: null, pendingSwap: null, perkApAdd: 0, quickenedSpent: {}, teleology: { heading: null, phiDebt: 0, servings: {} }, titles: [], walkedThisTurn: 0, waterContact: null, waterDepth: "dry", waterSafeAt: null });
-  // The one body. A seat says what is its own: id, name, life, pockets, role, and `with` for fields only that caller sets.
+  // The one body. A seat says what is its own: id, name, life, pockets, role, sprite, gun, and `with` for fields only that caller sets.
+  // Their traits, and what those change, are settled the way battle start settles them (engine.js create), so somebody the law sends is the
+  // same person whichever way they come in (R-20261224-03 D12). Their life is the number the seat names. They walk in ready to react.
   // A caller that has always started from the player's fresh body passes `from`; anybody else starts from nothing.
   function body(s, H, seat, at, { target, side, arrivesRound }) {
     const row = H.C.characters[seat.who], config = !row.primary && row.configs?.length ? copy(row.configs[0]) : null;   // a row with only configs takes its first, as the engine seats one (loop 1a2a80a6039)
-    const ch = config ? { ...row, ...config, name: row.name } : row, later = arrivesRound != null, soul = s.rules.soul?.max ?? null;
+    const ch = config ? { ...row, ...config, name: row.name } : row, later = arrivesRound != null;
+    const drawn = H.insightRules?.profileTraitIds?.(seat.who, s.seed) || [], traits = [...new Set([...(ch.traits || []), ...drawn])];
+    const { passives, traitMods } = H.traitPassives(drawn, {}, { seed: s.seed, characterKey: seat.who });
+    const maxPF = s.rules.maxPF + (passives.maxPFAdd || 0), soul = H.soulMaxFor(s.rules, ch.soulKind, seat.who, traits);
     return Object.assign(seat.from ? H.freshBody(seat.from, s) : blank(), {
-      id: seat.id, character: seat.who, name: seat.name || ch.name, category: seat.category || "civilian", side, sprite: ch.sprite,
+      id: seat.id, character: seat.who, name: seat.name || ch.name, category: seat.category || "civilian", side, sprite: seat.sprite || ch.sprite,
       ai: seat.who, controller: "ai", posture: "aggressive", permanentAlly: false, selectedConfig: config,
-      x: at[0], y: at[1], maxLF: seat.life, lf: seat.life, pf: s.rules.maxPF, maxPF: s.rules.maxPF, ultimateCharge: 0,
+      x: at[0], y: at[1], maxLF: seat.life, lf: seat.life, pf: maxPF, maxPF, ultimateCharge: 0,
       primary: ch.primary, secondary: ch.secondary, reserve: [], reserveSlots: 0, lens: copy(ch.lens || {}), level: 1, xp: 0, proficiency: 1,
-      traits: [...new Set([...(ch.traits || []), ...(config ? H.insightRules?.profileTraitIds?.(seat.who, s.seed) || [] : [])])], passives: {}, abilities: [], aiAbilities: null, learned: [], inventory: [], inventoryCapacity: seat.pockets ?? 2,
-      reaction: 0, ownerTurns: 0, boss: null, size: null, massive: false, tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0,
+      traits, passives, beliefStrength: traitMods.beliefStrength || 0, orgonite: null, gun: H.gunMagazine(passives, seat.id, null, seat.gun ? { gun: seat.gun } : ch).gun, abilities: [], aiAbilities: null, learned: [], inventory: [], inventoryCapacity: (seat.pockets ?? 2) + (passives.battleSlotsAdd || 0),
+      reaction: s.rules.reactionsPerRound, ownerTurns: 0, boss: null, size: null, massive: false, tempo: 0, tempoCapacity: 0, bankedTempo: 0, tempoDebt: 0, tempoSpent: 0, actionsThisTurn: 0,
       moved: false, acted: false, guardUsedThisTurn: false, defeated: later, notArrived: later, arrivesRound: arrivesRound ?? null,
       eventActor: !!seat.role, eventRole: seat.role || null, aggressive: true, persuaded: false, standDownUntil: null, willpower: 10, maxWillpower: 10,
       hunting: target, forceTarget: target, forceTargetUntil: 999,
-      vows: [], rite: null, riteAugment: null, inspiration: 0, role: null, audition: null, typecast: null, bond: null, soul, maxSoul: soul, husk: false,
+      vows: [], rite: null, riteAugment: null, inspiration: 0, role: null, audition: null, typecast: null, bond: null, soul, maxSoul: soul, soulKind: ch.soulKind || null, husk: false,
       status: Object.fromEntries(NO_STATUS.map((k) => [k, null])),
     }, later ? { arrivesFor: target } : {}, seat.with || {});
   }
@@ -133,6 +139,8 @@
     spots.forEach((at, i) => {
       const a = body(s, H, wanted[i], at, { target, side, arrivesRound }), id = a.id;
       s.actors[id] = a;
+      H.armDrilledPucks(s, [a]);   // a drilled arrival gets their one puck; a clone still gets none
+      if (H.insightRules) { const deck = H.insightRules.buildDeck({ key: a.character, kind: "character" }, { seed: s.seed }); s.insight.decks[id] = deck; s.insight.knowledge[id] = H.insightRules.spawnKnowledge(deck); }   // somebody to Observe, as at battle start
       if (!a.notArrived) H.wheelhouseSettle?.(s, a, H.C.characters[a.character]);   // a hotbuild badge rolls on arrival, like any NPC spawn (W0a)
       if (!s.order.includes(id)) s.order.push(id);
       s.disclosures[id] = {}; s.knowledge[id] = {}; s.observedAbilities[id] = [];

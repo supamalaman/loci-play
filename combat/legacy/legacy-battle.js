@@ -148,19 +148,34 @@
   }
   function carry(legacy, { battle = null } = {}) {
     const l = fresh(legacy);
-    return { bonuses: bonuses(l), memory: l.memory.held.slice(), scribed: l.scribed.filter((d) => l.memory.held.includes(d.id)).map((d) => ({ id: d.id, ability: abilityOf(d) })), battle };
+    const held = heldNow(l);
+    return { bonuses: bonuses(l), memory: held, scribed: l.scribed.filter((d) => held.includes(d.id)).map((d) => ({ id: d.id, ability: abilityOf(d) })), battle };
   }
 
   // ── The Codex: parts, scribing, memory, books, donation ──
-  const bossKey = (id) => { const m = /^boss_([a-z_]+?)_([A-Za-z]+)$/.exec(id || ""); return m ? { boss: m[1], key: m[2] } : null; };
+  // engine.js names a boss move boss_<boss>_<key>, in the sheet's own spelling, so the sheets decide what is one. Guessing
+  // from the letters missed worldGoddess and christmasVillain (R-20261226-09). Boss data is read lazily: the pages load
+  // boss-data.js after this file.
+  const bossSheets = () => (BD || globalThis.ConceptCombatBossData)?.bosses || {};
+  function bossKey(id) {
+    for (const [boss, sheet] of Object.entries(bossSheets())) {
+      const start = `boss_${boss}_`; if (!String(id || "").startsWith(start)) continue;
+      const key = id.slice(start.length);
+      if (Object.hasOwn(sheet.abilities || {}, key) || Object.hasOwn(sheet.enragedUnlocks || {}, key)) return { boss, key };
+    }
+    return null;
+  }
+  // Some older saves hold a boss art as if it were a learned move. It stays in the save, and counts for nothing: no slot,
+  // no carry, no copy, and it never pushes a real memory out. Every reader of what is held asks heldNow.
+  const mistakenHolds = (legacy) => (legacy?.memory?.held || []).filter((id) => bossKey(id));
+  const heldNow = (legacy) => (legacy?.memory?.held || []).filter((id) => !bossKey(id));
   function partsOf(id, C) {
     const bk = bossKey(id), key = bk ? bk.key : id;
     const def = C?.abilities?.[id] || (bk ? bossAbility(C, bk) : null);
     const p = TP.resolveParts(def, key); if (!p) return null;
     return { ...p, source: id, sourceName: def?.name || id, ...(bk ? { boss: true, minStrength: BOSS_STRENGTH } : {}) };
   }
-  // Boss data is read lazily: the pages load boss-data.js after this file.
-  function bossAbility(C, bk) { const B = (BD || globalThis.ConceptCombatBossData)?.bosses?.[bk.boss] || null; return B ? (B.abilities?.[bk.key] || B.enragedUnlocks?.[bk.key] || null) : null; }
+  function bossAbility(C, bk) { const B = bossSheets()[bk.boss] || null; return B ? (B.abilities?.[bk.key] || B.enragedUnlocks?.[bk.key] || null) : null; }
   const legendary = (l) => l.ledger.traditions.some((t) => t.strength >= BOSS_STRENGTH);
   const memorizable = (id, C) => !unmemorizableWhy(id, C);
   // Why a study can never be held (the Codex shows this instead of a dead end).
@@ -182,8 +197,10 @@
     if (parts.boss) {
       if (!l.journal.studies[id]?.complete) return { ok: false, error: "Finish a study of the boss's move first.", legacy: l };
       if (!legendary(l)) return { ok: false, error: `Boss arts need a legendary tradition (strength ${BOSS_STRENGTH}+).`, legacy: l };
-    } else if (!l.memory.held.includes(id)) return { ok: false, error: "Only a memorized technique can be taken apart.", legacy: l };
-    l.memory.held = l.memory.held.filter((x) => x !== id); l.memory.forgotten[id] = true;
+    } else {
+      if (!l.memory.held.includes(id)) return { ok: false, error: "Only a memorized technique can be taken apart.", legacy: l };
+      l.memory.held = l.memory.held.filter((x) => x !== id); l.memory.forgotten[id] = true;
+    }
     let serial = 1; while(l.parts.some(p => p.id === `part-${serial}-${id}`)) serial++;
     l.parts.push({ id: `part-${serial}-${id}`, ...parts });
     return { ok: true, legacy: l, parts };
@@ -230,7 +247,7 @@
   // equip and both Memory displays, so none of them can disagree.
   const isScribedIn = (l) => (held) => l.scribed.some((d) => d.id === held);
   function memoryUse(account) {
-    const M = DM || globalThis.ConceptCombatDeskMargin, l = fresh(account && account.legacy), desk = M ? M.deskSlots(account) : 1, u = L.generalUse(l.memory, isScribedIn(l), desk);
+    const M = DM || globalThis.ConceptCombatDeskMargin, l = fresh(account && account.legacy), desk = M ? M.deskSlots(account) : 1, u = L.generalUse({ held: heldNow(l) }, isScribedIn(l), desk);
     return { desk, general: u.used, slots: l.memory.slots, learned: u.learned.length,
       deskFree: u.scribed.length < desk, generalFree: u.used < l.memory.slots };
   }
@@ -238,7 +255,9 @@
   function memorizeStudy(legacy, id, C, desk = 1) {
     const l = fresh(legacy);
     if (!memorizable(id, C)) return { ok: false, error: "That technique can't be held in memory.", legacy: l };
+    const mistaken = mistakenHolds(l); l.memory.held = heldNow(l);
     const r = L.memorize(l.memory, id, l.practice[id] || 0, MEMORIZE_AT, isScribedIn(l), desk);
+    l.memory.held = [...mistaken, ...l.memory.held];
     return r.ok ? { ok: true, legacy: l, evicted: r.evicted, note: heldNote(id, C) } : { ok: false, error: `Needs practice ${r.need} (has ${l.practice[id] || 0}): finish a study and read a book, or study it twice.`, legacy: l };
   }
   // JI1f (R-20261124-13): what the Codex says beside a held instrument art. It stays memorizable, so its generic parts can still be
@@ -258,5 +277,5 @@
   const shop = (legacy, seed) => L.generateShop(fresh(legacy).ledger, { seed, slots: 3 }).map((b) => ({ ...b, price: BOOK_PRICE[b.tier] || BOOK_PRICE.drill }));
 
   return { MEMORIZE_AT, BOSS_STRENGTH, BOOK_PRICE, RIDERS, fresh, report, settle, found, shareTradition, bonuses, carry, partsOf, disassemble, transcribe, abilityOf,
-    memorizeStudy, memoryUse, buyBook, donate, revive, shop, alive, legendary, memorizable, unmemorizableWhy };
+    memorizeStudy, memoryUse, heldNow, mistakenHolds, isBossArt: (id) => !!bossKey(id), buyBook, donate, revive, shop, alive, legendary, memorizable, unmemorizableWhy };
 });

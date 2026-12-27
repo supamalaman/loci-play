@@ -62,6 +62,78 @@
   // While a scene, a narration or the foe holds the fight: the foe's name when it is the foe deciding, else a plain wait.
   const busyLine = (s, d, id) => (s.outcome ? "" : d && d.actor !== id && s.actors[d.actor] ? `${s.actors[d.actor].name} is acting…` : "…");
 
+  // ── FS2 the action, as data (muse-forum-stage-spec T2, T3, T8) ──
+  // The battle screen's own scenes (ui.js closeupScenes and boonScenes) play here instead of in the pop-up, on the same clock.
+  // Only these kinds: a dream, a talk, a lesson or an event keeps its own window. Every number is the scene's, which is the engine's.
+  const ACT = { cast: 300, hit: 850, back: 1250, vacate: 0, land: 1100 };
+  const stages = (scene) => !!scene?.source && (scene.kind === "dodge" ? !!scene.dodger : (!scene.kind || scene.kind === "boon") && !!scene.targets?.length);
+  // Who closes in: a strike (poses.js route calls it "punch") from the next tile. A shot or a cast is made from where they stand, next tile or not.
+  const runsIn = (scene) => !!scene.melee && scene.kind !== "boon" && scene.pose === "punch";
+  // What everyone in a scene is doing at `phase` ms: { id: { pose, moves: [class], number } }. `still` (reduced motion): poses and numbers, no movement.
+  function actionAt(scene, phase, still = false, again = () => false) {
+    const T = { ...ACT, cast: scene.timeline?.attack ?? ACT.cast, hit: scene.timeline?.miss ?? ACT.hit, ...(scene.kind === "dodge" ? { vacate: scene.timeline?.vacate ?? 0, land: scene.timeline?.land ?? ACT.land } : {}) };
+    const out = {}, put = (id, pose, move, number = null) => { out[id] = { pose, moves: !still && move ? [move] : [], number }; };
+    const run = runsIn(scene), hit = phase >= T.hit, src = scene.source;
+    put(src.id, !still && run && phase < T.cast ? "walk" : phase < T.back ? (phase >= T.cast || still ? scene.pose || "idle" : "idle") : "idle", run && phase < T.back ? "is-in" : null);
+    if (scene.kind === "dodge") {
+      const d = scene.dodger.before.id;
+      put(d, phase >= T.vacate && phase < T.land ? "dodge" : "idle", phase >= T.vacate && phase < T.back ? "is-aside" : null, hit ? { text: "✕ Miss", kind: "miss" } : null);
+      return out;
+    }
+    for (const t of scene.targets || []) {
+      const id = t.before.id;
+      if (scene.kind === "boon") { const n = hit ? { text: t.lf > 0 ? `+${t.lf}` : t.ward > 0 ? `Ward +${t.ward}` : (t.gained || [])[0] || "", kind: "good" } : null; if (out[id]) out[id].number = n; else put(id, "idle", null, n); continue; }
+      const guarding = !!(t.before.status?.guard || t.after.status?.guard), taken = t.amount > 0;
+      if (!hit) { put(id, "idle"); continue; }
+      const number = taken ? { text: `−${Math.round(t.amount)}`, kind: "hit" } : t.warded ? { text: `WARD −${Math.round(t.warded)}`, kind: "ward" } : { text: "0", kind: "miss" };
+      if (t.after.defeated && !again(id)) put(id, "knocked-out", "is-down", number);
+      else put(id, guarding && taken ? "block" : taken ? "flinch" : "idle", taken && phase < T.back ? "is-shaken" : null, number);
+    }
+    return out;
+  }
+  // The battle as the scene has shown it so far: before the blow lands its target still stands at full strength, and a fallen
+  // fighter keeps their place and card until the scene ends (the engine has settled the whole action before the first frame).
+  // Two blows in one action carry the same before and after, so each takes its own share here and only the last one can fell them.
+  const change = (scene, t) => (scene.kind === "boon" ? t.lf || 0 : -(t.amount || 0));
+  const hitAgain = (scenes, index, id) => scenes.slice(index + 1).some((sc) => stages(sc) && (sc.targets || []).some((t) => t.before.id === id));
+  function shownState(s, scenes, index, phase) {
+    if (!scenes?.[index]) return s;
+    const actors = { ...s.actors }, seen = {};
+    scenes.forEach((sc, i) => { if (stages(sc)) for (const t of sc.targets || []) {
+      const u = (seen[t.before.id] ||= { before: t.before, lf: t.before.lf, left: 0 });
+      if (i < index || (i === index && phase >= ACT.hit)) { u.lf += change(sc, t); u.after = t.after; } else u.left++;
+    } });
+    for (const [id, u] of Object.entries(seen)) if (actors[id]) actors[id] = u.left ? { ...u.before, lf: Math.max(0, Math.min(u.before.maxLF || Infinity, u.lf)) } : { ...u.after, defeated: false };
+    return { ...s, actors };
+  }
+  // Everyone keeps the size the map draws them at (ui/sprites.js SPRITE_SCALE), alone or in a group (Mala, 2026-12-23). The stage fits one and a half
+  // people: with someone taller in the fight everybody is drawn smaller by the same amount, so a dragon is still three times a person.
+  const TALLEST = 1.5;
+  function sizesOf(s, scale) {
+    const all = Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived).map(scale), fit = Math.min(1, TALLEST / Math.max(1, ...all));
+    return (u) => scale(u) * fit;
+  }
+  // Who stands on each side during a scene: the one acting, then up to three they reach. A side the scene leaves empty keeps its fighter.
+  function castOf(s, scene, id) {
+    const mine = s.actors[id]?.side, out = { left: [], right: [] };
+    for (const u of [scene.source, ...(scene.dodger ? [scene.dodger.before] : []), ...(scene.targets || []).slice(0, 3).map((t) => t.before)]) {
+      const list = u.side === mine ? out.left : out.right; if (!list.some((x) => x.id === u.id)) list.push(u);
+    }
+    return out;
+  }
+
+  // The painted place behind a fight (art: sprites/forum-stage). The battle's seed picks the place and its own clock the light; nothing is rolled.
+  const PLACES = ["terraces", "town", "lab", "shore"], DUSK_ROUNDS = 2;
+  function backdropFor(s) {
+    const T = s.rules?.time, clock = s.time; let light = "day";
+    if (T && clock?.phase === "night") light = "night";
+    else if (T && clock) {
+      const cycle = T.dayLength + T.nightLength, at = (((s.round - 1 - (clock.startPhase === "night" ? T.nightLength : 0)) % cycle) + cycle) % cycle;
+      if (at < T.dayLength && at >= T.dayLength - DUSK_ROUNDS) light = "dusk";
+    }
+    return `${PLACES[(s.seed >>> 0) % PLACES.length]}-${light}`;
+  }
+
   // FS1 the stage, as data (presentation only: reads the engine, prices and rolls nothing).
   // A painted backdrop with ground, one big fighter a side, a plate for everyone in
   // the fight (yours in the left corner, foes in the right), and a turn strip reading s.order. No stamina, cooldown or damage copies.
@@ -73,10 +145,10 @@
     const plate = (u, corner) => ({ id: u.id, name: u.name, side: u.side, corner,
       lf: u.lf, maxLF: u.maxLF, pf: u.pf, maxPF: u.maxPF,
       statuses: Object.keys(u.status || {}).filter((k) => u.status[k]), defeated: !!u.defeated });
-    const order = Array.isArray(s.order) ? s.order.filter((x) => s.actors[x] && !s.actors[x].defeated) : [id].concat(foes.map((f) => f.id));
+    const order = Array.isArray(s.order) ? s.order.filter((x) => s.actors[x] && !s.actors[x].defeated && !s.actors[x].notArrived) : [id].concat(foes.map((f) => f.id));
     const up = (x) => x && s.actors[x] && !s.actors[x].defeated, holder = s.order?.[s.turnIndex], turnId = up(holder) ? holder : d && up(d.actor) ? d.actor : id;   // whose turn it is, also while the other one answers
     return {
-      backdrop: "plain", ground: true,
+      backdrop: backdropFor(s), ground: true,
       fighters: [fighter(me)].concat(foes.slice(0, 1).map(fighter)),
       plates: [plate(me, "left")].concat(allies.map((u) => plate(u, "left"))).concat(foes.map((u) => plate(u, "right"))),
       strip: order.map((x) => ({ id: x, name: s.actors[x].name, now: x === turnId })),
@@ -88,8 +160,10 @@
   // plates. stageHtml IS the page the tests watch — remove the backdrop, the
   // ground, a corner, the order or the portrait and its test goes red.
   function stageHtml(st, { plate = () => "", mine = "", foe = "", gap = "", portrait = () => "", order = true } = {}) {
-    return `<div class="cc-surface-backdrop" data-backdrop="${esc(st.backdrop || "plain")}"></div>`
-      + `<div class="cc-surface-ground"></div>`
+    const painted = st.backdrop && st.backdrop !== "plain";
+    return `<div class="cc-surface-backdrop" data-backdrop="${esc(st.backdrop || "plain")}"${painted ? ` style="background-image:url('combat/sprites/forum-stage/${esc(st.backdrop)}.png')"` : ""}></div>`
+      + `<div class="cc-surface-ground${painted ? " is-painted" : ""}"></div>`
+      + (st.tint ? st.tint.sides.map((c) => `<div class="cc-surface-tint is-${c}" style="--tint:${esc(st.tint.color)}"></div>`).join("") : "")
       + (st.plates.length ? `<div class="cc-surface-plates">${["left", "right"].map((c) => `<div class="cc-surface-corner is-${c}">${st.plates.filter((p) => p.corner === c).map((p) => plate(p)).join("")}</div>`).join("")}</div>` : "")
       + `<div class="cc-surface-side">${mine}</div>`
       + `<div class="cc-surface-gap">${gap}${st.portrait ? portrait(st.portrait) : ""}</div>`
@@ -105,18 +179,20 @@
     const plate = (u) => ({ id: u.id, name: u.name, side: u.side, lf: u.lf, maxLF: globalThis.ConceptCombatInjury?.capOf(s, u) ?? u.maxLF, pf: u.pf, maxPF: u.maxPF, ap: d && d.kind === "turn" && d.actor === u.id ? u.tempo : null, apMax: d && d.kind === "turn" && d.actor === u.id ? u.tempoCapacity : null,   // AP shows on the plate of the unit whose turn it is (off its turn it read "AP 0/100": tempoCapacity is not reset; Ratline AD note on S2)
      
       statuses: Object.keys(u.status || {}).filter((k) => u.status[k]), defeated: !!u.defeated });
-    const surface = !s.outcome && !busy && d && d.actor === id ? (d.kind === "mind" ? { kind: "mind" } : SF.surfaceFor(E, s, id)) : null;
+    const surface = !s.outcome && !busy && d && d.actor === id ? (d.kind === "mind" || d.kind === "bout" ? { kind: d.kind } : SF.surfaceFor(E, s, id)) : null;
+    if (surface?.kind === "response") surface.cards = E.availableAbilities(s, id).map((a) => ({ name: a.m.name, apCost: a.m.tempoCost }));   // FS2: the ability cards stay in place under the answers
     const near = surface?.kind === "turn" && surface.foe ? surface.distance : foes.length ? Math.min(...foes.map((f) => E.geometry.dist(s, me.x, me.y, f.x, f.y))) : 0;
     const distance = foes.length ? distanceLine(near) : "";
     return {
       mine: plate(me), allies: allies.map(plate), foes: foes.map(plate), distance,
-      whose: s.outcome ? "" : surface ? (surface.kind === "response" ? "Respond" : surface.kind === "mind" ? "An argument" : "Your turn") : busyLine(s, d, id),
+      whose: s.outcome ? "" : surface ? (surface.kind === "response" ? "Respond" : surface.kind === "mind" ? "An argument" : surface.kind === "bout" ? "Your pick" : "Your turn") : busyLine(s, d, id),
       surface, ask: OPEN_ASK,
     };
   }
 
   // ── the panel ──
-  // deps: { E, state(), controlledId(s), act(action), openMap(), busy(), sprite(unit) -> html, flip(key, facingRight) -> bool, teach }
+  // deps: { E, state(), controlledId(s), act(action), openMap(), busy(), sprite(unit) -> html, flip(key, facingRight) -> bool, teach, scale(unit) -> the map's size for them,
+  //         pose(img, unit, pose, ability) -> height against idle, skip() }
   function mount(main, deps) {
     const cc = main.closest(".cc") || main;
     const el = document.createElement("section");
@@ -124,6 +200,8 @@
     main.insertBefore(el, main.querySelector(".cc-arena"));
     cc.classList.add("cc-surface-on");
     let picking = null, asking = false, shown = true;
+    let sizeNow = () => 1;
+    let playing = null, menuTall = 0;   // FS2: { scenes, index, still, phase } while an action plays
     let pressTimer = null, pressOrigin = null, suppressTarget = null, detailEl = null;
 
     const apText = (n) => (n == null ? "" : `<small>${n} AP</small>`);
@@ -131,7 +209,7 @@
       <span class="cc-surface-bar"><i style="width:${Math.max(0, Math.min(100, Math.round(100 * p.lf / (p.maxLF || 1))))}%"></i></span>
       <span class="cc-surface-stats"><span>LF <b data-lf>${p.lf}</b>/${p.maxLF}</span><span>ΦF ${p.pf}/${p.maxPF}</span>${p.ap != null ? `<span>AP ${p.ap}/${p.apMax}</span>` : ""}</span>
       ${p.statuses.length ? `<span class="cc-surface-status">${p.statuses.map(esc).join(" · ")}</span>` : ""}</div>`;
-    const figure = (u, right) => `<div class="cc-surface-figure is-big ${right ? "is-mine" : "is-foe"}">${deps.sprite(u)}<i class="cc-surface-shadow"></i></div>`;
+    const figure = (u, right) => `<div class="cc-surface-figure is-big ${right ? "is-mine" : "is-foe"}" data-figure="${esc(u.id)}" style="--scale:${+sizeNow(u).toFixed(3)}">${deps.sprite(u)}<i class="cc-surface-shadow"></i></div>`;
     const btn = (attrs, label, extra = "", disabled = false) => `<button type="button" ${attrs}${disabled ? " disabled" : ""}>${label}${extra}</button>`;
     // FM3: Ready first. "In range" is the kernel's usable targeted state; it sits in the Ready group.
     const isReady = (a) => a.signifier === "Ready" || a.signifier === "In range";
@@ -174,13 +252,18 @@
       const m = v.surface;
       if (asking) return `<div class="cc-surface-ask" role="alertdialog" aria-label="Open the map"><p>${esc(v.ask)}</p>
         ${btn('data-surface="open-yes" class="is-go"', "Open the map")}${btn('data-surface="open-no"', "Stay here")}</div>`;
+      if (playing) return `<div class="cc-surface-list cc-surface-playing"><p class="cc-surface-wait" data-playing>${esc(sceneOf().name)}</p>${btn('data-surface="skip" title="Skip the rest of this action (Escape)"', "Skip ›")}</div>`;
       if (!m) return `<p class="cc-surface-wait">${esc(v.whose)}</p>`;
       const openNote = flavorOn() ? '<span class="cc-surface-open-note">best on a bigger screen</span>' : "";
       const open = btn('data-surface="open" class="cc-surface-open"', "Open the map", `<small>full control, one way</small>${openNote}`);
       if (m.kind === "mind") return `<p class="cc-surface-wait">An argument: answer it in its own window.</p>${open}`;
-      if (m.kind === "response") return `<div class="cc-surface-list">
+      if (m.horns) return `<div class="cc-surface-list cc-surface-answer" role="group" aria-label="Respond"><p class="cc-surface-wait">${esc(m.by)}: take one way out.</p>
+        ${m.horns.map((h, i) => btn(`data-surface="r-horn" data-i="${i}"`, esc(globalThis.ConceptCombatHornPanel.label(h.horn)))).join("")}</div>${open}`;
+      if (m.kind === "bout") return `<p class="cc-surface-wait">A Sumo Match: pick your move in its own window.</p>${open}`;
+      if (m.kind === "response") return `<div class="cc-surface-list cc-surface-answer" role="group" aria-label="Respond">
         ${m.guard ? (m.guard.quick ? btn('data-surface="r-guard"', "Quick Guard", `<small>×${m.guard.quick} damage</small>`) : btn('data-surface="r-guard"', "Guard")) : ""}${m.dodge ? btn('data-surface="r-dodge"', "Dodge", apText(m.dodge.apCost)) : ""}
-        ${btn('data-surface="r-take"', "Take it")}</div>${open}`;
+        ${btn('data-surface="r-take"', "Take it")}</div>
+        <div class="cc-surface-list" data-cards-wait>${m.cards.map((c) => btn("", esc(c.name), apText(c.apCost), true)).join("")}</div>${open}`;
       if (picking) {
         const a = m.abilities.find((x) => x.id === picking);
         if (a) return `<div class="cc-surface-list"><p class="cc-surface-wait">${esc(a.name)}: on whom?</p>
@@ -214,24 +297,62 @@
         ${m.guard ? btn('data-surface="guard"', "Guard", apText(m.guard.apCost)) : ""}${m.end ? btn('data-surface="end"', "End turn") : ""}</div>${open}`;
     }
 
+    const sceneOf = () => playing.scenes[playing.index];
+    // One frame of the action, on the figures already drawn: pose, movement, the number over the target and the cards' life.
+    function frame() {
+      const scene = sceneOf(), acts = actionAt(scene, playing.phase, playing.still, (id) => hitAgain(playing.scenes, playing.index, id)), units = new Map([scene.source, scene.dodger?.before, ...(scene.targets || []).map((t) => t.before)].filter(Boolean).map((u) => [u.id, u]));
+      el.querySelectorAll(".cc-surface-tint").forEach((x) => x.classList.toggle("is-lit", playing.still || playing.phase >= ACT.cast));
+      el.querySelectorAll("[data-figure]").forEach((fig) => {
+        const a = acts[fig.dataset.figure], u = units.get(fig.dataset.figure); if (!a || !u) return;
+        const img = fig.querySelector("img"); if (img) fig.style.setProperty("--pose", deps.pose(img, u, a.pose, u.id === scene.source.id ? scene.ability : null) || 1);
+        fig.classList.toggle("is-toppled", a.pose === "knocked-out" && !/\/knocked-out[^/]*$/.test(img?.getAttribute("src") || ""));   // no fallen picture of their own: their standing one lies down
+        for (const c of ["is-in", "is-aside", "is-shaken", "is-down"]) fig.classList.toggle(c, a.moves.includes(c));
+        let n = fig.querySelector(".cc-surface-number");
+        if (a.number && !n) { n = document.createElement("b"); n.className = `cc-surface-number is-${a.number.kind}${playing.still ? " is-still" : ""}`; n.textContent = a.number.text; fig.append(n); }
+        else if (!a.number && n) n.remove();
+      });
+      if (playing.phase >= ACT.hit && !playing.landed) { playing.landed = true; render(); }
+    }
+    // How far a runner goes: to just short of the one they strike, along whichever way the stage is laid out.
+    function measureRun() {
+      const scene = sceneOf(), to = scene.dodger?.before.id || scene.targets?.[0]?.before.id, at = (id) => [...el.querySelectorAll("[data-figure]")].find((f) => f.dataset.figure === id), a = at(scene.source.id), b = to && at(to);
+      if (!a || !b || a === b) return;
+      const art = (f) => (f.querySelector(".cc-duel-art") || f).getBoundingClientRect(), p = art(a), q = art(b), dx = (q.left + q.right - p.left - p.right) / 2, dy = q.bottom - p.bottom, gap = (p.width + q.width) * .58;
+      const far = Math.hypot(dx, dy) || 1, k = Math.max(0, far - gap) / far; a.style.setProperty("--run-x", `${Math.round(dx * k)}px`); a.style.setProperty("--run-y", `${Math.round(dy * k)}px`);
+    }
+    // ui.js drives these from the same clock as the pop-up: play() on a scene's first frame, tick() on each one after, play(null) at the end.
+    // `still` (reduced motion, or Animation: Fast): the blow is shown landed for as long as the scene lasts, and nobody moves.
+    function play(scenes, index = 0, still = false) {
+      if (!shown) return;
+      if (!scenes) { if (playing) { playing = null; render(); } return; }
+      playing = { scenes, index, still, phase: still ? scenes[index].timeline?.miss ?? ACT.hit : 0, landed: still }; render();
+      if (index === 0) el.querySelector(".cc-surface-stage").scrollIntoView({ block: "nearest" });   // a phone's cards are below the stage: bring the action back into view
+    }
+    function tick(phase) { if (!shown || !playing || playing.still) return; playing.phase = phase; frame(); }
+
     function render() {
       if (!shown) return;
-      const s = deps.state(); if (!s) return;
+      let s = deps.state(); if (!s) return;
+      if (playing) s = shownState(s, playing.scenes, playing.index, playing.phase);
       const id = deps.controlledId(s), me = s.actors[id];
       if (!me) return;
-      const v = viewFor(deps.E, s, id, { busy: deps.busy() });
+      sizeNow = sizesOf(s, deps.scale);
+      const v = viewFor(deps.E, s, id, { busy: !!playing || deps.busy() });
+      if (!playing) menuTall = el.querySelector(".cc-surface-menu")?.offsetHeight || 0;
       if (!v.surface) { picking = null; asking = false; }
       const foe = v.foes[0] ? s.actors[v.foes[0].id] : null;
-      const st = stageFor(deps.E, s, id);
-      const rich = [v.mine].concat(v.allies, v.foes);
+      const st = stageFor(deps.E, s, id), cast = playing ? castOf(s, sceneOf(), id) : { left: [], right: [] };
+      if (playing && sceneOf().area) st.tint = { color: sceneOf().area, sides: ["left", "right"].filter((c) => cast[c].some((u) => sceneOf().targets.some((t) => t.before.id === u.id))) };
+      const side = (list, own, right) => { const all = list.length ? list : own ? [own] : []; return all.length > 1 ? `<div class="cc-surface-cast is-${Math.min(4, all.length)}">${all.map((u) => figure(u, right)).join("")}</div>` : all.map((u) => figure(u, right)).join(""); };
+      const rich = [v.mine].concat(v.allies, v.foes), hadFocus = el.contains(document.activeElement);
       el.innerHTML = `${flavorOn() ? stripHtml(v) : ""}<div class="cc-surface-stage">${stageHtml(st, {
           plate: (p) => { const f = rich.find((x) => x && x.id === p.id); return stagePlate(Object.assign({}, f || {}, p, { id: p.id }), p.corner); },
-          mine: figure(me, true),
-          foe: foe ? figure(foe, false) : "",
+          mine: side(cast.left, me, true),
+          foe: side(cast.right, foe, false),
           gap: `<span class="cc-surface-kicker">Forum</span><b data-distance>${esc(v.distance)}</b>`,
           portrait: (t) => { const u = s.actors[t.id]; return u ? `<span class="cc-surface-portrait" data-portrait="${esc(t.id)}">${deps.sprite(u)}<b>${esc(t.name)}</b></span>` : ""; },
         })}</div>
-        <div class="cc-surface-menu">${deps.teach ? `<p class="cc-surface-hint" data-hint>${esc(TEACH_HINT)}</p>` : rangeHint(s, id, v.surface)}<div class="cc-surface-whose" data-whose>${esc(v.whose)}</div>${menuHtml(v)}</div>`;
+        <div class="cc-surface-menu"${playing && menuTall ? ` style="min-height:${menuTall}px"` : ""}>${deps.teach ? `<p class="cc-surface-hint" data-hint>${esc(TEACH_HINT)}</p>` : rangeHint(s, id, v.surface)}<div class="cc-surface-whose" data-whose>${esc(v.whose)}</div>${menuHtml(v)}</div>`;
       el.querySelectorAll(".cc-surface-figure img[data-key]").forEach((img) => {
         const right = !!img.closest(".is-mine"); img.style.transform = `scaleX(${deps.flip(img.dataset.key, right) ? -1 : 1})`;
       });
@@ -241,8 +362,13 @@
           pick(b, v);
         };
       });
+      if (playing) {   // a redraw mid-scene (the bars, at the hit) puts everyone straight where they already were: no second dash
+        const redraw = playing.phase > 0 && !!playing.drawn, figs = [...el.querySelectorAll("[data-figure]")]; playing.drawn = true;
+        if (redraw && hadFocus) el.querySelector('[data-surface="skip"]')?.focus({ preventScroll: true });
+        measureRun(); if (redraw) figs.forEach((x) => x.classList.add("is-cut")); frame(); if (redraw) figs.forEach((x) => { x.getBoundingClientRect(); x.classList.remove("is-cut"); });
+      }
       wireFlavor(v);
-      if (flavorOn()) {
+      if (flavorOn() && !playing) {
         const host = document.getElementById("duelHost");
         if (host) {
           const place = () => {
@@ -323,6 +449,7 @@
     }
 
     function pick(b, v) {
+      if (b.dataset.surface === "skip") return deps.skip();
       if (deps.busy()) return render();   // the fight is held (a scene, or the opening narration drawn over a surface painted just before it): nothing acts, the menu redraws as a wait
       const m = v.surface, what = b.dataset.surface;
       if (what === "open" || (what === "ability" && b.dataset.signifier === "Needs the map")) { asking = true; return render(); }
@@ -344,6 +471,7 @@
       else if (what === "end") action = m.end?.action;
       else if (what === "r-guard") action = m.guard?.action;
       else if (what === "r-dodge") action = m.dodge?.action;
+      else if (what === "r-horn") action = m.horns?.[+b.dataset.i]?.action;
       else if (what === "r-take") action = m.takeIt?.action;
       picking = null;
       if (action) deps.act(action);
@@ -353,8 +481,8 @@
       if (!shown) return;
       shown = false; clearPress(); closeDetail(); cc.classList.remove("cc-surface-on"); el.remove();
     }
-    return { render, close, get shown() { return shown; }, LONG_MS, MOVE_PX, flavorOn, abilityHelp };
+    return { render, close, play, tick, stages, get shown() { return shown; }, LONG_MS, MOVE_PX, flavorOn, abilityHelp };
   }
 
-  return { mount, stageFor, stageHtml, viewFor, forumSetup, foeRoster, distanceLine, TEACH_HINT, flavorOn, abilityHelp, LONG_MS, MOVE_PX };
+  return { mount, stages, runsIn, sizesOf, actionAt, hitAgain, shownState, castOf, stageFor, stageHtml, viewFor, forumSetup, foeRoster, distanceLine, TEACH_HINT, flavorOn, abilityHelp, LONG_MS, MOVE_PX };
 });

@@ -242,6 +242,7 @@
     const publicAnswer = (st, who, root) => {
       const d = st.actors[who], inst = st.pending?.inst; if (!d || !inst) return { type: "respond", actor: who, response: "none" };
       if (inst.convene) return answerCourt(st, d);
+      if (inst.hornChoice) return { type: "respond", actor: who, response: "none" };   // Morton's Fork: the cheaper horn
       if (inst.submissionFinish) return { type: "respond", actor: who, response: responseOptions(st, d, inst).length ? "breakHold" : "none" };   // fight the finish whenever it can
       const opts = faithfulResponses(st, d, responseOptions(st, d, inst)), seen = seenAnswers(root, who);
       const known = opts.filter((o) => o.kind !== "technique" || seen.has(o.ability) || !!st.disclosures?.[who]?.[o.ability]);
@@ -518,6 +519,7 @@
         if (s.mindDuel.concede) return traceAiReturn("aiDecide:L206", ({ type: "mindConcede", actor: dc.actor, choice: MindDuel.pickConcede(s) }));
         return traceAiReturn("aiDecide:L207", ({ type: "mindPick", actor: dc.actor, move: MindDuel.aiPick(s, dc.actor) }));
       }
+      if (dc.kind === "bout") return traceAiReturn("aiDecide:bout", ({ type: "sumoPick", actor: dc.actor, move: H.SumoPicks.seatPick(H.SumoPicks.view(s), s.seed) }));   // TR1: it reads the view, so it knows what a player knows; the seed only rolls its own guesses
       if (dc.kind === "answer") { const TA = typeof module === "object" && module.exports ? require("../summons/tandem-answer.js") : globalThis.ConceptCombatTandemAnswer; return traceAiReturn("aiDecide:answer", (TA.aiChoice(s, s.actors[dc.actor]))); }   // Tandem T5b: the Answer, chosen by its AI user
       if (dc.kind === "banquet") { const B = typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet; return traceAiReturn("aiDecide:banquet", ({ type: "banquetChoose", actor: dc.actor, choice: B.aiChoice(s, s.actors[dc.actor]) })); }   // the Chef's table: a guest chooses first
       if (dc.kind === "judgment") return traceAiReturn("aiDecide:judgment", ({ type: "trialJudgment", actor: dc.actor, move: H.Courtroom.aiJudgment(s, H) }));   // M2b (1.3): an AI-driven accused answers a guilty verdict
@@ -579,6 +581,7 @@
       if(dc.kind!=="response"&&a.status?.verse&&!a.status.verse.id)return traceAiReturn("aiDecide:L217", ({type:"chooseVerse",actor:a.id,ability:a.status.verse.choices.slice().sort((x,y)=>(ab(y).potency||0)-(ab(x).potency||0)||x.localeCompare(y))[0]}));
       if (dc.kind === "response") {
         if (s.pending.inst.convene) return answerCourt(s, a);
+        if (s.pending.inst.hornChoice) return traceAiReturn("aiDecide:horn", { type: "respond", actor: a.id, response: "none" });   // Morton's Fork: the cheaper horn
         const opts = faithfulResponses(s, a, responseOptions(s, a, s.pending.inst));
         if (aiTrace) traceAiEvent("response-options", { actor: a.id, options: opts });
         if (s.pending.inst.submissionFinish) return { type: "respond", actor: a.id, response: opts.some((o) => o.kind === "breakHold") ? "breakHold" : "none" };   // Submission: fight the finish whenever it can
@@ -1502,8 +1505,9 @@
         else if (a.tempo >= s.rules.submission.pressAp) out.push({ type: "pressSubmission", actor: id, target: [t.x, t.y] });
       }
       { const T = H.EmergentIdeas?.active(a).find((x) => x.id === "fulcrumThrow")?.effects;   // Fulcrum Throw: an adjacent opponent into another opponent in range
-        if (T && !a.status?.soothed && a.tempo >= T.ap) for (const f of foes) if (dist(s, a.x, a.y, f.x, f.y) === 1 && !f.massive && !f.boss)
-          for (const g of foes) if (g.id !== f.id && dist(s, a.x, a.y, g.x, g.y) <= T.range) out.push({ type: "throw", actor: id, pick: [f.x, f.y], at: [g.x, g.y] }); }
+        if (T && !a.status?.soothed && a.tempo >= T.ap) for (const f of foes) if (dist(s, a.x, a.y, f.x, f.y) === 1 && !f.massive && !f.boss) {
+          for (const g of foes) if (g.id !== f.id && dist(s, a.x, a.y, g.x, g.y) <= T.range) out.push({ type: "throw", actor: id, pick: [f.x, f.y], at: [g.x, g.y] });
+          const spot = ClassRuntime?.duckGoliath?.thrownDark(f) ? openThrow(s, a, f, T.range) : null; if (spot) out.push({ type: "throw", actor: id, pick: [f.x, f.y], at: spot }); } }   // HG2b: Duck Goliath with stones lit is worth throwing with nobody to throw him into
       const authoredAbilities = a.aiAbilities ? availableAbilities(s, id).filter((x) => a.aiAbilities.includes(x.id)) : availableAbilities(s, id);
       // Rama's word (docs/rama-build.md): once a battle, he gives it early: Dharma's Bow (+3 potency), paid with Open Guard (he
       // stands in the open) and tomorrow's tempo (never blood: level 2, 2026-10-24, the 15% LF cost his side in long fights).
@@ -2376,7 +2380,7 @@
       const u = foeAtTarget(s, a, cand); if (!u) return false;
       return ClassRuntime?.hunterQuarryOf?.(s, a)?.id === u.id && (ClassRuntime?.hunterKnownCount?.(s, a, u) || 0) >= (n || 2);
     };
-    const foeConcealedHere = (s, a) => Object.values(s.actors || {}).some((u) => !!u && !u.defeated && u.side !== a.side && !!u.status?.concealed && (u.status.concealed.until == null || u.status.concealed.until >= u.ownerTurns));   // the veiled read, ai.js:1687
+    const foeConcealedHere = (s, a) => Object.values(s.actors || {}).some((u) => !!u && !u.defeated && u.side !== a.side && !!u.status?.concealed && (u.status.concealed.until == null || u.status.concealed.until >= u.ownerTurns));   // the veiled read, ai.js:2868
     const ownRumorPendingHere = (s, a) => (s.rumors || []).some((r) => typeof r.id === "string" && r.id.startsWith(`rumor-${a.id}-`) && r.expiresRound > s.round);   // her own find, still live (resolve.js verify reads the same expiry)
     const noOwnRumorHere = (s, a) => !ownRumorPendingHere(s, a);
     const driveChecks = { hurtAllyBy:(s,a,r,cand)=>Array.isArray(cand?.target)&&Object.values(s.actors).some(u=>u.id!==a.id&&!u.defeated&&u.side===a.side&&u.lf<u.maxLF/2&&dist(s,cand.target[0],cand.target[1],u.x,u.y)<=(r??2)),noOwnPatch:(s,a)=>!(s.successionPatches||[]).some(p=>p.owner===a.id),   /* Empathic tending (Šammu nikitti SN1a): a hurt ally (below half LF) within r of the aimed tile; no patch of hers standing */ auditNoStatute:(s,a)=>!(s.terrainEffects||[]).some(e=>e.kind==="statute"&&e.owner===a.id&&a.ownerTurns<e.expiresAt),auditRumour:(s,a)=>s.rumors?.some(r=>r.ownerSide===a.side&&r.expiresRound>s.round), foeNear: foeNearHere, noneFixed: noneFixedHere, fixedFoeRanged: fixedFoeRangedHere, noWard: noWardHere, foesInSight: foesInSightHere, freshCatalogueTarget: freshCatalogueTargetHere, cataloguedQuarry: cataloguedQuarryHere, foeConcealed: foeConcealedHere, ownRumorPending: ownRumorPendingHere, noOwnRumor: noOwnRumorHere, fieldLive: (s, a) => !!a.substrate, noFieldLive: (s, a) => !a.substrate, statuteFoe: (s, a) => Object.values(s.actors || {}).some((u) => !!ClassRuntime?.law?.named?.(s, a, u)) };
@@ -2919,7 +2923,8 @@
       if (cand.type === "ability" && ART_OF(cand.ability) && !instrumentReady(s, a, cand)) return 0;   // Heirlooms JI1d: unplayable performances (untuned refined, pointless Tune) are never offered
       if (cand.type === "throw") {   // both bodies are hurt; on the damage scale like a Strike
         const T = s.rules.emergentIdeas.fulcrumThrow, f = actorAt(s, cand.pick[0], cand.pick[1]);
-        return T.damage * (f && H.grappled(s, f) ? T.heldMul : 1) + T.impact;
+        const into = actorAt(s, cand.at[0], cand.at[1]);
+        return T.damage * (f && H.grappled(s, f) ? T.heldMul : 1) + (into ? T.impact : 0) + (f && f.side !== a.side ? ClassRuntime?.duckGoliath?.thrownDark(f) || 0 : 0);
       }
       if (cand.type === "pressSubmission") { const t = actorAt(s, cand.target[0], cand.target[1]); if (!cand.commit && H.freeStrike?.(s, a, t, 25)) return 1;   // a grappler takes its free strike from the hold first, then presses
         return (t?.lf || 0) * (cand.commit ? s.rules.submission.ai.finishPerLf : s.rules.submission.ai.pressPerLf); }
@@ -3116,7 +3121,7 @@
       const variety = taste ? (a.adhdChain.ability === cand.ability ? -taste : taste) : 0;   // ADHD: something new appeals, the same again bores
       return dmg - self * 1.5 - cost * 0.3 - reserveCost(s, a, cand, cost) + variety + (pv.answerCost || 0) * (AM?.costWeight ?? 1) + (cand.announce ? 2 : 0) + spite - heed + playful + bait + curiousBonus(s, id, cand) + setupBo + rgBo + readyUlt + foundBonus
         // LB0 return (Bightline EX 2026-12-23): the release and denial prices belong to Shove; a shot that happens to push a foe off an exit must not collect them.
-        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + traceAiTerm("drowning", drownValue(s, a, pv)) + traceAiTerm("sumoRing", sumoRingValue(s, a, pv)) + traceAiTerm("shoveHold", cand.type === "shove" ? shoveHoldValue(s, a, pv) : 0) + traceAiTerm("shoveObjective", cand.type === "shove" ? shoveObjectiveValue(s, a, pv) : 0) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0) + rivalChannelScore(s, a, cand) + rivalInterruptBonus(s, a, cand, pv);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe; RA3: channel tag and interrupt weight
+        + scribedComponentValue(s,a,cand,pv) + standing.harm + protection + protection * wantDev(s, a, "position") + infoValue(s, a, cand, pv, def) + develop + (H.traitDriveBonus?.(s, a, cand) || 0) + (H.instrumentNeed?.(s, a, cand) || 0) + traceAiTerm("waterDisplacement", pushedWaterValue(s, a, pv)) + traceAiTerm("drowning", drownValue(s, a, pv)) + traceAiTerm("sumoRing", sumoRingValue(s, a, pv)) + traceAiTerm("shoveHold", cand.type === "shove" ? shoveHoldValue(s, a, pv) : 0) + traceAiTerm("shoveObjective", cand.type === "shove" ? shoveObjectiveValue(s, a, pv) : 0) + traceAiTerm("stonesDark", stonesDarkValue(s, a, pv)) + motiveTerm(s, a, pv) + keyBonus(s, a, cand, def) + killBonus + (H.floorValue?.(s, a, cand) || 0) + rivalChannelScore(s, a, cand) + rivalInterruptBonus(s, a, cand, pv);   // ledgers: threat, then info; then what this unit wants; then known boss keys; then the kill; DT4: the floor under a foe; RA3: channel tag and interrupt weight
     }
     // ── In-match lessons (Mala, 2026-10-14: "AI should learn during the match if an attack is effective or not AND
     // understand why"). What a preview already shows (a Shield Wall across a line, a resistance in the damage sum) is
@@ -3238,6 +3243,29 @@
         if (!H.grappled(pv.state, after) && H.grappled(s, before)) value += R.holdBreak;
       }
       return value;
+    }
+    // HG2b: a preview that moves Duck Goliath by force puts his stones out (classes/duck-goliath.js forcedMove), whatever moved him:
+    // a long shove, a pull, a swap. A 1-tile shove leaves him where he is (Giant's Heritage), so it pays zero.
+    function stonesDarkValue(s, actor, pv) {
+      const Duck = ClassRuntime?.duckGoliath; if (!Duck || !pv?.state) return 0;
+      let value = 0;
+      for (const [id, after] of Object.entries(pv.state.actors || {})) {
+        const before = s.actors[id]; if (!before || after.defeated || !Duck.lit(before) || !waterHostile(s, actor, before)) continue;
+        value += Duck.darkened(before, after);
+      }
+      return value;
+    }
+    // HG2b: where to throw one body with nobody to throw it into: the open tile farthest from the thrower, then from where it stood.
+    function openThrow(s, a, f, range) {
+      // An adjacent landing can still move the body two tiles. actorAt excludes both occupied starting tiles.
+      const spots = [];
+      for (let y = a.y - range; y <= a.y + range; y++) for (let x = a.x - range; x <= a.x + range; x++) {
+        const d = dist(s, a.x, a.y, x, y);
+        if (!H.inside(s, x, y) || d > range || tileAt(s, x, y).blocksMove || actorAt(s, x, y) || H.barrierAt(s, x, y) || s.arena.objects.some((o) => o.x === x && o.y === y && o.blocksMove)) continue;
+        spots.push([x, y, d, dist(s, f.x, f.y, x, y)]);
+      }
+      const best = spots.sort((p, q) => q[2] - p[2] || q[3] - p[3] || p[1] - q[1] || p[0] - q[0])[0];
+      return best ? [best[0], best[1]] : null;
     }
     // LB0: a preview that pushes a foe off an objective tile (an escape exit or guard post, the rival's aim) prices the denial (G16). LB2 adds the bell.
     function shoveObjectiveValue(s, actor, pv) {

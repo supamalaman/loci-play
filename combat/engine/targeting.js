@@ -33,6 +33,9 @@
         return out;
       }
       if (shp === "square") { const r = m.area.radius || 1, out = []; for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) if (inside(s, x, y) && !tileAt(s, x, y).blocksMove) out.push([x, y]); return out; }   // around the aimed tile (the Cryptobiosphere's Spore Veil)
+      if (shp === "burst") {   // every open tile within `radius` of the aimed one (Tidal Synthesis)
+        const r = m.area.radius || 1, out = []; for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) if (inside(s, x, y) && dist(s, tx, ty, x, y) <= r && !tileAt(s, x, y).blocksMove) out.push([x, y]); return out;
+      }
       if (shp === "plus") return [[tx, ty], ...DIRS.map(([dx, dy]) => [tx + dx, ty + dy])].filter(([x, y]) => inside(s, x, y) && !tileAt(s, x, y).blocksMove);
       if (shp === "line") {
         const path = line(a.x, a.y, tx, ty).slice(1, 1 + (m.area.length || 999));
@@ -442,7 +445,7 @@
       if (m.target === "enemy" && (!seen || (seen.side === a.side && !(H.isMonster(a) && a.drawback === "mindless" && occ.id !== a.summoner) && !ClassRuntime?.magenta?.betrayLegal?.(s, a, occ)))) return fail("Choose an opponent.");   // Magenta (R-20261124-15): unique biggest-threat ally; mindless Zombie bites its own side too
       if (m.target === "enemy" && occ && Parley && !occ.wild) { const no = Parley.blocks(s, a, occ); if (no) return fail(no); }   // Parley: talked down refuses before payment, like Strike
       if (tx === a.x && ty === a.y) return fail("Choose another tile.");
-      if (m.delivery === "line" && !hasSight(s, a.x, a.y, tx, ty)) return fail("No line of sight: opaque terrain blocks the direct view.");
+      if ((m.delivery === "line" || ab(m.ability)?.needsSight) && !hasSight(s, a.x, a.y, tx, ty)) return fail("No line of sight: opaque terrain blocks the direct view.");
       if (m.effect === "orbitalDrop") {   // the Citadel needs open ground at the line's end
         if (actorAt(s, tx, ty)) return fail("Someone stands on the landing ground.");
         if (barrierAt(s, tx, ty)) return fail("A wall already holds the landing ground.");

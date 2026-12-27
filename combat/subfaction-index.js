@@ -5,7 +5,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatSubfactions = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const HIDDEN = new Set(["control", "sage", "navy_officer", "tech_fighter"]);   // AP-01: SAGE.md invisibility — tagged like Control, off the wall like Control. The pursuit's two leaders (PP5) come onto it with PP3.
+  const HIDDEN = new Set(["control", "sage", "navy_officer", "tech_fighter", "heavy_soldier"]);   // AP-01: SAGE.md invisibility — tagged like Control, off the wall like Control. The pursuit's two leaders (PP5) come onto it with PP3; its Heavy Soldier (PP2) stays off, like the Soldier's other kits.
 
   function subtitle(ch) {
     if (ch.randomEventOnly) return "Event only";
@@ -33,8 +33,9 @@
   };
 
   // subcrews (C.subcrews, CS0): a member of a sub-crew carries its name, shown under theirs; a member with none carries "".
-  function wall(characters, subfactions, subcrews, standing = null, reasons = null) {
-    const byCrew = {};
+  function wall(characters, subfactions, subcrews, standing = null, reasons = null, grudgeAt = null) {
+    const byCrew = {}, scoreOf = (key) => Number.isFinite(standing[key]) ? standing[key] : 50;
+    const grudge = (key) => Number.isFinite(grudgeAt) && scoreOf(key) <= grudgeAt;   // CS4: the wall says who holds one (rules.crewStanding.grudge.at)
     for (const [id, ch] of Object.entries(characters || {})) {
       if (!ch || HIDDEN.has(id) || !ch.subfaction) continue;
       const key = ch.standingKey;
@@ -42,7 +43,7 @@
         id, name: ch.name || id, sprite: ch.sprite || "", eventOnly: !!ch.randomEventOnly, sub: subtitle(ch),
         subcrew: (ch.subcrew && subcrews && subcrews[ch.subcrew] && subcrews[ch.subcrew].name) || "",
         ...(standing && key ? {
-          tier: tierFor(Number.isFinite(standing[key]) ? standing[key] : 50), valuesNote: valuesText(id, ch),
+          tier: tierFor(scoreOf(key)), grudge: grudge(key), valuesNote: valuesText(id, ch),
           why: typeof reasons?.[key] === "string" ? reasons[key] : "",
         } : {}),
       });
@@ -53,7 +54,7 @@
       values: meta.values ? { honors: (meta.values.honors || []).slice(), scorns: (meta.values.scorns || []).slice() } : null,
       valuesNote: valuesText(id, meta),
       members: byCrew[id] || [],
-      ...(standing ? { tier: id === "rogues" ? null : tierFor(Number.isFinite(standing[id]) ? standing[id] : 50) } : {}),
+      ...(standing ? { tier: id === "rogues" ? null : tierFor(scoreOf(id)), grudge: id !== "rogues" && grudge(id) } : {}),
     }));
   }
 

@@ -30,7 +30,8 @@
     if (decision.kind === "response") {
       for (const response of E.responseOptions(state)) offer(
         { type: "respond", actor: actorId, response: response.kind, ...(response.to ? { to: response.to } : {}) },
-        response.kind === "reposition" ? `Dodge to (${response.to.join(",")})${response.safe ? " · safe" : ""}` : response.kind === "guard" ? "Guard against the announced attack" : response.kind === "lookAway" ? "Look away" : "Accept the attack");
+        response.kind === "reposition" ? `Dodge to (${response.to.join(",")})${response.safe ? " · safe" : ""}` : response.kind === "guard" ? "Guard against the announced attack" : response.kind === "lookAway" ? "Look away" : response.kind === "payHorn" ? `Pay ${response.pf} ΦF` : response.kind === "endHorn" ? `End ${response.name || "a hidden benefit"}` : "Accept the attack");
+      if (state.pending?.inst?.hornChoice) return legal;   // both horns are listed, and there is nothing to wait out
       if (!legal.some(x => x.action.response === "none")) offer({ type: "respond", actor: actorId, response: "none" }, "Keep position");
       return legal;
     }

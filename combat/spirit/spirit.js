@@ -135,7 +135,7 @@
   }
   // SP-05: a side of one has nobody to focus with or protect; every path that can leave one standing clears both.
   const soloClear = (c) => { if (c.nUs <= 1) { c.signals.focus = null; c.signals.protect = null; } };
-  const NONACTS = ["end", "stall", "respond", "resolveTrauma", "chooseVerse", "discardVerse", "callCut", "mindPick", "mindVow", "mindConcede"];
+  const NONACTS = ["end", "stall", "respond", "resolveTrauma", "chooseVerse", "discardVerse", "callCut", "mindPick", "mindVow", "mindConcede", "sumoPick"];
   // A fighter acted: track it; the second distinct actor locks the round's roles.
   function acted(s, action, H) {
     if (!enabled(s) || !action || NONACTS.includes(action.type)) return;

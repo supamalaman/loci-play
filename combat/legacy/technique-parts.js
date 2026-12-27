@@ -3413,6 +3413,10 @@
     smize: {riders:["class:dancer","ward","reactive"],requires:{pairs:[["tension","glamour"]]}},
     fanDance: {riders:["class:dancer","line","knockback"],requires:{pairs:[["tension","glamour"]]}},
     takeRoot: {riders:["class:mma","ward","stance"],requires:{pairs:[["antifragility","settlement"]]}},   // MMA Alternate SA4c2
+    reagentBeam: {riders:["class:marine_chemist","damage","slow"],requires:{pairs:[["swale","homology"]]}},   // Marine Chemist MC1
+    reagentCatalyst: {riders:["class:marine_chemist","crescendo"],requires:{pairs:[["swale","homology"]]}},
+    chemBomb: {riders:["class:marine_chemist","damage","swale"],requires:{pairs:[["swale","homology"]]}},
+    tidalSynthesis: {riders:["class:marine_chemist","announced","damage"],mechanics:["swale"],requires:{pairs:[["swale","homology"]]}},
     cutOffTheRing: {riders:["class:duck_goliath","move"],requires:{pairs:[["threshold","constraint"]]}},   // Duck Goliath HG2
     litFist: {riders:["class:duck_goliath","damage"],requires:{pairs:[["threshold","constraint"]]}},
     runeGuard: {riders:["class:duck_goliath","ward"],requires:{pairs:[["threshold","constraint"]]}},

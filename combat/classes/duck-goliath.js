@@ -6,7 +6,7 @@
   else root.ConceptCombatDuckGoliath = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const THR = "threshold", CON = "constraint", PAIR = [THR, CON];
-  const R = { cap: 4, begin: 2, clinched: 1, per: 2, perTurn: 2, shoved: 2, crowded: 1, crowd: 2, run: 3, fist: 10, fistPer: 3, guard: 8, guardAp: 10, ult: 10, ultPer: 4, ultShove: 2, aiRun: 5, aiGuard: 21, aiHurt: 0.75, aiLate: 60, aiClinch: 14, aiClinchAt: 2 };
+  const R = { cap: 4, begin: 2, clinched: 1, per: 2, perTurn: 2, shoved: 2, crowded: 1, crowd: 2, run: 3, fist: 10, fistPer: 3, guard: 8, guardAp: 10, ult: 10, ultPer: 4, ultShove: 2, aiRun: 5, aiGuard: 21, aiHurt: 0.75, aiLate: 60, aiDark: 5, aiClinch: 14, aiClinchAt: 2 };
   const WORD = ["No", "One", "Two", "Three", "Four"];
   const is = (a) => !!a && a.primary === THR && a.secondary === CON;   // the stones answer the pair, never a name
   const lit = (a) => is(a) ? a.runes?.lit ?? R.begin : 0;   // he walks in with some lit, before anything has been counted
@@ -72,7 +72,8 @@
   const holds = (a, u) => (u.status?.held?.by === a.id && (u.status.held.until == null || u.status.held.until >= u.ownerTurns)) || u.status?.grappled?.owner === a.id;
   // Called where a body has really moved by force. A current or an ally is no foe.
   function forcedMove(s, mover, unit, H, hazard) {
-    if (!lit(unit) || s.preview || hazard || !mover || mover.side === unit.side) return;
+    if (!lit(unit) || hazard || !mover || mover.side === unit.side) return;
+    if (s.preview) { unit.runes = { start: null, gained: 0, ...unit.runes, lit: lit(unit) - Math.min(R.shoved, lit(unit)) }; return; }   // a look ahead shows them dark, and says nothing
     dim(s, unit, R.shoved, "Shoved off his line", H);
   }
 
@@ -129,7 +130,10 @@
     if (cand.ability === "runeGuard") return lit(a) && !(a.status?.ward?.protection > 0) && a.lf < a.maxLF * R.aiHurt && a.tempo < R.aiLate && foes(s, a, H).some((u) => H.dist(s, a.x, a.y, u.x, u.y) <= 1) ? R.aiGuard : 0;
     return null;
   }
+  // HG2b: what putting out his stones is worth to a foe: the fighter before an act, and as the look ahead leaves him.
+  const darkened = (was, now) => Math.max(0, lit(was) - lit(now)) * R.aiDark;
+  const thrownDark = (f) => Math.min(R.shoved, lit(f)) * R.aiDark;
   const clinchBonus = (a, id) => id === "clinch" && lit(a) >= R.aiClinchAt ? R.aiClinch : 0;
   const count = (a) => is(a) ? { lit: lit(a), cap: R.cap } : null;   // the card and the board mark
-  return { abilities, RULES: R, is, lit, wouldLight, moved: gainGround, turnStart, forcedMove, price, beforeAbility, commit, target, resolve, aiValue, clinchBonus, count };
+  return { abilities, RULES: R, is, lit, wouldLight, moved: gainGround, turnStart, forcedMove, price, beforeAbility, commit, target, resolve, aiValue, darkened, thrownDark, clinchBonus, count };
 });

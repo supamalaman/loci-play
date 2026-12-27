@@ -12,7 +12,7 @@
  *     "fallback": { "hurt": "Ow." } }
  *
  * Supports the Tracery features the Arantxa grammar actually uses: #rule#, modifiers
- * .capitalize .s .a, and [key:#rule#] actions. Deterministic with a seed (combat replays, spec §10).
+ * .capitalize .s .a, and [key:#rule#] actions. A hash written \# is a plain # in the line ("\#Bitcoin"). Deterministic with a seed (combat replays, spec §10).
  * Lines with filtered text, unknown rules or excess length are rejected and re-rolled.
  * Works in browsers (WKWebView) and Node.
  */
@@ -34,6 +34,8 @@
     a: (s) => (/^[aeiou]/i.test(s) ? "an " : "a ") + s,
   };
 
+  const HASH = "\uE000";   // stands in for a written \# until the line is whole: a saved value is expanded again, and a bare # there would open a rule
+
   class Dialogue {
     constructor(spec, base) {
       this.spec = spec;
@@ -53,16 +55,17 @@
       for (let i = 1; i <= tries; i++) {
         const ctx = { rng, bad: false, saved: {} };
         const pick = origin[Math.floor(rng() * origin.length)];
-        const text = this.expand(pick, ctx, 0).replace(/\s+/g, " ").trim();
+        const text = this.expand(pick, ctx, 0).replaceAll(HASH, "#").replace(/\s+/g, " ").trim();
         if (!ctx.bad && text && text.length <= this.maxLength && !this.drop.some((d) => text.includes(d)))
           return { text, event, tries: i, fallback: false };
       }
-      const fb = (this.spec.fallback || {})[event] || "…";
+      const fb = ((this.spec.fallback || {})[event] || "…").replaceAll("\\#", "#");
       return { text: fb, event, tries, fallback: true };
     }
 
     expand(str, ctx, depth) {
       if (depth > this.maxDepth) { ctx.bad = true; return ""; }
+      str = str.replaceAll("\\#", HASH);
       // [key:#rule#] actions save a value for later #key# references
       str = str.replace(/\[([^\[\]:]+):([^\[\]]*)\]/g, (_, key, val) => { ctx.saved[key] = [this.expand(val, ctx, depth + 1)]; return ""; });
       return str.replace(/#([^#]+)#/g, (_, ref) => {
