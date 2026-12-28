@@ -179,10 +179,10 @@
   // ── Respect: your threat level (slice R-a; FAME.md section 12; R-20261121-32) ──
   // Derived, never stored: the number of distinct bosses in the victory ledger (account.js recordVictories keys every boss `boss-<id>`), so a rematch
   // or a boss-rush repeat only raises that entry's count. No decay. It reaches the main unit as the passive `bossRespect` (loot.js passives); the AI
-  // and the random encounters do not read it yet (slices R-b and R-c), so no line here promises an effect. Not `respect`: Spirit Orders owns that key.
+  // R-b reads it in Spirit and fearCheck; random encounters wait on R-c. Not `respect`: Spirit Orders owns that key.
   const RESPECT = { at: [1, 2, 4, 6, 9], tiers: ["Unremarked", "Noted", "Marked", "Feared", "Dreaded", "Nemesis"] };
   RULES.respect = RESPECT;
-  const RESPECT_HOW = "Beat different bosses to raise Respect. Each counts once.";   // R-a-text: results and the sheet share this; a new boss does not always raise the rank
+  const RESPECT_HOW = "Respect is how much your enemies fear you. Beat different bosses to raise Respect. Each counts once. Some enemies will focus on you or try to interrupt your setup. Wounded foes can break sooner.";
   const respectHow = () => RESPECT_HOW;
   const bossesBeaten = (account) => Object.keys(account?.victories || {}).filter((k) => /^boss-./.test(k)).length;
   const respectFor = (n) => RESPECT.at.filter((k) => n >= k).length;

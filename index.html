@@ -30,9 +30,8 @@
       <div class="pk-actions">
         <button type="button" id="forum" class="pk-go">Forum ▶<small>face to face; open the map when you want more control</small></button>
         <button type="button" id="fight" class="pk-go pk-adv">Advanced Mode ▶<small>the full map: a random arena, foes and weather</small></button>
-        <button type="button" id="secret" class="pk-go pk-adv" hidden>Secret Warrior ▶<small>a sealed fight; the agents will not describe it</small></button>
-        <button type="button" id="rush" class="pk-go pk-adv" hidden>Boss Rush ▶<small>Omega threats, one after another</small></button>
-        <button type="button" id="christmas" class="pk-go pk-adv" hidden>Christmas Event ▶<small>the Christmas Villain and his daughter</small></button>
+        <button type="button" id="events" class="pk-go pk-adv" aria-haspopup="dialog">Events ▶<small>special fights and stories</small></button>
+        <button type="button" id="town" class="pk-go pk-adv">Town ▶<small>shops, jobs, friends and a museum</small></button>
         <button type="button" id="invOpen" class="pk-inv"><span>Inventory</span><small id="invCount"></small></button>
         <button type="button" id="familiarOpen" class="pk-inv">Familiar</button>
       </div>
@@ -53,9 +52,8 @@
     <h2 id="phoneMenuTitle" class="pk-eyebrow">Menu</h2>
     <button type="button" class="pk-sheet-row pk-sheet-main" data-go="forum">Forum<small>face to face; start here</small></button>
     <button type="button" class="pk-sheet-row" data-go="fight">Advanced Mode<small>the full map: a random arena, foes and weather</small></button>
-    <button type="button" class="pk-sheet-row" data-go="secret" hidden>Secret Warrior<small>a sealed fight</small></button>
-    <button type="button" class="pk-sheet-row" data-go="rush" hidden>Boss Rush<small>Omega threats, one after another</small></button>
-    <button type="button" class="pk-sheet-row" data-go="christmas" hidden>Christmas Event<small>the Christmas Villain and his daughter</small></button>
+    <button type="button" class="pk-sheet-row" data-go="events">Events<small>special fights and stories</small></button>
+    <button type="button" class="pk-sheet-row" data-go="town">Town<small>shops, jobs, friends and a museum</small></button>
     <button type="button" class="pk-sheet-row" data-go="inventory">Inventory<small>the gear you wear and carry</small></button>
     <button type="button" class="pk-sheet-row" data-go="cards">Battle cards<small>your deck, in the inventory</small></button>
     <button type="button" class="pk-sheet-row" data-go="roster">Choose your fighter<small>the roster below</small></button>
@@ -63,7 +61,7 @@
 </div>
 
 <section id="battle" class="pk-battle" hidden>
-  <header class="pk-battlebar"><button type="button" id="leave">← Fighters</button><span class="brand">LOCI <span>random battle</span></span></header>
+  <header class="pk-battlebar"><button type="button" id="leave">← Fighters</button><span class="brand">LOCI <span id="battleKind">random battle</span></span></header>
   <div id="duelHost"></div>
 </section>
 
@@ -358,6 +356,7 @@
 <script src="combat/engine/instinct.js"></script>
 <script src="combat/engine/injury.js"></script>
 <script src="combat/engine/colossus.js"></script>
+<script src="combat/engine/titan-slayer.js"></script>
 <script src="combat/engine/cards.js"></script>
 <script src="combat/engine/wheelhouse.js"></script>
 <script src="combat/engine/encounters.js"></script>
@@ -394,6 +393,7 @@
 <script src="combat/llm/socket-client.js"></script>
 <script src="combat/town/town-data.js"></script>
 <script src="combat/town/town.js"></script>
+<script src="combat/events/events.js"></script>
 <script src="combat/town/town-screen.js"></script>
 <script src="combat/palace/palace-data.js"></script>
 <script src="combat/palace/palace.js"></script>
@@ -422,6 +422,7 @@
 <script src="combat/loading.js"></script>
 <script src="combat/villain-monologue.js"></script>
 <script src="combat/surface/surface.js"></script>
+<script src="combat/surface/surface-map.js"></script>
 <script src="combat/surface/surface-ui.js"></script>
 <script src="combat/town/museum-ui.js"></script>
 <script src="combat/town/ledger-layout.js"></script>

@@ -44,7 +44,7 @@
         if (aiTrace.overrides.length > 32) aiTrace.overrides.shift();
       }
       if (aiTrace.truncated) { aiTrace.dropped++; return; }
-      const event = { kind, ...detail }, json = JSON.stringify(event, (_key, value) => typeof value === "number" && !Number.isFinite(value) ? { nonFinite: String(value) } : value);
+      const event = { kind, ...detail }, json = JSON.stringify(event, (key, value) => key === "actionValue" ? undefined : typeof value === "number" && !Number.isFinite(value) ? { nonFinite: String(value) } : value);
       if (aiTrace.events.length >= aiTrace.limits.maxEvents || aiTrace.chars + json.length > aiTrace.limits.maxChars) {
         aiTrace.truncated = true; aiTrace.dropped++; return;
       }
@@ -343,6 +343,7 @@
       protect: (a, x) => `${a.name} covers ${x.name}.`,
       lookahead: (a, x) => `${a.name} sets up ${x.name}.`,
       walkCost: (a) => `${a.name} strikes from where they stand.`,
+      respect: (a, x) => `${a.name} hunts ${x.name}.`,
       // AI inner dialogue ID1: body cue only, never a trait; third arg carries side + reading from reasonTerms.
       innerVoice: (a, _x, top) => ({
         press: { hurt: `${a.name} grits through the wound and presses in.`, shaken: `${a.name} has something to prove and presses in.`, strained: `${a.name} is short of breath and swings anyway.` },
@@ -360,12 +361,13 @@
         // A term decided the pick when the winner earns more of it than the rival does, by at least the winner's lead:
         // a bonus both acts earn alike (two targets beside the one they cover) separates nothing (Cathead AD batch 20).
         const terms = (r) => { const rst = r.st || s, ru = rst.actors[a.id] || a, rdef = r.cand.type === "ability" ? ab(r.cand.ability) : null;
-          const p = Spirit()?.parts?.(rst, ru, r.cand, rdef, { actorAt }) || {}, ov = Orders()?.orderValue?.(rst, ru, r.cand, rdef, H) || 0;
-          return { focus: p.focus || 0, protect: p.protect || 0, ov }; };
+          const p = Spirit()?.parts?.(rst, ru, r.cand, rdef, { ...respectHost(), actionValue: r.cand?.actionValue }) || {}, ov = Orders()?.orderValue?.(rst, ru, r.cand, rdef, H) || 0;
+          return { focus: p.focus || 0, protect: p.protect || 0, respect: p.respect || 0, ov }; };
         const w = terms(best), l = terms(rival), sig = Spirit()?.cached?.(st, a.side)?.signals || {}, role = me.order?.role;
         const decides = (k) => w[k] - l[k] > 0 && w[k] - l[k] >= margin;
         if (decides("focus")) out.push({ term: "focus", v: w.focus - l.focus, id: tid });
         if (decides("protect")) out.push({ term: "protect", v: w.protect - l.protect, id: sig.protect });
+        if (decides("respect")) out.push({ term: "respect", v: w.respect - l.respect, id: tid ?? Spirit()?.recognizedMain?.(st, me, respectHost())?.id });
         if (decides("ov") && (role === "focus" || role === "strike") && me.order.focus) out.push({ term: "focus", v: w.ov - l.ov, id: me.order.focus });
         if (decides("ov") && role === "screen") out.push({ term: "protect", v: w.ov - l.ov, id: st.spirit?.[a.side]?.signals?.protect });
       }
@@ -387,7 +389,7 @@
       if (!top) return null;
       if (a.side !== "player") {
         const read = s.spiritRead?.[a.side] || 0;
-        const open = top.coach || top.term === "walkCost" || top.term === "innerVoice" || (top.term === "focus" && read >= 1) || (top.term === "protect" && read >= 2);   // FT4: a coached line names only a public cue, so it opens at once (R-20261202-20 item 4); innerVoice names a body cue, never a trait
+        const open = top.coach || top.term === "walkCost" || top.term === "innerVoice" || top.term === "respect" || (top.term === "focus" && read >= 1) || (top.term === "protect" && read >= 2);   // Respect is public, like LF; FT4: a coached line names only a public cue, so it opens at once (R-20261202-20 item 4); innerVoice names a body cue, never a trait
         if (!open) return null;
       }
       const who = top.who || (top.id ? seen(s, top.id) : null);
@@ -524,6 +526,8 @@
       if (dc.kind === "banquet") { const B = typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet; return traceAiReturn("aiDecide:banquet", ({ type: "banquetChoose", actor: dc.actor, choice: B.aiChoice(s, s.actors[dc.actor]) })); }   // the Chef's table: a guest chooses first
       if (dc.kind === "judgment") return traceAiReturn("aiDecide:judgment", ({ type: "trialJudgment", actor: dc.actor, move: H.Courtroom.aiJudgment(s, H) }));   // M2b (1.3): an AI-driven accused answers a guilty verdict
       const a = s.actors[dc.actor];
+      if (dc.kind === "response" && s.pending?.inst.limb) return traceAiReturn("aiDecide:limbShot", H.TitanSlayer.answer(s, a));
+      if (dc.kind === "turn" && H.TitanSlayer?.is(a)) return traceAiReturn("aiDecide:titanSlayer", H.TitanSlayer.decide(s, a, { apply, moveOptions, foes: (st, u) => Object.values(st.actors).filter((t) => visibleFoe(st, u, t) && !(t.truceWith === u.id && t.truceUntil >= st.round)) }));   // the Mech's whole turn, before any ordinary step
       if (dc.kind === "turn" && a.status?.buried) return traceAiReturn("aiDecide:digOut", { type: "digOut", actor: a.id });
       if (dc.kind === "turn" && a.tempo >= 4) { const buriedAlly = Object.values(s.actors).find(u => u.id !== a.id && u.side === a.side && !u.defeated && u.status?.buried && dist(s,a.x,a.y,u.x,u.y) <= 1); if (buriedAlly) return traceAiReturn("aiDecide:digOutAlly", { type: "digOut", actor: a.id, target: buriedAlly.id }); }
       if (dc.kind === "turn" && s.themedBattle === "undercut" && s.round <= 2) {
@@ -970,7 +974,10 @@
         nearestFoeDist: liveFoes.length ? Math.min(...liveFoes.map(t => dist(s, a.x, a.y, t.x, t.y))) : 99,
         ultFrac: (a.ultimateCharge ?? 0) / (s.rules.ultimateChargeMax || 100),
         tempoFrac: (a.tempo ?? 0) / 100, pfFrac: (a.pf ?? 0) / (a.maxPF || 30),
-        painEff: a.pain ? a.pain.v * Math.pow(0.5, Math.max(0, s.round - a.pain.round)) : 0 };
+        painEff: a.pain ? a.pain.v * Math.pow(0.5, Math.max(0, s.round - a.pain.round)) : 0,
+        respectLevel: 0, respectedSetup: false };
+      { const SP = Spirit(), main = SP?.recognizedMain?.(s, a, respectHost());
+        if (main) { context.respectLevel = main.passives.bossRespect || 0; context.respectedSetup = !!SP.holdsSetup(s, main, respectHost()); } }
       const workflow = Workflow?.choose(a, context); aiLastWorkflow = workflow;
       // rules.standoff: nobody has attacked anybody for a few rounds.
       const SO = s.rules.standoff, standoff = !!SO && SO.modes.includes(s.mode || "classic") && s.round - (s.lastClashRound ?? 1) >= SO.rounds && a.lf > a.maxLF * SO.spareBelowLf && !a.summon && !a.communed && !a.dream;
@@ -1259,7 +1266,7 @@
       if (keep) obsMemo = { s, id: a.id, opts };
       return opts;
     };
-    const plainAction = (act) => { const { shows, ...rest } = act || {}; return JSON.stringify(rest); };
+    const plainAction = (act) => { const { shows, actionValue, ...rest } = act || {}; return JSON.stringify(rest); };
     // withObservation: the decision loop asks for study options from where the unit stands, not again for every tile it
     // could first walk to (each one is another cloned preview; that alone made sims three times slower).
     // ── The data center (content.js rules.dataCenter: aggro, guard; docs/data-center.md) ──
@@ -1476,7 +1483,7 @@
       }
       // A beast wider than one tile (the Kraken) strikes from, and is struck on, its nearest tile. The lists below measure corner to corner, so only what they miss is added here.
       if (!a.status?.soothed && a.tempo >= s.rules.actionCosts.strikeMin) for (const f of [...foes, ...(s.wild || []).filter((w) => provokersOf(s, a).has(w.id))]) {
-        if (!((a.beast || a.form?.worn) && H.sized(a)) && !((f.beast || f.form === "unit" || f.form?.worn) && H.sized(f))) continue;
+        if (!((a.beast || a.form?.worn) && H.sized(a)) && !((f.beast || f.form === "unit" || f.form?.worn || H.TitanSlayer?.is(f)) && H.sized(f))) continue;
         const reach = H.strikeRange(s, a), at = H.nearTile(f, ...H.nearTile(a, f.x, f.y));
         if (dist(s, a.x, a.y, f.x, f.y) > reach && dist(s, ...H.nearTile(a, ...at), ...at) <= reach && !ClassRuntime?.bowBlocked?.(s, a, f, classH())) out.push({ type: "strike", actor: id, target: at, effort: Math.min(s.rules.actionCosts.strike, s.rules.actionCosts.strikeMax, a.tempo) });
       }
@@ -2218,25 +2225,60 @@
       if (!breach) return null;
       return { ap: decider(s)?.actor === a.id && s.phase === "action" ? 20 : 0, lf: law.penalty || 0 };
     }
+    // What Spirit needs to read Respect (spirit.js respectAdd, holdsSetup): who is where, who is a foe, and what a blow can break.
+    const respectHost = () => ({ actorAt, Factions: H.Factions, Parley, Instinct: H.Instinct, focusActive, gripDisrupts, playedAs, charged: ClassRuntime?.hunterChargedOf });
+    // Respect asks what a technique turns into, not what its own row says. Prototype, Recombine, the montages and a What If slot
+    // take their shape from manifest. An attack aimed at a tile counts as aimed at whoever stands on that very tile
+    // (R-20261226-46). If its footprint cannot reach them it is no attack on them (our reading of FAME.md R1): a Flare needs
+    // crude under them, a Judgment needs them guilty.
+    // Exile's Gate has a potency for the next crossing and hurts nobody when it is laid.
+    function playedAs(s, a, cand, def) {
+      if (cand?.type !== "ability" || !def || (def.target !== "composite" && def.target !== "tile" && !cand.whatIfAs)) return { cand, def };
+      const m = manifest(s, a, cand.ability, cand), as = m.whatIfVia ? cand.whatIfAs : cand.ability;
+      const row = { ...ab(as), target: m.target, potency: m.potency };
+      if (row.target === "tile" && row.potency > 0 && as !== "exilesGate" && Array.isArray(cand.target)) {
+        const [x, y] = cand.target, u = actorAt(s, x, y), aim = u && u.id !== a.id ? target(s, a, m, x, y, cand) : null;
+        if (aim?.ok && (aim.targets?.length ? aim.targets.includes(u.id) : aim.tiles?.some((p) => p[0] === x && p[1] === y))) row.target = "enemy";
+      }
+      return { cand: as === cand.ability ? cand : { ...cand, ability: as }, def: row };
+    }
     function focusActive(s, u) {
       return u && !u.defeated && !u.notArrived && (H.Rites.capture(u) || u.rite || u.status?.heldTones || s.dreamSpace?.owner === u.id || !!INS()?.holding?.(s, u));   // HW1: a held song
     }
+    function knownTraitsFor(s, a, u) {
+      if (u.id === a.id) return u.traits || [];
+      const deck = s.insight?.decks?.[u.id], known = H.Observation.knowledge(s, a)[u.id];
+      const ids = new Set((deck?.cards || []).filter(c => known?.revealed?.includes(c.id)).map(c => c.trait || c.id));
+      return (u.traits || []).filter(t => { const id = typeof t === "string" ? t : t?.id;
+        return H.insightRules?.data?.traits?.[id]?.open || ids.has(id) || ids.has(`trait:${id}`); });
+    }
+    // R-20261225-148. Only a guaranteed grip that adds public disruption can interrupt.
+    // Never try the action here: that would see a hidden defense or the result of the grab roll.
+    function gripDisrupts(s, a, u) {
+      const g = s.rules.grapple;
+      if (!g || !H.strongGrip(s, a)?.autoSucceed || a.status?.soothed || a.tempo < H.grappleCost(s, a)) return false;
+      if (u.massive || u.boss || H.grappled(s, u) || u.regripImmuneUntil >= s.round || dist(s, a.x, a.y, u.x, u.y) > g.range) return false;
+      if (H.Injury?.gradeOf(a, "arms") === 2 || H.Courtroom?.violenceGate(s, H, a) || H.Presence?.aimRefusal(a, u) || H.Instinct.hidden(a, u)) return false;
+      // addStun in engine.js. Stillwater is announced, the golden form is visible. Traits follow Observe.
+      if (u.form?.golden || (u.stillwater && !u.stillwaterUsed) || (isMonster(u) && H.EM.resists(u, "stun"))) return false;
+      const seen = { ...u, traits: knownTraitsFor(s, a, u) };
+      if (hasTrait(seen, "shockEater") && !u.shockEaten) return false;
+      let cut = g.apCut * (hasTrait(a, "denseMuscle") ? 2 : 1);
+      if (hasTrait(seen, "perfectConcentration")) cut = Math.ceil(cut * (s.rules.concentration?.perfect?.stunMul ?? 1));
+      const queued = u.status?.stun?.points || 0;
+      if (u.status?.stagger?.expiresAt > u.ownerTurns) cut += queued;
+      return cut > queued;
+    }
+
     function concentrationValue(s, a, cand) {
       const W = s.rules.concentrationAI || {};
       if (W.enabled === false || !a || !Object.values(s.actors).some(u => focusActive(s, u))) return 0;
-      const traitsFor = u => {
-        if (u.id === a.id) return u.traits || [];
-        const deck = s.insight?.decks?.[u.id], known = H.Observation.knowledge(s, a)[u.id];
-        const ids = new Set((deck?.cards || []).filter(c => known?.revealed?.includes(c.id)).map(c => c.trait || c.id));
-        return (u.traits || []).filter(t => { const id = typeof t === "string" ? t : t?.id;
-          return H.insightRules?.data?.traits?.[id]?.open || ids.has(id) || ids.has(`trait:${id}`); });
-      };
       const weight = (u, ch) => ch === "rite" ? Math.min(12, (u.rite?.steps?.length || 1) * (W.riteStep ?? 3)) : W[ch] ?? ({ritual:8,tones:6,dream:10,song:6}[ch] || 0);
       function risk(before, after, events, only) {
         let total = 0;
         for (const u of Object.values(before.actors)) {
           if (!focusActive(before, u) || (only && u.id !== only) || !after.actors[u.id] || after.actors[u.id].lf <= 0) continue;
-          const survival = {}, traits = traitsFor(u); let lf = u.lf;
+          const survival = {}, traits = knownTraitsFor(s, a, u); let lf = u.lf;
           for (const e of events) {
             if (e.kind !== "damage" || e.target !== u.id) continue;
             const lost = Math.max(0, e.lfLost ?? Math.min(lf, e.amount || 0)); lf -= lost;
@@ -2329,7 +2371,8 @@
       if(ClassRuntime?.aiVeto?.(s,a,cand) || (cand.type==="ability" && a.status?.overpressure && !ClassRuntime?.wire?.[cand.ability]?.relief))return 0;
       let base=rawScore(s,id,cand);
       if (base >= 0 && animeKitOption(a, cand)) { const floor = observeFloor(s, a); if (floor > base) base = traceAiTerm("animeKitFloor", floor); }   // docs/anime-orbit.md §5a: at least Observe
-      return base < 0 ? traceAiTerm("negativeRawScore", base) : traceAiTerm("rawScore", base) + traceAiTerm("concentration", concentrationValue(s,s.actors[id],cand)) + traceAiTerm("court", H.courtScore?.(s, id, cand) || 0) + traceAiTerm("spirit", Spirit()?.value(s, s.actors[id], cand, cand.ability ? ab(cand.ability) : null, { actorAt }) || 0) + traceAiTerm("orders", Orders()?.orderValue(s, s.actors[id], cand, cand.ability ? ab(cand.ability) : null, H) || 0) + traceAiTerm("keen", sightKeen(s, s.actors[id], cand)) + traceAiTerm("tandemProgram", summonRules?.Tandem?.programScore ? summonRules.Tandem.programScore(s, a, cand, { actorAt, dist }) : 0);
+      if (cand && typeof cand === "object") cand.actionValue = base;
+      return base < 0 ? traceAiTerm("negativeRawScore", base) : traceAiTerm("rawScore", base) + traceAiTerm("concentration", concentrationValue(s,s.actors[id],cand)) + traceAiTerm("court", H.courtScore?.(s, id, cand) || 0) + traceAiTerm("spirit", Spirit()?.value(s, s.actors[id], cand, cand.ability ? ab(cand.ability) : null, { ...respectHost(), actionValue: base }) || 0) + traceAiTerm("orders", Orders()?.orderValue(s, s.actors[id], cand, cand.ability ? ab(cand.ability) : null, H) || 0) + traceAiTerm("keen", sightKeen(s, s.actors[id], cand)) + traceAiTerm("tandemProgram", summonRules?.Tandem?.programScore ? summonRules.Tandem.programScore(s, a, cand, { actorAt, dist }) : 0);
     }
     // The anime kit floor (Mala, 2026-10-27: "they should be scored pretty high, at least up there with Observe, because at
     // the end of the day, they can change the tile or the tide of battle"). Keyed to the kind of option, not the character:
@@ -2380,7 +2423,7 @@
       const u = foeAtTarget(s, a, cand); if (!u) return false;
       return ClassRuntime?.hunterQuarryOf?.(s, a)?.id === u.id && (ClassRuntime?.hunterKnownCount?.(s, a, u) || 0) >= (n || 2);
     };
-    const foeConcealedHere = (s, a) => Object.values(s.actors || {}).some((u) => !!u && !u.defeated && u.side !== a.side && !!u.status?.concealed && (u.status.concealed.until == null || u.status.concealed.until >= u.ownerTurns));   // the veiled read, ai.js:2868
+    const foeConcealedHere = (s, a) => Object.values(s.actors || {}).some((u) => !!u && !u.defeated && u.side !== a.side && !!u.status?.concealed && (u.status.concealed.until == null || u.status.concealed.until >= u.ownerTurns));   // the veiled read, ai.js:2911
     const ownRumorPendingHere = (s, a) => (s.rumors || []).some((r) => typeof r.id === "string" && r.id.startsWith(`rumor-${a.id}-`) && r.expiresRound > s.round);   // her own find, still live (resolve.js verify reads the same expiry)
     const noOwnRumorHere = (s, a) => !ownRumorPendingHere(s, a);
     const driveChecks = { hurtAllyBy:(s,a,r,cand)=>Array.isArray(cand?.target)&&Object.values(s.actors).some(u=>u.id!==a.id&&!u.defeated&&u.side===a.side&&u.lf<u.maxLF/2&&dist(s,cand.target[0],cand.target[1],u.x,u.y)<=(r??2)),noOwnPatch:(s,a)=>!(s.successionPatches||[]).some(p=>p.owner===a.id),   /* Empathic tending (Šammu nikitti SN1a): a hurt ally (below half LF) within r of the aimed tile; no patch of hers standing */ auditNoStatute:(s,a)=>!(s.terrainEffects||[]).some(e=>e.kind==="statute"&&e.owner===a.id&&a.ownerTurns<e.expiresAt),auditRumour:(s,a)=>s.rumors?.some(r=>r.ownerSide===a.side&&r.expiresRound>s.round), foeNear: foeNearHere, noneFixed: noneFixedHere, fixedFoeRanged: fixedFoeRangedHere, noWard: noWardHere, foesInSight: foesInSightHere, freshCatalogueTarget: freshCatalogueTargetHere, cataloguedQuarry: cataloguedQuarryHere, foeConcealed: foeConcealedHere, ownRumorPending: ownRumorPendingHere, noOwnRumor: noOwnRumorHere, fieldLive: (s, a) => !!a.substrate, noFieldLive: (s, a) => !a.substrate, statuteFoe: (s, a) => Object.values(s.actors || {}).some((u) => !!ClassRuntime?.law?.named?.(s, a, u)) };

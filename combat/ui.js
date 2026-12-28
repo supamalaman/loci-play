@@ -1349,14 +1349,15 @@
       U.focusPanel = id; showSetup(); };   // a panel of the setup card, alone (Mala, 2026-10-27: "all three of these open the same window")
     const ROOMS = {
       scenarios: () => panel("scenarios"), custom: () => { U.setupEncounter = "rosterScrimmage"; panel("scenarios"); }, threat: () => panel("threat"), character: () => panel("character"),
-      random: () => openRandomPack(), bossRush: () => startBossRush(), christmas: () => startChristmas(), cataclysm: () => startCataclysm(),
-      board: () => showBoard(), dive: () => showDive("town", startSafely), square: () => showBusk("town"), story: () => showStory(), school: () => showSchool("town"),   // Sunken ruins R5: the dive gets startSafely for its guardian
+      random: () => openRandomPack(), secret: () => startSafely({ encounter: featuredSecret.ENCOUNTER, opener: "player" }), bossRush: () => startBossRush(), christmas: () => startChristmas(), cataclysm: () => startCataclysm(),   // the events (events/events.js) start here from every door
+      board: () => showBoard(), dive: () => showDive("town", startSafely), square: () => showBusk("town"), story: (back) => showStory(back), school: () => showSchool("town"),   // Sunken ruins R5: the dive gets startSafely for its guardian
       courthouse: () => showCourthouse(), codex: () => showCodex(), sheet: () => showSheet("town"), camp: () => showAllyCamp(), palace: () => showPalace("town"), save: () => openSaveFile(),
       account: () => showAccount(), hall: () => showHall(), workshop: () => showWorkshopHub("town"), lab: () => showLab(), museum: () => showMuseum(),
       library: () => showStudio("roster"), crews: () => showStudio("crews"), art: () => showStudio("library"), bestiary: () => showBestiary("setup"), traitWeb: () => showTraitWeb("setup"),
       tapes: () => openTapes(), graph: () => { openGraph(); $("ccGClose").focus(); } };
     const OVER_TOWN = ["tapes", "graph"];   // drawn over the town, which stays under them
-    const roomShut = (id) => !!{ bossRush: !BR, christmas: !XM, cataclysm: !XC, threat: !TB, story: !root.ConceptCombatStoryUI, tapes: !TPD, save: !SF }[id];
+    const EV = root.ConceptCombatEvents, isEvent = (id) => EV.LIST.some((e) => e.id === id);
+    const roomShut = (id) => isEvent(id) ? !EV.has(id) : !!{ threat: !TB, tapes: !TPD, save: !SF, art: !root.ConceptCombatAssetLibrary }[id];
     function openRoom(id) {
       U.townAt = PLACES.ROWS.flatMap((x) => x.places).find((x) => x.rooms.some(([room]) => room === id))?.id;   // where the town stands when you come back
       if (!OVER_TOWN.includes(id)) { leaveTown(); U.mode = "setup"; }
@@ -1421,7 +1422,7 @@
       leaveTown(); ov.classList.add("cc-town-host");
       const newCase = root.ConceptCombatCourtRecord?.review(U.account.record).unread;
       const strip = (list) => mountKeeper(ov, list === "archive" ? "archive" : "townWalk");   // Jatayu (S1) keeps the Archive's list
-      U.town = PLACES.create(ov, { level: U.account.level, seeds: U.account.seeds, phase: U.account.townPhase, at: U.townAt, hidden: roomShut, marked: (id) => id === "codex" && newCase, onOpen: openRoom, onList: strip });
+      U.town = PLACES.create(ov, { level: U.account.level, seeds: U.account.seeds, phase: U.account.townPhase, at: U.townAt, hidden: roomShut, marked: (id) => id === "codex" && newCase, done: (id) => EV.list(opts.secretAgain ? null : U.account).find((e) => e.id === id && e.done)?.note, onOpen: openRoom, onList: strip });
       strip(null);
       const ask = campNotice(); if (ask) { ov.querySelector(".cc-places-head").insertAdjacentHTML("beforeend", ask); ov.querySelector("[data-camp-notice]").onclick = () => openRoom("camp"); }
     }
@@ -1507,9 +1508,9 @@
       if (!UI) { ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>The Museum</h2><p>The doors are shut.</p><button type="button" id="ccMuseumBack">← Back to town</button></div>`; $("ccMuseumBack").onclick = () => showSetup(); return; }
       UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, flash: flashTip, back: () => showSetup(), mountKeeper: (host, id) => mountKeeper(host, id), note, scene });
     }
-    function showStory() {   // Story door ST1 (claude-malaman-story-spec): the scenes live in story/story-ui.js; it comes back to the panel it was opened from
+    function showStory(back = () => showSetup()) {   // Story door ST1 (claude-malaman-story-spec): the scenes live in story/story-ui.js; it comes back to where it was opened from
       U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
-      root.ConceptCombatStoryUI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, back: () => showSetup() });
+      root.ConceptCombatStoryUI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, back });
     }
     // The Magistrate's Codex (Mala, 2026-10-20; legacy/legacy.js + legacy-battle.js): your traditions, your journal, the
     // Magistrate's books, the techniques you hold in memory, and the scribing table where held techniques are taken apart
@@ -2977,7 +2978,7 @@
     const ASSETS = ASSET_USAGE.catalog(root.ConceptCombatAssetLibrary || { groups: [] });
     const assetCount = () => ASSETS.groups.reduce((n, g) => n + g.items.length, 0);
     function studioTabs(active, characters) {
-      return `<nav class="st-tabs" role="tablist" aria-label="Library"><button type="button" role="tab" class="st-btn${active === "roster" ? " on" : ""}" aria-selected="${active === "roster"}" data-studio-tab="roster">Characters · ${characters}</button><button type="button" role="tab" class="st-btn${active === "library" ? " on" : ""}" aria-selected="${active === "library"}" data-studio-tab="library">Art library · ${assetCount()}</button></nav>`;
+      return `<nav class="st-tabs" role="tablist" aria-label="Library"><button type="button" role="tab" class="st-btn${active === "roster" ? " on" : ""}" aria-selected="${active === "roster"}" data-studio-tab="roster">Characters · ${characters}</button>${roomShut("art") ? "" : `<button type="button" role="tab" class="st-btn${active === "library" ? " on" : ""}" aria-selected="${active === "library"}" data-studio-tab="library">Art library · ${assetCount()}</button>`}</nav>`;
     }
     const wireStudioTabs = (ov) => ov.querySelectorAll("[data-studio-tab]").forEach((b) => b.onclick = () => showStudio(b.dataset.studioTab));
     function renderAssetLibrary(ov, characters) {
@@ -3543,12 +3544,13 @@
         if (!started) { dropLoading(); openNarration("open", beginFight); }
       } else openNarration("open", beginFight);
     }
+    const stageScale = (u) => SPRITE_SCALE[u.sprite] || ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1 ? BIG_UNIT_SCALE : 1);   // as the map draws them (draw(), imageH)
     // Forum S2: what the surface screen reads and calls. Open the map is one way: the flag clears and the map draws as it is.
     function surfaceDeps() {
       return { E, state: () => U.s, controlledId, act: (a) => act(a), busy: () => !!U.closeup || U.mode === "wait" || !!U.narrationHold || !!U.reading,
         sprite: (unit) => popupSprite(unit, "idle"), flip: (key, right) => shouldFlipSprite(key, right),
         pose: stagePose, skip: () => closeAttackPopup(),
-        scale: (u) => SPRITE_SCALE[u.sprite] || ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1 ? BIG_UNIT_SCALE : 1),   // as the map draws them (draw(), imageH)
+        scale: stageScale,
         openMap: () => { surfaceUI = null; U.surface = false; delete U.s.faceToFace; render(); }, teach: !!U.forumTeach };
     }
     // Forum (FORUM.md section 5): one foe on open ground, the surface showing. o.seed, o.setupOpts and o.teach are for tests and later arenas.
@@ -3638,7 +3640,7 @@
       if (!element || !folder) return;
       const special=ability&&POSES?.special?POSES.special(ability):null;
       const art = !special && (!ability || ability === "strike") && wardenDrawing(key, pose, unit);
-      const rp = art ? null : resolvePose(key, pose, `${U.closeup.started}:${U.closeup.index}:${unit.id}`, special).pose;
+      const rp = art ? null : resolvePose(key, pose, `${U.closeup?.started}:${U.closeup?.index}:${unit.id}`, special).pose;
       const url = `combat/sprites/${art ? art.path : folder + "/" + rp}.png`;
       if (element.getAttribute("src") !== url) element.setAttribute("src", url);
       if (art) element.dataset.standingHeight = art.height;
@@ -6507,10 +6509,10 @@
         // Kenjutsu K2 (R-20261213-125): a grab stops the game too, and a stance that already covers what is coming says so before the reaction is spent.
         const grab = !!s.pending.inst.grab, covered = ro.find((r) => r.kind === "guard")?.covered;
         const braced = IX ? +(1 - IX.guardCut(s, d.id, 1 - s.rules.guardMultiplier)).toFixed(2) : s.rules.guardMultiplier, better = !grab && braced < s.rules.guardMultiplier;   // IX2: with the stand's shield a Guard beats a stance
-        el.innerHTML = `<div class="cc-title cc-alarm">${grab ? "A hand reaches for you" : "Defensive window"}</div>
+        el.innerHTML = `<div class="cc-title cc-alarm">${grab ? "A hand reaches for you" : esc(s.pending.inst.title || "Defensive window")}</div>
           ${covered ? `<div class="cc-muted"><b>Your ${esc(covered)} already ${grab ? "makes this hold harder" : "covers this line, so the hit is halved"}.</b> ${better ? `With your shield, a Guard would cut more: ×${braced} damage.` : "A Guard would not add to it."}</div>` : ""}
-          <div class="cc-muted">${grab ? `${esc(s.actors[s.pending.attacker].name)} reaches for a hold. Spend ${esc(d.name)}'s reaction?` : `${esc(s.actors[s.pending.attacker].name)} ${s.pending.reactive ? "launched" : s.pending.resume ? "committed" : "announced"} ${esc(s.pending.inst.name)}${s.pending.resume ? " and it is landing now" : ""}${s.pending.inst.deception ? `, claiming a reach of ${s.pending.inst.claimedRange} tiles` : ""}. Spend ${esc(d.name)}'s reaction?`}</div>
-          <button type="button" class="cc-item" data-resp="guard">Guard · ${price.guard} AP · ${price.reaction} (${covered && !better ? "adds nothing here" : grab ? `−${Math.round(s.rules.grapple.guardPenalty * 100)}% to the hold` : `×${braced} damage`})</button>
+          <div class="cc-muted">${grab ? `${esc(s.actors[s.pending.attacker].name)} reaches for a hold. Spend ${esc(d.name)}'s reaction?` : s.pending.inst.ask ? esc(s.pending.inst.ask) : `${esc(s.actors[s.pending.attacker].name)} ${s.pending.reactive ? "launched" : s.pending.resume ? "committed" : "announced"} ${esc(s.pending.inst.name)}${s.pending.resume ? " and it is landing now" : ""}${s.pending.inst.deception ? `, claiming a reach of ${s.pending.inst.claimedRange} tiles` : ""}. Spend ${esc(d.name)}'s reaction?`}</div>
+          <button type="button" class="cc-item" data-resp="guard">Guard · ${price.guard} AP · ${price.reaction} (${covered && !better ? "adds nothing here" : grab ? `−${Math.round(s.rules.grapple.guardPenalty * 100)}% to the hold` : `×${braced} damage${s.pending.inst.guardSays ? `, ${esc(s.pending.inst.guardSays)}` : ""}`})</button>
           ${s.pending.inst.ability === "arrest" && ro.some((r) => r.kind === "kneel") ? `<button type="button" class="cc-item" data-resp="kneel">Kneel · ${price.reaction} · claim trial (the court hears it; the cuffs stay on)</button>` : ""}
           <div class="cc-muted"><b>Dodge · ${price.dodge ? `${price.dodge} AP` : "free"} · ${price.reaction}</b>${!price.dodge ? "" : price.debt ? " · owed next turn" : " · spent now"}. ${price.dodgeAvailable ? `Click a highlighted tile (${safe} safe tile${safe === 1 ? "" : "s"} within ${price.reach}).` : "Unavailable: no legal dodge within your movement and AP/debt limits."}</div>
           ${throws.length ? `<button type="button" class="cc-item" data-throwarm>${U.throwArmed ? `Throw armed: click a red tile (land within 6 of the attacker)` : `Insane Reflexes: arm the dodge-throw · ${throws[0].apCost} AP`}</button>` : ""}
@@ -6714,7 +6716,7 @@
     function closeCard() { const c = openCardCancel(); if (!c) return false; c.click(); return true; }
     function back() { if (closeCard()) return; U.mode = "menu"; U.sel = null; U.pendingSummon = null; U.audRole = null; U.audVow = null; U.seedVow = undefined; U.strikeAim = null; if (U.menu !== "root") { U.menu = U.menuFrom || "root"; U.menuFrom = null; } U.menuIndex = 0; render(); }   // ◂ steps to the parent menu, not always the root (Grok Keystone, 2026-10-27)
     // The Sumo Match window (modes/sumo-window.js, TR2): it draws only what E.sumoView gives.
-    const sumoWindow = root.ConceptCombatSumoWindow?.create({ overlay: () => $("ccOverlay"), sumoView: E.sumoView, face: (u, right) => portraitMarkup(u, "thinking", right), afterDraw: bindPortraitFallbacks, act: (a) => act(a),
+    const sumoWindow = root.ConceptCombatSumoWindow?.create({ overlay: () => $("ccOverlay"), sumoView: E.sumoView, body: (u) => popupSprite(u, "idle"), pose: stagePose, flip: (key, right) => shouldFlipSprite(key, right), scale: stageScale, act: (a) => act(a),
       crowd: (s) => { const row = E.actionOptions(s, "player", "act").find((r) => r.act?.type === "perform"); return row ? { label: row.label, off: row.off, why: row.why } : null; },
       hidden: () => !!U.narrationHold || (U.mode === "over" ? !!U.report : ["setup", "town", "narration"].includes(U.mode)), still: () => !!params.fast || matchMedia("(prefers-reduced-motion: reduce)").matches });
     // Mind duel modal (battle of minds): two willpower panels, intel reads, four arguments, vows, concessions.
@@ -8666,13 +8668,13 @@
       surfaceBattle(o = {}) { return surfaceBattle(o); },   // Redux's Forum button (tools/web-build/play.js)
       logText: () => logText(),   // the Observatory arena viewer's Copy log and Save log: the same text as the Copy Log button (AV1c)
       openFieldKit() { showAccount(); },   // the home page's Field Kit
-      fightSecretWarrior() { if (!featuredSecret) return false; startSafely({ encounter: featuredSecret.ENCOUNTER, opener: "player" }); return true; },   // the home page's Fight Secret Warrior (Mala, 2026-10-28)
-      bossRush() { if (!BR) return false; startBossRush(); return true; },   // Redux's Boss Rush button (tools/web-build/play.js; loop 1a27761bc84): the setup menu's Boss Rush, alone
-      christmasEvent() { if (!XM) return false; startChristmas(); return true; },   // Redux's Christmas Event button: the setup menu's, alone
-      cataclysmEvent() { if (!XC) return false; startCataclysm(); return true; },   // Redux's Protect Pip button: the setup menu's, alone
+      openEvent(id, back) {   // the Events menu of the app's home page and Redux's front page (events/events.js). back: where Malaman's story leads when it is closed; the fights keep their own ways out
+        if (!EV.has(id)) return false;
+        leaveTown(); U.mode = "setup"; ROOMS[id](back); return true;
+      },
       backOut() {
         if (liveCourt?.open) { liveCourt.close(); return true; }
-        if (root.ConceptCombatStoryUI?.leave()) return true;   // an open story: back to the Scenarios panel it was opened from
+        if (root.ConceptCombatStoryUI?.leave()) return true;   // an open story: back to where it was opened from
         if (U.mode === "town" && !$("ccGraph").hidden) { $("ccGraph").hidden = true; return true; }
         if (U.mode === "town") return !!U.town?.back();   // an open list of rooms closes; the town itself is Concept Combat's main menu: from here the app goes home
         if (closeCard()) return true;   // a battle card is open: close it, stay in the fight

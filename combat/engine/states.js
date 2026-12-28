@@ -1183,7 +1183,8 @@
     const conditionCount = (u) => Object.keys(u?.states || {}).filter((id) => { const d = defOf(id); return d && !d.hidden; }).length;
     function beforeDefeat(s, u, CH) {
       if (H.Pip?.is(u) && (u.lf || 0) <= 0 && !u.defeated && !u.pip?.carriedHome) { H.Pip.carryHome(s, u, H.pipH(), null); return true; }   // CC1: a bled-out ward is carried home like a struck-down one, through the same survival funnel as the hit gate
-      if (Survive().first(s, u, [H.Bonds?.survivor, H.ClassRuntime?.Martial?.survivor, stillStanding], CH)) return true;
+      if (H.TitanSlayer?.falling(u)) return true;   // already coming apart: the rest of this blow finds nobody else to fell
+      if (Survive().first(s, u, [H.TitanSlayer?.survivor, H.Bonds?.survivor, H.ClassRuntime?.Martial?.survivor, stillStanding], CH)) return true;
       let saved = false;
       each(u, (st, def) => { if (saved) return;
         (def.triggers || []).forEach((t, i) => { if (saved || t.on !== "lethal") return;

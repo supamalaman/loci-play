@@ -1114,6 +1114,13 @@
     navy_officer: { traits: ["proud", "stubborn", "loyal", "dutiful"], obs: [
       { kind: "tell", text: "Looks at the target, then at whoever will carry the order there.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "With nobody left to order, most of the plan is gone.", difficulty: 2 } ] },
+    // The Titan-Slayer Mech and its pilot (engine/titan-slayer.js): both trained by the Anti-Dream Department.
+    titan_mech: { traits: ["dutiful", "orgoniteDrilled"], obs: [
+      { kind: "tell", text: "The barrel drops from the chest to an elbow or a knee before it fires at a giant.", difficulty: 1 },
+      { kind: "realization", text: "Its shots do double to a Colossus. Four of them, then it has to brace and reload. Hits on it do a quarter more until its next turn.", difficulty: 1 } ] },
+    titan_pilot: { traits: ["dutiful", "orgoniteDrilled"], obs: [
+      { kind: "tell", text: "Keeps touching the headset, though nobody seems to be answering.", difficulty: 1 },
+      { kind: "realization", text: "Out of the machine they carry a pistol. You can talk to them now.", difficulty: 1 } ] },
     tech_fighter: { traits: ["heavyArmor", "dutiful", "steward", "orgoniteDrilled"], obs: [
       { kind: "tell", text: "The light in the chest comes up before the first shot.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "The woven site on their body takes the shots first. Break it and they land, until it grows back on their turn.", difficulty: 1 } ] },

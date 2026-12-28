@@ -129,7 +129,7 @@
     // two-tile Max Genghis Khan), or a big beast, wild or tamed: the Kraken (R-20261213-53), the Sasquatch (sasquatch-remainder S1,
     // D2 R-20261129-33). Big bosses keep their own rules (they are none of these). The water rule stays the Kraken's alone (isKraken).
     const bigBeast = (u) => !!(u.beast || u.wild || (u.form === "unit" && H.wildRules?.data?.monsters?.[u.kind]));
-    const sized = (u) => !!u && !!(u.awakened || u.summon || u.form?.worn || isKraken(u) || bigBeast(u)) && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1);
+    const sized = (u) => !!u && !!(u.awakened || u.summon || u.form?.worn || H.TitanSlayer?.is(u) || isKraken(u) || bigBeast(u)) && ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1);
     // Where a MAX form's bigger body goes (MX2: the Khan's winged rhino, 2x1): east of him, else west; null = no room, and
     // the channel is refused before anything is spent. Open = inside, walkable, no water, no closed barrier, no unit, the
     // same dream side and astral region. Never a squeeze or an overlap. The action and the menu ask this one question.
@@ -400,6 +400,7 @@
         if (s.outcome || !Object.keys(s.itemBuffs).length) delete s.itemBuffs;
       }
       if (!opt.preview) ClassRuntime?.magenta?.reconcile?.(s, H);
+      H.TitanSlayer?.settle(s);   // the Mech that fell in this blow is its pilot now (engine/titan-slayer.js)
       H.Colossus?.settle(s);   // the Somatic Colossus: no action ends with it on top of anyone
       H.Injury?.settleCaps(s);   // a hurt torso takes back any healing over its cap, whoever healed it (R-20261223-29)
       return { ok: true, state: s, events: s.log.slice(start) };

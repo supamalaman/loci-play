@@ -375,6 +375,7 @@
     // breakAt parts maimed end it, and breakDebt AP comes off the wearer's next turn. aim is what the computer thinks an aimed Strike's wound is worth, in LF:
     // on a whole part, on a wounded one, and on the one that breaks it.
     colossus: { name: "Somatic Colossus", sprite: "somatic-colossus", ap: 35, pf: 6, bar: 60, minLf: 20, reach: 2, strikeAdd: 4, moves: 2, moveAdd: 5, hide: 2, breakAt: 2, breakDebt: 20, aim: { whole: 4, wounded: 8, last: 12 } },
+    titanSlayer: { walk: 2, shotAp: 60, giantMul: 2, limbWounds: 2, slowTo: 0.5 },   // the Titan-Slayer Mech (engine/titan-slayer.js): tiles it walks up when it has nobody to shoot
     injury: { overflowShare: 0.25, aimAp: 10, aimMiss: 0.15, armsWoundedMult: 0.8, legsWoundedMove: 1, legsMaimedDodgeTiles: 1, legsMaimedDodgeMult: 2, headWoundedObserveAp: 10, bleedWounded: 1, bleedMaimed: 2, routMaimWeight: 1, torsoWoundedCut: 0.1, torsoMaimedCut: 0.25 },   // body-part injuries (Mala, 2026-10-27; torso 2026-12-23, R-20261223-29: a hurt torso cuts maximum LF by 10%, maimed 25%): overflow wounds at 25% maxLF; called Strike aims +10 AP/−15%; rout +5% per maimed zone while routMaimWeight is on
     // Grapple (Mala, 2026-10-11; numbers are Claude's): a Strike-menu hold on an adjacent opponent. A roll, no damage. On
     // success the target cannot move, jump, climb or dodge for the rest of this round and all of the next, and loses apCut AP.
@@ -2149,6 +2150,12 @@
         { id: "sieve-filter", label: "Selectivity + Alternate Pathway", primary: "selectivity", secondary: "pathway", reserve: [], lens: {} },
         { id: "sieve-view", label: "Sightline + Selectivity", primary: "sightline", secondary: "selectivity", reserve: [], lens: {} },
       ] },
+    // The Titan-Slayer Mech and the pilot inside it (claude-titan-slayer-mech-spec; engine/titan-slayer.js). The Mech has a gun and no concepts, so no techniques
+    // it would never use. The pilot fights with the Soldier's kit. Neither is drawn into a roster: a lesson, or word of a Colossus, brings them.
+    titan_mech: { name: "Titan-Slayer Mech", side: "enemy", sprite: "giant-mech", level: 1, xp: 0, randomEventOnly: true, ai: "titan_mech", maxLF: 300, size: { w: 2, h: 2 }, traits: ["dutiful", "orgoniteDrilled"] },
+    titan_pilot: { name: "Mech Pilot", side: "enemy", sprite: "mech-pilot", level: 1, xp: 0, randomEventOnly: true, ai: "titan_pilot", maxLF: 24, traits: ["dutiful", "orgoniteDrilled"],
+      conceptPool: ["inertia", "barrier", "threshold"], configs: [{ id: "titan_pilot-1", label: "Inertia + Barrier", primary: "inertia", secondary: "barrier", reserve: ["threshold"], lens: {} },
+        { id: "titan_pilot-2", label: "Barrier + Threshold", primary: "barrier", secondary: "threshold", reserve: ["inertia"], lens: {} }] },   // out of the machine it is always the first of these (engine/titan-slayer.js settle)
     // Tofu trio (Muse Berry BD hot-build, 2026-10-29): a yokai-anchored enemy pack. Spawn linkage in
     // random-events.js (tofuPack); art in sprites/tofu-{yokai,archer,warden}/ (registered 2026-11-08). Names provisional for Mala.
     tofu_yokai: { name: "Tofu Yokai", side: "enemy", sprite: "tofu-yokai", level: 1, xp: 0, randomEventOnly: true,
@@ -2646,7 +2653,7 @@
     black_armor: "court", triumvirate_hero: "court", daedalus: "court", general: "court", knight: "court", magistrate: "court", mao_zedong: "court", odysseus: "court", oni_yokozuna: "court", paladin: "court", pharaoh: "court", president: "court", samurai: "court", soldier: "court",
     artemesia: "arcane", bastet: "arcane", celestial_priestess: "arcane", devouring_mother: "arcane", ember_judge: "arcane", forest_spirit: "spirit", frogan: "arcane", hypnotist: "arcane", florence_oloo: "lab", chitinous_archbishop: "arcane", chitin_bishop: "arcane", shardback: "interdimensional", eldritch: "interdimensional", jujutsu_sorcerer: "arcane", medusa: "arcane", new_oni: "arcane", ritual_chanter: "arcane", tofu_archer: "arcane", tofu_warden: "arcane", tofu_yokai: "arcane", wizard: "arcane",
     moonflower: "spirit", archivist_elf: "spirit", bard_elf: "spirit", dark_elf_warrior: "arcane", astral_security: "spirit", celestial_astral: "spirit",
-    auditor_goblin: "civic", architect: "civic", cleric: "civic", doctor: "civic", engineer: "civic", fbi_agent: "civic", mason: "civic", pioneer: "civic", planner: "civic", police_officer: "civic", policeOfficer: "civic", surveyor: "civic", tactical_operative: "civic", yogaInstructor: "civic",
+    auditor_goblin: "civic", architect: "civic", cleric: "civic", doctor: "civic", engineer: "civic", fbi_agent: "civic", titan_mech: "civic", titan_pilot: "civic", mason: "civic", pioneer: "civic", planner: "civic", police_officer: "civic", policeOfficer: "civic", surveyor: "civic", tactical_operative: "civic", yogaInstructor: "civic",
     arborist: "green", fieldBotanist: "green", gardener: "green", pathfinder: "green", rainkeeper: "green",
     cyanotype_artist: "ink", mangaka: "ink", modern_artist: "ink", origamist: "ink",
     anime_protagonist: "cosmic", arantxa: "cosmic", astronaut: "cosmic", starfarer: "cosmic", teleporter: "cosmic", visitor_grey: "cosmic", visitor_scientist: "cosmic", visitor_ship: "cosmic",
@@ -3238,6 +3245,8 @@
     visitor_scientist: { name: "Ray pistol", kind: "pistol" },
     detective: { name: "Service pistol", kind: "pistol" },   // pose sweep: punch.png and cast.png show a handgun
   };
+  if (characters.titan_mech) characters.titan_mech.gun = { name: "Limb gun", kind: "longRifle", ...GUN_KINDS.longRifle, near: true, braces: true, add: 2 };   // near: it may fire at someone beside it; braces: its reload leaves it exposed; add: potency on top of a plain shot. No other gun does either
+  if (characters.titan_pilot) characters.titan_pilot.gun = { name: "Service pistol", kind: "pistol", ...GUN_KINDS.pistol };
   for (const [id, spec] of Object.entries(DRAWN_GUNS)) if (characters[id]) characters[id].gun = { name: spec.name, kind: spec.kind, ...GUN_KINDS[spec.kind] };
   return { namePools: NAME_POOLS, rules, progression, tiles, concepts, abilities, states, effectCategories, opposition: allOpposition, composition: allComposition, arenas, characters, subfactions, subcrews, encounters, damageTypes, conceptDamageTypes };
 });

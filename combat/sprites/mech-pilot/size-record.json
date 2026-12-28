@@ -1,0 +1,294 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "source/mech-pilot.png",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    269,
+    442
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    265,
+    438
+   ],
+   "foot_point_px": [
+    134.5,
+    438
+   ],
+   "sha256": "04653f83c4e8549695d88e56c380ee887baf710f31e0da89f481c18b9bc38113"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    241,
+    468
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    237,
+    464
+   ],
+   "foot_point_px": [
+    120.5,
+    464
+   ],
+   "sha256": "058b079884aa22ed9292cfbcb84066b981f5b76db367936463451daf45d935bd"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    272,
+    464
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    268,
+    460
+   ],
+   "foot_point_px": [
+    136.0,
+    460
+   ],
+   "sha256": "fc20003057739b63ab638975f80b3e6e4cbecf95b954ea6250fd59f0e428cd84"
+  },
+  "cast.png": {
+   "pixel_size": [
+    272,
+    464
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    268,
+    460
+   ],
+   "foot_point_px": [
+    136.0,
+    460
+   ],
+   "sha256": "fc20003057739b63ab638975f80b3e6e4cbecf95b954ea6250fd59f0e428cd84"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    265,
+    427
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    261,
+    423
+   ],
+   "foot_point_px": [
+    132.5,
+    423
+   ],
+   "sha256": "945d38d8d53a147ce29131378cdbcfe2d7c5ad765ad24228eb8d970d5428db2c"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    384,
+    330
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    380,
+    326
+   ],
+   "foot_point_px": [
+    192.0,
+    326
+   ],
+   "sha256": "26c5fb8f0a4c8c5b1e618360fe251822b80dd1b81f74102a56b3120f889a0fb7"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    383,
+    329
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    379,
+    325
+   ],
+   "foot_point_px": [
+    191.5,
+    325
+   ],
+   "sha256": "9ca25445e961b4030cf055b4e4d6dcfba16d31d2506f1f5e718f2d7fe64a6efe"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    425,
+    322
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    421,
+    318
+   ],
+   "foot_point_px": [
+    212.5,
+    318
+   ],
+   "sha256": "08ad51047e4fdab906b31f7c6dd87c4b20726f1ed261c6f4ac64325c31d0410b"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    380,
+    325
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    376,
+    321
+   ],
+   "foot_point_px": [
+    190.0,
+    321
+   ],
+   "sha256": "04d12877c080686a8a8f38905e36610a6d77d18bc1b3f0256120d37a18d5da11"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    383,
+    331
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    379,
+    327
+   ],
+   "foot_point_px": [
+    191.5,
+    327
+   ],
+   "sha256": "9f1c41695a435f78e181e71a597c8ea079be96dd3e0c573d729a511b4a98716e"
+  },
+  "idle.png": {
+   "pixel_size": [
+    176,
+    465
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    172,
+    461
+   ],
+   "foot_point_px": [
+    88.0,
+    461
+   ],
+   "sha256": "5bd2a033f52547945a5bb4e800c8382690d55006041f1ac6fe74bbf29dc44d70"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    296,
+    450
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    292,
+    446
+   ],
+   "foot_point_px": [
+    148.0,
+    446
+   ],
+   "sha256": "ad9a27ccca88a6fa70cbe55541d09a685d637c6a6ad504ea5dbe8ba3826d98ce"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    245,
+    316
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    241,
+    312
+   ],
+   "foot_point_px": [
+    122.5,
+    312
+   ],
+   "sha256": "c6fb9c2046661d367bc66a56dcbecd22be804b6f5045928c119484d05a6d435a"
+  },
+  "punch.png": {
+   "pixel_size": [
+    288,
+    454
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    284,
+    450
+   ],
+   "foot_point_px": [
+    144.0,
+    450
+   ],
+   "sha256": "d274a2162d76bd157ee3e11c1bc1ad7a05642dbaafd4487ac62a8f3e7f76f8b5"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    311,
+    464
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    307,
+    460
+   ],
+   "foot_point_px": [
+    155.5,
+    460
+   ],
+   "sha256": "7fe1fa0a6849d7818b3739a397eb3e1e22deb0d49cbc50656ce707b7b4ccf261"
+  },
+  "walk.png": {
+   "pixel_size": [
+    208,
+    461
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    204,
+    457
+   ],
+   "foot_point_px": [
+    104.0,
+    457
+   ],
+   "sha256": "3da973e8ea1b2118eff0aa3aa8630e252ff2fded0ad2336ba35cbceaea53d593"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  168,
+  457
+ ],
+ "foot_point": [
+  88,
+  461
+ ],
+ "note": "measured from each file after recut pass 2"
+}

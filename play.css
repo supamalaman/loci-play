@@ -107,7 +107,8 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #2b2540 0%, transpa
 .pk-error { color: #ff9a8a; white-space: pre-wrap; }
 
 @media (max-width: 760px) {
-  .pk-hero { grid-template-columns: 1fr; padding: 20px 18px; }
+  .pk-hero { grid-template-columns: minmax(0, 1fr); padding: 20px 18px; }
+  .pk-go { white-space: normal; min-width: 0; }   /* the longest button wraps; held to one line it made the whole card wider than the phone, and its text was cut off */
   .pk-hero-art { height: 180px; } .pk-hero-art img { max-height: 170px; }
   .pk-name { font-size: max(var(--pn-text-floor), calc(30px * var(--pn-text-step))); } .pk-abilities { grid-template-columns: 1fr; }
   .pk-slots { grid-template-columns: repeat(3, 1fr); }

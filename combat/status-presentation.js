@@ -38,6 +38,7 @@
     attention: { name: "Focused", help: "Attacks on the one target ×1.5, ignoring cover and parries — but anyone else hits you ×1.25. A feint or resonance pulse breaks it." }, tippingPoint: { name: "Tipping point set", help: "Crossing below half LF — or a resonance hit — triggers the mark." },
     grappled: { name: "Grappled", help: "Cannot move or dodge; Break hold frees you. A hold breaks when either unit is moved by anything but its own Move, Jump or Climb (a shove, pull, throw, dash, swap, teleport or dodge)." },
     cornerAdvice: { name: "Corner advice", help: "Someone talks you through it: Strikes hit harder through your next turn." }, exposed: { name: "Exposed", help: "Exposed: incoming damage ×1.25 until your next turn." },
+    titanSlow: { name: "Slowed", help: "The Limb gun locked up the big body: half its action points next turn. Letting it go ends this." },
     immovable: { name: "Immovable", help: "Set: forced movement cancelled, Nigredo · impact −20%. Slows you after." }, anchor: { name: "Anchored", help: "Anchored: the next forced displacement is cancelled. Damage is not reduced." }, constrained: { name: "Held" }, prone: { name: "Prone", help: "On the floor: you cannot move until your next turn start." }, foldedAway: { name: "Folded Away", help: "In the Clown's pocket: off the board until they pop you adjacent, or until the Clown is Stunned." },
     tauntProtection: { name: "Braced against a taunt", help: "Braced against the taunt's source: their damage reduced." }, afraid: { name: "Afraid" }, standDown: { name: "Standing down" },
     truce: { name: "Truce" }, hospitalityRejected: { name: "Hospitality rejected", help: "A guest refused the meal. For two rounds his stations sharpen nothing, his free preparation is off and he cannot call a Welcome." },
@@ -283,7 +284,7 @@
   };
   const KIND_KEYS = {
     harm: "poison burning infected seedLodge inebriated tippingPoint bleed drowning exposed quarry dread marked soaked woozy disheartened outlaw contempt hospitalityRejected entranced christmasDebt",
-    limit: "stun wrapped soothed asleep entangled rooted stagger silenced choked nigariSlow reagentSlow sampleTray slowStart slimed grounded held hyphalNet lockMove grappled constrained prone foldedAway afraid trapped detained crownEntranced petrified commandment friction",
+    limit: "stun titanSlow wrapped soothed asleep entangled rooted stagger silenced choked nigariSlow reagentSlow sampleTray slowStart slimed grounded held hyphalNet lockMove grappled constrained prone foldedAway afraid trapped detained crownEntranced petrified commandment friction",
     protect: "guard stance ward membrane takeRoot sharedBurden lawsProtection rememberedThreats immovable anchor tauntProtection guestRight malnote cushion domeHarmonic establishedGuard inputFilter intercept maidProtected",
     strengthen: "scramble moveAdd rangeBuff routeBudget catharsis attention cornerAdvice stillStance bloodyHands cyphPocket imaginedRehearsal onePossession order whatIf blur totem colossus",
     heal: "recovery hands fullChord hymn heldTones",

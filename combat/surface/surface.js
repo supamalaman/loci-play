@@ -17,7 +17,7 @@
   function abilityEntries(E, s, id) {
     const out = [];
     for (const ability of E.availableAbilities(s, id)) {
-      const entry = { id: ability.id, name: ability.m.name, apCost: ability.m.tempoCost, signifier: null, targets: [] };
+      const entry = { id: ability.id, name: ability.m.name, apCost: ability.m.tempoCost, pfCost: ability.m.cost, signifier: null, targets: [] };
       if (!ability.affordable) { entry.signifier = "Can't pay"; out.push(entry); continue; }
       // Tile-target abilities need the map's tile picker; composite abilities need
       // their parts picked in the map UI (montage/prototype/recombine fail without
@@ -118,5 +118,5 @@
     return d.kind === "response" ? responsesFor(E, s, id) : menuFor(E, s, id);
   }
 
-  return { menuFor, responsesFor, surfaceFor };
+  return { menuFor, responsesFor, surfaceFor, abilitiesFor: abilityEntries };
 });

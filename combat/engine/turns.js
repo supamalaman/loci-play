@@ -529,6 +529,7 @@
       const banked = (bankHeld ? 0 : a.bankedTempo) + rested, debtPaid = Math.min(a.tempoDebt || 0, Math.max(0, firstBudget + banked - tallyFloor));
       a.tempoDebt = Math.max(0, (a.tempoDebt || 0) - debtPaid); a.tempo = firstBudget + banked - debtPaid; a.tempoCapacity = Math.max(1, a.tempo); if (!bankHeld) a.bankedTempo = 0;
       if (a.returnAp != null) { a.tempo = a.returnAp; a.tempoCapacity = Math.max(1, a.returnAp); a.returnAp = null; }   // Ajin R1: a reconstituted caster acts on 50 AP, not the turn income
+      H.TitanSlayer?.slowed(s, a);   // the Limb gun's slow: half the turn's AP for a worn Colossus
       if (a.boss && a.conditions?.enraged) { const bonus=bossRules?.data?.conditions?.enraged?.mods?.apPerTurnAdd || 0; a.tempo+=bonus; a.tempoCapacity+=bonus; if(bonus)log(s,{kind:"tempo",actor:a.id,text:`Enraged force adds ${bonus} AP to ${a.name}'s turn.`}); }
       if (ClassRuntime?.turnBudget) ClassRuntime.turnBudget(s, a, classH());   // Hypebeast: aura, hype field, Cultural Moment (rules.hype)
       if (a.status?.woozy) { const w = a.status.woozy; if (w.left > 0) { const lost = Math.min(a.tempo, w.apLoss || 25); a.tempo -= lost; w.left -= 1; log(s, { kind: "tempo", actor: a.id, text: `${a.name} is woozy from surgery: ${lost} fewer AP this turn.` }); } else a.status.woozy = null; }   // the Lab's anaesthetic (account/surgery.js)
@@ -877,6 +878,7 @@
       H.monsterRelease(s);   // a fully observed ghost departs   // a vampire that ends its turn in the sun burns
       companionTick(s, a);   // a class companion (the Fighting Coach) counts down too
       { const G = typeof module === "object" && module.exports ? require("../guests/guests.js") : globalThis.ConceptCombatGuests; G?.clockEnded?.(s, a, H); }   // Shaman Inspiration (SH4): a guest clock that ends with the guest standing
+      H.TitanSlayer?.turnEnd(s, a);   // the Mech says when its next shots are its last
       H.Hires?.turnEnd(s, a);   // a merc's contract and nerve, a mediator's patience
       if (a) H.tenantTurnEnd?.(s, a);   // Exile tenancy: a way left open is logged once (restraint)
       if (a) H.Prophecy?.turnEnd(s, a);   // Prophecy S1: a prophecy on this unit whose turn this was, with no reading true, goes unfulfilled

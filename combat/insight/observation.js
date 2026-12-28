@@ -301,7 +301,7 @@
     return out;
   }
   // `shows` is the trait tag the AI adds to its chosen action; it is not part of what the action is.
-  const plain=action=>{const {shows,...rest}=action||{};return JSON.stringify(rest);};
+  const plain=action=>{const {shows,actionValue,...rest}=action||{};return JSON.stringify(rest);};
   function value(s,a,action,h){return options(s,a,h).find(o=>plain(o.action)===plain(action))?.value??0;}
   // Observe teaches O3: the first-look system note per observe kind, two sentences each. The UI shows it once per
   // account (never in test battles) and the codex keeps it; the summon row wires when O2c lands its observe kind.

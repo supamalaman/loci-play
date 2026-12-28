@@ -441,6 +441,7 @@
       delete a.aiPlan;   // AI Sight I1: a clone or summon never inherits the plan (lifecycle: not copied)
       Object.assign(a, { beliefStrength: 0, level: 1, xp: 0, proficiency: 1, status: Object.fromEntries(Object.keys(a.status || {}).map((k) => [k, null])) });   // sites set their own after   // ensureSoul (damage.js) rebuilds the soul from the body's own character   // not in the summon reset; a spawned body starts without them
       if (H.Injury) a.injuries = H.Injury.fresh();   // clones arrive at all-zero
+      if (a.passives && "bossRespect" in a.passives) { const p = { ...a.passives }; delete p.bossRespect; a.passives = p; }
       return a;
     }
     // Moved whole from engine.js for O2c (engine cap): +1 hint per observed palace room, per actor and summon.

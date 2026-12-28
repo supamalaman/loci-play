@@ -55,7 +55,7 @@
     // Guard at least as strong it saves nothing (braceSaves). openReactionWindow has already refused announced, quickened and direct hits.
     function quickGuard(s, d, inst, truth = false) {
       const R = SA(s), a = s.actors[inst.owner];
-      if (!R || !a || inst.bypassGuard || inst.convene || inst.grab) return null;
+      if (!R || !a || inst.bypassGuard || inst.convene || inst.grab || inst.limb) return null;
       if (!(d.reaction > 0) || d.status.overwatch?.expiresAt > d.ownerTurns || !isTarget(s, d, inst)) return null;
       if (H.Stealth?.concealed(a) || !H.hasSight(s, d.x, d.y, a.x, a.y)) return null;
       if (shownDelivery(s, d, inst, truth) !== inst.delivery) return null;   // a believed lie: they brace for nothing, once (openReactionWindow says so and they learn)
@@ -489,7 +489,7 @@
       if(d.status.attention&&d.status.attention.target!==inst.owner)return [];
       if (inst.directHit || s.film?.kind === "banquet" || s.film?.kind === "cardDuel") return [];   // the Chef's table, Card Game, or Drunken Monkey Style: no guard, no dodge inside
       const freeRead = d.freeReactionVs === inst.owner;
-      const reactive = inst.convene || inst.grab ? [] : reactiveOptions(s, d, inst);
+      const reactive = inst.convene || inst.grab || inst.limb ? [] : reactiveOptions(s, d, inst);
       if (s.pending?.rescuers?.includes(d.id)) return reactive.filter(o => o.ability === "throw_a_line");
       const unannounced = s.pending?.inst === inst ? !!s.pending.reactive : !s.pending && !inst.announced;   // a delayed attack's landing keeps the full Guard and the dodge
       if (unannounced && !nothingSudden(s, d, inst)) { const quick = quickGuard(s, d, inst); if (quick && (s.pending?.inst !== inst || braceSaves(s, d, inst))) return [quick, ...reactive]; }
@@ -567,6 +567,7 @@
       if (p.inst.convene && !["reposition", "none"].includes(act.response)) return "Answer the summons by dodging or appearing in court.";
       const freeRead = !p.inst.gradeCollapse && d.freeReactionVs === p.attacker;
       if (p.inst.grab && !["guard", "reposition", "dodgeThrow", "none"].includes(act.response)) return "Answer a grab with Guard or a dodge, or let it come.";
+      if (p.inst.limb && !["guard", "reposition", "dodgeThrow", "none"].includes(act.response)) return "Answer the shot with Guard or a dodge, or take it.";
       if (p.inst.submissionFinish && !['breakHold', 'none'].includes(act.response)) return 'Break the hold or tap out.';
       if (act.response === 'breakHold' && p.inst.submissionFinish) { if (d.reaction <= 0) return 'No reaction left to break the hold.'; d.reaction -= 1; d.tempoDebt = (d.tempoDebt || 0) + s.rules.submission.finishBreakAp; p.broke = true; H.slipFree(s, d, `breaks the finishing hold (${s.rules.submission.finishBreakAp} AP owed next turn)`); p.responded.push(id); skipUnable(s); return; }
       if(act.response === "lookAway"&&p.inst.audienceOnly){d.reaction-=1;p.lookedAway.push(id);log(s,{kind:"respond",actor:id,text:`${d.name} looks away from the Actor's performance (reaction spent).`});}
@@ -672,6 +673,10 @@
         if (t) H.speedSync?.(s, t);   // Kenjutsu K5: the respond path skips the engine's post-action speedSync, so a hold landed here would never start Friction
         H.checkOutcome?.(s);
         maybeEndTurn(s, a);
+        return;
+      }
+      if (p.inst.limb) {   // the Titan-Slayer Mech's limb shot, answered (engine/titan-slayer.js)
+        H.TitanSlayer.landLimb(s, a, p.inst); H.checkOutcome?.(s); maybeEndTurn(s, a);
         return;
       }
       if (p.inst.submissionFinish) {   // nobody broke it: the finish lands

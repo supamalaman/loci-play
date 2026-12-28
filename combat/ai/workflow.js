@@ -81,6 +81,13 @@
     const ego = actor.ego ?? 0.5;
     if (ego >= 0.7) weights.pressure += (ego - 0.7) * 4;
     if (ego <= 0.3) { weights.survive += (0.3 - ego) * 5; weights.position += (0.3 - ego) * 2; }
+    const SETUP_READERS = ["genius", "scout", "curious", "discernment"];
+    const readsSetup = (actor.traits || []).some((t) => SETUP_READERS.includes(typeof t === "string" ? t : t?.id));
+    if (readsSetup && context.respectedSetup && (context.respectLevel || 0) > 0) {
+      const add = 0.06 * context.respectLevel;
+      weights.understand += add;
+      weights.pressure += add;
+    }
     const entries = Object.entries(weights).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
     return { goal: entries[0][0], posture, weights, reason: entries[0][1] > 1 ? "personality and situation" : "current tactical opportunity" };
   }

@@ -109,6 +109,7 @@
   // null = they can hold a conversation; otherwise why not.
   function language(a, t) {
     const k = speech(t);
+    if (t?.character === "titan_mech") return "The pilot can't hear you through the armour.";   // titan-slayer-mech-spec: once they climb out, they can be talked to
     if (k === "mindless") return `${name(t)} is a mindless thing; there's no one in there to talk to.`;
     if (k === "animal" && !has(a, "speakWithAnimals")) return `${name(t)} is an animal; talking it down needs the Speak with Animals trait.`;
     if (k === "vampire" && !isImmortal(a)) return `The vampire doesn't see ${name(a)} as an equal; it speaks only to immortals.`;

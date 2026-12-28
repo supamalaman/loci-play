@@ -54,8 +54,7 @@ code, kbd { font: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) ui
 .cch-go { display: inline-grid; text-align: left; padding: 10px 20px !important; background: var(--accent) !important; color: #1c1a21 !important; border-color: var(--accent) !important; font-weight: 800 !important; font-size: max(var(--pn-text-floor), calc(16px * var(--pn-text-step))); }
 .cch-go small { font-weight: 600; font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); opacity: .75; }
 .cch-go:hover { filter: brightness(1.08); }
-.cch-secret { background: #b0414f !important; color: #fff6f0 !important; }   /* the sealed fight stands apart from the gold Continue */
-.cch-secret:disabled { background: #3a3d44 !important; color: #9a9ea8 !important; cursor: default; filter: none; }
+.cch-events { background: #b0414f !important; color: #fff6f0 !important; }   /* the special fights stand apart from the gold Continue */
 
 /* Story Mode on the home screen. Extend the campaign controls from combat.css with the portrait and name picker. */
 #storyPanel .story-people { grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(208px * var(--pn-text-step))),1fr)); min-width:0; }

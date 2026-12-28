@@ -3,8 +3,9 @@
 // draws what its view(s) lets a player know, so neither the rival's coming pick nor an unnamed habit can reach the page.
 //
 //   parts(view, who)   → { rival, title, ring, result, picks } as HTML text (Node reads the same words the player does)
-//                        who: { you, them } names, faces: { you, them } HTML, crowd: null | { label, off, why }, end: null | { out: "you"|"them"|null, reason }
-//   create(deps)       → { sync(s), key(event), holdMs(s) } for ui.js. deps: { overlay(), sumoView(s), face(unit, right), afterDraw(el), act(action),
+//                        who: { you, them } names, bodies: { you, them } full-body HTML, sizes: { you, them } (1 is a person), crowd: null | { label, off, why }, end: null | { out: "you"|"them"|null, reason }
+//   create(deps)       → { sync(s), key(event), holdMs(s) } for ui.js. deps: { overlay(), sumoView(s), body(unit), pose(img, unit, pose) → its height against standing,
+//                        flip(key, facingRight), scale(unit), act(action),
 //                        crowd(s), hidden(), still() }
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./sumo-picks.js"));
@@ -21,6 +22,19 @@
   };
   const icon = (m) => `<svg class="cc-sumo-icon" viewBox="0 0 34 32" aria-hidden="true">${ICON[m]}</svg>`;
 
+  // The ring's picture (sprites/objects/sumo-ring/ring-whole.png), in its own pixels: how wide it is, the straw's inside left and right, and
+  // where a wrestler put over the straw stands. A place on the clay is a real tile of the bout, spread evenly from straw to straw.
+  const ART = { width: 953, left: 212.4, right: 740.6, over: { you: 128, them: 825 } };
+  const spot = (place, tiles) => (ART.left + ((place + 0.5) / tiles) * (ART.right - ART.left)) / ART.width * 100;
+  const overStraw = (side) => ART.over[side] / ART.width * 100;
+  // What each wrestler shows for a pick, in poses every fighter has: the move, then the loser reels. Nobody moved: both just hold.
+  const POSE = { charge: "punch", grip: "block", sidestep: "dodge" }, REEL = 420, REST = 1000, TALLEST = 1.2;
+  function poseAt(h, side, ms, out = null) {
+    const lost = h && (side === "you" ? h.won < 0 : h.won > 0);
+    if (ms >= REST) return out === side ? "knocked-out" : "idle";
+    return lost && ms >= REEL ? "flinch" : h ? POSE[h[side]] : "idle";
+  }
+
   // The clay as one line, you on the left whichever way the bout faces on the map. Places are counted from your end of the clay.
   function line(v) {
     const gap = Math.abs(v.you.at[0] - v.them.at[0]) + Math.abs(v.you.at[1] - v.them.at[1]);
@@ -35,11 +49,12 @@
 
   function parts(v, who) {
     const L = line(v), last = v.history[v.history.length - 1], end = who.end || null, edge = end ? "" : edgeText(v);
-    const wrestler = (side, place) => `<div class="cc-sumo-man is-${side}${end?.out === side ? " is-out" : ""}" style="--at:${place}" data-place="${place}">${who.faces?.[side] || ""}<b>${side === "you" ? "You" : "Them"}</b></div>`;
+    const fit = Math.min(1, TALLEST / Math.max(1, who.sizes?.you || 1, who.sizes?.them || 1)), sizeOf = (side) => +((who.sizes?.[side] || 1) * fit).toFixed(3);
+    const wrestler = (side, place) => `<div class="cc-sumo-man is-${side}" style="--x:${(end?.out === side ? overStraw(side) : spot(place, L.tiles)).toFixed(2)};--size:${sizeOf(side)};z-index:${side === front ? 2 : 1}" data-place="${place}">${who.bodies?.[side] || ""}<b>${side === "you" ? "You" : "Them"}</b></div>`;
+    const front = sizeOf("you") > sizeOf("them") ? "them" : "you";   // the smaller one stands in front, so a big body never hides them
     const card = (side, move) => `<div class="cc-sumo-card is-${side}${last && (side === "you" ? last.won > 0 : last.won < 0) ? " is-winner" : ""}">${move ? `${icon(move)}<strong>${nameOf(move)}</strong>` : '<strong aria-hidden="true">?</strong>'}</div>`;
-    const ring = `<div class="cc-sumo-ring" role="img" aria-label="${esc(`The clay is ${L.tiles} tiles long. Behind you: ${v.you.behind}. Behind them: ${v.them.behind}.`)}" style="--tiles:${L.tiles}">
-        <div class="cc-sumo-clay" aria-hidden="true">${Array.from({ length: L.tiles }, (_, i) => `<i${i === 0 || i === L.tiles - 1 ? ' class="is-edge"' : ""}></i>`).join("")}</div>${wrestler("you", L.you)}${wrestler("them", L.them)}</div>
-      <div class="cc-sumo-shown" aria-hidden="true">${card("you", last?.you)}<span>${last ? "met" : "meets"}</span>${card("them", last?.them)}</div>`;
+    const ring = `<div class="cc-sumo-ring" role="img" aria-label="${esc(`The clay is ${L.tiles} tiles long. Behind you: ${v.you.behind}. Behind them: ${v.them.behind}.`)}"><img class="cc-sumo-clay" src="combat/sprites/objects/sumo-ring/ring-whole.png" alt="">${wrestler("you", L.you)}${wrestler("them", L.them)}</div>
+      <div class="cc-sumo-shown" aria-hidden="true">${card("you", last?.you)}${card("them", last?.them)}</div>`;
     const result = v.said.map((t) => `<p>${esc(t)}</p>`).join("") + (end ? `<p class="is-end">${esc(end.reason)}</p>` : "");
     const picks = `${edge ? `<p class="cc-sumo-edge">${edge}</p>` : ""}
       <div class="cc-mind-prompt"><h3>${end ? "The bout is over" : "Pick your move"}</h3>${end ? "" : "<p>Both of you pick at once. Win, and they give ground.</p>"}</div>
@@ -51,7 +66,7 @@
   }
 
   function create(d) {
-    let drawn = "", seen = 0, mine = false;
+    let drawn = "", was = {}, seen = 0, mine = false;
     const open = (s) => !!s?.sumoBout && (s.phase === "bout" || !!s.outcome) && !d.hidden();
     function close(ov) { if (mine && ov) { ov.hidden = true; ov.innerHTML = ""; ov.classList.remove("cc-sumo-host"); } mine = false; drawn = ""; }
     function trap(e, box) {
@@ -64,22 +79,33 @@
       const ov = d.overlay(); if (!ov) return;
       if (!open(s)) { if (!s?.sumoBout) seen = 0; return close(ov); }
       const v = d.sumoView(s), you = s.actors[v.you.id], them = s.actors[v.them.id], out = you.defeated ? "you" : them.defeated ? "them" : null;
-      const p = parts(v, { you: you.name, them: them.name, faces: { you: d.face(you, true), them: d.face(them, false) }, crowd: d.crowd(s), end: s.outcome ? { out, reason: s.outcome.reason || "" } : null });
+      const p = parts(v, { you: you.name, them: them.name, bodies: { you: d.body(you), them: d.body(them) }, sizes: { you: d.scale(you), them: d.scale(them) }, crowd: d.crowd(s), end: s.outcome ? { out, reason: s.outcome.reason || "" } : null });
       let box = mine && ov.querySelector(".cc-sumo-dialog"); const key = JSON.stringify(p);
       if (box && key === drawn) return;
       if (!box) {   // the shell stays put between picks, so the result line is one live region and is read out each time
         ov.innerHTML = `<section class="cc-card cc-mind-dialog cc-sumo-dialog" role="dialog" aria-modal="true" aria-labelledby="ccSumoTitle" tabindex="-1"><header class="cc-mind-header"><div><h2 id="ccSumoTitle">Sumo Match</h2><p class="cc-sumo-rival" data-sumo="rival"></p></div><span class="cc-sumo-count" data-sumo="title"></span></header><div data-sumo="ring"></div><div class="cc-sumo-result" data-sumo="result" role="status" aria-live="polite"></div><div data-sumo="picks"></div></section>`;
         box = ov.querySelector(".cc-sumo-dialog"); box.onkeydown = (e) => trap(e, box);
         box.onclick = (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; if (b.dataset.pick) pick(b.dataset.pick); else if (Object.hasOwn(b.dataset, "crowd")) d.act({ type: "perform", actor: "player" }); };
-        ov.classList.add("cc-sumo-host"); ov.hidden = false; mine = true;
+        ov.classList.add("cc-sumo-host"); ov.hidden = false; mine = true; was = {};
       }
-      const held = box.ownerDocument.activeElement?.dataset?.pick, before = [...box.querySelectorAll(".cc-sumo-man")].map((m) => m.dataset.place);
-      for (const k of Object.keys(p)) { const el = box.querySelector(`[data-sumo="${k}"]`); if (el.innerHTML !== p[k]) el.innerHTML = p[k]; }
-      const fresh = v.history.length > seen; seen = v.history.length; drawn = key;
-      box.querySelector(".cc-sumo-shown").classList.toggle("is-fresh", fresh && !d.still());
-      if (fresh && !d.still()) box.querySelectorAll(".cc-sumo-man").forEach((m, i) => { if (before[i] != null) { m.style.setProperty("--from", before[i]); m.classList.add("is-sliding"); } });
-      d.afterDraw(box);
+      const held = box.ownerDocument.activeElement?.dataset?.pick, before = Object.fromEntries([...box.querySelectorAll(".cc-sumo-man")].map((m) => [sideOf(m), m.style.getPropertyValue("--x")]));
+      const fresh = v.history.length > seen, redrawn = fresh || was.ring !== p.ring;   // the crowd button changes words, not the ring: a slide under way goes on
+      for (const k of Object.keys(p)) if (was[k] !== p[k] || (k === "ring" && fresh)) box.querySelector(`[data-sumo="${k}"]`).innerHTML = p[k];
+      was = p; seen = v.history.length; drawn = key;
+      if (fresh && !d.still()) box.querySelector(".cc-sumo-shown").classList.add("is-fresh");
+      if (fresh && !d.still()) box.querySelectorAll(".cc-sumo-man").forEach((m) => { const x = before[sideOf(m)]; if (x != null) { m.style.setProperty("--from", x); m.classList.add("is-sliding"); } });
+      if (redrawn) act(box, { you, them }, v.history[v.history.length - 1], out, fresh && !d.still());
       (box.querySelector(`[data-pick="${held || MOVES[0]}"]:not(:disabled)`) || box).focus({ preventScroll: true });
+    }
+    const sideOf = (m) => (m.classList.contains("is-you") ? "you" : "them");
+    // Both act out the pick just made, then stand again (or lie where they fell). Reduced motion: straight to the end.
+    let turn = 0;
+    function act(box, units, last, out, moving) {
+      const mine = ++turn, show = (ms) => { if (mine !== turn || !box.isConnected) return; box.querySelectorAll(".cc-sumo-man").forEach((m) => { const side = sideOf(m), img = m.querySelector("img"), pose = poseAt(last, side, ms, out); if (!img) return;
+        m.style.setProperty("--pose", d.pose(img, units[side], pose) || 1); img.style.transform = `scaleX(${d.flip(img.dataset.key, side === "you") ? -1 : 1})`; m.dataset.pose = pose;
+        m.classList.toggle("is-toppled", pose === "knocked-out" && !/\/knocked-out[^/]*$/.test(img.getAttribute("src") || "")); }); };   // no fallen picture of their own: their standing one lies down
+      if (!moving) { box.querySelectorAll(".cc-sumo-man").forEach((m) => { const img = m.querySelector("img"); if (img) for (const pose of [...Object.values(POSE), "flinch", "knocked-out"]) d.pose(img, units[sideOf(m)], pose); }); return show(REST); }   // asking for a pose starts its picture loading, so the first pick has them all
+      show(0); setTimeout(() => show(REEL), REEL); setTimeout(() => show(REST), REST);
     }
     const pick = (move) => d.act({ type: "sumoPick", actor: "player", move });
     // 1, 2 and 3 pick. A held key is one press. True when the bout owns the keyboard, so no battle command hears the key.
@@ -95,5 +121,5 @@
     return { sync, key, holdMs };
   }
 
-  return { parts, create, LAST_LOOK };
+  return { parts, create, poseAt, spot, ART, LAST_LOOK };
 });

@@ -1741,7 +1741,7 @@
       if (t.id === a.id) { log(s, { kind: "note", actor: a.id, tiles: [[a.x, a.y]], text: `${a.name} shoves against themselves and goes nowhere.`, why: ["A shove needs someone else to push against."] }); return; }   // zero-vector displacement is undefined; decline it instead of inventing a self-collision
       const sign = direction === "pull" ? -1 : 1;
       const slam = inst?.ability === "boss_kaiju_carapaceSlam";
-      const [hx, hy] = t.wild || t.beast || t.form?.worn || slam ? H.nearTile(t, a.x, a.y) : [t.x, t.y], [ox, oy] = a.beast || a.form?.worn || slam ? H.nearTile(a, hx, hy) : [a.x, a.y];   // a beast wider than one tile (the Kraken) is shoved from the side that was hit, not from its corner
+      const [hx, hy] = t.wild || t.beast || t.form?.worn || H.TitanSlayer?.is(t) || slam ? H.nearTile(t, a.x, a.y) : [t.x, t.y], [ox, oy] = a.beast || a.form?.worn || slam ? H.nearTile(a, hx, hy) : [a.x, a.y];   // a beast wider than one tile (the Kraken) is shoved from the side that was hit, not from its corner
       const dx = Math.sign(hx - ox) * sign, dy = Math.sign(hy - oy) * sign;
       let [sx, sy] = Math.abs(hx - ox) >= Math.abs(hy - oy) ? [dx, 0] : [0, dy];
       if (waterPull) {

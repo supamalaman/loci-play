@@ -890,6 +890,19 @@
       "punch": {"x":175,"y":67,"w":46,"tilt":0},
       "walk": {"x":123,"y":68,"w":46,"tilt":0}
     },
+    "giant-mech": {
+      "block": {"x":172,"y":67,"w":42,"tilt":0},
+      "cast": {"x":202,"y":57,"w":40,"tilt":0},
+      "cast-def": {"x":210,"y":57,"w":40,"tilt":0},
+      "cast-off": {"x":202,"y":57,"w":40,"tilt":0},
+      "dodge": {"x":131,"y":62,"w":44,"tilt":0},
+      "idle": {"x":196,"y":62,"w":38,"tilt":0},
+      "knockback": {"x":175,"y":42,"w":40,"tilt":-12},
+      "knocked-out": {"x":172,"y":102,"w":46,"tilt":8},
+      "punch": {"x":207,"y":55,"w":42,"tilt":0},
+      "ultimate": {"x":243,"y":87,"w":42,"tilt":0},
+      "walk": {"x":218,"y":60,"w":42,"tilt":0}
+    },
     "golden-relic-hunter": {
       "block": {"x":122,"y":37,"w":37,"tilt":0},
       "cast": {"x":125,"y":42,"w":39,"tilt":0},
@@ -1332,6 +1345,19 @@
       "knocked-out": {"x":47,"y":43,"w":46,"tilt":-90},
       "punch": {"x":98,"y":48,"w":46,"tilt":0},
       "walk": {"x":72,"y":48,"w":46,"tilt":0}
+    },
+    "mech-pilot": {
+      "block": {"x":125,"y":62,"w":80,"tilt":8},
+      "cast": {"x":112,"y":57,"w":78,"tilt":0},
+      "cast-def": {"x":97,"y":57,"w":76,"tilt":0},
+      "cast-off": {"x":112,"y":57,"w":78,"tilt":0},
+      "dodge": {"x":132,"y":55,"w":80,"tilt":5},
+      "idle": {"x":83,"y":53,"w":80,"tilt":0},
+      "knockback": {"x":88,"y":50,"w":78,"tilt":-12},
+      "knocked-out": {"x":92,"y":72,"w":88,"tilt":15},
+      "punch": {"x":125,"y":52,"w":80,"tilt":0},
+      "ultimate": {"x":160,"y":55,"w":80,"tilt":0},
+      "walk": {"x":107,"y":52,"w":80,"tilt":0}
     },
     "medusa": {
       "block": {"x":110,"y":61,"w":44,"tilt":0},

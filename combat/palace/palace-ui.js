@@ -22,8 +22,8 @@
     return { SIZE: size, surfaceAt: (x, y) => PD.surfaceAt(x, y) || (x >= 0 && y >= 0 && x < size && y < size ? "marble" : null), buildings: PD.buildings, npcs: [], start: PD.start, TILE_W: PD.TILE_W, TILE_H: PD.TILE_H };
   }
 
-  // Summon idle art lives under its own folder; town object sprites are flat files (spec: reuse indoor art).
-  const spriteUrl = (k) => k.startsWith("objects/") ? `combat/sprites/${k}.png` : `combat/sprites/${k}/idle.png`;
+  // Summon idle art lives under its own folder; the town's objects and your own walking pictures are flat files (spec: reuse indoor art).
+  const spriteUrl = (k) => /^(objects|town)\//.test(k) ? `combat/sprites/${k}.png` : `combat/sprites/${k}/idle.png`;
 
   // Empty wings stay walkable with a sign (spec: signsFor in palace.js). A sign has no resident: onTalk returns
   // false and town talk shows its line.

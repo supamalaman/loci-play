@@ -1298,6 +1298,22 @@
           ways: { terms: "The Operative puts the rifle away. You both make a note of it.", sealed: "The seal closes over the Operative, and the canal is quiet.", fled: "The Operative packs up and goes. The sample is yours." },
           enemy: "You are down. A swale only stops a straight shot, and only one: lay the next before you need it.",
           none: "The rounds run out. The tide will be here tomorrow." } } },
+    // The Titan-Slayer Mech (claude-titan-slayer-mech-spec TM1; engine/titan-slayer.js). Appended last, as above.
+    builtForGiants: { id: "builtForGiants", name: "Built for Giants", minTier: 1, weight: 1,
+      arenas: ["neoAndeanPlaza"], phase: "day", weather: "sunny", startAt: [2, 6],
+      foes: { fixed: ["titan_mech", "tactical_operative", "tactical_operative"], at: [[7, 6], [6, 5], [8, 5]], lf: { titan_mech: 300, tactical_operative: 30 },
+        traits: { tactical_operative: ["orgoniteDrilled"] }, look: { tactical_operative: { name: "Anti-Dream Agent" } } },   // the Mech brings Department ground troops (Mala, 2026-12-26)
+        // five tiles off: in its range, and two turns' walk for the big body
+      clear: [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 6], [7, 6], [8, 6], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7], [7, 7], [8, 7]],
+      companion: { character: "soldier", at: [1, 5] },
+      lendForm: "colossus", lendGear: { id: "borrowed-bar", passive: { startingUltimateCharge: 100 } },
+      quiet: true,
+      objective: { kind: "survive", deadline: 14, onDeadline: "lose", exact: true, clear: true },
+      text: {
+        open: "Somebody built a machine for fighting giants, and you are about to be one. Open Gear and grow the Somatic Colossus. The Titan-Slayer Mech's shots do double to a giant, and once a turn it fires at your arms or legs. A clean hit ruins that limb and halves your next turn, and two ruined limbs break the body. It has four shots. When they run out it braces to reload, and hits on it do a quarter more until its next turn. Two Anti-Dream Agents walk in with it. Beat all three by round 14.",
+        mid: { when: { round: 2 }, text: "Count its shots. It says so when it has one volley left: be close when it braces. Save your reaction for the limb shot: a dodge to a green tile gets clear, and a Guard leaves only a wound. With no reaction left and no Guard up, you take the shot whole. Let the big body go and it stops aiming at your limbs." },
+        result: { player: "The machine is scrap, and whoever was inside is out of the fight. Giants have enemies now. It helps to know how they reload.", enemy: "The machine is still standing. It was built for exactly this.",
+          none: "Nobody is left to call it." } } },
   };
 
   return { SCENARIOS, LAW };

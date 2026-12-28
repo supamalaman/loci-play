@@ -3,6 +3,48 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.620",
+      "date": "2026-12-27",
+      "items": [
+        {
+          "kind": "changed",
+          "text": "Secret Warrior, Boss Rush, Christmas, Protect Pip and Malaman's story now share one Events menu, at home and in town.",
+          "shelf": "claude-ringbolt-events-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Forum shows five big ability cards, ready ones first, with a line that says what each does. More holds the rest.",
+          "shelf": "claude-ringbolt-row-build"
+        },
+        {
+          "kind": "new",
+          "text": "A war machine built to break your Somatic Colossus, with troops beside it. Learn to fight it in Built for Giants.",
+          "shelf": "claude-ringbolt-tm1-build"
+        },
+        {
+          "kind": "new",
+          "text": "Forum has a small map in the corner. Press it to pick exactly where to stand and see who you could reach from there.",
+          "shelf": "claude-sheerleg-map-build"
+        },
+        {
+          "kind": "art",
+          "text": "Sumo Match is now fought on a clay ring, with both wrestlers standing on it.",
+          "shelf": "claude-sheerleg-ring-build"
+        },
+        {
+          "kind": "new",
+          "text": "Redux has a Town button: shop, take jobs and visit friends, then go back to the fighters.",
+          "shelf": "claude-sheerleg-town-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Some enemies will focus on you or try to interrupt your setup. Wounded foes can break sooner.",
+          "shelf": "grok-fame-rb-build"
+        }
+      ],
+      "behindTheScenes": 1
+    },
+    {
       "version": "1.3.619",
       "date": "2026-12-27",
       "items": [
@@ -150,83 +192,6 @@
         }
       ],
       "behindTheScenes": 3
-    },
-    {
-      "version": "1.3.617",
-      "date": "2026-12-26",
-      "items": [
-        {
-          "kind": "fixed",
-          "text": "A bush no longer soaks up the whole of a straight shot at the fighter standing in it.",
-          "shelf": "claude-spindrift-bush-build"
-        },
-        {
-          "kind": "new",
-          "text": "In the story you choose who you are, then whose mantle you take up.",
-          "shelf": "claude-spindrift-eb1-build"
-        },
-        {
-          "kind": "changed",
-          "text": "The hit squad has studied your tapes: show them a full ultimate bar and they strike, then back away.",
-          "shelf": "claude-spindrift-hs3-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "When someone has a parry up, the computer no longer picks moves such as Sworn In by mistake.",
-          "shelf": "claude-spindrift-parry-sums-build"
-        },
-        {
-          "kind": "art",
-          "text": "The town has its own look at night, with lit windows and a glowing fountain.",
-          "shelf": "claude-spindrift-ts2b-build"
-        },
-        {
-          "kind": "new",
-          "text": "If you run from the police, the FBI may come for you in a later battle. Fight them off or give yourself up to face the charge.",
-          "shelf": "claude-sprint-li4-build"
-        },
-        {
-          "kind": "new",
-          "text": "Rebound, Sun Ward and five other techniques can now answer an attack from right beside you.",
-          "shelf": "claude-tompion-sa2-build"
-        },
-        {
-          "kind": "art",
-          "text": "Digger’s Shovel has a steel blade and a wooden handle, both on the board and in the kit.",
-          "shelf": "codex-diggers-shovel-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "Empathize can no longer turn a decisive loss into another round.",
-          "shelf": "codex-knotwing-broken-will-build"
-        },
-        {
-          "kind": "new",
-          "text": "Dig in your own body in regular fights to keep beads and buried treasure, even if you lose. A soul’s finds last for that fight only.",
-          "shelf": "codex-knotwing-dig-finds-build"
-        },
-        {
-          "kind": "new",
-          "text": "Pick one of six people for Story Mode. Type a name or roll one with Random. You’ll keep it through all three fights.",
-          "shelf": "codex-knotwing-story-name-build"
-        },
-        {
-          "kind": "art",
-          "text": "Monkey King has new poses for dodging, taking a hit and raising his staff for Staff That Fills the Sky.",
-          "shelf": "codex-monkey-king-poses-cut"
-        },
-        {
-          "kind": "art",
-          "text": "The Wizard’s codex now has a green cover and gold branch. The lyric book keeps its pink heart.",
-          "shelf": "codex-wizard-codex-cut"
-        },
-        {
-          "kind": "fixed",
-          "text": "Prehensile Tail and Heavy Bones now cancel each other out when you climb.",
-          "shelf": "gemini-halyard-mul-climb-build"
-        }
-      ],
-      "behindTheScenes": 6
     }
   ]
 };

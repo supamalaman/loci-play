@@ -212,17 +212,102 @@
   }
 
   const PROTECTIVE = ["guard", "ward", "heal", "cover", "barrier", "anchor", "immovable", "membrane", "aura"];
-  function targetId(s, cand, H) {
+  const BLOWS = ["strike", "gunShot", "shove", "throw"];   // Fulcrum Throw moves one foe and hits both
+  const HOSTILE_AIMS = [...BLOWS, "grapple", "pressSubmission", "displayPresence", "convene"];   // a challenge alone does not break a setup
+  const HUNT_TRAITS = ["proud", "competitive", "rivalrous", "vengeful"];
+  const AVOID_TRAITS = ["fearful", "skittish"];
+  // Aimed at a foe, these land a hit, a move, a lost turn or a drained bar, but their row carries no potency or stun to read.
+  // tests/respect-interrupts.test.mjs casts every aimed move for real and names any that belongs here.
+  const INTERRUPT_MOVES = ["slapstickTrip", "welcome", "cyphOffTheTop", "cyphOpenMic", "cyphCuratedCypher", "stealPresent", "farContract", "dissTrack", "hurlFeast", "rewind", "arrest", "petrify", "genjutsu", "perfectHeist"];
+  // The three laws stop binding on defeat (law.js zoneLive). Stars pulse on their caster's turn (turns.js endTurn).
+  // Other placements, including card zones, can keep working after a defeat even when their clock names the owner.
+  const HELD_FIELDS = ["statute", "exileGate", "vestment", "star"];
+  function actorOn(s, cand, H) {
     if (!cand) return null;
-    if (typeof cand.target === "string") return cand.target;
-    if (Array.isArray(cand.target) && H?.actorAt) { const u = H.actorAt(s, cand.target[0], cand.target[1]); return u ? u.id : null; }
-    return null;
+    if (typeof cand.target === "string") return s.actors[cand.target] || null;
+    if (!Array.isArray(cand.target)) return null;
+    const x = cand.target[0], y = cand.target[1];
+    if (H?.actorAt) return H.actorAt(s, x, y) || null;
+    return Object.values(s.actors).find((u) => !u.defeated && u.x === x && u.y === y) || null;
+  }
+  function targetId(s, cand, H) {
+    const u = actorOn(s, cand, H);
+    return u ? u.id : (typeof cand?.target === "string" ? cand.target : null);
+  }
+  function truceHolds(s, a, u) {
+    if (!a || !u) return false;
+    if (a.truceWith === u.id && a.truceUntil >= s.round) return true;
+    if (u.truceWith === a.id && u.truceUntil >= s.round) return true;
+    if (u.truce && u.truce.until >= s.round) return true;
+    if (a.truce && a.truce.until >= s.round) return true;
+    return false;
+  }
+  function stillFoe(s, a, u, H) {
+    if (!u || u.defeated || u.notArrived || u.husk || u.side === a.side) return false;
+    if (u.side === "bystander" || u.side === "wild") return false;
+    if (veiled(u) || truceHolds(s, a, u)) return false;
+    // A foe playing dead is hidden even while an ally is standing. Standalone readers have already checked life and side.
+    if (H?.Instinct?.hidden?.(a, u) ?? !!u.status?.playingDead) return false;
+    const atWar = H?.Factions?.atWar;
+    if (atWar && !atWar(s, a, u)) return false;
+    if (H?.Parley?.blocks?.(s, a, u)) return false;
+    return true;
+  }
+  function recognizedMain(s, a, H) {
+    if ((s.rules?.spirit?.stage ?? 3) < 1) return null;
+    if (!a || !aiSide(s, a)) return null;
+    const them = knownFoes(s, a.side, H).filter((u) => stillFoe(s, a, u, H) && (u.passives?.bossRespect || 0) > 0
+      && !u.summon && !u.toy && !u.awakened && !u.structure && u.kind !== "structure");
+    them.sort((p, q) => (q.passives.bossRespect - p.passives.bossRespect) || (p.id < q.id ? -1 : 1));
+    return them[0] || null;
+  }
+  // What a foe can see the hero building. H.focusActive (engine/ai.js) is the game's own list of what a blow can break: a capture
+  // chant, a rite, a Dream Space, a held song. R-20261223-88 excludes placed walls, fences and smoke (s.barriers) even though defeat clears them.
+  function holdsSetup(s, u, H) {
+    if (!u || u.defeated) return false;
+    const max = s.rules?.ultimateChargeMax || 100, turns = u.ownerTurns || 0;
+    if ((u.ultimateCharge ?? 0) >= 0.7 * max) return true;
+    if (H?.charged ? H.charged(s, u) : (u.status?.charged?.expiresAt ?? -1) > turns) return true;   // a charge is over on the turn it expires
+    if (u.ritual || u.rite || u.aura || H?.focusActive?.(s, u)) return true;
+    return (s.terrainEffects || []).some((e) => e.owner === u.id && HELD_FIELDS.includes(e.kind) && e.expiresAt > turns);
+  }
+  function isInterrupt(cand, def) {
+    if (!cand) return false;
+    if (BLOWS.includes(cand.type)) return true;
+    if (cand.type !== "ability" || !def || def.target !== "enemy") return false;
+    return (def.potency || 0) > 0 || (def.stun || 0) > 0 || (def.stunAp || 0) > 0 || INTERRUPT_MOVES.includes(cand.ability);
+  }
+  function hostileAim(cand, def) {
+    if (!cand) return false;
+    if (HOSTILE_AIMS.includes(cand.type)) return true;
+    return cand.type === "ability" && def && def.target === "enemy";
+  }
+  function respectAdd(s, a, cand, def, H) {
+    const main = recognizedMain(s, a, H);
+    if (!main) return 0;
+    if (H?.playedAs) ({ cand, def } = H.playedAs(s, a, cand, def));   // what it turns into, and whether a tile it is aimed at is the hero's own
+    if (!hostileAim(cand, def)) return 0;
+    // Fulcrum Throw deliberately picks both bodies. The second is an explicit aim, not incidental splash.
+    const aimed = cand.type === "throw"
+      ? [cand.pick, cand.at].some((target) => actorOn(s, { target }, H)?.id === main.id)
+      : actorOn(s, cand, H)?.id === main.id;
+    if (!aimed) return 0;
+    const av = H?.actionValue ?? cand?.actionValue;
+    if (!(typeof av === "number") || av <= 0) return 0;
+    const level = main.passives.bossRespect;
+    let add = 0.03 * level * av;
+    if (AVOID_TRAITS.some((id) => hasTrait(a, id))) add = 0;
+    else if (HUNT_TRAITS.some((id) => hasTrait(a, id))) add *= 1.5;
+    if (add > 0 && holdsSetup(s, main, H) && (cand.type === "grapple" ? H?.gripDisrupts?.(s, a, main) : isInterrupt(cand, def))) add *= 2;
+    return add;
   }
   // The scoring term, in its parts. AI Sight I2 reads `focus` and `protect` apart for the battle log's reason line.
-  function parts(s, a, cand, def, H) {
-    const out = { focus: 0, protect: 0, scout: 0 };
+  // Respect (FAME.md R-b) is a separate part: it never writes the round cache or the ordinary focus call.
+  function rawParts(s, a, cand, def, H) {
+    const out = { focus: 0, protect: 0, scout: 0, respect: 0 };
     const t = R(s), stage = s.rules?.spirit?.stage ?? 3;
     if (stage < 1 || !aiSide(s, a)) return out;
+    out.respect = respectAdd(s, a, cand, def, H);
     const c = cached(s, a.side);
     if (!c) return out;   // the round hook owns the cache; the decider never writes state
     const role = c.roles?.[a.id];
@@ -237,10 +322,20 @@
     if ((s.rules?.spirit?.stage ?? 3) >= 3 && cand.type === "observe" && c.roles?.[a.id] === "scout" && (c.coherence ?? 3) >= 2) out.scout += t.focusBonus;   // the scout's eyes
     return out;
   }
+  const capped = (n, cap) => Math.max(-cap, Math.min(cap, n));
+  // Credit Respect only for the difference it made after ordinary Spirit used its share of the cap.
+  function parts(s, a, cand, def, H) {
+    const p = rawParts(s, a, cand, def, H);
+    if (p.respect) {
+      const ordinary = p.focus + p.protect + p.scout, cap = R(s).spiritCap;
+      p.respect = capped(ordinary + p.respect, cap) - capped(ordinary, cap);
+    }
+    return p;
+  }
   // The scoring term. Small, capped, and stage-gated; 0 for the player's own fighters.
   function value(s, a, cand, def, H) {
-    const t = R(s), p = parts(s, a, cand, def, H);
-    return Math.max(-t.spiritCap, Math.min(t.spiritCap, p.focus + p.protect + p.scout));
+    const p = rawParts(s, a, cand, def, H);
+    return capped(p.focus + p.protect + p.scout + p.respect, R(s).spiritCap);
   }
 
   const maxReach = (s, a, H) => {
@@ -274,5 +369,5 @@
     return (c.stance === "outnumbered" || c.stance === "hidden") ? t.tempoHold : 0;
   }
 
-  return { TUNABLES, enabled, conducted, aiSide, knownFoes, stanceOf, assess, assignRoles, roundHook, cached, acted, onDeath, onExit, canAdmin, greedOpen, greedMul, value, parts, spacingValue, holdThreshold, TELEGRAPH, PROTECTIVE };
+  return { TUNABLES, enabled, conducted, aiSide, knownFoes, stanceOf, assess, assignRoles, roundHook, cached, acted, onDeath, onExit, canAdmin, greedOpen, greedMul, value, parts, spacingValue, holdThreshold, TELEGRAPH, PROTECTIVE, recognizedMain, holdsSetup, isInterrupt, respectAdd };
 });

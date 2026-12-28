@@ -1339,6 +1339,12 @@
       let p = ((FEAR.egoBelow - (tgt.ego ?? 0.5)) / FEAR.egoBelow) * FEAR.base * (1 - Math.min(FEAR.steadyMax, FEAR.steadyPerAlly * near));
       if (hasTrait(tgt, "fearful") || hasTrait(tgt, "skittish")) p *= FEAR.timidMul;
       if (!allies.length) p *= FEAR.lastStandingMul; p *= oldWound(s, tgt);   // old_wound (Maricha, SA4d; oldWound below the Sample Tray): Rama's arrow within reach
+      // Respect R-b (FAME.md R5): the actual hostile main source, immediately before the LF factor.
+      // A missing attacker and the Confidence fallback foe confer nothing. Full LF still zeroes the scaled term.
+      const respectLevel = src && !src.defeated && (src.lf ?? 0) > 0 && src.side !== tgt.side ? (src.passives?.bossRespect || 0) : 0;
+      const respectMul = respectLevel > 0 ? 1 + 0.05 * respectLevel : 1;
+      p *= respectMul;
+      const pBeforeLf = p;
       // Stand while healthy (Mala, 2026-10-17; battle seed 2122468325): rout chance scales with own LF
       // fraction. No rank checks: a 60% fighter stands because he is winning, a 10% one breaks; full life
       // never breaks on fear. Visage gaze and hero-down rout keep their own formulas.
@@ -1376,7 +1382,7 @@
       s.fearN = (s.fearN || 0) + 1;
       const roll = seededChance(`${s.seed}:fear:${tgt.id}:${s.fearN}`), fled = roll < p;
       const sideWord = r > 0.55 ? "ahead" : r < 0.45 ? "behind" : "even";
-      (s.fleeLog ||= []).push({ actor: tgt.id, round: s.round, ego: +(tgt.ego ?? 0.5).toFixed(2), near, alive: allies.length, f: +f.toFixed(3), r: +r.toFixed(3), finisher: !!finisher, p: +p.toFixed(3), fled });
+      (s.fleeLog ||= []).push({ actor: tgt.id, round: s.round, ego: +(tgt.ego ?? 0.5).toFixed(2), near, alive: allies.length, f: +f.toFixed(3), r: +r.toFixed(3), finisher: !!finisher, p: +p.toFixed(3), pBeforeLf: +pBeforeLf.toFixed(4), respectMul, fled });
       const confBits = [`foe at ${Math.round(f * 100)}% life`, `side ${sideWord}`];
       if (finisher && heldP >= 0.005) log(s, { kind: "fearHold", actor: tgt.id, target: foe.id, tiles: [[tgt.x, tgt.y]], text: `${tgt.name} holds: one blow from winning.`,
         why: [`Fear check: 0%, from ${Math.round(heldP * 100)}% (ego ${(tgt.ego ?? 0.5).toFixed(2)}, ${tgt.lf}/${tgt.maxLF} LF, ${confBits.join(", ")}, one blow from winning: holds).`, `Its best single blow this battle (${tgt.bestHit}) is at least ${foe.name}'s ${foe.lf} LF, so it stays and fights.`] });
@@ -2013,7 +2019,7 @@
       if (!g) return {};
       const add = who === "player" ? Math.max(0, Math.floor(perkMods?.ranks?.extendedMagazine || 0)) : 0;
       const cap = g.cap + add;
-      return { gun: { item: g.name, shots: cap, cap, range: g.range, ...(p.gun?.cap > 0 ? {} : { drawn: true }) } };
+      return { gun: { item: g.name, shots: cap, cap, range: g.range, ...(p.gun?.cap > 0 ? {} : { drawn: true, ...(g.near ? { near: true } : {}), ...(g.braces ? { braces: true } : {}), ...(g.add ? { add: g.add } : {}) }) } };
     };
     const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; const base = frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); const add = H.dreamSpaceRules?.lightRangeAdd?.(s.dreamSpace, a) || 0; return add < 0 ? Math.max(1, base + add) : base + add; };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
     return { steadyNerve, thrillAp, riteStepAp, riteStepRefusal, signSpeed, signSpeedAp, signsSpent, floesOf, floePlan, driftFloes, refreshFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, releaseOrphanedChants, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,

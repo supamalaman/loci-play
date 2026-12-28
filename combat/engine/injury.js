@@ -116,7 +116,7 @@
           return null;
         }
         if (w.g >= 2) { H.log(s, { kind: "injury", actor: src?.id || null, target: tgt.id, text: `${src?.name || "The blow"} finds ${tgt.name}'s ${NAMES[zone]} already ruined: nothing new to break.`, why: ["A maimed zone holds no worse injury."] }); return null; }
-        w.g += 1; w.s = false; w.c = 0;
+        w.g = Math.min(2, w.g + (H.TitanSlayer?.wounds(s, src, tgt, zone, cause) || 1)); w.s = false; w.c = 0;   // the Titan-Slayer Mech's aimed shot maims a Colossus's limb at once
         if (once) tgt.aimedWound = { round: s.round, turns: tgt.ownerTurns || 0 };
         if (zone === "head" && tgt.focus) { tgt.focus = null; H.log(s, { kind: "injury", actor: src?.id || null, target: tgt.id, text: `${tgt.name}'s concentration shatters with the blow to the head: held Focus drops.` }); }
         if (zone === "torso") {   // the cost is LF, not options: say how much they can hold now
@@ -125,6 +125,7 @@
           return w.g;
         }
         H.log(s, { kind: "injury", actor: src?.id || null, target: tgt.id, text: `${src?.name || "The blow"} ${w.g === 2 ? "maims" : "wounds"} ${tgt.name}'s ${NAMES[zone]} (${cause === "called" ? "a called shot" : "overflow violence"}): ${gradeName(w.g)}.`, why: [`${tgt.name}'s ${NAMES[zone]} is ${gradeName(w.g)}${w.g === 2 ? " — the options there are gone" : ""}. MEND downgrades, TEND steadies the bleeding.`] });
+        H.TitanSlayer?.shock(s, src, tgt, zone, cause);
         if ((zone === "arms" || zone === "legs") && H.hasTrait?.(tgt, "compartmentalizedPhysiology") && !tgt.compartmentalizedUsed) {
           w.s = true; tgt.compartmentalizedUsed = true;
           H.log(s, { kind: "injury", actor: tgt.id, target: tgt.id, text: `${tgt.name}'s Compartmentalized Physiology stabilises the ${NAMES[zone]} wound (no bleed).` });

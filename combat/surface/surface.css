@@ -31,9 +31,6 @@
 .cc-surface-corner { display: grid; gap: 6px; min-width: 0; justify-items: start; }
 .cc-surface-corner.is-right { justify-items: end; }
 .cc-surface-side, .cc-surface-gap { position: relative; z-index: 1; }
-.cc-surface-portrait { display: grid; gap: 2px; justify-items: center; font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); color: var(--pn-text); }
-.cc-surface-portrait .cc-duel-art { height: 56px; }
-.cc-surface-portrait > :first-child { width: 56px; height: 56px; overflow: hidden; border-radius: 50%; display: grid; place-items: center; }
 .cc-surface-stage-order { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); color: var(--pn-text); position: relative; z-index: 1; }
 .cc-surface-stage-order .is-now { color: var(--pn-accent); font-weight: 700; }
 @media (max-height: 760px) and (min-width: 1200px) {   /* and there, three cards or more on a side stand two by two, so the buttons stay in view */
@@ -67,7 +64,7 @@
 @keyframes ccSurfaceRise { from { transform: translate(-50%, 24px); opacity: 0; } }
 .cc-surface-menu:has(.cc-surface-playing) { align-content: start; }
 .cc-surface-playing { align-items: center; }
-.cc-surface-stage .cc-surface-kicker, .cc-surface-portrait b, .cc-surface-stage-order { text-shadow: 0 1px 3px #000, 0 0 8px #000c; }
+.cc-surface-stage .cc-surface-kicker, .cc-surface-stage-order { text-shadow: 0 1px 3px #000, 0 0 8px #000c; }
 .cc-surface-side:has(> .cc-surface-cast) { grid-template-columns: minmax(0, 1fr); }   /* the side keeps its width, so a wide group overlaps instead of leaving the stage */
 .cc-surface-side.is-foe > .cc-surface-cast { justify-self: end; }
 .cc-surface-cast { display: flex; align-items: end; max-width: 100%; }
@@ -80,6 +77,36 @@
 @media (max-width: 1000px) { .cc-surface-figure.is-big { --art: 160px; } }
 @media (max-height: 760px) and (min-width: 651px) { .cc-surface-figure.is-big { --art: 160px; } }
 @media (max-width: 650px) { .cc-surface-figure.is-big { --art: 140px; } }
+/* Forum's small map (surface-map.js): in the stage's top right corner, beside the foe's card, and large while the player picks where to stand. */
+.cc-surface-stage:has(> .cc-surface-map) .cc-surface-plates { grid-row: 1; padding-right: 148px; }   /* the foe's card moves over */
+.cc-surface-map { grid-column: 1 / -1; grid-row: 1; justify-self: end; align-self: start; position: relative; z-index: 3; display: grid; place-items: center; padding: 5px; border-radius: 12px; border: 1px solid var(--pn-accent); background: #1c1a21e6; cursor: zoom-in; transition: transform .12s ease; }
+.cc-surface-map:hover:not(:disabled) { transform: scale(1.04); }
+.cc-surface-map:disabled { cursor: default; border-color: var(--pn-line); }
+.cc-surface-map:focus-visible, .cc-surface-tile:focus-visible { outline: 3px solid var(--pn-focus); outline-offset: 1px; z-index: 5; }
+.cc-surface-map svg { display: block; width: 126px; max-height: 96px; border-radius: 6px; shape-rendering: crispEdges; }
+.cc-surface-map svg .is-open { fill: #5f7a4c; } .cc-surface-map svg .is-slow { fill: #7a6a44; } .cc-surface-map svg .is-water { fill: #4f86a8; }
+.cc-surface-map svg .is-deep { fill: #2d5478; } .cc-surface-map svg .is-wall { fill: #766f8c; } .cc-surface-map svg .is-hurt { fill: #8a4a3c; }
+.cc-surface-map svg [data-mark] { shape-rendering: geometricPrecision; stroke: #14101a; stroke-width: .1; }
+.cc-surface-map svg .is-me { fill: var(--pn-accent); } .cc-surface-map svg .is-ally { fill: var(--pn-blue); } .cc-surface-map svg .is-foe { fill: var(--pn-serious); } .cc-surface-map svg .is-other { fill: #d8d3e0; }
+.cc-surface-map-back { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: 12px; background: #0b0910b8; }
+.cc-surface-map-back.is-new { animation: ccSurfaceMapIn .16s ease-out; }   /* once, as it opens; a pick redraws it and must not blink */
+@keyframes ccSurfaceMapIn { from { opacity: 0; } }
+.cc-surface-map-big { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px; width: min(100%, 860px); max-height: calc(100dvh - 24px); box-sizing: border-box; padding: 14px; border-radius: 16px; border: 1px solid var(--pn-line); background: #1c1a21; color: var(--pn-text); box-shadow: 0 24px 60px #000c; }
+.cc-surface-map-big h2 { margin: 0; }
+.cc-surface-map-scroll { overflow: auto; min-height: 0; padding: 18px 3px 3px; scrollbar-color: #5d5472 transparent; }
+.cc-surface-tiles { display: grid; grid-template-columns: repeat(var(--cols), minmax(32px, 1fr)); gap: 2px; max-width: min(calc(var(--cols) * 88px), calc((100dvh - 230px) * var(--cols) / var(--rows))); margin: 0 auto; }
+.cc-surface-tile { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 6px; display: grid; place-items: center; color: #fff; background: #5f7a4c; font: 700 max(var(--pn-text-floor), calc(15px * var(--pn-text-step))) var(--pn-sans); cursor: default; }
+.cc-surface-tile.is-slow { background: #7a6a44; } .cc-surface-tile.is-water { background: #4f86a8; } .cc-surface-tile.is-deep { background: #2d5478; } .cc-surface-tile.is-wall { background: repeating-linear-gradient(135deg, #766f8c 0 8px, #5f5974 8px 16px); } .cc-surface-tile.is-hurt { background: #8a4a3c; }
+.cc-surface-tile:not(.is-can) { filter: brightness(.72); }
+.cc-surface-tile:has(.cc-surface-tile-unit) { filter: none; z-index: 2; }
+.cc-surface-tile.is-can { cursor: pointer; box-shadow: inset 0 0 0 3px #7cc4ff; background-image: linear-gradient(#5aaaff59, #5aaaff59); }
+.cc-surface-tile.is-can:hover { background-image: linear-gradient(#5aaaff99, #5aaaff99); }
+.cc-surface-tile.is-pick { box-shadow: inset 0 0 0 4px var(--pn-accent); background-image: linear-gradient(#e9c46a80, #e9c46a80); }
+.cc-surface-tile small { font-size: inherit; text-shadow: 0 1px 2px #000, 0 0 5px #000; pointer-events: none; }
+.cc-surface-tile-unit { position: absolute; left: 0; bottom: 0; width: calc(100% * var(--w)); height: calc(100% * var(--h)); display: grid; place-items: end center; border-radius: 6px; box-shadow: inset 0 0 0 3px var(--pn-serious); pointer-events: none; }
+.cc-surface-tile-unit.is-me { box-shadow: inset 0 0 0 3px var(--pn-accent); } .cc-surface-tile-unit.is-ally { box-shadow: inset 0 0 0 3px var(--pn-blue); } .cc-surface-tile-unit.is-other { box-shadow: inset 0 0 0 3px #d8d3e0; }
+.cc-surface-tile-unit .cc-duel-art { position: absolute; left: 50%; bottom: 3px; height: 120%; max-width: none; translate: -50% 0; image-rendering: pixelated; }
+.cc-surface-map-words { margin: 0; min-height: 2.6em; font-size: max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); line-height: 1.3; }
 .cc-surface-menu { display: grid; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--pn-line); background: #1c1a21f2; }
 .cc-surface-whose { font: 400 max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) var(--pn-pixel); text-transform: uppercase; letter-spacing: .1em; color: var(--pn-accent); }
 .cc-surface-list { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -95,26 +122,82 @@
 .cc-surface-sig.is-out-of-range { color: var(--pn-muted) !important; }
 .cc-surface-sig.is-can-t-pay { color: var(--pn-serious) !important; }
 .cc-surface-sig.is-needs-the-map { color: var(--pn-blue) !important; }
+/* Forum FS3: the deck. The portrait, five equal cards with the rest one press away, one box that says what the card does, then the moves. */
+.cc-surface-deck { display: grid; grid-template: "face whose" auto "face choices" 1fr / auto minmax(0, 1fr); gap: 8px 14px; }
+.cc-surface-deck .cc-surface-whose { grid-area: whose; }
+.cc-surface-choices { grid-area: choices; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.cc-surface-portrait { grid-area: face; display: grid; gap: 6px; align-content: start; justify-items: center; width: 104px; font-size: max(var(--pn-text-floor), calc(13px * var(--pn-text-step))); text-align: center; overflow-wrap: anywhere; }
+.cc-surface-face { width: 104px; height: 104px; overflow: hidden; display: grid; place-items: center; border-radius: 12px; border: 2px solid var(--pn-accent); background: radial-gradient(circle at 50% 35%, #55617e, #232030); }
+.cc-surface-face > * { grid-area: 1 / 1; }
+.cc-surface-face img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.cc-surface-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(56px, auto); }
+.cc-surface-row:not(:has(.cc-surface-more)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cc-surface-row .cc-surface-card { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; text-align: center; padding: 8px 6px; border-top: 3px solid var(--concept, #5d5472); }
+.cc-surface-card-name { line-height: 1.2; }
+.cc-surface-card-art { order: -1; height: 34px; display: grid; place-items: center; max-width: 100%; }
+.cc-surface-card-art img { max-width: 100%; height: 34px; object-fit: contain; image-rendering: pixelated; }
+.cc-surface-list .cc-surface-card[aria-disabled="true"] { cursor: default; color: var(--pn-muted); background: #24202ce6; }
+.cc-surface-card[aria-disabled="true"] .cc-surface-card-art { opacity: .4; }
+.cc-surface-list .cc-surface-card[aria-disabled="true"]:hover { transform: none; }
+.cc-surface-row:has(> .cc-surface-card:nth-child(6)) .cc-surface-card-art { display: none; }   /* two lines of cards: the pictures make room for the moves below */
+.cc-surface-row .cc-surface-more { grid-area: 1 / 6; place-content: center; justify-items: center; }   /* the same place whichever half is open */
+.cc-surface-say { margin: 0; box-sizing: border-box; height: calc(3 * 1.35em + 14px); overflow: auto; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--pn-line); background: #14101a99; line-height: 1.35;
+  font-size: max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); scrollbar-color: #5d5472 transparent; }
+.cc-surface-say b { color: var(--pn-accent); margin-right: 4px; }
+.cc-surface-moves .cc-surface-open { margin-left: auto; }
+@media (max-height: 760px) and (min-width: 651px) {   /* a short laptop screen: everything in view without scrolling */
+  .cc-surface-menu { padding: 8px 12px; }
+  .cc-surface-deck { row-gap: 4px; }
+  .cc-surface-choices { gap: 6px; }
+  .cc-surface-card-art, .cc-surface-card-art img { height: 22px; }
+  .cc-surface-say { height: calc(2 * 1.35em + 14px); }
+}
 .cc-surface-moves { padding-top: 8px; border-top: 1px solid var(--pn-line); }
-.cc-surface-open { justify-self: start; background: var(--accent); border-color: var(--accent); color: #1c1a21; }
-.cc-surface-open small { color: #1c1a21b0; }
+.cc-surface-open, .cc-surface-list .cc-surface-open { justify-self: start; background: var(--accent); border-color: var(--accent); color: #1c1a21; }
+.cc-surface-open small, .cc-surface-list .cc-surface-open small { color: #1c1a21b0; }
 .cc-surface-ask { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .cc-surface-ask p { flex-basis: 100%; margin: 0; font-size: max(var(--pn-text-floor), calc(15px * var(--pn-text-step))); }
 .cc-surface-ask .is-go { background: var(--accent); border-color: var(--accent); color: #1c1a21; }
 .cc-surface-wait { margin: 0; color: var(--pn-muted); }
 .cc-surface-hint { margin: 0; padding: 8px 12px; border-radius: 10px; border-left: 3px solid var(--pn-accent); background: #e9c46a14; font-size: max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); }   /* S3: the first Forum fight's one hint */
+@media (max-height: 480px) {   /* a phone on its side: every row of the map in view */
+  .cc-surface-map-big { padding: 8px 12px; gap: 4px; }
+  .cc-surface-map-scroll { padding-top: 10px; }
+  .cc-surface-map-words { min-height: 1.3em; }
+}
+@media (min-width: 1001px) { .cc-main:has(.cc-surface-map) > .cc-mini { translate: -46px 0; } }   /* the map takes the right of the cards' row, so the music player keeps to the middle of what is left */
+@media (max-height: 760px) and (min-width: 1200px) {   /* a short laptop screen: the map is no taller than a card, and four cards still fit beside it */
+  .cc-surface-map svg { width: 74px; max-height: 64px; }
+  .cc-surface-stage:has(> .cc-surface-map) .cc-surface-plates { padding-right: 92px; }
+  .cc-surface-corner:has(> :nth-child(3)) .cc-surface-plate { min-width: 0; }
+}
 @media (max-width: 650px) {
   .cc-surface { padding: 10px; }
+  /* a phone's cards keep their width: the map shares the row of the words, at the right, and the words move over */
+  .cc-surface-stage:has(> .cc-surface-map) .cc-surface-plates { padding-right: 0; }
+  .cc-surface-map { grid-row: 2; align-self: center; }
+  .cc-surface-stage:has(> .cc-surface-map) .cc-surface-gap { padding-right: 104px; }
+  .cc-surface-map svg { width: 81px; max-height: 81px; }
   .cc-surface-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
   .cc-surface-gap { grid-column: 1 / -1; grid-row: 2; padding-bottom: 0; }
   .cc-surface-stage { grid-template-rows: auto auto minmax(min-content, 1fr) auto; gap: 8px; }
   .cc-surface-figure { height: 130px; }
   .cc-surface-figure .cc-duel-art { height: 120px; }
   .cc-surface-plate { min-width: 0; width: 100%; }
+  /* FS3: a phone's row is two across, and the portrait is a small face beside whose turn it is */
+  .cc-surface-deck { grid-template: "face whose" auto "choices choices" auto / minmax(0, 1fr) auto; align-items: center; }
+  .cc-surface-portrait { grid-template-columns: auto minmax(0, 1fr); width: auto; align-items: center; justify-items: start; text-align: left; }
+  .cc-surface-face { width: 44px; height: 44px; border-radius: 50%; }
+  .cc-surface-row, .cc-surface-row:not(:has(.cc-surface-more)) { grid-template-columns: 1fr 1fr; }
+  .cc-surface-row .cc-surface-more { grid-area: auto; }
+  .cc-surface-card-art, .cc-surface-card-art img { height: 22px; }
+  .cc-surface-say { height: calc(3 * 1.35em + 14px); }
 }
 /* Access AC2 (claude-access-spec, R-20261114-09): reduced motion stops every animation and transition in this file; tools/motion-coverage.mjs and tests/access-ac2-reduced-motion.test.mjs hold it. Keep this block last so it wins the cascade. */
 @media (prefers-reduced-motion: reduce) {
   .cc-surface-bar i, .cc-surface-list button, .cc-surface-ask button, .cc-surface-open { transition: none; }
   .cc-surface-figure.is-big, .cc-surface-tint { transition: none; }
+  .cc-surface-map { transition: none; }
+  .cc-surface-map-back.is-new { animation: none; }
   .cc-surface-figure.is-shaken, .cc-surface-figure.is-shaken::after, .cc-surface-number { animation: none; }
 }

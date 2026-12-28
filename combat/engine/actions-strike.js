@@ -60,6 +60,12 @@
     }
     }
     H.landGrab = landGrab;
+    // A shot, once it may be fired: at once, or after the answer to the Mech's limb shot (engine/window.js).
+    function landShot(s, a, act) {
+      const g = a.gun, [tx, ty] = act.target; H.TitanSlayer?.bitten(a, actorAt(s, tx, ty), act.aim);
+      const no = family.strike(s, a, { type: "strike", actor: a.id, target: [tx, ty], ...(act.aim ? { aim: act.aim } : {}), ...(act.steelWill ? { steelWill: true } : {}) }, g); if (!no) H.TitanSlayer?.fired(a, act.aim); return no;
+    }
+    H.landShot = landShot;
     const family = {
       fullCourtPress(s,a,act) {
         const unit=s.actors[act.unit];if(!unit || unit.side!==a.side || !unit.fullCourtPress)return "Choose an ally with an unused Full Court Press relocation.";
@@ -141,7 +147,7 @@
         const starTax = ClassRuntime?.actor ? ClassRuntime.actor.taxFor(s, a, [t.id]) : 1;   // GDP: enemies pay ×AP to target the star; potency stays on effort
         const steel = act.steelWill ? (H.fruitRules?.steelWillAP ?? 10) : 0;   // Steel will (engine/fruit.js): +10 AP, and the blow carries will
         const prep = ClassRuntime?.mise?.strikePrep?.(s, a, effort - free);   // Mise en Place: a prepared Strike (the Chef's): AP off the effort, never below the 10 AP floor; potency stays on the effort
-        const aimAp = act.aim ? (s.rules.injury?.aimAp ?? 10) : 0;
+        const aimAp = act.aim ? (shot && H.TitanSlayer?.aimAp(s, a, t, act.aim)) ?? s.rules.injury?.aimAp ?? 10 : 0;   // the Mech's shot at a Colossus's limb is 60 AP in all
         const dancerTax = ClassRuntime?.dancer?.attackTax ? ClassRuntime.dancer.attackTax(s, a, t) : { ap: 0 };
         const spendError = spendTempo(s, a, (bars ? Math.max(0, Math.round((effort - free - (prep?.save || 0)) * bars.apMul)) : effort - free - (prep?.save || 0)) * starTax * (hasTrait(a, "fourArms") ? 1.5 : 1) + steel + aimAp + dancerTax.ap, "Strike", true); if (spendError) return spendError;   // Four Arms: all four swing — ×1.5 AP (potency doubles below)
         if (dancerTax.spotlightBy || dancerTax.teased) ClassRuntime.dancer.commitAttackTax(s, a, dancerTax, classH());
@@ -164,7 +170,7 @@
         const vesselBulk = hasTrait(a, "vesselBody") ? 1 : 0; if (vesselBulk) potency += vesselBulk;   // anime batch: built to contain
         potency += foundryBonus;   // the Foundry's flat +2 lands after Dense Muscle, so it is not doubled
         if (hasTrait(a, "giantsHeritage")) potency += s.rules.giantsHeritage?.strike || 0;
-        const gearBlade = a.passives?.strikePotencyAdd || 0; if (gearBlade) potency += gearBlade;   // a worn weapon, flat, after multipliers
+        const gearBlade = (a.passives?.strikePotencyAdd || 0) + (shot?.add || 0); if (gearBlade) potency += gearBlade;   // a worn weapon, flat, after multipliers
         // Lance Charge (the Knight's passive, class-builds.js): the first Strike of a turn after walking 3 or more tiles in it.
         const CB = chargeBonus(s, a), charged = CB.add;
         const CY = s.rules.cybernetic; if (CY && H.hasTrait(a, CY.trait)) potency += CY.strike;   // Cybernetic: a flat +3
@@ -177,6 +183,7 @@
         if (charged) { a.lanceTurn = beatMark(a); potency += charged; log(s, CB.kind === "momentum" ? { kind: "effect", actor: a.id, target: t.id, text: `${a.name} hits at the end of a ${a.walkedThisTurn}-tile sprint: Momentum, +${charged}.`, why: ["True Super Speed: once a turn (once a beat, with a second beat), after walking 3 or more tiles, +1 for every 2 tiles walked, up to +6 (a Knight's Lance Charge is never added to it)."] } : { kind: "effect", actor: a.id, target: t.id, text: `${a.name} strikes at the end of a ${a.walkedThisTurn}-tile run: Lance Charge, +${charged}.`, why: ["Once a turn, after walking 3 or more tiles."] }); }
         const armG = H.Injury?.gradeOf(a, "arms") || 0;
         if (armG === 1) potency *= (s.rules.injury?.armsWoundedMult ?? 0.8);
+        const giantMul = shot ? H.TitanSlayer?.gunMul(s, a, t) ?? 1 : 1; potency *= giantMul;   // the Titan-Slayer Mech's gun does double to a worn Colossus
         const inst = { name: shot ? shot.item : blade?.name || "Strike", ability: "strike", ...(t.side === "civilian" ? { courtTarget: t.id } : {}), concept: null, delivery: (shot || bowLine) ? "line" : "contact", damageType: shot ? "nigredo" : blade?.damageType || "nigredo",
           ...(shot ? { gunShot: true, piercing: true, range: shot.range } : {}) };   // Gun system GU1: a line shot that passes the ward (Decisions 2, 3). GU5: bow at 2+ tiles is line too.
         if (act.aim) { inst.aimZone = act.aim; log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} aims the ${shot ? "shot" : "strike"} at the ${act.aim} (+${aimAp} AP).` }); }
@@ -185,7 +192,7 @@
         if (!inst.restrained && potency > 0 && (Vows?.restraintMul?.(s, a) ?? 1) !== 1) { const before = potency; potency = Vows.restrainPotency(potency); inst.restrained = true; inst.restrainedNote = `Restrained Force: harmful potency ×0.4 (${roundFn(s)(before)} → ${roundFn(s)(potency)}).`; }
         if (coils.n) log(s, { kind: "effect", actor: a.id, target: t.id, text: `${a.name} lets ${coils.n} coil${coils.n === 1 ? "" : "s"} go: +${coils.potency} potency.`, why: ["Coilfruit: Wind the Spring stores the blow; the next Strike releases it."] });
         if (H.fruitDrift?.(s, a, t, inst)) { log(s, { kind: "act", actor: a.id, target: t.id, fizzled: true, text: `${a.name}'s strike passes through ${t.name}: Drift.`, why: ["Mistfruit: a strike that doesn't carry will misses 35% of the time. Steel will (+10 AP) lands through it."] }); ClassRuntime?.dancer?.flourish?.(s, t, a, classH()); hermitCharge(s, a, "strike"); return; }
-        if (shot) log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} shoots ${t.name} (${shot.shots} shot${shot.shots === 1 ? "" : "s"} left) for ${roundFn(s)(potency)} potency.${gearBlade ? ` The gun adds +${gearBlade}.` : ""}`, why: [`${shot.item}: a line shot at up to ${shot.range} tiles that passes the ward; cover on the line cuts it.`] });
+        if (shot) log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} shoots ${t.name} (${shot.shots} shot${shot.shots === 1 ? "" : "s"} left) for ${roundFn(s)(potency)} potency.${gearBlade ? ` The gun adds +${gearBlade}.` : ""}${giantMul > 1 ? ` It was built for giants: ×${giantMul}.` : ""}`, why: [`${shot.item}: a line shot at up to ${shot.range} tiles that passes the ward; cover on the line cuts it.`] });
         else log(s, { kind: "act", actor: a.id, text: `${a.name} strikes ${t.name} (${bowLine ? "line" : "contact"}, no ΦF), investing ${effort}% of a turn for ${roundFn(s)(potency)} potency.${dense ? " Dense Muscle doubles it." : ""}${quad ? " Four Arms double it (×1.5 AP)." : ""}${gearBlade ? ` The weapon adds +${gearBlade}.` : ""}${autoArm ? " The automail arm adds +3." : ""}${vesselBulk ? " The vessel body adds +1." : ""}`, ...(starTax > 1 ? { why: [`Genre-Defining Performance: ×${starTax} AP to touch the star.`] } : {}) });
         H.States?.paradoxRecord?.(s, a, inst, roundFn(s)(potency));
         strikeTarget(s, a, t, inst, potency, [`Universal strike: no concept, no edges beyond parries. ${effort} action points invested; damage scales with tempo committed.`, ...(foundryBonus ? [`The line arms the blow: +${foundryBonus} (Foundry).`] : []), ...(autoArm ? ["Automail arm +3."] : []), ...(vesselBulk ? ["Vessel body +1."] : []), ...(riposteAdd ? ["Riposte: +2 potency."] : []), ...(armG === 1 ? ["Wounded arms: −20% potency."] : []), ...(inst.restrainedNote ? [inst.restrainedNote] : [])]);
@@ -200,11 +207,15 @@
         if (!(g.shots > 0)) return "Out of shots: reload first.";
         const [tx, ty] = act.target || []; const t = actorAt(s, tx, ty) || s.wild.find((m) => m.form === "unit" && H.coversTile(m, tx, ty));
         if (!t || t.defeated) return "Shoot needs an opponent to aim at.";
-        const reach = H.gunRange(s, a), d = dist(s, a.x, a.y, tx, ty);
-        if (d < 2) return "Shoot needs 2 or more tiles: Strike what stands beside you.";
+        const reach = H.gunRange(s, a), from = H.TitanSlayer?.origin(a, tx, ty) || [a.x, a.y], d = dist(s, ...from, tx, ty);   // the Mech's gun counts from its nearest tile
+        if (d < 2 && !g.near) return "Shoot needs 2 or more tiles: Strike what stands beside you.";
         if (d > reach) return `The ${g.item} shoots ${reach} tiles.`;
-        if (!H.hasSight(s, a.x, a.y, tx, ty)) return "The shot needs a clear line of sight.";
-        return family.strike(s, a, { type: "strike", actor: a.id, target: [tx, ty], ...(act.aim ? { aim: act.aim } : {}), ...(act.steelWill ? { steelWill: true } : {}) }, g);
+        if (!H.hasSight(s, ...from, tx, ty)) return "The shot needs a clear line of sight.";
+        if (act.aim && H.TitanSlayer?.is(a)) {   // the Titan-Slayer Mech's limb shot: once a turn, and the game stops for it
+          if (H.TitanSlayer.spent(a)) return "One limb shot a turn.";
+          if (a.tempo >= s.rules.titanSlayer.shotAp && !H.Injury.aimHeld(s, t) && H.TitanSlayer.openLimb(s, a, t, act)) return;
+        }
+        return landShot(s, a, act);
       },
       // Gun system GU2: Reload, 20 AP (utility; Quick Hands −5 per rank when GU2p lands the perk). Refills the worn gun to cap.
       reloadGun(s, a) {
@@ -214,6 +225,7 @@
         const spendError = spendTempo(s, a, cost, "Reload"); if (spendError) return spendError;
         g.shots = g.cap;
         log(s, { kind: "act", actor: a.id, text: `${a.name} reloads.`, why: [`Reload (${cost} AP): fill the ${g.item} to ${g.cap}.`] });
+        H.TitanSlayer?.braced(s, a);
       },
       grapple(s, a, act) {
         if (Courtroom) { const no = Courtroom.violenceGate(s, H, a); if (no) return no; }   // W1.3: no brawling in court
