@@ -470,7 +470,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
   function damageUnit(w, u, dmg, channel, from, events, push = 0, text = "", sourceKind = null, sourceId = null) {
     if (dmg > 0 && (u.traits || []).includes("denseMuscle") && channel !== "albedo") { dmg = Math.round(dmg * 0.8); text = `${text} Dense muscle turns some of it.`; }   // wild-side Dense Muscle (no piercing quality out here; albedo still punches through)
     u.lf = Math.max(0, u.lf - dmg); if (u.lf === 0) u.defeated = true;
-    let pushTo = null;
+    let pushTo = null; const stood = [u.x, u.y];
     if (push && !u.defeated) {
       const dx = Math.sign(u.x - from[0]), dy = Math.sign(u.y - from[1]);
       const [sx, sy] = Math.abs(u.x - from[0]) >= Math.abs(u.y - from[1]) ? [dx, 0] : [0, dy];
@@ -481,7 +481,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
         else { u.x = nx; u.y = ny; pushTo = [nx, ny]; }
       }
     }
-    events.push({ kind: "wildHit", actor: sourceId, target: u.id, from: from.slice(), damage: dmg, channel, push: pushTo, sourceKind, ...(W.monsters[sourceKind] ? { monster: W.monsters[sourceKind].name } : {}), text: `${text} ${u.id} takes ${dmg}${pushTo ? ` and is pushed to (${pushTo.join(",")})` : ""}.`.trim() });
+    events.push({ kind: "wildHit", actor: sourceId, target: u.id, from: from.slice(), damage: dmg, channel, push: pushTo, ...(pushTo ? { stood } : {}), sourceKind, ...(W.monsters[sourceKind] ? { monster: W.monsters[sourceKind].name } : {}), text: `${text} ${u.id} takes ${dmg}${pushTo ? ` and is pushed to (${pushTo.join(",")})` : ""}.`.trim() });
   }
 
   // Prey within fear range of something that eats it moves away, as far as its move allows; cornered (no step farther away), it acts as usual.
@@ -533,7 +533,10 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       }
       if (!t) {   // nothing to walk to (or curled): it still stings whatever is beside it
         const near = DIRS.map(([dx, dy]) => biteAt(w, m.x + dx, m.y + dy)).filter(Boolean).sort((a, b) => (a.id < b.id ? -1 : 1));
-        for (const v of m.curled ? near : near.slice(0, 1)) damageUnit(w, v, def.sting, def.channel, [m.x, m.y], events, 0, m.curled ? "Curled tight, its spines burst outward:" : "The caterpillar rears and stings:", m.kind, m.id);
+        for (const v of m.curled ? near : near.slice(0, 1)) {
+          damageUnit(w, v, def.sting, def.channel, [m.x, m.y], events, 0, m.curled ? "Curled tight, its spines burst outward:" : "The caterpillar rears and stings:", m.kind, m.id);
+          if (m.curled) events[events.length - 1].burst = true;   // an area: it hits everyone beside it
+        }
         return;
       }
     }
@@ -607,7 +610,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     }
     if (m.kind === "tiger") {   // W3: a pounce, or a bite when it is already beside its target; ×ambushMul on the first pounce from cover
       const victim = DIRS.map(([dx, dy]) => biteAt(w, m.x + dx, m.y + dy)).filter(Boolean).sort((a, b) => (a.id === t.unit ? -1 : b.id === t.unit ? 1 : a.id < b.id ? -1 : 1))[0];
-      if (victim) damageUnit(w, victim, Math.round(def.pounce * amb), def.channel, [m.x, m.y], events, 0, leapt ? (amb > 1 ? `The tiger pounces from cover (ambush ×${amb}):` : "The tiger pounces:") : "The tiger bites:", m.kind, m.id);
+      if (victim) { damageUnit(w, victim, Math.round(def.pounce * amb), def.channel, [m.x, m.y], events, 0, leapt ? (amb > 1 ? `The tiger pounces from cover (ambush ×${amb}):` : "The tiger pounces:") : "The tiger bites:", m.kind, m.id); if (amb > 1) events[events.length - 1].unseen = true; }   // the telegraph only said something moves in the grass
     }
     if (m.kind === "kraken") {
       const victim = ringOf(m).map(([x, y]) => biteAt(w, x, y)).filter(Boolean).sort((a, b) => (a.id === t.unit ? -1 : b.id === t.unit ? 1 : a.id < b.id ? -1 : 1))[0];   // anyone beside any of its tiles

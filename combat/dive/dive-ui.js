@@ -152,7 +152,7 @@
     }
 
     const town = ctx.Town.create(inner, {
-      town: L, nav: [{ id: "surface", label: "↑ Surface" }], onOpen, onMove, title: "The Pond",
+      town: L, nav: [{ id: "surface", label: "↑ Surface" }], onOpen, onMove, title: "The Pond", walker: ctx.walker,
       ground: DD.GROUND, sight: { radius: DD.RULES.lampRadius, seen: ["rope"], dark: DD.DARK },
     });
     const cv = inner.querySelector("canvas"); if (cv) cv.style.filter = "saturate(0.7) hue-rotate(-12deg)";   // the dive tint until a diver sheet arrives (R0)

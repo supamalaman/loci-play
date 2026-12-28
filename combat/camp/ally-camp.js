@@ -6,7 +6,7 @@
 //
 //   STORIES[id] = { opens(account), next(account) }   a character spec adds its own row. `opens` reads the flag that spec plants; a row
 //                 without one stays shut. `next` gives { text, answers: [{ text, fills: [main bar, second bar] }] }, or null.
-//   mount(host, ctx)   ctx = { account(), setAccount(a), person(id) -> { name, sprite }, Town, back(), plays, stories? }
+//   mount(host, ctx)   ctx = { account(), setAccount(a), person(id) -> { name, sprite, scale }, Town, back(), plays, stories? }
 //   current()          the open visit, or null (the page test drives it)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("../account/account.js"));
@@ -33,14 +33,43 @@
     return row && typeof row.opens === "function" && row.opens(account) === true ? row.next(account) || null : null;
   }
 
+  // Everyone stands as tall as the battle map draws them (R-20261227-10): an ordinary fighter is STAND pixels here.
+  const STAND = 96, BIG = 1.5, WIDE = 0.92;   // from BIG up a body gets a seat of its own; WIDE: no big picture is wider than this part of its height
+  const NAME = 36;   // room over a head for the name
   // Rings around the fire, as many as the list needs. The side nearest you stays open as the way in.
-  function layout(ids) {
+  function rings(n) {
     const spots = [];
-    for (let ring = 0; spots.length < ids.length; ring++) {
-      const r = 3.4 + 2.6 * ring, room = Math.floor((2 * Math.PI - 1.1) * r / 2.7), here = Math.min(room, ids.length - spots.length);
+    for (let ring = 0; spots.length < n; ring++) {
+      const r = 3.4 + 2.6 * ring, room = Math.floor((2 * Math.PI - 1.1) * r / 2.7), here = Math.min(room, n - spots.length);
       // From the back of the fire outwards, alternating sides, so two people flank it and eight make a circle.
       for (let i = 0; i < here; i++) { const step = Math.ceil(i / 2) * (i % 2 ? 1 : -1), shift = here % 2 ? 0 : 0.5; spots.push([r, -3 * Math.PI / 4 + (step + shift) * 2.7 / r]); }
     }
+    return spots;
+  }
+  // Does a big body at `a` leave whoever stands at `b` in sight? In front of it, clear of its sides, or higher than its name.
+  const onScreen = ([r, t]) => { const x = r * Math.cos(t), y = r * Math.sin(t); return [(x - y) * 32, (x + y) * 16]; };
+  function clearOf(a, tall, b, other = STAND) {
+    const [ax, ay] = onScreen(a), [bx, by] = onScreen(b), gap = Math.hypot(a[0] * Math.cos(a[1]) - b[0] * Math.cos(b[1]), a[0] * Math.sin(a[1]) - b[0] * Math.sin(b[1]));
+    return gap >= 2.4 && (by > ay || Math.abs(ax - bx) >= (tall + other) * WIDE / 2 || by < ay - tall - NAME);
+  }
+  // The big ones sit down first, the biggest at the back of the fire; the rest take the places where nobody is hidden behind them.
+  function seats(scales) {
+    const big = scales.map((s, i) => [s * STAND, i]).filter(([h]) => h >= BIG * STAND).sort((a, b) => b[0] - a[0]);
+    if (!big.length) return rings(scales.length);
+    const out = [], taken = [];
+    for (const [tall, i] of big) {
+      let at = null;
+      for (let n = 1; !at; n += 2) at = rings(n).find((c) => taken.every((t) => clearOf(t.at, t.tall, c, tall) && clearOf(c, tall, t.at, t.tall))) || null;
+      taken.push({ at, tall }); out[i] = at;
+    }
+    const small = scales.map((_, i) => i).filter((i) => !out[i]);
+    for (let n = small.length + 1 | 1; ; n += 2) {   // an odd ring has the big one in its middle and a place close by on either side
+      const free = rings(n).filter((c) => taken.every((t) => clearOf(t.at, t.tall, c)));
+      if (free.length >= small.length) { small.forEach((i, k) => { out[i] = free[k]; }); return out; }
+    }
+  }
+  function layout(ids, scales = ids.map(() => 1)) {
+    const spots = seats(scales);
     const reach = spots.length ? Math.max(...spots.map(([r]) => r)) : 3.4, SIZE = Math.ceil(2 * reach + 7), mid = SIZE / 2;
     const surfaceAt = (x, y) => x < 0 || y < 0 || x >= SIZE || y >= SIZE ? null : Math.hypot(x + 0.5 - mid, y + 0.5 - mid) <= 2.6 || (Math.abs(x - y) <= 1 && x + y > SIZE) ? "dirt" : "grass";
     const fire = Math.floor(mid - 0.5), buildings = [{ id: "fire", name: "The Fire", sprite: "objects/campfire", at: [fire, fire], size: 1 }];
@@ -60,8 +89,8 @@
     if (open) open.close();
     const list = A.panelAllies(ctx.account(), [], { lock: false }).map((r) => r.id);   // the ally list, and only the list
     if (A.sasquatchHome(ctx.account())) list.push(SASQUATCH);   // and the one Sasquatch, once he is home
-    const plan = layout(list), call = () => (ctx.plays === false ? null : called(ctx.account()));
-    const people = list.map((id, i) => { const p = id === SASQUATCH ? { name: "Sasquatch", sprite: SASQUATCH } : ctx.person(id); return { id, name: p.name, sprite: `${p.sprite}/idle`, at: plan.spots[i], click: true, faceLeft: plan.spots[i][0] - plan.spots[i][1] > plan.fire[0] - plan.fire[1] }; });
+    const who = list.map((id) => ctx.person(id)), plan = layout(list, who.map((p) => p.scale || 1)), call = () => (ctx.plays === false ? null : called(ctx.account()));
+    const people = list.map((id, i) => { const p = who[i], scale = p.scale || 1; return { id, name: p.name, sprite: `${p.sprite}/idle`, height: STAND * scale, ...(scale >= BIG ? { radius: 0.36 * scale } : {}), at: plan.spots[i], click: true, faceLeft: plan.spots[i][0] - plan.spots[i][1] > plan.fire[0] - plan.fire[1] }; });
     host.innerHTML = "";
     const inner = document.createElement("div"); inner.className = "cc-camp"; host.appendChild(inner);
     let panel = null, ended = false, town = null;
@@ -122,9 +151,9 @@
       if (asked) { const my = y - 30; g.fillStyle = "#ffe9a8"; g.beginPath(); g.ellipse(x, my, 13, 10, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(x - 4, my + 8); g.lineTo(x + 5, my + 8); g.lineTo(x, my + 15); g.fill();
         g.fillStyle = "#2a2418"; for (const d of [-5, 0, 5]) { g.beginPath(); g.arc(x + d, my, 1.6, 0, Math.PI * 2); g.fill(); } }
     }
-    const asker = call()?.id;
-    town = ctx.Town.create(inner, { town: { ...plan, npcs: people }, title: "The Camp", ground: GROUND, centerOnPlayer: plan.SIZE > 18, startAt: plan.start.at, startFacing: plan.start.facing,
-      glow: { at: plan.fire, radius: 6, colour: "#ffb45a55" }, decorate,
+    const asker = call()?.id, tall = people.filter((p) => p.radius).sort((a, b) => b.height - a.height)[0];
+    town = ctx.Town.create(inner, { walker: ctx.walker, town: { ...plan, npcs: people }, title: "The Camp", ground: GROUND, centerOnPlayer: plan.SIZE > 18, startAt: plan.start.at, startFacing: plan.start.facing,
+      glow: { at: plan.fire, radius: 6, colour: "#ffb45a55" }, decorate, ...(tall ? { tallest: { at: tall.at, height: tall.height + NAME } } : {}),
       nav: [{ id: "leave", label: "← Back to town" }, ...(holds() ? [{ id: "open-bead", label: "● Open the Sasquatch's bead" }] : []), ...people.map((p) => ({ id: `talk-${p.id}`, label: `${p.id === asker ? "● " : ""}${p.name}` }))],
       onTalk: openTalk, onOpen: (id) => (id === "leave" ? leave() : id === "open-bead" ? openBead() : openTalk(people.find((p) => `talk-${p.id}` === id))) });
     if (!people.length) { const p = document.createElement("div"); p.className = "cc-camp-empty"; p.innerHTML = `<b>No one is at camp yet</b><span>Allies you earn will gather around this fire.</span>`; inner.appendChild(p); }
@@ -133,5 +162,5 @@
     if (ctx.bead) openBead();
     return open;
   }
-  return { mount, current: () => open, layout, barsOf, storyStep, called, callLine, STORIES, KEEPSAKE };
+  return { mount, current: () => open, layout, STAND, WIDE, barsOf, storyStep, called, callLine, STORIES, KEEPSAKE };
 });

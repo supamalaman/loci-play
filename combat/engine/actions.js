@@ -702,6 +702,6 @@
       stallPreview, strikeRange, strongGrip, talkCost, talkedTooFast, talksToAttack, targeting, waterAt };
     for (const fam of ACTION_FAMILIES) (typeof module === "object" && module.exports ? require("./actions-" + fam + ".js") : globalThis.ConceptCombatEngineParts["actions" + fam[0].toUpperCase() + fam.slice(1)])(H, K);
 
-    return { scoutNoted, messengerNoted, talksToAttack, talkCost, reportCheck, strongGrip, climbCost, jumpCost, squeeze, aiFailure, aiSnapshot, aiLearnResult, apply, stallPreview, handlers, resolvePrune, pruneFind, imitateComplete, moveRefusal, footOpen, bodyWet, bigBeastRoom, sized, maxRoomFor, stepCost, moveCost, movementTempoCost, usableRamp, waterAt };
+    return { holdFireRefusal, scoutNoted, messengerNoted, talksToAttack, talkCost, reportCheck, strongGrip, climbCost, jumpCost, squeeze, aiFailure, aiSnapshot, aiLearnResult, apply, stallPreview, handlers, resolvePrune, pruneFind, imitateComplete, moveRefusal, footOpen, bodyWet, bigBeastRoom, sized, maxRoomFor, stepCost, moveCost, movementTempoCost, usableRamp, waterAt };
   })();
 });

@@ -104,6 +104,13 @@
     ];
   }
 
+  // As tall as the battle map draws them, in the form they show here (R-20261227-22). scaleOf is ui/sprites.js mapScale.
+  const STAND = 96;   // an ordinary fighter, in the town's pixels
+  function heightOf(r, scaleOf) {
+    const e = r.entry || {}, size = (e.trueForm && e.trueForm.size) || e.size;
+    return STAND * (scaleOf ? scaleOf(r.sprite, size) : 1);
+  }
+
   // Which way the figure turns when greeted: toward the walker's side (sprites face right natively).
   function faceLeft(npcAt, playerPos) {
     return playerPos[0] < npcAt[0];
@@ -143,5 +150,5 @@
     return ok ? { state: "ok", path: idlePath(r.sprite) } : { state: "missing", path: null, reason: `no idle for ${r.name} (${r.sprite})` };
   }
 
-  return { roster, tenants, place, topicsFor, knowVariants, signsFor, faceLeft, idlePath, assetState, titleCase };
+  return { roster, tenants, place, topicsFor, knowVariants, signsFor, faceLeft, heightOf, idlePath, assetState, titleCase };
 });

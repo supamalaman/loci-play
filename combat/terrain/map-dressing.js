@@ -3,7 +3,7 @@
 // maps" ... "yes that would be perfect, astral plane has its own tiles too so include that"). Presentation only: nothing
 // here reaches the engine, adds movement cost, cover, collision or line of sight (docs/map-generation.md).
 //
-//   groundSet(arena)            → the isometric ground tile set an arena draws ("ts2", "ts1") or null
+//   groundSet(arena)            → the isometric ground tile set an arena draws ("ts2", "ts1", "sand") or null
 //   dressing(arena)             → [{ group, id, x, y, size }] backdrop sprites on the far ring outside the play area
 //   astralFloor(x, y, seed)     → the cosmic floor texture for a tile of the astral pocket
 //   astralDressing(w, h, seed)  → [{ group, id, slot, t, size }] astral architecture for the pocket's margins
@@ -20,8 +20,14 @@
   // Archetype → ground tile set. ts2: Tileset 2 (concrete, grass, dirt, water); ts1: the Tile Set (stone, grass, dirt, water).
   const GROUND = { terrace: "ts2", wetland: "ts2", grove: "ts2", quarry: "ts1", rim: "ts1", ship: null };
   // ts1 reads the Tile Set already in the game (sprites/objects/tiles, Muse's 2026-10-15 cut); its "ice" row is open water.
-  const GROUND_BY_ID = { desertDunes: null };   // sand dunes keep their sculpted ground: no grass tiles on a desert
-  const TILESETS = { ts1: { folder: "tiles", families: { stone: ["tile-stone-r1-1096", "tile-stone-r1-689", "tile-stone-r1-826", "tile-stone-r1-962", "tile-stone-r2-1097", "tile-stone-r2-685", "tile-stone-r2-827", "tile-stone-r2-964"], grass: ["tile-grass-r1-1248", "tile-grass-r1-1385", "tile-grass-r1-1527", "tile-grass-r1-1667", "tile-grass-r2-1248", "tile-grass-r2-1387", "tile-grass-r2-1528", "tile-grass-r2-1670", "tile-grass-r3-1127"], dirt: ["tile-dirt-r3-106", "tile-dirt-r3-252", "tile-dirt-r3-397", "tile-dirt-r3-543", "tile-dirt-r3-693", "tile-dirt-r3-838", "tile-dirt-r3-979"], water: ["tile-ice-r1-106", "tile-ice-r1-249", "tile-ice-r1-392", "tile-ice-r1-533", "tile-ice-r2-104", "tile-ice-r2-248", "tile-ice-r2-394", "tile-ice-r2-535"] } } };
+  const GROUND_BY_ID = { desertDunes: "sand" };   // real sand on the desert (Mala, 2026-12-27): never grass, never concrete
+  // sand: plain ripples most of the time, a small dune or a damp patch now and then (repeats weight the seeded pick). night is what
+  // the sand is multiplied by after dark, so it goes dark brown and never grey; apron: the strip around the board is laid with it too.
+  // top: how tall a block's upper face is for its width; that face alone is fitted to the square, so the sand runs on without gaps.
+  // horizon: "dunes" keeps the clouds and stars of the sky picture and paints dunes where its coast is.
+  const SAND = ["sand-01", "sand-09", "sand-12", "sand-13"];
+  const TILESETS = { sand: { folder: "tiles-sand", families: { sand: [...SAND, ...SAND, ...SAND, "sand-03", "sand-10", "sand-20", "sand-21", "sand-22"] }, night: [0.6, 0.51, 0.43], apron: "sand", top: 0.57, horizon: "dunes" },
+    ts1: { folder: "tiles", families: { stone: ["tile-stone-r1-1096", "tile-stone-r1-689", "tile-stone-r1-826", "tile-stone-r1-962", "tile-stone-r2-1097", "tile-stone-r2-685", "tile-stone-r2-827", "tile-stone-r2-964"], grass: ["tile-grass-r1-1248", "tile-grass-r1-1385", "tile-grass-r1-1527", "tile-grass-r1-1667", "tile-grass-r2-1248", "tile-grass-r2-1387", "tile-grass-r2-1528", "tile-grass-r2-1670", "tile-grass-r3-1127"], dirt: ["tile-dirt-r3-106", "tile-dirt-r3-252", "tile-dirt-r3-397", "tile-dirt-r3-543", "tile-dirt-r3-693", "tile-dirt-r3-838", "tile-dirt-r3-979"], water: ["tile-ice-r1-106", "tile-ice-r1-249", "tile-ice-r1-392", "tile-ice-r1-533", "tile-ice-r2-104", "tile-ice-r2-248", "tile-ice-r2-394", "tile-ice-r2-535"] } } };
   const T = (id, size) => ({ group: "objects", id, size });
   const D = (id, size) => ({ group: "objects", id: `dressing/${id}`, size });
   const P = (id, size) => ({ group: "plants", id: `${id}-3`, size });

@@ -79,15 +79,25 @@
       return Math.max(0, n - maskLess(a));
     }
     function maskLess(a) { return H.accountItems?.masks?.[a.status?.mask?.id]?.effect?.survey || 0; }   // MSK1: what a seeing mask takes off an Observe of a character or the place; every check, charge and row reads it here
+    // Marine Chemist MC2 gear. Analysis tablet: plants and structures from farther off (a look at a fighter has no range, only sight).
+    // Field notes: the first Observe of a battle counts 1 more familiarity, whichever of the three it is; Investigate is not an Observe.
+    const reachOf = (a) => a?.passives?.studyRangeAdd || 0;
+    const firstLook = (a) => (a?.passives?.firstLookAdd && !a.firstLookUsed ? a.passives.firstLookAdd : 0);
+    function noteFirstLook(s, a) {
+      const n = firstLook(a); if (!n) return 0;
+      a.firstLookUsed = true;
+      log(s, { kind: "observe", actor: a.id, text: `Field notes: ${a.name}'s first look this battle counts ${n} more familiarity.` });
+      return n;
+    }
     function runInsightObserve(s, a, t, know, invest) {
       return insightRules.observe({ focusPointBonus: hasTrait(a, "perfectConcentration") ? s.rules.concentration?.perfect?.observePoints || 0 : 0, dreamerPointBonus: hasTrait(a, "trepanation") ? dreamSpaceRules?.modsFor(a, s.dreamSpace, s.arena.objects)?.dreamObservePointBonus || 0 : 0,   /* TP-02: only the hole reads the extra point; plain dreamers (casterMods also carries 1) are unchanged */ demonstrated: demonstratedTraits(s, t.id), demonstratedBonus: REVEAL.observeBonus, deck: s.insight.decks[t.id], know, cognitive: H.Observation.cognitive(s, a), subjectKey: t.id, invest, inDreamSpace: !!s.dreamSpace && dreamSpaceRules.contains(s.dreamSpace, a.x, a.y), seed: s.seed + s.round,
         visualPointBonus: (hasTrait(a, "twentyTwentyVision") ? insightRules.data.rules.observe.twentyTwentyBonus : 0) + (hasTrait(a, "directorsVision") ? 2 : 0) + (hasTrait(a, "spiritSight") ? 1 : 0),   // Spirit Sight (Oni-blooded): one more
-        shared: (s.scoutShare?.[a.id]?.[t.id] || 0) + (H.perfectRecall?.(a) ? 1 : 0), seesSpirits: insightRules.seesSpirits(a), extraCard: hasTrait(a, "keenSenses") });   // Perfect Recall (S6c): +1 familiarity on every Observe; LH5 extra observer-side card
+        shared: (s.scoutShare?.[a.id]?.[t.id] || 0) + (H.perfectRecall?.(a) ? 1 : 0) + firstLook(a), seesSpirits: insightRules.seesSpirits(a), extraCard: hasTrait(a, "keenSenses") });   // Perfect Recall (S6c): +1 familiarity on every Observe; LH5 extra observer-side card
     }
     // Chef W3 (CHEF.md sections 3b, 23.3; R-20261125-19): free Observe with its own log line ("the meal teaches", never
     // the codex's), spending 0 AP, gated by Observation.eligible, flowing through observeTail (increments a.observes),
     // and skipping mysteryForce / Cards.glimpse so a peaceful meal never rips a foe's face-down Mystery card.
-    function observeFree(s, a, t, invest = 20, { reason = "the meal teaches" } = {}) {
+    function observeFree(s, a, t, invest = 20, { reason = "the meal teaches", text = null } = {}) {
       if (!a || !t || a.id === t.id || a.defeated || t.defeated) return { ok: false, revealed: [] };
       if (!H.Observation.eligible(a)) return { ok: false, revealed: [] };
       if (t.form?.golden || (t.form?.learned && hasTrait(t, "faceless"))) return { ok: false, revealed: [] };
@@ -98,8 +108,9 @@
         const know = bySubject[t.id] || insightRules.spawnKnowledge(s.insight.decks[t.id]);
         const result = runInsightObserve(s, a, t, know, step);
         if (result.error) return { ok: false, revealed: [] };
+        noteFirstLook(s, a);
         observedFx(s, a, t);
-        log(s, { kind: "observe", actor: a.id, target: t.id, free: true, text: `${a.name} reads ${t.name} across the table (${reason}).` });
+        log(s, { kind: "observe", actor: a.id, target: t.id, free: true, text: text || `${a.name} reads ${t.name} across the table (${reason}).` });
         observeTail(s, a, t, result, { bySubject, invest: step, free: true });
         { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); } ClassRuntime?.fox?.seen(s, a, t, H);   // Kitsune Gambit (FS1): this side has seen through her doubles
         return { ok: true, revealed: result.revealed || [], result };
@@ -117,6 +128,24 @@
       { const wheelNote = H.wheelhouseName?.(s, t); if (wheelNote) log(s, { kind: "observe", actor: a.id, target: t.id, text: wheelNote }); } ClassRuntime?.fox?.seen(s, a, t, H);   // Kitsune Gambit (FS1): this side has seen through her doubles
       return { ok: true, revealed: learned };
     }
+    // Sample jar (Marine Chemist MC2): one look at what stands on the tile beside you. Asked before anything is paid, so a refusal costs nothing.
+    function sampleAt(s, a, at, worth) {
+      if (!H.Observation.eligible(a)) return { error: "This unit cannot Observe." };
+      const t = Object.values(s.actors).find((u) => u.x === at[0] && u.y === at[1] && !u.defeated && !u.notArrived && !u.status?.buried && !u.status?.concealed && u.side !== a.side);
+      if (t) {
+        const deck = s.insight?.decks?.[t.id], know = H.Observation.knowledge(s, a, true)[t.id];
+        if (!deck || t.form?.golden || (t.form?.learned && hasTrait(t, "faceless"))) return { error: `${t.name} has nothing to sample.` };
+        if (deck.cards.every((c) => c.deep || (c.spiritual && !insightRules.seesSpirits(a)) || know?.revealed.includes(c.id))) return { error: `You already know everything a sample of ${t.name} could show.` };
+        return { take: () => observeFree(s, a, t, worth, { reason: "a sample in the jar", text: `${a.name} takes a sample of ${t.name}.` }) };
+      }
+      const obj = (s.arena.objects || []).find((o) => o.x === at[0] && o.y === at[1] && o.hp > 0 && !o.dead), plantish = obj?.kind === "plant";
+      const rules = plantish ? Communion : Tsukumogami, prof = obj && (plantish || obj.kind === "object") ? rules?.profile(obj.type) : null;
+      if (!prof || (plantish && !rules.ready(prof))) return { error: "Choose a foe, plant or structure beside you." };
+      const book = plantish ? H.Observation.plantBook(s, a, true) : H.Observation.structureBook(s, a, true), subject = plantish ? obj.id : wreckKey(obj), before = book.familiarity[subject] || 0;
+      if (before >= prof.need) return { error: `You already know the ${prof.common} as well as it can be known.` };
+      return { take: () => family[plantish ? "observePlant" : "observeStructure"](s, a, { object: obj.id, invest: worth }, null, true) };   // the ordinary look, already paid for: its study note, its bonuses, its next step
+    }
+    H.sampleAt = sampleAt;
     const family = {
       documentContext(s, a, act) {
         const at = act.at;
@@ -253,6 +282,7 @@
           const result = runInsightObserve(s, a, t, know, points + (detail ? 10 : 0));
           if (result.error) return result.error;
           if (free) spendFree(); else { const paid=spendTempo(s,a,spend+woundTax,"Observe");if(paid)return paid; }
+          noteFirstLook(s, a);
           if (detail) { a.focus.detail = false; log(s, { kind: "observe", actor: a.id, target: t.id, text: `${a.name}'s retained detail on ${t.name} adds +1 point to the study.` }); }
           observeTail(s, a, t, result, { bySubject, invest: points + (detail ? 10 : 0), free });
           surveyReveal();
@@ -320,7 +350,7 @@
           }
         }
       },
-      observePlant(s, a, act, deep = null) {   // Plant communion step 1: get to know one plant
+      observePlant(s, a, act, deep = null, free = false) {   // Plant communion step 1: get to know one plant
         if (!Communion) return "Plant communion is unavailable.";
         if (!H.Observation.eligible(a)) return "This unit cannot study a plant.";
         const book=H.Observation.plantBook(s,a,true);
@@ -329,7 +359,7 @@
         if (!prof) return "Choose a living plant to observe.";
         if (!Communion.ready(prof)) return `The ${prof.common} does not answer yet.`;
         if (obj.dead) return `The ${prof.common} is dead. There is nothing left to study.`;
-        if (dist(s, a.x, a.y, obj.x, obj.y) > Communion.rules.observeRange) return `Move within ${Communion.rules.observeRange} tiles to observe the ${prof.common}.`;
+        if (dist(s, a.x, a.y, obj.x, obj.y) > Communion.rules.observeRange + reachOf(a)) return `Move within ${Communion.rules.observeRange + reachOf(a)} tiles to observe the ${prof.common}.`;
         if (dist(s, a.x, a.y, obj.x, obj.y) > 1 && !hasSight(s, a.x, a.y, obj.x, obj.y)) return "You need a clear line of sight to observe that plant.";
         const hiker = (a.traits || []).some(t => (typeof t === "string" ? t : t?.id) === "hiker");
         const before = book.familiarity[obj.id] || 0;
@@ -343,12 +373,12 @@
         const bonusNow = (hiker ? Communion.rules.hikerBonus : 0) + (botanist ? BT.observeBonus : 0);
         const result = deep ? { familiarity: before + Math.floor(deep.ap / Communion.rules.observeStep) + insightRules.data.rules.investigate.depthBonus + bonusNow, spend: a.tempo }
           : Communion.observe(before, act.invest || Communion.rules.observeStep, bonusNow);
-        const spend = spendTempo(s, a, result.spend, deep ? "Investigate a plant" : "Observe a plant"); if (spend) return spend;
+        if (!free) { const spend = spendTempo(s, a, result.spend, deep ? "Investigate a plant" : "Observe a plant"); if (spend) return spend; }
         if (deep) {
           deep.spent = true;
           ClassRuntime?.law?.foundObjectEvidence?.(s, H, a, obj, prof.common);
         }
-        const gained = H.recallFamiliarity?.(a, result.familiarity) ?? result.familiarity;   // Perfect Recall (S6c): +1 familiarity on every Observe
+        const gained = (H.recallFamiliarity?.(a, result.familiarity) ?? result.familiarity) + (deep ? 0 : noteFirstLook(s, a));   // Perfect Recall (S6c): +1 familiarity on every Observe
         book.familiarity[obj.id] = gained; scoutNoted(s, a, null); H.Exposure.looked(s, a);
         const ready = gained >= prof.need, fam = Math.min(gained, prof.need);
         H.Observation.recordFact(s,a,{id:`plant:${obj.id}:${fam}`,kind:"plant",subject:obj.id,type:obj.type,familiarity:fam,text:`${prof.common}: familiarity ${fam}/${prof.need}.`},"observePlant");
@@ -439,28 +469,28 @@
         log(s, { kind: "observe", actor: a.id, target: act.summon, text: `You study ${def.name}'s room: one wrong choice on its calling question is struck this battle.` });
         log(s, { kind: "observe", actor: a.id, target: act.summon, text: H.Observation.nextStep({ kind: "summon" }).text });
       },
-      observeStructure(s, a, act, deep = null) {   // Tsukumogami step 1: get to know one structure
+      observeStructure(s, a, act, deep = null, free = false) {   // Tsukumogami step 1: get to know one structure
         if (!Tsukumogami) return "Tsukumogami is unavailable.";
         if (!H.Observation.eligible(a)) return "This unit cannot study a structure.";
         const book = H.Observation.structureBook(s, a, true);
         const obj = (s.arena.objects || []).find(o => o.id === act.object && o.kind === "object" && o.hp > 0);
         const encounterText = s.encounterRuntime && obj && H.EncounterRuntime?.describeSource?.(s, obj.id);
         if (encounterText) {
-          if (dist(s, a.x, a.y, obj.x, obj.y) > Tsukumogami.rules.observeRange) return "Move closer to study that structure.";
+          if (dist(s, a.x, a.y, obj.x, obj.y) > Tsukumogami.rules.observeRange + reachOf(a)) return "Move closer to study that structure.";
           if (dist(s, a.x, a.y, obj.x, obj.y) > 1 && !hasSight(s, a.x, a.y, obj.x, obj.y)) return "You need a clear line of sight to study that structure.";
-          const spend = spendTempo(s, a, Tsukumogami.rules.observeStep, "Study a structure"); if (spend) return spend;
+          if (!free) { const spend = spendTempo(s, a, Tsukumogami.rules.observeStep, "Study a structure"); if (spend) return spend; }
           log(s, { kind: "observeStructure", actor: a.id, encounterSource: obj.id, tiles: [[obj.x, obj.y]], text: encounterText });
           return;
         }
         const prof = obj && Tsukumogami.profile(obj.type);
         if (!prof) return "Choose a standing structure to study.";
-        if (dist(s, a.x, a.y, obj.x, obj.y) > Tsukumogami.rules.observeRange) return `Move within ${Tsukumogami.rules.observeRange} tiles to study the ${prof.common}.`;
+        if (dist(s, a.x, a.y, obj.x, obj.y) > Tsukumogami.rules.observeRange + reachOf(a)) return `Move within ${Tsukumogami.rules.observeRange + reachOf(a)} tiles to study the ${prof.common}.`;
         if (dist(s, a.x, a.y, obj.x, obj.y) > 1 && !hasSight(s, a.x, a.y, obj.x, obj.y)) return "You need a clear line of sight to study that structure.";
         if (!hasTrait(a, "animist") && !book.warned) {   // told before they invest: the warning is free
           book.warned = true;
           log(s, { kind: "observeStructure", actor: a.id, ready: false, tiles: [[obj.x, obj.y]], text: "It will answer someone who knows it has a soul — not you.",
             why: ["Only an Animist can wake a structure. You can still study it."] });
-          return;
+          if (!free) return;
         }
         const before = book.familiarity[wreckKey(obj)] || 0;
         // Investigate a structure (I3): as a plant, after the free Animist warning
@@ -471,12 +501,12 @@
         if (deep && before >= prof.need && !hasUnprovenEvidence) return `You already know the ${prof.common} as well as it can be known: there is nothing left to Investigate.`;
         const result = deep ? { familiarity: before + Math.floor(deep.ap / Tsukumogami.rules.observeStep) + insightRules.data.rules.investigate.depthBonus, spend: a.tempo }
           : Tsukumogami.observe(before, act.invest || Tsukumogami.rules.observeStep);
-        const spend = spendTempo(s, a, result.spend, deep ? "Investigate a structure" : "Study a structure"); if (spend) return spend;
+        if (!free) { const spend = spendTempo(s, a, result.spend, deep ? "Investigate a structure" : "Study a structure"); if (spend) return spend; }
         if (deep) {
           deep.spent = true;
           ClassRuntime?.law?.foundObjectEvidence?.(s, H, a, obj, prof.common);
         }
-        const gained = H.recallFamiliarity?.(a, result.familiarity) ?? result.familiarity;   // Perfect Recall (S6c): +1 familiarity on every Observe
+        const gained = (H.recallFamiliarity?.(a, result.familiarity) ?? result.familiarity) + (deep ? 0 : noteFirstLook(s, a));   // Perfect Recall (S6c): +1 familiarity on every Observe
         book.familiarity[wreckKey(obj)] = gained; scoutNoted(s, a, null); H.Exposure.looked(s, a);
         const ready = gained >= prof.need, fam = Math.min(gained, prof.need);
         const matDef = insightRules?.data?.traits?.[Tsukumogami.materialTrait(prof.material)] || null;
@@ -633,7 +663,7 @@
     // place, plants, structures, rooms, then actors; rituals run commune, ingredient, wake, as their tab does.
     const wreckKey = (o) => o.wreckId || o.id;
     const structuresNear = (s, a, R) => nearSort(s, a, (s.arena.objects || []).filter((o) =>
-      o.kind === "object" && o.hp > 0 && Tsukumogami.profile(o.type) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange), Infinity)
+      o.kind === "object" && o.hp > 0 && Tsukumogami.profile(o.type) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange + reachOf(a)), Infinity)
       .filter((o, i, rows) => !o.wreckId || rows.findIndex((p) => p.wreckId === o.wreckId) === i).slice(0, 6);
     const cards = {
       documentContext: { type: "documentContext", drawer: "observe", options(s, a, extra = {}) {
@@ -655,7 +685,7 @@
       observePlant: { type: "observePlant", drawer: "observe", options(s, a, extra = {}) {
         if (!Communion || !s.communion || !Communion.rules.released) return [];
         const R = Communion.rules, book = H.Observation.plantBook(s, a), spend = studySpend(R, extra.invest ?? R.observeStep);
-        return nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.ready(Communion.profile(o.type)) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange))
+        return nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.ready(Communion.profile(o.type)) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange + reachOf(a)))
           .filter((o) => (book.familiarity[o.id] || 0) < Communion.profile(o.type).need).map((o) => {
             const pr = Communion.profile(o.type), fam = book.familiarity[o.id] || 0;
             const sees = dist(s, a.x, a.y, o.x, o.y) <= 1 || hasSight(s, a.x, a.y, o.x, o.y);
@@ -724,7 +754,7 @@
         const studies = [];
         if (Communion && s.communion && Communion.rules.released) {
           const R = Communion.rules, book = H.Observation.plantBook(s, a);
-          studies.push(...nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.ready(Communion.profile(o.type)) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange))
+          studies.push(...nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.ready(Communion.profile(o.type)) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange + reachOf(a)))
             .filter((o) => (book.familiarity[o.id] || 0) < Communion.profile(o.type).need).map((o) => ({ o, pr: Communion.profile(o.type), fam: book.familiarity[o.id] || 0, kind: "plant" })));
         }
         if (Tsukumogami && s.tsukumogami && (a.traits || []).some((t) => (t.id || t) === "animist") && Tsukumogami.rules.released) {
@@ -797,7 +827,7 @@
       commune: { type: "commune", drawer: "rituals", options(s, a, extra = {}) {
         if (!Communion || !s.communion || !Communion.rules.released) return [];
         const R = Communion.rules, book = H.Observation.plantBook(s, a);
-        return nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.ready(Communion.profile(o.type)) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange))
+        return nearSort(s, a, (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !book.closed?.[o.id] && Communion.ready(Communion.profile(o.type)) && dist(s, a.x, a.y, o.x, o.y) <= R.observeRange + reachOf(a)))
           .filter((o) => (book.familiarity[o.id] || 0) >= Communion.profile(o.type).need).map((o) => {
             const pr = Communion.profile(o.type), q = Communion.questionFor(o, s.seed);
             return judge(s, { type: "commune", actor: a.id, object: o.id, questionId: q?.id }, extra,

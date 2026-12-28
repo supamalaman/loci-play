@@ -60,10 +60,12 @@
     try { const s = JSON.parse(raw); if (validState(s)) { if (!Object.hasOwn(s, "playerCharacter")) s.playerCharacter = "warden"; if (!Object.hasOwn(s, "playerLoadout")) s.playerLoadout = null; if (s.playerLoadout?.primary === "interposition" && s.playerLoadout?.secondary === "strategic_commitment") s.playerLoadout = { ...s.playerLoadout, primary: "solfeggio" }; fillMantle(s); return { ok: true, state: s }; } return fail("Unsupported or invalid campaign save."); }
     catch { return fail("Campaign save is not valid JSON."); }
   }
-  function setPlayerCharacter(state, character) {
+  // `level` is the account's: a class that opens later is refused here too, so an edited page can't skip the wait. The one you already wear always stays (EB3).
+  function setPlayerCharacter(state, character, { level = Infinity } = {}) {
     if (!validState(state) || state.status !== "active") return fail("No active campaign.");
     if (typeof character !== "string" || !character.trim()) return fail("Choose a player character.");
     if (state.records.length && character !== (state.playerCharacter || "warden")) return fail("Your mantle is fixed once the campaign begins.");
+    if (character !== state.playerCharacter && !Mantle.isOpen(character, level)) return fail(`This mantle opens at level ${Mantle.opensAt(character)}.`);
     const s = clone(state); s.playerCharacter = character; s.mantles = [character]; return { ok: true, state: s };
   }
   // Older callers can still choose just a person. The new picker supplies the full identity.
@@ -79,6 +81,12 @@
     const s = clone(state);
     s.person = id; s.personName = name; s.personArt = art;
     return { ok: true, state: s };
+  }
+  // How you look in battle can change at any time, even with scenes on the record: it touches no rule (EB2).
+  function setLook(state, look) {
+    if (look !== "own" && look !== "class") return fail("Choose your own look or the class look.");
+    if (!Mantle.person(state.person)) return fail("Choose who you are.");
+    const s = clone(state); s.look = look; return { ok: true, state: s };
   }
   function setPlayerLoadout(state, loadout) {
     if (!validState(state) || state.status !== "active") return fail("No active campaign.");
@@ -285,5 +293,5 @@
       transfer: clone(HEARING_TRANSFER), transferQuestion: HEARING_TRANSFER.question };
   }
 
-  return { SCHEMA, CAMPAIGN, SCENES, STANCES, INTERVALS, HEARING_TRANSFER, create, validState, serialize, deserialize, randomBuild, setPlayerCharacter, setPerson, setPlayerLoadout, setStance, setInterval, finishScene, verdictFor, courtyardOutcome, quietHouseArena, courtyardArena };
+  return { SCHEMA, CAMPAIGN, SCENES, STANCES, INTERVALS, HEARING_TRANSFER, create, validState, serialize, deserialize, randomBuild, setPlayerCharacter, setPerson, setPlayerLoadout, setLook, setStance, setInterval, finishScene, verdictFor, courtyardOutcome, quietHouseArena, courtyardArena };
 });

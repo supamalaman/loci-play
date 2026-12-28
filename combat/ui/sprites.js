@@ -109,7 +109,7 @@
     "commune-hibiscus": 1.8, "commune-plumbago": 1.8, "commune-mockOrange": 1.8, "commune-indianHawthorn": 1.8, "commune-naupaka": 1.8, "commune-ti": 1.8, "commune-ohelo": 1.8, "commune-ukiuki": 1.8, "commune-pitcherPlant": 1.8, "commune-cactusGuard": 1.8, "commune-cactusWar": 1.8, "commune-mangrove": 1.8,
     "commune-monstera": 1.4, "commune-cobraLily": 1.4, "commune-venusFlytrap": 1.4,
     "commune-akulikuli": 1.1, "commune-sundew": 1.1, "commune-nativeFern": 1.1,
-    "aziza-tenant": 1,
+    "aziza-tenant": 1, aziza: 1.2,   // her spectral form is the taller one (R-20261115-31)
     raven: 0.25, "raven-flying": 0.38, "cat-owl": 0.5, "magical-slug": 0.5, "monkey-companion": 0.5, cryptobiosphere: 1.9, kaipo: 0.6, "golden-stag": 0.95, "maricha-deer": 0.9 };   // FW1: the three cuts are small, world height 0.5 (size.json / size-record.json)   // Raven K2: tiny, world height 0.25 of a person (Mala, 2026-10-31); pinned equal to sprites/raven/size.json; the flying set stands 1.5 times as tall with its wings up (373 px to 246), so 0.38 draws the same body
   for (const look of C?.characters?.arantxa?.variants || []) { SPRITE_DIR[look] ||= look; SPRITE[look] ||= SPRITE.arantxa; }   // Arantxa's gowns (seeded per battle in the engine)
   // Everyone keeps their standing scale when they fall, like every other pose (Mala, 2026-12-25, R-20261225-71). It was .23 of a tile high for all, which
@@ -151,6 +151,9 @@
   SPRITE_FACES_RIGHT["hooded-cyber-rogue"]=true; SPRITE_FACES_RIGHT["child-of-the-future"]=true;   // Longtermism (2026-10-22): cutter-verified right; the ninja reads left (default)
   SPRITE_DIR["neo-warden-cyborg"]="neo-warden-cyborg"; SPRITE["neo-warden-cyborg"]=SPRITE.warden; SPRITE_FACES_RIGHT["neo-warden-cyborg"]=true; SPRITE_FACES_RIGHT["gaia-form"]=true;   // the Brain Chip's form (docs/brain-chip.md) and One With Nature: new Cybernetic and Nature-Tech art (Muse cuts, 2026-10-26) aims right in every attack pose
   SPRITE_DIR["somatic-colossus"]="somatic-colossus"; SPRITE["somatic-colossus"]="#6f9a3c"; SPRITE_FACES_RIGHT["somatic-colossus"]=true; SPRITE_SCALE["somatic-colossus"]=2;   // the Somatic Colossus (engine/colossus.js): twice the Warden, as its size-record.json says; every pose looked at, faces right
+  // Story Mode's six people (claude-story-people-cut), and the fifth's second look: sizes from their size-record.json; every pose looked at, all face right.
+  for (const [id, color, scale] of [["civilian-1", "#8fb8c9", 0.98], ["civilian-2", "#b4b7bf", 1.04], ["civilian-3", "#7fb0d6", 1.02], ["civilian-4", "#d19a78", 0.9],
+    ["civilian-5", "#b9a3c9", 0.98], ["civilian-5b", "#b9a3c9", 0.98], ["civilian-6", "#93a4dc", 1]]) { SPRITE_DIR[id] = id; SPRITE[id] = color; SPRITE_FACES_RIGHT[id] = true; SPRITE_SCALE[id] = scale; }
   for (const [id, color, scale] of [["giant-mech", "#3fa7a0", 2], ["mech-pilot", "#e9edf2", 1]]) { SPRITE_DIR[id] = id; SPRITE[id] = color; SPRITE_FACES_RIGHT[id] = true; if (scale > 1) SPRITE_SCALE[id] = scale; }   // the Titan-Slayer Mech and its pilot
   SPRITE_FACES_RIGHT.dream_customer = true;
   SPRITE_FACES_RIGHT.customer = true;
@@ -364,7 +367,9 @@
     const faces = PB.heads[folder], pick = faces && (faces.includes(mood) ? mood : faces.includes("neutral") ? "neutral" : null);
     return pick ? `combat/sprites/${folder}/heads/${pick}.png` : faceFile(folder, mood || "neutral");
   }
-  root.ConceptCombatUiSprites = { SPRITE, TRUE_FORM_SPRITES, MAX_SPRITES, PLAYER_POSES, SPRITE_DIR, TREEANT_SPRITES, CARD_FAMILIARS, SUMMON_SPRITES, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, DOWNED_SCALE, DOWNED_STANDS, downedHeight, SPRITE_POSES, SPRITE_FACES_RIGHT, shouldFlipSprite, FACE_ART, asleepKaipo, faceFile, moodFile, headBox, portraitSource, trueFormSummary, eventScenes, isWardenSkin, wardenPose };
+  // How tall the battle map draws a body, in ordinary fighters: its own scale, else the boss scale when it stands on more than one tile.
+  const mapScale = (sprite, size) => SPRITE_SCALE[sprite] || ((size?.w || 1) > 1 || (size?.h || 1) > 1 ? BIG_UNIT_SCALE : 1);
+  root.ConceptCombatUiSprites = { mapScale, SPRITE, TRUE_FORM_SPRITES, MAX_SPRITES, PLAYER_POSES, SPRITE_DIR, TREEANT_SPRITES, CARD_FAMILIARS, SUMMON_SPRITES, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, DOWNED_SCALE, DOWNED_STANDS, downedHeight, SPRITE_POSES, SPRITE_FACES_RIGHT, shouldFlipSprite, FACE_ART, asleepKaipo, faceFile, moodFile, headBox, portraitSource, trueFormSummary, eventScenes, isWardenSkin, wardenPose };
   // Keep any fieldNoteCard ui.js already registered (VM load is ui.js then parts). Do not replace the bag.
   root.ConceptCombatUiParts = { sprites: function install() { return {}; } };
 })(typeof self !== "undefined" ? self : this);

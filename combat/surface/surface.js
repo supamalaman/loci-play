@@ -14,15 +14,36 @@
     .sort((p, q) => E.geometry.dist(s, s.actors[id].x, s.actors[id].y, p.x, p.y) - E.geometry.dist(s, s.actors[id].x, s.actors[id].y, q.x, q.y))[0] || null;
   const accepted = (E, s, action) => { try { return E.preview(s, action).ok; } catch (_) { return false; } };
 
-  function abilityEntries(E, s, id) {
+  // Where a technique aimed at the ground may go: the engine's own legal tiles, each asked through its preview, so none is refused when picked.
+  // `first`: stop at one, which is all the menu needs to know.
+  function aimChoices(E, s, id, ability, first = false) {
+    let legal = []; const out = [];
+    try { legal = E.targeting(s, id, ability).legal || []; } catch (_) { return out; }
+    for (const t of legal) {
+      const action = { type: "ability", actor: id, ability, target: t.at };
+      if (!accepted(E, s, action)) { if (!out.length && !out.why) out.why = refusal(E, s, action); continue; }
+      out.push({ at: t.at, tiles: t.tiles || [t.at], action });
+      if (first) return out;
+    }
+    return out;
+  }
+
+  const refusal = (E, s, action) => { try { return E.preview(s, action).error || ""; } catch (_) { return ""; } };   // the engine's own words for a no
+  // Built from parts the player chooses, a choice Forum can't show yet: Photomontage, Prototype, Recombine and Final Chapter (FS4b), and
+  // the Chef's two plans that need more than one tile.
+  const PARTS = "Not in Forum", PARTS_WHY = "It asks you to choose its parts, and Forum can't show that choice.", PLANS = new Set(["parallelPrep", "everythingInItsPlace"]);
+  // `ground: false` leaves out the ground check, for a caller that only wants to know whom he could hit.
+  function abilityEntries(E, s, id, { ground = true } = {}) {
     const out = [];
     for (const ability of E.availableAbilities(s, id)) {
       const entry = { id: ability.id, name: ability.m.name, apCost: ability.m.tempoCost, pfCost: ability.m.cost, signifier: null, targets: [] };
       if (!ability.affordable) { entry.signifier = "Can't pay"; out.push(entry); continue; }
-      // Tile-target abilities need the map's tile picker; composite abilities need
-      // their parts picked in the map UI (montage/prototype/recombine fail without
-      // parts). Neither can complete on the surface, so neither offers an action.
-      if (ability.m.target === "tile" || ability.m.target === "composite") { entry.signifier = "Needs the map"; out.push(entry); continue; }
+      if (ability.m.target === "composite" || PLANS.has(ability.id)) { entry.signifier = PARTS; entry.why = PARTS_WHY; out.push(entry); continue; }
+      if (ability.m.target === "tile") {   // aimed at the ground: the large map asks where (surface-map.js)
+        const spot = ground ? aimChoices(E, s, id, ability.id, true) : [];
+        entry.ground = spot.length > 0; entry.signifier = entry.ground ? "Ready" : spot.why ? "Not now" : "Out of range"; if (spot.why) entry.why = spot.why;
+        out.push(entry); continue;
+      }
       let targeting;
       try { targeting = E.targeting(s, id, ability.id); } catch (_) { entry.signifier = "Out of range"; out.push(entry); continue; }
       if (targeting.selfCast) {
@@ -61,8 +82,7 @@
       if (!best || (want === "near" ? d1 < best.d : d1 > best.d)
         || (d1 === best.d && option.tempoCost < best.apCost)) best = { action, apCost: option.tempoCost, d: d1 };
     }
-    // The surface is the harder seat by design: take the plain extreme, never a
-    // clever route. Cost shown is the move's AP (tempoCost), not tiles.
+    // A quick step: the nearest or the farthest tile, and the small map picks an exact one. Cost shown is the move's AP (tempoCost), not tiles.
     return best ? { action: best.action, apCost: best.apCost } : null;
   }
 
@@ -118,5 +138,5 @@
     return d.kind === "response" ? responsesFor(E, s, id) : menuFor(E, s, id);
   }
 
-  return { menuFor, responsesFor, surfaceFor, abilitiesFor: abilityEntries };
+  return { menuFor, responsesFor, surfaceFor, abilitiesFor: abilityEntries, aimChoices, PARTS };
 });

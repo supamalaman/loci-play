@@ -494,8 +494,10 @@
         if (actual && actual.kind === "wolf" && !actual.petBlocked && hurt && src && src.side === "player" && !s.preview) { const had = actual.petTrust > 0; actual.petBlocked = true; actual.petTrust = 0; if (actual.status) delete actual.status.petTrust; if (had) log(s, { kind: "pet", actor: src.id, target: actual.id, text: `${actual.name} will not come near ${src.name} after that hit: no more petting this battle.`, why: ["A player-side hit clears its Trust and blocks this battle's recruitment."] }); }   // PD1 (spec: "a player-side hit on that dog clears Trust and blocks"): any landed player-side hit, at any Trust; the log speaks only when there was Trust to lose, and the Pet row names the block
         if(actual)Performers?.afterHit(s,src,actual,amount,classH());
         ClassRuntime?.spendTrophyEye?.(s, src, amount);   // Trophy Eye: this branch returns before ClassRuntime.afterHit
+        if(actual&&inst&&potency>0)ClassRuntime?.magenta?.string?.(s,src,actual,classH());
         checkOutcome(s); return amount;
       }
+      if (ClassRuntime?.magenta?.slip?.(s, src, tgt, inst, potency, classH(), opts)) return 0;   // Invisible Strings (Magenta MS2): slipped along a string, before anyone steps in to take it for him
       const aimed = tgt;
       if (ClassRuntime && src && inst && !opts.noRedirect) { const r = ClassRuntime.redirect(s, src, tgt, inst, classH()); if (r === null) return 0; tgt = r; }   // ClassRuntime: intercepts, departures
       if (tgt === aimed && !opts.noRedirect) tgt = stepBetweenReaction(s, src, aimed, inst);   // Step Between, the reaction: only if nothing already took the hit
@@ -713,6 +715,8 @@
       if (dreamMods.damageTakenMul && dreamMods.damageTakenMul !== 1) { mult *= dreamMods.damageTakenMul; notes.push(`Dream Space shields its summon: damage ×${dreamMods.damageTakenMul}.`); }
       if (tgt.form?.golden) { const gm = bossRules?.data?.integratedSelf?.damageTakenMul ?? 0.75; mult *= gm; notes.push(`The Integrated Self takes ×${gm} damage.`); }
       let formFlat = 0;
+      { const cut = tgt.passives?.guardLineCut || 0;   // Wave shield (Marine Chemist MC2): only behind a guard this hit has to go through
+        if (cut && potency > 0 && inst?.delivery === "line" && damageType === "rubedo" && tgt.status.guard && !inst.directHit && !sealedHit && !inst.bypassGuard) { formFlat -= cut; notes.push(`Wave shield: ${cut} off a resonance line while guarding.`); } }
       { const gd = potency > 0 ? ClassRuntime?.homology?.guard(s, src, tgt, inst) : 0; if (gd) { formFlat -= gd; notes.push(`Ancestral Guard: ${gd} off the damage to ${tgt.name} (a guarded technique).`); } }   // Homology H5: the first cast of a guarded technique, once
       { const pf = potency > 0 ? (ClassRuntime?.pratfallFlat?.(s, src, tgt, inst, potency) || 0) : 0; if (pf) { formFlat += pf; notes.push(`Pratfall Timing: ${-pf} off the first 10+ technique this round.`); } }   // Clown SA4a
       { const gf = potency > 0 ? (ClassRuntime?.graniteFlat?.(s, src, tgt, inst, potency) || 0) : 0; if (gf) { formFlat += gf; notes.push(`Granite Chin: ${-gf} off the first damage this round.`); } }   // MMA Alternate SA4c2
@@ -906,6 +910,7 @@
         H.steadyNerve?.(s, src);
       }
       if (potency > 0 && before > tgt.lf) tgt.ego = Math.min(1, Math.max(0, (tgt.ego ?? 0.5) - (mult >= 0.99 ? 0.12 : 0.03)));
+      if (inst && potency > 0 && src?.id) ClassRuntime?.magenta?.string?.(s, src, tgt, classH());   // Invisible Strings: what he hits is strung
       if (before > tgt.lf) H.steadyNerve?.(s, tgt);   // Thrill Seeker: the blow that hurts him is the blow that wakes him
       // The Perimeter Guardian's true form (summons-data.js trueForm.adapt): a type that wounds it is resisted a step more from then on.
       const adapt = tgt.trueFormTraits?.includes("whatHuntedMe") && tgt.lf > 0 && before > tgt.lf ? summonRules?.data.summons[tgt.summon?.key]?.trueForm?.adapt : null;
@@ -1160,7 +1165,7 @@
         }
         log(s, { kind: "negate", actor: src.id, text: `${inst.name} is absorbed by ${owner.name}'s Bioswale at (${b.x},${b.y}); the basin is spent.`, why: [`The swale absorbs exactly one opposing line delivery crossing its tile${swaleEdge ? ` [${swaleEdge.id}]` : ""}; it does not stop movement or routed delivery.`], edge: swaleEdge?.id });
         if (b.returnFraction > 0 && !src.defeated) hit(s, owner, src, null, potency * b.returnFraction,
-          [`Overflow Channel redirects ${Math.round(b.returnFraction * 100)}% of the absorbed delivery back to its source.`], { label: "Overflow Return", damageType: inst.damageType });
+          [`Overflow Channel redirects ${Math.round(b.returnFraction * 100)}% of the absorbed delivery back to its source.`], { returnFire: true, label: "Overflow Return", damageType: inst.damageType });
         const preview = Postures?.resolve({ character: owner.character, concept: "swale", ability: "bioswale", event: "swaleAbsorbed",
           eligible: DIRS.map(([dx,dy]) => ({x:b.x+dx,y:b.y+dy,value:inside(s,b.x+dx,b.y+dy)?s.arena.map[b.y+dy][b.x+dx]:null,
             soil:inside(s,b.x+dx,b.y+dy)&&(C.tiles[s.arena.map[b.y+dy][b.x+dx]]?.tags||[]).includes("soil"),
@@ -1187,7 +1192,7 @@
         const source = comp?.op.kind === "enableEdge" ? `${conceptName(owner.primary)} + ${conceptName(owner.secondary)} composition [${comp.id}]` : "Thorned Wall lens";
         const behind = shooterCover(s, src, owner.x, owner.y);   // return fire meets the shooter's own cover
         hit(s, owner, src, null, potency * counterFraction * (1 - behind), [`${source} returns ${Math.round(counterFraction * 100)}% of the stopped delivery to its source.`, ...(behind ? [`${src.name}'s cover takes ${Math.round(behind * 100)}% of it.`] : [])],
-          { label: `Deflected ${inst.name}`, edge: comp?.op.kind === "enableEdge" ? comp.op.edge : undefined, damageType: inst.damageType });
+          { returnFire: true, label: `Deflected ${inst.name}`, edge: comp?.op.kind === "enableEdge" ? comp.op.edge : undefined, damageType: inst.damageType });
       } else if (comp && comp.op.kind === "storeImpact" && !owner.defeated) {
         chargeUltimate(s, owner, owner.primary, `The ${conceptName(owner.primary)} + ${conceptName(owner.secondary)} composition stores an intercepted impact.`, s.rules.ultimateChargePairBonus);
         edgeUsed(s, comp.id);
@@ -1238,13 +1243,13 @@
           if (!p.reacted) tgt.reaction -= 1; tgt.status.parry = null;   // armed as a reaction: that reaction already paid
           if (p.rushed) {   // a rushed Rebound catches its share; the rest lands
             log(s, { kind: "parry", actor: tgt.id, target: tgt.id, attacker: src?.id || null, ability: inst.ability || null, delivery: inst.delivery, at: [tgt.x, tgt.y], rushed: true, text: `${tgt.name}'s rushed ${pn} catches ${Math.round(p.rushed * 100)}% of ${inst.name}.` });
-            if (p.reflectFraction > 0) hit(s, tgt, src, null, potency * p.rushed * p.reflectFraction * (1 - shooterCover(s, src, tgt.x, tgt.y)), [`${pn} reflects ${p.reflectFraction * 100}% of the ${Math.round(p.rushed * 100)}% it caught.`], { label: pn, damageType: inst.damageType });   // a parry that pushes nothing back (Read the Charge) fires no return hit
+            if (p.reflectFraction > 0) hit(s, tgt, src, null, potency * p.rushed * p.reflectFraction * (1 - shooterCover(s, src, tgt.x, tgt.y)), [`${pn} reflects ${p.reflectFraction * 100}% of the ${Math.round(p.rushed * 100)}% it caught.`], { label: pn, returnFire: true, damageType: inst.damageType });   // a parry that pushes nothing back (Read the Charge) fires no return hit
             ClassRuntime?.hunterParried?.(s, tgt, src, p, classH());   // Read the Charge caught from her Quarry: Charged (merge spec H3a)
             return { potency: potency * (1 - p.rushed), why: [`A rushed ${pn} caught ${Math.round(p.rushed * 100)}%; the rest lands.`], stop: false };
           }
           log(s, { kind: "parry", actor: tgt.id, target:tgt.id, attacker: src?.id || null, ability: inst.ability || null, delivery: inst.delivery, at:[tgt.x,tgt.y], text: `${tgt.name}'s ${pn} catches ${inst.name} (reaction spent).`, why: [p.reflectFraction > 0 ? `Parry: ${inst.delivery} hits are caught in full; ${p.reflectFraction * 100}% is pushed back.` : `Parry: ${inst.delivery} hits are caught in full; nothing is pushed back.`] });
           if (p.reflectFraction > 0) { const behind = shooterCover(s, src, tgt.x, tgt.y);   // return fire meets the shooter's own cover
-            hit(s, tgt, src, null, potency * p.reflectFraction * (1 - behind), [`${pn} reflects ${p.reflectFraction * 100}% of the caught potency.`, ...(behind ? [`${src?.name}'s cover takes ${Math.round(behind * 100)}% of it.`] : [])], { label: pn, damageType: inst.damageType }); }
+            hit(s, tgt, src, null, potency * p.reflectFraction * (1 - behind), [`${pn} reflects ${p.reflectFraction * 100}% of the caught potency.`, ...(behind ? [`${src?.name}'s cover takes ${Math.round(behind * 100)}% of it.`] : [])], { label: pn, returnFire: true, damageType: inst.damageType }); }
           ClassRuntime?.hunterParried?.(s, tgt, src, p, classH());   // Read the Charge caught from her Quarry: Charged (merge spec H3a)
           if (p.perfect && s.rules.reactiveDefense?.perfect?.inspiration) H.Inspiration?.gain(s, tgt, s.rules.reactiveDefense.perfect.inspiration, `${tgt.name}'s perfect parry turns ${inst.name || "the blow"} back.`);   // Mala, 2026-10-17
           return { stop: true, why: [] };
@@ -1255,6 +1260,8 @@
     function strikeTarget(s, src, tgt, inst, potency, baseWhy) {
       if (tgt.defeated || tgt.status?.buried || !dreamCanReach(s,src,inst,tgt.x,tgt.y)) return 0;
       if (inst?.answeredBy?.includes(tgt.id)) return hit(s, src, tgt, inst, potency, baseWhy);   // answered (window.js castAnswer): straight to hit(), which cancels it; his Rebound/Membrane are not spent
+      if (ClassRuntime?.magenta?.slipped?.(inst, tgt) || ClassRuntime?.magenta?.slips?.(s, src, tgt, inst, potency, classH())) return hit(s, src, tgt, inst, potency, baseWhy);   // Invisible Strings: he is gone before a parry or a Membrane is spent on it
+      if (s.magentaStrings && inst && src.status?.concealed) inst = { ...inst, fromHiding: true };   // the swing breaks cover below, but nobody saw it coming
       if (ClassRuntime?.beforeStrike) { const cs = ClassRuntime.beforeStrike(s, src, tgt, inst, potency, classH()); if (cs) { potency = cs.potency; inst = cs.inst; baseWhy = baseWhy.concat(cs.why); } }   // Ranger: mark, ambush, arrow cover
       if(src.status.attention?.target===tgt.id){potency*=1.5;inst={...inst,ignoreCover:true,ignoreParry:true};baseWhy=baseWhy.concat(["Undivided Attention sharpens attacks on its one target ×1.5 and bypasses cover and parries."]);}
       if (inst && !inst.restrained && potency > 0 && (Vows ? Vows.restraintMul(s, src) : 1) !== 1) {   // Stunning Restraint: a live vow weakens custom/delayed paths; stamped instances already paid at commit (null insts fall through to hit())
@@ -1334,7 +1341,7 @@
     function resolveScheduled(s, ev) {
       const src = s.actors[ev.owner]; const inst = ev.inst;
       log(s, { kind: "delayed", actor: ev.owner, text: `Turn-start trigger: ${src.name}'s ${inst.name} resolves at the start of ${s.actors[ev.trigger.actor].name}'s turn.`, edge: inst.edge });
-      if (inst.delivery === "release") { hit(s, src, s.actors[inst.targets[0]], null, inst.potency, [`Impact stored by the wall is released [${inst.edge}].`], { label: "Stored Impact", edge: inst.edge }); return; }
+      if (inst.delivery === "release") { hit(s, src, s.actors[inst.targets[0]], null, inst.potency, [`Impact stored by the wall is released [${inst.edge}].`], { returnFire: true, label: "Stored Impact", edge: inst.edge }); return; }
       resolveDelayed(s, ev.owner, inst);
     }
     function resolveDelayed(s, owner, inst) {

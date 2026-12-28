@@ -66,7 +66,7 @@
       }
       if (s.copRolledRound === s.round) return;   // one backup roll per round; failed rolls burn no badge numbers (Wetland 4099738187 went Officer 3 → Officer 6)
       s.copRolledRound = s.round;
-      if (H.seededChance(`${s.seed}:coprespond:${(s.copN || 0) + 1}`) >= 0.5) return;
+      if (H.seededChance(`${s.seed}:coprespond:${s.round}`) >= 0.5) return;   // keyed by the round: by badge number, one failed roll repeated itself for the rest of the battle (loop 1a2a72bbb29)
       s.copN = (s.copN || 0) + 1;
       const danger = H.dist(s, src.x, src.y, tgt.x, tgt.y) <= Roster.RULES.dangerTiles;   // the one who did it still stands near them: somebody to hold the line comes first
       const [who] = Roster.responders(reason, { danger, seats: 1 }), id = `officer-${s.copN}`;

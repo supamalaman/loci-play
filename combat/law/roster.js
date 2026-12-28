@@ -53,8 +53,9 @@
   }
   // The banner's copy of that line, for the round they walk in.
   function hudLine(s, C) {
-    const r = (s.law?.responses || []).filter((q) => (q.arrivesRound ?? q.round) === s.round && q.members.some((id) => s.actors[id])).at(-1);
-    return r ? { text: `${BANNER[r.branch] || "Help"} · for ${s.actors[r.target]?.name || "nobody"}`, title: cameFor(s, { C }, r.members, r.target, r.reason) } : null;
+    const wanted = (q) => !!s.actors[q.target] && !s.actors[q.target].defeated;   // nobody left to want: no banner
+    const r = (s.law?.responses || []).filter((q) => (q.arrivesRound ?? q.round) === s.round && q.members.some((id) => s.actors[id]) && wanted(q)).at(-1), t = r && s.actors[r.target];
+    return r ? { text: `${BANNER[r.branch] || "Help"} · for ${t.name}`, title: cameFor(s, { C }, r.members, r.target, r.reason) } : null;
   }
 
   // The Heist: its police want whoever has the take. The first of the crew still standing has it when they walk in; when that one

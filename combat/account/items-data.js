@@ -173,6 +173,19 @@
     mush: { name: "Mush", rarity: "common", biomes: [], cookOnly: true, effect: { heal: 8 }, text: "Heal 8 LF. Whatever was in the pot, mashed. Filling, and nothing else." },
     mapoTofu: { name: "Mapo tofu", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 14, phiForce: 6 }, text: "Heal 14 LF and restore 6 ΦF. Sichuan tofu in chili and beef." },
     hotpot: { name: "Hot pot", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 10, healAdjacentAllies: 10 }, text: "Heal 10 LF, and 10 LF to each ally beside you. A pot for sharing." },
+    // Egyptian Feast: craft the four named recipes. The other dishes can be found or bought.
+    egyptianKoshari: { name: "Koshari", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 14, phiForce: 4 }, text: "Heal 14 LF and restore 4 ΦF. Lentils, rice, pasta and spiced tomato in one bowl." },
+    egyptianFulMedames: { name: "Ful Medames", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 12, actionPoints: 10 }, text: "Heal 12 LF and +10 action points this turn. Slow-simmered fava beans, a morning staple across Egypt." },
+    egyptianMahshi: { name: "Mahshi Vegetables", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 12, healAdjacentAllies: 8 }, text: "Heal 12 LF, and 8 LF to each ally beside you. Zucchini, peppers and eggplant stuffed by hand." },
+    egyptianLentilSoup: { name: "Lentil Soup", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 10, phiForce: 4 }, text: "Heal 10 LF and restore 4 ΦF. Shorbet ads: red lentils warmed with cumin." },
+    egyptianBesara: { name: "Besara", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 10, phiForce: 4 }, text: "Heal 10 LF and restore 4 ΦF. A green purée of fava beans and herbs." },
+    egyptianRozBilSharia: { name: "Roz bil Sha'riya", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 8, actionPoints: 10 }, text: "Heal 8 LF and +10 action points this turn. Rice with toasted vermicelli." },
+    egyptianBabaGhanoush: { name: "Baba Ghanoush", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 8, phiForce: 4 }, text: "Heal 8 LF and restore 4 ΦF. Fire-charred eggplant with tahini." },
+    egyptianTaameya: { name: "Ta'ameya", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 10, actionPoints: 5 }, text: "Heal 10 LF and +5 action points this turn. Herb-green fava fritters." },
+    egyptianWarakEnab: { name: "Warak Enab", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 10, healAdjacentAllies: 6 }, text: "Heal 10 LF, and 6 LF to each ally beside you. Grape leaves rolled by hand." },
+    egyptianBaladiBread: { name: "Baladi Bread", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 8, actionPoints: 10 }, text: "Heal 8 LF and +10 action points this turn. Aish baladi, whole-wheat flatbread; aish means life in Egyptian Arabic." },
+    egyptianPickledVegetables: { name: "Pickled Vegetables", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 4 }, text: "Heal 6 LF and restore 4 ΦF. Torshi: vegetables pickled in brine." },
+    egyptianDukkahOliveOil: { name: "Dukkah & Olive Oil", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 6 }, text: "Heal 6 LF and restore 6 ΦF. Toasted nuts, coriander and sesame with olive oil." },
     // Šammu nikitti SN1b (spec cursor-sammu-nikitti-item-spec, test plan T8; R-20261109-22): the single stealable
     // mouthful of rejuvenation. questOnly: earned by harvest, never rolled or sold; dropWeight 0 with it. mythic:
     // provenance metadata only, read by no roll. One specimen occupies its own inventory entry (R-20261109-22's
@@ -189,6 +202,10 @@
     brownRock: { name: "Brown rock", rarity: "common", biomes: ["quarry"], dropWeight: 0.4, effect: { placeBarrier: { protection: 10, duration: 2 } }, text: "Place a 1-tile rock (10 protection, 2 turns)." },
     oliveBomb: { name: "Olive bomb", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { blockSightTiles: { radius: 1, duration: 2 } }, text: "An olive that bursts into smoke: sight blocked in a plus for 2 turns." },
     darkOrb: { name: "Dark orb", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { phiForce: 10 }, text: "Restore 10 ΦF. It drinks the light and gives back focus." },
+    // Marine Chemist gear (gemini-marine-chemist-spec MC2). Rarity sets the price and the wear; the five worn pieces are below, in equipment.
+    marineChemBomb: { name: "Chem bomb", rarity: "common", biomes: ["wetland"], dropWeight: 0.4, effect: { blast: { potency: 6, damageType: "rubedo", range: 3 } }, text: "Throw it up to 3 tiles: 6 resonance (Rubedo) to everyone on that tile and the four beside it, your side too." },
+    marineReagentVials: { name: "Reagent vials", rarity: "common", biomes: ["wetland"], dropWeight: 0.4, effect: { phiForce: 6 }, text: "Restore 6 ΦF." },
+    marineSampleJar: { name: "Sample jar", rarity: "common", biomes: ["wetland"], dropWeight: 0.4, effect: { sample: 20 }, text: "Sample a foe, plant or structure beside you: a free Observe, worth 20 action points of study." },
     tealSlime: { name: "Teal slime", rarity: "common", biomes: ["wetland"], dropWeight: 0.4, effect: { heal: 10 }, text: "Heal 10 LF. Wiggling, but wholesome." },
     greenSlime: { name: "Green slime", rarity: "common", biomes: ["wetland"], dropWeight: 0.4, effect: { heal: 12 }, text: "Heal 12 LF. A bigger wiggle." },
     iceShards: { name: "Ice shards", rarity: "rare", biomes: ["rim"], dropWeight: 0.4, effect: { ultCharge: 20 }, text: "+20 ultimate charge. Cold fire for the bar." },
@@ -347,11 +364,11 @@
     hedgeKnife: { name: "Hedge knife", slot: "tool", rarity: "common", biomes: ["grove"], dropWeight: 0.4, passive: { strikePotencyAdd: 1 }, text: "A garden knife. Strikes hit for +1 potency." },
     ritualKnife: { name: "Ritual knife", slot: "tool", rarity: "uncommon", biomes: ["grove"], dropWeight: 0.4, passive: { strikePotencyAdd: 2 }, text: "A ritual knife. Strikes hit for +2 potency." },
     fieldKnife: { name: "Field knife", slot: "tool", rarity: "common", biomes: [], dropWeight: 0.4, passive: { strikePotencyAdd: 1 }, text: "A field knife. Strikes hit for +1 potency." },
-    sidearm: { name: "Sidearm", slot: "tool", rarity: "uncommon", biomes: [], dropWeight: 0.4, passive: { strikePotencyAdd: 2 }, text: "A sidearm. Strikes hit for +2 potency." },
-    servicePistol: { name: "Service pistol", slot: "tool", rarity: "uncommon", biomes: ["terrace"], dropWeight: 0.4, passive: { strikePotencyAdd: 2 }, text: "A service pistol. Strikes hit for +2 potency." },
-    serviceRifle: { name: "Service rifle", slot: "tool", rarity: "rare", biomes: ["rim"], dropWeight: 0.4, passive: { strikePotencyAdd: 3, strikeRangeAdd: 1 }, text: "A service rifle. Strikes hit for +3 potency and reach one tile farther." },
-    visitorSidearm: { name: "Visitor sidearm", slot: "tool", rarity: "uncommon", biomes: [], dropWeight: 0.4, passive: { strikePotencyAdd: 2 }, text: "A visitor's sidearm. Strikes hit for +2 potency." },
-    seaGun: { name: "Pressure gun", slot: "tool", rarity: "rare", biomes: ["wetland"], dropWeight: 0.4, passive: { strikePotencyAdd: 3 }, text: "A pressure gun. Strikes hit for +3 potency." },
+    sidearm: { name: "Sidearm", slot: "tool", rarity: "uncommon", biomes: [], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 2, gun: { name: "Sidearm", range: 3, cap: 4 } }, text: "A sidearm. Strikes hit for +2 potency. Shoot 3 tiles, passing wards; holds 4 shots, reload 20 AP." },
+    servicePistol: { name: "Service pistol", slot: "tool", rarity: "uncommon", biomes: ["terrace"], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 2, gun: { name: "Service pistol", range: 4, cap: 4 } }, text: "A service pistol. Strikes hit for +2 potency. Shoot 4 tiles, passing wards; holds 4 shots, reload 20 AP." },
+    serviceRifle: { name: "Service rifle", slot: "tool", rarity: "rare", biomes: ["rim"], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 3, strikeRangeAdd: 1, gun: { name: "Service rifle", range: 6, cap: 5 } }, text: "A service rifle. Strikes hit for +3 potency and reach one tile farther. Shoot 6 tiles, passing wards; holds 5 shots, reload 20 AP." },
+    visitorSidearm: { name: "Visitor sidearm", slot: "tool", rarity: "uncommon", biomes: [], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 2, gun: { name: "Visitor sidearm", range: 3, cap: 5 } }, text: "A visitor's sidearm. Strikes hit for +2 potency. Shoot 3 tiles, passing wards; holds 5 shots, reload 20 AP." },
+    seaGun: { name: "Pressure gun", slot: "tool", rarity: "rare", biomes: ["wetland"], dropWeight: 0.4, weapon: { kind: "gun" }, passive: { strikePotencyAdd: 3, gun: { name: "Pressure gun", range: 4, cap: 6 } }, text: "A pressure gun. Strikes hit for +3 potency. Shoot 4 tiles, passing wards; holds 6 shots, reload 20 AP." },
     trident: { name: "Trident", slot: "tool", rarity: "rare", biomes: ["wetland"], dropWeight: 0.4, passive: { strikePotencyAdd: 3 }, text: "A trident. Strikes hit for +3 potency." },
     seaLance: { name: "Sea lance", slot: "tool", rarity: "uncommon", biomes: ["wetland"], dropWeight: 0.4, passive: { strikePotencyAdd: 2, strikeRangeAdd: 1 }, text: "A sea lance. Strikes hit for +2 potency and reach one tile farther." },
     frostLance: { name: "Frost lance", slot: "tool", rarity: "rare", biomes: ["rim"], dropWeight: 0.4, passive: { strikePotencyAdd: 3 }, text: "A frost lance. Strikes hit for +3 potency." },
@@ -624,6 +641,12 @@
     podLantern: { name: "Pod lantern", slot: "charm", rarity: "common", biomes: ["grove"], dropWeight: 0.4, passive: { pfRegenAdd: 1 }, text: "A lantern grown from a pod. +1 ΦF regen per turn." },
     trinketEgg: { name: "Trinket egg", slot: "charm", rarity: "uncommon", biomes: [], dropWeight: 0.4, passive: { xpMul: 1.08 }, text: "A jeweled egg. +8% XP. Something inside is learning." },
     machete: { name: "Machete", slot: "tool", rarity: "common", biomes: ["grove"], dropWeight: 0.4, weapon: { kind: "blade" }, passive: { strikePotencyAdd: 1 }, text: "A machete. Strikes hit for +1 potency." },
+    // Marine Chemist gear (gemini-marine-chemist-spec MC2): anyone can wear it.
+    marineAnalysisTablet: { name: "Analysis tablet", slot: "tool", rarity: "uncommon", biomes: ["wetland"], dropWeight: 0.4, passive: { studyRangeAdd: 1 }, text: "Observe plants and structures from 1 tile farther." },
+    marineFieldNotes: { name: "Field notes", slot: "charm", rarity: "uncommon", biomes: ["wetland"], dropWeight: 0.4, passive: { firstLookAdd: 1 }, text: "Your first Observe of a fighter, plant or structure each battle counts as 1 more familiarity." },
+    marineFieldPack: { name: "Field pack", slot: "charm", rarity: "uncommon", biomes: ["wetland"], dropWeight: 0.4, passive: { battleSlotsAdd: 1 }, text: "Carry 1 more item into battle." },
+    marineWaveShield: { name: "Wave shield", slot: "body", rarity: "uncommon", biomes: ["wetland"], dropWeight: 0.4, passive: { guardLineCut: 2 }, text: "While you Guard, resonance (Rubedo) lines deal 2 less damage to you." },
+    marineSynthesisKit: { name: "Synthesis kit", slot: "tool", rarity: "uncommon", biomes: ["wetland"], dropWeight: 0.4, passive: { firstSwaleAdd: 1 }, text: "The first swale you lay each battle lasts 1 more of your turns." },
     canvasSack: { name: "Canvas sack", slot: "charm", rarity: "common", biomes: [], dropWeight: 0.4, passive: { seedsMul: 1.08 }, text: "A canvas sack. +8% Seeds earned. It carries." },
     sentryEye: { name: "Sentry eye", slot: "head", rarity: "uncommon", biomes: [], dropWeight: 0.4, passive: { lineRangeAdd: 1 }, text: "A sentry eye that rides your brow. +1 range on line deliveries." },
     pocketCompass: { name: "Pocket compass", slot: "charm", rarity: "uncommon", biomes: ["rim"], dropWeight: 0.4, passive: { lineRangeAdd: 1 }, text: "A pocket compass. +1 range on line deliveries. It knows the way." },
@@ -729,6 +752,8 @@
     if (e.refillGun) sentences.push("Refills a worn gun.");   // Gun system GU2: Spare magazine, from the effect so hover cannot drift
     if (e.ultCharge) sentences.push(`Adds ${e.ultCharge} ultimate charge${o.ultMax ? ` (the bar holds ${o.ultMax})` : ""}.`);
     if (e.observe) sentences.push("Reveals one enemy technique: using it opens Observe so you can pick the enemy.");
+    if (e.blast) sentences.push(`Deals ${e.blast.potency} resonance (Rubedo) to everyone on a tile and the four beside it, your side too.`);
+    if (e.sample) sentences.push(`Samples a foe, plant or structure beside you: a free Observe, worth ${e.sample} action points of study.`);
     if (e.placeBarrier) sentences.push(`Places a 1-tile wall with ${e.placeBarrier.protection} protection that lasts ${e.placeBarrier.duration} turns.`);
     if (e.blockSightTiles) sentences.push(`Releases smoke that blocks sight within ${e.blockSightTiles.radius} tile${e.blockSightTiles.radius === 1 ? "" : "s"} of the target for ${e.blockSightTiles.duration} turn${e.blockSightTiles.duration === 1 ? "" : "s"}.`);
     if (e.autoCorrectQuestion) sentences.push(e.autoCorrectQuestion === 1 ? "Your next summon question counts as correct." : `Boosts your next summon question by ${e.autoCorrectQuestion}.`);
@@ -741,16 +766,19 @@
     if (e.repair) sentences.push(`Mends one piece of gear (${e.repair === "full" ? "all" : "half"} of its durability). It is used between battles, not in a fight.`);
     if (e.wild && wild?.text) sentences.push(wild.text);
     if (!sentences.length) sentences.push(def?.text || wild?.text || "No effect is listed for this item.");
-    const range = e.placeBarrier || e.blockSightTiles || e.observe ? 4 : (wild?.range || 0);
+    const range = e.blast ? e.blast.range : e.sample ? 1 : e.placeBarrier || e.blockSightTiles || e.observe ? 4 : (wild?.range || 0);
     const how = e.repair ? "It cannot be used in a fight."
       : e.negateHit ? "It works by itself."
       : e.hire ? "Click your own tile to send it."
       : e.observe ? "It opens Observe next."
+      : e.blast ? `Click a tile you can see within ${range} spaces.`
+      : e.sample ? "Click a foe, plant or structure beside you."
       : e.wild || e.placeBarrier || e.blockSightTiles ? (range ? `Click a tile within ${range} spaces.${e.placeBarrier ? " It must be an empty floor tile." : ""}` : "Click your own tile.")
       : "Used on you at once; there is no tile to pick.";
     const full = [];
     if (def?.buff?.kind === "clear") full.push("your LF is full and you are not poisoned");
-    else if (!def?.buff && e.heal && !e.phiForce) full.push(e.healAdjacentAllies ? "your LF is full and no ally beside you is hurt" : "your LF is full");
+    // A dish can still earn AP at full LF. Without an eater's price there is no unconditional refusal.
+    else if (!def?.buff && e.heal && !e.phiForce && (!e.actionPoints || (ap != null && e.actionPoints <= ap))) full.push(e.healAdjacentAllies ? "your LF is full and no ally beside you is hurt" : "your LF is full");
     if (e.heal && e.phiForce) full.push("your LF and ΦF are both full");
     if (!def?.buff && !e.heal && e.phiForce) full.push("your ΦF is full");
     if (e.ultCharge) full.push("your ultimate bar is full");

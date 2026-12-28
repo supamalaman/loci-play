@@ -5,6 +5,7 @@
 // under the mint cap and the mint has a work ethic (no pay for idling).
 //   SOURCES                        → the six verified live faucets + new-faucet slots
 //   PER_SOURCE                     → per-source per-battle cap (55: each ≤ battle pace)
+//   OWN_CAP                        → a source whose ruled rates pass 55 has its own
 //   NEW_COMBINED_MUL               → all new faucets combined ≤ 2× battle pace
 //   pace(seedRules)                → typical battle income (victory + 2 enemies)
 //   capped(source, amount)         → amount held under the cap (unknown sources: 0 + flag)
@@ -19,8 +20,9 @@
   const SOURCES = ["battlePay", "bossBonus", "conversions", "manualSell", "hall", "royalTribute"];
   // New-faucet slots: capped each and combined. Reserved names mint nothing
   // until their wave lands (unknown sources pay 0 — the mint has a work ethic).
-  const NEW_SOURCES = ["board", "bingo", "ante", "ladder", "busking", "tutor", "stall", "scenario", "bank"];   // stall: vessel/catch/order income (ruling 8); scenario: random-battle bonuses (R-20261103-03 D8); bank: Seed Bank interest, dividend, venture profit (R-20261201-49, account/bank.js)
+  const NEW_SOURCES = ["board", "bingo", "ante", "ladder", "busking", "tutor", "stall", "scenario", "bank", "museum"];   // stall: vessel/catch/order income (ruling 8); scenario: random-battle bonuses (R-20261103-03 D8); museum: patrons (R-20261227-15); bank: Seed Bank interest, dividend, venture profit (R-20261201-49, account/bank.js)
   const PER_SOURCE = 55;
+  const OWN_CAP = { museum: 144 };   // a full Museum: 12 plinths of 8, half as much again with Curator. Mala set the rate for a piece (R-20261227-15), so the 55 must not shave it
   const NEW_COMBINED_MUL = 2;
   function pace(seedRules) {
     return seedRules.victory + 2 * seedRules.perEnemy;   // a typical win: the victory purse + two enemies
@@ -28,7 +30,8 @@
   function capped(source, amount) {
     if (!NEW_SOURCES.includes(source)) return { seeds: 0, flag: `unknown faucet ${source}: pays nothing` };
     if (!(amount > 0)) return { seeds: 0, flag: null };
-    if (amount > PER_SOURCE) return { seeds: PER_SOURCE, flag: `${source} ${amount} over the ${PER_SOURCE} mint cap` };
+    const cap = OWN_CAP[source] || PER_SOURCE;
+    if (amount > cap) return { seeds: cap, flag: `${source} ${amount} over the ${cap} mint cap` };
     return { seeds: amount, flag: null };
   }
   function audit(seedRules, minted) {
@@ -46,5 +49,5 @@
   function legendaryPace(seedRules) {
     return 400 / pace(seedRules);   // a 400-Seed legendary at typical income (the grind is REAL but finite)
   }
-  return { SOURCES, NEW_SOURCES, PER_SOURCE, NEW_COMBINED_MUL, pace, capped, audit, legendaryPace };
+  return { SOURCES, NEW_SOURCES, PER_SOURCE, OWN_CAP, NEW_COMBINED_MUL, pace, capped, audit, legendaryPace };
 });

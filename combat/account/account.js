@@ -77,6 +77,8 @@
       // CVD1p (R-20261220-13). Both collectors spend the same battle allowance in engine/christmas.js.
       cycleBreaker: { name: "Cycle Breaker", cap: 2, requiresDeed: { id: "talkedHerDown", n: 1 },
         text: "Complete Talk Her Down once to unlock both ranks. Each costs 1 point. Ignore the first debt per battle at rank 1 or the first two at rank 2, shared across both foes. When a hit would collect the Christmas Villain’s debt, it clears without adding damage. A hit that does no harm never counts. The Tallyman can read or call your loan until it falls due. Then you save up to 20 AP and owe the rest. Credit and friendly loans never count." },
+      // The Museum pays you (R-20261227-15): default perk cost, no deed. Read in account/bank.js patronPay.
+      curator: { name: "Curator", cap: 1, text: "Patrons at the Museum leave you half as much again, rounded up." },
       // Interaction perks S3b: read in account/surgery.js removalPrice and woozyFor.
       surgeonsRapport: { name: "Surgeon's Rapport", cap: 2, requiresDeed: { id: "labVisits", n: 2 },
         text: "The Lab hurries for you. Rank 1: Woozy lasts 1 turn, not 2. Rank 2: taking out a trait costs 1.5 times its graft price, not twice (never under 180 Seeds; a weakness still costs 450)." },

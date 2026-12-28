@@ -102,6 +102,7 @@
 .cc-surface-tile.is-can { cursor: pointer; box-shadow: inset 0 0 0 3px #7cc4ff; background-image: linear-gradient(#5aaaff59, #5aaaff59); }
 .cc-surface-tile.is-can:hover { background-image: linear-gradient(#5aaaff99, #5aaaff99); }
 .cc-surface-tile.is-pick { box-shadow: inset 0 0 0 4px var(--pn-accent); background-image: linear-gradient(#e9c46a80, #e9c46a80); }
+.cc-surface-tile.is-touched:not(.is-pick) { filter: none; box-shadow: inset 0 0 0 3px var(--pn-accent); }   /* where the picked aim would land */
 .cc-surface-tile small { font-size: inherit; text-shadow: 0 1px 2px #000, 0 0 5px #000; pointer-events: none; }
 .cc-surface-tile-unit { position: absolute; left: 0; bottom: 0; width: calc(100% * var(--w)); height: calc(100% * var(--h)); display: grid; place-items: end center; border-radius: 6px; box-shadow: inset 0 0 0 3px var(--pn-serious); pointer-events: none; }
 .cc-surface-tile-unit.is-me { box-shadow: inset 0 0 0 3px var(--pn-accent); } .cc-surface-tile-unit.is-ally { box-shadow: inset 0 0 0 3px var(--pn-blue); } .cc-surface-tile-unit.is-other { box-shadow: inset 0 0 0 3px #d8d3e0; }
@@ -121,7 +122,7 @@
 .cc-surface-sig.is-in-range, .cc-surface-sig.is-ready { color: var(--pn-good) !important; }
 .cc-surface-sig.is-out-of-range { color: var(--pn-muted) !important; }
 .cc-surface-sig.is-can-t-pay { color: var(--pn-serious) !important; }
-.cc-surface-sig.is-needs-the-map { color: var(--pn-blue) !important; }
+.cc-surface-sig.is-not-in-forum, .cc-surface-sig.is-not-now { color: var(--pn-muted) !important; }
 /* Forum FS3: the deck. The portrait, five equal cards with the rest one press away, one box that says what the card does, then the moves. */
 .cc-surface-deck { display: grid; grid-template: "face whose" auto "face choices" 1fr / auto minmax(0, 1fr); gap: 8px 14px; }
 .cc-surface-deck .cc-surface-whose { grid-area: whose; }

@@ -704,7 +704,7 @@
       if (s.randomEventSchedule?.length) {
         const heldOff = (a) => a.states?.reconstituting && !a.defeated;   // Ajin R1: a caster held off the board still counts while the state holds
         const playerSide = fighters.filter(a => a.side === "player" && !a.defeated && (!a.notArrived || heldOff(a)) && !a.husk);
-        const enemySide = Object.values(s.actors).filter(a => a.side === "enemy" && !a.defeated && (!a.notArrived || heldOff(a)) && !a.persuaded && !a.husk);   // Parley: standing down opens terms; only coming to terms takes them out. An empty husk does not hold the battle.
+        const enemySide = Object.values(s.actors).filter(a => a.side === "enemy" && !a.defeated && (!a.notArrived || heldOff(a)) && !a.persuaded && !a.husk && !a.status?.sealedBeast);   // Parley: standing down opens terms; only coming to terms takes them out. An empty husk does not hold the battle.
         const roaming = Object.values(s.actors).filter(a => a.eventActor && a.side !== "player" && a.side !== "enemy" && a.side !== "visitors" && a.side !== "hero" && !(s.greedigut?.rolled && a.id === s.greedigut.id) && !a.defeated && !a.notArrived);   // HL2: Greedigut on his own roll is wild and never holds a won battle open; visitors and heroes never hold the battle open (civilian precedent); villains do
         const pendingHeroes = Object.values(s.actors).some(a => a.eventRole === "superhero" && a.notArrived && !a.defeated);
         const hostileDream = Object.values(s.actors).some(a => a.dream?.source === "randomEvent" && !a.defeated);

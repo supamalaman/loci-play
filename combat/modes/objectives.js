@@ -31,7 +31,7 @@
   const alive = (u) => u && !u.defeated && (u.lf == null || u.lf > 0);
   const objectiveOf = (rules) => rules?.scenario?.objective || null;
   const inZone = (zone, u) => (zone || []).some(([x, y]) => x >= u.x && x < u.x + (u.size?.w || 1) && y >= u.y && y < u.y + (u.size?.h || 1));   // any tile under a big body counts
-  const enemyStanding = (snap) => snap.units.some((u) => u.side === "enemy" && alive(u) && !u.notArrived && !u.persuaded);
+  const enemyStanding = (snap) => snap.units.some((u) => u.side === "enemy" && alive(u) && !u.notArrived && !u.persuaded && !u.status?.sealedBeast);   // sealed: out of the fight, as in modes.js
   const riftStanding = (snap) => snap.units.some((u) => u.dream?.source === "randomEvent" && alive(u) && u.side !== "player");
   const wardOf = (snap, o) => (o.wardId ? snap.units.find((u) => u.id === o.wardId) : null);
   const namedCivilians = (snap, o) => (o.civilians || []).map((id) => snap.units.find((u) => u.id === id)).filter(Boolean);

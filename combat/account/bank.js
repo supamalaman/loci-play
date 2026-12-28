@@ -16,7 +16,7 @@
 //   savingsInterest(savings)       → 2% rounded down, at most 10, never past the balance cap
 //   dividendOf(bank)               → 2 × standing + 1 per running venture, at most 10
 //   clampDay(pending, wanted)      → { fromPending, paid: [..], over, pending, lost }: the 55-a-day clamp
-//   settleBankDay(account, { rounds, test, payout }) → { account, lines, minted }: the settle step ui.js calls
+//   settleBankDay(account, { rounds, test, payout }) → { account, lines, minted, patrons }: the settle step ui.js calls
 // SB2 loans (Cuddy BD, 2026-12-05; spec 2b, T7-T11; ruling 9 of 2026-10-26, lodged vessels lower the loan interest):
 //   account.debt owns what is owed; bank.loan holds only the terms { principal, rate, dueDay, lodged, overdue }.
 //   loanCap(bank)                  → 100 + 50 × standing
@@ -37,11 +37,16 @@
 //   openVenture(account, kind, n)  → { ok, account, line } | { ok: false, reason } (stake 50-300, one per kind)
 // SB4 the Bank block (Fiddlehead Super Fast BD, 2026-12-19; T15, T16): ui.js draws these and does no sums of its own.
 //   bankView(account)              → every number and sentence the block shows, read from the rules above
+// The Museum pays you (R-20261204-11, R-20261227-15): patrons come to see the pieces on your plinths. It rides the bank day
+// because that turns once a battle, but it is its own mint ("museum"): outside the 55 a day, and no creditor takes a share.
+//   PATRONS                        → Seeds a piece pays by the rarity it was born with (Mala, R-20261204-15)
+//   patronPay(account)             → Seeds one bank day pays for what is on the plinths now (Curator: half as much again)
+//   patronLine(account)            → the Museum page's sentence about it
 //   meetBank(account)              → the account with the first-visit card put away (bank.taught)
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./mint.js"));
-  else root.ConceptCombatBank = factory(root.ConceptCombatMint);
-})(typeof self !== "undefined" ? self : this, function (Mint) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./mint.js"), require("./items-data.js"));
+  else root.ConceptCombatBank = factory(root.ConceptCombatMint, root.ConceptCombatItems);
+})(typeof self !== "undefined" ? self : this, function (Mint, Items) {
   const RULES = {
     savingsRate: 0.02,        // 2% of the balance a bank day
     interestCap: 10,          // reached at 500 saved
@@ -64,6 +69,7 @@
     garnishShare: 0.2,        // overdue: 20% of each battle's payout ...
     garnishMin: 5,            // ... at least 5, or the whole payout when it is smaller
   };
+  const PATRONS = { common: 1, uncommon: 2, rare: 4, legendary: 8 };
   const VESSELS = ["shard", "bead", "orb"];
   const CREDIT = { short: 150, pct: 150, pctPerRank: 15, stopAt: 300 };
   const VENTURES = {
@@ -271,6 +277,16 @@
     }
     return { running, matured };
   }
+  // Born rarity on purpose: Loot.rarityOf climbs when a piece is loved, and care must never raise this.
+  function patronPay(a) {
+    const pay = [...new Set(a?.museum?.placed || [])].reduce((n, id) => n + (PATRONS[Items.equipment[id]?.rarity] || 0), 0);
+    return a?.perks?.curator ? Math.ceil(pay * 3 / 2) : pay;
+  }
+  function patronLine(a) {
+    const pay = patronPay(a), when = `after each battle that reaches round ${RULES.minRounds}, win or lose`;
+    return pay ? `Patrons leave you ${pay} Seed${pay === 1 ? "" : "s"} ${when}. Rarer pieces bring more. Caring for a piece never changes what it brings.`
+      : `Place a piece and patrons will come to see it. They leave you Seeds ${when}.`;
+  }
   function settleBankDay(a, { rounds = 0, test = false, payout = 0, boardDone = 0 } = {}) {
     if (test || int(rounds) < RULES.minRounds) return { account: a, lines: [], minted: 0 };
     const lines = [], flags = [];
@@ -299,8 +315,10 @@
     if (day.lost) lines.push(`The bank's vault is full: ${day.lost} more was not paid.`);
     if (rose) lines.push(`Your standing at the Bank rises to ${standing}.`);
     for (const f of flags) lines.push(`Mint: ${f}.`);
+    const patrons = Mint.capped("museum", patronPay(a)).seeds;   // after loanDay, and never part of `payout`: a creditor takes nothing from it
+    if (patrons) lines.push(`Patrons at the Museum: +${patrons}.`);
     const bank = { ...b, savings, pending: day.pending, standing, savedDays, day: b.day + 1, ventures: vd.running };
-    return { account: { ...a, seeds: int(a.seeds) + fromPending + paidDividend + stakes + profit, bank }, lines, minted: fromPending + paidInterest + profit + paidDividend };
+    return { account: { ...a, seeds: int(a.seeds) + fromPending + paidDividend + stakes + profit + patrons, bank }, lines, patrons, minted: fromPending + paidInterest + profit + paidDividend };
   }
   // SB4. What the Bank block shows. Each amount comes from the rule that will charge or pay it.
   const days = (n) => (n === 1 ? "1 bank day" : `${n} bank days`);
@@ -337,5 +355,5 @@
       card: [`Deposit Seeds. They stay yours: take them out any time.`, `Come back after a battle that reaches round ${RULES.minRounds}. Savings of ${Math.ceil(1 / RULES.savingsRate)} or more will have earned interest.`, `Open a venture, then work at it. The more you do, the more it pays.`] };
   }
   const meetBank = (a) => ({ ...a, bank: { ...bankOf(a), taught: true } });
-  return { RULES, bankView, meetBank, bankOf, normalizeBank, deposit, withdraw, savingsInterest, dividendOf, clampDay, settleBankDay, loanCap, loanRate, takeLoan, lodgeVessel, repayLoan, foldDebt, openVenture, CREDIT, credit, creditText };
+  return { RULES, PATRONS, patronPay, patronLine, bankView, meetBank, bankOf, normalizeBank, deposit, withdraw, savingsInterest, dividendOf, clampDay, settleBankDay, loanCap, loanRate, takeLoan, lodgeVessel, repayLoan, foldDebt, openVenture, CREDIT, credit, creditText };
 });

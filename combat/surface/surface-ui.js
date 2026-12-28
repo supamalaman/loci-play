@@ -30,14 +30,14 @@
     return { name: "Open ground", map: Array.from({ length: FIELD_ROWS }, () => ",".repeat(FIELD_COLS)), objects: [], note: "Forum: open ground, nothing else on the field" };
   }
   // Forum S3, "Open the Plane" (R-20261111-03): a save's first Forum fight. The same turf with a wall line across the middle
-  // and a gap on the bottom row, so the fight can always be finished. From the far sides every unit ability reads Out of range or
-  // Needs the map, and Advance stops at the wall: the surface cannot show the way round; the map can.
+  // and a gap on the bottom row, so the fight can always be finished. From the far sides every technique that needs a foe
+  // reads Out of range, and Advance stops at the wall: the stage cannot show the way round; the small map can.
   const PLANE_WALL_X = 5;
   function planeField() {
     return { name: "Open the Plane", objects: [], note: "Forum S3: a wall line with a gap on the bottom row",
       map: Array.from({ length: FIELD_ROWS }, (_, y) => (y === FIELD_ROWS - 1 ? ",".repeat(FIELD_COLS) : ",".repeat(PLANE_WALL_X) + "#" + ",".repeat(FIELD_COLS - PLANE_WALL_X - 1))) };
   }
-  const TEACH_HINT = "The stage hides the ground. When nothing reads In range, press the small map: it shows the wall and the way round.";
+  const TEACH_HINT = "The stage hides the ground. When nothing reads In range, press the small map: it shows the wall and the way round. A technique aimed at the ground opens it too.";
   // The foes a random encounter draws from (engine.js randomEncounterOptions' roster, same filter), minus the player's class.
   function foeRoster(C, mainCharacter) {
     return Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && id !== mainCharacter
@@ -172,7 +172,7 @@
   }
 
   // FS3: the ability row. Five cards, the ones you can use first, and everything else behind one press. It counts cards, not pixels.
-  const ROW = 5, STATES = ["Ready", "Out of range", "Needs the map", "Can't pay"];
+  const ROW = 5, STATES = ["Ready", "Out of range", "Can't pay", "Not now", SF.PARTS];
   const isReady = (a) => a.signifier === "Ready" || a.signifier === "In range";   // "In range" is the kernel's usable targeted state
   const rankOf = (a) => (isReady(a) ? 0 : STATES.indexOf(a.signifier));
   // `keep`: the order the row last had, so the cards stay where they were while a foe's attack waits for an answer.
@@ -213,7 +213,7 @@
     let picking = null, asking = false, shown = true;
     let sizeNow = () => 1;
     let playing = null, menuTall = 0;   // FS2: { scenes, index, still, phase } while an action plays
-    let map = null;   // the large map while it is open: { pick, cursor } as "x,y"
+    let map = null;   // the large map while it is open: { pick, cursor } as "x,y", and { aim } with a technique's id while aiming it at the ground
     let more = false, said = null, rowOrder = null;   // FS3: the rest of the row is open; the card being read; the row's order on your last turn
     let pressTimer = null, pressOrigin = null, suppressTarget = null, detailEl = null;
 
@@ -234,12 +234,12 @@
     // A card: the name, its state, what it costs and the picture strip the map's panel shows. One you can't use is dim but still takes the focus, so it can be read.
     const card = (a, waits) => {
       const def = globalThis.ConceptCombatContent?.abilities?.[a.id], art = globalThis.ConceptCombatFXSprites?.stripFor(def), color = globalThis.ConceptCombatContent?.concepts?.[def?.concepts?.[0]]?.color;
-      const usable = !waits && (a.targets.length > 0 || a.signifier === "Needs the map"), phone = flavorOn() && !waits;
+      const usable = !waits && (a.targets.length > 0 || a.ground), phone = flavorOn() && !waits;
       return btn(`class="cc-surface-card${phone && isReady(a) ? " is-lit" : ""}" data-card="${esc(a.id)}"${color ? ` style="--concept:${esc(color)}"` : ""} aria-describedby="ccSurfaceSay"${usable ? "" : ' aria-disabled="true"'}${waits ? "" : ` data-surface="ability" data-ability="${esc(a.id)}" data-signifier="${esc(a.signifier)}"`}${phone ? ` data-targets="${esc(a.targets.map((t) => t.unitId).join(","))}"` : ""}`,
         `<span class="cc-surface-card-name">${esc(a.name)}</span>`,
         `<i class="cc-surface-card-art">${art ? `<img alt="" src="combat/sprites/${esc(art)}.png">` : ""}</i>${waits ? "" : `<small class="cc-surface-sig is-${esc(a.signifier.toLowerCase().replace(/[^a-z]+/g, "-"))}">${esc(a.signifier)}</small>`}<small>${esc(costText(a))}</small>`);
     };
-    const sayHtml = (a) => (a ? `<b>${esc(a.name)}</b> ${esc(abilityHelp(a.id))}` : "");
+    const sayHtml = (a) => (a ? `<b>${esc(a.name)}</b> ${esc(abilityHelp(a.id))}${a.why ? ` ${esc(a.why)}` : ""}` : "");
     const sayBox = (a) => `<p class="cc-surface-say" id="ccSurfaceSay" data-say="${esc(a?.id || "")}">${sayHtml(a)}</p>`;
     function rowHtml(abilities, waits = false) {
       const { five, rest } = rowFor(abilities, waits ? rowOrder || abilities.map((a) => a.id) : null);
@@ -358,6 +358,7 @@
       if (map && v.surface && !myTurn(v) && map.kind !== v.surface.kind) map = null;   // the foe's attack asks for an answer: its buttons are under the map
       if (!playing) menuTall = el.querySelector(".cc-surface-menu")?.offsetHeight || 0;
       if (!v.surface) { picking = null; asking = false; more = false; said = null; }
+      if (map?.aim && !v.surface?.abilities?.some((x) => x.id === map.aim && x.ground)) map = null;   // an aim ends with the turn, or once its technique can't be used
       const foe = v.foes[0] ? s.actors[v.foes[0].id] : null;
       const st = stageFor(deps.E, s, id), cast = playing ? castOf(s, sceneOf(), id) : { left: [], right: [] };
       if (playing && sceneOf().area) st.tint = { color: sceneOf().area, sides: ["left", "right"].filter((c) => cast[c].some((u) => sceneOf().targets.some((t) => t.before.id === u.id))) };
@@ -402,20 +403,21 @@
 
     // ── the map (surface-map.js): small in the corner, large while picking where to stand ──
     const myTurn = (v) => v.surface?.kind === "turn";
-    const choicesNow = (s, id, v) => (myTurn(v) ? SM.moveChoices(deps.E, s, id) : []);
+    const choicesNow = (s, id, v) => (!myTurn(v) ? [] : map.aim ? SF.aimChoices(deps.E, s, id, map.aim) : SM.moveChoices(deps.E, s, id));
     function mapHtml(s, id, v) {
       const view = SM.mapView(deps.E, s, id), choices = choicesNow(s, id, v), choice = choices.find((c) => SM.keyOf(c.at) === map.pick) || null;
       if (!choice) map.pick = null;
-      const words = SM.mapWords(view, { choices, choice, foes: choice ? SM.inRangeFrom(deps.E, s, id, choice) : [], myTurn: myTurn(v), tempo: s.actors[id].tempo });
-      return `<div class="cc-surface-map-back${map.shown ? "" : " is-new"}" data-map-back><section class="cc-surface-map-big" role="dialog" aria-modal="true" aria-label="Where to stand">
-        <h2 class="cc-surface-whose">Where to stand</h2>
-        <div class="cc-surface-map-scroll">${SM.bigHtml(view, { choices, pick: map.pick, cursor: map.cursor, sprite: (u) => deps.sprite(s.actors[u.id]) })}</div>
+      const aim = map.aim && v.surface?.abilities?.find((a) => a.id === map.aim), title = aim ? `${aim.name}: where?` : "Where to stand";
+      const words = aim ? SM.aimWords(view, { choices, choice }) : SM.mapWords(view, { choices, choice, foes: choice ? SM.inRangeFrom(deps.E, s, id, choice) : [], myTurn: myTurn(v), tempo: s.actors[id].tempo });
+      return `<div class="cc-surface-map-back${map.shown ? "" : " is-new"}" data-map-back><section class="cc-surface-map-big" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <h2 class="cc-surface-whose">${esc(title)}</h2>
+        <div class="cc-surface-map-scroll">${SM.bigHtml(view, { choices, pick: map.pick, cursor: map.cursor, covers: aim && choice ? choice.tiles : [], sprite: (u) => deps.sprite(s.actors[u.id]) })}</div>
         <p class="cc-surface-map-words" data-map-words aria-live="polite">${esc(words)}</p>
-        <div class="cc-surface-list">${btn('data-surface="map-go"', "Move", choice ? apText(choice.apCost) : "", !choice)}${btn('data-surface="map-close"', "Close")}</div></section></div>`;
+        <div class="cc-surface-list">${btn('data-surface="map-go"', aim ? "Use it" : "Move", aim ? `<small>${esc(costText(aim))}</small>` : choice ? apText(choice.apCost) : "", !choice)}${btn('data-surface="map-close"', "Close")}</div></section></div>`;
     }
     const tileEl = (at) => el.querySelector(`[data-map-at="${at}"]`);
-    function showMap(s, id) { const me = s.actors[id]; map = { pick: null, cursor: SM.keyOf([me.x, me.y]), kind: viewFor(deps.E, s, id).surface?.kind }; render(); tileEl(map.cursor)?.focus(); }
-    function closeMap() { if (!map) return; map = null; render(); el.querySelector('[data-surface="map"]')?.focus({ preventScroll: true }); }
+    function showMap(s, id, aim = null) { const me = s.actors[id]; map = { pick: null, cursor: SM.keyOf([me.x, me.y]), kind: viewFor(deps.E, s, id).surface?.kind, aim }; render(); tileEl(map.cursor)?.focus(); }
+    function closeMap() { if (!map) return; const from = map.aim ? `[data-card="${map.aim}"]` : '[data-surface="map"]'; map = null; render(); el.querySelector(from)?.focus({ preventScroll: true }); }
     // A first press picks the tile and says what it costs; a second press on it, or Move, goes.
     function pressTile(at) {
       if (!map) return;
@@ -516,7 +518,7 @@
       if (what === "map") { const s = deps.state(); return showMap(s, deps.controlledId(s)); }
       if (what === "map-close") return closeMap();
       if (what === "map-go") return map?.pick && pressTile(map.pick);
-      if (what === "open" || (what === "ability" && b.dataset.signifier === "Needs the map")) { asking = true; return render(); }
+      if (what === "open") { asking = true; return render(); }
       if (what === "open-no") { asking = false; return render(); }
       if (what === "open-yes") { asking = false; close(); return deps.openMap(); }
       if (what === "more") { more = !more; said = null; render(); return el.querySelector(`[data-row="${more ? "rest" : "five"}"] [data-surface="more"]`)?.focus({ preventScroll: true }); }
@@ -525,6 +527,7 @@
       let action = null;
       if (what === "ability") {
         const a = m.abilities.find((x) => x.id === b.dataset.ability);
+        if (a?.ground) { const s = deps.state(); return showMap(s, deps.controlledId(s), a.id); }
         if (!a || !a.targets.length) return;
         if (a.targets.length > 1) { picking = a.id; return render(); }
         action = a.targets[0].action;

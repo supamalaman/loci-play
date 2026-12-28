@@ -36,7 +36,7 @@
     const account = ctx.account();
     const residents = Palace.place([...Palace.roster(account, SD, passedTandems(account)), ...Palace.tenants(account, Tenancy)]);
     const town = buildTown(residents);
-    for (const r of residents) if (r.at) town.npcs.push({ id: "res-" + r.id, name: r.name, sprite: r.sprite, at: r.at, resident: r, click: true, ...(r.tenantId === "aziza" ? { height: 115.2 } : {}) });
+    for (const r of residents) if (r.at) town.npcs.push({ id: "res-" + r.id, name: r.name, sprite: r.sprite, at: r.at, resident: r, click: true, height: Palace.heightOf(r, ctx.scaleOf) });
     addSigns(town, residents);
     const visitIndex = visits++;
     host.innerHTML = "";
@@ -105,7 +105,7 @@
       town, nav: [{ id: "leave", label: "← Leave Palace" }, ...town.npcs.filter((n) => n.click).map((n) => ({ id: n.id, label: n.name }))],   // a button for each resident: the way to talk without a mouse
       onOpen: (id) => { if (ended) return; if (id === "leave") return end(); const n = town.npcs.find((r) => r.id === id); if (n) openTalk(n); },
       onTalk: (npc) => openTalk(npc),
-      title: "Mind Palace", ground: PD.GROUND, spriteUrl,
+      title: "Mind Palace", ground: PD.GROUND, spriteUrl, walker: ctx.walker,
       centerOnPlayer: town.SIZE > PD.SIZE,
       startAt: PD.start.at, startFacing: PD.start.facing,
     });

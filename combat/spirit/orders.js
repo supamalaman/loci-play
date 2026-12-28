@@ -10,6 +10,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   const BondLedger = () => { try { if (typeof module === "object" && module.exports) return require("../bonds/ledger.js"); } catch {} return (typeof self !== "undefined" ? self.ConceptCombatBondLedger : null); };   // Bonds B6
   const Spirit = () => { try { if (typeof module === "object" && module.exports) return require("./spirit.js"); } catch {} return (typeof self !== "undefined" ? self.ConceptCombatSpirit : null); };
+  const Roster = () => { try { if (typeof module === "object" && module.exports) return require("../law/roster.js"); } catch {} return (typeof self !== "undefined" ? self.ConceptCombatRoster : null); };
   const ROLES = ["strike", "screen", "scout", "admin", "focus"];
   const R = (s) => s.rules?.orders || {};
   const clamp5 = (n) => Math.max(-5, Math.min(5, n));
@@ -241,7 +242,7 @@
       if ((side === "player" && !s.rules?.evenSides) || s.shotsCalled[side]) continue;   // the player conducts their own (evenSides: the neutral benches have no player); each leader calls it once a battle
       const cache = SP?.cached(s, side, H);
       const leader = Object.values(s.actors || {}).find((u) => u.side === side && living(u) && SP?.cached(s, side)?.roles?.[u.id] === "leader");
-      const focus = leader?.eventRole === "warrant" ? leader.hunting : cache?.signals?.focus;   // LI4: an agent leading calls out the one they came for, never somebody they may not touch
+      const focus = Roster()?.onDuty(leader) ? leader.hunting : cache?.signals?.focus;   // LI4: an agent or an officer on duty calls out the one they came for, never somebody they may not touch; with no case, nobody
       if (!leader || !focus || !s.actors?.[focus] || s.actors[focus].defeated) continue;
       let issued = false;
       for (const id of watchers(s, side, [leader.id])) {

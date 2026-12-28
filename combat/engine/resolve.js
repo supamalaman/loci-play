@@ -106,7 +106,7 @@
         if (a.riteAugment.charges <= 0) a.riteAugment = null;
       }
       if(inst.aim && !dreamCanReach(s,a,inst,...inst.aim)) { log(s,{kind:"dreamSpace",actor:a.id,text:`${inst.name} is stopped by the sealed dream.`}); inst.refused = true; return; }
-      inst = { ...inst, tiles: inst.tiles.filter(([x,y])=>dreamCanReach(s,a,inst,x,y)), targets: (inst.targets || []).filter(id=>!s.actors[id] || dreamCanReach(s,a,inst,s.actors[id].x,s.actors[id].y)) };
+      inst = { ...inst, ...(s.magentaStrings ? { slippedBy: inst.slippedBy || [], ...(a.status?.concealed ? { fromHiding: true } : {}) } : {}), tiles: inst.tiles.filter(([x,y])=>dreamCanReach(s,a,inst,x,y)), targets: (inst.targets || []).filter(id=>!s.actors[id] || dreamCanReach(s,a,inst,s.actors[id].x,s.actors[id].y)) };
       H.States?.paradoxRecord?.(s, a, inst);
       const beforeDream = s.dreamSpace?.region ? clone(s) : null;
       H.Christmas?.before(s,a,inst);   // CVD1 (engine/christmas.js)
@@ -973,7 +973,7 @@
       if (inst.effect === "berm" || inst.effect === "swale") {
         const [x, y] = inst.tiles[0];
         const isBerm = inst.effect === "berm";
-        if (!isBerm) inst.duration += ClassRuntime?.marine?.hold(s, a, H) || 0;   // Marine Chemist MC1: Tidal Containment
+        if (!isBerm) inst.duration += (ClassRuntime?.marine?.hold(s, a, H) || 0) + (ClassRuntime?.marine?.kit(s, a, H) || 0);   // Marine Chemist MC1: Tidal Containment; MC2: Synthesis kit
         s.barriers.push({ id: "b" + (++s.seq), owner: a.id, x, y, protection: 0, duration: inst.duration, expiresAt: a.ownerTurns + inst.duration,
           concept: isBerm ? "berm" : "swale", blocksSight: false, blocksMove: false, blocksRoute: false, passable: isBerm, heightDelta: isBerm ? 1 : 0,
           coverFraction: isBerm ? 0.5 : 0, absorbsLine: !isBerm, returnFraction: isBerm ? 0 : inst.returnFraction });
@@ -1274,13 +1274,14 @@
           const coverWhy = cover.length ? [`Partial cover reduces this line hit by ${Math.round((1 - coverFactor) * 100)}% (${cover.map((c) => c.name).join(" + ")}).`] : [];
           const lf0 = t.lf;   // JI1c: the LF this line hit actually took (True Performance, Three Notes' stun)
           const dealt = strikeTarget(s, a, t, inst, terrainPotency * coverFactor, why.concat(lineArea?.why || [],focusWhy,coverWhy));
+          if (inst.slippedBy?.includes(t.id)) continue;   // Invisible Strings: he was never there, so no shove, pull or hold follows
           if (inst.instrumentPaid?.perf && t.side !== a.side) INS()?.credit(s, inst.instrumentPaid.perf, Math.max(0, lf0 - t.lf), H);   // True Performance: hostile LF actually lost
           if (inst.ability === "pipaThreeNotesOneCut" && lf0 - t.lf > 0 && !t.defeated && !s.outcome) addStun(s, a, t, ab(inst.ability)?.stunOnSurvive || 10);   // JI1c: one hit; a survivor that actually lost LF takes the native 10 AP stun (resists and timing are addStun's)
           if (ab(inst.ability)?.revealTraits && t.side !== a.side && !s.outcome) H.MindDuel?.teachSide(s, a.id, t.id, ab(inst.ability).revealTraits, { log, insightRules });   // Heirlooms II HW2: the veena teaches what a surviving hostile is (teachSide refuses the defeated), even when a ward ate the damage
           if (ab(inst.ability)?.readings && lf0 - t.lf > 0 && !t.defeated && !s.outcome && !H.Prophecy.openFor(s, a.id)) H.Prophecy.seal(s, a, ab(inst.ability), t);   // Prophecy S2: Double Meaning seals on a line blow that took LF
           for (const c of cover.filter((c) => c.wall)) { const own = s.actors[c.wall.owner], comp = H.compositionEdge(own), dfl = comp?.op.kind === "enableEdge" ? C.opposition.find((e) => e.id === comp.op.edge) : null;
             const caught = terrainPotency * c.fraction; c.wall.protection -= caught; if (c.wall.protection <= 0) s.barriers = s.barriers.filter((x) => x !== c.wall);
-            if (dfl?.op.fraction && !own.defeated && !a.defeated) hit(s, own, a, null, caught * dfl.op.fraction * (1 - (H.shooterCover?.(s, a, t.x, t.y) || 0)), [`The ${conceptName(own.primary)} + ${conceptName(own.secondary)} composition returns ${Math.round(dfl.op.fraction * 100)}% of what the rushed wall caught [${comp.id}].`], { label: `Deflected ${inst.name}`, edge: comp.op.edge, damageType: inst.damageType }); }
+            if (dfl?.op.fraction && !own.defeated && !a.defeated) hit(s, own, a, null, caught * dfl.op.fraction * (1 - (H.shooterCover?.(s, a, t.x, t.y) || 0)), [`The ${conceptName(own.primary)} + ${conceptName(own.secondary)} composition returns ${Math.round(dfl.op.fraction * 100)}% of what the rushed wall caught [${comp.id}].`], { returnFire: true, label: `Deflected ${inst.name}`, edge: comp.op.edge, damageType: inst.damageType }); }
           for (const c of cover.filter((c) => c.fold)) {   // Folding: cover wears the paper; Resonance shakes it apart
             const shake = inst.concept === "resonance" ? 2 : 1, wear = terrainPotency * c.fraction * shake;
             const damp = findOpp("folding", "sightline", "dampens", "line"), tremor = shake === 2 ? findOpp("resonance", "folding", "disrupts") : null;
@@ -1343,6 +1344,7 @@
         const lfBefore = t.lf;
         const splash = splashMult(t, inst);
         const dealt = strikeTarget(s, a, t, inst, inst.potency * inst.mult * splash.mult, splash.why ? why.concat(recipients.why, [splash.why]) : why.concat(recipients.why));
+        if (inst.slippedBy?.includes(t.id)) continue;   // Invisible Strings: he was never there, so no shove, pull or hold follows
         if (t.wild && dealt > 0) areaHooks?.onWildHit?.(t.id);
         if (inst.ability === "boss_kaiju_wingDrone") H.KaijuMoves.shake(s, a, t);
         if (inst.seedLodge && t.lf < lfBefore) lodgeSeeds(s, a, t, inst);
@@ -1862,28 +1864,29 @@
     // and a carried unit reacts like a moved one (a Charged Hunter loses it, Established Guard resets), but nothing slams, collides or rebounds.
     // The caller has checked the tile is open; returns true when the unit arrived. A hold carried whole is the caller's to keep. opts.after collects the Overwatch reads so the caller runs them once everyone has landed.
     function carry(s, a, t, tx, ty, opts = {}) {
+      const via = opts.via || { name: "the pocket", done: "carried", channel: "citrinitas", inst: { ability: "carryTheBubble", carry: true } };   // what moves the body: the Warp's pocket, or a Magenta's string (MS3)
       const stay = (text, why) => { log(s, { kind: "resist", actor: a.id, target: t.id, tiles: [[t.x, t.y]], text, why: [why] }); return false; };
       if (bossRules?.formImmovable?.(t)) return stay(`${t.name}'s exoskeleton doesn't budge.`, "A learned form that cannot be displaced cannot be carried.");   // a body the rules make undisplaceable refuses friend or foe, like a shove (R-20261201-48)
-      if (t.boss && bossRules?.displacementBlocked(t)) return stay(`${t.name} holds its ground against the pocket.`, "The boss rules make this massive body immune to displacement.");
-      if (t.form?.golden) return stay(`${t.name} hovers beyond the pocket.`, "The Integrated Self ignores forced movement.");
+      if (t.boss && bossRules?.displacementBlocked(t)) return stay(`${t.name} holds its ground against ${via.name}.`, "The boss rules make this massive body immune to displacement.");
+      if (t.form?.golden) return stay(`${t.name} hovers beyond ${via.name}.`, "The Integrated Self ignores forced movement.");
       if (t.side !== a.side) {
         const hostile = H.Parley?.blocks(s, a, t);
         if (hostile) return stay(`${t.name} stays behind: ${hostile}`, "Carrying an enemy is a hostile move, refused like any other.");
-        if (s.film?.kind === "banquet" && (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet)?.pairHolds(s, a, t)) return stay(`The meal holds: ${t.name} is not carried.`, "A shared meal is a truce.");
-        if (ClassRuntime && !t.wild && ClassRuntime.resistKnock(s, a, t, classH(), opts.distance || 0, { ability: "carryTheBubble", carry: true })) { H.Support.grant(s, t, "resistShove", "holding against being carried"); return false; }   // carry: true is the Inertia bypass, Steam Walker's heavy frame does not hold against free fall
-        if (t.status.guard?.damageType === "citrinitas") return stay(`${t.name}'s Adaptive Brace resists being carried (Citrinitas).`, "The active brace is tuned to the channel that moves the pocket.");
-        if (t.status.immovable && t.status.immovable.expiresAt > t.ownerTurns) { H.Support.grant(s, t, "resistShove", "holding an immovable stance"); return stay(`${t.name} holds position against the pocket.`, "Immovable cancels forced displacement while its mass is set."); }
-        if (t.stillwater && !t.stillwaterUsed) { t.stillwaterUsed = true; return stay(`${t.name} breathes through the Stillwater Draught: the pocket finds no purchase (once per battle).`, "Borrowed calm spends itself on the first disruption."); }
-        if (t.passives?.knockbackResist && !t.lanyardUsed) { t.lanyardUsed = true; return stay(`${t.name}'s climbing lanyard catches the pocket; no displacement this battle.`, "The tool prevents the first forced movement."); }
+        if (s.film?.kind === "banquet" && (typeof module === "object" && module.exports ? require("../banquet/banquet.js") : globalThis.ConceptCombatBanquet)?.pairHolds(s, a, t)) return stay(`The meal holds: ${t.name} is not ${via.done}.`, "A shared meal is a truce.");
+        if (ClassRuntime && !t.wild && ClassRuntime.resistKnock(s, a, t, classH(), opts.distance || 0, via.inst)) { H.Support.grant(s, t, "resistShove", `holding against being ${via.done}`); return false; }   // carry: true is the Inertia bypass, Steam Walker's heavy frame does not hold against free fall
+        if (t.status.guard?.damageType === via.channel) return stay(`${t.name}'s Adaptive Brace resists being ${via.done} (${C.damageTypes[via.channel].name.split(" · ")[0]}).`, `The active brace is tuned to the channel that moves ${via.name}.`);
+        if (t.status.immovable && t.status.immovable.expiresAt > t.ownerTurns) { H.Support.grant(s, t, "resistShove", "holding an immovable stance"); return stay(`${t.name} holds position against ${via.name}.`, "Immovable cancels forced displacement while its mass is set."); }
+        if (t.stillwater && !t.stillwaterUsed) { t.stillwaterUsed = true; return stay(`${t.name} breathes through the Stillwater Draught: ${via.name} finds no purchase (once per battle).`, "Borrowed calm spends itself on the first disruption."); }
+        if (t.passives?.knockbackResist && !t.lanyardUsed) { t.lanyardUsed = true; return stay(`${t.name}'s climbing lanyard catches ${via.name}; no displacement this battle.`, "The tool prevents the first forced movement."); }
         if (t.status.anchor) {
           t.status.anchor = null;
-          H.Support.grant(s, t, "resistShove", "anchoring against the pocket");
+          H.Support.grant(s, t, "resistShove", `anchoring against ${via.name}`);
           return stay(`${t.name}'s Anchor cancels the forced displacement.`, "Inertia resists this one change in position; the Anchor is spent.");
         }
         if (t.status.rooted?.expiresAt > t.ownerTurns) {
           t.status.rooted = null;
           if (!t.defeated && !H.eatShock(s, t, "stagger")) t.status.stagger = { label: "Stagger", owner: t.id, expiresAt: t.ownerTurns + H.staggerTurns(t) };
-          return stay(`${t.name}'s roots hold against the pocket, but the force topples them: staggered.`, "Root + forced movement: displacement cancelled, balance lost.");
+          return stay(`${t.name}'s roots hold against ${via.name}, but the force topples them: staggered.`, "Root + forced movement: displacement cancelled, balance lost.");
         }
       }
       if (t.form?.worn && !H.footOpen(s, t, tx, ty, "move")) return stay(`${t.name} is too big for (${tx},${ty}) and stays put.`, "Its whole body has to fit where it lands.");
@@ -1893,8 +1896,8 @@
       if (t.wild) { const live = s.wild.find((m) => m.id === t.id); if (live) { live.x = tx; live.y = ty; } }
       ClassRuntime?.hunterForcedMove?.(s, a, t, classH());   // Big Game Hunter: an enemy's move knocks Charged loose (H3a); an ally's never does
       if (t.status?.establishedGuard) { t.status.establishedGuard = null; log(s, { kind: "effect", actor: t.id, text: `${t.name} is moved: Established Guard resets.` }); }
-      log(s, { kind: "move", actor: t.id, forced: true, direction: "carry", path: [from, [tx, ty]], text: `${t.name} is carried to (${tx},${ty}).` });
-      if (!t.defeated) applyEntryEffects(s, a, t, tx, ty, "is carried to", from);
+      log(s, { kind: "move", actor: t.id, forced: true, direction: "carry", path: [from, [tx, ty]], text: `${t.name} is ${via.done} to (${tx},${ty}).` });
+      if (!t.defeated) applyEntryEffects(s, a, t, tx, ty, `is ${via.done} to`, from);
       const overwatch = () => forcedOverwatch(s, t, from[0], from[1]);   // Overwatch fires on a unit carried into a watched ring, like any forced move (R-20261201-48)
       if (opts.after) opts.after.push(overwatch); else overwatch();   // a carrying pocket settles every landing first, so a watcher carried with her stands at her new tile when the ring is read
       return true;

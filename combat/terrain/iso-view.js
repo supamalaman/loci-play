@@ -94,11 +94,12 @@
     return (snap.model = { L, faces, casters, cells, extent });
   }
 
-  function shade(hex, n, sun, lighting) {
+  function shade(hex, n, sun, lighting, tint) {   // tint: an arena's own night (the desert's sand goes dark brown, not grey)
     if (lighting === "none") return hex;
-    const rgb = hex.match(/\w\w/g).map((v) => parseInt(v, 16)), brightness = 0.60 + 0.46 * Math.max(0, dot(n, sun)), warm = TINT[lighting] || TINT.day;
+    const rgb = hex.match(/\w\w/g).map((v) => parseInt(v, 16)), brightness = 0.60 + 0.46 * Math.max(0, dot(n, sun)), warm = tint || TINT[lighting] || TINT.day;
     return "#" + rgb.map((v, i) => Math.round(Math.min(255, v * brightness * warm[i])).toString(16).padStart(2, "0")).join("");
   }
+  const warmHex = (hex) => parseInt(hex.slice(1, 3), 16) >= parseInt(hex.slice(5, 7), 16);   // sand and stone, not the blue of a pool
   const inside = (p, polygon) => { let hit = false; for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) { const a = polygon[i], b = polygon[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit; } return hit; };
   const boundsOf = (pts) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of pts) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; } return [x0, y0, x1, y1]; };
   const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
@@ -114,9 +115,9 @@
     const b = boundsOf(pts); frames.set(key, b); return b;
   }
 
-  function view(snap, { width = 900, height = 600, turn = 0, lighting = "day", cutaway = false, grid = true, pad = [26, 18, 18, 18], zoom = 1, panX = 0, panY = 0 } = {}) {
+  function view(snap, { width = 900, height = 600, turn = 0, lighting = "day", cutaway = false, grid = true, pad = [26, 18, 18, 18], zoom = 1, panX = 0, panY = 0, night = null } = {}) {
     zoom = Math.max(0.5, Math.min(3, +zoom || 1)); panX = Math.round(panX) || 0; panY = Math.round(panY) || 0;   // battle-map zoom (Mala, 2026-10-22)
-    const vkey = [width, height, turn, lighting, cutaway, grid, pad, zoom.toFixed(3), panX, panY].join("|");
+    const vkey = [width, height, turn, lighting, cutaway, grid, pad, zoom.toFixed(3), panX, panY, lighting === "night" && night].join("|");
     if (snap.views.has(vkey)) return snap.views.get(vkey);
     if (snap.views.size > 8) snap.views.delete(snap.views.keys().next().value);
     const m = model(snap), [bx0, by0, bx1, by1] = frame(snap, turn);
@@ -137,11 +138,11 @@
       if (dot(f.n, towards) <= 0.0001 || (cutaway && CUT.has(f.kind))) continue;
       const screen = f.p.map(project), depth = f.skirt ? -Infinity : depthOf(f.p);   // the apron is one board-sized quad: by its centre it sorted over the court (Mala, 2026-10-26: "grey blobs ... like a rectangle underneath and clipping through the map")
       faces.push({ kind: f.kind, flat: f.flat, skirt: f.skirt, x: f.x, y: f.y, screen, box: boundsOf(screen), depth, top: f.c[2], near: f.flat ? near(f.x + 0.5, f.y + 0.5) : near(f.c[0], f.c[1]),
-        up: f.n[2] > 0.5, color: f.color, world: f.p, n: f.n, wb: [Math.min(...f.p.map((p) => p[0])), Math.min(...f.p.map((p) => p[1])), Math.max(...f.p.map((p) => p[0])), Math.max(...f.p.map((p) => p[1]))], span: f.p.length === 4 ? [Math.hypot(f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1]), Math.hypot(f.p[3][0] - f.p[0][0], f.p[3][1] - f.p[0][1])] : null, fill: shade(f.color, f.n, sun, lighting), receiver: !f.skirt && (f.kind === "ground" || (f.kind === "ramp" && f.flat)) });
+        up: f.n[2] > 0.5, color: f.color, world: f.p, n: f.n, wb: [Math.min(...f.p.map((p) => p[0])), Math.min(...f.p.map((p) => p[1])), Math.max(...f.p.map((p) => p[0])), Math.max(...f.p.map((p) => p[1]))], span: f.p.length === 4 ? [Math.hypot(f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1]), Math.hypot(f.p[3][0] - f.p[0][0], f.p[3][1] - f.p[0][1])] : null, fill: shade(f.color, f.n, sun, lighting, lighting === "night" && night && warmHex(f.color) ? night : null), receiver: !f.skirt && (f.kind === "ground" || (f.kind === "ramp" && f.flat)) });
     }
     // Paving under the rounded deck fills the trimmed tile corners; it goes down before everything else.
     const under = cells.filter((c) => c.underlay).map((c) => { const world = [[c.x, c.y, c.z], [c.x + 1, c.y, c.z], [c.x + 1, c.y + 1, c.z], [c.x, c.y + 1, c.z]], screen = world.map(project);
-      return { kind: "underlay", flat: true, x: c.x, y: c.y, screen, box: boundsOf(screen), depth: -Infinity, top: c.z, near: c.near, fill: shade("#e1d4b8", [0, 0, 1], sun, lighting), receiver: false }; });
+      return { kind: "underlay", flat: true, x: c.x, y: c.y, screen, box: boundsOf(screen), depth: -Infinity, top: c.z, near: c.near, fill: shade("#e1d4b8", [0, 0, 1], sun, lighting, lighting === "night" ? night : null), receiver: false }; });
     faces.sort((a, b) => a.depth - b.depth);
     // A tile's ground drawings go down straight after the last piece of its own top surface.
     for (const f of faces) if (f.flat) { const c = cellAt(f.x, f.y); if (f.depth > c.depth) c.depth = f.depth; }

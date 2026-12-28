@@ -37,21 +37,23 @@
     { id: "mark-senate", name: "Senate", sprite: "objects/cistern", at: [15, 11], size: 1 },
     { id: "mark-playroom", name: "Inner Child's Playroom", sprite: "objects/bench", at: [14, 5], size: 1 },
     { id: "mark-tenants", name: "Tenant Wing", sprite: "objects/fence", at: [15, 4], size: 1 },
-    { id: "mark-mosaic", name: "Mosaic Alcove", sprite: "objects/cairn", at: [6, 4], size: 2 },
+    { id: "mark-mosaic", name: "Mosaic Alcove", sprite: "objects/cairn", at: [6, 9], size: 2 },
   ];
 
   // Resident standing slots by wing: fixed positions with a legal talk spot each (tests/palace.test.mjs: clearance).
   // Council and living slots fill in fixed room order; overflow spills by resident id.
+  // Everybody stands at their battle size (R-20261227-22), so nobody may stand in front of somebody else, nor a landmark:
+  // tests/palace.test.mjs measures the pictures with everyone home, and fails for a newcomer who is too big for their place.
   const WINGS = {
-    throne: { slots: [[5.5, 6.5]] },
-    boundary: { slots: [[10.5, 8.5]] },
-    garden: { slots: [[12.5, 5.5]] },
-    playroom: { slots: [[14.5, 7.5]] },
-    council: { slots: [[2.5, 3.5], [5.5, 3.5], [8.5, 3.5], [11.5, 3.5], [14.5, 3.5]] },
-    living: { slots: [[2.5, 6.5], [2.5, 9.5], [12.5, 9.5], [2.5, 12.5], [13.5, 12.5]] },
+    throne: { slots: [[5, 6]] },
+    boundary: { slots: [[10, 8.5]] },
+    garden: { slots: [[12, 6]] },
+    playroom: { slots: [[15.5, 7]] },
+    council: { slots: [[2.5, 3.5], [5.5, 3.5], [8.5, 3], [11.5, 3.5], [14.5, 3.5]] },
+    living: { slots: [[2.5, 6.5], [2.5, 9.5], [12.5, 9.5], [2.5, 12.5], [14.5, 12.5]] },
     mosaic: { slots: [[7.5, 7.5]] },
-    tenant: { slots: [[9.5, 5.5], [9.5, 12.5]] },
-    overflow: { slots: [[5.5, 9.5], [8.5, 9.5], [6.5, 12.5], [11.5, 11.5]] },
+    tenant: { slots: [[9.5, 6], [9.5, 13]] },
+    overflow: { slots: [[6, 12], [9, 10.5], [4, 15.5], [12, 13], [15, 10], [15.5, 15.5], [11.5, 15.5]] },
   };
   const ROOM_WING = {
     "throne-hall": "throne", "perimeter-wall": "boundary", "garden-of-care": "garden", "playroom": "playroom",

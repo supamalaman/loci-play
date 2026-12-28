@@ -4097,7 +4097,9 @@
       if (o.shore && o.shore.by === a.id && a.ownerTurns >= o.shore.until) delete o.shore;
     }
     const h = a.status?.held, holder = h && s.actors[h.by];
-    if (h && !holdReaches(s, a, H)) {   // a gaze hold breaks with its sight line, not with distance
+    if (h && !active(h, a)) {   // its last turn is over: cleared here, as the held fighter's next turn starts, so the holder keeps it through their own turn before (Joint Control, petrify)
+      a.status.held = null; if (holder && !holder.defeated) H.log(s, { kind: "effect", actor: a.id, text: `${a.name} is free: ${holder.name}'s hold has run out.` }); }
+    else if (h && !holdReaches(s, a, H)) {   // a gaze hold breaks with its sight line, not with distance
       a.status.held = null; if (h.gaze && holder && !holder.defeated) H.log(s, { kind: "effect", actor: a.id, text: `${a.name} is freed: the gaze line broke.` }); }
     // stone_gaze + no_reflection: at her turn start, every unit in her sight slows (−1 move) while its line
     // holds; a line that crosses water reflects and slows her instead. INVENTION-M4: "units" is read literally,

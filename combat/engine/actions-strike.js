@@ -40,6 +40,7 @@
     const won = !!grip?.autoSucceed || seededChance(`${s.seed}:grapple:${a.id}:${t.id}:${s.grappleN}`) < chance, why = grip?.autoSucceed ? ["Strong Grip: the hold always lands, whatever the defence."] : [`Grapple: ${Math.round(chance * 100)}% (${Math.round(G.base * 100)}% base${t.status.guard || t.status.stance ? `, −${Math.round(G.guardPenalty * 100)}% against a guard` : ""}${t.status.stun ? `, +${Math.round(G.stunnedBonus * 100)}% on a stunned target` : ""}${denseG ? ", ×2 Dense Muscle" : ""}${hasTrait(a, "fourArms") ? ", +25% Four Arms" : ""}${giantG ? `, +${Math.round(giantG * 100)}% Giant's Heritage` : ""}${luckG ? `, luck ${luckG > 0 ? "+" : ""}${Math.round(luckG * 100)}%` : ""}${armWeak ? ", ×0.8 wounded arms" : ""}).`];
     if (H.noteLuck && !grip?.autoSucceed) H.noteLuck(s, a, won);   // a Strong Grip hold is not a lucky success: it never rolled
     if (!won) { log(s, { kind: "grapple", actor: a.id, target: t.id, held: false, tiles: [[tx, ty]], text: `${a.name} reaches for ${t.name} and misses the hold.`, why }); return; }
+    ClassRuntime?.magenta?.string?.(s, a, t, classH());   // Invisible Strings: a grab strings what it holds
     t.status.grappled = { label: "Grappled", owner: a.id, untilRound: s.round + G.rounds, at: [[t.x, t.y], [a.x, a.y]] };   // at: where both stood, so a forced move of either breaks it (conditions.js settleHolds)
     if (H.onDuty(a) && H.canArrest(a) && seededChance(`${s.seed}:copsubdue:${a.id}:${t.id}:${s.grappleN}`) < 0.10) {
       t.status.detained = { until: t.ownerTurns + 2, by: a.id };
@@ -122,6 +123,7 @@
             else log(s, { kind: "act", actor: a.id, tiles: [[tx, ty]], text: dc.tower ? `${a.name} strikes the ${dc.o.name || dc.o.type} carrying ${dc.owner.name}'s drone tower, investing ${push}% of a turn for ${roundFn(s)(force)} potency.` : `${a.name} strikes ${dc.owner.name}'s data center, investing ${push}% of a turn for ${roundFn(s)(force)} potency.`,
               why: [dc.tower ? "A Strike can hit an object that carries a drone tower: break the anchor and the tower falls." : "A data center is an object a Strike can hit.", ...(dc.agi ? [`${dc.agi.name} runs on it.`] : []), ...restWhy] });
             H.strikeObject(s, a, dc.o, force, blade0?.damageType || "nigredo");
+            ClassRuntime?.magenta?.string?.(s, a, (s.arena.objects || []).find((o) => o.id === dc.o.id), classH(), true);   // Invisible Strings: a thing can be strung too
             if (dc.o.sealedGate) sealedNext()?.syncGates?.(s);
             s.lastClashRound = s.round; return;
           }
@@ -186,6 +188,7 @@
         const giantMul = shot ? H.TitanSlayer?.gunMul(s, a, t) ?? 1 : 1; potency *= giantMul;   // the Titan-Slayer Mech's gun does double to a worn Colossus
         const inst = { name: shot ? shot.item : blade?.name || "Strike", ability: "strike", ...(t.side === "civilian" ? { courtTarget: t.id } : {}), concept: null, delivery: (shot || bowLine) ? "line" : "contact", damageType: shot ? "nigredo" : blade?.damageType || "nigredo",
           ...(shot ? { gunShot: true, piercing: true, range: shot.range } : {}) };   // Gun system GU1: a line shot that passes the ward (Decisions 2, 3). GU5: bow at 2+ tiles is line too.
+        if (s.magentaStrings) inst.slippedBy = [];   // Invisible Strings: shared by every copy of this Strike
         if (act.aim) { inst.aimZone = act.aim; log(s, { kind: "act", actor: a.id, target: t.id, text: `${a.name} aims the ${shot ? "shot" : "strike"} at the ${act.aim} (+${aimAp} AP).` }); }
         if (hasTrait(a, "drunkenMonkey")) inst.directHit = true;   // Drunken Monkey Style: every attack lands direct
         if (steel) inst.carriesWill = true;
@@ -196,6 +199,7 @@
         else log(s, { kind: "act", actor: a.id, text: `${a.name} strikes ${t.name} (${bowLine ? "line" : "contact"}, no ΦF), investing ${effort}% of a turn for ${roundFn(s)(potency)} potency.${dense ? " Dense Muscle doubles it." : ""}${quad ? " Four Arms double it (×1.5 AP)." : ""}${gearBlade ? ` The weapon adds +${gearBlade}.` : ""}${autoArm ? " The automail arm adds +3." : ""}${vesselBulk ? " The vessel body adds +1." : ""}`, ...(starTax > 1 ? { why: [`Genre-Defining Performance: ×${starTax} AP to touch the star.`] } : {}) });
         H.States?.paradoxRecord?.(s, a, inst, roundFn(s)(potency));
         strikeTarget(s, a, t, inst, potency, [`Universal strike: no concept, no edges beyond parries. ${effort} action points invested; damage scales with tempo committed.`, ...(foundryBonus ? [`The line arms the blow: +${foundryBonus} (Foundry).`] : []), ...(autoArm ? ["Automail arm +3."] : []), ...(vesselBulk ? ["Vessel body +1."] : []), ...(riposteAdd ? ["Riposte: +2 potency."] : []), ...(armG === 1 ? ["Wounded arms: −20% potency."] : []), ...(inst.restrainedNote ? [inst.restrainedNote] : [])]);
+        if (inst.slippedBy?.includes(t.id)) { hermitCharge(s, a, "strike"); return; }
         if (coils.n && H.fruitOf?.(a)?.ripe && !t.defeated && !s.outcome) { log(s, { kind: "effect", actor: a.id, target: t.id, text: `The ripe coils let go all at once: ${t.name} is knocked back ${H.fruitPushBonus?.(s, a, t, coils.n, "push") ?? coils.n}.`, why: ["Sinkerfruit: a ripened release knocks the target back one tile per coil."] }); { const mk = s.log.length, from = [t.x, t.y]; H.knock(s, a, t, coils.n, inst, "push"); H.fruitKnocked?.(s, a, t, mk, from); } }
         hermitCharge(s, a, "strike");   // Train Hard
         if (blade?.rider && bossRules?.formRider && !s.outcome) bossRules.formRider(a, t, blade.rider, H.formCtx(s, a, t));   // learned forms: the form Strike's effect
@@ -300,6 +304,7 @@
         const spendError = spendTempo(s, a, s.rules.actionCosts.shove, "Shove", true); if (spendError) return spendError;
         a.shoveTurn = a.ownerTurns;
         log(s, { kind: "act", actor: a.id, target: t.id, tiles: [[tx, ty]], text: `${a.name} shoves ${t.name}.` });
+        ClassRuntime?.magenta?.string?.(s, a, t, classH());
         H.knock(s, a, t, 1, { type: "shove", actor: a.id, noRingOut: true }, "push");
       },
       // Break a hold (rules.grapple.break). Certain, and dearer than the action points the hold took.

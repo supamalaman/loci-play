@@ -214,6 +214,7 @@
       s.order = order;
     }
     function beginRound(s) {
+      ClassRuntime?.magenta?.roundEnd?.(s, H);   // Invisible Strings: a string stretched past its reach snaps as the round ends
       s.round += 1;
       backToRoll(s);
       if (s.round > 1) ageUnattendedGear(s);
@@ -844,6 +845,7 @@
       }
       if (s.encounterRuntime) H.EncounterRuntime?.inputFinished(s, a);
       totemTurnEnd(s, a);   // ingredient totems: the host's count runs at her turn end (not the turn she woke it)
+      ClassRuntime?.magenta?.turnEnd?.(s, a, H);   // Invisible Strings: a string out of sight breaks
       ClassRuntime?.ma?.turnEnd(s, a, log);   // Ma (five concepts M1): a still turn in Still Stance banks 1
       ClassRuntime?.shardback?.turnEnd(s, a, log);   // Shardback F5a: Hard Place, +1 ΦF for a turn ended on ground she made
       // Highland Facade (NA2, neoAndeanPlaza): vowed vantage on height >= 1 with sight to a foe marks +10 AP for the next turn start, once a round.

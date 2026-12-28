@@ -648,9 +648,15 @@
       const horn = pay * 0.3 + ap * (R.ai?.apWeight ?? 0.1), end = benefits.length * (R.ai?.endedBenefit ?? 1.5);
       return benefits.length && end < horn ? { n, pay: 0, unpaid: 0, ap: 0, ends: benefits } : { n, pay, unpaid, ap, ends: [] };
     }
-    const bladeFoes = (s, a, radius) => Object.values(s.actors || {}).filter((u) => live(u) && u.side !== a.side && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= radius && (u.states?.contradiction?.count ?? 0) > 0);
+    // Foes an area technique of Paradox reaches: at war with the caster, in radius, and on the same side of a sealed dream and of the astral plane.
+    function paradoxAreaFoes(s, a, move, radius) {
+      return Object.values(s.actors || {}).filter((u) => live(u) && !u.escaped && u.side !== a.side
+        && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= radius && H.stanceFor(s, a, u) === "enemy"
+        && H.dreamCanReach(s, a, move, u.x, u.y) && H.astralSameRegion(s, a.x, a.y, u.x, u.y));
+    }
+    const bladeFoes = (s, a, move) => paradoxAreaFoes(s, a, move, move?.area?.radius ?? 2).filter((u) => (u.states?.contradiction?.count ?? 0) > 0);
     // The AI is offered the Blade only when somebody in reach would pay, lose a benefit or lose AP.
-    const paradoxOffer = (s, a, m) => m?.effect !== "paradoxBlade" || bladeFoes(s, a, m.area?.radius ?? 2).some((u) => { const o = bladeOutcome(s, u); return o.pay || o.ap || o.ends.length; });
+    const paradoxOffer = (s, a, m) => m?.effect !== "paradoxBlade" || bladeFoes(s, a, m).some((u) => { const o = bladeOutcome(s, u); return o.pay || o.ap || o.ends.length; });
     // The cheaper horn, which everybody but the player takes (damage-scale: 1 ΦF = 0.3; ending one benefited effect = rules.paradox.ai.endedBenefit).
     function paradoxHorn(s, foe) {
       const R = PAR(s).ai || {};
@@ -767,12 +773,7 @@
       return paradoxBenefits(s, foe).sort((x, y) =>
         magnitude(y) - magnitude(x) || (foe.states[y].count ?? 0) - (foe.states[x].count ?? 0) || (foe.states[y].since ?? 0) - (foe.states[x].since ?? 0))[0];
     }
-    function statementFoes(s, a, move) {
-      const radius = move.area?.radius ?? 3;
-      return Object.values(s.actors || {}).filter((u) => live(u) && !u.escaped && u.side !== a.side
-        && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= radius && H.stanceFor(s, a, u) === "enemy"
-        && H.dreamCanReach(s, a, move, u.x, u.y) && H.astralSameRegion(s, a.x, a.y, u.x, u.y));
-    }
+    const statementFoes = (s, a, move) => paradoxAreaFoes(s, a, move, move.area?.radius ?? 3);
     function paradoxLiar(s, a, inst) {
       const foes = statementFoes(s, a, inst);
       if (!foes.length) { log(s, { kind: "miss", actor: a.id, ability: inst.ability, text: `${inst.name} finds no foe in range.` }); return; }
@@ -813,7 +814,7 @@
       }
       if (inst.effect === "paradoxLiar") { paradoxLiar(s, a, inst); return; }
       if (inst.effect === "paradoxBlade") {
-        const foes = bladeFoes(s, a, inst.area?.radius ?? 2);
+        const foes = bladeFoes(s, a, inst);
         if (!foes.length) { log(s, { kind: "miss", actor: a.id, ability: inst.ability, text: `${inst.name} finds no stacked foe in range; the stacks stand.` }); return; }
         for (const foe of foes) paradoxBladeFoe(s, a, foe, inst);
         return;
@@ -852,7 +853,7 @@
         if (!foe) return 0;
         return (newestBenefit(s, foe) ? endedBenefit * 0.5 : 0.6) + (paradoxBroke(s, foe) ? R.plantedStack ?? 0.75 : 0) - cast + premium;
       }
-      const foes = bladeFoes(s, a, d?.area?.radius ?? 2);
+      const foes = bladeFoes(s, a, d);
       // Clearing a foe's pile is worth at least one ended benefit. AP lost is priced as everywhere in ai.js: that fighter's best damage per point.
       const swing = foes.reduce((t, u) => { const o = bladeOutcome(s, u); return t + Math.max(endedBenefit, o.pay * 0.3 + o.ends.length * endedBenefit + (o.ap ? o.ap * Math.max(R.apWeight ?? 0.1, H.apWorth?.(s, u) ?? 0) : 0)); }, 0);
       return swing - cast + (foes.length ? premium : 0);

@@ -14,7 +14,11 @@
   const LOCK = `<svg class="cc-skill-lock" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5h1V11h-7V5.5zM5 5.5h2V4a1 1 0 0 0-2 0z" fill="currentColor"/></svg>`;
   const count = (n, what) => `${n} ${what} point${n === 1 ? "" : "s"}`;
   const nameOf = (id) => (typeof self !== "undefined" && self.ConceptCombatSummons?.data?.summons?.[id]?.name) || id;
-  const both = (own, acct, tree) => [own ? count(own, tree.name) : "", acct ? count(acct, "account") : ""].filter(Boolean).join(" and ");
+  const both = (own, acct, tree) => joined([own ? count(own, tree.name) : "", acct ? count(acct, "account") : ""]);
+  const joined = (parts) => parts.filter(Boolean).join(", ").replace(/, (?=[^,]*$)/, " and ");
+  // What a refund brings back: this tree's points, those of a tree a skill used to stand in, and account points.
+  const refund = (r, tree, trees) => joined([r.tree ? count(r.tree, tree.name) : "", ...Object.entries(r.elsewhere).map(([id, n]) => count(n, esc(trees[id]?.name || id))), r.accountPoints ? count(r.accountPoints, "account") : ""]);
+  const refunded = (r) => r.tree + r.accountPoints + Object.values(r.elsewhere).reduce((n, x) => n + x, 0);
   const ranks = (account, tree) => [tree.skills.reduce((n, k) => n + T.rankOf(account, k.id), 0), tree.skills.reduce((n, k) => n + k.cap, 0)];
 
   // owned: some rank is yours. open: can be bought now. short: only the points are missing. locked: something else is.
@@ -75,7 +79,7 @@
     const own = `<dl class="cc-skill-level"><dt>${esc(tree.name)} level</dt><dd>${lvl}</dd><dt>To the next</dt><dd>${xp} of ${per} XP</dd></dl><div class="cc-skill-bar"><i style="width:${(xp / per) * 100}%"></i></div><p class="cc-muted">Grows from: ${esc(tree.track)}.${tree.deeds ? ` Each deed pays up to ${T.rules.deedCap} times a battle.` : ""}</p><dl class="cc-skill-points"><dt>${esc(tree.name)} points</dt><dd>${T.pointsOf(account, tree.id)}</dd></dl>`;
     const gone = r.account ? (account.unlocked || []).filter((x) => !r.account.unlocked.includes(x)) : [], stays = tree.skills.filter((k) => T.kept[k.id] && T.rankOf(account, k.id));
     const back = !ranks(account, tree)[0] ? "" : !r.account ? `<p class="cc-muted">${esc(r.error)}</p>` : taking
-      ? `<div class="cc-skill-take"><p>You unlearn this tree, and ${both(r.tree, r.accountPoints, tree)} come${r.tree + r.accountPoints === 1 ? "s" : ""} back.${stays.map((k) => ` ${esc(k.name)} stays: ${esc(T.kept[k.id])}.`).join("")}${gone.length ? ` ${esc(gone.map(nameOf).join(", "))} leaves your palace.` : ""} You can do this for one tree, once between battles.</p><button type="button" data-take="yes">Take the points back</button><button type="button" data-take="no">Keep my skills</button></div>`
+      ? `<div class="cc-skill-take"><p>You unlearn this tree, and ${refund(r, tree, trees)} come${refunded(r) === 1 ? "s" : ""} back.${stays.map((k) => ` ${esc(k.name)} stays: ${esc(T.kept[k.id])}.`).join("")}${gone.length ? ` ${esc(gone.map(nameOf).join(", "))} leaves your palace.` : ""} You can do this for one tree, once between battles.</p><button type="button" data-take="yes">Take the points back</button><button type="button" data-take="no">Keep my skills</button></div>`
       : `<button type="button" class="cc-skill-quiet" data-take="ask">Take back this tree's points</button>`;
     return `<div class="cc-skill-purse">${own}${tree.kind === "general" ? `<dl class="cc-skill-points"><dt>Account points</dt><dd>${T.accountPoints(account)}</dd></dl><p class="cc-muted">One for each account level. They buy in any general tree.</p>` : ""}${back}</div>`;
   }
@@ -108,7 +112,7 @@
     };
     const take = (what) => {
       at.taking = what === "ask"; at.note = "";
-      if (what === "yes") { const r = T.respec(ctx.account(), at.tree, { trees }); if (r.account) ctx.setAccount(r.account); at.note = r.error || `${both(r.tree, r.accountPoints, trees[at.tree])} back.`; }
+      if (what === "yes") { const r = T.respec(ctx.account(), at.tree, { trees }); if (r.account) ctx.setAccount(r.account); at.note = r.error || `${refund(r, trees[at.tree], trees)} back.`; }
       draw(at.taking ? `[data-take="no"]` : `[data-skill="${at.skill}"]`);
     };
     // What a purchase or a refund did is said in a place that is never redrawn, or a screen reader would miss it.

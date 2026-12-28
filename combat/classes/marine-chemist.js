@@ -52,6 +52,13 @@
 
   // Tidal Containment: one more turn on a swale she lays from the water, or while her vow holds.
   const hold = (s, a, H) => (is(a) && has(a, "swimmer", H) && (H.waterAt(s, a.x, a.y) || sworn(s, a)) ? R.extra : 0);
+  // Synthesis kit (MC2), on whoever wears it: the first swale laid each battle lasts longer. Spent by asking, so ask only as one is laid.
+  function kit(s, a, H) {
+    const n = a.passives?.firstSwaleAdd || 0; if (!n || a.firstSwaleLaid) return 0;
+    a.firstSwaleLaid = true;
+    H.log(s, { kind: "effect", actor: a.id, text: `Synthesis kit: ${a.name}'s first swale this battle lasts ${n} more turn${n === 1 ? "" : "s"}.` });
+    return n;
+  }
   function trim(s, a, H) {   // the pair keeps two; other holders of Bioswale are not counted
     if (!is(a)) return;
     const own = swales(s, a), out = own.slice(0, Math.max(0, own.length - R.cap)); if (!out.length) return;
@@ -61,10 +68,10 @@
   const open = (s, x, y, H) => H.inside(s, x, y) && !H.tileAt(s, x, y).blocksMove && !H.actorAt(s, x, y) && !H.barrierAt(s, x, y);
   function lay(s, a, tiles, name, H) {
     const at = tiles.filter(([x, y]) => open(s, x, y, H)); if (!at.length) return;
-    const turns = R.turns + hold(s, a, H);
-    for (const [x, y] of at) s.barriers.push({ id: "b" + (++s.seq), owner: a.id, x, y, protection: 0, duration: turns, expiresAt: a.ownerTurns + turns, concept: SW,
-      blocksSight: false, blocksMove: false, blocksRoute: false, passable: false, heightDelta: 0, coverFraction: 0, absorbsLine: true, returnFraction: 0 });
-    H.log(s, { kind: "effect", actor: a.id, tiles: at, text: `${name} leaves ${at.length === 1 ? "a swale" : `${at.length} swales`} at ${at.map(([x, y]) => `(${x},${y})`).join(" and ")} for ${turns} turns.`,
+    const turns = R.turns + hold(s, a, H), more = kit(s, a, H);
+    for (const [i, [x, y]] of at.entries()) { const last = turns + (i ? 0 : more); s.barriers.push({ id: "b" + (++s.seq), owner: a.id, x, y, protection: 0, duration: last, expiresAt: a.ownerTurns + last, concept: SW,
+      blocksSight: false, blocksMove: false, blocksRoute: false, passable: false, heightDelta: 0, coverFraction: 0, absorbsLine: true, returnFraction: 0 }); }
+    H.log(s, { kind: "effect", actor: a.id, tiles: at, text: `${name} leaves ${at.length === 1 ? "a swale" : `${at.length} swales`} at ${at.map(([x, y]) => `(${x},${y})`).join(" and ")} for ${at.length === 1 ? turns + more : turns} turns${more && at.length > 1 ? `, the first for ${turns + more}` : ""}.`,
       why: ["Each absorbs the first enemy line that crosses it, then is spent."] });
     trim(s, a, H);
   }
@@ -98,5 +105,5 @@
   const target = (s, a, m) => ((m.ability || m.id) === "reagentCatalyst" ? { ok: true, tiles: [[a.x, a.y]], targets: [a.id] } : null);
   const beforeAbility = (s, a, m) => (abilities[m.id || m.ability] && !is(a) ? "Equip Swale and Homology for this technique." : null);
 
-  return { abilities, RULES: R, PAIR, is, has, sworn, swales, absorbed, verified, hold, trim, landed, beforeStrike, afterHit, slowOf, resolve, target, beforeAbility };
+  return { abilities, RULES: R, PAIR, is, has, sworn, swales, absorbed, verified, hold, kit, trim, landed, beforeStrike, afterHit, slowOf, resolve, target, beforeAbility };
 });

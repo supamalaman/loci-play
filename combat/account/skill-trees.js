@@ -19,7 +19,9 @@
 //   price(account, treeId, id, opts)  → { tree, account }: the tree's own points pay first, account points the rest
 //   refusal(account, treeId, id, opts)→ why it can't be bought now, or null
 //   buy(account, treeId, id, opts)    → { account } | { error }     opts: { choice, when } as spendPerk
-//   respec(account, treeId)           → { account, tree, accountPoints } | { error }     each point goes back where it came from
+//   respec(account, treeId)           → { account, tree, accountPoints, elsewhere } | { error }     each point goes back where it came from
+// A skill can move to another tree in a later version. What its old tree paid stays on that tree's record, and `elsewhere`, { treeId: points },
+// is what a respec of its new tree gives back to it.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./skill-trees-data.js"), () => require("./account.js"));
   else root.ConceptCombatSkillTrees = factory(root.ConceptCombatSkillTreesData, () => root.ConceptCombatAccount);
@@ -49,6 +51,9 @@
   const rankOf = (account, id) => nat(account?.perks?.[id]);
   // The tree points in each rank owned. Jail can take a rank without telling the tree, so what it says of ranks no longer owned is not read.
   const paidOf = (account, treeId, id) => { const p = stateOf(account, treeId).paid[id]; return Array.from({ length: rankOf(account, id) }, (_, i) => nat(Array.isArray(p) ? p[i] : 0)); };
+
+  // The trees, besides this one, that paid for a rank of this skill while it stood in them.
+  const paidElsewhere = (account, treeId, id) => Object.keys(account.trees || {}).filter((x) => x !== treeId && stateOf(account, x).paid[id]);
 
   function migrate(account) {
     if (isObj(account.trees) && Object.keys(Data.trees).every((id) => isObj(account.trees[id]))) return account;
@@ -108,6 +113,8 @@
       if (r.error) return r;
       next = r.account;
     } else next = { ...account, perks: { ...account.perks, [id]: rankOf(account, id) + 1 }, perkStack: [...(account.perkStack || []), id] };
+    // A rank jail took is no longer paid for by the tree the skill used to stand in, so the new rank must not find that payment again.
+    for (const x of paidElsewhere(account, treeId, id)) { const s = stateOf(next, x); next = withState(next, x, { ...s, paid: { ...s.paid, [id]: paidOf(account, x, id) } }); }
     return { account: withState({ ...next, perkPoints: accountPoints(account) - due.account }, treeId,
       { ...t, points: t.points - due.tree, paid: { ...t.paid, [id]: [...paidOf(account, treeId, id), due.tree] } }) };
   }
@@ -130,15 +137,21 @@
     const tree = trees[treeId], t = stateOf(account, treeId);
     if (!tree) return { error: "No such tree." };
     if (account.treeRespecAt != null && nat(account.battles) <= account.treeRespecAt) return { error: "You already took back a tree this cycle. Ask again after your next battle." };
-    let next = account, back = 0, due = 0; const paid = {};
+    let next = account, back = 0, due = 0; const elsewhere = {}, here = new Set(tree.skills.map((k) => k.id));
+    const paid = Object.fromEntries(Object.entries(t.paid).filter(([id]) => !here.has(id)));   // a skill that has moved away keeps its record
     for (const k of tree.skills) {
       const mine = paidOf(account, treeId, k.id), own = mine.reduce((n, x) => n + x, 0); if (!mine.length) continue;
       if (Data.kept[k.id]) { paid[k.id] = mine; continue; }
-      next = without(next, k.id, mine.length); back += own; due += mine.length * oldPrice(account, k) - own;
+      let others = 0;
+      for (const x of paidElsewhere(account, treeId, k.id)) {
+        const n = paidOf(account, x, k.id).reduce((m, p) => m + p, 0), s = stateOf(next, x), { [k.id]: _, ...left } = s.paid;
+        next = withState(next, x, { ...s, points: s.points + n, paid: left }); others += n; if (n) elsewhere[x] = (elsewhere[x] || 0) + n;
+      }
+      next = without(next, k.id, mine.length); back += own; due += mine.length * oldPrice(account, k) - own - others;
     }
-    if (!back && !due) return { error: `${tree.name} has nothing to refund.` };
+    if (!back && !due && !Object.keys(elsewhere).length) return { error: `${tree.name} has nothing to refund.` };
     next = withState({ ...next, perkPoints: accountPoints(account) + due, treeRespecAt: nat(account.battles) }, treeId, { ...t, points: t.points + back, paid });
-    return { account: next, tree: back, accountPoints: due };
+    return { account: next, tree: back, accountPoints: due, elsewhere };
   }
 
   return { rules: R, treesFor, migrate, kept: Data.kept, levelOf, pointsOf, accountPoints, rankOf, tierOpen, addXp, grow, growByDeeds, gains, price, refusal, buy, respec };

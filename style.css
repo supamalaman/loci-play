@@ -69,6 +69,11 @@ code, kbd { font: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) ui
 #storyPanel .story-person:hover { border-color:#ced7ff; }
 #storyPanel .story-person:has(input:checked) { border-color:#f0d486; color:#ffe6a8; background:#293765; box-shadow:0 0 0 1px #f0d486; }
 #storyPanel .story-person:has(input:focus-visible), #storyPanel :is(input,button,select):focus-visible { outline:3px solid #fff; outline-offset:2px; }
+/* Your look in battle: two whole figures side by side, on a phone too. */
+#storyPanel .story-look { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:560px; }
+#storyPanel .story-look .story-person { align-items:center; }
+#storyPanel .story-look .story-person img { height:112px; }
+@media (max-width:560px) { #storyPanel .story-look .story-person { grid-template-columns:minmax(0,1fr); text-align:center; } }
 .story-name-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px 12px; align-items:center; margin:0 0 16px; }
 #storyPanel .story-name-row label { color:#f0d486; font:inherit; font-weight:700; }
 #storyName { min-width:0; width:100%; font:inherit; background:#0b1030; color:#f3f3ff; border:1px solid #8696cf; border-radius:6px; padding:8px 10px; }

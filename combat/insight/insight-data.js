@@ -125,6 +125,7 @@
     // charge is halved (engine/charge.js chargeUltimate reads the trait, so it holds for a player-controlled Mangaka too).
     // The Aviator Hero's (Mala, 2026-10-18; class-runtime.js AERO).
     aerodynamic:   { name: "Aerodynamic", text: "Built for a straight line: +2 movement while moving straight; every change of heading costs 5 AP, and the extra tiles can't be spent on a route that turns.", difficulty: 2, open: true },
+    invisibleStrings: { name: "Invisible Strings", text: "What he strikes, shoves, grabs, palms or hits with a technique is strung, up to 3 at a time. The first one each round gives a charge, up to 3. A charge slips one attack on him alone from someone he can see, with all its parts, for no AP and no reaction. It can't slip an area, a direct hit, lasting harm or an attacker he can't see, and it can't slip anything while he is held or stunned, soothed, detained, turned to stone, buried, folded away or playing dead. On his turn a charge and 10 AP pull him beside a strung unit or object he can see within 6 tiles, or pull a strung unit beside him, past anything between. A foe pulled into his reach from outside it takes a free swing; one that is anchored, rooted or too massive holds, and the charge is still spent. He can't pull himself into or out of an orgonite field. A string breaks more than 8 tiles away when a round ends, out of his sight when his turn ends, when the Dream comes between them, or when a foe beside it cuts it for 10 AP. Cutting a string leaves him the charges he has.", difficulty: 2, open: true },
     thrillSeeker: { name: "Thrill Seeker", text: "Loves the thrill of battle: the more he is hurt, the bolder he gets. Every blow and every new turn lifts his nerve to at least 25% plus three quarters of the life he has lost, and he gains up to +20 AP a turn as his life falls. With Adrenaline Junkie, only the larger AP bonus counts.", difficulty: 1, open: true },
     adrenalineJunkie: { name: "Adrenaline Junkie", text: "Comes alive when it's going badly: below half LF, +10 AP and +2 ΦF at each turn's start; below a quarter, +20 AP and +4 ΦF.", difficulty: 2, open: true },
     // The Starfarer's (Mala, 2026-10-19; class-runtime.js Light Frame, actions.js Ship's Engineer).
@@ -449,7 +450,7 @@
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
       /* Bicameral Mind BM1, 2026-12-19 */ "bicameralMind",
       /* CVD1t2, R-20261219-52 */ "toymaker",
-      "attentionToDetail", "culinaryTraining", "directorsVision", "knowsPeople", "methodActing", "focused", "scattered", "sampler", "adrenalineJunkie", /* Magenta Trickster MS1 */ "thrillSeeker", "artist", "unendingChant", "shipsEngineer", "arcaneMastery",
+      "attentionToDetail", "culinaryTraining", "directorsVision", "knowsPeople", "methodActing", "focused", "scattered", "sampler", "adrenalineJunkie", /* Magenta Trickster MS1, MS2 */ "thrillSeeker", "invisibleStrings", "artist", "unendingChant", "shipsEngineer", "arcaneMastery",
       /* tsukumogami self-trait, 2026-10-29 */ "animist", /* ingredient totems, 2026-11-07 */ "kitchenAnimism",
       /* the Paladin, 2026-10-31 (PALADIN.md) */ "consecrated", "faithful", "compassionate",
       /* the respec fruit, 2026-11-01 */ "fruitbound",
@@ -896,7 +897,8 @@
     tactical_operative: { traits: ["dutiful", "scout"], obs: [{ kind: "tell", text: "Signals the dog before moving; the K9 goes first, she covers its line.", difficulty: 1 }] },
     frogan: { traits: ["curious", "restless"], obs: [{ kind: "tell", text: "Tests doorways that aren't there before moving; the fight relocates where he points.", difficulty: 1 }] },
     shaman: { traits: ["contemplative", "empathic", "thinVeil"], chanceTraits: [["culinaryTraining", 0.35], ["kitchenAnimism", 0.10], ["masterSummoner", 0.10]], obs: [{ kind: "tell", text: "Introduces someone you can't see before acting; the guest arrives where she gestures.", difficulty: 1 }] },
-    magenta_trickster: { traits: ["competitive", "playfulness", "looseWrist", "thrillSeeker"], obs: [
+    magenta_trickster: { traits: ["competitive", "playfulness", "looseWrist", "thrillSeeker", "invisibleStrings"], obs: [
+      { kind: "tell", text: "A charge from his strings lets him slip a blow he sees coming. Poke him with cheap hits first, or use an area or a hold: those get through.", difficulty: 1 },
       { kind: "tell", text: "Names the strongest body on the field before he moves; a card keeps walking between his fingers.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "Walk toward him: the thread goes slack and the snap is just a slap.", difficulty: 1 },
       { kind: "tell", text: "He grins wider with every wound. Leave him nearly beaten and he gets a longer turn, so save your big hit for the finish.", difficulty: 1 },

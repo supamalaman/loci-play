@@ -10,7 +10,7 @@
   else (root.ConceptCombatEngineParts = root.ConceptCombatEngineParts || {}).actionsTurn = install;
 })(typeof self !== "undefined" ? self : this, function install(H, K) {
   return (function () {
-    const { Bonds, EM, MED, Vows, classH, endTurn, hasTrait, log, spendTempo } = H;
+    const { Bonds, ClassRuntime, EM, MED, Vows, classH, endTurn, hasTrait, log, spendTempo } = H;
     const { handlers, hermitCharge, stallPreview } = K;
     const family = {
       digOut(s, a, act) {
@@ -107,6 +107,13 @@
         if (a.status.overwatch) { a.status.overwatch = null; log(s, { kind: "effect", actor: a.id, text: `${a.name} drops the watch to take a stance.` }); }
         log(s, { kind: "act", actor: a.id, ability: "stance", tiles: [[a.x, a.y]], text: `${a.name} takes ${name}, the ${act.line} guard.`, why: [`Attacks that come in ${act.line} do half damage for as long as the stance lasts. Being grabbed, thrown or routed ends it.`] });
       },
+      // Invisible Strings (Magenta MS2): hold the charges back or let them slip blows (free), and cut a string from beside what it holds.
+      holdStrings(s, a, act) {
+        const no = ClassRuntime?.magenta?.hold?.(s, a, act, H); if (no) return no;
+        log(s, { kind: "act", actor: a.id, text: act.hold ? `${a.name} holds the strings' charges back.` : `${a.name} lets the strings carry them clear again.` });
+      },
+      pullString(s, a, act) { return ClassRuntime?.magenta ? ClassRuntime.magenta.pull(s, a, act, { ...H, spendTempo, log }) || undefined : "There is no string to pull."; },   // MS3
+      cutString(s, a, act) { return ClassRuntime?.magenta ? ClassRuntime.magenta.cut(s, a, act, { ...H, spendTempo, log }) || undefined : "There is no string to cut."; },
       overwatch(s, a) {   // Overwatch (Muse-2): spend the reaction on your turn; the first foe to enter range before your next turn eats a snapshot. No Guard or dodge while watching.
         if ((a.reaction ?? 0) <= 0) return `${a.name} has no reaction left to spend on Overwatch.`;
         if (a.status.overwatch?.expiresAt > a.ownerTurns) return `${a.name} is already watching.`;
@@ -176,6 +183,12 @@
         const St = s.rules.stance; return Object.keys(St?.on ? St.names : {}).filter((guard) => a.status.stance?.line !== guard).map((guard) =>
           judge(s, { type: "stance", actor: a.id, line: guard }, extra, `${St.names[guard]}, the ${guard} guard · ${St.ap} AP`, St.ap, `Halve attacks that come in ${guard}.`));
       } },
+      holdStrings: { type: "holdStrings", drawer: "act", options(s, a, extra = {}) {
+        return (ClassRuntime?.magenta?.rows?.(s, a, H) || []).filter((r) => r.act.type === "holdStrings").map((r) => judge(s, r.act, extra, r.label, 0, r.why)); } },
+      pullString: { type: "pullString", drawer: "act", options(s, a, extra = {}) {
+        return (ClassRuntime?.magenta?.rows?.(s, a, H) || []).filter((r) => r.act.type === "pullString").map((r) => judge(s, { ...r.act, to: r.tiles[0] }, extra, r.label, r.ap, r.why)); } },
+      cutString: { type: "cutString", drawer: "act", options(s, a, extra = {}) {
+        return (ClassRuntime?.magenta?.rows?.(s, a, H) || []).filter((r) => r.act.type === "cutString").map((r) => judge(s, r.act, extra, r.label, r.ap, r.why)); } },
       recover: { type: "recover", drawer: "act", options(s, a, extra = {}) {
         const cost = s.rules.actionCosts.utility + (hasTrait(a, "hypertrophicRegeneration") ? 10 : 0);
         const label = `Recover · ${cost} AP`;

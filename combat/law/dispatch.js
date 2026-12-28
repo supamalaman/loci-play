@@ -160,7 +160,7 @@
   // The steps are data (modes/scenarios-data.js, objective.steps); where it stands is s.modeSetup.pursuit; modes/objectives.js reads both.
   const inCourt = (s) => !!s.trial && (!s.trial.over || !!s.trial.awaitingJudgment);
   const docketOpen = (s) => !s.trial && !s.trialDone;
-  const squadUp = (s) => Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated && !u.notArrived && !u.persuaded);
+  const squadUp = (s) => Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated && !u.notArrived && !u.persuaded && !u.status?.sealedBeast);   // the same reading as modes/objectives.js enemyStanding
   const heroOf = (s) => s.actors[s.modeSetup?.hero || "player"];
   const nearestOf = (squad, t) => squad.slice().sort((a, b) => Math.abs(a.x - t.x) + Math.abs(a.y - t.y) - Math.abs(b.x - t.x) - Math.abs(b.y - t.y))[0];
   function sendStep(s, H, p, step) {

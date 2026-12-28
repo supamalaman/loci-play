@@ -126,5 +126,28 @@
     return { at, cols, rows };
   }
 
-  return { paint, material, FILL };
+  // Dunes on the horizon, for a desert whose sky picture has a coast in it (Desert Dunes). Three rows, far to near: each crest is
+  // lit on the sun's side and falls into shade on the other. tint is the arena's night, [r, g, b] multipliers, or null by day.
+  const DUNES = [
+    { at: 0.64, swell: 0.035, light: [214, 180, 132], dark: [196, 158, 112], n: 5, seed: 3 },
+    { at: 0.72, swell: 0.06, light: [226, 190, 134], dark: [192, 150, 100], n: 4, seed: 11 },
+    { at: 0.85, swell: 0.08, light: [234, 200, 144], dark: [196, 154, 102], n: 3, seed: 23 },
+  ];
+  function dunes(ctx, W, H, tint) {
+    const ink = (c) => `rgb(${c.map((v, i) => Math.round(v * (tint ? tint[i] : 1))).join()})`;
+    ctx.save();
+    for (const row of DUNES) {
+      const n = Math.max(1, Math.round(row.n * Math.min(1, W / H / 1.9))), peaks = [], step = W / n;   // fewer, broader dunes on a tall phone board
+      for (let i = -1; i <= n + 1; i++) peaks.push([(i + 0.3 + 0.4 * hash(i + 2, 1, row.seed)) * step, H * (row.at - row.swell * (0.5 + 0.5 * hash(i + 2, 2, row.seed)))]);
+      const low = H * row.at, crest = () => { ctx.moveTo(peaks[0][0], peaks[0][1]);
+        for (let i = 1; i < peaks.length; i++) { const [ax, ay] = peaks[i - 1], [bx, by] = peaks[i], dip = ax + (bx - ax) * 0.45; ctx.quadraticCurveTo(ax + (dip - ax) * 0.5, low, dip, low); ctx.bezierCurveTo(dip + (bx - dip) * 0.5, low, bx - (bx - dip) * 0.25, by + (low - by) * 0.2, bx, by); } };
+      const face = ctx.createLinearGradient(0, H * (row.at - row.swell), 0, H); face.addColorStop(0, ink(row.light)); face.addColorStop(1, ink(row.dark));
+      ctx.fillStyle = face; ctx.beginPath(); crest(); ctx.lineTo(W + step, H); ctx.lineTo(-step, H); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.clip(); ctx.fillStyle = ink(row.dark.map((v) => v * 0.84)); ctx.globalAlpha = 0.75;   // the slip face: from each crest down the side away from the sun
+      for (const [x, y] of peaks) { ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.bezierCurveTo(x - step * 0.02, y + (H - y) * 0.2, x - step * 0.2, y + (H - y) * 0.45, x - step * 0.12, H); ctx.lineTo(x - step * 0.62, H); ctx.quadraticCurveTo(x - step * 0.4, low, x - step * 0.3, low - 2); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  return { dunes, paint, material, FILL };
 });

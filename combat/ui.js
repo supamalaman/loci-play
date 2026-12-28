@@ -117,7 +117,7 @@
   function heldPrices(items, mul) {
     if (!mul || mul === 1) return items;
     const price = (label) => String(label).replace(/(bank (?:up to )?)?(\d+) AP(?! debt)/g, (all, bank, n) => bank ? all : `${Math.round(n * mul)} AP`);
-    return items.map((it) => { const label = price(it.label); return label === it.label ? it : { ...it, label, why: `${it.why ? `${it.why} ` : ""}Held: costs ×${mul}.`, heldMul: mul }; });
+    return items.map((it) => { const label = it.priceFinal ? it.label : price(it.label); return label === it.label ? it : { ...it, label, why: `${it.why ? `${it.why} ` : ""}Held: costs ×${mul}.`, heldMul: mul }; });
   }
   // AP where you act (Mala's slice, 2026-10-31): a row that carries a base price in `ap` (or a technique row, whose price is
   // x.m.tempoCost) is greyed with "Needs N AP" when what the engine will charge, price × the Contact Reading hold, is more
@@ -194,7 +194,7 @@
     // Observe is its own tab now; studying a plant stays here, but the commune selection moved to Rituals.
     { id: "drawer:observe", label: "Observe ▸", title: "Observe", has: (id) => ["observe", "investigate", "observeSelf"].includes(id) || id?.startsWith("journal:") || id?.startsWith("finding:") },
     { id: "drawer:scout", label: "Scout ▸", title: "Scout", has: (id) => ["placeTrap", "disarm", "overwatch", "digGround"].includes(id) || id?.startsWith("catchFish:") },
-    { id: "drawer:hand", label: "Hand-To-Hand ▸", title: "Hand-To-Hand", has: (id) => ["guard", "strike", "shove"].includes(id) },   // LB0: Shove rows ride Hand-To-Hand beside Strike
+    { id: "drawer:hand", label: "Hand-To-Hand ▸", title: "Hand-To-Hand", has: (id) => ["guard", "strike", "shove"].includes(id) || id?.startsWith("strings:") },   // LB0: Shove rows ride Hand-To-Hand beside Strike
     { id: "drawer:stance", label: "Stance ▸", title: "Stance", has: (id) => id.startsWith("stance:") },   // Kenjutsu K1 (Mala, 2026-12-13): the stance tab of close fighting
     { id: "drawer:rest", label: "Rest ▸", title: "Rest", has: (id) => ["meditate", "recover", "recoverWater", "takeKnee", "playDead", "standUp"].includes(id) },
     { id: "drawer:interact", label: "Interact ▸", title: "Interact", has: (id) => id.startsWith("interact:") },   // IX1: one thing in reach is its own row; two or more fold in here
@@ -258,7 +258,7 @@
   };
   function pickupPresentation(item) { return PICKUP_STYLE[item] || { name: PK?.sources?.[item]?.name || Loot.data.consumables[item]?.name || item, short: Cook?.isFood(item) || PK?.sources?.[item]?.edible ? "FOOD" : "ITEM", color: "#f3d58a" }; }
   // An account item used on yourself (food, drink, a heal): no tile to choose. Wild map items and placed things still target.
-  const selfItem = (id) => { const d = Loot.data.consumables[id]; if (!d || d.effect?.wild || d.effect?.hire) return false; const e = d.effect || {}; return !(e.placeBarrier || e.blockSightTiles || e.observe); };
+  const selfItem = (id) => { const d = Loot.data.consumables[id]; if (!d || d.effect?.wild || d.effect?.hire) return false; const e = d.effect || {}; return !(e.placeBarrier || e.blockSightTiles || e.observe || e.blast || e.sample); };
   const itemIcon = (id, alt, cls = "cc-item-icon") => `<img class="${cls}" src="combat/sprites/items/${encodeURIComponent(id)}.png" alt="${esc(alt)}" loading="lazy" onerror="this.style.display='none'">`;
   // Every committed engine action leaves the targeting/response subview. Set
   // this before render(): a closed response has no pending record to render.
@@ -626,7 +626,7 @@
       llmEnabled: !!opts.llmBridge && !!params.socket, llmConnection: null, llmFailed: false, llmReady: true, llmSeq: 0, llmAbort: null, llmPaused: false, llmError: "", llmEpoch: 0, llmActorId: null, agentSessionUsed: false, llmBattleId: `loci-${Date.now().toString(36)}`, destroyed: false,
       report: null, reward: null, answered: null, deception: false, overclock: 0, quickened: "", prunePart: "foliage", gap: "north", sectionAxis:"row", projectionProperty:"height", projectionAxis:"east", fragmentKind:"cover", fragmentId:null, montageParts:["","",""], prototypeSource:"", recombineParts:["","",""], whatIfAs:"", observeInvest: 20, insightTarget: null, bubbles: [], packSelection: [], potSelection: [], pendingSummon: null, dialogueOn: store.get("loci:combat:dialogue", true), profile: store.get(PROFILE_KEY, { xp: 0, level: 1 }) };
     for (const name of UI_PARTS) Object.assign(U, root.ConceptCombatUiParts[name](U));
-    const { SPRITE, PLAYER_POSES, SPRITE_DIR, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, downedHeight, SPRITE_POSES, SPRITE_FACES_RIGHT, FACE_ART, asleepKaipo, faceFile, moodFile: UI_moodFile, headBox: UI_headBox, portraitSource, shouldFlipSprite, trueFormSummary, eventScenes, isWardenSkin, wardenPose } = root.ConceptCombatUiSprites;
+    const { mapScale, SPRITE, PLAYER_POSES, SPRITE_DIR, FOOT_DROP, BIG_UNIT_SCALE, SPRITE_SCALE, downedHeight, SPRITE_POSES, SPRITE_FACES_RIGHT, FACE_ART, asleepKaipo, faceFile, moodFile: UI_moodFile, headBox: UI_headBox, portraitSource, shouldFlipSprite, trueFormSummary, eventScenes, isWardenSkin, wardenPose } = root.ConceptCombatUiSprites;
     // The stall's persuasion (FAME.md E2). account.self is { version, seed, traits } with no passives, so the Fame level never reached the haggle through it; this hands
     // Parley.persuasion the same fameAdd passive a battle unit carries (Fame F1). Level 0 passes the self untouched.
     const stallTalk = () => { if (!PY) return null; const self = U.account.self, fl = FM ? FM.levelFor(U.account) : 0; return PY.persuasion(fl > 0 ? { ...self, passives: { ...(self?.passives || {}), fameAdd: fl } } : self); };
@@ -788,6 +788,7 @@
     // position so the same map always looks the same. Ramps, bridges and walls keep the sculpted drawing.
     const groundOf = (paving) => (ch) => ch === "." || ch === "=" ? paving : ch === "," || ch === "h" || ch === "T" ? "grass" : ch === "m" || ch === "*" || ch === "^" ? "dirt" : ch === "w" || ch === "~" ? "water" : null;
     const GROUND_TILES = { ts2: { folder: "ground-ts2", families: { concrete: 34, grass: 22, dirt: 23, water: 22 }, of: groundOf("concrete") },
+      ...(MAPD ? { sand: { ...MAPD.TILESETS.sand, of: (ch) => (groundOf("sand")(ch) && !/[w~]/.test(ch) ? "sand" : null) } } : {}),   // Desert Dunes: every dry tile is sand; the pool keeps its own water
       ...(MAPD ? { ts1: { ...MAPD.TILESETS.ts1, of: groundOf("stone") } } : {}),   // the Tile Set (sprites/objects/tiles): stone for quarries and rims
       // The ship's deck (R-20261114-40; Garboard CU's Neon Alien Spaceship cut, sprites/objects/neon-spaceship): mostly plain and panel plates with
       // a grate or a circuit run now and then (repeats weight the seeded pick); the first and last columns, the brig and the airlock, take hazard stripes.
@@ -812,6 +813,7 @@
       const pal = { soil: "#8c785b", bulkhead: "#8f97a3", turf: "#87966b", water: "#75a6a2", ramp: "#b94936", ...(U.s.arena.visual?.palette || {}) };
       const tex = (name, tiles) => { const id = `textures/${name}`; topTextureKeys.add(`objects/${id}`); const img = worldSprite("objects", id); return img ? { img, tiles } : null; };
       const green = !!set?.families?.grass && !/court|plaza|quarry|rim/i.test(U.s.arena?.archetype || U.s.arena?.id || "");
+      if (set?.apron) return null;   // sand: groundTiles and drawDressing lay its own tiles, and its pillars stay sandstone
       if (kind === "apron") return green ? tex("grass-anime", 3) : tex("concrete-weathered", 6);   // concrete images are 2x2 mirrored (seamless), two panels across: 6 tiles keeps a panel at 3
       const col = String(f.color || "").toLowerCase(), is = (k) => pal[k] && col === String(pal[k]).toLowerCase();
       if (is("bulkhead") || is("water") || is("ramp")) return null;
@@ -836,11 +838,30 @@
       const n = set.families[fam], k = ((x * 73856093) ^ (y * 19349663) ^ (s.arena.visual?.seed || 0)) >>> 0;
       return Array.isArray(n) ? `${set.folder}/${n[k % n.length]}` : `${set.folder}/${fam}-${String(1 + (k % n)).padStart(2, "0")}`;
     }
+    // A tile set with its own night (the sand): the same picture multiplied by that colour, kept once a picture.
+    const nightTiles = new WeakMap();
+    function groundPicture(id, set) {
+      const img = worldSprite("objects", id); if (!img || !set.night || U.s.time?.phase !== "night") return img;
+      if (!nightTiles.has(img)) { const c = document.createElement("canvas"), k = c.getContext("2d"); c.width = img.naturalWidth; c.height = img.naturalHeight; k.drawImage(img, 0, 0);
+        k.globalCompositeOperation = "multiply"; k.fillStyle = `rgb(${set.night.map((v) => Math.round(v * 255)).join()})`; k.fillRect(0, 0, c.width, c.height);
+        k.globalCompositeOperation = "destination-in"; k.drawImage(img, 0, 0); nightTiles.set(img, c); }
+      return nightTiles.get(img);
+    }
+    const sandInk = (set) => { const dark = set.night && U.s.time?.phase === "night" ? set.night : [1, 1, 1], c = (rgb) => "#" + rgb.map((v, i) => Math.round(v * dark[i]).toString(16).padStart(2, "0")).join("");
+      return { top: c([217, 186, 136]), side: c([150, 112, 72]), ink: c([240, 214, 166]), pillar: [c([190, 156, 108]), c([158, 122, 80])], label: dark[0] < 1 ? "#ffe9c4cc" : "#4a2f12d9" }; };   // the flat board's sand: tile, drop face, line
+    // The upper face of a block, fitted to one square on screen (top, right, bottom, left) and cut to it. A little larger than the square, so the
+    // block's own outline falls outside; the soft line gives the grid back.
+    function groundTop(img, set, [t, r, b, l]) {
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = 1.12 * (r[0] - l[0]) / iw, ky = 1.12 * (b[1] - t[1]) / (iw * set.top), cx = (l[0] + r[0]) / 2, cy = (t[1] + b[1]) / 2;
+      g.save(); g.beginPath(); [t, r, b, l].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.save(); g.clip();
+      g.drawImage(img, cx - iw * k / 2, cy - iw * set.top * ky / 2, iw * k, ih * ky); g.restore();
+      g.strokeStyle = "rgba(74,50,22,0.38)"; g.lineWidth = 1; g.stroke(); g.restore();
+    }
     function groundTiles(s, set) {
       for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
         const fam = groundFam(s, set, x, y); if (!fam) continue;
         const id = groundTileId(s, set, x, y, fam);
-        onGround(x, y, (px, py) => { const img = worldSprite("objects", id); if (!img) return; groundDrawn++; const w = geo.tw, h = set.flat ? geo.th : w * img.naturalHeight / img.naturalWidth; g.drawImage(img, px, py, w, h); }, !!set.flat);
+        onGround(x, y, (px, py) => { const img = groundPicture(id, set); if (!img) return; groundDrawn++; if (set.top && isoCam) return groundTop(img, set, isoCam.quad(x, y)); const w = geo.tw, h = set.flat ? geo.th : w * (img.naturalHeight || img.height) / (img.naturalWidth || img.width); g.drawImage(img, px, py, w, h); }, !!set.flat);
       }
     }
     const smokeImages = new Map();   // strip name -> Image; a redraw when one loads, so fog is never blank (the old barrier art draws until then)
@@ -1422,7 +1443,7 @@
       leaveTown(); ov.classList.add("cc-town-host");
       const newCase = root.ConceptCombatCourtRecord?.review(U.account.record).unread;
       const strip = (list) => mountKeeper(ov, list === "archive" ? "archive" : "townWalk");   // Jatayu (S1) keeps the Archive's list
-      U.town = PLACES.create(ov, { level: U.account.level, seeds: U.account.seeds, phase: U.account.townPhase, at: U.townAt, hidden: roomShut, marked: (id) => id === "codex" && newCase, done: (id) => EV.list(opts.secretAgain ? null : U.account).find((e) => e.id === id && e.done)?.note, onOpen: openRoom, onList: strip });
+      U.town = PLACES.create(ov, { level: U.account.level, seeds: U.account.seeds, phase: U.account.townPhase, at: U.townAt, hidden: roomShut, marked: (id) => id === "codex" && newCase, done: (id) => EV.list(opts.secretAgain ? null : U.account).find((e) => e.id === id && e.done)?.note, onOpen: openRoom, onList: strip, pins: () => store.get("loci:combat:pins:town", []), setPins: (list) => store.set("loci:combat:pins:town", list) });   // one set, not one per character; save-file.js carries every pins key
       strip(null);
       const ask = campNotice(); if (ask) { ov.querySelector(".cc-places-head").insertAdjacentHTML("beforeend", ask); ov.querySelector("[data-camp-notice]").onclick = () => openRoom("camp"); }
     }
@@ -1478,27 +1499,32 @@
     // The Museum (M2; specs/MUSEUM.md T8): twelve plinths, Place / Take back. C10: the panel lives in town/museum-ui.js.
     // The Pond dive (sunken ruins R1, claude-sunken-ruins-spec 4.1; dive/dive-ui.js). The walker is the town's, so the
     // overlay keeps the town's frame and the town's key rule (U.mode "town": the battle keys and Enter-to-start stay out).
+    // Who you walk as at the Camp, the Pond and the Mind Palace: the character you play, in the outfit you chose (R-20261227-16). Null is the Warden in their own coat, who has a walk drawn for this.
+    function townWalker() {
+      const id = mainClass(), sprite = chosenSprite(id), folder = SPRITE_DIR[sprite] || sprite;
+      return folder === "neo-warden" ? null : { name: C.characters[id].name, folder, height: Math.round(96 * mapScale(sprite, C.characters[id].size)), facesLeft: shouldFlipSprite(sprite, true) };
+    }
     function showPalace(from = "town") {
       const ov = $("ccOverlay"), UI = root.ConceptCombatPalaceUI; U.mode = "town"; stopAi(); ov.hidden = false;
       if (!UI || !TOWN) { U.mode = "setup"; ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>Mind Palace</h2><p>The Palace doors are shut today.</p><button type="button" id="ccPalaceBack">← Back to town</button></div>`; $("ccPalaceBack").onclick = () => showSetup(); return; }
       ov.classList.add("cc-town-host");
-      UI.mount(ov, { account: () => U.account, Town: TOWN, back: () => { U.mode = "setup"; ov.classList.remove("cc-town-host"); if (from === "town") return showTown(); if (from === "sheet") return showSheet(U.sheetReturnMode || "setup"); return showSetup(); } });
+      UI.mount(ov, { account: () => U.account, Town: TOWN, walker: townWalker(), scaleOf: mapScale, back: () => { U.mode = "setup"; ov.classList.remove("cc-town-host"); if (from === "town") return showTown(); if (from === "sheet") return showSheet(U.sheetReturnMode || "setup"); return showSetup(); } });
     }   // Mind Palace MP1: walk the hall, talk to the residents, leave by the gate (codex-mind-palace-visit-spec)
     // Allyship AS2 (muse-allyship-spec): the camp, and the one line that says who is waiting there (R-20261222-72).
-    const allyPerson = (id) => { const ch = C.characters[id] || C.rules.companions?.[id]; return { name: ch?.name || id, sprite: (C.characters[id] ? chosenSprite(id) : ch?.sprite) || id }; };   // a companion wears its own art, never its id
+    const allyPerson = (id) => { const ch = C.characters[id] || C.rules.companions?.[id] || W?.data.monsters[id], sprite = (C.characters[id] ? chosenSprite(id) : ch?.sprite) || id; return { name: ch?.name || id, sprite, scale: mapScale(sprite, ch?.size) }; };   // a companion wears its own art, never its id; the Sasquatch is a wild creature. scale: their size on the battle map (R-20261227-10)
     function campNotice() {
       const UI = root.ConceptCombatAllyCamp, call = UI && !testBattle() && !U.practiceBattle ? UI.called(U.account) : null;
       return call ? `<button type="button" class="cc-camp-notice" data-camp-notice>${esc(UI.callLine(allyPerson(call.id).name))}</button>` : "";
     }
     function showAllyCamp(to = {}) {
       const ov = $("ccOverlay"), UI = root.ConceptCombatAllyCamp; U.mode = "town"; stopAi(); host.classList.add("cc-setting-up"); ov.hidden = false; ov.classList.add("cc-town-host");
-      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, person: allyPerson, Town: TOWN, plays: !testBattle(), bead: to.bead === true, back: () => showTown() });
+      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, person: allyPerson, Town: TOWN, walker: townWalker(), plays: !testBattle(), bead: to.bead === true, back: () => showTown() });
     }
     function showDive(from = "town", start) {
       const ov = $("ccOverlay"), UI = root.ConceptCombatDiveUI; U.mode = "town"; stopAi(); ov.hidden = false;
       if (!UI || !TOWN) { U.mode = "setup"; ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>The Pond</h2><p>The water is too dark to dive today.</p><button type="button" id="ccDiveBack">← Back to town</button></div>`; $("ccDiveBack").onclick = () => showSetup(); return; }
       ov.classList.add("cc-town-host");
-      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, passives: (a) => Loot.passives(a), Town: TOWN, start: typeof start === "function" ? start : null, flash: (t) => flashTip(t, "good"),
+      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, passives: (a) => Loot.passives(a), Town: TOWN, walker: townWalker(), start: typeof start === "function" ? start : null, flash: (t) => flashTip(t, "good"),
         finished: () => { const r = Board?.finish(U.account, "diveDone"); if (!r?.ok) return ""; U.account = A.noteDeeds ? A.noteDeeds(r.account, { boardJobs: 1 }).account : r.account; saveAccount(); return r.line; },   // QB2 (R-20261224-52): the board's dive job, paid at the rope
         back: () => { U.mode = "setup"; ov.classList.remove("cc-town-host"); return from === "town" ? showTown() : showSetup(); } });
     }
@@ -3544,7 +3570,7 @@
         if (!started) { dropLoading(); openNarration("open", beginFight); }
       } else openNarration("open", beginFight);
     }
-    const stageScale = (u) => SPRITE_SCALE[u.sprite] || ((u.size?.w || 1) > 1 || (u.size?.h || 1) > 1 ? BIG_UNIT_SCALE : 1);   // as the map draws them (draw(), imageH)
+    const stageScale = (u) => mapScale(u.sprite, u.size);   // as the map draws them (draw(), imageH)
     // Forum S2: what the surface screen reads and calls. Open the map is one way: the flag clears and the map draws as it is.
     function surfaceDeps() {
       return { E, state: () => U.s, controlledId, act: (a) => act(a), busy: () => !!U.closeup || U.mode === "wait" || !!U.narrationHold || !!U.reading,
@@ -4451,7 +4477,17 @@
         poly([P(O, O), P(EW, O), P(EW, 0), P(0, 0), P(0, EH), P(O, EH)], "rgba(13,18,8,0.3)");   // the apron's dimming
         shelfTexture = shelf.img.src.split("/").pop();
       }
-      poly([P(0, -0.45), P(EW, -0.45), P(EW, 0), P(0, 0)], soil); poly([P(-0.45, 0), P(0, 0), P(0, EH), P(-0.45, EH)], soil);   // a soil verge along the board, like a walk
+      const own = GROUND_TILES[MAPD?.groundSet(A)];
+      if (own?.apron) {   // the desert runs on past the board: the board's own tiles, cut to the shelf
+        g.save(); g.beginPath(); [P(O, O), P(EW, O), P(EW, 0), P(0, 0), P(0, EH), P(O, EH)].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip();
+        for (let y = Math.floor(O); y < EH; y++) for (let x = Math.floor(O); x < EW; x++) {
+          if (x >= 0 && y >= 0) continue;
+          const id = groundTileId(U.s, own, x, y, own.apron), img = groundPicture(id, own); if (!img) continue;
+          groundTop(img, own, [P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)]); shelfTexture = own.folder;
+        }
+        g.restore();
+      }
+      if (!own?.apron) poly([P(0, -0.45), P(EW, -0.45), P(EW, 0), P(0, 0)], soil); if (!own?.apron) poly([P(-0.45, 0), P(0, 0), P(0, EH), P(-0.45, EH)], soil);   // a soil verge along the board, like a walk
       poly([P(EW, O), P(EW, 0), P(EW, 0, drop), P(EW, O, drop)], sea ? "#23596b" : "#3e3526");   // slab edge, north arm's open end
       poly([P(O, EH), P(0, EH), P(0, EH, drop), P(O, EH, drop)], sea ? "#2a667a" : "#4a3f2d");   // slab edge, west arm's open end
       g.restore();
@@ -4479,7 +4515,7 @@
     function isoSync() {
       if (!isoOn()) return (isoCam = null);
       const snap = ISO.snapshot(U.s.arena, { surfaceAt: (x, y) => E.geometry.surfaceAt(U.s, x, y), heightAt: (x, y) => E.geometry.heightAt(U.s, x, y) });   // the terrain as it stands now
-      const viewOpts = () => ({ width: geo.W, height: geo.H, lighting: U.s.time?.phase === "night" ? "night" : "day", cutaway: U.isoCutaway, zoom: U.zoom, panX: U.panX, panY: U.panY });
+      const viewOpts = () => ({ width: geo.W, height: geo.H, lighting: U.s.time?.phase === "night" ? "night" : "day", cutaway: U.isoCutaway, zoom: U.zoom, panX: U.panX, panY: U.panY, night: GROUND_TILES[MAPD?.groundSet(U.s.arena)]?.night });
       isoCam = ISO.view(snap, viewOpts());
       // Keep the framed scene reachable: its centre stays within a margin of the canvas.
       const [fcx, fcy] = isoCam.frameC, cx = Math.max(-100 - fcx, Math.min(geo.W + 100 - fcx, U.panX)), cy = Math.max(-100 - fcy, Math.min(geo.H + 100 - fcy, U.panY));
@@ -4734,13 +4770,17 @@
       let cam = isoSync(); if (!!cam !== !!geo.iso) { layout(); cam = isoCam; syncZoomBar(); }
       isoQueue = cam ? { ground: [], bills: [] } : null; spritesDrawn = []; U.manifesting = new Set();
       const groundSet = MAPD ? MAPD.groundSet(U.s.arena) : U.s.arena?.visual?.groundTiles;   // every isometric map draws a tile set now (map-dressing.js; Mala, 2026-10-26)
+      const desert = GROUND_TILES[groundSet]?.apron ? GROUND_TILES[groundSet] : null;   // a map whose own tiles lie on the flat board too
       if (isoQueue && GROUND_TILES[groundSet]) groundTiles(U.s, GROUND_TILES[groundSet]);
       const s = U.s, { tw, th, lip } = geo; g.clearRect(0, 0, geo.W, geo.H);
       // The sky behind the arena (sprites/sky/, Mala's backdrops): storm when it is raining or squalling, otherwise night
       // or day by the clock. It covers the canvas and is dimmed so the tiles and the text still read.
       { const which = skyFor(s), sky = which && transformImage("sky", which.image);
         if (which) { g.save();
-          if (sky) { const k = Math.max(geo.W / sky.naturalWidth, geo.H / sky.naturalHeight), w = sky.naturalWidth * k, h = sky.naturalHeight * k; g.drawImage(sky, (geo.W - w) / 2, (geo.H - h) / 2, w, h); }
+          if (sky && desert?.horizon && which !== SKY.astral) { const top = sky.naturalHeight * 0.66, down = geo.H * 0.7, k = Math.max(geo.W / sky.naturalWidth, down / top);   // the picture's coast starts below 0.66
+            g.drawImage(sky, 0, 0, sky.naturalWidth, top, (geo.W - sky.naturalWidth * k) / 2, down - top * k, sky.naturalWidth * k, top * k);
+            GROUND?.dunes(g, geo.W, geo.H, which === SKY.day ? null : desert.night); }
+          else if (sky) { const k = Math.max(geo.W / sky.naturalWidth, geo.H / sky.naturalHeight), w = sky.naturalWidth * k, h = sky.naturalHeight * k; g.drawImage(sky, (geo.W - w) / 2, (geo.H - h) / 2, w, h); }
           g.fillStyle = `rgba(6, 10, 28, ${sky ? which.dim : which.unlit})`; g.fillRect(0, 0, geo.W, geo.H); g.restore(); } }
       dressingDrawn = 0; groundDrawn = 0; astralFloorsDrawn = 0; shelfTexture = null; if (cam) drawDressing(cam); else if (astralShown() && boardRegion() === "pocket") drawAstralDressing();
       U.seen = null;
@@ -4783,7 +4823,8 @@
         if (unseen(x, y)) { g.fillStyle = "#100e16"; g.fillRect(px, py, tw, th); continue; }
         const ch = E.geometry.surfaceAt(s,x,y); const t = E.geometry.tileAt(s, x, y);
         const astralTile = s.astral?.ready && x >= s.astral.x0;   // the pocket's floor: its own stone, not the land's paving (Mala, 2026-10-26: "grey and lifeless")
-        const palette = astralTile ? { top: "#3b2f6b", side: "#231c45", ink: "#cbb8ff" } : groundStyle(ch), pool = ch === "~", pillar = ch === "#";
+        const sandFam = !astralTile && desert ? groundFam(s, desert, x, y) : null, sandy = !!sandFam || (!astralTile && desert && /[#\/]/.test(ch));   // ice, water, planks and burnt ground keep their own colours
+        const palette = astralTile ? { top: "#3b2f6b", side: "#231c45", ink: "#cbb8ff" } : sandy ? sandInk(desert) : groundStyle(ch), pool = ch === "~", pillar = ch === "#";
         const height = E.geometry.heightAt(s, x, y);
         if (!continuous) {
         const southHeight = y + 1 < s.arena.h ? E.geometry.heightAt(s, x, y + 1) : 0;
@@ -4794,15 +4835,19 @@
           // Stratified retaining faces make a terrace read as built grade, not floating tiles.
           for (let level = 1; level < height; level++) { const yy = py + th - level * geo.riseY; g.strokeStyle = `${palette.ink}32`; g.beginPath(); g.moveTo(px + 4, yy); g.lineTo(px + tw - 4, yy); g.stroke(); }
         }
+        if (desert && !astralTile) { g.fillStyle = sandInk(desert).side; g.fillRect(px, py + 2, tw, th); }   // sand between the tiles, not sky
         g.fillStyle = palette.side; g.fillRect(px + 2, py + 2 + lip, tw - 4, th - 4);
         const tone = ((x * 13 + y * 7) % 5 - 2) * 3;
         const rgb = palette.top.match(/[0-9a-f]{2}/gi).map(v => Math.max(0, Math.min(255, parseInt(v, 16) + tone)));
         g.fillStyle = `rgb(${rgb.join(",")})`;
         roundRect(px + 2, py + 2, tw - 4, th - 4, 5); g.fill();
         g.save(); roundRect(px + 2, py + 2, tw - 4, th - 4, 5); g.clip();
+        const sand = sandFam && groundPicture(groundTileId(s, desert, x, y, sandFam), desert);
+        if (sand) { const iw = sand.naturalWidth || sand.width, ih = iw * desert.top; groundDrawn++; g.drawImage(sand, iw * 0.27, ih * 0.27, iw * 0.46, ih * 0.46, px + 2, py + 2, tw - 4, th - 4); }   // the middle of the block's upper face
         if (astralTile && MAPD) { const tex = worldSprite("objects", MAPD.astralFloor(x, y, s.seed || 0)); if (tex) { astralFloorsDrawn++; g.globalAlpha = 0.7; g.drawImage(tex, px + 2, py + 2, tw - 4, th - 4); g.globalAlpha = 1; } }   // cosmic floor (staged-art/cosmic-tiles-review)
         g.strokeStyle = `${palette.ink}66`; g.fillStyle = `${palette.ink}88`; g.lineWidth = 1;
         if (astralTile) { for (let i = 0; i < 3; i++) { const sx = px + 6 + ((x * 17 + y * 11 + i * 23) % Math.max(10, tw - 12)), sy = py + 5 + ((x * 7 + y * 13 + i * 11) % Math.max(8, th - 10)); g.globalAlpha = .35 + .45 * Math.abs(Math.sin(performance.now() / 900 + x * 1.7 + y * 2.3 + i)); g.fillRect(sx, sy, i ? 1.5 : 2.5, i ? 1.5 : 2.5); } g.globalAlpha = 1; }   // faint star glints
+        else if (sandFam) { /* the picture has its own ripples */ }
         else if (ch === ".") { g.strokeRect(px + tw * .48, py + 2, 1, th - 4); g.strokeRect(px + 2, py + th * .52, tw - 4, 1); }
         else if (ch === "," || ch === "m") { for (let i = 0; i < 4; i++) { const sx = px + 7 + ((x * 11 + y * 5 + i * 13) % Math.max(12, tw - 14)); const sy = py + 6 + ((i * 7 + x * 3) % Math.max(8, th - 12)); g.beginPath(); g.ellipse(sx, sy, ch === "m" ? 2.5 : 1.2, 1.3, i, 0, Math.PI * 2); g.fill(); } }
         else if (ch === "w" || pool) { g.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const yy = py + th * (.3 + i * .2); g.beginPath(); g.moveTo(px + tw * (.12 + (i % 2) * .12), yy); g.quadraticCurveTo(px + tw * .45, yy - 3, px + tw * .8, yy); g.stroke(); } }
@@ -4813,7 +4858,7 @@
         g.restore();
         }
         if (shade.has(`${x},${y}`)) { g.fillStyle = "rgba(16,35,25,.2)"; roundRect(px + 3, py + 3, tw - 6, th - 6, 5); g.fill(); }
-        if (height) { g.fillStyle = "#fff8"; g.font = `700 ${Math.round(tw * .14)}px ui-monospace, Menlo, monospace`; g.textAlign = "left"; g.fillText(`▲${height}`, px + 5, py + th * .28); }
+        if (height) { g.fillStyle = palette.label || "#fff8"; g.font = `700 ${Math.round(tw * .14)}px ui-monospace, Menlo, monospace`; g.textAlign = "left"; g.fillText(`▲${height}`, px + 5, py + th * .28); }
         if (ch === "=") { g.strokeStyle = "#c7bca966"; g.lineWidth = 2; g.beginPath(); g.moveTo(px + 3, py + th * .75); g.lineTo(px + tw - 3, py + th * .75); g.stroke(); }
         const f = o.fill.get(k([x, y])); if (f) { g.fillStyle = f; roundRect(px + 2, py + 2, tw - 4, th - 4, 5); g.fill(); }
         if (o.ring.has(k([x, y]))) { g.strokeStyle = "#ffe08a"; g.lineWidth = 2.5; roundRect(px + 4, py + 4, tw - 8, th - 8, 4); g.stroke(); }
@@ -5453,8 +5498,8 @@
     function drawPillar(x, y, tw, th, palette) {
       const w = tw * .54, h = th * .72, left = x + tw * .23, top = y - h * .35, skew = tw * .12;
       g.fillStyle = "#0007"; g.beginPath(); g.ellipse(x + tw / 2, y + th * .28, w * .72, th * .18, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#45434b"; g.beginPath(); g.moveTo(left, top + h * .18); g.lineTo(left + w, top + h * .18); g.lineTo(left + w, top + h); g.lineTo(left, top + h); g.closePath(); g.fill();
-      g.fillStyle = "#5b5860"; g.beginPath(); g.moveTo(left + w, top + h * .18); g.lineTo(left + w + skew, top); g.lineTo(left + w + skew, top + h * .82); g.lineTo(left + w, top + h); g.closePath(); g.fill();
+      g.fillStyle = palette.pillar?.[0] || "#45434b"; g.beginPath(); g.moveTo(left, top + h * .18); g.lineTo(left + w, top + h * .18); g.lineTo(left + w, top + h); g.lineTo(left, top + h); g.closePath(); g.fill();
+      g.fillStyle = palette.pillar?.[1] || "#5b5860"; g.beginPath(); g.moveTo(left + w, top + h * .18); g.lineTo(left + w + skew, top); g.lineTo(left + w + skew, top + h * .82); g.lineTo(left + w, top + h); g.closePath(); g.fill();
       g.fillStyle = palette.ink; g.beginPath(); g.moveTo(left, top + h * .18); g.lineTo(left + skew, top); g.lineTo(left + w + skew, top); g.lineTo(left + w, top + h * .18); g.closePath(); g.fill();
       g.strokeStyle = "#d0c8ba88"; g.lineWidth = 1; g.stroke();
     }
@@ -6054,6 +6099,7 @@
           const spent = p.shoveTurn === p.ownerTurns, short = p.tempo < cost;
           return [{ id: "shove", shove: true, ap: cost, label: `Shove · ${cost} AP`, off: !!p.status?.soothed || short || spent || !near,
             why: !near ? "Shove needs an adjacent opponent." : p.status?.soothed ? "You are soothed and cannot shove." : spent ? "Shove is spent until your next turn." : `Push an adjacent foe one tile; no direct damage. Once a turn.${short ? ` Needs ${cost} AP; you have ${p.tempo}.` : ""}` }]; })(),   // LB0: the Shove row, beside Guard in the Hand drawer
+        ...E.stringRows(s, p.id),   // Invisible Strings (Magenta MS2, MS3): the charges and their switch, each pull, or a string to cut
         ...Object.entries(s.rules.stance?.on ? s.rules.stance.names : {}).map(([line, name]) => { const St = s.rules.stance, on = p.status.stance?.line === line, held = !!p.status.grappled || !!p.status.held;
           return { id: `stance:${line}`, ap: St.ap, label: `${name}, the ${line} guard (${St.ap} AP)${on ? " · held" : ""}`, off: on || held || p.tempo < St.ap,
             why: `Halves attacks that come in ${line}: ${{ high: "aimed at the head, leaping, or from higher ground", middle: "any other attack on you alone, aimed at the arms or not aimed", low: "aimed at the legs" }[line]}. Holding it is free. Areas, fire and conditions go past every stance, and it never adds to a Guard. Being grabbed, thrown or routed ends it.${held ? " Someone is holding you." : ""}` }; }),
@@ -6069,7 +6115,7 @@
         }) : []),
         ...E.actionOptions(s, controlledId(s), "interact").map((c) => ({ id: `interact:${c.act.target.join(",")}`, at: c.act.target, ap: c.cost, label: c.label, off: c.off, why: c.off ? c.why : c.help })),   // IX1: only what is in reach (interact/interact.js); `at` lights its tile on the board
         ...(E.dig && s.rules.dig ? [(() => { const D = s.rules.dig, open = E.dig.tiles(s, p), ap = Math.round(E.dig.cost(s, p) * itemHeldMul());   // TD2: turn over the ground (the pack's own row is "Dig in Backpack")
-          return { id: "digGround", ap, label: `Dig the ground · ${ap} AP`, off: !open.length || p.tempo < ap, why: !open.length ? "There is no fresh ground to dig here." : digText(s, p, D, ap) + (p.tempo < ap ? ` Needs ${ap} AP; you have ${p.tempo}.` : "") }; })()] : []),
+          return { id: "digGround", ap, label: `Dig the ground · ${ap} AP`, off: !open.length || p.tempo < ap, why: !open.length ? E.dig.whyNone(s, p) : digText(s, p, D, ap) + (p.tempo < ap ? ` Needs ${ap} AP; you have ${p.tempo}.` : "") }; })()] : []),
         ...((s.fish || []).filter((f) => Math.max(Math.abs(f.x - p.x), Math.abs(f.y - p.y)) <= 1).slice(0, 1).map((f) => ({ id: `catchFish:${f.x},${f.y}`, label: `Catch a dream fish · ${s.rules.fish?.catchAp ?? 20} AP`,
           off: p.tempo < (s.rules.fish?.catchAp ?? 20), why: `Into your pack (eat it from Gear for +${s.rules.fish?.ultCharge ?? 20} ultimate charge); eaten at once if the pack is full.` }))),
         ...(E.findingNoteOptions ? E.findingNoteOptions(s,controlledId(s)).map(o=>({id:`finding:${o.id}`,label:`Record finding: ${o.name} · reaction`,off:(p.reaction??0)<=0,why:"Preserve this fact and its source in your field notebook; no technique practice is granted."})) : []),
@@ -6215,11 +6261,14 @@
       }
       return rows;
     }
-    // What the engine charges for an item: map items and hires always cost the utility action; the rest follow Cook.useCost
-    // (engine/actions.js useItem). itemAp is the base price (the row label; heldPrices scales labels itself). itemCost is
-    // the price the engine takes: in a Contact Reading hold every price is scaled, so greying, the "Not enough AP" reason
-    // and the help text all read itemCost and agree with each other and with spendTempo.
-    function itemAp(id) { const u = U.s.rules.actionCosts.utility, e = Loot.data.consumables[id]?.effect, pr = U.s.actors.player?.perkMods?.ranks?.packrat || 0, pack = (b) => (pr > 0 ? Math.min(b, Math.max(5, b - 2 * pr)) : b); return !Cook || !e || e.wild || e.hire ? pack(u) : Cook.useCost(id, u, U.s.actors.player); }   // the eater's Culinary Training and Packrat price the label too
+    // Item rows appear both in the Pack and in shortcuts. Quote the controlled eater's final price in both.
+    // Mark the label so heldPrices does not multiply it a second time or change numbers in the refusal.
+    function itemAp(id) {
+      const p = controlledFighter(U.s), u = U.s.rules.actionCosts.utility, e = Loot.data.consumables[id]?.effect;
+      if (Cook && e && !e.wild && !e.hire) return Cook.useCost(id, u, p);
+      const rank = p?.perkMods?.ranks?.packrat || 0;
+      return rank > 0 ? Math.min(u, Math.max(5, u - 2 * rank)) : u;
+    }
     function itemHeldMul() { return E.costMul(U.s, controlledId(U.s)) || 1; }
     function itemCost(id) { return Math.round(itemAp(id) * itemHeldMul()); }
     function maskLess(p) { return Loot.data.masks[p?.status?.mask?.id]?.effect?.survey || 0; }   // MSK1: the engine takes the same off (actions-observe.js maskLess)
@@ -6242,7 +6291,11 @@
     function itemHelpFor(id, tempo) {
       if (noBattleUse(id)) { const effect = PK?.sources?.[id]?.text || "A crafting material.", detail = Loot.data.equipment[id]?.passive ? "You don't use it: it works while you carry it." : "It has no use in a fight."; return { name: PK?.sources?.[id]?.name || id, effect, detail, text: `${effect} ${detail}` }; }
       const m = itemHeldMul(), H = Loot.data.itemHelp(id, { ap: itemCost(id), tempo, wild: W?.data.items[id], ultMax: U.s.rules.ultimateChargeMax });
-      return m === 1 ? H : { ...H, detail: `${H.detail} Held: costs ×${m}.`, text: `${H.text} Held: costs ×${m}.` };
+      if (m === 1) return H;
+      const who = controlledId(U.s), slimed = E.slimedCostMul(U.s, who) > 1;
+      const source = !slimed ? "Held" : E.heldCostMul(U.s, who) > 1 ? "Held and slimed" : "Slimed";
+      const note = `${source}: costs ×${m}.`;
+      return { ...H, detail: `${H.detail} ${note}`, text: `${H.text} ${note}` };
     }
     function subItems() {
       const s = U.s, p = controlledFighter(s), tooFar = (u) => u.id !== p.id && Math.max(Math.abs(u.x - p.x), Math.abs(u.y - p.y)) > 1;   // MEND/TEND are contact care (verbtech.js beside)
@@ -6272,8 +6325,14 @@
         ...(SL ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => ({ id: `reaper:${u.id}`, label: `Reaper's Seal ▸ ${u.name} · you die`, off: !SL.gateOf(s, u) || !SL.declarationOf(s, p) || p.tempo < SL.RULES.reaperAp || (p.pf || 0) < SL.offeringPhiFor(p), why: (!SL.declarationOf(s, p) ? "Name a precious ward first (Rituals ▸ Declare): the Reaper opens only to protect something precious. " : "") + "The mutual seal: caught outright, no bind to drop. You die with the knot tied." })) : []),
         ...(SL ? Object.values(s.actors).filter((u) => u.side === p.side && u.id !== p.id && !u.defeated).flatMap((u) => E.availableAbilities(s, controlledId(s)).map((x) => ({ id: `grant:${u.id}:${x.id}`, label: `Grant ${x.m.name} → ${u.name} · this battle`, off: p.tempo < SL.RULES.grantAp || (u.learned || []).includes(x.id), why: "For this battle: the ally keeps the technique until the fight ends. No level is charged." }))) : []),
         ...(root.ConceptCombatVows ? [oathRow(s, p)] : [])]);   // technique stances ride here too (Muse-2, 2026-10-21)
-      if (U.menu === "items") return (p.inventory || []).map((id, i) => { const ap = itemAp(id), cost = itemCost(id), self = selfItem(id), H = itemHelpFor(id, p.tempo);
-        return { id: `${id}:${i}`, item: id, heading: H.name, help: H.text, helpEffect: H.effect, helpDetail: H.detail, label: noBattleUse(id) ? `${H.name} · ${Loot.data.equipment[id]?.passive ? "works while carried" : "no use in a fight"}` : Loot.data.consumables[id]?.effect?.negateHit ? `${H.name} · works by itself` : `${Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id} · ${ap} AP${Loot.data.consumables[id]?.effect?.observe ? " · then Observe" : self ? "" : " · choose a tile"}`, off: noBattleUse(id) || !!Loot.data.consumables[id]?.effect?.negateHit || p.tempo < cost }; });
+      if (U.menu === "items") return (p.inventory || []).map((id, i) => { const cost = itemCost(id), self = selfItem(id), H = itemHelpFor(id, p.tempo);
+        // Ask the same engine preview as the AI. Keep the effect and price when a full eater has no benefit.
+        const check = self && Cook?.prepOf(id) === "dish" ? E.preview(s, { type: "useItem", actor: p.id, item: id, target: [p.x, p.y] }) : null;
+        const why = check && !check.ok ? check.error : "";
+        const label = noBattleUse(id) ? `${H.name} · ${Loot.data.equipment[id]?.passive ? "works while carried" : "no use in a fight"}` : Loot.data.consumables[id]?.effect?.negateHit ? `${H.name} · works by itself` : `${Loot.data.consumables[id]?.name || W?.data.items[id]?.name || id} · ${cost} AP${Loot.data.consumables[id]?.effect?.observe ? " · then Observe" : self ? "" : " · choose a tile"}`;
+        const detail = why ? `${why} ${H.detail}` : H.detail;
+        return { id: `${id}:${i}`, item: id, heading: H.name, help: why ? `${H.effect} ${detail}` : H.text, helpEffect: H.effect, helpDetail: detail,
+          priceFinal: true, commandLabel: label, label: why && p.tempo >= cost ? `${label} · ${why}` : label, why, off: !!why || noBattleUse(id) || !!Loot.data.consumables[id]?.effect?.negateHit || p.tempo < cost }; });
       if (U.menu === "masks") return (p.masks || []).map((id) => { const m = Loot.data.masks[id], on = p.status?.mask?.id === id, r = E.preview(s, { type: "useItem", actor: p.id, item: id, target: [p.x, p.y] }), ap = Math.round(s.rules.actionCosts.utility * itemHeldMul());   // the engine's own refusal greys a row
         return { id: `mask:${id}`, mask: id, label: on ? `Take off the ${m.name} · free` : `Don the ${m.name} · ${ap} AP`, why: `${r.ok ? "" : `${r.error} `}${Loot.data.itemHelp(id).text}`, off: !r.ok }; });
       if (U.menu === "attend") return Object.keys(GST?.SPIRITS || {}).map((kind) => ({ id: `attend:${kind}`, kind, label: GST.SPIRITS[kind].name, why: GST.SPIRITS[kind].text }));
@@ -6570,7 +6629,7 @@
     function commandIndex() {
       const s = U.s; if (!s || s.outcome) return [];
       const saved = U.menu, gate = (rows) => apGate(rows, controlledFighter(s)?.tempo ?? 0, E.costMul(s, controlledId(s)), controlledFighter(s)?.lf), flat = gate(rootItems()), out = [];
-      const entry = (ctx, it, path, parentOff) => ({ key: `${ctx}|${it.id}`, ctx, id: it.id, label: it.label, path, help: menuHelp(it) || "", off: !!it.off || !!parentOff,
+      const entry = (ctx, it, path, parentOff) => ({ key: `${ctx}|${it.id}`, ctx, id: it.id, label: it.commandLabel || it.label, path, help: menuHelp(it) || "", off: !!it.off || !!parentOff,
         why: it.why || "", cost: it.x ? `${it.x.m.tempoCost} AP · ${it.x.m.cost} ΦF${lfLabel(it.x.m)}` : "" });
       for (const it of flat) if (!it.drawer && !SUBMENUS.includes(it.id)) out.push(entry("root", it, drawerOf(it)?.title || ""));
       try {
@@ -6797,6 +6856,8 @@
         if (it.id === "guard") return act({ type: "guard", actor: "player" });
         if (it.id === "digGround") { const s = U.s, p = controlledFighter(s), legal = E.dig.tiles(s, p).map((at) => ({ at, tiles: [at] })); U.mode = "target"; U.sel = { dig: true, tg: { range: legal.map((q) => q.at), legal } }; U.cursor = legal[0]?.at || [p.x, p.y]; return render(); }   // TD2: pick the tile to turn over
         if (it.id === "shove") { const tg = shoveTargeting(); U.mode = "target"; U.sel = { shove: true, tg }; U.cursor = tg.legal[0]?.at || [p.x, p.y]; return render(); }   // LB0: pick the foe to push; the cursor starts on the first ringed foe
+        if (it.tiles && it.id?.startsWith("strings:")) { const legal = it.tiles.map((at) => ({ at, tiles: [at] })); U.mode = "target"; U.sel = { pullString: it.act, tg: { range: it.tiles, legal } }; U.cursor = it.tiles[0] || [p.x, p.y]; return render(); }   // MS3: pick where the pull lands
+        if (it.id?.startsWith("strings:")) return act(it.act);
         if (it.id?.startsWith("stance:")) return act({ type: "stance", actor: "player", line: it.id.slice(7) });
         if (it.id === "overwatch") return act({ type: "overwatch", actor: "player" });
         if (it.id === "pet") return act({ type: "pet", actor: "player", target: it.target });
@@ -6910,8 +6971,8 @@
           U.menuFrom = "items"; U.menu = "observe"; U.menuIndex = 0; render(); return;
         }
         if (selfItem(it.item)) { const ok = act({ type: "useItem", actor: "player", item: it.item, target: [p.x, p.y] }); if (ok) U.menu = "root"; return; }   // food and drink: no tile to pick
-        const effect = Loot.data.consumables[it.item]?.effect || {}, range = effect.placeBarrier || effect.blockSightTiles || effect.observe ? 4 : (W?.data.items[it.item]?.range || 0), legal = [];
-        for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) if (E.geometry.dist(s, p.x, p.y, x, y) <= range) legal.push({ at: [x, y] });
+        const effect = Loot.data.consumables[it.item]?.effect || {}, range = effect.blast ? effect.blast.range : effect.sample ? 1 : effect.placeBarrier || effect.blockSightTiles || effect.observe ? 4 : (W?.data.items[it.item]?.range || 0), legal = [];
+        for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) if (E.geometry.dist(s, p.x, p.y, x, y) <= range && (!(effect.blast || effect.sample) || E.preview(s, { type: "useItem", actor: p.id, item: it.item, target: [x, y] }).ok)) legal.push({ at: [x, y] });
         U.mode = "target"; U.menu = "root"; U.sel = { item: it.item, tg: { range: legal.map(l => l.at), legal } }; U.cursor = [p.x, p.y]; return render();
       }
       if (U.menu === "drop") return act({ type: "dropItem", actor: "player", item: it.drop });
@@ -7197,7 +7258,7 @@
       const d = (o) => E.geometry.dist(s, p.x, p.y, o.x, o.y), fam = (o) => s.communion.familiarity[o.id] || 0;
       const spend = Math.max(CM.rules.observeStep, Math.min(CM.rules.observeMax, Math.floor((U.observeInvest || 0) / CM.rules.observeStep) * CM.rules.observeStep));
       const active = Object.values(s.actors).filter((x) => x.communed && x.communed.owner === "player" && !x.defeated).length;
-      const list = (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !s.communion.closed[o.id] && CM.profile(o.type) && d(o) <= CM.rules.observeRange)
+      const list = (s.arena.objects || []).filter((o) => o.kind === "plant" && o.hp > 0 && !o.dead && !s.communion.closed[o.id] && CM.profile(o.type) && d(o) <= CM.rules.observeRange+(p.passives?.studyRangeAdd||0))
         .sort((a, b) => d(a) - d(b)).slice(0, 6);
       return { s, p, d, fam, spend, active, list };
     }
@@ -7243,7 +7304,7 @@
       const d = (o) => E.geometry.dist(s, p.x, p.y, o.x, o.y), fam = (o) => s.tsukumogami.familiarity[o.wreckId || o.id] || 0;
       const spend = Math.max(TK.rules.observeStep, Math.min(TK.rules.observeMax, Math.floor((U.observeInvest || 0) / TK.rules.observeStep) * TK.rules.observeStep));
       const active = Object.values(s.actors).filter((x) => x.awakened && x.awakened.owner === "player" && !x.defeated).length;
-      const ordered = (s.arena.objects || []).filter((o) => o.kind === "object" && o.hp > 0 && TK.profile(o.type) && d(o) <= TK.rules.observeRange)
+      const ordered = (s.arena.objects || []).filter((o) => o.kind === "object" && o.hp > 0 && TK.profile(o.type) && d(o) <= TK.rules.observeRange+(p.passives?.studyRangeAdd||0))
         .sort((a, b) => d(a) - d(b));
       const list = ordered.filter((o, i) => !o.wreckId || ordered.findIndex((p) => p.wreckId === o.wreckId) === i).slice(0, 6);
       return { s, p, d, fam, spend, active, list };
@@ -7400,6 +7461,7 @@
         if (U.sel.throwAt) return act({ type: "throw", actor: "player", pick: U.sel.pick, at });
         if (U.sel.grapple) return act({ type: "grapple", actor: "player", target: at });
         if (U.sel.dig) { const no = E.dig.refusal(U.s, controlledFighter(U.s), at); return no ? flashTip(no) : act({ type: "digGround", actor: controlledId(U.s), at }); }   // TD2
+        if (U.sel.pullString) return act({ ...U.sel.pullString, to: at });   // MS3
         if (U.sel.shove) return act({ type: "shove", actor: "player", target: at });   // LB0
 
         if (U.sel.palingenesis) return act({ type: "palingenesis", actor: "player", at, burn: !!U.sel.burn });

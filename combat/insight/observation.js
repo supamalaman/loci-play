@@ -206,7 +206,7 @@
       if(f>=p.need&&d<=h.Communion.rules.range&&a.tempo>=h.Communion.rules.communeAp){
         const q=h.Communion.questionFor(o,s.seed);   // Observe teaches: the same pinned question the engine asks
         if(q)out.push({action:{type:"commune",actor:a.id,object:o.id,questionId:q.id,answer:q.answer},value:36+(botanist(a)?8:0)+Math.min(8,p.hp/5)});
-      }else if(f<p.need&&d<=h.Communion.rules.observeRange&&(d<=1||h.hasSight(s,a.x,a.y,o.x,o.y))&&a.tempo>=h.Communion.rules.observeStep){
+      }else if(f<p.need&&d<=h.Communion.rules.observeRange+(a.passives?.studyRangeAdd||0)&&(d<=1||h.hasSight(s,a.x,a.y,o.x,o.y))&&a.tempo>=h.Communion.rules.observeStep){
         const bonus=(has(a,"hiker")?h.Communion.rules.hikerBonus:0)+(has(a,"botanist")?h.Communion.rules.botanist.observeBonus:0);
         const invest=Math.min(h.Communion.rules.observeMax,Math.max(h.Communion.rules.observeStep,(p.need-f-bonus)*h.Communion.rules.observeStep));
         if(a.tempo>=invest)out.push({action:{type:"observePlant",actor:a.id,object:o.id,invest},value:((botanist(a)?26:14)-Math.min(8,goal.path.length-1))*(inDanger(s,a)?DANGER_MUL:1)});
@@ -240,7 +240,7 @@
       if(f>=p.need&&d<=h.Tsukumogami.rules.range&&a.tempo>=h.Tsukumogami.rules.communeAp){
         const q=h.Tsukumogami.questionFor(o,s.seed);   // Observe teaches: the same pinned question the engine asks
         if(q)out.push({action:{type:"communeStructure",actor:a.id,object:o.id,questionId:q.id,answer:q.answer},value:30+h.Tsukumogami.rules.strikeBySize[p.size]*h.Tsukumogami.rules.rounds-p.phi*2});
-      }else if(f<p.need&&d<=h.Tsukumogami.rules.observeRange&&(d<=1||h.hasSight(s,a.x,a.y,o.x,o.y))&&a.tempo>=h.Tsukumogami.rules.observeStep){
+      }else if(f<p.need&&d<=h.Tsukumogami.rules.observeRange+(a.passives?.studyRangeAdd||0)&&(d<=1||h.hasSight(s,a.x,a.y,o.x,o.y))&&a.tempo>=h.Tsukumogami.rules.observeStep){
         const invest=Math.min(h.Tsukumogami.rules.observeMax,Math.max(h.Tsukumogami.rules.observeStep,(p.need-f)*h.Tsukumogami.rules.observeStep));
         if(a.tempo>=invest)out.push({action:{type:"observeStructure",actor:a.id,object:o.id,invest},value:(26-Math.min(8,goal.path.length-1))*(inDanger(s,a)?DANGER_MUL:1)});
       }

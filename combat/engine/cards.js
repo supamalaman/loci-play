@@ -360,7 +360,7 @@
         if (c.mode === "strike") {
           const foes = foesOf(s, a).filter((t) => !H.Kaipo?.is(t) && dist(s, a.x, a.y, t.x, t.y) <= R.reach && visibleFoe(s, a, t)).sort((p, q) => dist(s, a.x, a.y, p.x, p.y) - dist(s, a.x, a.y, q.x, q.y) || (p.id < q.id ? -1 : 1));
           if (!foes.length) break;
-          hit(s, a, foes[0], instOf("nigredo"), c.potency, [], { label: `${a.name}'s blow`, damageType: "nigredo" });
+          hit(s, a, foes[0], instOf("nigredo"), c.potency, [], { label: `${a.name}'s blow`, damageType: "nigredo", aimed: true });
         } else {
           const mates = Object.values(s.actors).filter((u) => u.id !== a.id && u.side === a.side && !u.defeated && !u.escaped && !u.notArrived && dist(s, a.x, a.y, u.x, u.y) <= R.reach)
             .sort((p, q) => foeFrac(p) - foeFrac(q) || (p.id < q.id ? -1 : 1));
@@ -468,10 +468,14 @@
 
     // ── playing ──
     const nameless = (u) => u.name || "A unit";
+    // Invisible Strings (Magenta MS2): a card that deals a blow to one unit is one attack on them. Slipped, nothing of it reaches them, whatever order it is printed in; what it does for its player still happens.
+    const slipsCard = (s, a, t, card) => { const blow = card.effects.find((e) => e.key === "damage"); return !!blow && !!t && !t.defeated && !!H.ClassRuntime?.magenta?.slip?.(s, a, t, instOf(blow.type), blow.potency, H, { aimed: true }); };
     function resolve(s, a, card, target) {
       const L = lib(), t = target ? H.actorAt(s, target[0], target[1]) || Object.values(s.actors).find((u) => !u.defeated && u.x === target[0] && u.y === target[1]) : null;
       if (card.readings) { if (t && !t.defeated) PR().seal(s, a, card, t, H); return; }   // Prophecy S1: the card seals; its readings resolve on the target's next turn (prophecy/prophecy.js)
+      const gone = slipsCard(s, a, t, card);
       for (const e of card.effects) {
+        if (gone && RIP_VICTIM.includes(e.key)) continue;
         if (e.key === "damage") {
           if (!t || t.defeated) continue;
           const potency = e.potency + showBonus(s, a, t, e.potency) + battlerBonus(a, card, e);
@@ -621,6 +625,7 @@
       cp.depth += 1;
       try {
         const dmg = card?.effects.find((e) => e.key === "damage");
+        if (dmg && slipsCard(s, a, obs, card)) return;
         if (dmg) hit(s, a, obs, instOf(inst.damageType), inst.potency + showBonus(s, a, obs, inst.potency) + battlerBonus(a, card, dmg), [], { label: "A hidden blow", damageType: inst.damageType });   // the same blow a normal fire deals (the shown-hand bonus included)
         const control = (card?.effects || []).filter((e) => RIP_VICTIM.includes(e.key) && e.key !== "damage");
         if (control.length && !obs.defeated) resolve(s, a, { ...card, effects: control }, [obs.x, obs.y]);

@@ -36,6 +36,13 @@
     // on their own tile or one beside them they can see, once a tile a battle (Second Shovelful: one retry of your own miss). s.dugTiles: which tiles are turned over, by whom, and whether it missed. s.caches: buried things a
     // Treasure Hunter's Survey spoke of ({ at, side, truth, proved }), which last until they are settled or dug up. They are not s.rumors: those
     // fade in two rounds and other techniques read them. The numbers are rules.dig in content.js.
+    // Marine Chemist MC2: a thrown item. Everyone on the tile and the four beside it, either side and wild creatures too; the ground is left alone.
+    function blast(s, a, item, b, [x, y]) {
+      const tiles = [[x, y], [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(([tx, ty]) => inside(s, tx, ty) && !tileAt(s, tx, ty).blocksMove);
+      const caught = [...new Set(tiles.map(([tx, ty]) => H.unitAt(s, tx, ty)).filter((u) => u && !u.defeated && !u.status?.buried))];
+      log(s, { kind: "item", actor: a.id, tiles, text: `${a.name} throws the ${item.name.toLowerCase()} at (${x},${y})${caught.length ? "" : ": nobody is caught"}.` });
+      for (const u of caught) if (!u.defeated) H.hit(s, a, u, null, b.potency, [`${item.name}: ${b.potency} to everyone in the burst.`], { label: item.name, damageType: b.damageType });
+    }
     const R = (s) => s.rules.dig, SHOVEL = "diggersShovel";
     const isHunter = (u) => u?.character === "treasure_hunter", at2 = (q, x, y) => q[0] === x && q[1] === y;
     // A rumor belongs to the side that heard it. A cache Verify has proved was said aloud, so it is there for whoever digs next.
@@ -92,6 +99,10 @@
       const t = tileAt(s, x, y), o = (s.arena.objects || []).find((q) => q.x === x && q.y === y && q.hp !== 0);
       return t.blocksMove || H.waterAt(s, x, y) || (t.tags || []).some((g) => ["water", "bridge", "structure", "floe", "ice"].includes(g)) || !!barrierAt(s, x, y) || (!!o && (o.blocksMove || o.form !== "groundcover"));
     };
+    // R-20261225-130: a hard floor (paving, metal, a stair, a wall top, bare stone) can't be dug. Soil over it can, and so can rubble. Land only:
+    // the astral realm, the sunken ruins and a drift-ice bank (snow) are drawn with the paving tile, but nobody built them.
+    const hardFloor = (s, x, y) => { if (s.arena.archetype === "floe" || ["pocket", "deep"].includes(H.astralRegionOf?.(s, x, y))) return false; const tags = tileAt(s, x, y).tags || []; return tags.includes("hard") && !tags.includes("soil") && !tags.includes("rubble"); };
+    const HARD_FLOOR = "The floor here is too hard to dig. Try soil, sand, snow or rubble.";
     const holdsRetry = (s, a) => (a.perkMods?.ranks?.secondShovelful || 0) >= 1 && !s.digRetries?.[a.id];
     const digLimit = (s, a) => `Each tile can be dug once.${holdsRetry(s, a) ? " Second Shovelful can retry one miss." : ""}`;   // the words on the menu row and the Dig panel
     function canRetryDig(s, a, k) {
@@ -105,12 +116,14 @@
       if (dist(s, a.x, a.y, x, y) > 1 || !hasSight(s, a.x, a.y, x, y)) return "Dig where you stand, or on a tile beside you that you can see.";
       if ((s.site?.tiles || []).some((q) => at2(q, x, y))) return "This is a dig site. Document it; its layers aren't to be dug by chance.";
       if (closed(s, x, y)) return "There is no open ground to dig here.";
+      if (hardFloor(s, x, y)) return HARD_FLOOR;
       if (on && on.id !== a.id) return "Someone is standing there.";   // no name: they may be hidden
       if (s.dugTiles?.[`${x},${y}`] && !canRetryDig(s, a, `${x},${y}`)) return "This ground has already been dug.";
       if ((s.arena.pickups || []).some((q) => q.x === x && q.y === y)) return "Something is already lying there. Pick it up first.";
       return null;
     }
     H.Dig = {
+      whyNone: (s, a) => hardFloor(s, a.x, a.y) ? HARD_FLOOR : "There is no fresh ground to dig here.",   // the greyed Dig button, when no tile in reach can be dug
       cost: digCost, odds: digOdds, refusal: digNo, limit: digLimit, earnsFind,
       tiles: (s, a) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [a.x + dx, a.y + dy]).filter((at) => !digNo(s, a, at)),
       // His Survey also reads the ground (engine/resolve.js): one cache on open ground within reach, as uncertain as any rumor, while his side has none unsettled.
@@ -119,7 +132,7 @@
         if (s.preview || !R(s) || !isHunter(a) || (s.caches || []).some((c) => c.side === a.side && !c.proved)) return false;
         const site = new Set((s.site?.tiles || []).map((q) => q.join(","))), open = [];
         for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++)
-          if (dist(s, a.x, a.y, x, y) <= F.surveyRange && !at2([a.x, a.y], x, y) && !closed(s, x, y) && !actorAt(s, x, y) && !site.has(`${x},${y}`) && !s.dugTiles?.[`${x},${y}`]
+          if (dist(s, a.x, a.y, x, y) <= F.surveyRange && !at2([a.x, a.y], x, y) && !closed(s, x, y) && !hardFloor(s, x, y) && !actorAt(s, x, y) && !site.has(`${x},${y}`) && !s.dugTiles?.[`${x},${y}`]
             && !cacheAt(s, a.side, x, y) && !(s.arena.pickups || []).some((q) => q.x === x && q.y === y)) open.push([x, y]);
         if (!open.length) return false;
         const tag = `${s.seed}:cache:${a.id}:${s.round}:${Object.keys(s.dugTiles || {}).length}`, at = open[Math.floor(H.seededChance(`${tag}:tile`) * open.length)];
@@ -233,7 +246,7 @@
       playCard(s, a, act) { return H.Cards.play(s, a, act); },
       showHand(s, a) { return H.Cards.showHand(s, a); },
       useItem(s, a, act) {
-        const USABLE = new Set(["hire", "heal", "phiForce", "healAdjacentAllies", "actionPoints", "observe", "placeBarrier", "blockSightTiles", "ultCharge", "autoCorrectQuestion"]);   // effect keys this handler applies; S4/S5 extend it as they wire theirs
+        const USABLE = new Set(["hire", "heal", "phiForce", "healAdjacentAllies", "actionPoints", "observe", "placeBarrier", "blockSightTiles", "ultCharge", "autoCorrectQuestion", "blast", "sample"]);   // effect keys this handler applies; S4/S5 extend it as they wire theirs
         const item = act.item, at = act.target || [a.x, a.y];
         const held = (x) => x && (x.until == null || x.until >= a.ownerTurns);
         if(a.status?.scribedItemLock?.expiresAt>a.ownerTurns) return "Items are restricted by a scribed effect.";
@@ -260,17 +273,24 @@
           }
           if (effect.negateHit) return `${accountItem.name} works by itself: carry it.`;
           if (!Object.keys(effect).some((k) => USABLE.has(k))) return `${accountItem.name} cannot be used in a fight.`;   // flower-jars S2: unwired keys refuse instead of consuming silently
-          const range = effect.placeBarrier || effect.blockSightTiles || effect.observe ? 4 : 0;
+          const range = effect.blast ? effect.blast.range : effect.sample ? 1 : effect.placeBarrier || effect.blockSightTiles || effect.observe ? 4 : 0;
           if (!inside(s, at[0], at[1]) || dist(s, a.x, a.y, at[0], at[1]) > range) return `Choose a tile within ${range} spaces.`;
+          if (effect.blast && !hasSight(s, a.x, a.y, at[0], at[1])) return `You need to see where the ${accountItem.name.toLowerCase()} lands.`;
+          const sample = effect.sample ? H.sampleAt(s, a, at, effect.sample) : null;   // Marine Chemist MC2: actions-observe.js
+          if (sample?.error) return sample.error;
           const hurtBeside = effect.healAdjacentAllies ? Object.values(s.actors).filter((u) => u.id !== a.id && u.side === a.side && !u.defeated && !u.notArrived && !u.status?.buried && u.lf < u.maxLF && Math.max(Math.abs(u.x - a.x), Math.abs(u.y - a.y)) <= 1) : [];
           const lfFull = effect.heal && a.lf >= a.maxLF, pfFull = effect.phiForce && a.pf >= a.maxPF;
           const buff = accountItem.buff;
           const otherBenefit = buff && (buff.kind !== "clear" || a.status.poison);
-          if (lfFull && !otherBenefit && !hurtBeside.length && (!effect.phiForce || pfFull)) return "Life Force is already full.";
+          const kitchen = Cooking(), useAp = kitchen?.useCost(item, s.rules.actionCosts.utility, a) ?? s.rules.actionCosts.utility;
+          if (lfFull && !otherBenefit && !hurtBeside.length && (!effect.phiForce || pfFull)) {
+            if (!effect.actionPoints || kitchen?.prepOf(item) !== "dish") return "Life Force is already full.";
+            // Only a net AP gain still helps. Match spendTempo's rounding, then let it charge the base price once.
+            if (effect.actionPoints <= Math.round(useAp * H.costMul(s, a))) return "It gives no more action points than it costs to eat.";
+          }
           if (pfFull && !otherBenefit && !effect.heal) return "ΦF is already full.";
           if (effect.ultCharge && (a.ultimateCharge || 0) >= s.rules.ultimateChargeMax) return "Your ultimate charge is already full.";
           if (effect.placeBarrier && (actorAt(s, at[0], at[1]) || barrierAt(s, at[0], at[1]) || tileAt(s, at[0], at[1]).blocksMove)) return `Choose an empty floor tile for the ${accountItem.name.toLowerCase()}.`;
-          const useAp = Cooking()?.useCost(item, s.rules.actionCosts.utility, a) ?? s.rules.actionCosts.utility;   // food by preparation, other consumables 10 AP or 5 for legendary (account/cooking.js)
           const spendError = spendTempo(s, a, useAp, `Use ${accountItem.name}`); if (spendError) return spendError;
           a.inventory.splice(a.inventory.indexOf(item), 1);
           // Only a paid use may replace the user's previous item buff. It belongs to this battle.
@@ -294,6 +314,8 @@
           if (effect.observe) { s.surveyFlag = (s.surveyFlag || 0) + effect.observe; log(s, { kind: "item", actor: a.id, text: `${accountItem.name} is ready to reveal one enemy technique; choose Observe next.` }); }
           if (effect.placeBarrier) { const b = effect.placeBarrier; s.barriers.push({ id: "b" + (++s.seq), owner: a.id, x: at[0], y: at[1], protection: b.protection, duration: b.duration, expiresAt: a.ownerTurns + b.duration, concept: "barrier" }); log(s, { kind: "item", actor: a.id, tiles: [at], text: `${accountItem.name} places a ${b.protection}-protection wall at (${at[0]},${at[1]}).` }); }
           if (effect.blockSightTiles) { const b = effect.blockSightTiles, tiles = []; for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) if (dist(s, at[0], at[1], x, y) <= b.radius) { tiles.push([x,y]); s.barriers.push({ id: "b" + (++s.seq), owner: a.id, x, y, protection: 0, duration: b.duration, expiresAt: a.ownerTurns + b.duration, concept: "smoke", blocksSight: true }); } log(s, { kind: "item", actor: a.id, tiles, text: `${accountItem.name} releases sight-blocking smoke around (${at[0]},${at[1]}).` }); }
+          if (sample) { const no = sample.take(); if (typeof no === "string") return no; }
+          if (effect.blast) blast(s, a, accountItem, effect.blast, at);
           if (effect.autoCorrectQuestion) { s.summonQuestionBoost += effect.autoCorrectQuestion; log(s, { kind: "item", actor: a.id, text: `${accountItem.name} guarantees your next summon question.` }); }
           hermitCharge(s, a, "eat");   // Eat Good: a consumed consumable
           Orders?.()?.onEat(s, a, item);   // Crossings K1: eating a dish an ally served is a deed (onEat skips previews)
@@ -379,7 +401,7 @@
         const itemName = (item) => accountItems?.consumables?.[item]?.name || accountItems?.masks?.[item]?.name || wildRules?.data?.items?.[item]?.name || pickupRules?.sources?.[item]?.name || item;
         const itemRange = (item) => {
           const effect = accountItems?.consumables?.[item]?.effect;
-          if (effect && !effect.wild) return (effect.placeBarrier || effect.blockSightTiles || effect.observe) ? 4 : 0;
+          if (effect && !effect.wild) return effect.blast ? effect.blast.range : effect.sample ? 1 : (effect.placeBarrier || effect.blockSightTiles || effect.observe) ? 4 : 0;
           return wildRules?.data?.items?.[effect?.wild || item]?.range ?? 0;
         };
         const itemCost = (item) => {
@@ -406,10 +428,11 @@
         for (const act of refRows(s, a, extra, "useItem")) push(act);
         for (const item of [...(a.inventory || []), ...(a.masks || [])]) push({ type: "useItem", actor: a.id, item, target: [a.x, a.y] });
         for (const item of (a.inventory || [])) {
-          if (itemRange(item) !== 4) continue;
+          const reach = itemRange(item), aimed = accountItems?.consumables?.[item]?.effect || {};
+          if (reach !== 4 && !aimed.blast && !aimed.sample) continue;
           for (const u of Object.values(s.actors)) {
             if (u.defeated || u.id === a.id) continue;
-            if (dist(s, a.x, a.y, u.x, u.y) <= 4) push({ type: "useItem", actor: a.id, item, target: [u.x, u.y] });
+            if (dist(s, a.x, a.y, u.x, u.y) <= reach) push({ type: "useItem", actor: a.id, item, target: [u.x, u.y] });
           }
         }
         return rows;

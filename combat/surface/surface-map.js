@@ -1,7 +1,7 @@
 "use strict";
 // Forum's small map (R-20261223-37): where everyone stands, in the stage's top corner, and the same map grown so the player can pick
 // an exact tile. One part for both uses: a caller gives it the tiles that can be picked and what each says, and it draws and names them.
-// Moving is its first caller; aiming an ability is the next (FS4). It reads the engine's answers and changes nothing.
+// Moving is its first caller; aiming a technique at the ground is the other (FS4). It reads the engine's answers and changes nothing.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./surface.js"), () => require("../stealth/stealth.js"));
   else root.ConceptCombatSurfaceMap = factory(root.ConceptCombatSurface, () => root.ConceptCombatStealth);
@@ -50,7 +50,7 @@
   // way stays a secret, and it names foes already in sight and nobody else.
   function inRangeFrom(E, s, id, choice) {
     const me = s.actors[id], there = { ...s, actors: { ...s.actors, [id]: { ...me, x: choice.at[0], y: choice.at[1], tempo: me.tempo - choice.apCost } } }, by = new Map();
-    for (const a of SF.abilitiesFor(E, there, id)) for (const t of a.targets) {
+    for (const a of SF.abilitiesFor(E, there, id, { ground: false })) for (const t of a.targets) {
       const u = s.actors[t.unitId]; if (!u || u.side === me.side || u.side === "bystander" || !seen(E, s, id, u)) continue;
       if (!by.has(u.id)) by.set(u.id, { name: u.name, abilities: [] }); by.get(u.id).abilities.push(a.name);
     }
@@ -63,15 +63,15 @@
       return u.who === "foe" ? `<path class="is-foe" data-mark="${esc(u.id)}" d="M${cx} ${cy - r * 1.25}L${cx + r * 1.25} ${cy}L${cx} ${cy + r * 1.25}L${cx - r * 1.25} ${cy}Z"/>` : `<circle class="is-${u.who}" data-mark="${esc(u.id)}" cx="${cx}" cy="${cy}" r="${r}"/>`; };
     return `<svg viewBox="0 0 ${view.cols} ${view.rows}" aria-hidden="true">${view.tiles.map((t) => `<rect class="is-${t.kind}" x="${t.x}" y="${t.y}" width="1" height="1"/>`).join("")}${view.units.map(mark).join("")}</svg>`;
   }
-  // The large one. choices: [{ at, apCost }]; pick: "x,y" or null; cursor: the tile the keys are on; sprite(unit) -> html.
-  function bigHtml(view, { choices = [], pick = null, cursor = null, sprite = () => "" } = {}) {
-    const can = new Map(choices.map((c) => [keyOf(c.at), c])), who = new Map(view.units.map((u) => [`${u.x},${u.y}`, u]));
+  // The large one. choices: [{ at, apCost }], with no apCost when every tile costs the same (aiming); covers: the tiles the picked one would touch; pick: "x,y" or null; cursor: the tile the keys are on; sprite(unit) -> html.
+  function bigHtml(view, { choices = [], pick = null, cursor = null, covers = [], sprite = () => "" } = {}) {
+    const can = new Map(choices.map((c) => [keyOf(c.at), c])), touched = new Set(covers.map(keyOf)), who = new Map(view.units.map((u) => [`${u.x},${u.y}`, u]));
     const cover = (x, y) => view.units.find((u) => x >= u.x && x < u.x + u.w && y >= u.y && y < u.y + u.h);
     return `<div class="cc-surface-tiles" role="group" aria-label="The ground, ${view.cols} by ${view.rows}" style="--cols:${view.cols};--rows:${view.rows}">${view.tiles.map((t) => {
       const k = keyOf([t.x, t.y]), c = can.get(k), on = cover(t.x, t.y), here = who.get(k);
-      const words = [`Column ${t.x + 1}, row ${t.y + 1}`, on ? (on.who === "me" ? "you" : on.name) : GROUND[t.kind], c ? `${c.apCost} AP` : on ? "" : "out of reach"].filter(Boolean).join(", ");
-      return `<button type="button" class="cc-surface-tile is-${t.kind}${c ? " is-can" : ""}${k === pick ? " is-pick" : ""}" data-map-at="${k}" aria-label="${esc(words)}"${c ? ` aria-pressed="${k === pick}"` : ' aria-disabled="true"'} tabindex="${k === cursor ? 0 : -1}">`
-        + `${here ? `<span class="cc-surface-tile-unit is-${here.who}" data-map-unit="${esc(here.id)}" style="--w:${here.w};--h:${here.h}">${sprite(here)}</span>` : c ? `<small>${c.apCost}</small>` : ""}</button>`;
+      const words = [`Column ${t.x + 1}, row ${t.y + 1}`, on ? (on.who === "me" ? "you" : on.name) : GROUND[t.kind], c ? (c.apCost == null ? "you can aim here" : `${c.apCost} AP`) : on ? "" : "out of reach"].filter(Boolean).join(", ");
+      return `<button type="button" class="cc-surface-tile is-${t.kind}${c ? " is-can" : ""}${k === pick ? " is-pick" : ""}${touched.has(k) ? " is-touched" : ""}" data-map-at="${k}" aria-label="${esc(words)}"${c ? ` aria-pressed="${k === pick}"` : ' aria-disabled="true"'} tabindex="${k === cursor ? 0 : -1}">`
+        + `${here ? `<span class="cc-surface-tile-unit is-${here.who}" data-map-unit="${esc(here.id)}" style="--w:${here.w};--h:${here.h}">${sprite(here)}</span>` : c && c.apCost != null ? `<small>${c.apCost}</small>` : ""}</button>`;
     }).join("")}</div>`;
   }
   // The small map's spoken name: the nearest foe on it, so it tells a listener what the picture shows and no more.
@@ -88,11 +88,18 @@
     if (view.unseen) out.push(view.unseen === 1 ? "One foe is out of sight." : `${view.unseen} foes are out of sight.`);
     return out.join(" ");
   }
+  // The same line while aiming a technique: what to do, then who the player can see standing where it would land.
+  function aimWords(view, { choices, choice }) {
+    if (!choice) return choices.length ? "Pick a lit tile." : "There is nowhere to aim it right now.";
+    const hit = new Set(choice.tiles.map(keyOf)), on = view.units.filter((u) => { for (let y = u.y; y < u.y + u.h; y++) for (let x = u.x; x < u.x + u.w; x++) if (hit.has(keyOf([x, y]))) return true; return false; });
+    const n = choice.tiles.length;
+    return `It lands on ${n === 1 ? "this tile" : `${n} tiles`}. ${on.length ? `Standing there: ${listed(on.map((u) => (u.who === "me" ? "you" : u.name)))}.` : "You see nobody there."}`;
+  }
   // The next tile for an arrow key, kept on the map.
   const STEP = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   function stepFrom(view, at, key) {
     const d = STEP[key]; if (!d) return null; const [x, y] = at.split(",").map(Number);
     return keyOf([Math.max(0, Math.min(view.cols - 1, x + d[0])), Math.max(0, Math.min(view.rows - 1, y + d[1]))]);
   }
-  return { mapView, moveChoices, inRangeFrom, smallHtml, bigHtml, mapLabel, mapWords, stepFrom, keyOf };
+  return { mapView, moveChoices, inRangeFrom, smallHtml, bigHtml, mapLabel, mapWords, aimWords, stepFrom, keyOf };
 });

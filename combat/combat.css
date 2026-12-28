@@ -508,6 +508,19 @@
 .cc-emp-white { box-shadow:0 0 8px 2px #f5f5f5aa, 0 0 3px 1px #fff6; }   /* EM1: noble */
 .cc-emp-prismatic { box-shadow:0 0 8px 2px #c792eaaa, 0 0 8px 4px #7fdbff66; }   /* EM1: mythic */
 
+/* Full care: spirit wings and wind behind the item, a gold halo with stars over it. It takes the place of the coloured glow. */
+.cc-empowered { position:relative; display:block; width:max-content; flex:0 0 auto; isolation:isolate; }
+.cc-empowered > .cc-item-icon { display:block; box-shadow:none; background:none; }
+.cc-empowered::before, .cc-empowered::after { content:""; position:absolute; inset:-26%; background:center/contain no-repeat; pointer-events:none; }
+.cc-empowered::before { z-index:-1; background-image:url("sprites/fx/empowered/empowered-wings.png"); }
+.cc-empowered::after { background-image:url("sprites/fx/empowered/empowered-halo.png"); }
+@media (prefers-reduced-motion: no-preference) {
+  .cc-empowered::before { animation:cc-empowered-wind 4.8s ease-in-out infinite alternate; }
+  .cc-empowered::after { animation:cc-empowered-halo 3.2s ease-in-out infinite alternate; }
+}
+@keyframes cc-empowered-wind { from { transform:scale(.97) rotate(-1.5deg); opacity:.82; } to { transform:scale(1.04) rotate(1.5deg); opacity:1; } }
+@keyframes cc-empowered-halo { from { transform:translateY(1px); filter:brightness(.92); } to { transform:translateY(-1px); filter:brightness(1.15); } }
+
 /* Hover card: what you know about a unit (insight/hover.js) */
 .cc-hovercard { margin-top: 6px; padding-top: 6px; border-top: 1px solid #5a546688; }
 .cc-hovercard .cc-hc-sec { margin-top: 4px; }
@@ -979,6 +992,13 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-town-prompt { pointer-events:none; }   /* it can sit over a person you are about to click */
 /* The camp (camp/ally-camp.js) and its notice. */
 .cc-camp { position:absolute; inset:0; }
+@media (max-width:600px) {   /* a phone: the list is a strip along the bottom, so it covers nobody at the back of the fire (R-20261227-10) */
+  .cc-camp { bottom:auto; height:min(100%, calc(100dvh - 28px)); }   /* the page can be taller than a phone; the Camp is not, so the way back is on the screen */
+  .cc-camp .cc-town-nav { top:auto; bottom:10px; left:10px; right:10px; width:auto; max-height:none; flex-direction:row; overflow:auto hidden; padding:8px; }
+  .cc-camp .cc-town-nav h2, .cc-camp .cc-town-nav p { display:none; }
+  .cc-camp .cc-town-nav button { min-height:44px; white-space:nowrap; }
+  .cc-camp .cc-town-prompt { bottom:84px; }
+}
 .cc-camp-talk { position:absolute; inset:auto 0 6%; margin:auto; width:min(640px, 92%); max-height:88%; overflow:auto; z-index:20; }
 .cc-camp-talk .cc-card { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:0 24px; max-width:none; }
 .cc-camp-talk figure { display:grid; place-items:end center; width:180px; margin:0; background:radial-gradient(50% 14% at 50% 86%, #ffb45a66, transparent); }
@@ -1004,6 +1024,7 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
    Largest text in a short one the game's own panel runs past it (100dvh less the panel's 14px above and below). */
 .cc-overlay.cc-town-host:has(> .cc-places) { background:var(--pn-ground); }
 .cc-places { position:absolute; inset:0 0 auto; height:min(100%, calc(100dvh - 28px)); box-sizing:border-box; color-scheme:dark; display:grid; grid-template-rows:auto; grid-auto-rows:minmax(170px, 1fr); gap:4px; padding:10px 20px 12px; overflow:hidden auto; background:var(--pn-ground); color:var(--pn-text); font-family:var(--pn-sans); }
+.cc-places:has(> .cc-places-bar) { grid-template-rows:auto auto; }
 .cc-places-head { display:flex; align-items:center; gap:6px 18px; min-height:40px; }
 .cc-places-head h2 { margin:0; font:400 max(var(--pn-text-floor), calc(26px * var(--pn-text-step)))/1 var(--pn-pixel); color:var(--pn-accent); text-transform:uppercase; }
 .cc-places-standing { order:1; margin:0; color:var(--pn-muted); font-size:max(var(--pn-text-floor), calc(15px * var(--pn-text-step))); white-space:nowrap; }
@@ -1039,7 +1060,15 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-places.is-night { background:linear-gradient(#0c1024, var(--pn-ground) 70%); }
 .cc-places.is-night .cc-place-art::before { background:linear-gradient(#17233a, #121a2c); }
 .cc-place-new { font-style:normal; font-weight:600; font-size:.7em; color:var(--pn-accent); white-space:nowrap; }
-.cc-rooms { grid-row:2 / span 2; min-height:0; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 560px); gap:0 28px; align-items:center; }
+/* the search box and the favorites, on one line under the header; the results stand where the buildings were */
+.cc-places-bar { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; }
+.cc-places-bar .cc-search { flex:0 1 calc(260px * var(--pn-text-step)); margin:0; } .cc-places-bar .cc-quick { margin:0; } .cc-places-bar .cc-quick-slot { max-width:none; cursor:pointer; }
+.cc-places-say { margin:0; color:var(--pn-accent); font-size:max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); } .cc-places-say:empty { display:none; }
+.cc-found { grid-row:3 / span 2; min-height:0; overflow:hidden auto; display:grid; align-content:start; gap:6px; width:min(100%, 720px); margin:0 auto; padding:3px; box-sizing:border-box; }
+.cc-found-none { margin:12px 0; color:var(--pn-muted); }
+.cc-room-row { display:flex; align-items:center; gap:4px; } .cc-room-row .cc-room { flex:1; min-width:0; } .cc-room-row .cc-pin { width:44px; height:44px; font-size:max(var(--pn-text-floor), calc(20px * var(--pn-text-step))); opacity:.8; cursor:pointer; }
+.cc-places .cc-room.is-on { border-color:var(--pn-accent); } .cc-places .cc-room[aria-disabled="true"] { opacity:.6; cursor:default; }
+.cc-rooms { grid-row:3 / span 2; min-height:0; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 560px); gap:0 28px; align-items:center; }
 .cc-rooms-art { height:min(100%, 420px); min-height:0; } .cc-rooms-art img { width:100%; height:100%; object-fit:contain; }
 .cc-rooms-list { max-height:100%; overflow:hidden auto; display:grid; gap:6px; padding:3px; box-sizing:border-box; }
 .cc-rooms-list h3 { margin:0 0 2px; font:400 max(var(--pn-text-floor), calc(22px * var(--pn-text-step)))/1.2 var(--pn-pixel); color:var(--pn-accent); text-transform:uppercase; }
@@ -1048,7 +1077,8 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-room b { font-weight:600; font-size:max(var(--pn-text-floor), calc(18px * var(--pn-text-step))); } .cc-room small { text-align:right; color:var(--pn-muted); font-size:max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); }
 .cc-places .cc-rooms-back { justify-self:start; margin-top:4px; background:none; color:var(--pn-muted); }
 .cc-places .cc-room:hover, .cc-places .cc-room:focus-visible, .cc-places .cc-rooms-back:hover, .cc-places .cc-rooms-back:focus-visible { border-color:var(--pn-accent); color:var(--pn-accent); outline:none; }
-@media (max-width:720px) { .cc-rooms { grid-row:auto; grid-template-columns:minmax(0, 1fr); } .cc-rooms-art { height:150px; } .cc-places .cc-room { flex-wrap:wrap; } }
+@media (max-height:660px) and (min-width:721px) { .cc-rooms-list, .cc-found { gap:3px; } }   /* the longest list still shows whole in the smallest window */
+@media (max-width:720px) { .cc-rooms, .cc-found { grid-row:auto; } .cc-rooms { grid-template-columns:minmax(0, 1fr); } .cc-rooms-art { height:150px; } .cc-places .cc-room { flex-wrap:wrap; } }
 .cc-town-lab { max-width:520px; text-align:center; }
 .cc-town-lab-art { height:180px; image-rendering:pixelated; }
 .cc-town-hall { max-width:560px; }

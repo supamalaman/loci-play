@@ -1,0 +1,56 @@
+{
+ "kind": "objects",
+ "source": "source/Egyptian Vegan Pixel Feast.png",
+ "runtime_consumed": false,
+ "pieces": {
+  "egyptianBabaGhanoush.png": [
+   332,
+   243
+  ],
+  "egyptianBaladiBread.png": [
+   335,
+   246
+  ],
+  "egyptianBesara.png": [
+   334,
+   244
+  ],
+  "egyptianDukkahOliveOil.png": [
+   339,
+   219
+  ],
+  "egyptianFulMedames.png": [
+   324,
+   255
+  ],
+  "egyptianKoshari.png": [
+   334,
+   269
+  ],
+  "egyptianLentilSoup.png": [
+   334,
+   257
+  ],
+  "egyptianMahshi.png": [
+   338,
+   258
+  ],
+  "egyptianPickledVegetables.png": [
+   329,
+   272
+  ],
+  "egyptianRozBilSharia.png": [
+   328,
+   253
+  ],
+  "egyptianTaameya.png": [
+   338,
+   249
+  ],
+  "egyptianWarakEnab.png": [
+   339,
+   248
+  ]
+ },
+ "note": "Not resampled. No world sizes: no consumer names these pieces yet; the consumer slice sets them."
+}

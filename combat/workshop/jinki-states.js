@@ -82,7 +82,10 @@
       : item.dual && !item.mythic && state !== "restored"
       ? `if(!this.dataset.fb){this.dataset.fb=1;this.src='combat/sprites/items/${encodeURIComponent(id)}-resto.png';this.classList.add('cc-state-dim')}else{this.style.display='none'}`
       : `this.style.display='none'`;
-    return `<img class="${cls}" src="${src}" alt="${esc(name)} (${state})" loading="lazy" onerror="${fail}">`;
+    const img = (hide) => `<img class="${cls}" src="${src}" alt="${esc(name)} (${state})" loading="lazy" onerror="${hide}">`;
+    // Full care (the 50 step): one effect for every item, over whatever picture it has, in place of the coloured glow (R-20261221-18).
+    if ((score || 0) >= GLEAMS[0][0]) return `<span class="cc-empowered">${img(fail.replace("this.style.display", "this.parentNode.style.display"))}</span>`;
+    return img(fail);
   }
   return { THRESHOLD, GLEAMS, EMP_TINT, wearState, spriteFor, gleamFor, iconClasses, stateName, crossed, crossingLine, iconHTML };
 });

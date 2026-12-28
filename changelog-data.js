@@ -3,6 +3,133 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.621",
+      "date": "2026-12-28",
+      "items": [
+        {
+          "kind": "changed",
+          "text": "everyone at Camp stands at their real size, the Sasquatch most of all",
+          "shelf": "claude-handspike-camp-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "a hold really ends. Once a Clinch has run out you can take a stance again, even if the holder is still beside you",
+          "shelf": "claude-handspike-clinch-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Desert Dunes has real sand, by day and by night",
+          "shelf": "claude-handspike-dunes-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Desert Dunes is sand and dunes in the flat view too, with no sea behind it",
+          "shelf": "claude-handspike-flatdesert-build"
+        },
+        {
+          "kind": "new",
+          "text": "eight pieces of Marine Chemist gear, from a chem bomb to a wave shield",
+          "shelf": "claude-handspike-mc2-build"
+        },
+        {
+          "kind": "new",
+          "text": "the Museum pays you. Patrons leave Seeds after your battles for the pieces on your plinths, and the Curator perk makes it half as much again",
+          "shelf": "claude-handspike-museum-build"
+        },
+        {
+          "kind": "changed",
+          "text": "in the Mind Palace everyone stands at their real size, and nobody is hidden behind anyone else",
+          "shelf": "claude-handspike-palace-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "police backup rolls again every round. Hurt a shopper and each round is a fresh even chance that an officer comes for you",
+          "shelf": "claude-handspike-police-build"
+        },
+        {
+          "kind": "changed",
+          "text": "you walk the Camp, the Pond and the Mind Palace as your own character. Fixed: you were invisible in the Mind Palace",
+          "shelf": "claude-handspike-walker-build"
+        },
+        {
+          "kind": "art",
+          "text": "Awakened structures have clean edges and glowing light.",
+          "shelf": "claude-house-edges-cut"
+        },
+        {
+          "kind": "new",
+          "text": "In Story Mode you now fight as the person you chose. Switch between your own look and the class look on the campaign page.",
+          "shelf": "claude-ringbolt-eb2-build"
+        },
+        {
+          "kind": "new",
+          "text": "In Story Mode, more mantles open as your account levels up. The list shows the level for each. Free play still has everyone.",
+          "shelf": "claude-ringbolt-eb3-build"
+        },
+        {
+          "kind": "changed",
+          "text": "In Forum, techniques aimed at the ground now open the big map, so you can pick the tile without leaving the fight.",
+          "shelf": "claude-ringbolt-fs4-build"
+        },
+        {
+          "kind": "new",
+          "text": "Search the town with /, and star up to six rooms to open them with keys 1 to 6.",
+          "shelf": "claude-ringbolt-townsearch-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Magenta Trickster strings what he touches and slips blows he sees coming. Cheap hits, areas and holds beat it.",
+          "shelf": "claude-sheerleg-ms2-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Magenta Trickster can pull himself along a string, or reel a foe in and take a free swing.",
+          "shelf": "claude-sheerleg-ms3-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Barber's Blade no longer reaches foes on the other side of a sealed dream or the astral plane",
+          "shelf": "claude-trysail-blade-build"
+        },
+        {
+          "kind": "changed",
+          "text": "You can no longer dig through paving, decks and other hard floors. Try soil, sand, snow or rubble",
+          "shelf": "claude-trysail-dig-build"
+        },
+        {
+          "kind": "art",
+          "text": "an item you've cared for to 50 now wears spirit wings, wind and a gold halo",
+          "shelf": "claude-trysail-gleam-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "sealing the last foe in a vessel now wins the battle in every mode that is won by beating them all",
+          "shelf": "claude-trysail-sealed-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Long Breath and Moving Target now sit in the Combat skill tree, each with its own drawing",
+          "shelf": "claude-trysail-trees-build"
+        },
+        {
+          "kind": "new",
+          "text": "Cook four Egyptian dishes or find eight more. At full Life Force, you can eat for action points if you gain more than you spend.",
+          "shelf": "codex-reefline-ef1a-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "A wanted fighter who would have joined you now faces you in Bounty Hunt, so you can collect the reward.",
+          "shelf": "codex-silversword-bounty-build"
+        },
+        {
+          "kind": "changed",
+          "text": "The Sidearm, Service pistol, Visitor sidearm, Service rifle and Pressure gun can Shoot and Reload. They keep their Strike bonuses.",
+          "shelf": "codex-silversword-gs1-build"
+        }
+      ],
+      "behindTheScenes": 2
+    },
+    {
       "version": "1.3.620",
       "date": "2026-12-27",
       "items": [
@@ -145,53 +272,6 @@
         }
       ],
       "behindTheScenes": 7
-    },
-    {
-      "version": "1.3.618",
-      "date": "2026-12-26",
-      "items": [
-        {
-          "kind": "changed",
-          "text": "The Somatic Colossus can be broken: two maimed parts end it, and foes now aim at its arms and legs.",
-          "shelf": "claude-ringbolt-c2-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "A foe holding a rite beside an Investment Ledger no longer loses its turn to an error.",
-          "shelf": "claude-sheerleg-ledgercrash-build"
-        },
-        {
-          "kind": "changed",
-          "text": "A computer fighter whom Greedigut has marked steps off the mark now, and keeps fighting.",
-          "shelf": "claude-spindrift-hl3-build"
-        },
-        {
-          "kind": "new",
-          "text": "Open the Sasquatch’s bead at Camp and he comes home for good.",
-          "shelf": "claude-tompion-camp-bead-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Tradition cards show which moves cost less and how to restore a faded Tradition for free.",
-          "shelf": "codex-knotwing-tradition-cards-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "On the phone Forum, holding or dragging an ability no longer uses it. Step hints show only when you'd have an ability left to use.",
-          "shelf": "gemini-crossjack-f1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Paradox gains Quine, which echoes a foe's last move, and This Statement Is False, which flips and locks their benefits.",
-          "shelf": "gemini-crossjack-fr1b-build"
-        },
-        {
-          "kind": "new",
-          "text": "The Investor can study a foe to earn +2 potency on his next Liquidation against that foe, once per battle.",
-          "shelf": "gemini-crossjack-iv3b-build"
-        }
-      ],
-      "behindTheScenes": 3
     }
   ]
 };

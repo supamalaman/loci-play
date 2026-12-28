@@ -18,12 +18,12 @@
   };
   const trees = {
     combat: { name: "Combat", kind: "general", track: "Combat XP from real battles", perks: {
-      novice: ["vitality", "vigor", "goodLoser", "quickHands", "extendedMagazine", "cornerWork", "longArm"],
+      novice: ["vitality", "vigor", "goodLoser", "quickHands", "extendedMagazine", "cornerWork", "longArm", "longBreath", "movingTarget"],
       adept: ["rootedStance", "riposte"], expert: [] } },
     mind: { name: "Mind", kind: "general", track: "Learning XP, and each foe you study or trait you take on outside boss fights", deeds: ["studied", "imitated"], perks: {
       novice: ["focus", "quickStudy", "musedUpon", "hardToRead"], adept: ["dryShod"], expert: ["soulChoir"] } },
     presence: { name: "Presence", kind: "general", track: "Foes talked down or sealed outside boss fights, good busks and Hall hires", deeds: ["persuaded", "sealed", "busks", "hires"], perks: {
-      novice: ["warmReception", "nameRecognition", "bargainHall", "crowdWork", "cheerfulGiver", "cleanBooks"],
+      novice: ["warmReception", "nameRecognition", "bargainHall", "crowdWork", "cheerfulGiver", "cleanBooks", "curator"],
       adept: ["familiarFaces", "mercyLedger", "bindersContract", "surgeonsRapport", "patientCapital"], expert: ["cycleBreaker"] } },
     field: { name: "Field", kind: "general", track: "Mending, salvage, cooking, communing, and wins in rain, clear sun, heat or at night, all outside boss fights; and Board jobs", deeds: ["mended", "salvaged", "cooked", "communed", "storm", "sun", "nightWins", "boardJobs"], perks: {
       novice: ["groundskeeper", "packrat", "handholds", "goodCompany", "weatherwise", "sunDiscipline", "fieldMedicsHabit", "hearthCook", "salvagersEye", "secondShovelful"],

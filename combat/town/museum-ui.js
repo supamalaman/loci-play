@@ -8,9 +8,9 @@
 //   heirloomIds(account)  saga picker: owned equipment that is not enshrined
 //   mount(host, ctx)      draw and wire; ctx = { account(), setAccount(a), flash(text), back(), mountKeeper(host, id), note, scene }
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("../account/loot.js"), require("../workshop/jinki-states.js"), require("../npc/keepers.js"));
-  else root.ConceptCombatMuseumUI = factory(root.ConceptCombatLoot, root.ConceptCombatJinkiStates, root.ConceptCombatKeepers);
-})(typeof self !== "undefined" ? self : this, function (Loot, JStates, Keepers) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("../account/loot.js"), require("../workshop/jinki-states.js"), require("../npc/keepers.js"), require("../account/bank.js"));
+  else root.ConceptCombatMuseumUI = factory(root.ConceptCombatLoot, root.ConceptCombatJinkiStates, root.ConceptCombatKeepers, root.ConceptCombatBank);
+})(typeof self !== "undefined" ? self : this, function (Loot, JStates, Keepers, Bank) {
   const esc = (s) => String(s ?? "").replace(/[&<>\x22]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // M9: Mala writes the placement scene; the spec's own sentence stands until she names the rest. Decision for Mala on the shelf NOTE.
   const SCENE = "The keeper sets it down.";
@@ -67,6 +67,7 @@
     return `<div class="cc-card cc-town-hall cc-museum"><div class="cc-codex-head"><div class="cc-keeper-slot" data-keeper-slot="museumKeeper" hidden></div><h2>The Museum</h2></div>
       <p class="pn-label">${esc(keeperName())}</p>
       <p class="cc-muted">${n} of ${cap} plinths. A piece here is safe from sale and wear. Take it back whenever you like.</p>
+      <p class="cc-museum-patrons">${esc(Bank.patronLine(a))}</p>
       ${sceneCard}${note ? `<p class="cc-hall-note" role="status">${esc(note)}</p>` : ""}
       <div class="cc-museum-plinths">${cells}</div>
       ${pick}
@@ -96,7 +97,7 @@
         draw(`${Loot.data.equipment[b.dataset.withdraw].name} is yours again.`);
       });
       if (ctx.mountKeeper) ctx.mountKeeper(host, "museum");
-      back?.focus();
+      back?.focus({ preventScroll: true });   // Back is at the foot: a plain focus opened the page scrolled past the patrons' line
     };
     draw(ctx.note || "");
   }

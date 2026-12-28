@@ -1129,7 +1129,7 @@
       const w = wildSnapshot(s);
       if (modeRules && s.modeSetup) w.allowAppearances = modeRules.appearancesAllowed(s.modeSetup, { round: s.round, units: w.units, wild: w.wild });
       if (s.christmas) w.allowAppearances = false;   // the Christmas fight has a fixed line-up (R-20261219-43): nothing wanders in
-      const result = wildRules.environmentPhase(w); saveWildWorld(s, result.world);
+      const before = s.wild, result = wildRules.environmentPhase(w); saveWildWorld(s, result.world);
       for (const ev of result.events) {
         if (ev.kind === "waterSurge" && H.queueWaterSurge(s, ev.tiles, ev.volume, ev.text)) continue;
         if (ev.kind === "wildHit") {
@@ -1138,7 +1138,8 @@
           if(singer&&singer.wildUntil>=s.round){log(s,{kind:"performance",actor:wid,text:"The soothed creature holds its attack."});continue;}
           const target = s.actors[ev.target];
           if (target && !target.defeated) {
-            const wildSource = s.wild.find(m => m.id === wid);
+            const wildSource = s.wild.find(m => m.id === wid) || before.find(m => m.id === wid);   // it may have bitten and left
+            if (ClassRuntime?.magenta?.slipAnimal?.(s, wildSource, target, ev, H)) continue;   // Invisible Strings: an animal's attack on him alone, shove and venom with it
             hit(s, { id: wid || null, name: ev.monster || "A wild force", side: "wild", summoned: !!wildSource?.summoned }, target, null, ev.damage, [ev.text], { label: ev.monster || "Wild effect", damageType: ev.channel || "nigredo" });
             if (ev.sourceKind && !ev.ranged && wildRules.data.monsters[ev.sourceKind]?.poison && !target.defeated) applyPoison(s, target, wildRules.data.monsters[ev.sourceKind], ev.id, "stung");   // nettle spines
             const floodImmune = target.passives?.floodShoveImmune && (ev.sourceKind === "flashFlood" || /flash.?flood|flood surges/i.test(`${ev.monster || ""} ${ev.text || ""}`));
@@ -1306,6 +1307,7 @@
       multitudes: (s, id) => H.Multitudes.view(s, s.actors[id]), multitudesTestOptions, embodiedConceptsTestOptions: () => ({ encounter: "firstWall", focusedDreamTest: true, title: "Embodied Concepts · test", seed: 53, startingActor: "player", initialSummons: [], rules: { embodiedConcepts: { ...C.rules.embodiedConcepts, enabled: true } }, arenaData: { name: "Embodiment test", map: Array(7).fill("..........."), objects: [] }, participants: [{ id: "player", character: "warden", side: "player", at: [3, 3] }, { id: "student", character: "student", side: "enemy", at: [8, 3] }] }),   // reachability: the opt-in rides opts.rules (folded here: engine.js stays under its cap)
       aiFailure, aiSnapshot, stallPreview, deathDoorOdds, proficientSummonerTestOptions: () => H.proficientSummonerTestOptions(), summonProfile, summonReadiness, dreamReadiness: (s, id, key, unlocked) => H.dreamReadiness(s, id, key, unlocked), summonQuestionHints: H.summonQuestionHints, emergentIdeas: (s, id) => EmergentIdeas?.active(s.actors[id]) || [], performerTestOptions, focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions, summonTrueFormTestOptions, archivistTestOptions, fullCourtPressOptions,
       markTrace: (s, id) => H.States.markTrace(s, id),
+      stringRows: (s, id) => ClassRuntime?.magenta?.rows(s, s.actors[id], H) || [],   // Magenta MS3: his strings in the menu, refused for the engine's own reasons
       geometry: { line, ...H.bodies, hasSight: (s, ...p) => hasSight(s, ...p), paths: (s, ...p) => paths(s, ...p), dist: (s, ...p) => dist(s, ...p), tileAt: (s, x, y) => tileAt(s, x, y), surfaceAt: (s, x, y) => surfaceAt(s, x, y), barrierAt: (s, x, y) => barrierAt(s, x, y), actorAt: (s, x, y) => actorAt(s, x, y), heightAt: (s, x, y) => heightAt(s, x, y), observedAbilities: (s, id) => (s.observedAbilities?.[id] || []).filter(aid => ab(aid)?.tier !== "ultimate").map(aid => ({ id: aid, name: ab(aid).name, concepts: ab(aid).concepts })) },
       lensOf: (s, id, c) => lensOf(s.actors[id], c), compositionEdge: (s, id) => compositionEdge(s.actors[id]), content: C, stance: (s, v, t) => H.stanceFor(s, s.actors[v], s.actors[t]), hostileSides: (s, t) => H.hostileSidesFor(s, s.actors[t]),
       astral: { regionOf: (s, x, y) => H.astralRegionOf(s, x, y), sameRegion: (s, ax, ay, bx, by) => H.astralSameRegion(s, ax, ay, bx, by), ruinsReadRows: (s, a) => H.ruinsReadRows(s, a), ruinsTakeRows: (s, a) => H.ruinsTakeRows(s, a), ruinsResult: (s) => H.ruinsResult(s) }, applyRevealEffect: (s, id) => applyRevealEffect(s, s.actors[id]) };   // astral pocket queries + reveal effects, for tests; BD3 ruins rows + ledger

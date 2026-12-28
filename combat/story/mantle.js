@@ -15,10 +15,47 @@
   ];
   // Shared with the cartridge (R-20261225-78).
   const STARTERS = ["paladin", "warden", "thief", "kickboxer", "director"];
+  // More mantles open as your account levels up, in Story Mode only (R-20261221-12): two a level from level 3 (EB3). The order was worked out once from the
+  // threat board: rated classes best first, then the unrated by name, then everyone rated Legend or Omega, weakest first, and the Monkey King.
+  // It's kept as a list so a new rating never moves a class the player is waiting for.
+  const OPENING_ORDER = [
+    "jatayu", "fieldBotanist", "indrajit", "starfarer", "super_heroine", "wizard", "mma_fighter", "animalTamer", "clockwork", "white_jacket_gunner",
+    "treasure_hunter", "knight", "anime_protagonist", "kumbhakarna", "aviator_hero", "ninja", "super_hero", "teleporter", "student", "barbarian",
+    "bard", "musician", "rapper", "anime_duelist", "pioneer", "actor", "magistrate", "shaman", "cyph", "medusa", "frogan", "shardback", "soldier",
+    "robot_mechanic", "jazz_musician", "jiang_qing", "hedge_witch", "engineer",
+    "triumvirate_hero", "agent_swarm", "android_maker", "arantxa", "arborist", "architect", "police_officer", "agi", "astronaut", "auditor_goblin",
+    "bastet", "big_game_hunter", "black_armor", "black_swan_warrior", "boarman", "bronze_admin", "burlesque_dancer", "celestial_priestess", "chef",
+    "chitin_bishop", "chitinous_archbishop", "cleric", "cloaked_drifter", "clown", "cyanotype_artist", "hooded_cyber_rogue", "daedalus",
+    "deepsea_warrior", "defective_machine", "detective", "devouring_mother", "doctor", "ecologist", "eldritch", "ember_judge", "esker", "fbi_agent",
+    "ferryman", "florence_oloo", "forest_spirit", "gardener", "gemini", "general", "gladiatrix", "greek_hero", "hacker", "horned_suit",
+    "hot_pot_berserker", "hypebeast", "jpop_idol", "jambavan", "jujutsu_sorcerer", "lakshmana", "leviathan_suit", "magenta_trickster", "maid",
+    "mandodari", "mangaka", "mao_zedong", "marine_chemist", "mason", "memorialist", "mma_fighter_alternate", "modern_artist", "mutant_boar",
+    "mycologist", "neon_dj", "neon_idol", "new_oni", "odysseus", "oil_billionaire", "oni_yokozuna", "origamist", "ornithopter", "pathfinder",
+    "policeOfficer", "pearl_diver", "pharaoh", "planner", "president", "artemesia", "rainkeeper", "ranger", "ravana", "remora_adventurer",
+    "ritual_chanter", "rogue", "sailor", "samurai", "scale_firmware", "scientist", "seedkeeper", "sieve", "steam_walker", "super_villain",
+    "supermodel", "surveyor", "tactical_operative", "teal_eel", "tech_billionaire", "telekinetic_hero", "archivist", "arctic_guardian",
+    "dark_elf_warrior", "hypnotist", "the_investor", "yogaInstructor",
+  ];
+  const OPEN_LAST = [
+    "sita", "orgonite_trooper", "rama", "hanuman", "surpanakha", "martial_artist", "monkey_king",
+  ];
+  const FIRST_LEVEL = 3, PER_LEVEL = 2;
+  // A class added since, and not in the list yet, opens just before the strongest.
+  function opensAt(id) {
+    if (STARTERS.includes(id)) return 1;
+    const late = OPEN_LAST.indexOf(id), at = late >= 0 ? OPENING_ORDER.length + late : OPENING_ORDER.indexOf(id);
+    return FIRST_LEVEL + Math.floor((at < 0 ? OPENING_ORDER.length : at) / PER_LEVEL);
+  }
+  const isOpen = (id, level) => opensAt(id) <= (Number(level) || 1);
   const person = (id) => PEOPLE.find((p) => p.id === id) || null;
   function artFor(id, choice) {
     const p = person(id);
     return p && choice && choice === p.alternate ? p.alternate : p?.art || null;
+  }
+  // Your own look: the one place a story puts the person's drawings on whoever they play (EB2). The class still fights; only the picture changes.
+  function dress(participant, state) {
+    const art = state?.look === "own" ? artFor(state.person, state.personArt) : null;
+    return art ? { ...participant, sprite: art } : participant;
   }
   const NAME_LIMIT = 24;
   function cleanName(raw) {
@@ -38,5 +75,5 @@
     return "";
   }
   const takesUp = (who, className, name) => `${cleanName(name) || who?.name || "A civilian"} takes up the ${String(className).replace(/^The |,.*$/g, "")} mantle`;
-  return { PEOPLE, STARTERS, NAME_LIMIT, person, artFor, cleanName, rollName, takesUp };
+  return { PEOPLE, STARTERS, OPENING_ORDER, OPEN_LAST, opensAt, isOpen, NAME_LIMIT, person, artFor, dress, cleanName, rollName, takesUp };
 });

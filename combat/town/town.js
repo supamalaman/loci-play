@@ -1,12 +1,12 @@
 "use strict";
-// The walker (docs/town-hub.md), for the Pond, the Camp and the Mind Palace. It was the main menu until TS2 (town-screen.js). The Warden walks an isometric
+// The walker (docs/town-hub.md), for the Pond, the Camp and the Mind Palace. It was the main menu until TS2 (town-screen.js). You walk an isometric
 // grid with WASD or the arrow keys; E (or Enter, or Space) at a door or beside an NPC opens what is there. A side menu
 // jumps straight to any door. Each caller gives its own layout; town-data.js is the default, and no screen walks it now.
 //
-// Movement is screen-relative: W walks up the screen, D to the right, and two keys walk the diagonals. The art has two
+// Movement is screen-relative: W walks up the screen, D to the right, and two keys walk the diagonals. The Warden's art has two
 // walk cycles, both drawn facing right: toward the camera (front) and away from it (back). Moving up the screen shows
 // the back cycle, down shows the front, and moving left mirrors either one. A purely sideways step keeps the last
-// front/back choice.
+// front/back choice. Everyone else walks on their battle pictures (opts.walker, R-20261227-16): standing and stepping by turns.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./town-data.js"));
   else root.ConceptCombatTown = factory(root.ConceptCombatTownData);
@@ -41,7 +41,7 @@
   function collides(px, py, town = D) {
     if (px < RADIUS || py < RADIUS || px > town.SIZE - RADIUS || py > town.SIZE - RADIUS) return true;
     for (const b of town.buildings) if (rectDistance(px, py, b) < RADIUS) return true;
-    for (const n of town.npcs) if (Math.hypot(px - n.at[0], py - n.at[1]) < RADIUS + NPC_RADIUS) return true;
+    for (const n of town.npcs) if (Math.hypot(px - n.at[0], py - n.at[1]) < RADIUS + (n.radius || NPC_RADIUS)) return true;
     return false;
   }
 
@@ -67,12 +67,20 @@
     return [cycle, list[Math.floor(t * WALK_FPS) % list.length]];
   }
 
+  // The picture of you this moment: { key, flip }. `who` is opts.walker, or null for the Warden and their own walk cycle.
+  const STEP_FPS = 5;
+  function walkerPicture(who, S) {
+    if (!who) { const [cycle, n] = frameFor(S.facing, S.moving, S.t, !!S.talk); return { key: `town/warden-${cycle}-${n}`, flip: !!S.facing.left }; }
+    const stepping = S.moving && !S.talk && Math.floor(S.t * STEP_FPS) % 2 === 1;
+    return { key: `${who.folder}/${stepping ? "walk" : "idle"}`, flip: !!S.facing.left !== !!who.facesLeft };
+  }
+
   // What E would open from here: the nearest NPC in reach, else the nearest door in reach. Null when nothing is.
   // A person with `click: true` (the Palace residents, the camp's allies; R-20261214-18) is talked to by clicking, never by
   // E, so they only answer here when there is nothing E could open.
   function nearby(pos, town = D) {
     let best = null;
-    const nearest = (list) => { for (const n of list) { const d = Math.hypot(pos[0] - n.at[0], pos[1] - n.at[1]); if (d <= TALK_REACH && (!best || d < best.d)) best = { kind: "npc", it: n, d }; } };
+    const nearest = (list) => { for (const n of list) { const d = Math.hypot(pos[0] - n.at[0], pos[1] - n.at[1]); if (d <= TALK_REACH + (n.radius || NPC_RADIUS) - NPC_RADIUS && (!best || d < best.d)) best = { kind: "npc", it: n, d }; } };
     nearest(town.npcs.filter((n) => !n.click));
     if (best) return best;
     for (const b of town.buildings) if (b.opens) { const d = rectDistance(pos[0], pos[1], b); if (d <= REACH && (!best || d < best.d)) best = { kind: "door", it: b, d }; }
@@ -106,6 +114,7 @@
   const GROUND = { grass: ["#5d8c3c", "#588637"], road: ["#8b8478", "#857e72"], plaza: ["#bdb19b", "#b5a993"] };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+  // opts.walker: who you walk as, { name, folder, height, facesLeft }; without it, the Warden.
   // Mount the town in `host`. opts: spriteUrl(key) → image URL; nav: [{ id, label }]; onOpen(id) when a door, an NPC's
   // errand or a side-menu entry is chosen; onTalk(npc) when E is pressed beside an NPC (the Palace topic panel).
   // When absent, or when onTalk returns false, the town's own lines talk runs. Returns { destroy, state }.
@@ -114,7 +123,8 @@
   // sight ({ radius, seen: [building ids always drawn], dark: colour past the lamp }: only tiles and buildings within
   // `radius` tiles of the walker are drawn), onMove(pos) after each step, and title (the side panel's heading).
   // The camp (camp/ally-camp.js) adds two more: glow ({ at, radius, colour }: firelight on the ground) and
-  // decorate(g, npc, { x, top }), drawn over every figure once all of them are down.
+  // decorate(g, npc, { x, top }), drawn over every figure once all of them are down. A third, tallest ({ at, height }), is
+  // someone too tall for the usual view: from where you start, the picture moves down, and shrinks if it must, until they fit.
   function create(host, opts = {}) {
     const town = opts.town || D, url = opts.spriteUrl || ((k) => `combat/sprites/${k}.png`);
     const ground = opts.ground || GROUND, sight = opts.sight || null, title = opts.title || "Town";
@@ -133,8 +143,10 @@
     const img = (key) => { if (!images[key]) { const im = new Image(); im.src = url(key); images[key] = im; } return images[key]; };
     for (const b of town.buildings) img(b.sprite);
     for (const n of town.npcs) img(n.sprite);
-    for (let i = 1; i <= 7; i++) img(`town/warden-front-${i}`);
-    for (let i = 1; i <= 6; i++) img(`town/warden-back-${i}`);
+    const who = opts.walker || null, mine = {};   // your own pictures never go through opts.spriteUrl: the Palace's turns every key into a folder, and you were invisible there
+    const myImg = (key) => { if (!mine[key]) { mine[key] = new Image(); mine[key].src = `combat/sprites/${key}.png`; } return mine[key]; };
+    if (who) { myImg(`${who.folder}/idle`); myImg(`${who.folder}/walk`); }
+    else { for (let i = 1; i <= 7; i++) myImg(`town/warden-front-${i}`); for (let i = 1; i <= 6; i++) myImg(`town/warden-back-${i}`); }
 
     host.querySelectorAll("[data-town-nav]").forEach((b) => { b.onclick = () => opts.onOpen?.(b.dataset.townNav); });
 
@@ -165,7 +177,8 @@
 
     // Whose picture is under the pointer: the one drawn last wins, as it is the one you see. S.hits is filled by draw().
     const personAt = (e) => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      return (S.hits || []).slice().reverse().find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h)?.npc || null; };
+      const near = (min) => (S.hits || []).slice().reverse().find((h) => { const dx = Math.max(0, min - h.w) / 2, dy = Math.max(0, min - h.h) / 2; return x >= h.x - dx && x <= h.x + h.w + dx && y >= h.y - dy && y <= h.y + h.h + dy; });
+      return (near(0) || near(44))?.npc || null; };   // a small one, like the Raven, still has a finger's width to tap; a picture under the pointer comes first
     if (clicks) {
       cv.addEventListener("click", (e) => { const n = S.talk ? null : personAt(e); if (n) opts.onTalk?.(n); });
       cv.addEventListener("pointermove", (e) => { S.hover = personAt(e); cv.style.cursor = S.hover ? "pointer" : ""; });
@@ -217,11 +230,16 @@
       const dpr = globalThis.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
       if (!W || !H) return;
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-      const zoom = Math.max(0.7, Math.min(1.4, H / 720));
+      let zoom = Math.max(0.7, Math.min(1.4, H / 720)), lift = 0;
       const [wx, wy] = project(S.pos[0], S.pos[1]), [mx, my] = project(town.SIZE / 2, town.SIZE / 2);
       const lean = opts.centerOnPlayer ? 0 : 0.35;
       const px = wx * (1 - lean) + mx * lean, py = wy * (1 - lean) + my * lean;
-      g.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (W / 2 - px * zoom), dpr * (H * 0.56 - py * zoom));
+      if (opts.tallest) {
+        const from = project(...(opts.startAt || town.start.at))[1] * (1 - lean) + my * lean, above = from - project(...opts.tallest.at)[1] + opts.tallest.height;
+        zoom = Math.min(zoom, H / (above + 80)); lift = Math.max(0, above * zoom - H * 0.56);
+      }
+      const eye = H * 0.56 + lift;   // where on the screen the camera's middle falls
+      g.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * (W / 2 - px * zoom), dpr * (eye - py * zoom));
       g.imageSmoothingEnabled = false;
       g.fillStyle = (sight && sight.dark) || "#1c2a22"; g.fillRect(px - W / zoom, py - H / zoom, 2 * W / zoom, 2 * H / zoom);
       let drawnTiles = 0;
@@ -246,7 +264,7 @@
       S.drawn = { tiles: drawnTiles, buildings: shown.map((b) => b.id) };   // draw counts for checks (tests/town.test.mjs: the lamp)
       for (const e of depthOrder(shown, figures)) e.kind === "building" ? drawBuilding(e.it) : drawFigure(e.it, drawn);
       for (const d of drawn) {
-        if (d.npc.click) S.hits.push({ npc: d.npc, x: W / 2 + (d.x - d.w / 2 - px) * zoom, y: H * 0.56 + (d.top - py) * zoom, w: d.w * zoom, h: d.h * zoom });
+        if (d.npc.click) S.hits.push({ npc: d.npc, x: W / 2 + (d.x - d.w / 2 - px) * zoom, y: eye + (d.top - py) * zoom, w: d.w * zoom, h: d.h * zoom });
         opts.decorate?.(g, d.npc, d);
       }
     }
@@ -260,13 +278,13 @@
       if (S.near && S.near.it === b) g.restore();
     }
     function drawFigure(f, drawn) {
-      let key, flip = false;
-      if (f.warden) { const [cycle, n] = frameFor(S.facing, S.moving, S.t, !!S.talk); key = `town/warden-${cycle}-${n}`; flip = S.facing.left; }
-      else { key = f.sprite; flip = !!f.faceLeft; }   // Mind Palace MP1: a greeted resident turns toward the player (palace-ui sets faceLeft on openTalk)
-      const im = img(key);
+      const { key, flip } = f.warden ? walkerPicture(who, S) : { key: f.sprite, flip: !!f.faceLeft };   // Mind Palace MP1: a greeted resident turns toward the player (palace-ui sets faceLeft on openTalk)
+      let im = f.warden ? myImg(key) : img(key);
+      if (f.warden && who && im.complete && !im.naturalWidth) im = myImg(`${who.folder}/idle`);   // no stepping picture: stand and glide
       if (!im.complete) return;
-      if (!im.naturalWidth) { const [x, y] = project(f.at[0], f.at[1]); g.fillStyle = "#ffe9a8"; g.font = "bold 12px sans-serif"; g.textAlign = "center"; g.fillText(`${f.name}: art unavailable`, x, y - 12); if (!f.warden) drawn.push({ npc: f, x, top: y - 48, w: 64, h: 52 }); return; }
-      const h = f.height || HEIGHT[f.warden ? "town/warden" : f.sprite] || 96, k = h / im.naturalHeight, w = im.naturalWidth * k;
+      if (!im.naturalWidth) { const [x, y] = project(f.at[0], f.at[1]); g.fillStyle = "#ffe9a8"; g.font = "bold 12px sans-serif"; g.textAlign = "center"; g.fillText(`${f.name || who?.name || "The Warden"}: art unavailable`, x, y - 12); if (!f.warden) drawn.push({ npc: f, x, top: y - 48, w: 64, h: 52 }); return; }
+      const tall = f.height || (f.warden && who?.height) || HEIGHT[f.warden ? "town/warden" : f.sprite] || 96;
+      const k = tall / ((f.warden && who && myImg(`${who.folder}/idle`).naturalHeight) || im.naturalHeight), h = im.naturalHeight * k, w = im.naturalWidth * k;   // a step keeps the standing picture's scale, as in battle, so nobody swells as they walk
       const [sx, sy] = project(f.at[0], f.at[1]);
       g.fillStyle = "#00000040"; g.beginPath(); g.ellipse(sx, sy, w * 0.32, w * 0.14, 0, 0, Math.PI * 2); g.fill();
       if (flip) { g.save(); g.translate(sx, 0); g.scale(-1, 1); g.drawImage(im, -w / 2, sy - h, w, h); g.restore(); }
@@ -283,5 +301,5 @@
     };
   }
 
-  return { create, step, collides, nearby, facingFor, frameFor, depthOrder, gridDir, project, tileInSight, seenBuilding, SPEED, RADIUS };
+  return { create, step, collides, nearby, facingFor, frameFor, walkerPicture, depthOrder, gridDir, project, tileInSight, seenBuilding, SPEED, RADIUS };
 });

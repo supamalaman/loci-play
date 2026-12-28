@@ -67,7 +67,7 @@
     // be on a short list of what damage and book-keeping touch, or be what a stranger's blow of the same size would do to that body too (what every hit does is what a hit is). Anything else asks.
     const PLAIN = new Set(["lf", "pain", "ego", "lastHit", "lastBasicHit", "lastDamageType", "inspiredBy", "waterDepth", "waterSafeAt", "waterContact", "birdMountain"]);   // what any hit leaves on a body, and the note of the water underfoot
     const RECORDS = new Set(["actors", "preview", "answerPreview", "seq", "log", "revealFeed", "stats", "knowledge", "observedAbilities", "observedAt", "auditMemory", "turnDamageCounts", "mirror", "rivalAimRound", "spirit", "cls", "lastClashRound", "performers",
-      "corollaSeen", "corpseMade", "fearN", "fleeLog", "insight", "maidMaintenance", "floes", "land", "lookHit", "wildRecent", "dreamRecent", "deeds", "injuryN", "copRolledRound", "kaibaSwats"]);   // what was seen, said and counted (actors are read one by one)
+      "corollaSeen", "corpseMade", "fearN", "fleeLog", "insight", "maidMaintenance", "floes", "land", "lookHit", "wildRecent", "dreamRecent", "deeds", "injuryN", "copRolledRound", "kaibaSwats", "magentaStrings"]);   // what was seen, said and counted (actors are read one by one)
     const WEAR = new Set(["terrainDamage", "terrainSkin"]);   // of the arena, the ground's own wear
     const STANDS = new Set(["terrainEffects", "prophecies", "barriers", "traps", "scheduled", "wildTelegraphs", "trueFormFields", "propertyClaims", "magentaThreads", "wild", "objects"]);   // things that stand on the board, scenery and animals too: one worn, hurt or broken by the blow is damage, a new one is not
     const differs = (a, b) => a !== b && JSON.stringify(a) !== JSON.stringify(b);
@@ -266,6 +266,7 @@
       const eff = d.effect === "prototype" ? inst.effect : d.effect, tgt = ["prototype", "recombine"].includes(d.effect) ? inst.target : d.target;   // Innovation: judge a copy by what it became (its manifest), not the slot
       if (d.timing === "delayed" || !(inst.potency > 0) || (eff !== "damage" && d.effect !== "recombine") || !["enemy", "tile"].includes(tgt)) return false;   // an attack aimed at a unit, or at tiles you stand on
       const targets = opponentsOn(s, a, inst.tiles, false);
+      if (targets.length === 1 && ClassRuntime?.magenta?.slips?.(s, a, targets[0], inst, inst.potency, H)) return false;   // Invisible Strings: a blow he is about to slip asks nobody anything
       if (justLands(s, a, inst, targets)) { tellOrder(s, targets); return false; }
       const cover = [];   // W1c: Fixed Gaze covers an ally of a target (reactiveOptions offers it; only it)
       for (const t of targets) for (const g of Object.values(s.actors)) if (g.side === t.side && g.id !== t.id && !g.defeated && !g.notArrived && !targets.some((u) => u.id === g.id) && !cover.some((u) => u.id === g.id) &&

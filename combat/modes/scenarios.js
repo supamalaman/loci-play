@@ -446,6 +446,60 @@
     }
     return laid.length ? { ...out, initialWild: [...(out.initialWild || []), ...laid] } : out;
   }
+  // SC18: the mark can be the opening companion or a later ally (or both). Keep
+  // their tiles and timing. A vacant arrival must leave no promise in the schedule.
+  const rolledFriend = (p) => p.id === "random-ally-1" || p.eventRole === "ally";
+  function redrawBountyAllies(out, target, seed, ctx, feud) {
+    const opening = "random-ally-1", main = ctx.mainCharacter || out.mainCharacter;
+    const hits = out.participants.filter((p) => p.side === "player" && p.character === target && rolledFriend(p));
+    if (!hits.length) return out;
+    const used = new Set([main, ...out.participants.map((p) => p.character)]);
+    const friends = [main, ...out.participants.filter((p) => p.side === "player" && p.character !== target).map((p) => p.character)];
+    const available = (id) => ctx.characters[id] && !ctx.characters[id].playerOnly && !used.has(id) && !friends.some((other) => feud(id, other));
+    const replacements = new Map(), standing = ["arantxa", "archivist"];
+    for (const p of hits) {
+      // The two standing companions are always eligible regardless of crew standing.
+      // For arrivals also use the same contacts and favors as the original roll.
+      let pool = standing.filter(available);
+      if (p.id === opening && !pool.length) {
+        // The original opening draw already passed the crew's refusal check.
+        // This does not vouch for another Independent or for a standing companion's crew.
+        const crew = ctx.characters[target].subfaction;
+        const admitted = !standing.includes(target) && crew && crew !== "rogues";
+        pool = Object.keys(ctx.characters).filter((id) => {
+          const c = ctx.characters[id];
+          return admitted && c.subfaction === crew && available(id) && id !== "warden" && id !== "police_officer" &&
+            !c.permanentAlly && !c.randomEventOnly && c.configs?.length;
+        });
+        if (!pool.length) {
+          // An Independent's invitation is personal. If a standing friend is
+          // already on the way, bring them forward and redraw their arrival.
+          const guest = out.participants.find((q) => q.eventRole === "ally" && q.side === "player" && q.character !== target && standing.includes(q.character));
+          if (guest) { pool = [guest.character]; hits.push(guest); }
+        }
+      } else if (p.id !== opening) {
+        const known = ctx.RandomEvents?.knownAllies?.(ctx, ctx, out.participants)?.allies || [];
+        const favored = friends.flatMap((id) => ctx.characters[id]?.allyFavors || []);
+        pool = [...new Set([...pool, ...known, ...favored])].filter(available);
+      }
+      const pick = pool[Math.floor(hash(seed, "bounty:ally:" + p.id) * pool.length)] || null;
+      replacements.set(p.id, pick);
+      if (pick) { used.add(pick); friends.push(pick); }
+    }
+    const participants = out.participants.flatMap((p) => {
+      if (!replacements.has(p.id)) return [p];
+      const character = replacements.get(p.id);
+      return character ? [{ ...p, character }] : [];
+    });
+    const randomEventSchedule = (out.randomEventSchedule || []).flatMap((e) => {
+      const id = e.actorIds?.find((id) => replacements.has(id));
+      if (!id) return [e];
+      return replacements.get(id) ? [{ ...e, character: replacements.get(id) }] : [];
+    });
+    const intro = replacements.has(opening) ? { scenario: { ...out.scenario, ally: replacements.get(opening) }, allyNote: null } : {};
+    return { ...out, participants, randomEventSchedule, ...intro };
+  }
+
   function apply(base, id, seed, ctx = {}) {
     const S = SCENARIOS[id]; if (!S || !base) return base;
     if (S.wreckLesson && (!ctx.G || !ctx.V?.placeCruiseWreck)) return base;
@@ -615,15 +669,17 @@
     if (S.id === "bountyHunt") {   // SC18: the posting's target stands among the foes (first foe slot), and no foe who feuds with them stays on their side (engine.js feudOnOneSide)
       const target = ctx.board?.target || "student";
       objective.targetClass = target;
-      const mine = (out.participants || []).filter((p) => p.side === "player").map((p) => p.character).concat(ctx.mainCharacter || []);
       const feuds = ctx.rules?.factions?.feuds || [], crew = (id) => ctx.characters?.[id]?.subfaction;
       const feud = (a, b) => !!crew(a) && !!crew(b) && feuds.some(([x, y]) => (x === crew(a) && y === crew(b)) || (x === crew(b) && y === crew(a)));
       const foeList = (out.participants || []).filter(isFoe);
-      if (foeList.length && ctx.characters?.[target] && !mine.includes(target)) {   // a target already on the player's side is not forced; the bounty then wins when no enemy stands
+      const mine = (ctx.mainCharacter || out.mainCharacter) === target ||
+        out.participants.some((p) => p.side === "player" && p.character === target && !rolledFriend(p));
+      if (foeList.length && ctx.characters?.[target] && !mine) {
         const first = foeList.find((f) => f.character === target) || foeList[0];
         const kept = new Set([first.id, ...foeList.filter((f) => f !== first && f.character !== target && !feud(f.character, target)).map((f) => f.id)]);
         n = kept.size;
         out = { ...out, participants: out.participants.filter((p) => !isFoe(p) || kept.has(p.id)).map((p) => (!isFoe(p) ? p : { ...p, ...(p === first ? { character: target } : {}), maxLF: LF_BY_COUNT[n] })) };
+        out = redrawBountyAllies(out, target, seed, ctx, feud);
       }
       // an arrival on the enemy side (reinforcements) whose crew feuds with the mark is dropped with its event, as the melee drops events (above)
       const gone = new Set((out.participants || []).filter((p) => !isFoe(p) && p.side === "enemy" && feud(p.character, target)).map((p) => p.id));

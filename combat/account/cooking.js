@@ -34,6 +34,18 @@
     coldBrew: { prep: "ready", tags: [] }, waterBottle: { prep: "ready", tags: ["water"] }, electrolytes: { prep: "ready", tags: ["water"] },
     mapoTofu: { prep: "dish", tags: [] }, hotpot: { prep: "dish", tags: [] }, marketBox: { prep: "dish", tags: [] }, petalTisane: { prep: "dish", tags: [] },
     stadiumBloodyMary: { prep: "dish", tags: [] },   // a ballpark novelty: found or bought, never cooked
+    egyptianKoshari: { prep: "dish", tags: [] },
+    egyptianFulMedames: { prep: "dish", tags: [] },
+    egyptianMahshi: { prep: "dish", tags: [] },
+    egyptianLentilSoup: { prep: "dish", tags: [] },
+    egyptianBesara: { prep: "dish", tags: [] },
+    egyptianRozBilSharia: { prep: "dish", tags: [] },
+    egyptianBabaGhanoush: { prep: "dish", tags: [] },
+    egyptianTaameya: { prep: "dish", tags: [] },
+    egyptianWarakEnab: { prep: "dish", tags: [] },
+    egyptianBaladiBread: { prep: "dish", tags: [] },
+    egyptianPickledVegetables: { prep: "dish", tags: [] },
+    egyptianDukkahOliveOil: { prep: "dish", tags: [] },
     mush: { prep: "ready", tags: [] },   // FX1: the fallback mash — ready (20 AP), never a dish, tags of nothing so it feeds no recipe
   };
   // Plant-tagged for the tea reserve (tea-refinement.md: herb/flower/greens; fungus excluded — mushroom tea is a future hook).
@@ -56,6 +68,10 @@
     trailMix:   { name: "Trail mix", needs: ["grain", "fruit"], out: "trailMix", teach: "Dry grain and fruit that travel well." },
     mapoTofu:   { name: "Mapo tofu", needs: ["tofu", "spice", "meat"], out: "mapoTofu", teach: "Sichuan: soft tofu, chili and a little minced beef; the numbing heat wakes you up." },
     hotpot:     { name: "Hot pot", needs: ["greens", "tofu|fungus", "meat|fish"], out: "hotpot", teach: "A shared pot kept simmering at the table, eaten together across East Asia." },
+    egyptianKoshari: { name: "Koshari", needs: ["grain", "spice"], out: "egyptianKoshari", teach: "Cairo street food: lentils, rice and pasta under spiced tomato." },
+    egyptianWarakEnab: { name: "Warak enab", needs: ["greens", "grain"], out: "egyptianWarakEnab", teach: "Grape leaves rolled around rice, made by hand for guests." },
+    egyptianLentilSoup: { name: "Lentil soup", needs: ["herb", "water", "spice"], out: "egyptianLentilSoup", field: true, teach: "Red lentils simmered with cumin; a winter bowl in Egypt." },
+    egyptianBaladiBread: { name: "Baladi bread", needs: ["grain", "water"], out: "egyptianBaladiBread", field: true, teach: "Egypt's whole-wheat flatbread; its name, aish, means life." },
   };
   const tagsOf = (id) => FOOD[id]?.tags || [];
   const prepOf = (id) => FOOD[id]?.prep || null;
