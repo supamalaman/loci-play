@@ -690,6 +690,7 @@
         Object.assign(a, clock.caster); s.dreamSpace = clock.field;
         for (const ev of clock.events || []) log(s, ev);
         if (!s.dreamSpace) { closeDreamSummons(s, previousField); closeDreamTreeants(s, previousField); }
+        else H.lucidTurnStart?.(s, a);   // Lucid Dreaming LD1: shaped pieces rise, +1 Lucidity, or the crafted dream fades
       }
       if (Auras && a.aura) { Auras.turnStart(s, a, auraH()); if (s.outcome) return; }   // Auras: drain, stage, per-turn ring effects
       if (Vows) Vows.turnStart(s, a, { log });   // Vows: Spent Tomorrow, Rooted breaches, vows ending with their source

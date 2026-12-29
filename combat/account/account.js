@@ -215,6 +215,7 @@
   // file: web/script-manifest.json). Absent, account.bonds stays a plain object.
   const treeRules = typeof module === "object" && module.exports ? () => require("./skill-trees.js") : () => self.ConceptCombatSkillTrees, SkillTrees = () => treeRules() || null;   // ST3: the general trees grow where the account is paid; asked for late, since they load after this file
   const BondLedger = () => (typeof module === "object" && module.exports ? require("../bonds/ledger.js") : (typeof self !== "undefined" ? self.ConceptCombatBondLedger : null)) || null;
+  const Lore = () => (typeof module === "object" && module.exports ? require("../lore/lore.js") : (typeof self !== "undefined" ? self.ConceptCombatLore : null)) || null;   // the lore page's entries (TL1); lore/lore.js loads before this file
   // Investigate I5a (claude-investigate-spec 12.3): the casebook, looked up when used (account/casebook.js loads before this file).
   const Casebook = () => (typeof module === "object" && module.exports ? require("./casebook.js") : (typeof self !== "undefined" ? self.ConceptCombatCasebook : null)) || null;
   const BankRules = () => (typeof module === "object" && module.exports ? require("./bank.js") : (typeof self !== "undefined" ? self.ConceptCombatBank : null)) || null;   // Seed Bank SB1
@@ -229,6 +230,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     account.stakesLedger = []; account.stakeCooldowns = {}; account.justWon = {};   // W1.5: ante ledger + cooldowns, beside the account core
     account.relicGrants = [];   // Investor IV6: relics given once (investor/ledger.js gift)
     account.sageDream = { battles: 0, pvWins: 0 };   // W5.3: the Sage's dream ladder persists across demonstrations
+    account.lore = Lore() ? Lore().normalize() : { unlocked: [], read: [] };   // TL1: what of the lore page is unlocked and read
     account.cases = Casebook() ? Casebook().normalize() : { open: {}, closed: [], convicted: {} };   // Investigate I5a: open cases against enemy classes (account/casebook.js)
     account.dive = DiveRules() ? DiveRules().normalize() : { read: {}, taken: {}, dives: 0, band: 1, opened: [1] };   // Sunken ruins R1: the Pond dive's record (dive/dive.js)
     { const ST = StoryRules(); if (ST) account.story = ST.normalize(); }   // Story door ST1: every campaign at its first scene
@@ -1219,6 +1221,7 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     { const DR = DiveRules(); d.dive = DR ? DR.normalize(a.dive) : { read: {}, taken: {}, dives: 0, band: 1, opened: [1] }; }   // Sunken ruins R1: an old save has no dive record and loads an empty one
     { const ST = StoryRules(); if (ST) d.story = ST.normalize(a.story); }   // Story door ST1: an old save starts every campaign at its first scene; a broken part loads as its default
     d.relicGrants = Array.isArray(a.relicGrants) ? [...new Set(a.relicGrants.filter((id) => typeof id === "string" && id))] : [];   // Investor IV6: an old save has been given none
+    d.lore = Lore() ? Lore().normalize(a.lore) : (a.lore || { unlocked: [], read: [] });   // TL1: a save from before the lore page starts with the free entries, unread
     d.cases = Casebook() ? Casebook().normalize(a.cases) : (a.cases && typeof a.cases === "object" ? a.cases : { open: {}, closed: [], convicted: {} });   // Investigate I5a: an old save has none and loads empty
     d.fence = normalizeFence(a.fence);   // Green Fence F0: absent means defaults
     d.sasquatch = normalizeSasquatch(a.sasquatch, d.wildFriends);   // SQ4A: persistent Sasquatch individual + wildFriends.sasquatch migration

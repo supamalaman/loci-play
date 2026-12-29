@@ -4,7 +4,7 @@
 // signal, three knocks and then two, one mark a scene.
 //
 //   door(account)      the Story entry at the top of the Scenarios panel
-//   mount(host, ctx)   ctx = { account(), setAccount(a), back() }
+//   mount(host, ctx)   ctx = { account(), setAccount(a), back(), ended() }   ended: a scene was finished, or the story was left
 //   leave()            closes an open story and goes back to the menu it came from; false when none is open
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./story.js"));
@@ -42,7 +42,7 @@
           : `<button type="button" data-story-back${at || resting ? "" : " disabled"}>← Back</button>${marks()}<span><button type="button" data-story-restart>Restart</button><button type="button" data-story-leave>Leave</button></span>`}</footer></article>`;
       host.scrollTop = 0;   // each scene opens at its art
       const on = (q, f) => host.querySelectorAll(q).forEach((b) => { b.onclick = () => f(b); });
-      const go = (pick) => { keep(Story.choose(ctx.account().story, ID, s.id, pick)); if (at === last) resting = true; else at += 1; draw(); };
+      const go = (pick) => { keep(Story.choose(ctx.account().story, ID, s.id, pick)); if (at === last) resting = true; else at += 1; draw(); ctx.ended?.(); };
       on("[data-story-pick]", (b) => go(Number(b.dataset.storyPick)));
       on("[data-story-next]", () => go(null));
       on("[data-story-back]", () => { if (resting) resting = false; else at -= 1; draw(); });
@@ -56,12 +56,12 @@
     // The menu under this window starts a battle on Enter, so no key goes past an open story. Escape leaves; buttons keep their own keys.
     const keys = (e) => {
       if (!host.querySelector(".cc-story")) return close();
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.(".cc-talkbox")) return;   // Arantxa's line (lore/lore-ui.js) keeps its own keys
       e.stopPropagation();
       if (e.key === "Escape") { e.preventDefault(); leave(); }
     };
     document.addEventListener("keydown", keys, true);
-    open = { host, back: ctx.back, stop: () => document.removeEventListener("keydown", keys, true) };
+    open = { host, back: ctx.back, ended: ctx.ended, stop: () => document.removeEventListener("keydown", keys, true) };
     draw();
   }
 
@@ -69,7 +69,7 @@
   function leave() {
     const was = open; close();
     if (!was || !was.host.querySelector(".cc-story")) return false;
-    was.back(); return true;
+    was.back(); was.ended?.(); return true;
   }
 
   return { door, mount, leave };

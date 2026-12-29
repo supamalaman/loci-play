@@ -17,6 +17,7 @@
 //   verify(mission, record)                  → { ok, reason } (proof over the record)
 //   groups(postings)                         → [{ id, head, jobs }] in board order, empty groups left out; every posting is in exactly one
 //   lockLines()                              → what each kind of work still to come waits on, in plain words
+//   note(battles)                            → the Conspiracy Theorist's note that is up at this count of battles, or null; it only reads, so reopening the board shows the same one
 //   settle(mission, record)                  → payout seeds or 0 (a wanted head is paid by the Bingo Book, so 0 here)
 // Wanted heads (interaction perks S2b, I-02): a bingoBounty posting lists its target in the Bingo Book for as long as it
 // hangs on the board. Any won battle that beats, persuades or seals a listed head collects (account/loot.js finishBattle);
@@ -47,6 +48,17 @@
   const HEADS = [["postings", "Postings"], ["wanted", "Wanted heads"], ["offers", "Offers"]];   // R-20261217-01
   function groups(postings) {
     return HEADS.map(([id, head]) => ({ id, head, jobs: (postings || []).filter((m) => groupOf(m) === id) })).filter((g) => g.jobs.length);
+  }
+  // The Conspiracy Theorist (PB3, claude-passers-by-2-spec): one visit in three a note is up. It isn't a job. Mala approved these four as written
+  // (R-20261228-54): they suspect the Anti-Dream Department, and no line may name a leader, give a motive or hint at who is behind it.
+  const NOTES = ["They say the Anti-Dream Department keeps people safe. I asked how. They asked for my address.",
+    "I pin what I find here. By morning it's gone, so I pin it again.",
+    "Something in the Department is rotten, and I mean to print it.",
+    "If you've met their agents, write down what they said. Then hide the paper."];
+  const NOTE_EVERY = 3, NOTE_BY = "Pinned by the Conspiracy Theorist";
+  function note(battles) {   // the third visit of every three, and the four in turn
+    const n = Math.max(0, Math.floor(Number(battles) || 0));
+    return n % NOTE_EVERY === NOTE_EVERY - 1 ? { text: NOTES[Math.floor(n / NOTE_EVERY) % NOTES.length], by: NOTE_BY } : null;
   }
   function lockLines() {
     return [...STUBS.filter((id) => LOCKS[id]).map((id) => LOCKS[id]), ...(STUBS.some((id) => !LOCKS[id]) ? [MORE_WORK] : [])];
@@ -203,5 +215,5 @@
     const card = m.card ? CL()?.cardName?.(m.card) || null : null;
     return `${bits[m.condition] || m.condition}${(m.constraints || []).length ? ` (${m.constraints.map((c) => TERMS[c]?.(m) || c).join(", ")})` : ""} — ${m.payout} Seeds${card ? ` + ${card}` : ""}`;
   }
-  return { RULES, LIVE, ERRANDS, errandsFor, finish, FAME_LIVE, FAME_MIN, STUBS, groups, lockLines, postingCap, generate, refresh, accept, abandon, verify, settle, describe };
+  return { note, NOTES, NOTE_EVERY, RULES, LIVE, ERRANDS, errandsFor, finish, FAME_LIVE, FAME_MIN, STUBS, groups, lockLines, postingCap, generate, refresh, accept, abandon, verify, settle, describe };
 });

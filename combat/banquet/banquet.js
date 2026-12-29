@@ -52,7 +52,7 @@
   const CHOICES = ["accept", "reject"];
   // Acts nobody takes at the table (section 3 "Leaving", "Stations and Mise while stashed", "Early collapse").
   const CALLS = new Set(["summon", "callPact", "callPack", "callBeast", "callDream", "monsterSummon", "attend", "treeant", "bead",
-    "wakeDream", "focusDream", "dreamSpace", "nameDream", "tameBeast"]);
+    "wakeDream", "focusDream", "lucidDream", "lucidShape", "dreamSpace", "nameDream", "tameBeast"]);
   const TALKS = new Set(["parley", "terms", "mediate", "blessing"]);
   const STATIONS = new Set(["rackAndLabel", "parallelPrep", "everythingInItsPlace"]);
   // Top-level keys that hold outside tiles (section 2's audit): stashed so nothing outside reads against the 3x3 room, and

@@ -32,7 +32,7 @@
 
   function create(seed = 1) {
     return { schemaVersion: SCHEMA, campaign: CAMPAIGN, seed: seed >>> 0, status: "active", sceneIndex: 0,
-      playerCharacter: null, playerLoadout: null, person: null, personName: null, personArt: null, look: "own", mantles: [], mantleLoadouts: {}, playerLF: 100, recognition: "unresolved", houseCase: null, hearingCase: null,
+      playerCharacter: null, playerLoadout: null, person: null, personName: null, personArt: null, madeTones: null, look: "own", mantles: [], mantleLoadouts: {}, playerLF: 100, recognition: "unresolved", houseCase: null, hearingCase: null,
       current: { scene: SCENES[0], stance: null, interval: null, baseLF: 100, setup: null, completed: false }, records: [] };
   }
   function validState(s) {
@@ -52,6 +52,8 @@
     s.person = Mantle.person(s.person) ? s.person : null;
     s.personName = s.person && Mantle.cleanName(s.personName) || null;
     s.personArt = Mantle.artFor(s.person, s.personArt);
+    // EB4 (R-20261228-19): the made look fills its tones, never breaking the load; anyone else carries none.
+    s.madeTones = s.person === "made" ? (Mantle.validTones(s.madeTones) ? s.madeTones : Mantle.defaultTones()) : null;
     if (s.look !== "own" && s.look !== "class") s.look = s.playerCharacter ? "class" : "own";
     // Older campaigns only stored the worn pair. Preserve that pair, even if
     // the account has since lost a level or a perk.
@@ -112,10 +114,14 @@
     const name = identity ? Mantle.cleanName(identity.name) || null : same && state.personName || null;
     if (identity && !identity.draft && !name) return fail("Enter a name or choose Random.");
     const art = Mantle.artFor(id, identity ? identity.art : same && state.personArt);
+    // EB4 (R-20261228-19): the made look's tones ride with the person. The art
+    // never changes, so tones stay changeable after the first record, like the look.
+    const tones = id === "made" ? (identity && identity.tones !== undefined ? identity.tones : same && state.madeTones || Mantle.defaultTones()) : null;
+    if (id === "made" && !Mantle.validTones(tones)) return fail("Pick skin, hair and clothes.");
     if (state.records.length && (!same || name !== (state.personName || null) || art !== Mantle.artFor(id, state.personArt)))
       return fail("Who you are is fixed once the campaign begins.");
     const s = clone(state);
-    s.person = id; s.personName = name; s.personArt = art;
+    s.person = id; s.personName = name; s.personArt = art; s.madeTones = tones;
     return { ok: true, state: s };
   }
   // How you look in battle can change at any time, even with scenes on the record: it touches no rule (EB2).

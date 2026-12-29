@@ -39,13 +39,28 @@
     const atWar = H?.Factions?.atWar;
     return Object.values(s.actors).filter((u) => !u.defeated && !u.notArrived && !u.husk && !dog(u) && u.side !== side && u.side !== "bystander" && u.side !== "wild" && !veiled(u) && (!atWar || atWar(s, rep, u)));
   }
+  // Crossings C1 (claude-crossings-spec section 4): heat wears on the line. In Heat a unit
+  // on a sunbaked tile counts half its LF when its side's strength is summed. Without weather
+  // or without the helper's Climate, every unit counts whole, as before.
+  const heatMicro = (s, H) => {
+    if (!H?.Climate || !H?.moduleArena) return null;
+    let sky = null;
+    try { sky = H.Climate.sky(s); } catch { return null; }   // C1 return: the sky, not the daytime weather — at night the sun is gone, so nothing bakes (turns.js heat damage reads the same sky)
+    if (sky?.id !== "heat") return null;
+    try { return H.Climate.microclimate(H.moduleArena(s.arena), sky); } catch { return null; }
+  };
+  const heatLf = (s, us, H) => {
+    const micro = heatMicro(s, H);
+    if (!micro) return lfSum(us);
+    return us.reduce((n, u) => n + Math.max(0, u.lf || 0) * (micro.at(u.x, u.y)?.sunbaked ? 0.5 : 1), 0);
+  };
   function stanceOf(s, side, H) {
     const us = live(s, side), them = knownFoes(s, side, H);
     const t = R(s);
     const hidden = us.length > 0 && us.every((u) => !!u.status?.concealed);
     if (hidden) return "hidden";
-    if (them.length > us.length * t.outAt || lfSum(us) < lfSum(them) * t.lfLine) return "outnumbered";
-    if (us.length > them.length * t.winAt && lfSum(us) >= lfSum(them) * t.lfLine) return "winning";
+    if (them.length > us.length * t.outAt || heatLf(s, us, H) < heatLf(s, them, H) * t.lfLine) return "outnumbered";
+    if (us.length > them.length * t.winAt && heatLf(s, us, H) >= heatLf(s, them, H) * t.lfLine) return "winning";
     return "even";
   }
 
@@ -62,7 +77,7 @@
     const focus = us.length > 1 ? (them.filter(reach).sort((p, q) => threatOf(q) - threatOf(p) || effortOf(p) - effortOf(q) || (p.id < q.id ? -1 : 1))[0]?.id ?? null) : null;
     const danger = (u) => (1 - lfFrac(u)) + t.dangerFoe * them.filter((f) => dist(s, f.x, f.y, u.x, u.y) <= t.dangerNear).length;
     const protect = us.length > 1 ? us.slice().sort((p, q) => danger(q) - danger(p) || (p.id < q.id ? -1 : 1))[0].id : null;
-    return { round: s.round, stance, nUs: us.length, nThem: them.length, lfUs: lfSum(us), lfThem: lfSum(them), signals: { focus, protect } };
+    return { round: s.round, stance, nUs: us.length, nThem: them.length, lfUs: heatLf(s, us, H), lfThem: heatLf(s, them, H), signals: { focus, protect } };
   }
 
   const TELEGRAPH = {
@@ -70,6 +85,7 @@
     outnumbered: "The few look at the many and close ranks.",
     even: "Both lines hold; neither gives ground yet.",
     winning: "The many smell it, and press.",
+    shade: "They crowd the shade.",   // C1: the first round a side bunches in shade
   };
   function enabled(s) { return (s.rules?.spirit?.stage ?? 3) > 0; }
   const valSum = (s, u, us, H) => us.reduce((n, v) => n + (H?.Factions?.valence ? H.Factions.valence(s, u, v) : 0), 0);
@@ -94,7 +110,7 @@
     if (us.length === 1) return { [us[0].id]: "striker" };
     const st = stanceOf(s, side, H);
     const them = knownFoes(s, side, H);
-    const outgunned = them.length > us.length * t.outAt || lfSum(us) < lfSum(them) * t.lfLine;
+    const outgunned = them.length > us.length * t.outAt || heatLf(s, us, H) < heatLf(s, them, H) * t.lfLine;
     if (us.length === 2) {
       const [a, b] = us;
       if (maxLFOf(a) !== maxLFOf(b)) {   // SP-06: striker + screen by kit — the tankier holds, the other hits, no one leads
@@ -129,8 +145,15 @@
       const prev = s.spirit[side], now = assess(s, side, H);
       now.roles = assignRoles(s, side, H); now.locked = false; now.acted = []; now.coherence = Math.min(3, now.nUs);
       now.memberKey = live(s, side).map((x) => x.id).sort().join(",");
+      now.shadeSaid = !!prev?.shadeSaid;
       s.spirit[side] = now;
       if (prev && prev.stance !== now.stance && H?.log) H.log(s, { kind: "spirit", text: TELEGRAPH[now.stance] });
+      if (!now.shadeSaid && H?.log) {   // C1: the first round the side bunches in shade says so, once per side per battle
+        const micro = heatMicro(s, H);
+        if (micro && live(s, side).filter((u) => !veiled(u) && micro.at(u.x, u.y)?.shade).length >= 2) {
+          now.shadeSaid = true; H.log(s, { kind: "spirit", text: TELEGRAPH.shade });
+        }
+      }
     }
   }
   // SP-05: a side of one has nobody to focus with or protect; every path that can leave one standing clears both.
@@ -350,10 +373,11 @@
     if (stage < 2 || !aiSide(s, a) || !to) return 0;
     const c = cached(s, a.side);
     let v = 0;
+    const micro = heatMicro(s, H);   // C1: in Heat the waiver below reads the tile's shade, not the weather alone
     for (const u of Object.values(s.actors)) {
       if (u.defeated || u.id === a.id) continue;
       if (Math.abs(u.x - to[0]) + Math.abs(u.y - to[1]) !== 1) continue;
-      if (u.side === a.side && u.id !== c?.signals?.protect) v -= t.spacingAlly;
+      if (u.side === a.side && u.id !== c?.signals?.protect && !(micro && micro.at(to[0], to[1])?.shade)) v -= t.spacingAlly;
       else if ((s.rules?.spirit?.stage ?? 3) >= 3 && u.side === a.side && u.id === c?.signals?.protect && c.roles?.[a.id] === "screen" && (c.coherence ?? 3) >= 2) v += t.spacingAlly;   // the screen holds by its protect
       else if (u.side !== a.side && u.side !== "bystander" && !veiled(u) && maxReach(s, a, H) > 1) v -= t.spacingFoe;
     }

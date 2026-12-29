@@ -15,9 +15,9 @@
   // actions the Chef's table also refuses (banquet/banquet.js CALLS), any technique whose effect is a summon or a dream space,
   // and a summon card (engine/cards.js asks with the card's kind). Ultimates: any act naming an ultimate, and a summon's ultimate.
   const RITE_ACTS = new Set(["ritual", "riteStep", "riteComplete", "forYou"]);
-  const CALL_ACTS = new Set(["summon", "callPact", "callPack", "callBeast", "callDream", "monsterSummon", "attend", "treeant", "bead", "wakeDream", "focusDream", "dreamSpace", "nameDream", "tameBeast"]);
+  const CALL_ACTS = new Set(["summon", "callPact", "callPack", "callBeast", "callDream", "monsterSummon", "attend", "treeant", "bead", "wakeDream", "focusDream", "lucidDream", "lucidShape", "dreamSpace", "nameDream", "tameBeast"]);
   const FORBID_TEXT = { rites: (label) => `Rites are closed to you: ${label}.`, summons: (label) => `No summons answer: ${label}.`, ultimates: (label) => `Ultimates are sealed: ${label}.` };
-  const DREAM_ACTS = new Set(["wakeDream", "focusDream", "dreamSpace", "nameDream"]);   // refused with the calls, but they call nothing: the refusal says so
+  const DREAM_ACTS = new Set(["wakeDream", "focusDream", "lucidDream", "lucidShape", "dreamSpace", "nameDream"]);   // refused with the calls, but they call nothing: the refusal says so
   const callText = (t, def, label) => (t === "tameBeast" ? `No beast will be tamed: ${label}.` : DREAM_ACTS.has(t) || def?.effect === "dreamSpace" ? `The dream is closed to you: ${label}.` : FORBID_TEXT.summons(label));
   // What the bound side is told it lost, true in every case: Death's Door (the player's hero only) and an ultimate already ordered are not asked by refuses.
   const FORBID_LOST = {

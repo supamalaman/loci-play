@@ -40,6 +40,10 @@
     "r": { name: "rubble", moveCost: 2, blocksMove: false, sightHeight: 0, cover: 0, hazard: 0, tags: ["hard", "rubble"] },
   };
 
+  // Soil acidity (R-20261228-106): what a map (recipe `soilPh`), a kind of ground above (`soilPh`) and a plant (vegetation-data.js `soilPref`) may say.
+  // A map or a kind of ground that says nothing is neutral. The source for each value: docs/soil-ph.md.
+  const soils = ["acidic", "neutral", "alkaline"];
+
   // How the current flat engine (Loci ≤1.3.x, tiles . ~ #) should read these maps until P1.
   const legacyChar = { "~": "~", "T": "#", "#": "#" };   // everything else → "."
 
@@ -400,5 +404,5 @@
     quarry:  { stone: "#a39e95", soil: "#7a6550", turf: "#7f9150", water: "#56909c", wall: "#6f6a62", ramp: "#a0968a" },   // Quarry Ledge
     rim:     { stone: "#7d6f62", soil: "#7a4a32", turf: "#7c9a4a", water: "#4c8c9e", wall: "#5a4b40", ramp: "#8f7a62" },   // Punchbowl Rim
   };
-  return { terrain, legacyChar, rules, archetypes, layouts, parts, arenas, isoPalettes };
+  return { terrain, soils, legacyChar, rules, archetypes, layouts, parts, arenas, isoPalettes };
 });

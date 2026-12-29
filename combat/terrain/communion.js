@@ -9,13 +9,14 @@
 //   questionFor(obj, battleSeed)          → the plant's one question this battle, with its study note (`clue`)
 //   makeAlly(obj, { owner, side })        → the ally's identity and stats (the engine adds its turn fields); a species `identity` override
 //                                           (communion-data.js) supplies class, sprite, raw traits and insight key
+//   soilAt(s, x, y)                      → "acidic" | "neutral" | "alkaline": the ground on that tile (R-20261228-106)
 //   revertObject(ally)                    → the plant object it roots back into
 //   promoteToTreeant(ally, concept)       → the ally risen as a Treeant (sprite, +LF, Bark ward; engine assigns it)
 //   revertTreeant(ally)                   → the Treeant sunk back to its plant form (engine assigns it)
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./communion-data.js"), require("./vegetation-data.js"));
-  else root.ConceptCombatCommunion = factory(root.ConceptCombatCommunionData, root.ConceptCombatVegetation);
-})(typeof self !== "undefined" ? self : this, function (D, V) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./communion-data.js"), require("./vegetation-data.js"), require("./terrain-data.js"));
+  else root.ConceptCombatCommunion = factory(root.ConceptCombatCommunionData, root.ConceptCombatVegetation, root.ConceptCombatTerrain);
+})(typeof self !== "undefined" ? self : this, function (D, V, T) {
   const R = D.rules;
   function hash(str) {
     let h = 2166136261;
@@ -35,6 +36,12 @@
       hp: o.hp ?? f.hp, difficulty, need: difficulty, phi: R.phiBase + R.phiPerDifficulty * difficulty,
       primary: o.primary || f.primary, secondary: o.secondary || f.secondary, aura: o.aura || f.aura, ...(o.signature ? { signature: o.signature } : {}),
       ...(o.identity ? { identity: { ...o.identity, traits: (o.identity.traits || []).slice() } } : {}) };   // the species-profile override (Šammu nikitti SN1a)
+  }
+
+  // The soil under a tile (R-20261228-106; sources in docs/soil-ph.md): a kind of ground with its own soil (peat), then the map's, then neutral.
+  function soilAt(s, x, y) {
+    const arena = s?.arena || {};
+    return T.terrain[arena.map?.[y]?.[x]]?.soilPh || arena.soilPh || "neutral";
   }
 
   // May this plant be studied and communed with at all? Everything but a moss, which waits for rules.bryophyte.released.
@@ -185,5 +192,5 @@
     return { ...account, self: { ...(account.self || {}), traits: [...(account.self?.traits || []), { id: IG.rules.learnedTrait, name: T.name, kind: "trait", depth: 1, category: "psychology", text: T.text, apparent: true, known: true }] } };
   }
 
-  return { rules: R, data: D, profile, ready, promise, outcome, observe, canCommune, ingredients: IG, totemOf, canWakeIngredients, canCommuneIngredient, settleKitchen, totemAura, wakeValue, pickQuestion, questionFor, scoreAnswer, makeAlly, corpseObject, promoteToTreeant, revertTreeant };
+  return { rules: R, data: D, profile, soilAt, ready, promise, outcome, observe, canCommune, ingredients: IG, totemOf, canWakeIngredients, canCommuneIngredient, settleKitchen, totemAura, wakeValue, pickQuestion, questionFor, scoreAnswer, makeAlly, corpseObject, promoteToTreeant, revertTreeant };
 });

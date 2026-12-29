@@ -3,7 +3,11 @@
 //
 // plan(logSlice, ctx) turns the log entries of one act() into a list of cues
 // { at_ms, kind, family, part, weight, pan, seed }. It reads only the log slice,
-// the tile characters and the weather id from ctx: { step, target, weather, night }.
+// the tile characters and the weather id from ctx: { tileAt, step, target, weather, night,
+// count }. tileAt(x, y) gives the character of a tile, so each step sounds like the tile its
+// own entry ends on and each hit like the tile it landed on; step and target are the
+// characters used when there is no lookup or the entry names no tile. count is the `count`
+// the last plan gave back, so the variation carries on from one action to the next.
 // It never reads or writes engine state and never calls the engine's rng — variation
 // is a counter-based walk over a fixed permutation, so the same slice and context
 // always give the identical cue list.
@@ -26,7 +30,7 @@
     water:  { chars: ["w", "~"] },
     brush:  { chars: ["h", "T", "*", "^"] },
     timber: { chars: ["b", "d"] },
-    ice:    { chars: ["i", "c"] },
+    ice:    { chars: ["i", "c", "f"] },
     rubble: { chars: ["r"] },
   };
 
@@ -83,10 +87,20 @@
   var HIT_AT = { transient: 0, body: 8, tail: 40 };
   var WEIGHT = { footfall: 0.5, gear: 0.3, transient: 0.9, body: 0.7, tail: 0.4 };
 
+  // The tile an entry is about: where a hit landed, or where a move ended.
+  function placeOf(entry) {
+    var way = entry.path || entry.tiles;
+    return entry.at || (way && way[way.length - 1]) || null;
+  }
+
   function plan(logSlice, ctx) {
     ctx = ctx || {};
     var cues = [], unmapped = [], seenUnmapped = {};
-    var counter = 0;
+    var first = ctx.count > 0 ? Math.floor(ctx.count) : 0, counter = first;
+    function groundOf(entry, spare) {
+      var p = typeof ctx.tileAt === "function" ? placeOf(entry) : null;
+      return p ? ctx.tileAt(p[0], p[1]) : spare;
+    }
     function cue(at_ms, kind, family, part, weight) {
       var v = vary(counter);
       cues.push({ at_ms: at_ms, kind: kind, family: family, part: part, weight: weight,
@@ -102,14 +116,15 @@
       if (!entry || typeof entry.kind !== "string") return;
       var at = i * STEP_MS;
       if (entry.kind === "move") {
-        var step = familyOf(ctx.step);
-        noteUnmapped(ctx.step);
+        if (entry.forced) return;   // shoved, pulled or carried: nobody took a step
+        var under = groundOf(entry, ctx.step), step = familyOf(under);
+        noteUnmapped(under);
         if (!step) return;
         cue(at, "footfall", step, null, WEIGHT.footfall);
         cue(at, "gear", step, null, WEIGHT.gear);
       } else if (entry.kind === "damage") {
-        var target = familyOf(ctx.target);
-        noteUnmapped(ctx.target);
+        var struck = groundOf(entry, ctx.target), target = familyOf(struck);
+        noteUnmapped(struck);
         if (!target) return;
         ["transient", "body", "tail"].forEach(function (part) {
           cue(at + HIT_AT[part], "hit", target, part, WEIGHT[part]);
@@ -124,7 +139,9 @@
                   variant: v.variant, pitch: 1, gain: v.gain, voice: bed.voice });
       counter += 1;
     }
-    return { cues: cues, unmapped: unmapped };
+    // A plan of exactly 8 or 16 draws would open the next one on the same variant.
+    if (counter > first && (counter - first) % ORDER.length === 0) counter += 1;
+    return { cues: cues, unmapped: unmapped, count: counter };
   }
 
   return { plan: plan, familyOf: familyOf, bedFor: bedFor, FAMILIES: FAMILIES, BEDS: BEDS, vary: vary };

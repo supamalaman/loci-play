@@ -110,6 +110,68 @@
     return { field: next };
   }
 
+  // Lucid Dreaming LD1 (R-20261221-56 to -66): inside a compressed dream its opener shapes ground and structures with Lucidity.
+  // One table for the engine, the window and the tests. `saved` is the price of a piece from a saved dream; made on the spot it costs spotMul times that.
+  const lucidRules = {
+    apCost: 20, holdTurns: 3, k: 30, spotMul: 3, slots: 3, perTurn: 1, maxGround: 3,
+    pieces: {
+      raise: { name: "Raised ground", group: "ground", saved: 1, lift: 1, seen: ["ground:raise"] },
+      sink: { name: "Sunken ground", group: "ground", saved: 1, lift: -1, seen: ["ground:sink"] },
+      shallow: { name: "Shallow water", group: "ground", saved: 1, ch: "w", seen: ["tile:w"] },
+      thorns: { name: "Thorn mat", group: "ground", saved: 1, ch: "^", seen: ["tile:^"] },
+      ice: { name: "Ice sheet", group: "ground", saved: 1, ch: "i", seen: ["tile:i"] },
+      hedge: { name: "Hedge", group: "ground", saved: 1, ch: "h", seen: ["tile:h", "object:hedge"] },
+      pillar: { name: "Pillar", group: "structure", saved: 2, tiles: 1, object: "pillarAncientStone", seen: ["object:pillar*", "tile:#"] },
+      monument: { name: "Monument", group: "structure", saved: 2, tiles: 1, object: "monument", seen: ["object:monument"] },
+      wall: { name: "Wall", group: "structure", saved: 3, tiles: 3, object: "draftedWall", seen: ["object:draftedWall", "tile:#"] },
+      tower: { name: "Tower", group: "structure", saved: 3, tiles: 3, lift: 2, seen: ["ground:high"] },
+    },
+  };
+  const lucidBudget = (integration, concentration) => Math.floor(Math.round(2 + 6 * clamp01(integration)) * (concentration || 1));
+  const lucidHeld = (field) => !!(field && field.lucid && field.lucid.until != null);
+  // What a battlefield shows a player, as ids the pieces ask for. The account keeps the union.
+  function lucidSights(arena) {
+    const out = new Set();
+    for (const row of arena?.map || []) for (const ch of row) if ("w^ih#".includes(ch)) out.add("tile:" + ch);
+    for (const row of arena?.height || []) for (const v of row) { if (+v >= 1) out.add("ground:raise"); if (+v < 0) out.add("ground:sink"); if (+v >= 2) out.add("ground:high"); }
+    for (const o of arena?.objects || []) if (o.type) out.add("object:" + o.type);
+    return [...out];
+  }
+  function lucidKnown(kind, seen) {
+    const p = lucidRules.pieces[kind];
+    if (!p) return false;
+    if (!Array.isArray(seen)) return true;   // a computer dreamer has no account to read
+    return p.seen.some((want) => want.endsWith("*") ? seen.some((id) => id.startsWith(want.slice(0, -1))) : seen.includes(want));
+  }
+  const lucidPrice = (lucid, kind) => { const p = lucidRules.pieces[kind]; return p ? p.saved * ((lucid?.saved || []).includes(kind) ? 1 : lucidRules.spotMul) : Infinity; };
+
+  // The account's dream book: account.dreams = { v, seen: { id: true }, saved: [slot or null] }. A slot is { name, look, pieces: [{ kind, tiles: [[dx, dy]] }] },
+  // tiles counted from the dream's centre. Pure: every writer returns a new account and keeps fields it doesn't know.
+  const LUCID_LOOKS = { violet: { name: "Violet", rgb: "104,83,166", edge: "#e4bdff" }, ember: { name: "Ember", rgb: "176,84,52", edge: "#ffc79a" }, tide: { name: "Tide", rgb: "42,122,158", edge: "#9fe6ff" },
+    moss: { name: "Moss", rgb: "72,128,74", edge: "#c3f0a8" }, bone: { name: "Bone", rgb: "176,168,148", edge: "#fff3d6" } };
+  const LUCID_SKIES = { asIs: { name: "As it is" }, night: { name: "Night" }, storm: { name: "Storm" }, astral: { name: "Astral" } };
+  const plainObj = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
+  const cleanLook = (l) => ({ color: LUCID_LOOKS[l?.color] ? l.color : "violet", sky: LUCID_SKIES[l?.sky] ? l.sky : "asIs" });
+  function cleanDesign(d) {
+    if (!d || typeof d !== "object") return null;
+    const pieces = (Array.isArray(d.pieces) ? d.pieces : []).filter((p) => lucidRules.pieces[p?.kind] && Array.isArray(p.tiles) && p.tiles.length && p.tiles.every((t) => Array.isArray(t) && t.length === 2 && t.every(Number.isInteger)))
+      .slice(0, 24).map((p) => ({ kind: p.kind, tiles: p.tiles.map((t) => t.slice()) }));
+    return { ...d, name: String(d.name || "").trim().slice(0, 24) || "A dream", look: cleanLook(d.look), pieces };
+  }
+  function dreamBook(account) {
+    const b = plainObj(account?.dreams), saved = Array.isArray(b.saved) ? b.saved : [];
+    return { ...b, v: 1, seen: { ...plainObj(b.seen) }, saved: Array.from({ length: lucidRules.slots }, (_, i) => cleanDesign(saved[i])) };
+  }
+  function markSights(account, ids) {
+    const b = dreamBook(account), fresh = (ids || []).filter((id) => typeof id === "string" && !b.seen[id]);
+    return fresh.length ? { ...account, dreams: { ...b, seen: { ...b.seen, ...Object.fromEntries(fresh.map((id) => [id, true])) } } } : account;
+  }
+  function saveDream(account, slot, design) {
+    const b = dreamBook(account);
+    if (!(slot >= 0 && slot < lucidRules.slots)) return account;
+    return { ...account, dreams: { ...b, saved: b.saved.map((d, i) => (i === slot ? cleanDesign(design) : d)) } };
+  }
+
   function close(field, reason = "the clock ran out") {
     const events = [{ kind: "fieldClose", field: "dreamSpace", actor: field.owner, reason, text: `The Dream Space closes (${reason}). You wake.` }];
     for (const id of field.called) events.push({ kind: "dreamFade", actor: id, reason: "woke", text: "A dream fades as the space closes." });
@@ -257,7 +319,7 @@
       maxLF: def.lf, dream: { key, born: round, named: false, potencyMul: 1, nameRetryRound: 0, source: "belief", summoner } };
   }
 
-  return { rules, LIGHT_EFFECTS, lightOf, lightRangeAdd, lightMoveApAdd, contains, sameRegion, focus, openCost, canOpen, open, close, casterTurnStart, chargeGainAllowed, canFinishUltimate, ultimatesBlocked, modsFor, summonCost, summonTurnTicks, onCloseSummon,
+  return { rules, LIGHT_EFFECTS, lightOf, lightRangeAdd, lightMoveApAdd, lucidRules, lucidBudget, lucidHeld, lucidSights, lucidKnown, lucidPrice, LUCID_LOOKS, LUCID_SKIES, dreamBook, markSights, saveDream, contains, sameRegion, focus, openCost, canOpen, open, close, casterTurnStart, chargeGainAllowed, canFinishUltimate, ultimatesBlocked, modsFor, summonCost, summonTurnTicks, onCloseSummon,
     endOfRound, creditManifestation, psyche: PS, randomEventWave, enemyMonsterPool, makeEnemyDreamActor, enemyMonsters: EM, makeDreamActor: (key, opts) => DM.makeDreamActor(key, opts),
     checkAppear: (snap) => DM.checkAppear(snap) };
 });

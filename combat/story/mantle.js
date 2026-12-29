@@ -12,7 +12,19 @@
     { id: "civilian-4", art: "civilian-4", look: "Long braid and café apron" },
     { id: "civilian-5", art: "civilian-5", alternate: "civilian-5b", look: "Lilac hair, round glasses" },
     { id: "civilian-6", art: "civilian-6", look: "Moustache, blue hoodie and bat" },
+    { id: "made", art: "mannequin", look: "Yourself — pick the hair, skin and clothes" },
   ];
+  // EB4 (R-20261228-19): the make-your-own tones. Six fixed triples a band;
+  // the skins run light to deep. Saved as triples so a later palette reorder
+  // never changes a look someone already picked.
+  const TONES = {
+    skin: [[244, 215, 195], [232, 180, 140], [201, 142, 95], [156, 107, 67], [107, 66, 38], [61, 35, 20]],
+    hair: [[42, 30, 20], [74, 46, 20], [122, 74, 30], [168, 50, 38], [217, 164, 65], [201, 201, 201]],
+    clothes: [[62, 107, 140], [140, 62, 62], [185, 138, 46], [78, 122, 78], [107, 78, 140], [140, 140, 150]],
+  };
+  const defaultTones = () => ({ skin: TONES.skin[2].slice(), hair: TONES.hair[1].slice(), clothes: TONES.clothes[0].slice() });
+  const validTones = (t) => !!t && ["skin", "hair", "clothes"].every((band) =>
+    Array.isArray(t[band]) && t[band].length === 3 && t[band].every((v) => Number.isInteger(v) && v >= 0 && v <= 255));
   // Shared with the cartridge (R-20261225-78).
   const STARTERS = ["paladin", "warden", "thief", "kickboxer", "director"];
   // More mantles open as your account levels up, in Story Mode only (R-20261221-12): two a level from level 3 (EB3). The order was worked out once from the
@@ -77,7 +89,13 @@
   // Your own look: the one place a story puts the person's drawings on whoever they play (EB2). The class still fights; only the picture changes.
   function dress(participant, state) {
     const art = state?.look === "own" ? artFor(state.person, state.personArt) : null;
-    return art ? { ...participant, sprite: art } : participant;
+    if (!art) return participant;
+    // EB4 (R-20261228-19): the made look carries its tones onto the unit, so the
+    // battle draws recoloured. Tones name only a picture (T3's false-alarm note).
+    // Copied, not aliased: nothing mutates them today, and no alias should grow one.
+    const made = state.person === "made" && validTones(state.madeTones)
+      ? { madeTones: { skin: state.madeTones.skin.slice(), hair: state.madeTones.hair.slice(), clothes: state.madeTones.clothes.slice() } } : {};
+    return { ...participant, sprite: art, ...made };
   }
   const NAME_LIMIT = 24;
   function cleanName(raw) {
@@ -97,5 +115,5 @@
     return "";
   }
   const takesUp = (who, className, name) => `${cleanName(name) || who?.name || "A civilian"} takes up the ${String(className).replace(/^The |,.*$/g, "")} mantle`;
-  return { PEOPLE, STARTERS, OPENING_ORDER, OPEN_LAST, opensAt, isOpen, openAt, roster, needsVictory, earlyChoices, rackSize, NAME_LIMIT, person, artFor, dress, cleanName, rollName, takesUp };
+  return { PEOPLE, STARTERS, OPENING_ORDER, OPEN_LAST, opensAt, isOpen, openAt, roster, needsVictory, earlyChoices, rackSize, NAME_LIMIT, person, artFor, dress, cleanName, rollName, takesUp, TONES, defaultTones, validTones };
 });

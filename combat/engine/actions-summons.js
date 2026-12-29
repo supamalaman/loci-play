@@ -1,5 +1,5 @@
 "use strict";
-// Actions, the summons family: tameBeast, markVessel, callPack, resolveSummonUltimate, pet, wakeDream, focusDream, summon, callPact, dismissPact, stretchLeash, rewriteTandemProgram, orderSummonUltimate, monsterSummon, dreamSpace, bead, callBeast, callDream, nameDream, treeant, maxChannel, sealBeast.
+// Actions, the summons family: tameBeast, markVessel, callPack, resolveSummonUltimate, pet, wakeDream, focusDream, lucidDream, lucidShape, summon, callPact, dismissPact, stretchLeash, rewriteTandemProgram, orderSummonUltimate, monsterSummon, dreamSpace, bead, callBeast, callDream, nameDream, treeant, maxChannel, sealBeast.
 // Split out of actions.js on 2026-11-11 (tools/split-actions.mjs, action seams A2; the map is tools/action-families.json,
 // the lookup docs/action-families.md). Not a module in its own right and not in engine.js's ENGINE_PARTS: actions.js
 // installs it with the host object H and K, the names actions.js has in its own scope (K.handlers is the action table).
@@ -76,6 +76,56 @@
         const next=dreamSpaceRules.modsFor(a,s.dreamSpace,s.arena.objects), add=(next.apPerTurnAdd||0)-(old.apPerTurnAdd||0);
         a.tempo+=add; a.tempoCapacity+=add;
         log(s,{kind:"dreamSpace",actor:a.id,text:`${a.name} compresses the dream to radius ${act.radius}: ×${next.potencyMul.toFixed(2)} potency, +${next.pfRegenAdd} ΦF regen, +${next.apPerTurnAdd} AP per turn; aura efficacy ×${s.dreamSpace.concentration}. Ambient intrusion chance ${Math.round(s.dreamSpace.appearChance*100)}% per round.`,why:["The centre stays fixed. Movement, ordinary attacks and summons cannot cross; an applicable boundary-penetrating technique can attack through."]});
+      },
+      // Lucid Dreaming LD1: open the design window (20 AP). It gives Lucidity to spend and remembers which pieces the chosen saved dream holds.
+      lucidDream(s, a, act) {
+        const R = dreamSpaceRules?.lucidRules, field = s.dreamSpace;
+        if (!R) return "Lucid Dreaming is unavailable.";
+        if (!field || field.owner !== a.id) return "Only the one who opened the dream can shape it.";
+        if (!field.region) return "Compress the dream before you shape it.";
+        if (field.imbued) return "The dream is burning out: there is nothing left to shape.";
+        if (!dreamSpaceRules.contains(field, a.x, a.y)) return "Step back inside your dream to shape it.";
+        if (field.lucid) return "You are already shaping this dream.";
+        if (OG()?.inField(s.arena.objects, a.x, a.y)) return OG().COPY.refusal;   // grounded dreams can't be shaped either (T18)
+        const spend = spendTempo(s, a, R.apCost, "Lucid Dreaming"); if (spend) return spend;
+        const integration = H.dreamIntegration(s, a), points = dreamSpaceRules.lucidBudget(integration, field.concentration);
+        const saved = (Array.isArray(act.saved) ? act.saved : []).filter((k) => typeof k === "string" && R.pieces[k]).slice(0, 24);
+        field.lucid = { points, saved, pending: [], tiles: [], objects: [], until: null };
+        log(s, { kind: "dreamSpace", actor: a.id, text: `${a.name} dreams lucidly. Lucidity: ${points}.`,
+          why: [`Integration ${Math.round(integration * 100)}% gives ${Math.round(2 + 6 * integration)}, times ${field.concentration || 1} for how tightly the dream is compressed.`, "The crafted dream begins when you spend the first point."] });
+      },
+      // Place one piece. It shows as a shadow now and rises at the start of the dreamer's next turn.
+      lucidShape(s, a, act) {
+        const DR = dreamSpaceRules, R = DR?.lucidRules, field = s.dreamSpace, lucid = field?.owner === a.id ? field.lucid : null;
+        if (!R || !lucid) return "Open Lucid Dreaming first.";
+        if (field.imbued) return "The dream is burning out: there is nothing left to shape.";
+        const def = R.pieces[act.piece]; if (!def) return "No such piece.";
+        if (!DR.lucidKnown(act.piece, act.seen)) return "You can only dream of what you have seen.";
+        if (lucid.until != null && a.ownerTurns + 1 >= lucid.until) return "Your crafted dream fades before another piece could rise.";
+        const tiles = (Array.isArray(act.tiles) ? act.tiles : []).filter((t) => Array.isArray(t) && t.length === 2 && t.every(Number.isInteger)), keys = new Set(tiles.map((t) => t.join()));
+        if (keys.size !== tiles.length || !tiles.length) return "Choose the tiles for that piece.";
+        if (def.tiles ? tiles.length !== def.tiles : tiles.length > R.maxGround) return def.tiles ? `A ${def.name.toLowerCase()} covers ${def.tiles} tile${def.tiles === 1 ? "" : "s"}.` : `A ground piece covers up to ${R.maxGround} tiles.`;
+        const joined = [tiles[0]], left = tiles.slice(1);
+        for (let i = 0; i < joined.length; i++) for (let j = left.length - 1; j >= 0; j--) if (Math.abs(left[j][0] - joined[i][0]) + Math.abs(left[j][1] - joined[i][1]) === 1) joined.push(left.splice(j, 1)[0]);
+        if (left.length) return "The tiles of one piece must touch.";
+        const taken = new Set(lucid.pending.flatMap((p) => p.tiles.map((t) => t.join())));
+        for (const [x, y] of tiles) {
+          if (!inside(s, x, y) || !DR.contains(field, x, y)) return "Keep the piece inside your dream.";
+          if (taken.has(`${x},${y}`)) return "Another shape is already rising there.";
+          if (tileAt(s, x, y).blocksMove || barrierAt(s, x, y) || (s.arena.objects || []).some((o) => o.x === x && o.y === y)) return "That tile is already taken.";
+          if (def.group === "structure" && H.unitAt(s, x, y)) return "Someone is standing there.";
+          if (def.lift && !s.arena.height) return "This ground is flat all through: it can't be raised or sunk.";
+          if (def.lift) { const h = +(s.arena.height?.[y]?.[x] || 0); if (h + def.lift > 3 || h + def.lift < -1) return "The ground can't move that far."; }
+        }
+        const price = DR.lucidPrice(lucid, act.piece);
+        if (price > lucid.points) return `A ${def.name.toLowerCase()} costs ${price} Lucidity and you have ${lucid.points}.`;
+        const piece = { kind: act.piece, tiles: tiles.map((t) => t.slice()) };
+        if (!H.lucidLeavesWay(s, a, [...lucid.pending, piece])) return "That would seal off part of the dream. One way through must stay open.";
+        const known = lucid.saved.indexOf(act.piece); if (known >= 0) lucid.saved.splice(known, 1);   // each piece of a saved dream is cheap once
+        lucid.points -= price; lucid.pending.push(piece);
+        const first = lucid.until == null; if (first) lucid.until = a.ownerTurns + R.holdTurns;
+        log(s, { kind: "dreamSpace", actor: a.id, tiles: piece.tiles, text: `${def.name}: a shadow now, real next turn. Lucidity: ${lucid.points}.`,
+          why: [`${price} Lucidity${known >= 0 ? ", from your saved dream" : ", made on the spot"}.`, ...(first ? [`The crafted dream now holds for ${R.holdTurns} of your turns. Any hit that costs you LF can break it, and then the whole Dream Space ends.`] : [])] });
       },
       summon(s, a, act) {
         if (a.form?.golden) return "The Integrated Self has no need to summon.";
@@ -486,6 +536,18 @@
           }
         }
         return out;
+      } },
+      // Lucid Dreaming LD1: the page's Rituals drawer shows the first row; the window prices the second and gives each piece its tiles.
+      lucidDream: { type: "lucidDream", drawer: "dream", options(s, a, extra = {}) {
+        const R = dreamSpaceRules?.lucidRules, field = s.dreamSpace; if (!R || field?.owner !== a.id || !field.region) return [];
+        const act = { type: "lucidDream", actor: a.id }, on = !!field.lucid, no = on ? (field.imbued ? "The dream is burning out: there is nothing left to shape." : "") : ((pv) => pv.ok ? "" : pv.error)((extra.preview || ((st, ac) => H.preview(st, ac)))(s, act));
+        return [{ act, label: on ? `Lucid Dreaming · Lucidity ${field.lucid.points}` : `Lucid Dreaming · ${R.apCost} AP`, cost: on ? 0 : R.apCost, off: !!no, why: no,
+          help: `Shape the ground and buildings inside your dream. Pieces show as a shadow now and rise at the start of your next turn. The crafted dream holds for ${R.holdTurns} of your turns, and any hit that costs you LF can break it and end the whole Dream Space.` }];
+      } },
+      lucidShape: { type: "lucidShape", drawer: "lucid", options(s, a) {
+        const R = dreamSpaceRules?.lucidRules, lucid = s.dreamSpace?.owner === a.id ? s.dreamSpace.lucid : null; if (!R || !lucid) return [];
+        return Object.entries(R.pieces).map(([piece, def]) => { const price = dreamSpaceRules.lucidPrice(lucid, piece), off = price > lucid.points;
+          return { act: { type: "lucidShape", actor: a.id, piece }, label: `${def.name} · ${price} Lucidity`, cost: 0, off, why: off ? `A ${def.name.toLowerCase()} costs ${price} Lucidity and you have ${lucid.points}.` : "", help: def.tiles ? `Covers ${def.tiles} tile${def.tiles === 1 ? "" : "s"}.` : `Covers up to ${R.maxGround} touching tiles.` }; });
       } },
     };
     H.actionCards ||= {};

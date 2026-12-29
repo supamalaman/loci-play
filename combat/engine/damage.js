@@ -168,7 +168,10 @@
       const field = s.dreamSpace;
       if (field?.owner === tgt?.id && !field.concentrationBroken && lf > 0 && lf <=
         (ids.includes("perfectConcentration") ? s.rules.concentration?.perfect?.dreamLine ?? 0.25 : dreamSpaceRules?.rules.collapseIfCasterBelow ?? 0.5) * (tgt.maxLF || 100)) channels.push("dream");
-      return { K, kMul, holdChance: lost > 0 ? K / (K + lost) : 1, breakChance: lost > 0 ? lost / (K + lost) : 0, channels };
+      const crafted = field?.owner === tgt?.id && !field.concentrationBroken && lf > 0 && !!dreamSpaceRules?.lucidHeld?.(field);   // Lucid Dreaming LD1: a crafted dream rolls on every hit that costs LF, on its own steadier K
+      if (crafted && !channels.includes("dream")) channels.push("dream");
+      const dreamK = crafted ? dreamSpaceRules.lucidRules.k * kMul : K;
+      return { K, kMul, dreamK, dreamHoldChance: lost > 0 ? dreamK / (dreamK + lost) : 1, holdChance: lost > 0 ? K / (K + lost) : 1, breakChance: lost > 0 ? lost / (K + lost) : 0, channels };
     }
     function concentrationCheck(s, tgt, lost) {
       if (!tgt || !(lost > 0)) return;
@@ -178,11 +181,11 @@
       if (s.tandemSigils) summonRules.Trial.afterHarm(s, tgt, log);
       const profile = concentrationProfile(s, tgt, lost);
       const { K, kMul, holdChance: p } = profile;
-      const roll = (what) => {
+      const roll = (what, chance = p) => {
         s.concentrationN = (s.concentrationN || 0) + 1;
-        return { p, hold: H.seededChance(`${s.seed}:concentrate:${what}:${tgt.id}:${s.round}:${s.concentrationN}`) < p };
+        return { p: chance, hold: H.seededChance(`${s.seed}:concentrate:${what}:${tgt.id}:${s.round}:${s.concentrationN}`) < chance };
       };
-      const why = () => [`Concentration holds ${Math.round(p * 100)}% of the time against a ${lost} LF hit (${+K.toFixed(2)} / (${+K.toFixed(2)} + ${lost}))${kMul !== 1 ? `; traits scale focus ×${+kMul.toFixed(2)}` : ""}.`];
+      const why = (chance = p, k = K) => [`Concentration holds ${Math.round(chance * 100)}% of the time against a ${lost} LF hit (${+k.toFixed(2)} / (${+k.toFixed(2)} + ${lost}))${kMul !== 1 ? `; traits scale focus ×${+kMul.toFixed(2)}` : ""}.`];
       if(tgt.contractActive?.contract.active.concentration){const r=roll("contract");if(!r.hold)H.Contracts.end(s,tgt,"concentration broken by damage");}
       const capture = H.Rites.capture(tgt);
       if (capture) {
@@ -222,9 +225,9 @@
       }
       const field = s.dreamSpace;
       if (profile.channels.includes("dream")) {
-        const r = roll("dream");
-        if (r.hold) log(s, { kind: "dreamSpace", actor: tgt.id, text: `${tgt.name} holds the dream together through the blow (concentration).`, why: why() });
-        else { s.dreamSpace = { ...field, concentrationBroken: true }; log(s, { kind: "dreamSpace", actor: tgt.id, text: `The blow breaks ${tgt.name}'s concentration.`, why: why() }); }
+        const dk = profile.dreamK, r = roll("dream", profile.dreamHoldChance);
+        if (r.hold) log(s, { kind: "dreamSpace", actor: tgt.id, text: `${tgt.name} holds the dream together through the blow (concentration).`, why: why(profile.dreamHoldChance, dk) });
+        else { s.dreamSpace = { ...field, concentrationBroken: true }; log(s, { kind: "dreamSpace", actor: tgt.id, text: `The blow breaks ${tgt.name}'s concentration.`, why: why(profile.dreamHoldChance, dk) }); }
       }
     }
     // Firing from cover (Mala's loop 1a1459c53e0, 2026-10-17): the partial cover a shooter stands directly behind, on the

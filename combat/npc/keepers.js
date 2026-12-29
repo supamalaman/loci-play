@@ -30,7 +30,7 @@
   const IDLE_MS = 25000;     // one idle line, once per entry, after this long without input
 
   const KEEPERS = {
-    arantxa: { name: "Arantxa", role: "Narrator", windows: ["townWalk", "homeHero", "practiceYard", "quietHouse", "classicMenu", "battleOver", "narratorWindow"], art: { status: "live", folder: "arantxa-leisure", pattern: "face-{x}.png", map: { neutral: "neutral", happy: "happy", angry: "angry", sad: "sad", surprised: "surprised" }, fallback: "idle" }, voice: "dry, warm, watchful", lines: "arantxa", hook: "H01", perk: null, wired: true, slice: "S4" },
+    arantxa: { name: "Arantxa", role: "Narrator", windows: ["townWalk", "homeHero", "practiceYard", "quietHouse", "classicMenu", "battleOver", "narratorWindow", "lore"], art: { status: "live", folder: "arantxa-leisure", pattern: "face-{x}.png", map: { neutral: "neutral", happy: "happy", angry: "angry", sad: "sad", surprised: "surprised" }, fallback: "idle" }, voice: "dry, warm, watchful", lines: "arantxa", hook: "H01", perk: null, wired: true, slice: "S4" },
     rama: { name: "Rama", role: "Scenarios", windows: ["townHall"], art: std("rama"), voice: "calm, formal, fair", lines: "rama", hook: "H02", perk: null, wired: true, slice: "S0",
       rematch: ["firstWall", "gapCourt", "rosterScrimmage", "warfare", "bossRush"] },   // the public Town Hall encounters a loss is remembered for (the secret ones never are)
     sita: { name: "Sita", role: "Home", windows: ["home"], art: std("sita"), voice: "gentle, practical", lines: "sita", hook: "H03", perk: null, wired: true, slice: "S1" },
@@ -93,7 +93,9 @@
     christmasTalk: w(null, "ui.js:showTalkDown", ["showTalkDown"], null, "the Christmas Villain's daughter speaks for herself in it; no keeper speaks over her (Talk Her Down, CVD2)"),
     palace: w(null, "ui.js:showPalace", ["showPalace"], null, "residents speak for themselves in the topic panel; the hall keeps no keeper (mind palace MP1)"),
     allyCamp: w(null, "ui.js:showAllyCamp", ["showAllyCamp"], null, "your allies speak for themselves at camp; no keeper speaks over them (Allyship AS2)"),
+    lore: w("arantxa", "ui.js:showLore", ["showLore"], "S4"),   // the lore page (TL2, gemini-thinning-lore-spec)
     museum: w("museumKeeper", "ui.js:showMuseum", ["showMuseum"], "S6"),   // Museum M2: the town door's panel; CK1: the Cyanotype Artist keeps it (R-20261203-46)
+    lucidDream: w(null, "ui.js:showLucidDream", ["showLucidDream"], null, "you are alone in your own dream; no keeper speaks over it (Lucid Dreaming LD1)"),
     familiarPicker: w("contextual", "ui.js:showFamiliarPicker", ["showFamiliarPicker"], "S6"),   // Familiar S3 (codex-familiar-s3-build rev 1): the familiar collection, opened from the field and from the battle's Familiars command; like the summon card, S6 names who speaks
   };
 

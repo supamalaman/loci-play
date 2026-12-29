@@ -18,6 +18,7 @@
   const DR = root.ConceptCombatDream || null;   // Observe teaches O2b: naming the dream from Rituals (dream/dream.js)
   const RivalAims = root.ConceptCombatRivalAims || null;   // Rival Aims RA4: HUD open aims, Rituals forbid reason
   const GB = root.ConceptCombatGaiaBond;
+  const LORE = root.ConceptCombatLore || null, LUI = root.ConceptCombatLoreUI || null;   // the lore page (lore/lore.js, lore/lore-ui.js)
   const TALK = root.ConceptCombatTalkBox || null;   // battle bubbles (dialogue/talk-box.js)
   const FM = root.ConceptCombatFame;   // account/fame.js (FAME.md): non-lethal victories pay Fame
   const D = root.ConceptCombatTerrain, G = root.ConceptCombatMapgen, V = root.ConceptCombatVegetationRules, S = root.ConceptCombatStructures;
@@ -196,7 +197,7 @@
     { id: "drawer:move", label: "Move ▸", title: "Move", has: (id) => ["move", "jump", "climb", "disengage", "breakGrapple"].includes(id) || id === "scramble" || id.startsWith("press:") },
     // Rituals (Mala, 2026-10-20): dreams, Palace summons, capture ritual, communes, rites, Contains Multitudes and
     // Become the Integrated Self all ride one tab; the old Dream drawer folded into it.
-    { id: "drawer:rituals", label: "Rituals ▸", title: "Rituals", has: (id) => ["dreamSpace", "aura", "wakeDream", "familiars", "summons", "orderSummonUltimate", "stretchLeash", "multitudes", "dismissEmbodiment", "becomeGolden", "commune", "communeIngredient", "communeStructure", "nameDream", "ritual", "ritualHold", "bead", "riteWords", "riteSigns", "riteSigils", "riteBlood", "riteDeep", "riteBurial", "riteTea", "riteComplete", "riteAbandon", "riteNote", "tameBeast", "markVessel", "callPack", "windUpToy", "palingenesis", "palingenesisBurn", "astralProject", "astralReturn", "dive", "surface", "readSite", "takeFind", "flameOpen", "flameSustain", "flameNote", "lavaOpen", "lavaNote"].includes(id) || id === "mockTrial" || id === "declarePresence" || id.startsWith("declareWard:") || id.startsWith("focusDream:") || id.startsWith("treeant") || id.startsWith("maxChannel") || id.startsWith("riteTog:") || id.startsWith("plantOrgonite") || id.startsWith("rewriteProgram:") || id.startsWith("readSite:") || id.startsWith("takeFind:") },   // Sunken Ruins BD3: Read rows ride one id per answer choice
+    { id: "drawer:rituals", label: "Rituals ▸", title: "Rituals", has: (id) => ["dreamSpace", "aura", "wakeDream", "lucidDream", "familiars", "summons", "orderSummonUltimate", "stretchLeash", "multitudes", "dismissEmbodiment", "becomeGolden", "commune", "communeIngredient", "communeStructure", "nameDream", "ritual", "ritualHold", "bead", "riteWords", "riteSigns", "riteSigils", "riteBlood", "riteDeep", "riteBurial", "riteTea", "riteComplete", "riteAbandon", "riteNote", "tameBeast", "markVessel", "callPack", "windUpToy", "palingenesis", "palingenesisBurn", "astralProject", "astralReturn", "dive", "surface", "readSite", "takeFind", "flameOpen", "flameSustain", "flameNote", "lavaOpen", "lavaNote"].includes(id) || id === "mockTrial" || id === "declarePresence" || id.startsWith("declareWard:") || id.startsWith("focusDream:") || id.startsWith("treeant") || id.startsWith("maxChannel") || id.startsWith("riteTog:") || id.startsWith("plantOrgonite") || id.startsWith("rewriteProgram:") || id.startsWith("readSite:") || id.startsWith("takeFind:") },   // Sunken Ruins BD3: Read rows ride one id per answer choice
     { id: "drawer:talk", label: "Talk ▸", title: "Talk", has: (id) => id === "insight" || id === "talkDown" || id === "giveUp" || id === "trial" || id === "convene" || id === "stakes" || id.startsWith("accept:") || id.startsWith("decline:") || id.startsWith("terms:") || id.startsWith("convert") || id.startsWith("display:") || id.startsWith("borrow:") || id.startsWith("order:") || id === "repayDebt" || id === "settleVisit" || id === "declareBankruptcy" },
     // Observe is its own tab now; studying a plant stays here, but the commune selection moved to Rituals.
     { id: "drawer:observe", label: "Observe ▸", title: "Observe", has: (id) => ["observe", "investigate", "observeSelf"].includes(id) || id?.startsWith("journal:") || id?.startsWith("finding:") },
@@ -465,13 +466,68 @@
   // The concepts a human can pick in the setup dropdowns and the concept grid: not sealed ones, and not `aiOnly` ones (Homology until its casting picker exists, L3: the engine needs the
   // two compared techniques and a recipient, and the UI cannot send them yet, so a human who chose it would hold five techniques that all refuse).
   function pickableConceptIds(concepts, own) { return Object.keys(concepts).filter((id) => !concepts[id].sealed && (!concepts[id].aiOnly || own?.includes(id))); }   // own: the class's own pair is always offered (the Marine Chemist holds Homology before a person can cast it, MC1)
+  // EB4 rework 2 (exam item 2, R-20261228-87): one shared road for the mannequin's recoloured
+  // picture, at a scope every picture site can see. styleSprite redraws synchronously once its base
+  // Image has loaded. The base arrives two ways: an already-cached Image (battle poses, faces, map),
+  // or a file path the helper loads and caches itself (conversation faces, which no preload warms).
+  // Every call site gets back a cached { img, src, w, h, el } or null: canvas call sites draw img,
+  // the map board draws el (a canvas has no complete flag, and the board skips pictures without one),
+  // img-tag call sites read src. Anything without tones, without the recolourer, or with an unloaded
+  // base gets null and shows the letter fallback instead — never raw key colours.
+  const madePics = new Map(), madeBases = new Map();
+  function madeBase(file) {
+    let img = madeBases.get(file);
+    if (!img) {
+      img = new Image(); img.src = new URL(file, document.baseURI).href; madeBases.set(file, img);
+      img.onload = () => { upgradeMadeFaces(document); };
+    }
+    return img.complete && img.naturalWidth ? img : null;
+  }
+  function madePicture(baseOrFile, tones) {
+    const base = typeof baseOrFile === "string" ? madeBase(baseOrFile) : baseOrFile;
+    if (!base || !base.complete || !base.naturalWidth) return null;
+    const R = root.ConceptCombatRecolour;
+    const okTones = tones && ["skin", "hair", "clothes"].every((band) => Array.isArray(tones[band]) && tones[band].length === 3 && tones[band].every((v) => Number.isFinite(v)));
+    if (!R || !okTones) return null;
+    const key = `${base.src}|${["skin", "hair", "clothes"].map((band) => tones[band].join(",")).join(";")}`;
+    let out = madePics.get(key);
+    if (!out) {
+      try {
+        const c = R.styleSprite(base, { tones });
+        if (!c || !c.toDataURL) return null;
+        const el = new Image(); el.src = c.toDataURL("image/png");
+        out = { img: c, src: el.src, w: c.width, h: c.height, el };
+        madePics.set(key, out);
+      } catch { return null; }   // a bad tone keeps the base art
+    }
+    return out;
+  }
   function portraitMarkup(unit, expression="speaking", facesRight=true) {
     const { portraitSource, shouldFlipSprite } = root.ConceptCombatUiSprites;
     const p=portraitSource(unit,expression),name=unit?.name || "Speaker";
     const cartoon=root.ConceptCombatCartoon?.bodyStyle?.(unit)==="cartoon";
-    return `<div class="cc-conversation-portrait ${p.isFace?"is-face":"is-idle"}${cartoon?" is-cartoon":""}">${p.src?`<img data-portrait${cartoon?" class=\"cc-cartoon-body\"":""} data-portrait-idle="${esc(p.idle || "")}" data-portrait-flip="${shouldFlipSprite(p.key,facesRight)?-1:1}" style="transform:scaleX(${p.isFace?1:shouldFlipSprite(p.key,facesRight)?-1:1})" src="${esc(p.src)}" alt="${esc(name)}">`:""}<span class="cc-portrait-placeholder" role="img" aria-label="${esc(name)}" ${p.src?"hidden":""}>${esc(name.slice(0,1))}</span>${cartoon?`<span class="cc-cartoon-label">Cartoon body</span>`:""}</div>`;
+    // EB4 rework 2 (exam item 2, R-20261228-87): the made face wears its tones. While the base loads
+    // no raw src enters the DOM: the letter shows, and the binder below inserts the img when ready.
+    let src = p.src, pending = null;
+    if (unit?.sprite === "mannequin" && unit.madeTones && p.src) {
+      const pic = madePicture(p.src, unit.madeTones);
+      if (pic) src = pic.src; else { pending = p.src; src = ""; }
+    }
+    return `<div class="cc-conversation-portrait ${p.isFace?"is-face":"is-idle"}${cartoon?" is-cartoon":""}">${src || pending?`<img data-portrait${cartoon?" class=\"cc-cartoon-body\"":""}${pending?` data-mqface="${esc(pending)}" data-mqtones="${esc(JSON.stringify(unit.madeTones))}"`:` data-portrait-idle="${esc(p.idle || "")}"`} data-portrait-flip="${shouldFlipSprite(p.key,facesRight)?-1:1}" style="transform:scaleX(${p.isFace?1:shouldFlipSprite(p.key,facesRight)?-1:1})" src="${esc(src)}" alt="${esc(name)}">`:""}<span class="cc-portrait-placeholder" role="img" aria-label="${esc(name)}" ${src?"hidden":""}>${esc(name.slice(0,1))}</span>${cartoon?`<span class="cc-cartoon-label">Cartoon body</span>`:""}</div>`;
+  }
+  // EB4 rework 2: insert a made face once its base loads (the emitter above never writes a raw src).
+  function upgradeMadeFaces(container) {
+    container.querySelectorAll("img[data-mqface]").forEach(img => {
+      let tones = null; try { tones = JSON.parse(img.dataset.mqtones); } catch { /* keep the letter */ }
+      const pic = tones && madePicture(img.dataset.mqface, tones);
+      if (!pic) return;
+      img.removeAttribute("data-mqface"); img.removeAttribute("data-mqtones");
+      img.src = pic.src; img.hidden = false;
+      const ph = img.nextElementSibling; if (ph) ph.hidden = true;
+    });
   }
   function bindPortraitFallbacks(container) {
+    upgradeMadeFaces(container);   // EB4 rework 2: a base that loaded since markup lands at once
     container.querySelectorAll("img[data-portrait]").forEach(img=>{
       const failed=()=>{const fallback=img.dataset.portraitIdle;delete img.dataset.portraitIdle;
         if(fallback && img.getAttribute("src")!==fallback){img.closest(".cc-conversation-portrait").className="cc-conversation-portrait is-idle";img.style.transform=`scaleX(${img.dataset.portraitFlip || 1})`;img.src=fallback;}
@@ -565,6 +621,9 @@
   // picture has not loaded (nothing for day, so a slow load never darkens a daytime field).
   const SKY = { storm: { image: "storm", dim: 0.3, unlit: 0.6 }, night: { image: "night", dim: 0.35, unlit: 0.9 }, day: { image: "day", dim: 0.25, unlit: 0 }, astral: { image: "astral", dim: 0.35, unlit: 0.9 }, cold: { image: "cold", dim: 0.2, unlit: 0.15 } };
   const STORM_WEATHER = ["rain", "squall"];
+  // Lucid Dreaming LD1: the dreamer's chosen sky, a look only, while a shaped dream of yours is open.
+  let lucidSkyPick = null;
+  const lucidSky = (s) => (s?.dreamSpace?.lucid && lucidSkyPick && SKY[lucidSkyPick]) || null;
   function skyFor(s) {
     if (!s) return null;
     if (s.astral?.ready && Object.values(s.actors || {}).some((a) => a.soulOf && !a.defeated && !a.returned)) return SKY.astral;   // a soul out on the plane re-skins the scene; once the plane collapses the world's own sky returns
@@ -1030,14 +1089,36 @@
       if (!file) return null;
       if (!moodImages.has(file)) {
         const img = new Image(); moodImages.set(file, img); img.src = new URL(file, document.baseURI).href;
-        img.onload = () => { if (U.s) draw(); }; img.onerror = () => { moodImages.set(file, false); if (U.s) draw(); };
+        img.onload = () => { if (U.s) draw(); upgradeMadeFaces(document); }; img.onerror = () => { moodImages.set(file, false); if (U.s) draw(); };
       }
       const img = moodImages.get(file); return img && img.complete && img.naturalWidth ? img : null;
     }
     // Who is talking, for the bubble (R-20261223-10): the face of the body on the board now, so a disguise shows the disguise. A face for the mood if
     // it has one, else the head and shoulders of its idle picture (also while a face loads), else null and the frame shows the name's first letter.
+    // EB4 rework 5 (exam): one shared road for the mannequin's recoloured picture. styleSprite
+    // redraws synchronously once its base Image has loaded, so every call site hands the helper the
+    // already-cached base plus the actor's tones and gets back a cached { img, src, w, h }: canvas
+    // call sites draw img, img-tag call sites read src. Anything without tones, without the
+    // recolourer, or with an unloaded base gets null and keeps the raw base art.
+    // The recoloured dataURL for a mannequin pose, or null when the caller should keep its raw path.
+    function madePoseSrc(unit, key, pose, variantKey = "", special = null) {
+      if ((key === "mannequin" || SPRITE_DIR[key] === "mannequin") && unit && unit.madeTones) {
+        const rp = resolvePose(key, pose, variantKey, special);
+        const pic = rp.img && madePicture(rp.img, unit.madeTones);
+        if (pic) return pic.src;
+      }
+      return null;
+    }
     function bubbleHead(a, mood) {
       const key = bodyKey(a), face = moodImage(UI_moodFile(folderOf(key) || key, mood));
+      // EB4 (R-20261228-19): the made look's bubble wears its own tones, not the key colours.
+      if (face && key === "mannequin") {
+        const pic = madePicture(face, a.madeTones);
+        if (pic) { const side = Math.min(pic.w, pic.h); return { img: pic.img, box: [(pic.w - side) / 2, (pic.h - side) / 2, side], src: pic.src }; }
+      }
+      // EB4 rework 2 (exam item 1, R-20261228-87): while the made face loads the bubble and the
+      // strip show the letter fallback, never the raw idle — the strip asks again on its retry.
+      if (key === "mannequin") return null;
       if (face) { const w = face.naturalWidth, h = face.naturalHeight, side = Math.min(w, h); return { img: face, box: [(w - side) / 2, (h - side) / 2, side] }; }
       const idle = poseSprites[key]?.idle; if (!idle?.complete || !idle.naturalWidth) return null;
       const folder = /sprites\/([^/]+)\/idle/.exec(idle.src)?.[1];   // the picture's own folder: a package that never landed borrows another's
@@ -1406,7 +1487,7 @@
       random: () => openRandomPack(), secret: () => startSafely({ encounter: featuredSecret.ENCOUNTER, opener: "player" }), bossRush: () => startBossRush(), christmas: () => startChristmas(), invasion: () => startInvasion(), cataclysm: () => startCataclysm(),   // the events (events/events.js) start here from every door
       board: () => showBoard(), dive: () => showDive("town", startSafely), square: () => showBusk("town"), story: (back) => showStory(back), school: () => showSchool("town"),   // Sunken ruins R5: the dive gets startSafely for its guardian
       courthouse: () => showCourthouse(), codex: () => showCodex(), sheet: () => showSheet("town"), camp: () => showAllyCamp(), palace: () => showPalace("town"), save: () => openSaveFile(),
-      account: () => showAccount(), hall: () => showHall(), workshop: () => showWorkshopHub("town"), lab: () => showLab(), museum: () => showMuseum(),
+      account: () => showAccount(), hall: () => showHall(), workshop: () => showWorkshopHub("town"), lab: () => showLab(), museum: () => showMuseum(), lore: () => showLore(),
       library: () => showStudio("roster"), crews: () => showStudio("crews"), art: () => showStudio("library"), bestiary: () => showBestiary("setup"), traitWeb: () => showTraitWeb("setup"),
       tapes: () => openTapes(), graph: () => { openGraph(); $("ccGClose").focus(); } };
     const OVER_TOWN = ["tapes", "graph"];   // drawn over the town, which stays under them
@@ -1476,9 +1557,10 @@
       leaveTown(); ov.classList.add("cc-town-host");
       const newCase = root.ConceptCombatCourtRecord?.review(U.account.record).unread;
       const strip = (list) => mountKeeper(ov, list === "archive" ? "archive" : "townWalk");   // Jatayu (S1) keeps the Archive's list
-      U.town = PLACES.create(ov, { level: U.account.level, seeds: U.account.seeds, phase: U.account.townPhase, at: U.townAt, hidden: roomShut, marked: (id) => id === "codex" && newCase, done: (id) => EV.list(opts.secretAgain ? null : U.account).find((e) => e.id === id && e.done)?.note, onOpen: openRoom, onList: strip, pins: () => store.get("loci:combat:pins:town", []), setPins: (list) => store.set("loci:combat:pins:town", list) });   // one set, not one per character; save-file.js carries every pins key
+      U.town = PLACES.create(ov, { level: U.account.level, seeds: U.account.seeds, phase: U.account.townPhase, at: U.townAt, hidden: roomShut, marked: (id) => (id === "codex" && newCase) || (id === "lore" && !!LORE?.unreadCount(U.account)), done: (id) => EV.list(opts.secretAgain ? null : U.account).find((e) => e.id === id && e.done)?.note, onOpen: openRoom, onList: strip, pins: () => store.get("loci:combat:pins:town", []), setPins: (list) => store.set("loci:combat:pins:town", list) });   // one set, not one per character; save-file.js carries every pins key
       strip(null);
       const ask = campNotice(); if (ask) { ov.querySelector(".cc-places-head").insertAdjacentHTML("beforeend", ask); ov.querySelector("[data-camp-notice]").onclick = () => openRoom("camp"); }
+      const news = LUI?.notice(U.account); if (news) { ov.querySelector(".cc-places-head").insertAdjacentHTML("beforeend", news); ov.querySelector("[data-lore-notice]").onclick = () => openRoom("lore"); }
     }
     const acceptedPosting = () => { const b = U.account?.board; return b?.accepted ? (b.postings || []).find((m) => m.id === b.accepted) || null : null; };   // the job the chain scenarios fight (modes/scenarios.js chainFor)
     // The Contract Board (W4.2): three postings, one job at a time, proof at finish.
@@ -1486,10 +1568,11 @@
       U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
       if (!Board) { ov.innerHTML = `<div class="cc-card"><p>The board is bare.</p><button type="button" id="ccBoardBack">Back</button></div>`; $("ccBoardBack").onclick = () => showSetup(); return; }
       if (!(U.account.board?.postings || []).length) { U.account = Board.refresh(U.account, { seed: U.account.battles || 0, fame: FM ? FM.levelFor(U.account) : 0, roster: Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs)).map(([id]) => id) }); saveAccount(); }
-      const b = U.account.board, left = (m) => Math.max(0, m.expiresAt - (U.account.battles || 0));
+      const b = U.account.board, left = (m) => Math.max(0, m.expiresAt - (U.account.battles || 0)), pinned = Board.note(U.account.battles);
       ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>The Contract Board</h2><p class="cc-muted">${b.done || 0} jobs done. One at a time — finish or abandon before the next. Stale postings rot.</p>
         ${Board.groups(b.postings).map((g) => `<div data-board-group="${g.id}"><h3>${g.head}</h3>${g.jobs.map((m) => `<section class="cc-hall-offer"><div><b>${esc(Board.describe(m, U.account))}</b> <small>rots in ${left(m)} battles</small></div>
           ${b.accepted === m.id ? `<span><b>ACCEPTED</b> ${SCN?.chainFor?.(m) || m.condition === "diveDone" ? `<button type="button" data-board-work>Work the job</button> ` : ""}<button type="button" data-board-abandon>Abandon (clean)</button></span>` : `<button type="button" data-board-accept="${esc(m.id)}" ${b.accepted ? "disabled" : ""}>Accept</button>`}</section>`).join("")}</div>`).join("")}
+        ${pinned ? `<figure class="cc-board-note" data-board-note><img src="combat/npc/art/conspiracy-theorist.png" alt=""><blockquote>${esc(pinned.text)}</blockquote><figcaption>${esc(pinned.by)}</figcaption></figure>` : ""}
         ${Board.lockLines().length ? `<div data-board-group="soon"><h3>Coming soon</h3>${Board.lockLines().map((t) => `<p class="cc-muted">${esc(t)}</p>`).join("")}</div>` : ""}
         ${note ? `<p class="cc-hall-note" role="status">${esc(note)}</p>` : ""}
         <div class="cc-row"><button type="button" id="ccBoardBack">Back</button></div></div>`;
@@ -1569,9 +1652,30 @@
       if (!UI) { ov.innerHTML = `<div class="cc-card cc-town-hall"><h2>The Museum</h2><p>The doors are shut.</p><button type="button" id="ccMuseumBack">← Back to town</button></div>`; $("ccMuseumBack").onclick = () => showSetup(); return; }
       UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, flash: flashTip, back: () => showSetup(), mountKeeper: (host, id) => mountKeeper(host, id), note, scene });
     }
+    function showLore() {
+      U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
+      LUI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, back: () => showSetup(), mountKeeper });
+    }
+    // When the first story scene or film ends, or is skipped, Arantxa says her line and it goes in the lore page (R-20261228-93). True while she speaks; resume runs when she's done.
+    function loreLine(parent, resume = () => {}) {
+      if (U.loreCard && !U.loreCard.el.isConnected) retireLore();   // the window under her was redrawn before she finished: she says it after the next one
+      if (!LUI || !parent || U.loreCard || testBattle() || U.practiceBattle || LORE.entries(U.account).some((e) => e.on === "cutscene")) return false;
+      const was = parent.ownerDocument.activeElement, under = [...parent.children].filter((x) => !x.inert), side = host.querySelector(".cc-side"), hold = !!U.s && U.mode !== "town" && U.mode !== "setup", img = new Image();
+      if (hold && side && !side.inert) under.push(side);
+      img.src = new URL("combat/sprites/arantxa/narrator.png", document.baseURI).href;
+      U.loreCard = LUI.speak(parent.ownerDocument, parent, talkStage({}), () => img.complete && img.naturalWidth ? { img, box: [0, 0, img.naturalWidth] } : null, () => {
+        retireLore(); U.account = LORE.happened(U.account, "cutscene").account; saveAccount(); resume();
+      });
+      if (!U.loreCard) return false;
+      if (hold) U.narrationHold = true;
+      for (const x of under) x.inert = true;
+      U.loreFree = () => { for (const x of under) x.inert = false; if (hold) U.narrationHold = false; if (was?.isConnected) was.focus(); };
+      return true;
+    }
+    function retireLore() { if (!U.loreCard) return; U.loreCard.retire(); U.loreCard = null; U.loreFree?.(); U.loreFree = null; }
     function showStory(back = () => showSetup()) {   // Story door ST1 (claude-malaman-story-spec): the scenes live in story/story-ui.js; it comes back to where it was opened from
       U.mode = "setup"; const ov = $("ccOverlay"); ov.hidden = false;
-      root.ConceptCombatStoryUI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, back });
+      root.ConceptCombatStoryUI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, back, ended: () => loreLine(ov) });
     }
     // The Magistrate's Codex (Mala, 2026-10-20; legacy/legacy.js + legacy-battle.js): your traditions, your journal, the
     // Magistrate's books, the techniques you hold in memory, and the scribing table where held techniques are taken apart
@@ -2888,6 +2992,7 @@
       const closeLabel = returnMode === "setup" ? (U.townOn ? "Back to town" : "Back to setup") : returnMode === "town" ? "Back to town" : returnMode === "over" ? "Back to results" : "Return to quest";
       ov.innerHTML = `<div class="cc-card cc-account"><header><div><h2>Ledger House</h2><p class="cc-muted">${U.account.seeds} Seeds · ${Object.values(U.account.stash || {}).reduce((n, c) => n + (c || 0), 0)} stashed · ${(U.account.gear?.owned || []).length} gear · who you are is on the Character sheet</p></div><button type="button" id="ccAccountClose">${closeLabel}</button><button type="button" id="ccAccountSheet">Character sheet</button><button type="button" id="ccAccountSkills">Skills</button>${Tracks ? `<button type="button" id="ccSoundToggle">Sound: ${Tracks.enabled() ? "on" : "off"}</button>` : ""}</header>${pendingDogBoard()}${beadBoard()}${pactBoard()}${kilnBoard()}${stallBoard()}${bankBoard()}
         ${FamiliarPicker ? `<p class="cc-muted"><button type="button" id="ccFieldFamiliars">Familiars</button> <span id="ccFamiliarProgress">${esc(FamiliarPicker.summary(U.account, SM.data))}</span></p>` : ""}
+        ${DS ? `<p class="cc-muted"><button type="button" id="ccFieldDreams">Lucid dreams</button> <span>${DS.dreamBook(U.account).saved.filter(Boolean).length} of ${DS.lucidRules.slots} saved</span></p>` : ""}
         ${fruitCard()}
         ${sagaCard()}
         ${BOSS && A.orbsOf(U.account).length ? `<section class="cc-gaia-regard"><h3>Orbs · ${A.orbsOf(U.account).length}</h3><p>${[...new Set(A.orbsOf(U.account))].map(id => `${id === "brainChip" ? `<img src="combat/sprites/items/brainChip.png" alt="" style="height:28px;vertical-align:middle;image-rendering:pixelated"> ` : ""}${esc(BOSS.data.orbs[id]?.name || id)}${A.orbsOf(U.account).filter(x => x === id).length > 1 ? ` ×${A.orbsOf(U.account).filter(x => x === id).length}` : ""}`).join(" · ")}</p><p class="cc-muted">Carried into every real battle. Break one from Gear: ${BOSS.data.formBalance.activationAp} AP, a form for ${BOSS.data.formBalance.duration} of your turns and a full ultimate bar. The Brain Chip answers the Warden.</p></section>` : ""}
@@ -2896,6 +3001,7 @@
         <section data-counter="shop"><h3>Field shop</h3>${stock.map(o=>`<article class="cc-account-row"><div class="cc-item-with-icon">${itemIcon(o.id,o.name)}<div><b>${esc(o.kind === "vessel" && SL ? SL.VESSEL_NAME[o.id] : o.name)}</b> <small>${esc(o.rarity)} · ${o.price} Seeds${o.drift && Math.abs(o.drift - 1) > 0.005 ? ` (${Math.round(o.drift * 100)}%)` : ""}</small><p>${esc(o.kind === "vessel" ? "An empty vessel. Packs into battle for sealing." : o.kind === "part" ? "Kiln stock: fires into vessels." : Loot.catalog(o.kind)[o.id].text)}</p></div></div><button type="button" data-buy="${o.kind}:${o.id}" ${U.account.seeds < o.price ? "disabled" : ""}>Buy</button></article>`).join("")}</section></div>
         <p class="cc-muted">Equipped gear loses 1 durability after each battle. Repair kits restore half; field workshops restore it fully. Worn gear is inactive.</p></div>`;
       if ($("ccSoundToggle")) $("ccSoundToggle").onclick = () => { Tracks.setEnabled(!Tracks.enabled()); showAccount(); };
+      if (DS) $("ccFieldDreams").onclick = () => showLucidDream({ trigger: "between" });
       if (FamiliarPicker) $("ccFieldFamiliars").onclick = (event) => showFamiliarPicker(event.currentTarget);
       $("ccAccountSkills").onclick = () => showSkills("account");
       $("ccAccountSheet").onclick = () => { U.kitDraft = null; showSheet("account"); };   // the sheet hands back "account" as the mode, so its way out ends an unsaved layout here
@@ -3768,7 +3874,7 @@
       const big=(unit.size?.w||1)>1||(unit.size?.h||1)>1;   // a multi-tile unit stands taller in the scene too (Mala, 2026-10-27, wounded Gaia)
       const special=ability&&POSES?.special?POSES.special(ability):null;
       const rp=resolvePose(tkey,pose,"",special), isSpecial=!!special&&rp.pose===special;
-      return `<img class="cc-duel-art${big?" cc-duel-big":""}${isSpecial?` cc-duel-special cc-duel-special-${special}`:""}" data-key="${esc(tkey||"")}"${isSpecial?` data-special="${special}"`:""} src="combat/sprites/${folder}/${rp.pose}.png" alt="${esc(unit.name)}">`;
+      return `<img class="cc-duel-art${big?" cc-duel-big":""}${isSpecial?` cc-duel-special cc-duel-special-${special}`:""}" data-key="${esc(tkey||"")}"${isSpecial?` data-special="${special}"`:""} src="${(folder === "mannequin" && madePoseSrc(unit, tkey, pose, "", special)) || `combat/sprites/${folder}/${rp.pose}.png`}" alt="${esc(unit.name)}">`;
     }
     // FX3 F5 (R-20261127-05): when 3D effects are on and FX3 paints this technique, the enlarged attack
     // close-up is replaced by the 3D effect. Only attack scenes are dropped (hits carry no kind, dodges are
@@ -3815,7 +3921,7 @@
       const special=ability&&POSES?.special?POSES.special(ability):null;
       const art = !special && (!ability || ability === "strike") && wardenDrawing(key, pose, unit);
       const rp = art ? null : resolvePose(key, pose, `${U.closeup?.started}:${U.closeup?.index}:${unit.id}`, special).pose;
-      const url = `combat/sprites/${art ? art.path : folder + "/" + rp}.png`;
+      const url = (!art && madePoseSrc(unit, key, pose, `${U.closeup?.started}:${U.closeup?.index}:${unit.id}`, special)) || `combat/sprites/${art ? art.path : folder + "/" + rp}.png`;
       if (element.getAttribute("src") !== url) element.setAttribute("src", url);
       if (art) element.dataset.standingHeight = art.height;
       else delete element.dataset.standingHeight;
@@ -3903,14 +4009,14 @@
       if(scene.kind==="dream"){   // the hands come together, the space opens, the scene leaves
         const T=scene.timeline;popup.classList.toggle("is-cast",phase>=T.open);popup.classList.toggle("is-hit",phase>=T.flare);popup.classList.toggle("is-leaving",phase>=leaveAt);
         const img=popup.querySelector(".opener img.cc-duel-art"),key=scene.unit.sprite,folder=SPRITE_DIR[key];
-        if(img&&folder){const url=`combat/sprites/${folder}/${resolvePose(key,phase>=T.open?scene.pose:"idle",`${c.started}:dream:${scene.unit.id}`).pose}.png`;if(img.getAttribute("src")!==url)img.setAttribute("src",url);
+        if(img&&folder){const pose=phase>=T.open?scene.pose:"idle",tag=`${c.started}:dream:${scene.unit.id}`;const url=madePoseSrc(scene.unit,key,pose,tag)||`combat/sprites/${folder}/${resolvePose(key,pose,tag).pose}.png`;if(img.getAttribute("src")!==url)img.setAttribute("src",url);
           const idle=poseSprites[key]?.idle;if(idle?.naturalHeight&&img.naturalHeight)img.style.height=`${Math.max(1,img.closest(".cc-duel-figure").clientHeight-5)*img.naturalHeight/idle.naturalHeight}px`;}
         return;
       }
       const dodging=scene.kind==="dodge",T=scene.timeline||{};
       if(scene.kind==="boon"){   // the caster casts, the gift arrives, the scene leaves; nobody flinches
         popup.classList.toggle("is-cast",phase>=300);popup.classList.toggle("is-hit",phase>=850);popup.classList.toggle("is-leaving",phase>=leaveAt);
-        {const element=popup.querySelector(".caster img.cc-duel-art"),unit=scene.source,pose=phase>=300?scene.pose:"idle";const key=unit.sprite,folder=SPRITE_DIR[key];if(element&&folder){const special=scene.ability&&POSES?.special?POSES.special(scene.ability):null;const rp=resolvePose(key,pose,`${c.started}:boon:${unit.id}`,special).pose;const url=`combat/sprites/${folder}/${rp}.png`;if(element.getAttribute("src")!==url)element.setAttribute("src",url);const prev=element.dataset.special;if(prev){element.classList.remove("cc-duel-special",`cc-duel-special-${prev}`);delete element.dataset.special;}if(special&&rp===special){element.classList.add("cc-duel-special",`cc-duel-special-${special}`);element.dataset.special=special;}}}
+        {const element=popup.querySelector(".caster img.cc-duel-art"),unit=scene.source,pose=phase>=300?scene.pose:"idle";const key=unit.sprite,folder=SPRITE_DIR[key];if(element&&folder){const special=scene.ability&&POSES?.special?POSES.special(scene.ability):null;const tag=`${c.started}:boon:${unit.id}`,rp=resolvePose(key,pose,tag,special).pose;const url=madePoseSrc(unit,key,pose,tag,special)||`combat/sprites/${folder}/${rp}.png`;if(element.getAttribute("src")!==url)element.setAttribute("src",url);const prev=element.dataset.special;if(prev){element.classList.remove("cc-duel-special",`cc-duel-special-${prev}`);delete element.dataset.special;}if(special&&rp===special){element.classList.add("cc-duel-special",`cc-duel-special-${special}`);element.dataset.special=special;}}}
         popup.querySelectorAll("img.cc-duel-art").forEach(i=>{if(i.dataset.special)return;const idle=poseSprites[i.dataset.key]?.idle;if(idle?.naturalHeight&&i.naturalHeight)i.style.height=`${Math.max(1,i.closest(".cc-duel-figure").clientHeight-5)*i.naturalHeight/idle.naturalHeight}px`;});
         return;
       }
@@ -3919,7 +4025,7 @@
         popup.classList.toggle("is-cast",scene.hold||phase>=T.doubt);popup.classList.toggle("is-hit",scene.hold||phase>=T.turn);popup.classList.toggle("is-leaving",phase>=leaveAt);
         const img=popup.querySelector(".witness img.cc-duel-art"),key=scene.unit.sprite,folder=SPRITE_DIR[key];
         const F=scene.frames,rising=F&&!scene.hold&&phase>=T.doubt&&phase<T.turn;
-        if(img&&folder){const url=rising?`${F.dir}/frame-${Math.min(F.count,1+Math.floor((phase-T.doubt)/(T.turn-T.doubt)*F.count))}.png`:`combat/sprites/${folder}/${resolvePose(key,scene.hold||phase>=T.turn?scene.pose:"idle",`${c.started}:belief:${scene.unit.id}`).pose}.png`;if(img.getAttribute("src")!==url)img.setAttribute("src",url);
+        if(img&&folder){const pose=scene.hold||phase>=T.turn?scene.pose:"idle",tag=`${c.started}:belief:${scene.unit.id}`;const url=rising?`${F.dir}/frame-${Math.min(F.count,1+Math.floor((phase-T.doubt)/(T.turn-T.doubt)*F.count))}.png`:madePoseSrc(scene.unit,key,pose,tag)||`combat/sprites/${folder}/${resolvePose(key,pose,tag).pose}.png`;if(img.getAttribute("src")!==url)img.setAttribute("src",url);
           const idle=poseSprites[key]?.idle;if(idle?.naturalHeight&&img.naturalHeight)img.style.height=`${Math.max(1,img.closest(".cc-duel-figure").clientHeight-5)*img.naturalHeight/idle.naturalHeight}px`;}
         return;
       }
@@ -4938,7 +5044,7 @@
       const s = U.s, { tw, th, lip } = geo; g.clearRect(0, 0, geo.W, geo.H);
       // The sky behind the arena (sprites/sky/, Mala's backdrops): storm when it is raining or squalling, otherwise night
       // or day by the clock. It covers the canvas and is dimmed so the tiles and the text still read.
-      { const which = skyFor(s), sky = which && transformImage("sky", which.image);
+      { const which = lucidSky(s) || skyFor(s), sky = which && transformImage("sky", which.image);
         if (which) { g.save();
           if (sky && desert?.horizon && which !== SKY.astral) { const top = sky.naturalHeight * 0.66, down = geo.H * 0.7, k = Math.max(geo.W / sky.naturalWidth, down / top);   // the picture's coast starts below 0.66
             g.drawImage(sky, 0, 0, sky.naturalWidth, top, (geo.W - sky.naturalWidth * k) / 2, down - top * k, sky.naturalWidth * k, top * k);
@@ -5389,10 +5495,15 @@
       });
     }
     function drawDreamTerrain() {
-      const phase = performance.now() / 1400;
+      const phase = performance.now() / 1400, L = U.s.dreamSpace.lucid, mine = L && controlledFighter(U.s)?.id === U.s.dreamSpace.owner, tint = mine ? DS?.LUCID_LOOKS[U.dreamLook?.color] : null;
+      lucidSkyPick = mine ? U.dreamLook?.sky || null : null;
+      for (const p of L?.pending || []) for (const [x, y] of p.tiles) onGround(x, y, (px, py) => {   // a piece on its way: a shadow until it rises, seen by both sides
+        g.fillStyle = "rgba(12,8,28,.55)"; roundRect(px + 5, py + 5, geo.tw - 10, geo.th - 10, 6); g.fill();
+        g.setLineDash([5, 4]); g.strokeStyle = "#fff3d6"; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
+      });
       for (let y = 0; y < U.s.arena.h; y++) for (let x = 0; x < U.s.arena.w; x++) {
         if (DS && !DS.contains(U.s.dreamSpace,x,y)) continue;
-        onGround(x, y, (px, py) => { const hue = (x * 13 + y * 7) % 2 ? "104, 83, 166" : "54, 130, 157";
+        onGround(x, y, (px, py) => { const hue = (x * 13 + y * 7) % 2 ? tint?.rgb || "104, 83, 166" : "54, 130, 157";
         g.fillStyle = "rgba(" + hue + ",.13)"; roundRect(px + 3, py + 3, geo.tw - 6, geo.th - 6, 5); g.fill();
         if ((x * 17 + y * 29) % 7 === 0) {
           const drift = Math.sin(phase + x * .8 + y * .4);
@@ -5532,6 +5643,7 @@
         // Alternates hold for one action (or one round for a standing pose), so a guard does not flicker between drawings.
         const move = wardenDrawing(actorKey, pose, a);
         let img = move?.img || resolvePose(actorKey, pose, `${a.id}:${recent && recent.until > now ? recent.until : U.s.round}`).img || poses?.[pose], transformScale = 1;
+        if (actorKey === "mannequin" && img) { const pic = madePicture(img, a.madeTones); if (pic) img = pic.el; }   // EB4 rework 5 (exam): the map board wears the recoloured body
         const animation = U.transformAnimations[a.id];
         if (animation) {
           let elapsed = now - animation.started, frame = null;
@@ -6131,7 +6243,7 @@
     // The order strip (order-strip.js): redrawn only when it changes, so a face keeps its focus. A picture that is still loading is asked for again.
     function renderTurns(tries = 12) {
       const el = $("ccTurns"), strip = root.ConceptCombatOrderStrip; if (!el || !strip || !U.s) return;
-      const html = strip.markup(U.s, esc, (id) => { const h = bubbleHead(U.s.actors[id], "neutral"); return h && { src: h.img.src, w: h.img.naturalWidth, h: h.img.naturalHeight, box: h.box }; });
+      const html = strip.markup(U.s, esc, (id) => { const h = bubbleHead(U.s.actors[id], "neutral"); return h && { src: h.src || h.img.src, w: h.img.naturalWidth || h.img.width, h: h.img.naturalHeight || h.img.height, box: h.box }; });
       const view = `${!!U.surface}${html}`; if (view !== U.turnsView) {
         U.turnsView = view; el.innerHTML = html; el.hidden = !html || !!U.surface;   // the Forum's screen shows its own turn order
         el.querySelectorAll("[data-turn]").forEach((b) => { b.onclick = () => openUnitInfo(b.dataset.turn); });
@@ -6261,6 +6373,7 @@
           const off = !near || p.tempo < 15 || p.lastPetDogTurn === p.ownerTurns || !!m.petBlocked || !!busy;
           return { id: "pet", target: m.id, label: `Pet Pariah Dog · 15 AP · Trust ${m.petTrust || 0}/3`,
             off, why: m.petBlocked ? `${m.name} will not come near you after that hit: no more petting this battle.` : !near ? "Get next to the dog to pet it." : busy ? `${busy} A busy dog may also refuse at the touch.` : p.lastPetDogTurn === p.ownerTurns ? "One pet a turn — it is still deciding about you." : `Three pets on separate turns and it comes over to your side (Trust ${m.petTrust || 0}/3). A fleeing, feeding, scavenging or grudging dog refuses; a hit from your side ends petting for this battle.` }; })),
+        ...(DS ? E.actionOptions(s, p.id, "dream").filter((c) => c.act.type === "lucidDream").map((c) => ({ id: "lucidDream", label: c.label, off: c.off, why: c.off ? c.why : c.help })) : []),
         ...(DS && s.dreamSpace?.owner === p.id ? [3,2].filter(radius=>!s.dreamSpace.region || radius<s.dreamSpace.region.radius).map(radius=>({id:`focusDream:${radius}`,label:`Compress Dream · radius ${radius} · 20 AP`,off:p.tempo<20 || !!s.dreamSpace.imbued,
           help:`Seal a fixed diamond around the dream's original centre (your current tile on first compression). Radius ${radius} gives ×${radius===2?1.5:1.25} efficacy to the dream bonus and imbued aura. Ordinary attacks, movement and summons cannot cross. Diffusion fields can enter from outside; Pathway needs an open route. Smaller usable area lowers ambient monster spawning. Compress before imbuing; the ULT clock stays unchanged.`})) : []),
         ...(AU ? [U.s.dreamSpace?.owner === p.id && !p.aura?.burning
@@ -6689,6 +6802,14 @@
       if (!s.trial || (!s.trial.over && E.decider(s)?.actor !== actor)) return null;
       return root.ConceptCombatCourtroomUI?.liveView(s, actor, root.ConceptCombatCourtroom.RULES.playTempo, (unit) => {
         const portrait = portraitSource(unit, "neutral");
+        // EB4 (R-20261228-19): the accused in a made look shows their own tones, not the key colours.
+        // EB4 rework 2 (exam item 1, R-20261228-87): while the face loads no raw idle leaks out;
+        // a missing picture shows the fallback instead, until a later render brings the face.
+        if (unit.sprite === "mannequin") {
+          if (!portrait.src) return null;
+          const pic = madePicture(moodImage(portrait.src), unit.madeTones);
+          return pic ? pic.src : null;
+        }
         return portrait.idle || portrait.src;
       });
     }
@@ -6906,7 +7027,7 @@
     }
     function ritualGroup(it) {   // Rituals holds dreams through wards: headers keep it navigable (Grok Keystone, 2026-10-27)
       const id = String(it?.id || "");
-      if (["dreamSpace", "wakeDream", "aura", "nameDream", "plantOrgonite"].includes(id) || id.startsWith("focusDream:")) return [0, "Dreams"];
+      if (["dreamSpace", "wakeDream", "lucidDream", "aura", "nameDream", "plantOrgonite"].includes(id) || id.startsWith("focusDream:")) return [0, "Dreams"];
       if (["windUpToy", "familiars", "summons", "orderSummonUltimate", "stretchLeash", "bead"].includes(id) || id.startsWith("rewriteProgram:")) return [1, "Familiars"];
       if (["ritual", "ritualHold", "tameBeast", "markVessel", "callPack"].includes(id)) return [2, "Capture"];
       if (id === "commune" || id === "communeIngredient" || id === "communeStructure" || id.startsWith("treeant") || id.startsWith("maxChannel")) return [3, "Communion"];
@@ -7066,6 +7187,7 @@
         if (it.id === "pet") return act({ type: "pet", actor: "player", target: it.target });
         if (it.id === "breakGrapple") return act({ type: "breakGrapple", actor: "player" });
         if (it.id === "wakeDream") return act({ type: "wakeDream", actor: "player" });
+        if (it.id === "lucidDream") return showLucidDream({ trigger: "battle" });
         if (it.id?.startsWith("focusDream:")) return act({type:"focusDream",actor:"player",radius:Number(it.id.split(":")[1])});
         if (it.id === "dreamSpace") return root.ConceptCombatVows && !s.dreamSpace ? showVowCard("dream") : act({ type: "dreamSpace", actor: "player", light: "clearLight" });   // Vows
         if (it.id === "aura") return root.ConceptCombatVows && !p.aura && s.dreamSpace?.owner !== p.id ? showVowCard("aura") : act({ type: "aura", actor: "player" });   // Vows
@@ -7387,6 +7509,105 @@
       };
       ov.querySelector("#ccStakeCancel").onclick = close;
       mountKeeper(ov, "sweatIt");   // S6: the Gambler
+    }
+    // Lucid Dreaming LD1 (R-20261222-60): its own window. In battle it shapes the open dream; between battles it designs and saves one, with nothing charged.
+    // Tap a piece, then its tiles; or drag a piece onto a tile. Every piece goes through the engine's own lucidShape, so a refusal here is the engine's words.
+    const dreamSights = () => [...new Set([...Object.keys(DS.dreamBook(U.account).seen), ...(U.s ? DS.lucidSights(U.s.arena) : [])])];
+    function noteDreamSights() {
+      if (!DS || !U.s || testBattle()) return;
+      const next = DS.markSights(U.account, DS.lucidSights(U.s.arena));
+      if (next !== U.account) { U.account = next; saveAccount(); }
+    }
+    function showLucidDream({ trigger = "battle", then = null } = {}) {
+      const R = DS.lucidRules, battle = trigger === "battle", ov = $("ccOverlay"), me = battle ? controlledFighter(U.s) : null, returnMode = U.mode;
+      const book = () => DS.dreamBook(U.account), region = battle ? U.s.dreamSpace?.region : { x: 0, y: 0, radius: 3 };
+      if (!region) return;
+      noteDreamSights();
+      const seen = dreamSights(), known = Object.keys(R.pieces).filter((k) => DS.lucidKnown(k, seen)), cols = region.radius * 2 + 1;
+      const v = { slot: battle && U.s.dreamSpace.lucid && U.dreamSlot != null ? U.dreamSlot : Math.max(0, book().saved.findIndex(Boolean)), piece: null, tiles: [], note: "", draft: [], look: { ...(U.dreamLook || { color: "violet", sky: "asIs" }) }, name: "" };
+      const load = () => { const d = book().saved[v.slot]; v.look = d ? { ...d.look } : v.look; v.name = d?.name || ""; if (!battle) v.draft = d ? d.pieces.map((p) => ({ kind: p.kind, tiles: p.tiles.map((t) => t.slice()) })) : []; };
+      const lucid = () => (battle ? U.s.dreamSpace?.lucid : null);
+      const inDream = (dx, dy) => Math.abs(dx) + Math.abs(dy) <= region.radius;
+      const pieceAt = (list, dx, dy) => list.find((p) => p.tiles.some(([x, y]) => x === dx && y === dy));
+      const pendingHere = () => (lucid()?.pending || []).map((p) => ({ kind: p.kind, tiles: p.tiles.map(([x, y]) => [x - region.x, y - region.y]) }));
+      // Recorded like every other order, so a resumed battle and a Fight Tape keep the shaped dream.
+      const order = (a) => {
+        const was = U.s, r = E.apply(was, a); if (!r.ok) return r;
+        U.s = r.state; U.actions.push(a); if (TP && U.tapeRec) TP.noteAction(U.tapeRec, was, a); store.set(LAST_KEY, { setup: U.setupOpts, actions: U.actions });
+        return r;
+      };
+      const leave = () => { ov.hidden = true; ov.innerHTML = ""; if (!battle) return then ? then() : showAccount(); U.mode = "menu"; render(); pump(); };
+      load();
+      if (battle && U.s.dreamSpace?.lucid) v.started = true;
+      const place = (kind, tiles) => {
+        if (!battle) {
+          const def = R.pieces[kind], clash = tiles.some(([x, y]) => pieceAt(v.draft, x, y));
+          const joined = tiles.every(([x, y]) => tiles.length === 1 || tiles.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) === 1));
+          v.note = clash ? "Another shape is already there." : !joined ? "The tiles of one piece must touch." : "";
+          if (!v.note) { v.draft.push({ kind, tiles }); v.note = `${def.name} placed.`; }
+          return !clash && joined;
+        }
+        const r = order({ type: "lucidShape", actor: controlledId(U.s), piece: kind, tiles: tiles.map(([x, y]) => [x + region.x, y + region.y]), seen });
+        if (!r.ok) { v.note = r.error; return false; }
+        v.note = r.state.log.at(-1)?.text || ""; return true;
+      };
+      const commit = () => { if (place(v.piece, v.tiles)) v.piece = null; v.tiles = []; draw(); };
+      const tap = (dx, dy) => {
+        if (!v.piece) { if (!battle) { const p = pieceAt(v.draft, dx, dy); if (p) { v.draft.splice(v.draft.indexOf(p), 1); v.note = `${R.pieces[p.kind].name} taken away.`; } else v.note = "Choose a piece first."; } else v.note = "Choose a piece first."; return draw(); }
+        const i = v.tiles.findIndex(([x, y]) => x === dx && y === dy), need = R.pieces[v.piece].tiles || R.maxGround;
+        if (i >= 0) v.tiles.splice(i, 1); else if (v.tiles.length < need) v.tiles.push([dx, dy]);
+        if (v.tiles.length === need) return commit();
+        v.note = ""; draw();
+      };
+      const cell = (dx, dy) => {
+        if (!inDream(dx, dy)) return `<span class="cc-ld-off"></span>`;
+        const x = region.x + dx, y = region.y + dy, unit = battle && Object.values(U.s.actors).find((a) => !a.defeated && a.x === x && a.y === y), obj = battle && (U.s.arena.objects || []).find((o) => o.x === x && o.y === y);
+        const off = battle && !(U.s.arena.map[y] && U.s.arena.map[y][x]), ghost = pieceAt(battle ? pendingHere() : v.draft, dx, dy), picked = v.tiles.some(([a, b]) => a === dx && b === dy);
+        const ground = battle && !off && !obj ? E.geometry.tileAt(U.s, x, y).name || "" : "", what = off ? "off the map" : [unit?.name, obj && (V?.label(obj) || obj.name || "something in the way"), ghost && `${R.pieces[ghost.kind].name}, a shadow`, ground, !battle && !dx && !dy ? "you" : ""].filter(Boolean).join(", ") || "open";
+        const mark = ghost ? R.pieces[ghost.kind].name.slice(0, 2) : unit ? unit.name.slice(0, 1) : obj ? "■" : !battle && !dx && !dy ? "You" : "";
+        return `<button type="button" class="cc-ld-tile${ghost ? " ghost" : ""}${picked ? " picked" : ""}${unit ? " unit" : ""}" data-dx="${dx}" data-dy="${dy}" ${off ? "disabled" : ""} aria-pressed="${picked}" aria-label="Column ${dx + region.radius + 1}, row ${dy + region.radius + 1}: ${esc(what)}" title="${esc(what)}">${esc(mark)}</button>`;
+      };
+      const shelf = () => known.length ? known.map((k) => { const p = R.pieces[k], cost = battle ? (lucid() ? DS.lucidPrice(lucid(), k) : p.saved * R.spotMul) : p.saved, cheap = !!lucid()?.saved.includes(k);
+        return `<button type="button" class="cc-item cc-ld-piece${v.piece === k ? " on" : ""}" draggable="true" data-piece="${k}" ${battle && (!lucid() || cost > lucid().points) ? "disabled" : ""}><span>${esc(p.name)}</span><small>${p.tiles ? `${p.tiles} tile${p.tiles === 1 ? "" : "s"}` : `up to ${R.maxGround} tiles`} · ${cost}${cheap ? " · saved" : ""}</small></button>`; }).join("")
+        : `<p class="cc-muted">You haven't seen anything you could dream of yet. Walk more battlefields.</p>`;
+      const choices = (name, table, on) => `<label>${name} <select data-look="${name === "Color" ? "color" : "sky"}">${Object.entries(table).map(([id, l]) => `<option value="${id}"${id === on ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>`;
+      function draw() {
+        const L = lucid(), saved = book().saved, tint = DS.LUCID_LOOKS[v.look.color];
+        const at = ov.contains(document.activeElement) ? document.activeElement : null, focusOn = at?.id ? `#${at.id}` : at?.dataset.piece ? `[data-piece="${at.dataset.piece}"]` : at?.dataset.slot ? `[data-slot="${at.dataset.slot}"]` : at?.dataset.dx ? `[data-dx="${at.dataset.dx}"][data-dy="${at.dataset.dy}"]` : at?.dataset.look ? `[data-look="${at.dataset.look}"]` : null;
+        ov.hidden = false;
+        let grid = ""; for (let dy = -region.radius; dy <= region.radius; dy++) for (let dx = -region.radius; dx <= region.radius; dx++) grid += cell(dx, dy);
+        const slots = saved.map((d, i) => `<button type="button" class="cc-item${v.slot === i ? " on" : ""}" data-slot="${i}" ${battle && L ? "disabled" : ""}>${esc(d ? `${d.name} · ${d.pieces.length} piece${d.pieces.length === 1 ? "" : "s"}` : `Empty slot ${i + 1}`)}</button>`).join("");
+        const design = saved[v.slot], up = new Set([...(L?.tiles || []).map((t) => [t.x, t.y]), ...(U.s?.arena.objects || []).filter((o) => o.lucid).map((o) => [o.x, o.y]), ...(L?.pending || []).flatMap((p) => p.tiles)].map(([x, y]) => `${x - region.x},${y - region.y}`));
+        const cheap = (L?.saved || []).slice(), waiting = L && design ? design.pieces.filter((p) => { const i = cheap.indexOf(p.kind); if (i < 0 || p.tiles.some((t) => up.has(t.join())) || !p.tiles.every(([x, y]) => inDream(x, y))) return false; cheap.splice(i, 1); return true; }) : [];   // only what the saved dream still owes: never a piece that is already up
+        ov.innerHTML = `<div class="cc-card cc-lucid" role="dialog" aria-modal="true" aria-labelledby="ccLdTitle" style="--ld:${tint.rgb};--ld-edge:${tint.edge}"><header><h2 id="ccLdTitle">Lucid Dreaming</h2>
+          <p class="cc-ld-budget" id="ccLdBudget">${battle ? (L ? `Lucidity: ${L.points}${L.until != null ? ` · ${L.until - me.ownerTurns <= 1 ? "fades next turn" : `fades in ${L.until - me.ownerTurns} turns`}` : ""}` : `Begin for ${R.apCost} AP`) : "Design a dream. Nothing is spent here."}</p></header>
+          <div class="cc-ld-body"><section><h3>Saved dreams</h3>${slots}
+          ${battle ? (L ? (waiting.length ? `<button type="button" class="cc-item" id="ccLdAll">Place the rest of ${esc(design.name)}</button>` : "") : `<button type="button" class="cc-item good" id="ccLdBegin" ${me.tempo < R.apCost ? "disabled" : ""}>Begin${design ? ` with ${esc(design.name)}` : ""} · ${R.apCost} AP</button>`)
+            : `<label>Name <input id="ccLdName" maxlength="24" value="${esc(v.name)}" placeholder="A dream"></label><button type="button" class="cc-item good" id="ccLdSave" ${v.draft.length ? "" : "disabled"}>Save this dream</button>`}
+          <h3>Pieces you have seen</h3><div class="cc-ld-shelf">${shelf()}</div></section>
+          <section><div class="cc-ld-map" style="grid-template-columns:repeat(${cols},1fr)">${grid}</div>
+          <p id="ccLdNote" class="cc-muted" role="status">${esc(v.note || (v.piece ? (R.pieces[v.piece].tiles ? `Choose ${R.pieces[v.piece].tiles - v.tiles.length} more tile${R.pieces[v.piece].tiles - v.tiles.length === 1 ? "" : "s"}.` : "Choose up to 3 touching tiles, then shape them.") : battle && !L ? "Pieces from the saved dream you begin with cost a third as much." : "Choose a piece, then tap its tiles. You can also drag it."))}</p>
+          ${v.piece && v.tiles.length && !R.pieces[v.piece].tiles ? `<button type="button" class="cc-item good" id="ccLdShape">Shape ${v.tiles.length} tile${v.tiles.length === 1 ? "" : "s"}</button>` : ""}
+          <div class="cc-ld-looks">${choices("Color", DS.LUCID_LOOKS, v.look.color)}${choices("Sky", DS.LUCID_SKIES, v.look.sky)}<small class="cc-muted">Looks are free.</small></div></section></div>
+          <button type="button" id="ccLdCancel">${battle ? "Back to the battle" : "Done"}</button></div>`;
+        ov.querySelectorAll("[data-slot]").forEach((b) => { b.onclick = () => { v.slot = Number(b.dataset.slot); v.note = ""; load(); draw(); }; });
+        ov.querySelectorAll("[data-piece]").forEach((b) => { b.onclick = () => { v.piece = v.piece === b.dataset.piece ? null : b.dataset.piece; v.tiles = []; v.note = ""; draw(); }; b.ondragstart = (e) => { e.dataTransfer.setData("text/plain", b.dataset.piece); }; });
+        ov.querySelectorAll(".cc-ld-tile").forEach((b) => { const at = [Number(b.dataset.dx), Number(b.dataset.dy)]; b.onclick = () => tap(...at); b.ondragover = (e) => e.preventDefault();
+          b.ondrop = (e) => { e.preventDefault(); const k = e.dataTransfer.getData("text/plain"); if (!known.includes(k) || (battle && !lucid())) return; v.piece = k; v.tiles = []; if (R.pieces[k].tiles && R.pieces[k].tiles > 1) return tap(...at); v.tiles = [at]; commit(); }; });
+        ov.querySelectorAll("[data-look]").forEach((c) => { c.onchange = () => { v.look = { ...v.look, [c.dataset.look]: c.value }; if (battle) U.dreamLook = v.look; draw(); }; });
+        const on = (id, fn) => { const b = ov.querySelector(`#${id}`); if (b) b.onclick = fn; };
+        on("ccLdBegin", () => { const r = order({ type: "lucidDream", actor: controlledId(U.s), saved: (design?.pieces || []).map((p) => p.kind) }); if (r.ok) { U.dreamLook = v.look; U.dreamSlot = v.slot; v.note = r.state.log.at(-1)?.text || ""; } else v.note = r.error; draw(); });
+        on("ccLdAll", () => { const no = []; for (const p of waiting) if (!place(p.kind, p.tiles)) no.push(`${R.pieces[p.kind].name}: ${v.note}`); if (no.length) v.note = no.join(" "); draw(); });
+        on("ccLdShape", commit);
+        on("ccLdSave", () => {
+          const no = U.saveBroken ? "Your save could not be read, so this dream can't be saved." : U.testSnapshot ? "Practice battles don't save dreams." : "";
+          if (no) { v.note = no; return draw(); }
+          const name = ov.querySelector("#ccLdName").value; U.account = DS.saveDream(U.account, v.slot, { name, look: v.look, pieces: v.draft }); saveAccount(); v.name = book().saved[v.slot].name; v.note = `${v.name} is saved.`; draw(); });
+        const nm = ov.querySelector("#ccLdName"); if (nm) nm.oninput = () => { v.name = nm.value; };
+        on("ccLdCancel", leave);
+        const again = focusOn && ov.querySelector(focusOn); (again && !again.disabled ? again : ov.querySelector("[data-piece]:not(:disabled), #ccLdBegin:not(:disabled), #ccLdCancel"))?.focus({ preventScroll: true });
+      }
+      draw();
     }
     function showVowCard(kind, then = null) {   // then(vow or null): the caller goes on with the choice instead of acting here
       if (kind === "imbue") return act({type:"aura",actor:"player"});
@@ -8206,6 +8427,7 @@
             U.account = { ...U.account, dive };
           }
         }
+        if (DS && !testBattle()) U.account = DS.markSights(U.account, DS.lucidSights(U.s.arena));   // Lucid Dreaming LD1: what stood on this field can be dreamed later
         if (CardsLoot && Cardbook && !testBattle() && !U.s.outcome.parted && !U.s.outcome.convicted) {   // Battle Cards (C6a): a battle can leave a card; a constrained board job pays its card in kind (test battles: neither)
           const cs = CardsLoot.settleCard(U.account, { winner: U.s.outcome.winner, foes: defeated.filter((a) => !a.mirrorOf && !a.soulOf && !a.clone && !a.summon).map((a) => a.character).filter(Boolean), persuaded: Object.values(U.s.actors).filter((a) => a.persuaded && a.side !== "player" && a.character).map((a) => ({ character: a.character, name: a.name })) }, { seed: U.s.seed });
           for (const id of [cs.card, cs.relic, boardCard, ...(cs.gifts || [])]) if (id) U.account = Cardbook.grant(U.account, id, 1);
@@ -8274,6 +8496,7 @@
               : "Boss arts opened at the scribing desk. Look in the Journal for a completed boss study with usable parts.");
             U.account.legacy = st.legacy; U.reward.lines.push(...st.lines); U.reward.legacyOffers = st.offers.map((o) => ({ ...o, done: false }));
           }
+          if (LORE && !U.practiceBattle) for (const event of LORE.fromBattle(U.s, C)) U.account = LORE.happened(U.account, event).account;   // the lore page (TL2)
           const met = A.recordEmissary(U.account, A.emissaryMet(U.s)); U.account = met.account; U.reward.lines.push(...met.lines);
           if (!U.practiceBattle) { const tea = A.recordTea(U.account, U.s, { practice: !!U.practiceBattle }); U.account = tea.account; U.reward.lines.push(...tea.lines); }   // Tea T2: real victories bank the gateway legs; recordTea also refuses practice/test states (see tests)
           if (U.s.encounter === "escapeShip" && U.s.outcome.winner === "player" && !A.formsOf(U.account).includes("symbiote")) { U.account = A.addForms(U.account, ["symbiote"]); U.reward.lines.push("Unlocked: the Symbiote. Break it from Gear in any later battle."); }   // Visitors P2: escape the ship, keep the hunger
@@ -8732,14 +8955,14 @@
       U.miniLogAt = (U.s.log || []).length;
       return opened;
     }
-    function retireFilm() { if (!U.film) return; U.film.retire(); U.film = null; U.narrationHold = false; }
+    function retireFilm() { retireLore(); if (!U.film) return; U.film.retire(); U.film = null; U.narrationHold = false; }
     function playFilm(film, resume) {
       retireFilm();
       const FP = root.ConceptCombatFilm;
       if (!FP || !film || U.filmsShown?.[film.id]) return false;   // once a battle, and again in the next one (R-20261220-16)
       U.film = FP.open({ doc: host.ownerDocument, parent: host, film, test: testBattle(), muted: root.ConceptCombatTracks?.enabled() === false, calm: matchMedia("(prefers-reduced-motion: reduce)").matches }, () => {
         U.film = null; U.narrationHold = false;
-        resume();
+        if (!loreLine(talkPlace(), resume)) resume();
       });
       if (U.film) { U.narrationHold = true; (U.filmsShown ||= {})[film.id] = true; }
       return !!U.film;
@@ -8863,7 +9086,7 @@
       if (keySheet && keySheet.isOpen()) { if (e.key === "Escape" || e.key === "?") { e.preventDefault(); keySheet.close(); } return; }   // Access AC5: while the key sheet shows it takes the keys; Esc or ? shuts it
       if (U.closeup) { if(e.key==="Escape"||e.key===" "||e.key==="Enter") {e.preventDefault();if(!(e.repeat&&U.closeup.scenes[U.closeup.index]?.kind==="postcard")&&!reportGuarded())closeAttackPopup();} return; }
       if (U.reading && e.key === " " && !e.target.closest("input,textarea,select,button")) { e.preventDefault(); skipReading(false); return; }   // Slow pace: Space skips the wait for the line on screen
-      if (U.narrationHold) return;
+      if (U.narrationHold || U.loreCard?.el.isConnected) return;   // while Arantxa says her line, no key reaches the menu under it
       if (U.s?.phase === "mind" || sumoWindow?.key(e, U.s)) return;
       if (U.surface) return;   // Forum S2: the surface's own buttons take the keys; the hidden map menu must not
       if (U.mode === "teach") return;

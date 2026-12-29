@@ -514,6 +514,7 @@
       ",,,,,,,,,,,"
     ],
     "name": "Desert Dunes",
+    "soilPh": "alkaline",
     "note": "Desert Waves scenario ground (Mala, 2026-10-19). Dune ridge west (height 2, ramped slope), oasis pool with palms center-south, three ruin pillars and three dry shrubs for sparse cover; sightlines run long. Archetype quarry is the closest mechanical fit (rocky heights); a true desert archetype wants terrain-data work (integrator call). Player spawns on the ramped slope (height 1, fairness gap 1); the height-2 ridge is a turn-1 climb — taking the high ground is the opening move.",
     "schemaVersion": 1,
     "spawns": {
@@ -1768,6 +1769,7 @@
     "schemaVersion": 1,
     "id": "loiTerraces",
     "name": "Loʻi Terraces",
+    "soilPh": "acidic",
     "archetype": "terrace",
     "biome": "nativeGarden",
     "map": [

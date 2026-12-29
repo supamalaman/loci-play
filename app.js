@@ -377,15 +377,55 @@ const Loci = (() => {
     return storyNames;
   }
   const storyPortrait = art => `combat/sprites/${art}/portrait-neutral.png`;
-  function personCards(chosen, art) {
+  function personCards(chosen, art, tones) {
+    // EB4 (R-20261228-19): the seventh card is Yourself, with three tone rows. Each made preview
+    // names its base (portrait or battle) in data-made so the recolour pass below swaps the right art.
+    // EB4 rework 2 (exam): with nothing saved yet the rows show the default tones ticked, so the
+    // card never renders raw and the player sees what they will get.
+    const shown = Mantle.validTones(tones) ? tones : Mantle.defaultTones();
+    const toneRow = (band, label) => `<div class="story-tone-row" role="radiogroup" aria-label="Yourself ${label.toLowerCase()} tone"><span aria-hidden="true">${label}</span>${Mantle.TONES[band].map((t, i) => {
+      const on = shown[band].every((v, k) => v === t[k]);
+      return `<label class="story-tone"><input type="radio" name="storyTone-${band}" value="${i}" ${on ? "checked" : ""} aria-label="${label} ${i + 1}"><span class="story-swatch" style="background:rgb(${t[0]},${t[1]},${t[2]})"></span></label>`;
+    }).join("")}</div>`;
     return `<fieldset class="story-people"><legend>Who are you?</legend>${Mantle.PEOPLE.map(p => {
       const face = Mantle.artFor(p.id, p.id === chosen && art);
+      // EB4 rework 2 (exam item 4): a made preview starts with no src at all — the paint pass
+      // below fills it, so no raw key colours ever reach the DOM. Hidden until painted.
+      const madeImg = (kind, base) => p.id === "made" ? `<img src="" alt="" data-made="${kind}">` : `<img src="${base}" alt="">`;
       return `<div class="story-card">
         <label class="story-person"><input type="radio" name="storyPerson" value="${p.id}" data-art="${face}" ${p.id === chosen ? "checked" : ""}>
-          <img src="${storyPortrait(face)}" alt=""><span>${esc(p.look)}</span></label>
+          ${madeImg("portrait", storyPortrait(face))}<span>${esc(p.look)}</span></label>
         ${p.alternate ? `<button class="story-alt" type="button" aria-label="Second look for ${esc(p.look)}" aria-pressed="${face === p.alternate}">Switch look</button>` : ""}
+        ${p.id === "made" ? `<div class="story-tones">${toneRow("skin", "Skin")}${toneRow("hair", "Hair")}${toneRow("clothes", "Clothes")}</div>` : ""}
       </div>`;
     }).join("")}</fieldset>`;
+  }
+  // EB4: swap every made preview to its recoloured base. Each base picture loads once;
+  // the recolour cache keys on tones, so repainting after every tone click costs one canvas a base.
+  const madeBase = {};
+  function paintMadePreviews() {
+    // EB4 rework 2/3 (exam): fall back to the default tones so the card never renders raw, and
+    // resolve the base against the page URL so the recolour also runs from index.html.
+    // EB4 rework 2 (exam item 4): made previews start with no src; this pass fills and unhides
+    // them, so no raw key colours ever reach the DOM.
+    const show = (img, url) => { img.src = url; img.style.visibility = "visible"; };
+    const rawBase = (file) => new URL(`combat/sprites/mannequin/${file}.png`, document.baseURI).href;
+    const tones = Mantle.validTones(S.story?.madeTones) ? S.story.madeTones : Mantle.defaultTones(), R = window.ConceptCombatRecolour;
+    for (const [kind, file] of [["portrait", "portrait-neutral"], ["battle", "idle"]]) {
+      const targets = [...document.querySelectorAll(`img[data-made="${kind}"]`)];
+      if (!targets.length) continue;
+      if (!R) { targets.forEach(img => show(img, rawBase(file))); continue; }   // no recolourer: raw base, but filled
+      if (!madeBase[kind]) { madeBase[kind] = new Image(); madeBase[kind].src = rawBase(file); }
+      const base = madeBase[kind];
+      const apply = () => {
+        try {
+          const c = R.styleSprite(base, { tones });
+          if (c && c.toDataURL) { const url = c.toDataURL("image/png"); targets.forEach(img => show(img, url)); return; }
+        } catch { /* a tainted canvas keeps the base art */ }
+        targets.forEach(img => show(img, rawBase(file)));
+      };
+      if (base.complete && base.naturalWidth) apply(); else base.onload = apply;
+    }
   }
   // The look the class wears in a battle: the one saved for it on the setup screen, or the Warden's at level 200 (ui.js chosenSprite). The card and the fight both ask here.
   const NEON = "neo-warden-purple-neon";
@@ -398,8 +438,9 @@ const Loci = (() => {
   const classArt = id => window.ConceptCombatUI?.portraitSource?.({ sprite: classLook(id) })?.idle || "combat/sprites/player/idle.png";
   function lookCards(state, className) {
     const own = Mantle.artFor(state.person, state.personArt); if (!own) return "";
-    const card = (look, src, text) => `<label class="story-person"><input type="radio" name="storyLook" value="${look}" ${state.look === look ? "checked" : ""}><img src="${esc(src)}" alt=""><span>${esc(text)}</span></label>`;
-    return `<fieldset class="story-people story-look"><legend>Your look in battle</legend>${card("own", `combat/sprites/${own}/idle.png`, "Your own look")}${card("class", classArt(state.playerCharacter), `The ${className} look`)}</fieldset>`;
+    const made = state.person === "made" ? " data-made=\"battle\"" : "";
+    const card = (look, src, text, extra = "") => `<label class="story-person"><input type="radio" name="storyLook" value="${look}" ${state.look === look ? "checked" : ""}>${extra ? `<img src="" alt=""${extra}>` : `<img src="${esc(src)}" alt="">`}<span>${esc(text)}</span></label>`;
+    return `<fieldset class="story-people story-look"><legend>Your look in battle</legend>${card("own", `combat/sprites/${own}/idle.png`, "Your own look", made)}${card("class", classArt(state.playerCharacter), `The ${className} look`)}</fieldset>`;
   }
   function mantleRack(state, account, roster, open) {
     if (!VignetteCampaign.betweenScenes(state)) return "";
@@ -470,7 +511,7 @@ const Loci = (() => {
     $("storyProgress").textContent = state ? `${state.records.length}/3 scenes · ${state.recognition}` : "No campaign save yet";
     $("storyPanel").innerHTML = !state?.playerCharacter
       ? `<h2>Choose your story character</h2>
-        ${personCards(state?.person || lastPerson(), state?.personArt)}
+        ${personCards(state?.person || lastPerson(), state?.personArt, state?.madeTones)}
         <div class="story-name-row"><label for="storyName">Your name</label>
           <input id="storyName" type="text" autocomplete="off" maxlength="${Mantle.NAME_LIMIT}" value="${esc(state?.personName)}" placeholder="Type a name or use Random" aria-describedby="storyNameNote">
           <button id="storyRandomName" type="button">Random</button>
@@ -485,7 +526,7 @@ const Loci = (() => {
       : state?.status === "won" || state?.status === "lost"
       ? `<h2>${state.status === "won" ? "Campaign complete" : "Campaign ended"}</h2><p>${state.personName ? `${esc(state.personName)} · ` : ""}${state.records.length} scene records saved. Recognition: ${esc(state.recognition)}.</p><button id="storyRestart" type="button">Restart Campaign</button>`
       : `<h2>${esc(sceneNames[currentScene])}</h2><p>${state ? `${state.records.length} scene${state.records.length === 1 ? "" : "s"} recorded · player LF ${state.playerLF} · current scene saved.` : "A three-scene case about evidence, recognition, and the limits of a final judgment."}</p>
-        <section class="story-character-choice">${state?.person ? `<img alt="" src="${storyPortrait(Mantle.artFor(state.person, state.personArt))}">` : ""}<small>PLAYING AS</small><b>${esc(state?.person ? Mantle.takesUp(Mantle.person(state.person), characters[playerCharacter]?.name || "Warden", state.personName) : characters[playerCharacter]?.name || "Warden")}</b>${characterConcepts ? `<small>${esc(characterConcepts)}</small>` : ""}</section>
+        <section class="story-character-choice">${state?.person ? (state.person === "made" ? `<img alt="" src="" data-made="portrait">` : `<img alt="" src="${storyPortrait(Mantle.artFor(state.person, state.personArt))}">`) : ""}<small>PLAYING AS</small><b>${esc(state?.person ? Mantle.takesUp(Mantle.person(state.person), characters[playerCharacter]?.name || "Warden", state.personName) : characters[playerCharacter]?.name || "Warden")}</b>${characterConcepts ? `<small>${esc(characterConcepts)}</small>` : ""}</section>
         ${mantleRack(state, account, playerCharacters, available)}
         ${state?.person ? lookCards(state, String(characters[playerCharacter]?.name || "Warden").replace(/^The |,.*$/g, "")) : ""}
         <div class="story-loadout-grid"><label for="storyPrimary">Primary concept <select id="storyPrimary">${conceptOptions(campaignConceptPool(playerCharacter), editableLoadout.primary)}</select></label>
@@ -515,7 +556,19 @@ const Loci = (() => {
     const picker = $("storyCharacter"), pickerContinue = $("storyCharacterContinue");
     const nameBox = $("storyName"), roll = $("storyRandomName"), note = $("storyNameNote");
     const pickedPerson = () => document.querySelector('input[name="storyPerson"]:checked');
-    const identity = () => ({ name: Mantle.cleanName(nameBox.value), art: pickedPerson()?.dataset.art });
+    const readTones = () => {
+      const t = {};
+      for (const band of ["skin", "hair", "clothes"]) {
+        const el = document.querySelector(`input[name="storyTone-${band}"]:checked`);
+        t[band] = el ? Mantle.TONES[band][Number(el.value)].slice() : Mantle.defaultTones()[band];
+      }
+      return t;
+    };
+    const identity = () => {
+      const id = { name: Mantle.cleanName(nameBox.value), art: pickedPerson()?.dataset.art };
+      if (pickedPerson()?.value === "made") id.tones = readTones();
+      return id;
+    };
     const readyToContinue = () => {
       const id = picker.value, who = pickedPerson(), { name } = identity();
       pickerContinue.disabled = !(who && name && id && campaignConceptPool(id).includes($("storyPrimary").value));
@@ -531,7 +584,8 @@ const Loci = (() => {
       const who = pickedPerson(), current = readStory() || VignetteCampaign.create();
       if (!who || current.playerCharacter) return;
       const draft = VignetteCampaign.setPerson(current, who.value, { ...identity(), draft: true });
-      if (draft.ok) saveStory(draft.state);
+      if (draft.ok) { saveStory(draft.state); S.story = draft.state; }   // EB4: keep the live story (and the made tones) current for the previews below
+      paintMadePreviews();   // EB4 rework 2 (exam): a person pick repaints the card at once, not on the next tone click
     };
     const refreshPickedLoadout = () => {
       const id = picker?.value, primary = $("storyPrimary"), secondary = $("storySecondary");
@@ -543,6 +597,13 @@ const Loci = (() => {
       readyToContinue();
     };
     document.querySelectorAll('input[name="storyPerson"]').forEach(input => input.addEventListener("change", keepIdentity));
+    // EB4 (R-20261228-19): tone clicks save like any other identity change, then repaint the made previews.
+    document.querySelectorAll('input[name^="storyTone-"]').forEach(input => input.addEventListener("change", () => {
+      keepIdentity();
+      const s = readStory(); if (s) { state = s; S.story = s; }
+      paintMadePreviews();
+    }));
+    paintMadePreviews();
     document.querySelectorAll(".story-alt").forEach(button => button.addEventListener("click", () => {
       const card = button.closest(".story-card"), input = card.querySelector("input"), who = Mantle.person(input.value);
       const other = input.dataset.art === who.art;
@@ -636,6 +697,7 @@ const Loci = (() => {
     document.querySelectorAll('input[name="storyLook"]').forEach(input => input.addEventListener("change", () => {
       const updated = VignetteCampaign.setLook(readStory() || state, input.value);
       if (updated.ok) { state = updated.state; saveStory(state); }
+      S.story = state; paintMadePreviews();   // EB4 rework 2 (exam): the battle-look swap repaints the made card
     }));
     $("storyStart")?.addEventListener("click", () => currentScene === "courtyard" ? launchCourtyard(state) : launchQuietHouse(state));
     const drawVerdictPreview = (saveSelection = false) => {

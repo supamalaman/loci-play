@@ -186,6 +186,22 @@
     egyptianBaladiBread: { name: "Baladi Bread", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 8, actionPoints: 10 }, text: "Heal 8 LF and +10 action points this turn. Aish baladi, whole-wheat flatbread; aish means life in Egyptian Arabic." },
     egyptianPickledVegetables: { name: "Pickled Vegetables", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 4 }, text: "Heal 6 LF and restore 4 ΦF. Torshi: vegetables pickled in brine." },
     egyptianDukkahOliveOil: { name: "Dukkah & Olive Oil", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 6 }, text: "Heal 6 LF and restore 6 ΦF. Toasted nuts, coriander and sesame with olive oil." },
+    // Trinidad street food (AD2, claude-awakened-dishes-spec): dropOnly dishes are cooked; the rest are found or bought.
+    classicDoubles: { name: "Classic Doubles", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 12, phiForce: 4 }, text: "Heal 12 LF and restore 4 ΦF. Two soft fried breads around curried chickpeas." },
+    slightPepperDoubles: { name: "Slight Pepper Doubles", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 12, phiForce: 5 }, text: "Heal 12 LF and restore 5 ΦF. Doubles with a little pepper sauce." },
+    plentyPepperDoubles: { name: "Plenty Pepper Doubles", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 10, phiForce: 8 }, text: "Heal 10 LF and restore 8 ΦF. Doubles with more pepper than anyone needs." },
+    cornSoupCup: { name: "Corn Soup Cup", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 12, phiForce: 3 }, text: "Heal 12 LF and restore 3 ΦF. Thick corn soup in a cup you can carry." },
+    heartyCornSoup: { name: "Hearty Corn Soup", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 16, phiForce: 3 }, text: "Heal 16 LF and restore 3 ΦF. A big clay bowl of corn soup with dumplings." },
+    spicyCornSoup: { name: "Spicy Corn Soup", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 12, phiForce: 6 }, text: "Heal 12 LF and restore 6 ΦF. Corn soup with a whole hot pepper in it." },
+    boiledCornAndPimento: { name: "Boiled Corn & Pimento", rarity: "uncommon", biomes: [], dropOnly: true, effect: { heal: 12, phiForce: 3 }, text: "Heal 12 LF and restore 3 ΦF. Corn boiled with herbs and mild red pimento." },
+    roastedCornCob: { name: "Roasted Corn Cob", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 12 }, text: "Heal 12 LF. Charred over coals, with butter melting down it." },
+    redSnowCone: { name: "Red Snow Cone", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 6 }, text: "Heal 6 LF and restore 6 ΦF. Shaved ice under bright red syrup." },
+    gingerTamarindSnowCone: { name: "Ginger & Tamarind Cone", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 6 }, text: "Heal 6 LF and restore 6 ΦF. Shaved ice with ginger on one side and sour tamarind on the other." },
+    rainbowSnowCone: { name: "Rainbow Snow Cone", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 6 }, text: "Heal 6 LF and restore 6 ΦF. Shaved ice in red, yellow and blue." },
+    sweetMilkSnowCone: { name: "Sweet Milk Cone", rarity: "uncommon", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 6 }, text: "Heal 6 LF and restore 6 ΦF. Shaved ice with condensed milk poured over the top." },
+    kuchelaAndChutney: { name: "Kuchela & Chutney", rarity: "common", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 2 }, text: "Heal 6 LF and restore 2 ΦF. Spiced green mango relish and a green herb chutney." },
+    pepperAndCoarseSalt: { name: "Pepper & Coarse Salt", rarity: "common", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 2 }, text: "Heal 6 LF and restore 2 ΦF. A bottle of pepper sauce and a small sack of salt." },
+    syrupBottleTrio: { name: "Syrup Bottle Trio", rarity: "common", biomes: [], dropWeight: 0.4, effect: { heal: 6, phiForce: 2 }, text: "Heal 6 LF and restore 2 ΦF. Three syrups for pouring over shaved ice." },
     // Šammu nikitti SN1b (spec cursor-sammu-nikitti-item-spec, test plan T8; R-20261109-22): the single stealable
     // mouthful of rejuvenation. questOnly: earned by harvest, never rolled or sold; dropWeight 0 with it. mythic:
     // provenance metadata only, read by no roll. One specimen occupies its own inventory entry (R-20261109-22's

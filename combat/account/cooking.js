@@ -46,6 +46,22 @@
     egyptianBaladiBread: { prep: "dish", tags: [] },
     egyptianPickledVegetables: { prep: "dish", tags: [] },
     egyptianDukkahOliveOil: { prep: "dish", tags: [] },
+    // Trinidad street food (AD2). No tags: a finished dish is never an ingredient by kind; the upgrades (pepper, one more grain) name theirs exactly.
+    classicDoubles: { prep: "dish", tags: [] },
+    slightPepperDoubles: { prep: "dish", tags: [] },
+    plentyPepperDoubles: { prep: "dish", tags: [] },
+    cornSoupCup: { prep: "dish", tags: [] },
+    heartyCornSoup: { prep: "dish", tags: [] },
+    spicyCornSoup: { prep: "dish", tags: [] },
+    boiledCornAndPimento: { prep: "dish", tags: [] },
+    roastedCornCob: { prep: "dish", tags: [] },
+    redSnowCone: { prep: "dish", tags: [] },
+    gingerTamarindSnowCone: { prep: "dish", tags: [] },
+    rainbowSnowCone: { prep: "dish", tags: [] },
+    sweetMilkSnowCone: { prep: "dish", tags: [] },
+    kuchelaAndChutney: { prep: "ready", tags: [] },
+    pepperAndCoarseSalt: { prep: "ready", tags: [] },
+    syrupBottleTrio: { prep: "ready", tags: [] },
     mush: { prep: "ready", tags: [] },   // FX1: the fallback mash — ready (20 AP), never a dish, tags of nothing so it feeds no recipe
   };
   // Plant-tagged for the tea reserve (tea-refinement.md: herb/flower/greens; fungus excluded — mushroom tea is a future hook).
@@ -58,7 +74,8 @@
     cooks: { characters: ["hedge_witch", "shaman", "hot_pot_berserker", "chef"], concepts: ["herbal_medicine", "traditional_medicine"] },
     culinaryTraining: { trait: "culinaryTraining", foodApLess: 10, floor: 5 },   // the trait's class-free food buff (useCost)
   };
-  // needs: one ingredient per entry, each entry a tag (or "tag|tag"); `from`: an exact item instead (a roast).
+  // needs: one ingredient per entry, each entry a tag (or "tag|tag"); `from`: an exact item instead (a roast), or a tag where no food
+  // has that name ("fish" is both a food and a tag, and there it means the food).
   // field: anyone can make it in battle. teach: where the dish comes from, shown on its card.
   const recipes = {
     grillFish:  { name: "Grill a fish", from: ["fish"], out: "fishFillet", field: true, teach: "Heat firms the flesh and ends raw fish's vivid dreams." },
@@ -72,6 +89,13 @@
     egyptianWarakEnab: { name: "Warak enab", needs: ["greens", "grain"], out: "egyptianWarakEnab", teach: "Grape leaves rolled around rice, made by hand for guests." },
     egyptianLentilSoup: { name: "Lentil soup", needs: ["herb", "water", "spice"], out: "egyptianLentilSoup", field: true, teach: "Red lentils simmered with cumin; a winter bowl in Egypt." },
     egyptianBaladiBread: { name: "Baladi bread", needs: ["grain", "water"], out: "egyptianBaladiBread", field: true, teach: "Egypt's whole-wheat flatbread; its name, aish, means life." },
+    classicDoubles: { name: "Classic doubles", needs: ["grain", "grain", "spice"], out: "classicDoubles", teach: "Trinidad street food: two fried flatbreads called bara around curried chickpeas, or channa." },
+    slightPepperDoubles: { name: "Slight pepper doubles", from: ["classicDoubles", "chiliPepper"], out: "slightPepperDoubles", teach: "Ask a doubles vendor in Trinidad for slight pepper and you get a little pepper sauce." },
+    plentyPepperDoubles: { name: "Plenty pepper doubles", from: ["slightPepperDoubles", "chiliPepper"], out: "plentyPepperDoubles", teach: "The same doubles with plenty of pepper sauce, for people who mean it." },
+    cornSoupCup: { name: "Corn soup", needs: ["grain", "water", "greens"], out: "cornSoupCup", teach: "Trinidad corn soup: corn and split peas cooked thick with herbs, sold late at night after a party." },
+    heartyCornSoup: { name: "Hearty corn soup", from: ["cornSoupCup", "grain"], out: "heartyCornSoup", teach: "A bowl to fill you up: the soup cooked thicker, with flour dumplings simmered in it." },
+    spicyCornSoup: { name: "Spicy corn soup", from: ["cornSoupCup", "chiliPepper"], out: "spicyCornSoup", teach: "Corn soup is often cooked with a whole hot pepper, lifted out before it bursts." },
+    boiledCornAndPimento: { name: "Boiled corn and pimento", from: ["earOfCorn", "waterBottle", "spiceFlakes"], out: "boiledCornAndPimento", teach: "Trinidad street corn, boiled in seasoned water with mild pimento peppers." },
   };
   const tagsOf = (id) => FOOD[id]?.tags || [];
   const prepOf = (id) => FOOD[id]?.prep || null;
@@ -100,7 +124,7 @@
     const r = recipes[recipeId]; if (!r) return null;
     const used = [];
     for (const need of r.from || r.needs) {
-      const ok = r.from ? (id) => id === need : (id) => need.split("|").some((t) => tagsOf(id).includes(t));
+      const ok = r.from ? (id) => id === need || (!FOOD[need] && tagsOf(id).includes(need)) : (id) => need.split("|").some((t) => tagsOf(id).includes(t));
       const i = items.findIndex((id, k) => !used.includes(k) && ok(id));
       if (i < 0) return null;
       used.push(i);

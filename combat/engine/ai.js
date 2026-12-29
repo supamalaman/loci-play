@@ -2348,7 +2348,7 @@
             if (e.kind !== "damage" || e.target !== u.id) continue;
             const lost = Math.max(0, e.lfLost ?? Math.min(lf, e.amount || 0)); lf -= lost;
             const p = H.concentrationProfile(before, u, lost, {traits, afterLF:lf});
-            for (const ch of p.channels) survival[ch] = (survival[ch] ?? 1) * p.holdChance;
+            for (const ch of p.channels) survival[ch] = (survival[ch] ?? 1) * (ch === "dream" ? p.dreamHoldChance : p.holdChance);   // a crafted dream holds on its own odds (LD1)
           }
           const value = Object.entries(survival).reduce((n,[ch,p]) => n + (1-p)*weight(u,ch),0);
           total += value * (u.side === a.side ? -1 : u.side === "bystander" ? 0 : 1);

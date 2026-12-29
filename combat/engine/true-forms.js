@@ -144,8 +144,110 @@
       return out;
     }
 
+    // Lucid Dreaming LD1. How well this dreamer knows their own mind: the number already on a compressed field, else the same reading made now.
+    function dreamIntegration(s, a) {
+      const PS = dreamSpaceRules?.psyche, on = s.dreamSpace?.psyche?.[a.id]?.integration;
+      if (on != null) return on;
+      if (!PS) return 0;
+      if (a.id === "player" && s.self) return PS.integrationFromRecord({ self: s.self, traumaStatus: mirrorRules?.traumaStatus?.(s.self), dreamsBefriended: s.mirror?.dreamsBefriended || [],
+        dreamsForFull: bossRules?.data?.integratedSelf?.requirements?.dreamsBefriended || 3 });
+      return PS.integrationFromTraits(a.traits || []);
+    }
+    const putTile = (s, x, y, ch, h) => {
+      if (ch != null) s.arena.map[y] = s.arena.map[y].slice(0, x) + ch + s.arena.map[y].slice(x + 1);
+      if (h != null && s.arena.height?.[y]) { const row = s.arena.height[y]; s.arena.height[y] = Array.isArray(row) ? row.map((v, i) => i === x ? h : v) : row.slice(0, x) + String(h) + row.slice(x + 1); }
+    };
+    // The crafted pieces go: each tile gets back what it was, unless something else has changed it since.
+    function fadeLucid(s, field) {
+      const lucid = field?.lucid;
+      if (!lucid) return;
+      for (const t of (lucid.tiles || []).slice().reverse()) {
+        if (t.ch != null && s.arena.map[t.y][t.x] === t.ch) putTile(s, t.x, t.y, t.wasCh, null);
+        if (t.h != null && +s.arena.height?.[t.y]?.[t.x] === t.h) putTile(s, t.x, t.y, null, t.wasH);
+      }
+      const ids = new Set(lucid.objects || []);
+      if (ids.size) s.arena.objects = (s.arena.objects || []).filter((o) => !ids.has(o.id));
+      lucid.tiles = []; lucid.objects = []; lucid.pending = [];
+    }
+    // The way in is asked for again as the pieces rise: another wall may have gone up since they were placed.
+    function riseLucid(s, a, lucid) {
+      if (lucid.pending.length && !lucidLeavesWay(s, a, lucid.pending)) {
+        const keep = [];
+        for (const piece of lucid.pending) {
+          if (lucidLeavesWay(s, a, [...keep, piece])) { keep.push(piece); continue; }
+          log(s, { kind: "dreamSpace", actor: a.id, tiles: piece.tiles, text: `${dreamSpaceRules.lucidRules.pieces[piece.kind].name} does not rise: it would seal off part of the dream.`, why: ["One way through must stay open."] });
+        }
+        lucid.pending = keep;
+      }
+      raiseLucid(s, a, lucid);
+    }
+    function raiseLucid(s, a, lucid) {
+      const P = dreamSpaceRules.lucidRules.pieces;
+      for (const piece of lucid.pending) {
+        const def = P[piece.kind], up = [];
+        for (const [x, y] of piece.tiles) {
+          if (s.dreamSpace && !dreamSpaceRules.contains(s.dreamSpace, x, y)) continue;   // the dream was compressed past it
+          if (def.group === "structure" && H.unitAt(s, x, y)) continue;   // someone stepped in: LD3 builds the drop
+          if (def.object) {
+            if (H.barrierAt(s, x, y) || H.tileAt(s, x, y).blocksMove) continue;
+            const row = H.vegetation?.data?.objects?.[def.object] || {};
+            const id = "lucid" + (++s.seq);
+            s.arena.objects.push({ id, kind: "object", type: def.object, name: row.name || def.name, tags: (row.tags || ["structure"]).slice(), x, y, hp: row.hp, maxHp: row.hp, cover: row.cover, sightHeight: row.sightHeight,
+              blocksMove: true, moveCost: 0, material: row.material || "stone", side: a.side, owner: a.id, lucid: true, protected: false, status: {} });
+            lucid.objects.push(id);
+          } else {
+            const wasCh = s.arena.map[y][x], wasH = +(s.arena.height?.[y]?.[x] || 0), ch = def.ch ?? null, h = def.lift ? Math.max(-1, Math.min(3, wasH + def.lift)) : null;
+            putTile(s, x, y, ch, h); lucid.tiles.push({ x, y, ch, h, wasCh, wasH });
+          }
+          up.push([x, y]);
+        }
+        const lost = piece.tiles.length - up.length;
+        log(s, { kind: "dreamSpace", actor: a.id, tiles: piece.tiles, text: up.length ? `${def.name} rises out of the dream${lost ? `, short by ${lost} tile${lost === 1 ? "" : "s"}` : ""}.` : `${def.name} finds no room and does not rise.`,
+          why: lost ? ["A tile that is blocked, outside the dream, or under someone's feet when a building rises stays as it is."] : [] });
+      }
+      lucid.pending = [];
+    }
+    // R-20261222-75: no sealing shut. By the game's own path search, the dreamer must still reach the dream's edge, and everyone standing in the dream must still reach the dreamer.
+    // One way in always stays open (R-20261222-75): no open ground in the dream may be cut off from the dream's edge. It asks about the ground,
+    // not about who stands where, so building first and stepping inside afterwards is no way round it. `walk` is what can be walked to from the
+    // edge. `open` adds the perches: ground two or more above it is climbed, and from there one may go on along the top or up, never down the
+    // far side (that would call a walled pit open).
+    function lucidOpenGround(s, a, walledByMap = true) {
+      const f = s.dreamSpace, R = f.region, has = (x, y) => dreamSpaceRules.contains(f, x, y), high = (x, y) => +(s.arena.height?.[y]?.[x] || 0);
+      const free = (x, y) => H.inside(s, x, y) && (!H.tileAt(s, x, y).blocksMove || H.waterAt(s, x, y)) && (H.barrierAt(s, x, y)?.passable ?? true);
+      const step = (x, y, nx, ny) => free(nx, ny) && (Math.abs(high(nx, ny) - high(x, y)) < 2 || H.usableRamp(s, x, y, nx, ny));
+      const near = (x, y) => [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]], ground = [];
+      for (let y = R.y - R.radius; y <= R.y + R.radius; y++) for (let x = R.x - R.radius; x <= R.x + R.radius; x++) if (has(x, y) && free(x, y)) ground.push([x, y]);
+      let queue = ground.filter(([x, y]) => near(x, y).some(([nx, ny]) => !has(nx, ny) && step(x, y, nx, ny)));
+      const edge = queue.length > 0;
+      if (!edge && walledByMap) queue = [[a.x, a.y]];   // the map itself had closed the edge before any piece: count from the dreamer
+      const walk = new Set(queue.map(String));
+      for (const [x, y] of queue) for (const n of near(x, y)) if (!walk.has(String(n)) && has(n[0], n[1]) && step(x, y, n[0], n[1])) { walk.add(String(n)); queue.push(n); }
+      const open = new Set(walk);
+      for (let grew = true; grew;) { grew = false; for (const [x, y] of ground) if (!open.has(`${x},${y}`) && near(x, y).some((n) => open.has(String(n)) && high(x, y) - high(n[0], n[1]) >= (walk.has(String(n)) ? 2 : 0))) { open.add(`${x},${y}`); grew = true; } }
+      return { walk, open, edge, ground: new Set(ground.map(String)) };
+    }
+    function lucidLeavesWay(s, a, pending) {
+      const after = H.clone(s), now = lucidOpenGround(s, a);
+      after.log = []; raiseLucid(after, after.actors[a.id], { pending: pending.map((p) => ({ ...p })), tiles: [], objects: [] });
+      const then = lucidOpenGround(after, after.actors[a.id], !now.edge);   // a piece that closes the last opening leaves nothing open
+      const lifted = (k) => now.walk.has(k) && !then.walk.has(k) && !!H.unitAt(s, ...k.split(",").map(Number));   // nobody is lifted out of walking reach
+      return [...now.open].every((k) => !then.ground.has(k) || (then.open.has(k) && !lifted(k)));
+    }
+    function lucidTurnStart(s, a) {
+      const field = s.dreamSpace, lucid = field?.lucid;
+      if (!lucid || lucid.until == null || field.owner !== a.id) return;
+      if (a.ownerTurns >= lucid.until) {
+        fadeLucid(s, field); delete field.lucid;
+        log(s, { kind: "dreamSpace", actor: a.id, text: `${a.name}'s crafted dream fades. The Dream Space holds on.`, why: [`A crafted dream lasts ${dreamSpaceRules.lucidRules.holdTurns} of the dreamer's turns.`] });
+        return;
+      }
+      lucid.points += dreamSpaceRules.lucidRules.perTurn;
+      riseLucid(s, a, lucid);
+    }
     function closeDreamSummons(s, field = s.dreamSpace) {
       if (!dreamSpaceRules) return;
+      if (field && !s.dreamSpace) fadeLucid(s, field);   // every way a dream ends comes through here
       for (const id of field?.summons || []) {
         const summon = s.actors[id]; if (!summon || summon.defeated) continue;
         Object.assign(summon, dreamSpaceRules.onCloseSummon(summon));
@@ -788,7 +890,7 @@
     }
 
     return { tendPlants, leashAction, trueFormFieldAt, syncTrueFormFields, applyTrueFormReveal, runTrueFormTechnique, applyTrueFormEffects, eatMushroom, fullCourtPressOptions,
-      riseOnDeath, broodReady, broodCandidate, callBrood, broodOpen, broodTile, spiritGone, featherRiftCandidate, openFeatherRift, resolveFeatherRift, broodBeadDrop, broodHeld, closeDreamSummons, closeDreamTreeants, finishDreamUltimate, checkDreamCollapse, resolveDreamRound, registerDreamActor, resolveRandomDreamRift, resolveDreamAppearances, advance, communeAlly, awakenAlly, standFootprint, settleTsukumogami, applyGaiaBoons,
+      riseOnDeath, broodReady, broodCandidate, callBrood, broodOpen, broodTile, spiritGone, featherRiftCandidate, openFeatherRift, resolveFeatherRift, broodBeadDrop, broodHeld, closeDreamSummons, dreamIntegration, fadeLucid, lucidLeavesWay, lucidTurnStart, closeDreamTreeants, finishDreamUltimate, checkDreamCollapse, resolveDreamRound, registerDreamActor, resolveRandomDreamRift, resolveDreamAppearances, advance, communeAlly, awakenAlly, standFootprint, settleTsukumogami, applyGaiaBoons,
       rootFallenPlants, partWays, checkOutcome, holdsOpen, sideKey };
   })();
 });

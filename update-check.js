@@ -1,7 +1,7 @@
 "use strict";
 // The browser build's "update available" check (Mala, 2026-11-01: Redux needs the update bar the Mac app has).
 // The build writes version.json (the version that was published); this compares it with the version the page is running
-// (combat/version.js, written by ship.sh). Loaded by web-shim.js for the full app and by play.js for the Random Battle page.
+// (combat/version.js, written by ship.sh). The full app asks through web-shim.js; the Random Battle page and the phone Forum call watch().
 (function (root) {
   const parts = (v) => String(v).split(".").map((n) => Number(n));
   const newer = (a, b) => {
@@ -25,5 +25,19 @@
       return { running, staged: null, updateReady: false };
     }
   }
-  root.ConceptCombatUpdate = { newer, check };
+  // A page's own bar (#updateTicker): looked at now, every minute, and on coming back to the tab. busy() says a battle is on, so a tap asks before it reloads.
+  function watch({ busy = () => false, reload = () => root.location.reload() } = {}) {
+    const doc = root.document;
+    async function refresh() {
+      const v = await check(); if (!v.running) return;
+      doc.querySelectorAll("[data-version]").forEach((el) => { el.textContent = `v${v.running}`; });
+      const bar = doc.getElementById("updateTicker"); if (!bar) return;
+      bar.hidden = !v.updateReady; if (!v.updateReady) return;
+      bar.textContent = `Update available: Loci ${v.staged} is ready (you are on ${v.running}) · Reload to install`;
+      bar.onclick = () => { if (!busy() || root.confirm("Reload Loci? Your current battle will end.")) reload(); };
+    }
+    root.setInterval(refresh, 60000); doc.addEventListener("visibilitychange", () => { if (!doc.hidden) refresh(); });
+    return refresh();
+  }
+  root.ConceptCombatUpdate = { newer, check, watch };
 })(typeof self !== "undefined" ? self : this);

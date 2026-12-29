@@ -16,6 +16,8 @@
 // origin (2026-10-10): "endemic" | "indigenous" (both Native Hawaiian) | "canoe" (Polynesian-introduced) | "tropical"
 // (introduced ornamental) | "temperate" | "desert" (desert planting: the Cactus Guard, SA4c3, 2026-12-01) |
 // "mythic" (a plant of myth, no real binomial; never planted by a biome: Šammu nikitti, 2026-11-22). Used by plant communion and the hiker rule's plant count; it changes no combat number.
+//
+// soilPref (R-20261228-106): the soil a plant likes, "acidic" | "neutral" | "alkaline"; neutral also means it takes most soils. Each source: docs/soil-ph.md.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatVegetation = factory();
@@ -35,37 +37,37 @@
 
   const species = {
     // ── trees ──────────────────────────────────────────────────────────────
-    monkeypod: { common: "Monkeypod", sci: "Samanea saman", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "monkeypod", stages: 3, canopy: 2, hp: 30,
+    monkeypod: { common: "Monkeypod", sci: "Samanea saman", soilPref: "neutral", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "monkeypod", stages: 3, canopy: 2, hp: 30,
       trait: { id: "broadCanopy", text: "Canopy radius 2: a wide pool of shade.", basis: "Monkeypod's spreading, umbrella-shaped crown is often much wider than the tree is tall." } },
-    banyan: { common: "Chinese banyan", sci: "Ficus microcarpa", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic", hp: 34,
+    banyan: { common: "Chinese banyan", sci: "Ficus microcarpa", soilPref: "neutral", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic", hp: 34,
       trait: { id: "propRoots", text: "When felled it leaves prop-root tangle (shrub-like cover) instead of a clear tile.", basis: "Aerial roots reach the ground and thicken into supporting trunks." } },
     // Nothing on the map is indestructible (Mala, 2026-10-14): the memorial Bo tree is sturdy, not untouchable.
-    bo: { common: "Bo tree", sci: "Ficus religiosa", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic", hp: 40,
+    bo: { common: "Bo tree", sci: "Ficus religiosa", soilPref: "neutral", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic", hp: 40,
       trait: { id: "memorial", text: "Memorial specimen: 40 HP, the sturdiest tree on the map.", basis: "The Memorial Walk Bo grove at Punchbowl is a commemorative planting, cared for as a protected tree." } },
-    kukui: { common: "Kukui", sci: "Aleurites moluccanus", form: "tree", origin: "canoe", sources: ["punchbowl", "sprites"], sheet: "generic", hp: 16,
+    kukui: { common: "Kukui", sci: "Aleurites moluccanus", soilPref: "neutral", form: "tree", origin: "canoe", sources: ["punchbowl", "sprites"], sheet: "generic", hp: 16,
       trait: { id: "softWood", text: "Low HP: soft, light wood fells quickly.", basis: "Kukui wood is light and soft, and the tree is comparatively short-lived." } },
-    rainbowShower: { common: "Rainbow shower", sci: "Cassia × nealiae", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "rainbowShower", stages: 3,
+    rainbowShower: { common: "Rainbow shower", sci: "Cassia × nealiae", soilPref: "neutral", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "rainbowShower", stages: 3,
       trait: null },
-    kou: { common: "Kou", sci: "Cordia subcordata", form: "tree", origin: "indigenous", sources: ["punchbowl", "sprites"], sheet: "generic",
+    kou: { common: "Kou", sci: "Cordia subcordata", soilPref: "alkaline", form: "tree", origin: "indigenous", sources: ["punchbowl", "sprites"], sheet: "generic",
       trait: { id: "shadeTree", text: "Canopy shade also halves Diffusion damage beneath it.", basis: "Kou was planted around Hawaiian homes for shade; dense crown." } },
-    fukugi: { common: "Fukugi", sci: "Garcinia subelliptica", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic", canopy: 0,
+    fukugi: { common: "Fukugi", sci: "Garcinia subelliptica", soilPref: "neutral", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic", canopy: 0,
       trait: { id: "windbreak", text: "Field (radius) effects do not pass through its tile.", basis: "Planted in dense rows as windbreaks; columnar, thick evergreen foliage." } },
-    paperbark: { common: "Paperbark", sci: "Melaleuca leucadendra", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic",
+    paperbark: { common: "Paperbark", sci: "Melaleuca leucadendra", soilPref: "neutral", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic",
       trait: { id: "wetTolerant", text: "Can stand in shallow water tiles.", basis: "Melaleucas tolerate waterlogged soils and seasonal flooding." } },
-    milo: { common: "Milo", sci: "Thespesia populnea", form: "tree", origin: "canoe", sources: ["study:milo", "sprites"], sheet: "generic",
+    milo: { common: "Milo", sci: "Thespesia populnea", soilPref: "neutral", form: "tree", origin: "canoe", sources: ["study:milo", "sprites"], sheet: "generic",
       trait: { id: "lowLimbs", text: "Canopy tiles block sight at ground level too (sight height 1).", basis: "Milo doesn't self-prune: crooked stems with low, permanent limbs (Milo study, card 6)." } },
-    ohia: { common: "ʻŌhiʻa lehua", sci: "Metrosideros polymorpha", form: "tree", origin: "endemic", sheet: "native", stages: 3, sources: ["fieldwork"],
+    ohia: { common: "ʻŌhiʻa lehua", sci: "Metrosideros polymorpha", soilPref: "acidic", form: "tree", origin: "endemic", sheet: "native", stages: 3, sources: ["fieldwork"],
       trait: { id: "woundSensitive", text: "After its first damage it takes ×2 damage (wounded).", basis: "Rapid ʻŌhiʻa Death fungi commonly infect through wounds; wounding ʻōhiʻa is discouraged." } },
     // Wiliwili (Muse's plug-in docs/wiliwili.md, ported 2026-10-11): its own sheet, three true growth stages.
-    wiliwili: { common: "Wiliwili", sci: "Erythrina sandwicensis", form: "tree", sources: ["sprites", "fieldwork"], sheet: "wiliwili", origin: "endemic", verify: true, stages: 3, hp: 20,
+    wiliwili: { common: "Wiliwili", sci: "Erythrina sandwicensis", soilPref: "neutral", form: "tree", sources: ["sprites", "fieldwork"], sheet: "wiliwili", origin: "endemic", verify: true, stages: 3, hp: 20,
       // The spec's block had `trait: null`; the live entry already carried this fieldwork trait, so it stays.
       trait: { id: "deciduous", text: "Its canopy gives no shade (leafless in the dry season).", basis: "Wiliwili is seasonally deciduous in summer–fall." },
       note: "Soft light wood: low HP, easy to fell. Drought-deciduous; red flowers." },
-    kiawe: { common: "Kiawe", sci: "Prosopis pallida", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic",
+    kiawe: { common: "Kiawe", sci: "Prosopis pallida", soilPref: "neutral", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic",
       trait: { id: "thorns", text: "A unit shoved into its tile takes 3 LF thorn damage on top of the slam.", basis: "Kiawe branches carry sharp thorns." } },
-    eucalyptus: { common: "Eucalyptus", sci: "Eucalyptus sp.", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic",
+    eucalyptus: { common: "Eucalyptus", sci: "Eucalyptus sp.", soilPref: "acidic", form: "tree", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "generic",
       trait: { id: "limbDrop", text: "The first time it drops below half HP, a limb falls on one adjacent tile (6 LF impact).", basis: "Sudden branch drop is reported in eucalypts; arborists treat large limbs as a target-zone risk." } },
-    bristlecone: { common: "Great Basin bristlecone pine", sci: "Pinus longaeva", form: "tree", origin: "temperate", sources: ["fieldwork", "study:the-methuselah-tree", "sprites"], sheet: "generic", hp: 28,
+    bristlecone: { common: "Great Basin bristlecone pine", sci: "Pinus longaeva", soilPref: "alkaline", form: "tree", origin: "temperate", sources: ["fieldwork", "study:the-methuselah-tree", "sprites"], sheet: "generic", hp: 28,
       trait: { id: "stripBark", text: "Survives one lethal hit at 1 HP.", basis: "Strip-bark growth: sections of cambium die while a living strip keeps the tree alive for centuries." } },
 
     // ── Native Hawaiian and tropical additions (2026-10-10) ─────────────────
@@ -74,79 +76,79 @@
     // `sheet` records which sheet a species is on; `origin` is the botanical status and can differ (a Venus flytrap
     // is on the Tropical sheet but is a temperate bog plant). `stages: 3` = the sheet draws small, medium and large.
     // Scientific names and status are Claude's and flagged `verify` for Mala. No new combat traits are claimed.
-    koa: { common: "Koa", sci: "Acacia koa", form: "tree", sources: ["sprites"], sheet: "native", origin: "endemic", verify: true, stages: 3, hp: 30,
+    koa: { common: "Koa", sci: "Acacia koa", soilPref: "neutral", form: "tree", sources: ["sprites"], sheet: "native", origin: "endemic", verify: true, stages: 3, hp: 30,
       trait: null },
-    loulu: { common: "Loulu", sci: "Pritchardia sp.", form: "tree", sources: ["sprites"], sheet: "native", origin: "endemic", verify: true, stages: 3, canopy: 0, hp: 20,
+    loulu: { common: "Loulu", sci: "Pritchardia sp.", soilPref: "neutral", form: "tree", sources: ["sprites"], sheet: "native", origin: "endemic", verify: true, stages: 3, canopy: 0, hp: 20,
       trait: null, note: "Native fan palm: a single trunk and a high crown, so canopy 0 (almost no shade at ground level)." },
-    akulikuli: { common: "ʻĀkulikuli", sci: "Sesuvium portulacastrum", form: "groundcover", sources: ["sprites"], sheet: "native", origin: "indigenous", verify: true, stages: 3,
+    akulikuli: { common: "ʻĀkulikuli", sci: "Sesuvium portulacastrum", soilPref: "alkaline", form: "groundcover", sources: ["sprites"], sheet: "native", origin: "indigenous", verify: true, stages: 3,
       trait: null },
-    ohelo: { common: "ʻŌhelo", sci: "Vaccinium reticulatum", form: "shrub", sources: ["sprites"], sheet: "native", origin: "endemic", verify: true, stages: 3,
+    ohelo: { common: "ʻŌhelo", sci: "Vaccinium reticulatum", soilPref: "acidic", form: "shrub", sources: ["sprites"], sheet: "native", origin: "endemic", verify: true, stages: 3,
       trait: null },
-    ukiuki: { common: "ʻUkiʻuki", sci: "Dianella sandwicensis", form: "groundcover", sources: ["sprites"], sheet: "native", origin: "indigenous", verify: true, stages: 3,
+    ukiuki: { common: "ʻUkiʻuki", sci: "Dianella sandwicensis", soilPref: "neutral", form: "groundcover", sources: ["sprites"], sheet: "native", origin: "indigenous", verify: true, stages: 3,
       trait: null },
-    nativeFern: { common: "Native fern", sci: "Nephrolepis cordifolia (kupukupu) and others", form: "groundcover", sources: ["sprites"], sheet: "native", origin: "indigenous", verify: true, stages: 3,
+    nativeFern: { common: "Native fern", sci: "Nephrolepis cordifolia (kupukupu) and others", soilPref: "neutral", form: "groundcover", sources: ["sprites"], sheet: "native", origin: "indigenous", verify: true, stages: 3,
       trait: null, note: "The sheet labels these only as Native Ferns; kupukupu is given as the representative species." },
-    hibiscus: { common: "Hibiscus", sci: "Hibiscus rosa-sinensis", form: "shrub", sources: ["sprites"], sheet: "tropical", origin: "tropical", verify: true, stages: 3,
+    hibiscus: { common: "Hibiscus", sci: "Hibiscus rosa-sinensis", soilPref: "neutral", form: "shrub", sources: ["sprites"], sheet: "tropical", origin: "tropical", verify: true, stages: 3,
       trait: null, note: "The red garden hibiscus. The native yellow hibiscus is maʻo hau hele, already in this list." },
-    birdOfParadise: { common: "Bird of paradise", sci: "Strelitzia reginae", form: "shrub", sources: ["sprites", "portfolio"], sheet: "tropical", origin: "tropical", stages: 3,
+    birdOfParadise: { common: "Bird of paradise", sci: "Strelitzia reginae", soilPref: "neutral", form: "shrub", sources: ["sprites", "portfolio"], sheet: "tropical", origin: "tropical", stages: 3,
       trait: null },
     // ʻUlu (Muse's plug-in docs/ulu-breadfruit.md, ported 2026-10-11): its own two sheets, not the Tropical one.
-    ulu: { common: "ʻUlu (breadfruit)", sci: "Artocarpus altilis", form: "tree", sources: ["sprites"], sheet: "ulu", origin: "canoe", stages: 3, hp: 30,
+    ulu: { common: "ʻUlu (breadfruit)", sci: "Artocarpus altilis", soilPref: "neutral", form: "tree", sources: ["sprites"], sheet: "ulu", origin: "canoe", stages: 3, hp: 30,
       trait: null, note: "Canoe plant (Polynesian-introduced). Feeds many; seedless varieties propagate from root suckers." },
-    ti: { common: "Kī (ti)", sci: "Cordyline fruticosa", form: "shrub", sources: ["sprites", "portfolio"], sheet: "tropical", origin: "canoe", stages: 3,
+    ti: { common: "Kī (ti)", sci: "Cordyline fruticosa", soilPref: "neutral", form: "shrub", sources: ["sprites", "portfolio"], sheet: "tropical", origin: "canoe", stages: 3,
       trait: null, note: "On the Tropical sheet; in Hawaiʻi it is a canoe plant (Polynesian-introduced)." },
-    monstera: { common: "Monstera", sci: "Monstera deliciosa", form: "groundcover", sources: ["sprites", "portfolio"], sheet: "tropical", origin: "tropical", stages: 3, moveCost: 2,
+    monstera: { common: "Monstera", sci: "Monstera deliciosa", soilPref: "neutral", form: "groundcover", sources: ["sprites", "portfolio"], sheet: "tropical", origin: "tropical", stages: 3, moveCost: 2,
       trait: null, note: "Move cost 2: broad leaves and trailing stems underfoot." },
     // Carnivorous plants. Tagged for the trap system in ~/Documents/concept-combat-nature.md (B); they do nothing special yet.
-    venusFlytrap: { common: "Venus flytrap", sci: "Dionaea muscipula", form: "groundcover", sources: ["sprites"], sheet: "tropical", origin: "temperate", verify: true, stages: 3, carnivorous: true,
+    venusFlytrap: { common: "Venus flytrap", sci: "Dionaea muscipula", soilPref: "acidic", form: "groundcover", sources: ["sprites"], sheet: "tropical", origin: "temperate", verify: true, stages: 3, carnivorous: true,
       trait: null, note: "On the Tropical sheet; botanically a temperate bog plant." },
-    sundew: { common: "Sundew", sci: "Drosera sp.", form: "groundcover", sources: ["sprites"], sheet: "tropical", origin: "tropical", verify: true, stages: 3, carnivorous: true,
+    sundew: { common: "Sundew", sci: "Drosera sp.", soilPref: "acidic", form: "groundcover", sources: ["sprites"], sheet: "tropical", origin: "tropical", verify: true, stages: 3, carnivorous: true,
       trait: null, note: "Sundews grow worldwide; Hawaiʻi has a native one (mikinalo). Origin here follows the sheet." },
-    pitcherPlant: { common: "Pitcher plant", sci: "Nepenthes sp.", form: "shrub", sources: ["sprites"], sheet: "tropical", origin: "tropical", verify: true, stages: 3, carnivorous: true,
+    pitcherPlant: { common: "Pitcher plant", sci: "Nepenthes sp.", soilPref: "neutral", form: "shrub", sources: ["sprites"], sheet: "tropical", origin: "tropical", verify: true, stages: 3, carnivorous: true,
       trait: null },
-    cobraLily: { common: "Cobra lily", sci: "Darlingtonia californica", form: "shrub", sources: ["sprites"], sheet: "tropical", origin: "temperate", verify: true, stages: 3, carnivorous: true,
+    cobraLily: { common: "Cobra lily", sci: "Darlingtonia californica", soilPref: "neutral", form: "shrub", sources: ["sprites"], sheet: "tropical", origin: "temperate", verify: true, stages: 3, carnivorous: true,
       trait: null, note: "On the Tropical sheet; botanically a cool-bog plant of California and Oregon." },
 
     // Bryophytes (claude-bryophyte-spec L5, R-20261109-24 D2). `provisional`: the ids and names stand for a kind of moss, not a taxon, until Mala picks
     // the species; swapping them is a data change. No biome plants them while communion-data.js rules.bryophyte.released is false.
-    "bryophyte-cushion-prov": { common: "Cushion moss", sci: "taxonomy pending", form: "bryophyte", origin: "temperate", sources: ["biome"], provisional: true, trait: null },
-    "bryophyte-sphagnum-prov": { common: "Sphagnum moss", sci: "Sphagnum sp., taxonomy pending", form: "bryophyte", origin: "temperate", sources: ["biome"], provisional: true, trait: null },
+    "bryophyte-cushion-prov": { common: "Cushion moss", sci: "taxonomy pending", soilPref: "acidic", form: "bryophyte", origin: "temperate", sources: ["biome"], provisional: true, trait: null },
+    "bryophyte-sphagnum-prov": { common: "Sphagnum moss", sci: "Sphagnum sp., taxonomy pending", soilPref: "acidic", form: "bryophyte", origin: "temperate", sources: ["biome"], provisional: true, trait: null },
 
     // ── hedges, shrubs, groundcover ───────────────────────────────────────
-    indianHawthorn: { common: "Indian hawthorn", sci: "Rhaphiolepis indica", form: "hedge", origin: "tropical", sources: ["study:indian-hawthorn", "sprites"], sheet: "indianHawthorn", stages: 3,
+    indianHawthorn: { common: "Indian hawthorn", sci: "Rhaphiolepis indica", soilPref: "neutral", form: "hedge", origin: "tropical", sources: ["study:indian-hawthorn", "sprites"], sheet: "indianHawthorn", stages: 3,
       trait: { id: "leafSpot", text: "Once damaged, its cover drops to 0 (defoliated) but it still slows movement.", basis: "Entomosporium leaf spot defoliates Indian hawthorn (Indian Hawthorn study)." } },
-    plumbago: { common: "Plumbago", sci: "Plumbago auriculata", form: "hedge", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "plumbago", note: "Listed as P. capensis in the source.",
+    plumbago: { common: "Plumbago", sci: "Plumbago auriculata", soilPref: "neutral", form: "hedge", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "plumbago", note: "Listed as P. capensis in the source.",
       trait: null },
-    mockOrange: { common: "Mock orange", sci: "Murraya paniculata", form: "hedge", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "mockOrange", stages: 3, sightHeight: 2,
+    mockOrange: { common: "Mock orange", sci: "Murraya paniculata", soilPref: "neutral", form: "hedge", origin: "tropical", sources: ["punchbowl", "sprites"], sheet: "mockOrange", stages: 3, sightHeight: 2,
       trait: { id: "denseHedge", text: "Sight height 2: blocks sight even from height 1.", basis: "Murraya is clipped into tall, dense formal hedges." } },
-    naupaka: { common: "Naupaka kahakai", sci: "Scaevola taccada", form: "shrub", origin: "indigenous", sheet: "native", stages: 3, sources: ["fieldwork"],
+    naupaka: { common: "Naupaka kahakai", sci: "Scaevola taccada", soilPref: "alkaline", form: "shrub", origin: "indigenous", sheet: "native", stages: 3, sources: ["fieldwork"],
       trait: { id: "saltSpray", text: "Unaffected by Swale / water-tagged effects.", basis: "A strand shrub tolerant of salt spray and coastal conditions." } },
-    hau: { common: "Hau", sci: "Hibiscus tiliaceus", form: "shrub", origin: "indigenous", sources: ["biome", "study:milo", "sprites"], sheet: "generic", moveCost: 3,
+    hau: { common: "Hau", sci: "Hibiscus tiliaceus", soilPref: "neutral", form: "shrub", origin: "indigenous", sources: ["biome", "study:milo", "sprites"], sheet: "generic", moveCost: 3,
       trait: { id: "thicket", text: "Move cost 3: tangled thicket.", basis: "Hau forms dense, tangled thickets along streams and shores (the Milo study's look-alike)." } },
-    aalii: { common: "ʻAʻaliʻi", sci: "Dodonaea viscosa", form: "shrub", origin: "indigenous", sources: ["fieldwork", "sprites"], sheet: "generic",
+    aalii: { common: "ʻAʻaliʻi", sci: "Dodonaea viscosa", soilPref: "neutral", form: "shrub", origin: "indigenous", sources: ["fieldwork", "sprites"], sheet: "generic",
       trait: { id: "pioneer", text: "Regrows 3 owner-rounds after being cleared.", basis: "A hardy pioneer on disturbed, dry, and lava sites (ties to Succession)." } },
-    maoHauHele: { common: "Maʻo hau hele", sci: "Hibiscus brackenridgei", form: "shrub", origin: "endemic", sources: ["fieldwork", "sprites"], sheet: "generic",
+    maoHauHele: { common: "Maʻo hau hele", sci: "Hibiscus brackenridgei", soilPref: "neutral", form: "shrub", origin: "endemic", sources: ["fieldwork", "sprites"], sheet: "generic",
       trait: null },
-    pohinahina: { common: "Pōhinahina", sci: "Vitex rotundifolia", form: "groundcover", origin: "indigenous", sources: ["fieldwork", "sprites"], sheet: "pohinahina",
+    pohinahina: { common: "Pōhinahina", sci: "Vitex rotundifolia", soilPref: "neutral", form: "groundcover", origin: "indigenous", sources: ["fieldwork", "sprites"], sheet: "pohinahina",
       trait: { id: "soilBinder", text: "Its tile resists Cut-and-fill regrading.", basis: "A sprawling dune groundcover that stabilises sand and soil." } },
     // Flora hot-builds wave 6 (Muse Berry BD, 2026-10-29): two unused art packs wired as species.
-    passionflower: { common: "Passionflower", sci: "Passiflora edulis", form: "shrub", sources: ["sprites"], sheet: "passionflower", origin: "tropical", verify: true, stages: 3,
+    passionflower: { common: "Passionflower", sci: "Passiflora edulis", soilPref: "neutral", form: "shrub", sources: ["sprites"], sheet: "passionflower", origin: "tropical", verify: true, stages: 3,
       trait: null, note: "Lilikoi. Vigorous woody vine grown as a shrub mass; intricate flowers, butterfly host." },
-    puya: { common: "Puya", sci: "Puya alpestris", form: "shrub", sources: ["sprites"], sheet: "puya", origin: "temperate", verify: true, stages: 3,
+    puya: { common: "Puya", sci: "Puya alpestris", soilPref: "neutral", form: "shrub", sources: ["sprites"], sheet: "puya", origin: "temperate", verify: true, stages: 3,
       trait: null, note: "Sapphire tower. Spiky bromeliad rosette with a tall hummingbird-pollinated spike; spines noted, no object behavior yet." },
     // Cactus Guard (SA4c3, R-20261201-59/-62): desert foliage from the Guardian sheet (growth-1..3).
-    cactusGuard: { common: "Cactus guard", sci: "Cactaceae (cartoon cultivar)", form: "hedge", origin: "desert", sources: ["sprites"], sheet: "cactusguard", stages: 3, verify: true,
+    cactusGuard: { common: "Cactus guard", sci: "Cactaceae (cartoon cultivar)", soilPref: "neutral", form: "hedge", origin: "desert", sources: ["sprites"], sheet: "cactusguard", stages: 3, verify: true,
       trait: null },
-    cactusWar: { common: "Cactus war", sci: "Cactaceae (cartoon cultivar)", form: "hedge", origin: "desert", sources: ["sprites"], sheet: "cactuswar", stages: 3, verify: true,
+    cactusWar: { common: "Cactus war", sci: "Cactaceae (cartoon cultivar)", soilPref: "neutral", form: "hedge", origin: "desert", sources: ["sprites"], sheet: "cactuswar", stages: 3, verify: true,
       trait: null },
     // Šammu nikitti (SN1a, R-20261122-38/-39): a MYTHIC plant, not a real species (Gilgamesh Tablet XI, Kovacs translation hosted by
     // sjsu.edu). Never in a biome palette or ordinary planting: it stands only where a scenario or (later, SN1c) the rare site puts it.
     // Its communed body (96 LF, class sammu_nikitti, three traits) is the species-profile override in communion-data.js.
-    sammuNikitti: { common: "Šammu nikitti", sci: "unidentified (mythic)", form: "shrub", sources: ["myth:GilgameshXI"], sheet: "sammu", origin: "mythic", hp: 24, stages: 3,
+    sammuNikitti: { common: "Šammu nikitti", sci: "unidentified (mythic)", soilPref: "neutral", form: "shrub", sources: ["myth:GilgameshXI"], sheet: "sammu", origin: "mythic", hp: 24, stages: 3,
       trait: null, note: "The plant of Tablet XI, 'like a boxthorn', fetched from the deep water; a snake took it. Map art is the cut's mundane pose." },
     // Red mangrove (Vivipary VV1, muse-vivipary-spec): viviparous shoreline tree; introduced to Molokaʻi in 1902.
     // Its map art is plants/mangrove-1..3.png (VV1a): a dropped young mangrove draws as stage 1.
-    mangrove: { common: "Red mangrove", sci: "Rhizophora mangle", form: "tree", origin: "tropical", sources: ["sprites"], sheet: "mangrove", stages: 3, hp: 26,
+    mangrove: { common: "Red mangrove", sci: "Rhizophora mangle", soilPref: "neutral", form: "tree", origin: "tropical", sources: ["sprites"], sheet: "mangrove", stages: 3, hp: 26,
       trait: null, note: "Viviparous shoreline tree; introduced to Molokaʻi in 1902 (UF/IFAS; UH). Propagules germinate on the branch and root where they drop." },
   };
 

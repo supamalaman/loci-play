@@ -14,6 +14,27 @@
   // Two questions (claude-law-institution-spec LI2): is this police, by the roster; and are they on duty, which is what keeps an officer to the wanted.
   const isCop = Roster.isPolice, onDuty = Roster.onDuty;
   const isThief = (u) => !!u && (u.character === "thief" || (u.primary === "stealth" && u.secondary === "deception"));
+  const CHOICES = new Set(["ability", "strike", "gunShot", "grapple", "shove", "throw", "pressSubmission", "playCard", "useItem", "revealIntent", "resolveSummonUltimate"]);
+  const LETS = new Set(["pickpocket"]);
+  const HANDS = new Set(["strike", "grapple", "shove", "pressSubmission"]);
+  let trying = false;   // the copy's own choices are not judged again
+  // The state after this choice with nobody answering it, or null when the choice is refused.
+  function played(s, act) {
+    trying = true;
+    try {
+      let r = H.apply(s, act, { preview: true });
+      for (let i = 0; r.ok && r.state?.phase === "response" && i < 12; i++) r = H.apply(r.state, { type: "respond", actor: H.decider(r.state).actor, response: "none" }, { preview: true });
+      return r.ok && r.state ? r.state : null;
+    } finally { trying = false; }
+  }
+  // Hurt, robbed, drained, slowed, or left holding a condition they did not have. Being moved a tile is not harm.
+  function worse(u, v) {
+    if (!v) return true;
+    if (v.defeated || v.lf < u.lf || v.pf < u.pf || v.soul < u.soul || (v.tempoDebt || 0) > (u.tempoDebt || 0) || (v.inventory?.length || 0) < (u.inventory?.length || 0) || v.lastDamageType !== u.lastDamageType) return true;
+    return Object.keys(v.status || {}).some((k) => v.status[k] && !u.status?.[k]);
+  }
+  // The nine tiles around somebody: Earthen Room hurts whoever stands on its ring and walls in the foe at its middle, who takes nothing.
+  const ground = (s, u) => JSON.stringify([-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [H.tileAt(s, u.x + dx, u.y + dy), H.heightAt(s, u.x + dx, u.y + dy), !!H.barrierAt(s, u.x + dx, u.y + dy)])));
   const Civilian = {
     side: "civilian", name: "Civilians",
     is: (u) => !!u && u.side === "civilian",
@@ -47,6 +68,24 @@
         log(s, { kind: "faction", actor: tgt.id, target: src.id, text: `${src.name} attacks ${tgt.name}: the ${tgt.side === "civilian" ? "civilians" : "police"} are now hostile to ${this.sideName(src.side)}.`, why: [`${tgt.side === "civilian" ? "Civilians shove" : "Officers on duty hit"} back only at a side that has hit one of them, and they still do not hold the battle open.`] });
       }
       Civilian.respond(s, src, tgt);
+    },
+    // PB0 (R-20261228-55): would this choice hurt a calm civilian and nobody the chooser fights? The computer never makes it (engine/kaipo.js
+    // spared); a person playing may. Many moves hit people their own target tiles don't name (a charge's path, Blow Off, Kitchen Sink), so the move
+    // is played on a copy and whoever is worse off afterwards was hit. A move that reaches someone the chooser
+    // fights stays, ward or no ward; being aimed at them is not enough, since a charge stops at the first body.
+    // Pickpocket alone is let through: a thief who robs a shopper is what brings the police.
+    harms(s, act) {
+      const a = s.actors[act?.actor]; if (!a || trying || !CHOICES.has(act.type) || LETS.has(act.ability)) return false;
+      const here = (u) => u !== a && !u.defeated && !u.notArrived, calm = Object.values(s.actors).filter((u) => here(u) && u.side === "civilian" && !this.atWar(s, a, u));
+      if (!calm.length) return false;
+      const foes = Object.values(s.actors).filter((u) => here(u) && u.side !== a.side && u.side !== "bystander" && !calm.includes(u) && !H.Tourist?.is(u) && !H.Pip?.is(u) && this.atWar(s, a, u));
+      const at = Array.isArray(act.target) ? act.target : null, on = (u) => act.target === u.id || (!!at && H.coversTile(u, at[0], at[1]));
+      if (HANDS.has(act.type) && foes.some(on)) return false;   // a blow by hand lands on whoever it is aimed at
+      const after = played(s, act); if (!after) return calm.some(on);   // it can't be tried (engine/cards.js asks about a card by its tile alone): judged by where it is aimed
+      if (!calm.some((u) => after.actors[u.id] && worse(u, after.actors[u.id]))) return false;   // somebody missing from the copy is out of the scene (the Chef's table), not hurt
+      if ((s.wild || []).some((w) => { const v = (after.wild || []).find((x) => x.id === w.id); return !v || v.lf < w.lf; })) return false;
+      const met = new Set(after.log.slice(s.log.length).filter((e) => e.kind === "damage" || e.kind === "negate" || e.kind === "tandemAnswer" || e.spiritual).map((e) => e.target));   // the log names everybody a blow reached, even when a ward, a membrane or the Answer took all of it
+      return !foes.some((u) => met.has(u.id) || worse(u, after.actors[u.id]) || (on(u) && ground(s, u) !== ground(after, u)));
     },
     // The muscle: a standing officer without a case takes it; otherwise one backup roll per round.
     respond(s, src, tgt) {

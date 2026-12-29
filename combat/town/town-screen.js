@@ -20,7 +20,7 @@
         ["scenarios", "Scenarios", "Pick the fight, the foes and the ground"], ["random", "Random Encounter", "Random foes, ground and events"], ["custom", "Custom Game", "Choose your opponent and companion"],
         ["threat", "Threat leaderboard", "Who is strongest, and challenge them"]] },
       { id: "quests", name: "Quests", purpose: "Jobs to take, places to explore", art: "objects/park-fountain", night: "objects/park-fountain-night", rooms: [
-        ["board", "Contract Board", "Take a job and work it"], ["dive", "The Pond", "Dive the sunken ruins"], ["square", "Town square", "Play for tips"]] },
+        ["board", "Contract Board", "Take a job and work it"], ["dive", "The Pond", "Dive the sunken ruins"], ["square", "Town square", "Play for tips"], ["lore", "Lore", "The Thinning, and what you've learned"]] },
       { id: "events", name: "Events", purpose: "Special fights and stories", art: "objects/building-warehouse", rooms: EVENTS.rooms() },   // the list is events/events.js, the same one the front pages open
       { id: "practice", name: "Practice", purpose: "Drills and lessons", art: "objects/building-office", night: "objects/building-office-night", rooms: [["school", "School", "Drills"]] },
       { id: "courthouse", name: "Courthouse", purpose: "Open cases and the laws", art: "objects/building-courthouse", night: "objects/building-courthouse-night", rooms: [

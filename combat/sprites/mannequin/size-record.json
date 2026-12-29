@@ -1,0 +1,180 @@
+{
+ "footprint_tiles": 1,
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    174,
+    342
+   ],
+   "opaque_box": [
+    4,
+    4,
+    170,
+    338
+   ],
+   "opaque_h": 334,
+   "foot": [
+    87.0,
+    338
+   ],
+   "sha256": "89a5c5888c1f0b99f1700d46c7deeeb9b4ae60b051d2869d18b8bf6ebe038cbf"
+  },
+  "cast.png": {
+   "pixel_size": [
+    158,
+    354
+   ],
+   "opaque_box": [
+    4,
+    4,
+    154,
+    350
+   ],
+   "opaque_h": 346,
+   "foot": [
+    79.0,
+    350
+   ],
+   "sha256": "04c9cd11cc027a9a0f66ea3b277a5487070bea1f2e31f1dcb4936050ba35f425"
+  },
+  "idle.png": {
+   "pixel_size": [
+    121,
+    366
+   ],
+   "opaque_box": [
+    4,
+    4,
+    117,
+    362
+   ],
+   "opaque_h": 358,
+   "foot": [
+    60.5,
+    362
+   ],
+   "sha256": "d20eab6f81e5c9dc7190100be5799d3d1f42f0e66a77af3fe6fa4f1a65dfcacc"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    350,
+    117
+   ],
+   "opaque_box": [
+    4,
+    4,
+    346,
+    113
+   ],
+   "opaque_h": 109,
+   "foot": [
+    175.0,
+    113
+   ],
+   "sha256": "2497db56e27b2dc7ebbae39492fc11f6ff211e272ffa17f2e850874ae58ee92d"
+  },
+  "portrait-determined.png": {
+   "pixel_size": [
+    228,
+    234
+   ],
+   "opaque_box": [
+    4,
+    4,
+    224,
+    230
+   ],
+   "opaque_h": 226,
+   "foot": [
+    114.0,
+    230
+   ],
+   "sha256": "100298df46efc1a81c9e2a5ee0a05b0a0d2d7c4c8c703ac4d402314f3ea6d8d3"
+  },
+  "portrait-hurt.png": {
+   "pixel_size": [
+    228,
+    234
+   ],
+   "opaque_box": [
+    4,
+    4,
+    224,
+    230
+   ],
+   "opaque_h": 226,
+   "foot": [
+    114.0,
+    230
+   ],
+   "sha256": "03df7a0715d1d035e370d370a7b0ace01434852c043d703e2a1c2086675e3238"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    228,
+    234
+   ],
+   "opaque_box": [
+    4,
+    4,
+    224,
+    230
+   ],
+   "opaque_h": 226,
+   "foot": [
+    114.0,
+    230
+   ],
+   "sha256": "7498b46f69c81d45b748161a60a27ab339d0e89b1f3bf54c80bf24def9d7570a"
+  },
+  "punch.png": {
+   "pixel_size": [
+    245,
+    332
+   ],
+   "opaque_box": [
+    4,
+    4,
+    241,
+    328
+   ],
+   "opaque_h": 324,
+   "foot": [
+    122.5,
+    328
+   ],
+   "sha256": "af4141e7a616b26f95c2aef56c7711e3f10923c9af5c4406cee507a1ef35fbb8"
+  },
+  "walk.png": {
+   "pixel_size": [
+    182,
+    357
+   ],
+   "opaque_box": [
+    4,
+    4,
+    178,
+    353
+   ],
+   "opaque_h": 349,
+   "foot": [
+    91.0,
+    353
+   ],
+   "sha256": "9549fb076e000d6a4ffcc1e5dc386cd0fd6cba865f8f0951a7134243c0074ff4"
+  }
+ },
+ "size_class": "person",
+ "source": "Gouache PT's paintings, claude/plans/mantle-eb4/art/paint, 2026-12-27",
+ "world_height": 1.04,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  113,
+  358
+ ],
+ "foot_point": [
+  60,
+  362
+ ],
+ "note": "The make-your-own person; world_height as the six civilians."
+}
