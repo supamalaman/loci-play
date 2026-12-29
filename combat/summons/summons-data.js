@@ -461,6 +461,7 @@
     // Rules in summons/tandem.js; hexagon, rule and numbers as Mala approved them (R-20261115-03).
     mosaic: { name: "The Mosaic",
       tandem: { user: "any", card: "tarotMosaic", leash: 2,
+        sigil: { name: "Sigil of the Mosaic", maxLF: 5, text: "Start every real battle with +{n} maximum LF and +{n} current LF." },
         rule: "Made of what it strikes: each different foe it wounds lends it a tile, +1 potency on its later hits, up to 3 tiles (4 once it has climbed to clean).",
         price: "To stretch its leash to 4 tiles through its next turn, its user pays 4 LF, and must have more than 4 to pay it.",
         hexagon: { power: "A", speed: "C", leash: "E", stamina: "C", precision: "B", growth: "B" },
@@ -521,6 +522,7 @@
     // Form III (Imago): 4-tile leash, flies (class-runtime.js isFlyer reads `winged`), +3 potency on wounded targets; final form (Growth E).
     instar: { name: "The Instar",
       tandem: { user: "any", card: "tarotInstar", leash: 3,
+        sigil: { name: "Sigil of the Instar", ward: 8, text: "The first time each battle harm leaves you below half LF, gain a ward of {n} until your next turn. A stronger ward stays. Real battles only." },
         rule: "Larva: it keeps within 3 tiles of its user; outside them an order fails and it strains.",
         price: "To stretch its leash to 5 tiles through its next turn, its user pays 3 LF, and must have more than 3 to pay it.",
         hexagon: { power: "D", speed: "D", leash: "C", stamina: "B", precision: "C", growth: "A" },

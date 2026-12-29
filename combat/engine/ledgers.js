@@ -550,10 +550,10 @@
         const T = X.cut;   // sample 9: the clean cut
         if (T && ((def?.concepts || []).includes(T.resetBy) || def?.concept === T.resetBy)) e.cuts = 0;
         if (T && id === T.ability) {
-          if (e.longCut) { e.longCut = false; if (T.exposedTurns > 0) a.status.exposed = { owner: a.id, expiresAt: a.ownerTurns + T.exposedTurns, why: "The long cut leaves him open: incoming damage ×1.25 until his next turn." };
-            log(s, { kind: "exposure", exposure: "cut", used: true, actor: a.id, text: `${a.name} reaches for the long cut and is open until his next turn.`, why: ["Incoming damage ×1.25 until then."] }); }
+          if (e.longCut) { e.longCut = false; if (T.exposedTurns > 0) a.status.exposed = { owner: a.id, expiresAt: a.ownerTurns + T.exposedTurns, why: "The long cut leaves them open: incoming damage ×1.25 until their next turn." };
+            log(s, { kind: "exposure", exposure: "cut", used: true, actor: a.id, text: `${a.name} reaches for the long cut and is open until their next turn.`, why: ["Incoming damage ×1.25 until then."] }); }
           else if ((e.cuts = (e.cuts || 0) + 1) >= T.at) { e.cuts = 0; e.longCut = true; a.noDeceptionUntil = 9999;
-            log(s, { kind: "exposure", exposure: "cut", ready: true, actor: a.id, text: `${T.at} clean cuts: ${a.name}'s next ${C.abilities[id]?.name || "Recovery Cut"} reaches ${T.reach} tile further.`, why: ["It leaves him open until his next turn (incoming damage ×1.25).", "He has stopped lying: no false tells for the rest of this battle.", "A Feint between the cuts would have started the count again."] }); }
+            log(s, { kind: "exposure", exposure: "cut", ready: true, actor: a.id, text: `${T.at} clean cuts: ${a.name}'s next ${C.abilities[id]?.name || "Recovery Cut"} reaches ${T.reach} tile further.`, why: ["It leaves them open until their next turn (incoming damage ×1.25).", "They have stopped lying: no false tells for the rest of this battle.", "A Feint between the cuts would have started the count again."] }); }
         }
         if (!X.craft) return;
         if ((def?.concepts || []).includes(X.craft.spoiledBy) || def?.concept === X.craft.spoiledBy) { e.lied = true;
@@ -561,7 +561,7 @@
         const K = X.craft, n = K.abilities.reduce((sum, k) => sum + (e.uses[k] || 0), 0); if (!K.abilities.includes(id) || e.craft || e.lied || n < K.at || hasT(a, K.trait)) return;
         const no = this.ai(a) ? K.refuses.find((t) => hasT(a, t)) : null;
         e.craft = no ? "refused" : this.ai(a) ? "taken" : "offered";
-        if (no) return log(s, { kind: "exposure", exposure: "craft", refused: true, actor: a.id, text: `${a.name} has taken ${K.at} clean shots and could settle into the craft. It is not in him.`, why: [`${insightRules?.data?.traits?.[no]?.name || no} will not be slowed down.`] });
+        if (no) return log(s, { kind: "exposure", exposure: "craft", refused: true, actor: a.id, text: `${a.name} has taken ${K.at} clean shots and could settle into the craft. It is not in them.`, why: [`${insightRules?.data?.traits?.[no]?.name || no} will not be slowed down.`] });
         if (this.ai(a)) return this.accept(s, a);
         if (!(a.learned ||= []).includes(K.accept)) a.learned.push(K.accept);
         log(s, { kind: "exposure", exposure: "craft", offered: true, actor: a.id, text: `${K.at} clean shots and not one false tell: ${a.name} could take up the Craftsman's Mindset for the rest of this battle.`,
@@ -572,7 +572,7 @@
         const K = s.rules.exposure.craft, e = this.of(a); e.craft = "taken"; if (a.learned) a.learned = a.learned.filter((id) => id !== K.accept);
         if (!hasT(a, K.trait)) (a.traits ||= []).push(K.trait);
         log(s, { kind: "exposure", exposure: "craft", taken: true, actor: a.id, text: `${a.name} settles into the work: Craftsman's Mindset, for the rest of this battle.`,
-          why: [`It came from the shots: ${K.at} clean ones (Clear Shot, Measured Opening) and no false tell.`, "Everything he does is 15% stronger. He cannot overclock or borrow from a future turn."] });
+          why: [`It came from the shots: ${K.at} clean ones (Clear Shot, Measured Opening) and no false tell.`, "Everything they do is 15% stronger. They cannot overclock or borrow from a future turn."] });
       },
       // Sample 5: looks at plants. Called when a plant is studied, and when a commune is paid for (which spends the bond).
       looked(s, a) {
@@ -583,7 +583,7 @@
         if (!this.ai(a) || hasT(a, P.trait)) return;
         const no = P.refuses.find((t) => hasT(a, t)); if (no) return;
         (a.traits ||= []).push(P.trait); e.steward = true;
-        log(s, { kind: "exposure", exposure: "plants", steward: true, actor: a.id, text: `${a.name} takes the land into his care: Steward, for the rest of this battle.`, why: ["Whoever damages a plant that answered him becomes his target while he can reach them."] });
+        log(s, { kind: "exposure", exposure: "plants", steward: true, actor: a.id, text: `${a.name} takes the land into their care: Steward, for the rest of this battle.`, why: ["Whoever damages a plant that answered them becomes their target while in reach."] });
       },
       communed(s, a) { const e = a?.exposure; if (!e?.bond) return; const p = { ...(a.passives || {}) }; for (const [k, v] of [["communePhiDiscount", e.bond.discount], ["communeHpMul", e.bond.hpMul]]) { if (v == null) delete p[k]; else p[k] = v; } a.passives = p; e.bond = null; },
       // The foe a Steward has turned on, if still standing.
@@ -596,7 +596,7 @@
         if (e.wallTurns !== W.turns || hasT(a, W.trait) || !this.ai(a)) return;
         const no = W.refuses.find((t) => hasT(a, t)); if (no) return;
         (a.traits ||= []).push(W.trait); e.dutiful = true;
-        log(s, { kind: "exposure", exposure: "wall", dutiful: true, actor: a.id, text: `${a.name} has stood by his wall for ${W.turns} turns. He is Dutiful now, for the rest of this battle.`, why: ["While his wall stands and he has something worth doing beside it, he does not leave it.", `An ally of his under ${Math.round(W.allyBelow * 100)}% Life Force releases him.`] });
+        log(s, { kind: "exposure", exposure: "wall", dutiful: true, actor: a.id, text: `${a.name} has stood by their wall for ${W.turns} turns. They are Dutiful now, for the rest of this battle.`, why: ["While their wall stands and they have something worth doing beside it, they do not leave it.", `An ally of theirs under ${Math.round(W.allyBelow * 100)}% Life Force releases them.`] });
       },
       // For the AI: the tiles a Dutiful unit will not leave, as a test on a destination, or null when nothing holds him.
       holds(s, a) {
@@ -626,7 +626,7 @@
       observed(s, observer, target) {
         const fake = s.scheduled.filter((ev) => ev.inst?.decoy && ev.owner === target.id); if (!fake.length || observer.side === target.side) return;
         s.scheduled = s.scheduled.filter((ev) => !fake.includes(ev));
-        log(s, { kind: "exposure", exposure: "decoy", revealed: true, actor: observer.id, target: target.id, text: `${observer.name} sees which of ${target.name}'s marks is the lie. The decoy is gone.`, why: ["Observing him removes his decoys. The real mark stays."] });
+        log(s, { kind: "exposure", exposure: "decoy", revealed: true, actor: observer.id, target: target.id, text: `${observer.name} sees which of ${target.name}'s marks is the lie. The decoy is gone.`, why: ["Observing them removes their decoys. The real mark stays."] });
       },
     };
 

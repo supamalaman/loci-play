@@ -7,7 +7,7 @@
 //
 //   profile(type)                         → { type, name, common, size, hp, material, difficulty, need, phi } | null
 //   observe(familiarity, invest)          → new familiarity for one structure
-//   canCommune({ obj, familiarity, active, ap, pf, dist, animist }) → { ok, reason, profile }
+//   canCommune({ obj, familiarity, active, ap, pf, less, dist, animist }) → { ok, reason, profile }
 //   pickQuestion(type, seed) / scoreAnswer(questionId, choice)
 //   makeAlly(obj, { owner, side })        → the ally's identity and stats (the engine adds its turn fields)
 //   settleTile(tiles, x, y)               → the footprint tile nearest where it woke
@@ -37,7 +37,7 @@
     return { familiarity: familiarity + spend / R.observeStep, spend };
   }
 
-  function canCommune({ obj, familiarity = 0, active = 0, ap = 0, pf = 0, dist = 0, animist = false } = {}) {
+  function canCommune({ obj, familiarity = 0, active = 0, ap = 0, pf = 0, less = 0, dist = 0, animist = false } = {}) {   // less: the ΦF this fighter saves, as in communion.js
     const p = obj && obj.kind === "object" ? profile(obj.type) : null;
     const no = (reason) => ({ ok: false, reason, profile: p });
     if (!p) return no("Only a standing structure can be woken.");
@@ -48,7 +48,8 @@
     if (familiarity < p.need) return no(`Study the ${p.common} first (${familiarity}/${p.need} familiarity).`);
     if (dist > R.range) return no("Stand beside the structure to wake it.");
     if (ap < R.communeAp) return no(`Waking it needs ${R.communeAp} action points.`);
-    if (pf < p.phi) return no(`Waking the ${p.common} needs ${p.phi} ΦF.`);
+    const phi = Math.max(0, p.phi - less);
+    if (pf < phi) return no(`Waking the ${p.common} needs ${phi} ΦF.`);
     return { ok: true, reason: null, profile: p };
   }
 

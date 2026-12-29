@@ -125,24 +125,22 @@
   function rigAssemblable(account, id) {
     const tier = rigTier(id);
     if (!tier) return { max: 0, short: "no such rig", reason: "Unknown gear. Choose a rig from the kiln." };
-    const loot = LOOT();
-    if (loot.enshrined(account, id)) return { max: 0, short: "inMuseum", reason: "Take this rig back from the Museum first." };
-    const owned = account?.gear?.owned?.includes(id);
-    if (owned) {
-      const top = loot.maxDurability(id, account);
-      if ((account.gear.durability?.[id] ?? top) >= top) return { max: 0, short: "owned", reason: "Already owned at full repair." };
-    }
+    const loot = LOOT(), owned = account?.gear?.owned?.includes(id);
+    const top = owned ? loot.maxDurability(id, account) : 0;
+    const mend = !!owned && (account.gear.durability?.[id] ?? top) < top;
+    if (loot.enshrined(account, id)) return { max: 0, mend, short: "inMuseum", reason: "Take this rig back from the Museum first." };
+    if (owned && !mend) return { max: 0, short: "owned", reason: "Already owned at full repair." };
     const r = RIGS[tier], p = partsOf(account), v = vesselsOf(account);
     for (const [k, q] of Object.entries(r.parts)) {
       const missing = q - (p[k] || 0);
-      if (missing > 0) return { max: 0, short: `parts:${k}`, reason: `Needs ${missing} more ${k} part${missing === 1 ? "" : "s"}.` };
+      if (missing > 0) return { max: 0, mend, short: `parts:${k}`, reason: `Needs ${missing} more ${k} part${missing === 1 ? "" : "s"}.` };
     }
     for (const [k, q] of Object.entries(r.vessels || {})) {
-      if ((v[k] || 0) < q) return { max: 0, short: `vessels:${k}`, reason: `Needs ${q} ${k} vessel.` };
+      if ((v[k] || 0) < q) return { max: 0, mend, short: `vessels:${k}`, reason: `Needs ${q} ${k} vessel.` };
     }
     const missing = r.fee - (account?.seeds || 0);
-    if (missing > 0) return { max: 0, short: "seeds", reason: `Needs ${missing} more Seed${missing === 1 ? "" : "s"}.` };
-    return { max: 1, short: null, tier, recipe: r, mend: !!owned };
+    if (missing > 0) return { max: 0, mend, short: "seeds", reason: `Needs ${missing} more Seed${missing === 1 ? "" : "s"}.` };
+    return { max: 1, short: null, tier, recipe: r, mend };
   }
   function assembleRig(account, id) {
     const got = rigAssemblable(account, id);

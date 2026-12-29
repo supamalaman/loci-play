@@ -3,6 +3,88 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.623",
+      "date": "2026-12-28",
+      "items": [
+        {
+          "kind": "new",
+          "text": "Look for a nest near trees. Take one egg, keep it safe for three battles, and see what hatches.",
+          "shelf": "claude-jackstaff-ix3-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Labyrinth folds a hedge maze around a tile, and The Maze Garden teaches you to break through one.",
+          "shelf": "claude-math-combat-c1-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Rituals menu no longer greys out a plant or structure that you can afford once your ΦF discount is counted.",
+          "shelf": "claude-yardarm-commune-price-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "Both hostages now appear in Hostage Hall, and neither one starts in the pool.",
+          "shelf": "claude-yardarm-dry-hostages-build"
+        },
+        {
+          "kind": "changed",
+          "text": "A fighter held in place (such as rooted, grappled, cuffed or turned to stone) can't dodge, friend or foe. Guard still works.",
+          "shelf": "claude-yardarm-held-dodge-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The log now names who an animal bit, shows only the LF really lost, and says when someone fell partway through a walk.",
+          "shelf": "claude-yardarm-log-faults-build"
+        },
+        {
+          "kind": "changed",
+          "text": "Once you find a foe's weakness, your own hits of that kind do ×1.5 damage with no extra action.",
+          "shelf": "claude-yardarm-wf1-build"
+        },
+        {
+          "kind": "new",
+          "text": "When your Mosaic or Instar Answers, it leaves a Sigil. The Mosaic's adds 5 LF. The Instar's wards you once a battle, below half LF.",
+          "shelf": "codex-hawsewing-rt4-build"
+        },
+        {
+          "kind": "new",
+          "text": "Computer fighters can chant hand signs. Observe explains a fighter's banked signs, and yours show a hand-sign picture.",
+          "shelf": "codex-petrel-hs2-build"
+        },
+        {
+          "kind": "new",
+          "text": "Beat the White-Jacket Gunner and he always drops his isotope rifle, if you don't own one yet.",
+          "shelf": "codex-petrel-rifle-build"
+        },
+        {
+          "kind": "new",
+          "text": "Computer Treasure Hunters, and computer fighters who are Greedy or a Collector, now dig for treasure when they have nothing better to do.",
+          "shelf": "codex-petrel-td3-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "At Camp, Arantxa and the Archivist now show Friendship and Competition. Old Love points no longer count for either of them.",
+          "shelf": "codex-tropicbird-as2b-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "When you're found guilty, see what each choice costs and answer in the Forum.",
+          "shelf": "codex-tropicbird-forum-verdict-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "The Ledger House answers beside the button you press. A worn rig's button says Mend rig even when you're short of supplies.",
+          "shelf": "codex-tropicbird-kiln-build"
+        },
+        {
+          "kind": "new",
+          "text": "Wanted for Questioning adds a third squad. Fight them, give yourself up under Talk, or run for the marked way out.",
+          "shelf": "codex-tropicbird-pp3-build"
+        }
+      ],
+      "behindTheScenes": 6
+    },
+    {
       "version": "1.3.622",
       "date": "2026-12-28",
       "items": [
@@ -245,48 +327,6 @@
         }
       ],
       "behindTheScenes": 2
-    },
-    {
-      "version": "1.3.620",
-      "date": "2026-12-27",
-      "items": [
-        {
-          "kind": "changed",
-          "text": "Secret Warrior, Boss Rush, Christmas, Protect Pip and Malaman's story now share one Events menu, at home and in town.",
-          "shelf": "claude-ringbolt-events-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Forum shows five big ability cards, ready ones first, with a line that says what each does. More holds the rest.",
-          "shelf": "claude-ringbolt-row-build"
-        },
-        {
-          "kind": "new",
-          "text": "A war machine built to break your Somatic Colossus, with troops beside it. Learn to fight it in Built for Giants.",
-          "shelf": "claude-ringbolt-tm1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Forum has a small map in the corner. Press it to pick exactly where to stand and see who you could reach from there.",
-          "shelf": "claude-sheerleg-map-build"
-        },
-        {
-          "kind": "art",
-          "text": "Sumo Match is now fought on a clay ring, with both wrestlers standing on it.",
-          "shelf": "claude-sheerleg-ring-build"
-        },
-        {
-          "kind": "new",
-          "text": "Redux has a Town button: shop, take jobs and visit friends, then go back to the fighters.",
-          "shelf": "claude-sheerleg-town-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Some enemies will focus on you or try to interrupt your setup. Wounded foes can break sooner.",
-          "shelf": "grok-fame-rb-build"
-        }
-      ],
-      "behindTheScenes": 1
     }
   ]
 };

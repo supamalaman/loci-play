@@ -17,8 +17,21 @@
   const esc = (s) => String(s ?? "").replace(/[&<>\x22\x27]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\x22": "&quot;", "\x27": "&#39;" }[c]));
   const BADGE = { none: "cc-muted", passed: "cc-good", failed: "cc-bad" };
 
+  // RT4: use the existing tarot face. The shrine stands where the Trial and its button used to be.
+  function shrine(v, t) {
+    const Cards = typeof module === "object" && module.exports ? require("../cards/cards.js") : globalThis.ConceptCombatCards;
+    const UI = typeof module === "object" && module.exports ? require("../cards/cards-ui.js") : globalThis.ConceptCombatCardsUI;
+    const card = Cards?.byId(t.card), art = card && UI?.art(card);
+    return `<section class="cc-hall-offer cc-tandem-row" data-tandem-row="${esc(v.id)}" data-status="answered" data-tandem-shrine>
+      <div class="cc-pick-stage">${art ? `<img src="combat/cards/${esc(art.src)}" alt="${esc(card.name)} tarot card" style="max-height:128px;max-width:100%">` : ""}</div>
+      <div><h3>${esc(v.name)} <small class="cc-good" data-tandem-status>${esc(v.label)}</small></h3>
+        <p data-tandem-detail>${esc(v.detail)}</p>
+        <p data-tandem-sigil><b>${esc(t.sigil.name)}</b> · ${esc(Tandem.sigilText(t.sigil))}</p>
+      </div></section>`;
+  }
   function rowHtml(v) {
     const t = SD.summons[v.id].tandem;
+    if (v.status === "answered" && t.sigil) return shrine(v, t);
     return `<section class="cc-hall-offer cc-tandem-row" data-tandem-row="${esc(v.id)}" data-status="${esc(v.status)}">
       <div class="cc-pick-stage"><img src="combat/sprites/${esc(SD.summons[v.id].sprite || v.id)}/idle.png" alt="${esc(v.name)}" style="max-height:96px;image-rendering:pixelated"></div>
       <div><h3>${esc(v.name)} <small class="${BADGE[v.status] || "cc-muted"}" data-tandem-status>${esc(v.label)}</small></h3>

@@ -189,6 +189,13 @@
       const id = pool[Math.floor(roll(seed, `relicPick:${n}:${ch}`) * pool.length) % pool.length];
       drops.push({ kind: "equipment", id, rarity: I.equipment[id].rarity, relic: ch });
     }
+    // Isotope rifle first win (R-20261228-08): beating the White-Jacket Gunner always drops the isotope rifle
+    // while it is unowned. Ownership is the whole memory here: the first win finds it missing, a later win finds
+    // it kept, so no second copy. The Gunner's fight is untouched: this only adds to the result-screen drops.
+    if (result.winner === "player" && (result.foes || []).includes("white_jacket_gunner")) {
+      const owned = new Set([...(a.gear?.owned || []), ...drops.map((x) => x.id)]);
+      if (!owned.has("isotopeRifle")) drops.push({ kind: "equipment", id: "isotopeRifle", rarity: I.equipment.isotopeRifle.rarity, relic: "white_jacket_gunner" });
+    }
     if (result.winner === "player") for (const [n, ch] of (result.foes || []).entries()) { const f = D.foeItems?.[ch];
       if (f && roll(seed, `foeItem:${n}:${ch}`) < f.chance) drops.push({ kind: "consumable", id: f.id, rarity: I.consumables[f.id].rarity }); }
     return drops;
@@ -784,7 +791,7 @@
   const needTraitDefs = () => require("../insight/insight-data.js");   // node-only getter: the engine-parts walk treats `=> require(` as lazy (must load, order free)
   const traitDefs = () => (typeof module === "object" && module.exports ? needTraitDefs() : globalThis.ConceptCombatInsightData) || null;   // lazy: no tag-order knot
   const traitBonus = (account, key) => { const T = traitDefs()?.traits; if (!T) return 0; return ((account?.self?.traits || [])).reduce((n, t) => n + (T[typeof t === "string" ? t : t?.id]?.combat?.extra?.[key] || 0), 0); };   // the player's own feats widen the account's carrying (packMule, fourArms)
-  function battleSlots(account) { return I.rules.battleSlots + (passives(account).battleSlotsAdd || 0) + traitBonus(account, "battleSlotsAdd"); }
+  function battleSlots(account) { return I.rules.battleSlots + (passives(account).battleSlotsAdd || 0) + traitBonus(account, "battleSlotsAdd") - (account.egg?.packed ? 1 : 0); }   // IX3: a packed egg holds one
   function stashLimit(account) { return I.rules.stashLimit + traitBonus(account, "stashLimitAdd"); }   // the mule widens the stash everywhere it is read: logic, messages, kit header
   function packForBattle(account, ids) {
     const was = withBags(account);

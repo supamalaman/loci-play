@@ -12,6 +12,7 @@
 
   // ── rules (spec §2, §7, §8 defaults) ─────────────────────────────────────
   const rules = {
+    foundWeakness: { mul: 1.5 },   // WF1 (R-20261228-04): what your matching hits do to a foe once you have found that weakness
     allyLock: false,   // AL2 (R-20261222-86): on, the setup panel offers only Kaipo and the allies on account.allies.list. REL1, the first way to earn someone, turns it on
     land: { cryptobiosphere: true },   // CB2: the stir switch is on; CB1 left it dark behind this flag
     grading: { burial: { damage: { m: 2, ",": 4, w: 4, "~": 4, "^": 5, "*": 6 } } },
@@ -74,6 +75,7 @@
     cycleBreaker: { loanAp: 20 },   // CVD1p, R-20261220-13. Relief on each eligible loan, before the debt limit.
     cure: { maxLayers: 3, peelRounds: 3, fearAdd: 0.1 },
     actionCosts: { movePerPoint: 10, jump: 25, climb: 50, strike: 25, strikeMin: 10, strikeMax: 50, guard: 15, ability: { basic: 25, refined: 35, ultimate: 50 }, utility: 20, swap: 35, shove: 20 },   // LB0 Shove: 20 AP, once per owner turn
+    cartridge: { terminalRate: 1 / 33, terminalText: "An ancient terminal hums here.", pauseText: "The battle holds its breath." },
     forecast: { ap: 10 },   // Rigs RG1 (claude-rigs-spec 2.2): one Forecast costs 10 AP and one compute; the handler and its card read it
     summonRoomStudyAp: 20,   // Observe teaches O2c: studying a summon's palace room; the handler and the action card both read it (action seams A3a)
     catNap: { apPerLF:5, maxHeal:8 },
@@ -381,6 +383,9 @@
     // breakAt parts maimed end it, and breakDebt AP comes off the wearer's next turn. aim is what the computer thinks an aimed Strike's wound is worth, in LF:
     // on a whole part, on a wounded one, and on the one that breaks it.
     colossus: { name: "Somatic Colossus", sprite: "somatic-colossus", ap: 35, pf: 6, bar: 60, minLf: 20, reach: 2, strikeAdd: 4, moves: 2, moveAdd: 5, hide: 2, breakAt: 2, breakDebt: 20, aim: { whole: 4, wounded: 8, last: 12 } },
+    // A prepared shot that waits (engine/held-fire.js; Aya Kisaragi AK1, AK2): personal is the ring and potency her mercy watch uses; rushed is what a shot at a foe seen late does.
+    // composure: that trait takes `ap` off a technique tagged overwatch, never below `floor`, and lifts rushed. ai: what the computer thinks a watched tile is worth, and Composure's lean toward it.
+    heldFire: { range: 5, personal: { radius: 2, potency: 10 }, rushed: 0.5, composure: { ap: 5, floor: 20, rushed: 0.75 }, ai: { value: 4, composure: 2, near: 4 } },
     titanSlayer: { walk: 2, shotAp: 60, giantMul: 2, limbWounds: 2, slowTo: 0.5, liftTurns: 1 },   // the Titan-Slayer Mech (engine/titan-slayer.js): tiles it walks up when it has nobody to shoot; liftTurns: his own turns from the call to the lift; 1 gives everyone else one turn to stop it (Mala, R-20261227-26)
     injury: { overflowShare: 0.25, aimAp: 10, aimMiss: 0.15, armsWoundedMult: 0.8, legsWoundedMove: 1, legsMaimedDodgeTiles: 1, legsMaimedDodgeMult: 2, headWoundedObserveAp: 10, bleedWounded: 1, bleedMaimed: 2, routMaimWeight: 1, torsoWoundedCut: 0.1, torsoMaimedCut: 0.25 },   // body-part injuries (Mala, 2026-10-27; torso 2026-12-23, R-20261223-29: a hurt torso cuts maximum LF by 10%, maimed 25%): overflow wounds at 25% maxLF; called Strike aims +10 AP/−15%; rout +5% per maimed zone while routMaimWeight is on
     // Grapple (Mala, 2026-10-11; numbers are Claude's): a Strike-menu hold on an adjacent opponent. A roll, no damage. On
@@ -501,6 +506,7 @@
       // A trait-level `when` gates every entry (`when` is reserved: no technique is named that). `on: false` switches
       // it off everywhere. Generic checks live with the dispatcher; per-trait checks ride their part (fruitTraitChecks).
       traitDrive: { on: true,
+        benevolentRestraint: { safePassage: { bonus: 6, when: [["foeNear", 5], ["alliesAdjacent", 1]] } },   // Aya Kisaragi AK1: with someone beside her and a foe near, she covers them
         ambitious: { laurelGuard: { bonus: 4, when: ["noWard", ["foeNear", 4]] } },   // the Gladiatrix GL1: wanting to be seen winning, she shows the shield
         stubborn: {
           anchor: { bonus: 8, when: ["hasMooring", ["alliesAdjacent", 1]] },
@@ -2729,6 +2735,7 @@
     archivist: "posterity", aviator_hero: "horizon", black_swan_warrior: "rogues", control: "rogues", gemini: "rogues", sage: "rogues", warden: "rogues",
     bard_artificer: "stage", burlesque_dancer: "stage", clown: "stage", big_game_hunter: "wilds", mma_fighter_alternate: "street", hermes: "divinity", kaikeyi: "court",
     cactusguard: "civic", cactuswar: "street", pixel_treant: "cosmic",
+    aya_kisaragi: "civic",   // AK1: "The work keeps a place people live in standing: law, care, building": she was a hospital's emergency preparedness and compliance officer (R-20261227-38), and her dossier says Civic
     fox_strategist: "court",   // FS1: "A ruler, a champion of a ruler, or a legend whose fight is an office": she fights as field command, beside the General and Odysseus
   };
 
@@ -3094,6 +3101,11 @@
     // Flanking Order). Dark until FS2 lands her sprites and teaching scenario: randomEventOnly keeps her off every roster and picker (FS2 removes it), and no event names her yet.
     if (characters.fox_strategist) Object.assign(characters.fox_strategist, { randomEventOnly: true, traits: ["keenSenses", "ambitious", "sparesThePieces"], wheelhouse: "pathway", wheelhouseEnabled: true, reserve: ["pathway"],
       conceptPool: ["delegation", "deception", "pathway"] });
+    // Aya Kisaragi (AK1, claude-aya-kisaragi-spec): built whole but not in the game's lists yet. randomEventOnly, no configs and a sealed concept keep her and Restraint out of every
+    // picker and every random fight until AK3 gives her Held Fire, the skill she is about. AK3 takes the three off together.
+    if (characters.aya_kisaragi) { Object.assign(characters.aya_kisaragi, { randomEventOnly: true, traits: ["benevolentRestraint", "protective", "composure"] }); delete characters.aya_kisaragi.configs; }
+    if (concepts.restraint) concepts.restraint.sealed = true;
+    if (concepts.preservation) concepts.preservation.abilities = concepts.preservation.abilities.filter((id) => id !== "easyNow" && id !== "letMeHelp");   // hers, not every Preservation holder's (her pair still finds them)
     if (characters.fox_strategist) delete characters.fox_strategist.configs;   // until FS2 wires her sheet: a character with configs must have one (combat.test six-pose sprite check); she fights on her class pair (primary/secondary), and the wheelhouse swap gives the Pathway blend
     // R5 dive guardians: named encounter only. randomEventOnly keeps them off random raids (AI battle GUARD); delete configs so the 65-roster cast-sheet pin stays put (sheets exist under sprites/mech-jellyfish and sprites/kraken).
     if (characters.mech_jellyfish) Object.assign(characters.mech_jellyfish, { randomEventOnly: true, primary: "swale", secondary: "elasticity", conceptPool: ["swale", "elasticity"] });
@@ -3184,7 +3196,7 @@
     // Posterity suit warriors (Mala, 2026-11-04): three traits each (physio / psych / value). No touchedByMagic: technology is not magic. Artist credit follows the cut.
     if (characters.orgonite_trooper) Object.assign(characters.orgonite_trooper, { traits: ["heavyArmor", "dutiful", "steward"], artist: "@ManavuArt" });
     // Police pursuit PP5 (muse-police-pursuit-spec, R-20261219-35): two leaders only a staged battle brings, each on a live fighter's kit. No class of their own: no configs, so no picker and no random pool
-    // (randomEventOnly says it twice), and off the Index wall until their step lands (subfaction-index.js HIDDEN). Their art is held; PP3 lands it. The officer is no sailor (R-20261223-125): the id only follows the art folder's name.
+    // Picked only for the final pursuit squad. The index shows their crews, and randomEventOnly keeps them out of ordinary pools.
     const staged = (id, from, own) => { if (!characters[from]) return; const { configs, classPack, artist, traits, ...row } = characters[from]; characters[id] = { ...row, conceptPool: row.conceptPool.slice(), reserve: [], lens: { ...row.lens }, ai: id, randomEventOnly: true, ...own }; };
     staged("navy_officer", "general", { name: "Steel-Armed Officer", sprite: "navy-officer" });
     staged("tech_fighter", "orgonite_trooper", { name: "Orange-Haired Tech Fighter", sprite: "orange-tech-fighter" });

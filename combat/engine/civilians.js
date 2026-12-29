@@ -88,6 +88,11 @@
         found.sort((a, b) => (Math.abs(a[0] - px) + Math.abs(a[1] - py)) - (Math.abs(b[0] - px) + Math.abs(b[1] - py)) || a[0] - b[0] || a[1] - b[1]);
         spot = found[0] || null;
       }
+      if (spec.at && !open(spot[0], spot[1])) {   // their tile was taken since it was picked (a house, in Hostage Hall): the nearest open dry one within 3
+        const [ax, ay] = spot, d = ([x, y]) => Math.abs(x - ax) + Math.abs(y - ay), near = [];
+        for (let y = ay - 3; y <= ay + 3; y++) for (let x = ax - 3; x <= ax + 3; x++) if (d([x, y]) <= 3 && open(x, y) && !tileAt(s, x, y).tags?.includes("water")) near.push([x, y]);
+        spot = near.sort((p, q) => d(p) - d(q) || p[1] - q[1] || p[0] - q[0])[0] || null;
+      }
       if (!spot || !open(spot[0], spot[1])) return null;
       const base = s.actors.player || Object.values(s.actors)[0];
       const a = H.freshBody(base, s);

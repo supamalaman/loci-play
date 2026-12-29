@@ -99,13 +99,16 @@
     const kinds = (t.verdicts?.sentences || []).map((s) => s.kind);
     const guiltyCounts = (t.verdicts?.counts || []).filter((v) => v.verdict === "guilty");
     const worst = Math.max(0, ...guiltyCounts.map((v) => t.counts?.find((c) => c.id === v.count)?.severity ?? v.severity ?? 1));
-    if (kinds.includes("sword")) return "the Sword falls";
-    if (worst >= 3) return "cuffs now, jail at battle end";
-    if (worst === 2) return "the Guilty trait now, jail at battle end";
-    if (kinds.includes("incarceration")) return "cuffs now";
-    if (kinds.includes("confiscate")) return "a sealed technique";
-    if (kinds.includes("guilty-trait") || kinds.includes("harsh")) return "the Guilty trait now";
-    return "a −25 tempo fine";
+    // The trial sets immediate effects. The ledger uses the original counts for jail.
+    // An accepted Sword replaces jail, even when a reaction or a friend spares the accused.
+    if (kinds.includes("sword")) return "The Sword can kill you. Dodging costs one reaction and leaves you maimed. Even if you dodge or are spared, you lose every level and every feat at battle end.";
+    const price = [];
+    if (kinds.includes("minor")) price.push("A −25 tempo fine.");
+    if (kinds.includes("guilty-trait") || kinds.includes("harsh")) price.push("The Guilty trait now.");
+    if (kinds.includes("confiscate")) price.push("A technique may be sealed.");
+    if (kinds.includes("incarceration")) price.push("The court orders cuffs.");
+    if (worst >= 2) price.push("Jail at battle end can cost you levels and feats.");
+    return price.join(" ") || "The sentence stands.";
   }
 
   function liveView(s, actorId, cost, portrait) {
@@ -117,10 +120,7 @@
     const active = t.counts.find((count) => count.status === "open");
     const unanswered = !!tr.awaitingJudgment && tr.accusedId === actorId;
     const judging = unanswered && s.phase !== "over";   // M2b (1.3): the verdict screen offers the two buttons, while there is still a battle to answer in
-    const actions = judging ? [
-      { move: "accept", label: `Accept judgment: ${sentenceSummary(t)}`, help: "The sentences stand. The charged entries are absolved, and your standing with the law rises (up to clean)." },
-      { move: "fight", label: "Fight your way out: the charges stay, you are wanted, and the law remembers.", help: "No sentence now — but the charges stay open, a resistedJudgment entry follows you, and your standing falls. Caught later, the sentences apply after all." },
-    ] : tr.over || t.over ? [] : TR.legalPlays(t, side).map((move) => {
+    const actions = judging ? judgmentActions(t) : tr.over || t.over ? [] : TR.legalPlays(t, side).map((move) => {
       const [label, reason0] = moves[move] || [move, ""];
       const reason = move === "vouch" && t.vouchers?.[0]?.name ? reason0.replace("Your Full Bond", t.vouchers[0].name) : reason0;   // Bonds B6: name who would speak
       const refusal = move === "evidence" && !TR.witnessPool(t, side, active).length ? "No eligible witness for this count." :
@@ -168,5 +168,16 @@
     return { update, close, get open() { return dialog.open; } };
   }
 
-  return { render, liveView, openLive, accuseTally, accusePileHelp };
+  // The Forum can show these even when a shot is waiting for an answer. Show the cost before the choice (R-20261223-108).
+  function judgmentActions(t) {
+    const option = (move, name, price, help) => ({ move, name, price, help, label: `${name}: ${price}` });
+    return [
+      option("accept", "Accept judgment", sentenceSummary(t),
+        "The charges are settled. Your standing with the law rises, up to clean."),
+      option("fight", "Fight your way out", "you are wanted for the rest of this battle, and the charges stay open. Resisting adds a serious charge that can cost you a level and a feat at a later trial.",
+        "You avoid the sentence for now. Your standing falls. If you are caught later, you can still face the sentence."),
+    ];
+  }
+
+  return { render, liveView, openLive, accuseTally, accusePileHelp, judgmentActions };
 });

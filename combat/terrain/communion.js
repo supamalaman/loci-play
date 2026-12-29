@@ -4,7 +4,7 @@
 //
 //   profile(type)                         → { type, name, common, form, hp, difficulty, need, phi, primary, secondary, aura } | null
 //   observe(familiarity, invest, hiker)   → new familiarity for one plant
-//   canCommune({ obj, familiarity, active, closed, ap, pf, dist }) → { ok, reason, profile }
+//   canCommune({ obj, familiarity, active, closed, ap, pf, less, dist }) → { ok, reason, profile }
 //   pickQuestion(type, seed) / scoreAnswer(questionId, choice)
 //   questionFor(obj, battleSeed)          → the plant's one question this battle, with its study note (`clue`)
 //   makeAlly(obj, { owner, side })        → the ally's identity and stats (the engine adds its turn fields); a species `identity` override
@@ -52,7 +52,8 @@
     return { familiarity: familiarity + spend / R.observeStep + (hiker === true ? R.hikerBonus : Number(hiker) || 0), spend };
   }
 
-  function canCommune({ obj, familiarity = 0, active = 0, closed = false, ap = 0, pf = 0, dist = 0 } = {}) {
+  // less: how much ΦF this fighter saves (engine communeDiscount). The refusal quotes the price they would really pay.
+  function canCommune({ obj, familiarity = 0, active = 0, closed = false, ap = 0, pf = 0, less = 0, dist = 0 } = {}) {
     const p = obj && obj.kind === "plant" ? profile(obj.type) : null;
     const no = (reason) => ({ ok: false, reason, profile: p });
     if (!p) return no("Only a living plant can be communed with.");
@@ -64,7 +65,8 @@
     if (familiarity < p.need) return no(`Observe the ${p.common} first (${familiarity}/${p.need} familiarity).`);
     if (dist > R.range) return no("Stand beside the plant to commune with it.");
     if (ap < R.communeAp) return no(`Communing needs ${R.communeAp} action points.`);
-    if (pf < p.phi) return no(`Communing with the ${p.common} needs ${p.phi} ΦF.`);
+    const phi = Math.max(0, p.phi - less);
+    if (pf < phi) return no(`Communing with the ${p.common} needs ${phi} ΦF.`);
     return { ok: true, reason: null, profile: p };
   }
 

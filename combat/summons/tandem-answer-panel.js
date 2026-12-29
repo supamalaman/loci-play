@@ -14,6 +14,13 @@
   function html(s, opts = {}) {
     const esc = opts.esc || ESC, o = s && s.answerOffer; if (!o) return "";
     const u = s.actors[o.user], t = s.actors[o.tandem], nameOf = (id) => (s.actors[id] ? s.actors[id].name : id);
+    const sigil = u?.id === "player" && t?.summon?.tandem?.sigil;
+    const lent = (u?.lentSummons || []).includes(o.key);
+    const price = lent ? "This tandem is on loan. Name one need and the loan ends. Your Palace stays as it was."
+      : "Name one need, and once it answers it is gone for good: it will never come again, and its Trial cannot be taken again.";
+    const reward = !sigil ? "" : lent
+      ? `Only your own tandem can leave its tarot card and the ${sigil.name}.`
+      : `In a real battle, its Answer leaves a tarot card and the ${sigil.name} in its shrine.`;
     const rows = TA.options(s).map((x) => {
       const head = `<b>${esc(x.name)}</b><span class="cc-muted"> · ${esc(x.text)}</span>`;
       if (!x.target) return `<button type="button" class="cc-item" data-answer-need="${esc(x.need)}">${head}</button>`;
@@ -22,9 +29,10 @@
     }).join("");
     return `<div class="cc-tandem-answer-prompt" data-answer-prompt>
       <div class="cc-title">The Answer</div>
-      <p>${esc(u ? u.name : "You")} should have fallen. ${esc(t ? t.name : "Your tandem")} holds you at 1 LF and waits. Name one need, and once it answers it is gone for good: it will never come again, and its Trial cannot be taken again.</p>
+      <p>${esc(u ? u.name : "You")} should have fallen. ${esc(t ? t.name : "Your tandem")} holds you at 1 LF and waits. ${esc(price)}</p>
+      ${reward ? `<p data-answer-reward>${esc(reward)}</p>` : ""}
       ${rows}
-      <button type="button" class="cc-item" data-answer-need="fall">Ask nothing<span class="cc-muted"> · the blow falls, and ${esc(t ? t.name : "it")} stays yours</span></button>
+      <button type="button" class="cc-item" data-answer-need="fall">Ask nothing<span class="cc-muted"> · the blow falls, and ${esc(t ? t.name : "it")} ${lent ? "stays for this battle" : "stays yours"}</span></button>
     </div>`;
   }
   function wire(el, s, act) {

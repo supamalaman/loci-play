@@ -40,7 +40,7 @@
   const boons = [
     { id: "sureFooted", tier: "noticed", kind: "natureTrait", trait: "hiker", name: "Sure-footed", text: "You walk through planting as a hiker does: no extra action points." },
     { id: "morningDew", tier: "welcomed", kind: "tempBuff", buff: { maxLFAdd: 6 }, name: "Morning Dew", text: "+6 maximum LF for this battle." },
-    { id: "greenTongue", tier: "welcomed", kind: "natureTrait", passive: { communePhiDiscount: 2 }, name: "Green Tongue", text: "Communing with a plant costs 2 less ΦF." },
+    { id: "greenTongue", tier: "welcomed", kind: "natureTrait", passive: { communePhiDiscount: 2 }, name: "Green Tongue", text: "Communing with a plant or a structure costs 2 less ΦF." },
     { id: "groundSpeaks", tier: "trusted", kind: "factionAlly", name: "The Ground Speaks", text: "The nearest plant begins the battle already communed, at no cost." },
     { id: "deepRoots", tier: "trusted", kind: "natureTrait", passive: { communeHpMul: 1.25 }, name: "Deep Roots", text: "Plants that answer you have 25% more LF." },
     { id: "firstLight", tier: "kin", kind: "tempBuff", buff: { startingUltimateCharge: 15 }, name: "First Light", text: "Begin the battle with 15 ultimate charge." },

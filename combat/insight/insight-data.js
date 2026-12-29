@@ -308,7 +308,10 @@
     doNoHarm: { name: "Do No Harm", category: "values", text: "Each foe once: the first hit of hers that would drop them from above 1 LF to 0 leaves them at 1.", difficulty: 2 },
     // The Treasure Hunter (TH1): Pack Strong (biology, innate; Lab record docs/trait-lab.md), Gold Fever (psychology, drives his pathing), Finder's Keepers (values).
     packStrong: { name: "Pack Strong", category: "biology", text: "A back and shoulders built to haul: a shove moves him one tile less far while he carries treasure, and until the end of the round in which his gold cracks.", difficulty: 2 },
+    backRank: { name: "Back Rank", category: "psychology", text: "Tries to stay a step behind the front line while a teammate is standing. Fights normally when alone.", difficulty: 1 },
     goldFever: { name: "Gold Fever", category: "psychology", text: "He is drawn to loot: his steps lean toward any pickup he can still turn to gold, unless a foe within 2 tiles at 6 LF or less is open.", difficulty: 1 },
+    benevolentRestraint: { name: "Benevolent Restraint", category: "psychology", text: "Once per foe, a blow that would finish it leaves it at 1 LF instead, and the way out is open. Until their next turn, a prepared shot (10) waits on that foe: it fires if the foe attacks them from within 5, or steps within 2. A foe seen late, from cover or out of sight, takes half (three quarters with Composure). A bearer already on Overwatch keeps that watch instead.", difficulty: 2 },   // Aya Kisaragi (AK1)
+    composure: { name: "Composure", category: "psychology", text: "Overwatch preparation costs 5 less AP, to a minimum of 20 AP. Rushed Overwatch attacks retain 75% of their normal efficacy, not 50%. A prepared shot that names a foe also fires when that foe attacks them from within 5, in plain view. The basic Overwatch is already cheaper than that, and is unchanged.", difficulty: 2 },   // Aya Kisaragi (AK2); numbers: rules.heldFire.composure
     sparesThePieces: { name: "Spares the Pieces", category: "values", text: "Her pieces are worth more than the board: she never gives an order to an ally below 30% LF. With no one fit, the order is refused.", difficulty: 2 },   // the Fox Strategist (FS1)
     findersKeepers: { name: "Finder's Keepers", category: "values", text: "Whatever he finds is his; the first time each battle someone on the other side takes treasure he dropped or cut loose, he gains an Inspiration.", difficulty: 2 },
     // The Anime Duelist (codex-anime-duelist-spec AD1a; Mala R-20261112-27: "card battler", which increases efficacy and size of his deck). Psychology, portable:
@@ -466,10 +469,10 @@
       /* tsukumogami self-trait, 2026-10-29 */ "animist", /* ingredient totems, 2026-11-07 */ "kitchenAnimism",
       /* the Paladin, 2026-10-31 (PALADIN.md) */ "consecrated", "faithful", "compassionate",
       /* the respec fruit, 2026-11-01 */ "fruitbound",
-      /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "entrainer", /* the Treasure Hunter, TH1 */ "goldFever", /* Florence F2, 2026-11-15 */ "clinician",
+      /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "entrainer", /* the Treasure Hunter, TH1 */ "goldFever", /* PP3 */ "backRank", /* Florence F2, 2026-11-15 */ "clinician",
       /* Chitinous Archbishop F3, 2026-11-16 */ "liturgist", /* Shardback F5b, R-20261122-10 */ "groundKeeper", /* the Raven Messenger, K3 (re-cut of R2) */ "messenger", /* the Magistrate's bench, court M2a (1.3.572) */ "bench",
       /* Eldritch Intruder F6 */ "hunterOfWardens", /* the Anime Duelist, AD1a */ "cardBattler", /* Fire Dance D1: a learned practice, imitable like swimmer (R-20261124-05); Breakwater IN 2026-11-26 */ "fireDance", /* Interaction perks S1c TV2 */ "haggler", /* Orgonite reactions S1 */ "orgoniteDrilled",
-      /* Somatic Colossus T3 */ "enemyLiteracy", "inheritedBias", "crisisLucidity", "counterfactualRigidity"],
+      /* Somatic Colossus T3 */ "enemyLiteracy", "inheritedBias", "crisisLucidity", "counterfactualRigidity", /* Aya Kisaragi AK1, AK2 */ "benevolentRestraint", "composure"],
     values: [/* Somatic Colossus T4 */ "existentialSolidarity", "redemptiveResolve", "protectiveAttachment", "stewardship", "citesPrecedent", "hardPlace", "believer", "devoutBeliever", "fullBeliever", "convertedDevout", "convertedBeliever", "nonBeliever", "loyal",
       "robotSympathizer", "robotHater", "courageous", "brave", "neverGiveUp", "merciful", "zealous", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting", "awardWinningDirector", "humanExperience", "homestead", "markedGround", "byTheBook", "reckless", "protective",
       /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "gentleHand", /* the Treasure Hunter, TH1 */ "findersKeepers", /* the Fox Strategist, FS1 */ "sparesThePieces", /* Florence F2, 2026-11-15 */ "doNoHarm",
@@ -512,7 +515,10 @@
     gentleHand: { counters: ["vengeful", "rivalrous"], synergies: ["merciful", "protective", "empathic"] },   // the Hypnotist (hotbuilds W1a): leaves the first kill at 1 LF; row added at landing 1.3.546 (Capstan IN) for the trait registry rule
     doNoHarm: { counters: ["vengeful", "rivalrous"], synergies: ["merciful", "gentleHand", "empathic"] },   // Florence F2 (hotbuilds F2, 1.3.570 merge Northlight IN): mirrors gentleHand, the same spare-at-1-LF mechanic; row added at landing for the trait registry rule (traits.test)
     findersKeepers: { counters: ["charitable", "honest"], synergies: ["greedy", "gambler", "collector"] },   // the Treasure Hunter (TH1)
+    benevolentRestraint: { counters: ["vengeful", "reckless"], synergies: ["merciful", "protective", "gentleHand"] },   // Aya Kisaragi (AK1)
+    composure: { counters: ["reckless"], synergies: ["focused", "protective"] },   // Aya Kisaragi (AK2)
     sparesThePieces: { counters: ["reckless", "vengeful"], synergies: ["protective", "merciful", "steward"] },   // the Fox Strategist (FS1)
+    backRank: { counters: ["rivalrous"], synergies: ["dutiful", "loyal"] },
     goldFever: { counters: ["focused"], synergies: ["greedy", "gambler", "collector"] },   // the Treasure Hunter (TH1)
     existentialSolidarity: { counters: ["fearful"], synergies: ["dutiful", "courageous"] },
     redemptiveResolve: { counters: ["stubborn"], synergies: ["merciful", "honorable"] },
@@ -614,7 +620,7 @@
 
   // Non-trait observation kinds. Weaknesses are per harm channel; tells are per character.
   const kinds = {
-    weakness:    { text: "A harm channel they handle badly.", unlocks: ["exploitWeakness"] },
+    weakness:    { text: "A harm they handle badly. Once you know it, your matching hits do ×1.5.", unlocks: [] },   // paid by rules.foundWeakness, in damage.js
     tell:        { text: "A habit that gives away their next attack.", unlocks: ["readTell"] },
     state:       { text: "How they are right now (it can change).", unlocks: [] },
     realization: { text: "Something true about them that changes what they are to you.", unlocks: [] },
@@ -642,7 +648,7 @@
     bribe:          { name: "Bribe",                   cost: 20, price: { seeds: 25 }, text: "Pay 25 Seeds: they leave the battle (no XP for them).", effect: { leaves: true } },
     omen:           { name: "Point to an omen",        cost: 15, text: "Needs a monster, fire or flood on the field: they lose half their AP and 10% potency for 2 rounds.", requiresField: ["monster"], effect: { apLoss: 0.5, potencyMul: 0.9, duration: 2 } },
     befriend:       { name: "Befriend",                cost: 25, text: "They stop attacking you for 3 rounds (they may still hit your summons).", outcomes: { base: [["truce", 0.4], ["nothing", 0.6]] }, effect: { truceRounds: 3 } },
-    exploitWeakness:{ name: "Exploit the weakness",    cost: 0,  text: "Mark it: your next hit of that harm channel on them deals ×1.5.", effect: { nextChannelHitMul: 1.5 } },
+    exploitWeakness:{ name: "Exploit the weakness",    cost: 0,  text: "Mark it: your next hit of that harm channel on them deals ×1.5.", effect: { nextChannelHitMul: 1.5 } },   // the computer's only: nothing unlocks it for you
     readTell:       { name: "Read the tell",           cost: 10, text: "Your next response to their announced or delayed attack does not spend your reaction. A dodge still costs its usual AP.", effect: { freeReactionVs: true } },
     pointOutContradiction: { name: "Point out the contradiction", cost: 20, text: "Say it out loud: they lose their reaction this round and can't use Deception until their next turn.", effect: { loseReaction: true, noDeception: 1 } },
     holdGaze:       { name: "Hold its gaze",           cost: 25, text: "Keep looking until it understands: the dream turns, and targets only your enemies until it fades.", effect: { allegiance: "player" } },
@@ -979,6 +985,11 @@
       { kind: "weakness", channel: "albedo", text: "He asked Brahma for protection from gods and spirits, and scorned to ask it of men: a mortal's arrow hits him fully.", difficulty: 2 },
       { kind: "realization", text: "Vibhishana's secret: the nectar is in his navel. The Brahmastra stops the heads and breaks the boon at once.", difficulty: 2, deep: true } ] },
     // The Fox Strategist (FS1, spec 2g). No weakness card: her weakness is area attacks and isolation, which are not a damage channel (a weakness card names one).
+    // Aya Kisaragi (AK1). No weakness card: hers is range and patience, which is not a damage channel.
+    aya_kisaragi: { traits: ["benevolentRestraint", "protective", "composure"], obs: [
+      { kind: "tell", text: "She lowers the gun a little when somebody backs away.", difficulty: 1 },
+      { kind: "tell", text: "Beaten, you still get one chance to leave. Attack her or come close, and the shot she was holding is yours.", difficulty: 2 },
+      { kind: "realization", text: "She has one reaction. Spend it before you move in, or never come close at all.", difficulty: 2, deep: true } ] },
     fox_strategist: { traits: ["keenSenses", "ambitious", "sparesThePieces"], obs: [
       { kind: "tell", text: "Her orders find someone else's hands; while her doubles stand, two of three shots find a fox.", difficulty: 1 },
       { kind: "tell", text: "She never orders a badly hurt ally forward, and she usually names the biggest foe in reach.", difficulty: 2 },
@@ -997,7 +1008,7 @@
       { kind: "realization", text: "Stay outside two tiles and shoot whoever stands apart from her, or fight her in the sun.", difficulty: 2, deep: true } ] },
     duck_goliath: { traits: ["competitive", "stubborn", "giantsHeritage"], obs: [
       { kind: "tell", text: "The stones light when he gains ground, and while he has hold of you.", difficulty: 1 },
-      { kind: "weakness", text: "Throw him, or shove him 2 tiles or more, and two go dark; a 1-tile shove doesn't move him. Break his clinch before his turn.", difficulty: 1 },
+      { kind: "weakness", channel: "nigredo", text: "Throw him, or shove him 2 tiles or more, and two go dark; a 1-tile shove doesn't move him. Break his clinch before his turn.", difficulty: 1 },
       { kind: "realization", text: "Running is what he wants.", difficulty: 2 } ] },
     snail_knight: { traits: ["heavyArmor", "animatedBody", "slimeBody"], obs: [
       { kind: "tell", text: "His shell plates ring when anything hits them, and he barely notices.", difficulty: 1 },
@@ -1048,7 +1059,7 @@
     martial_artist: { traits: ["playfulness", "competitive"], obs: [{ kind: "tell", text: "Cups her hands and holds still; the air between her palms starts to hum.", difficulty: 1 }, { kind: "weakness", channel: "nigredo", text: "Before she ascends she is one disciplined body: spill the held charge and end her before the fight teaches her.", difficulty: 2 }, { kind: "realization", text: "Every scar is a lesson and every lesson is fuel: the longer she fights, the closer the gold.", difficulty: 2 }] },
     the_investor: { traits: ["keenSenses", "stubborn", "stewardship"], obs: [
       { kind: "tell", text: "He looks back at his book before taking a step.", difficulty: 1 },
-      { kind: "weakness", text: "Contest the book from an adjacent tile to waste a turn of growth.", difficulty: 2 },
+      { kind: "weakness", channel: "albedo", text: "Contest the book from an adjacent tile to waste a turn of growth.", difficulty: 2 },
       { kind: "realization", text: "A gift paid from his book leaves his own ΦF intact apart from the fee.", difficulty: 2 } ] },
     oil_billionaire: { traits: ["greedy", "ambitious"], obs: [{ kind: "tell", text: "Drills first, counts barrels, then looks at who is standing nearest.", difficulty: 1 }, { kind: "tell", text: "Stands clear of his own slick; the flare comes next.", difficulty: 2 }, { kind: "realization", text: "He can only buy what his barrels cover, and each buyout of the same fighter costs one more.", difficulty: 2 }] },
     tech_billionaire: { traits: ["ambitious", "genius", "greedy", "rivalrous"], obs: [{ kind: "tell", text: "Offers before it attacks: watch who it is being generous to.", difficulty: 1 }, { kind: "weakness", channel: "nigredo", text: "Nothing on the platform protects the one holding it: hit him and it all comes down.", difficulty: 2 }, { kind: "realization", text: "Its gifts have a switch. Six tiles clear of it for a round and you are off the platform.", difficulty: 2 }] },
@@ -1135,7 +1146,7 @@
       { kind: "weakness", channel: "nigredo", text: "Break the woven site on their body. Without it the lance refuses.", difficulty: 1 },
       { kind: "realization", text: "The first setup is free. After that, destroy the workstation and stay off adjacent tiles so the call has no door.", difficulty: 2 } ] },
     // Police pursuit PP5: the General's traits, and the Trooper's with the drill held as a trait of their own (nobody wears a suit here, so no crew training).
-    navy_officer: { traits: ["proud", "stubborn", "loyal", "dutiful"], obs: [
+    navy_officer: { traits: ["proud", "stubborn", "loyal", "dutiful", "robot", "backRank"], obs: [
       { kind: "tell", text: "Looks at the target, then at whoever will carry the order there.", difficulty: 1 },
       { kind: "weakness", channel: "albedo", text: "With nobody left to order, most of the plan is gone.", difficulty: 2 } ] },
     // The Titan-Slayer Mech and its pilot (engine/titan-slayer.js): both trained by the Anti-Dream Department.
@@ -1145,7 +1156,7 @@
     titan_pilot: { traits: ["dutiful", "orgoniteDrilled", "crackShot", "sereTraining"], obs: [
       { kind: "tell", text: "Keeps one hand on the radio and one eye on the nearest cover.", difficulty: 1 },
       { kind: "realization", text: "On his first turn he radios for a lift, and it comes as his next one starts. Beat him, come to terms or maim his arms and nobody comes; hold him and they can't take him.", difficulty: 1 } ] },
-    tech_fighter: { traits: ["heavyArmor", "dutiful", "steward", "orgoniteDrilled"], obs: [
+    tech_fighter: { traits: ["heavyArmor", "dutiful", "steward", "orgoniteDrilled", "robot"], obs: [
       { kind: "tell", text: "The light in the chest comes up before the first shot.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "The woven site on their body takes the shots first. Break it and they land, until it grows back on their turn.", difficulty: 1 } ] },
     // Police pursuit PP2: the Soldier's four, in plate.

@@ -58,6 +58,7 @@
     tgt.lf -= take;
     a.longtermismFund = (a.longtermismFund || 0) + take;
     log(s, { kind: "effect", actor: a.id, target: tgt.id, text: `${a.name} steals ${take} Life Force from the present. The fund holds ${a.longtermismFund}.` });
+    if (s.tandemSigils) H.summonRules.Trial.afterHarm(s, tgt, log);
     return take;
   }
   function invest(s, a) {

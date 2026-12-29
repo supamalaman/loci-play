@@ -252,7 +252,8 @@
       if (s.answerOffer && !s.outcome) {   // Tandem T5b: the Answer waits on its user before anything else is taken (summons/tandem-answer.js)
         const TA = typeof module === "object" && module.exports ? require("../summons/tandem-answer.js") : globalThis.ConceptCombatTandemAnswer;
         if (action.type !== "tandemAnswer") return err(`${s.actors[s.answerOffer.user]?.name || "The user"} must answer first: name the need, or let the blow fall.`);
-        const r = TA.choose(s, s.actors[action.actor], action, { log, hit, spot: answerSpot, gone: (st, u) => { const Spirit = (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onExit?.(st, u, H); } }); if (r) return err(r);
+        const afterAnswer = s.tandemSigils && summonRules.Trial.afterHarm;
+        const r = TA.choose(s, s.actors[action.actor], action, { log, hit, afterAnswer, spot: answerSpot, gone: (st, u) => { const Spirit = (typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit) || null; Spirit?.onExit?.(st, u, H); } }); if (r) return err(r);
       } else if (s.outcome && action.type === "resolveTrauma") {
         const r = handlers.resolveTrauma(s, s.actors.player, action); if (r) return err(r);
       } else if (s.trial?.awaitingJudgment) {   // M2b (1.3): an unanswered guilty verdict holds the field until the accused chooses
@@ -408,6 +409,7 @@
       }
       if (!opt.preview) ClassRuntime?.magenta?.reconcile?.(s, H);
       H.TitanSlayer?.settle(s);   // the Mech that fell in this blow is its pilot now (engine/titan-slayer.js)
+      H.HeldFire?.settle(s);   // a prepared shot is given up the moment its owner moves (engine/held-fire.js)
       H.Colossus?.settle(s);   // the Somatic Colossus: no action ends with it on top of anyone
       H.Injury?.settleCaps(s);   // a hurt torso takes back any healing over its cap, whoever healed it (R-20261223-29)
       return { ok: true, state: s, events: s.log.slice(start) };
@@ -579,7 +581,7 @@
       const conc = mover.status?.concealed;
       if (conc && (conc.until == null || conc.until >= mover.ownerTurns)) return;
       const reactors = Object.values(s.actors).filter((w) => {
-        if (!w || w.defeated || w.id === mover.id || w.side === mover.side || w.side === "bystander" || (w.reaction ?? 0) < 1 || H.Tourist?.is(w) || H.Instinct.lying(w) || H.Christmas?.holds(s, w, mover)) return false;   // a lying unit threatens no swing
+        if (!w || w.defeated || w.id === mover.id || w.side === mover.side || w.side === "bystander" || (w.reaction ?? 0) < 1 || H.Tourist?.is(w) || H.Instinct.lying(w) || H.Christmas?.holds(s, w, mover) || H.HeldFire?.letsGo(w, mover)) return false;   // a lying unit threatens no swing; Aya Kisaragi lets the foe she spared walk away
         const reach = strikeRange(s, w);
         return dist(s, from[0], from[1], w.x, w.y) <= reach && dist(s, to[0], to[1], w.x, w.y) > reach;
       }).sort((p, q) => dist(s, from[0], from[1], p.x, p.y) - dist(s, from[0], from[1], q.x, q.y) || (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));

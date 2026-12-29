@@ -34,7 +34,7 @@
     "dream-vampire": "dream-vampire", "dream-mummy": "dream-mummy", "dream-skeleton": "dream-skeleton",
     "dream-frankenstein": "dream-frankenstein", greek_hero: "greek-warden", "greek-warden": "greek-warden", "dream-zombie": "dream-zombie", "dream-werewolf": "dream-werewolf", "dream-ghost": "dream-ghost", "gold-form": "gold-form",
     "living-toy": "living-toy",   // a Toymaker's Wind-Up Toy (engine/christmas-toys.js, CVD1t)
-    dragon: "dragon-boss", oni: "oni-boss", kaiju: "kaiju-boss", "gaia-wounded": "gaia-wounded", "gaia-accord": "gaia-accord", gaia: "gaia-accord", emissary: "emissary-boss", tallyman: "tallyman", christmasVillain: "christmas-villain", cosmos: "cosmos", supernova: "supernova", "malaman-teen": "malaman-teen", "christmas-villains-daughter": "christmas-villains-daughter", "special-ops-officer": "special-ops-officer", "heavy-duty-soldier": "heavy-duty-soldier", sealednext: "sealednext", sealedr3: "sealedr3", sasquatch: "sasquatch",   // Gaia as the boss rush fields her (modes/boss-rush.js); accord = restored ally form (land.js setGaiaForm)
+    "navy-officer": "navy-officer", "orange-tech-fighter": "orange-tech-fighter", dragon: "dragon-boss", oni: "oni-boss", kaiju: "kaiju-boss", "gaia-wounded": "gaia-wounded", "gaia-accord": "gaia-accord", gaia: "gaia-accord", emissary: "emissary-boss", tallyman: "tallyman", christmasVillain: "christmas-villain", cosmos: "cosmos", supernova: "supernova", "malaman-teen": "malaman-teen", "christmas-villains-daughter": "christmas-villains-daughter", "special-ops-officer": "special-ops-officer", "heavy-duty-soldier": "heavy-duty-soldier", sealednext: "sealednext", sealedr3: "sealedr3", sasquatch: "sasquatch",   // Gaia as the boss rush fields her (modes/boss-rush.js); accord = restored ally form (land.js setGaiaForm)
     esker: "esker", "modern-artist": "modern-artist", "field-botanist": "field-botanist", cyph: "cyph", hypebeast: "hypebeast", "tech-billionaire": "tech-billionaire", "oil-billionaire": "oil-billionaire", doctor: "doctor", odysseus: "odysseus", maid: "maid", anime_duelist: "anime-duelist", snail_knight: "snail-knight", "snail-knight": "snail-knight", duck_goliath: "duck-goliath", "duck-goliath": "duck-goliath", "anime-duelist": "anime-duelist", general: "general", bastet: "bastet", the_king: "the_king", mitsuko: "mitsuko", "mitsuko-true-form":"mitsuko-true-form", inner_child: "inner_child", perimeter_guardian: "perimeter_guardian",
     napoleon: "napoleon", kobe: "kobe", aristotle: "aristotle", genghis_khan: "genghis_khan", zherm: "zherm", little_king: "little_king", "monkey-king": "monkey-king", director: "director", barbarian: "barbarian", clockwork: "clockwork", rogue: "rogue", medusa: "medusa", cleric: "cleric", steam_walker: "steam_walker", ornithopter: "ornithopter", engineer: "engineer",
     mycologist: "mycologist", hacker: "hacker", sailor: "sailor", astronaut: "astronaut", "ritual-chanter": "ritual-chanter", mangaka: "mangaka", "aviator-hero": "aviator-hero", "jiang-qing": "jiang-qing", "android-maker": "android-maker", origamist: "origamist", starfarer: "starfarer", pioneer: "pioneer",
@@ -275,6 +275,9 @@
   SPRITE_FACES_RIGHT.cosmos = SPRITE_FACES_RIGHT.supernova = SPRITE_FACES_RIGHT["malaman-teen"] = true;   // the three Invasion cuts (IV1)
   FACE_ART.cosmos = FACE_ART.supernova = FACE_ART["malaman-teen"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE.cosmos = "#6a4aa8"; SPRITE.supernova = "#f2c14e"; SPRITE["malaman-teen"] ||= "#3c8a4a";
   FACE_ART["christmas-villain"] = FACE_ART["christmas-villains-daughter"] = FACE_ART["special-ops-officer"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE.christmasVillain = "#2f4a35"; SPRITE["christmas-villains-daughter"] = "#b23a4a"; SPRITE["special-ops-officer"] = "#6f7a52";   // CVD1: the cut's portrait-<x>.png land as face-<x>.png
+  // PP3: the two final pursuers, both drawn facing right.
+  FACE_ART["navy-officer"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["navy-officer"] = true; SPRITE["navy-officer"] = "#465c8c";
+  FACE_ART["orange-tech-fighter"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["orange-tech-fighter"] = true; SPRITE["orange-tech-fighter"] = "#ed8342";
   FACE_ART["heavy-duty-soldier"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["heavy-duty-soldier"] = true; SPRITE["heavy-duty-soldier"] = "#6b7a45";   // police pursuit PP2 lands claude-heavy-soldier-cut (it walks, points and swings to the right)
   FACE_ART["catgirl-gladiatrix"] = ["neutral", "happy", "angry", "sad", "surprised"];   // GL1: the cut's portrait-<x>.png land as face-<x>.png
   FACE_ART["living-toy"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["living-toy"] = true; SPRITE["living-toy"] = "#d98aa6";   // CVD1t: every pose faces right (claude-living-toy-cut)
@@ -289,6 +292,11 @@
   for (const key of ["giant-mech", "mech-pilot"]) FACE_ART[key] = ["neutral", "happy", "angry", "sad", "surprised"];   // the Titan-Slayer Mech and its pilot (TM1): portrait-<x>.png, read through PORTRAIT_FILES
   FACE_ART["the-investor"] = ["neutral", "happy", "angry", "sad", "surprised"];
   SPRITE_FACES_RIGHT["the-investor"] = SPRITE_FACES_RIGHT.the_investor = true;
+  // Aya Kisaragi (AK1; claude-silver-gunner-cut and claude-aya-kisaragi-cut in one folder): five faces from her battle sheet and ten of her own, sharing one neutral. FACE_ALIAS gives callers who ask
+  // for a stock mood her own face for it. No SPRITE_SCALE: the board already gives every sheet one height, and the .75 her spec asks for stood her at a child's height beside the Warden (qa-evidence/aya-on-the-board.png).
+  FACE_ART["aya-kisaragi"] = ["neutral", "happy", "angry", "sad", "surprised", "sweet-smile", "focused", "assessing", "protective-resolve", "controlled-anger", "quiet-concern", "tenderness-released", "burst-of-laughter", "relieved"];
+  const FACE_ALIAS = { "aya-kisaragi": { speaking: "neutral", thinking: "assessing", happy: "sweet-smile", angry: "controlled-anger", sad: "quiet-concern" } };
+  for (const k of ["aya-kisaragi", "aya_kisaragi"]) { SPRITE_DIR[k] = "aya-kisaragi"; SPRITE[k] = "#8f8aa3"; SPRITE_FACES_RIGHT[k] = true; }
   FACE_ART["arctic-guardian"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["arctic-guardian"] = SPRITE_FACES_RIGHT.arctic_guardian = true; SPRITE["arctic-guardian"] = SPRITE.arctic_guardian = "#6f9fc4";   // AG2: the sheet faces right (the cut mirrored cast-off to match, R-20261202-19); the cut's portrait-<x>.png land as face-<x>.png
   FACE_ART["dark-elf-warrior"] = ["neutral", "happy", "angry", "sad", "surprised"]; SPRITE_FACES_RIGHT["dark-elf-warrior"] = SPRITE_FACES_RIGHT.dark_elf_warrior = true; SPRITE["dark-elf-warrior"] = SPRITE.dark_elf_warrior = "#7759a4";
   FACE_ART["brood-mite"] = ["neutral", "happy", "angry", "sad", "surprised"];   // the mite's five portraits were cut as portrait-<x>.png, a name nothing reads; face-<x>.png are the same files (claude-bestiary-art-spec B1-a)
@@ -322,6 +330,7 @@
       return `combat/sprites/tsukumogami-faces/${pick}.png`;
     }
     const has = FACE_ART[sprite]; if (!has) return null;
+    expression = FACE_ALIAS[sprite]?.[expression] || expression;
     const pick = has.includes(expression) ? expression : has.includes("neutral") ? "neutral" : null;
     if (!pick) return null;
     const prefix = PORTRAIT_FILES.has(sprite) ? "portrait" : "face";

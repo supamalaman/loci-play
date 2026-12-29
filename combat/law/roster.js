@@ -24,6 +24,7 @@
     police: [{ id: "detective", job: "cover", leads: 1 }, { id: "police_officer", job: "arrest", leads: 2 }, { id: "policeOfficer", job: "hold", leads: 0 }],
     fbi: [{ id: "fbi_agent", job: "arrest", leads: 1 }, { id: "tactical_operative", job: "cover", leads: 2 }],
     military: [{ id: "soldier", title: "Special Operations Officer", job: "hold", leads: 1 }, { id: "heavy_soldier", job: "hold", leads: 2 }],   // neither can cuff (police pursuit PP2)
+    antiDreamUnit: [{ id: "navy_officer", job: "hold", leads: 1 }, { id: "tech_fighter", job: "hold", leads: 2 }],   // PP3, separate from the seven
     department: [],   // the seven choose their own lineup: claude-department-agents-spec#DA1 adds the rows
   };
   const idsOf = (branch) => (BRANCHES[branch] || []).map((r) => r.id).filter(Boolean);
@@ -96,7 +97,7 @@
       if (surround && out.length) pool.sort((p, q) => away(q, out[0]) - away(p, out[0]));
       out.push(pool.shift());
     }
-    return out;
+    return { spots: out, remaining: pool };
   }
 
   const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -130,13 +131,15 @@
     }, later ? { arrivesFor: target } : {}, seat.with || {});
   }
 
-  // call: { branch, reason, target, seats, side, near, arrivesRound, by, surround, together }. target: the id they are after. near: the unit
+  // call: { branch, reason, target, seats, side, near, arrivesRound, by, surround, together, canPlace }. target: the id they are after. near: the unit
   // or tile the first seat is closest to. arrivesRound: null walks in now, a round number waits for it. by: who called.
-  function send(s, H, { branch, reason, target, seats, side = "civilian", near, arrivesRound = null, by = null, surround = false, together = false }) {
+  function send(s, H, { branch, reason, target, seats, side = "civilian", near, arrivesRound = null, by = null, surround = false, together = false, canPlace = null }) {
     const wanted = seats.filter((q) => H.C.characters[q.who] && !s.actors[q.id]);
-    const spots = places(s, H, Array.isArray(near) ? near : [near.x, near.y], wanted.length, surround), sent = [];
-    // A warrant party needs every seat before we add anyone to the fight (R-20261225-150).
+    const { spots, remaining } = places(s, H, Array.isArray(near) ? near : [near.x, near.y], wanted.length, surround), sent = [];
+    // Check all seats before adding anyone. A pursuit can also require a reachable exit
+    // on the remaining edge. On refusal no unit, puck, insight or response is recorded.
     if (together && spots.length < seats.length) return [];
+    if (canPlace && !canPlace(spots, remaining)) return [];
     spots.forEach((at, i) => {
       const a = body(s, H, wanted[i], at, { target, side, arrivesRound }), id = a.id;
       s.actors[id] = a;

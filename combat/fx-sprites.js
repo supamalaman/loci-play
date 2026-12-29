@@ -16,7 +16,7 @@
   const CONCEPT_ELEMENT = {
     barrier: "earth", berm: "earth", inertia: "earth", gradingDrainage: "earth", interposition: "earth", load_distribution: "earth", settlement: "earth", stoicism: "earth",   // Greek Hero GH1: unmoved stone, the citadel holds (mirrors barrier and berm)
     elasticity: "air", tension: "air", leverage: "air", lyricism: "air", folding: "air", ma: "air",   // Ma (five concepts M1): empty space; assigned at the 1.3.564 merge (Bitt IN)
-    selectivity: "ice", preservation: "ice", fault_tolerance: "ice", constraint: "ice",
+    selectivity: "ice", preservation: "ice", restraint: "ice", fault_tolerance: "ice", constraint: "ice",
     cybernetic_ecology: "nature",   // the Agent Swarm's living circuit (2026-10-13)
     sightline: "holy", focus: "holy", legitimacy: "holy", complementarity: "holy", delegation: "holy", harmony: "holy", cooperative_principle: "holy", charity: "holy",   // Cooperative Principle (five concepts P1/P2): working together, like Harmony; assigned at the 1.3.565 merge (Stanchion IN)
     threshold: "electric", resonance: "electric", timing: "electric", pipeline: "electric", hardware: "electric", mise_en_place: "electric", enhancement: "electric",

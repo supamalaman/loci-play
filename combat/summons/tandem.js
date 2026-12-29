@@ -193,6 +193,11 @@
         const before = u.lf; u.lf = Math.max((typeof module === "object" && module.exports ? (() => { try { return require("../animated-body/animated-body.js"); } catch { return null; } })() : globalThis.ConceptCombatAnimatedBody)?.bleedFloor?.(s, u) || 0, u.lf - echo);   // Animated Body: an echo never finishes a cartoon
         writeLog(s, { kind: "tandem", actor: tgt.id, target: u.id, echo: before - u.lf, text: `The blow echoes back to ${u.name}: ${before - u.lf} LF (${u.lf}/${u.maxLF}).`,
           why: [`A close tandem shares its wounds: half of what it loses, rounded down, at most ${rf.max} a hit. An echo never echoes.`] }, log);
+        if (u.lf < before && s.tandemSigils) {
+          // The seven-argument hook also runs without an engine logger (T2b).
+          const Trial = typeof module === "object" && module.exports ? require("./tandem-trial.js") : globalThis.ConceptCombatTandemTrial;
+          Trial.afterHarm(s, u, log || writeLog);
+        }
         if (u.lf <= 0 && finish) finish(u, src);
       }
     }
@@ -312,6 +317,9 @@
   // The card block: the six letters, the leash in tiles, the rule and the price. `esc` is the page's HTML escaper.
   // `now` (T2c, optional; without it the output is T1's, byte for byte): { unbound } for a Trial's tandem, or { pay, ok, leash } for
   // one on the field with a user: `pay` is the line about the price right now, `leash` the leash it acts within this turn.
+  function sigilText(sigil) {
+    return sigil.text.replaceAll("{n}", String(sigil.maxLF ?? sigil.ward));
+  }
   function cardHtml(t, esc, now = null) {
     if (!t) return "";
     const cells = hexagon(t).map((r) => `<span class="cc-tandem-cell" data-hex="${r.key}"><b>${esc(r.letter)}</b> ${esc(r.label)}</span>`).join("");
@@ -319,10 +327,11 @@
     const leash = now && now.leash != null ? now.leash : t.leash;
     const progHtml = now && now.program ? `<p class="cc-tandem-prog" data-program="${esc(now.program.id)}">Program: <b>${esc(now.program.name)}</b> — ${esc(now.program.text)}</p>` : "";
     const formHtml = Array.isArray(t.forms) ? `<p class="cc-tandem-form" data-form="${t.currentForm || 1}">Form ${t.currentForm || 1} of ${t.forms.length}${t.moltCondition ? ` · ${MOLT_WORDS[t.moltCondition]}` : " · its final form"}</p>` : "";
-    return `<div class="cc-tandem" data-tandem>${formHtml}<div class="cc-tandem-hex">${cells}</div>${t.answer ? `<p class="cc-tandem-answer" data-answer>${esc(answerLine(t.answer))}</p>` : ""}${t.rung ? `<p class="cc-tandem-rung" data-rung="${esc(t.rung)}">Rung: ${esc(t.rung)}${rungWords(t) ? ` · ${esc(rungWords(t))}` : ""}</p>` : ""}<p class="cc-tandem-leash">Leash ${leash} tile${leash === 1 ? "" : "s"}${leash !== t.leash ? " (stretched)" : ""} · ${esc(t.rule)}</p><p class="cc-tandem-price">Price: ${esc(t.price)}</p>${progHtml}${now && now.pay ? `<p class="cc-tandem-pay" data-can-pay="${now.ok ? "yes" : "no"}">${esc(now.pay)}</p>` : ""}</div>`;
+    const legacy = t.sigil && !now?.lent ? `<p>When your own tandem Answers, its shrine holds the ${esc(t.sigil.name)}. ${esc(sigilText(t.sigil))}</p>` : "";
+    return `<div class="cc-tandem" data-tandem>${formHtml}<div class="cc-tandem-hex">${cells}</div>${t.answer ? `<p class="cc-tandem-answer" data-answer>${esc(answerLine(t.answer, now?.lent))}</p>${legacy}` : ""}${t.rung ? `<p class="cc-tandem-rung" data-rung="${esc(t.rung)}">Rung: ${esc(t.rung)}${rungWords(t) ? ` · ${esc(rungWords(t))}` : ""}</p>` : ""}<p class="cc-tandem-leash">Leash ${leash} tile${leash === 1 ? "" : "s"}${leash !== t.leash ? " (stretched)" : ""} · ${esc(t.rule)}</p><p class="cc-tandem-price">Price: ${esc(t.price)}</p>${progHtml}${now && now.pay ? `<p class="cc-tandem-pay" data-can-pay="${now.ok ? "yes" : "no"}">${esc(now.pay)}</p>` : ""}</div>`;
   }
   // Tandem T5b: the card names when its Answer comes and the two needs it answers (summons/tandem-answer.js cardLine).
-  const answerLine = (block) => { const TA = typeof module === "object" && module.exports ? require("./tandem-answer.js") : globalThis.ConceptCombatTandemAnswer; return TA ? TA.cardLine(block) : ""; };
+  const answerLine = (block, lent) => { const TA = typeof module === "object" && module.exports ? require("./tandem-answer.js") : globalThis.ConceptCombatTandemAnswer; return TA ? TA.cardLine(block, lent) : ""; };
 
   // Declared programs (T3, muse-tandem-spirit-spec sections 4 and 8; R-20261115-03):
   // An automatic/far tandem carries 1–3 declared programs set at call time (defaulting to the first).
@@ -482,11 +491,11 @@
     const t = of(a); if (!t) return "";
     if (unbound(a)) return cardHtml(t, esc, { unbound: true });
     const u = s && a.summon ? s.actors[a.summon.owner] : null, st = t.stretch;
-    const prog = activeProgram(a);
-    if (!st || !u) return cardHtml(t, esc, { leash: leashOf(a), program: prog });
+    const details = { leash: leashOf(a), program: activeProgram(a), lent: (u?.lentSummons || []).includes(a.summon.key) };
+    if (!st || !u) return cardHtml(t, esc, details);
     const no = stretchRefusal(u, a);
-    return cardHtml(t, esc, { pay: no ? `${u.name} cannot pay it now: ${no}` : `${u.name} can pay it now (${u.lf} LF; the stretch takes ${st.lf}).`, ok: !no, leash: leashOf(a), program: prog });
+    return cardHtml(t, esc, { pay: no ? `${u.name} cannot pay it now: ${no}` : `${u.name} can pay it now (${u.lf} LF; the stretch takes ${st.lf}).`, ok: !no, ...details });
   }
 
-  return { RUNGS, rungWords, applyRung, foesWounded, unbound, stretchRefusal, menuItems, cardFor, LETTERS, HEXAGON, of, userOf, reach, outside, stretched, leashOf, shed, lentPotency, afterHit, stretch, observed, moveAllowed, strained, strain, turnStart, aimRefusal, moveRefusal, actionRefusal, responseRefusal, admission, hexagon, cardHtml, programsOf, activeProgramId, activeProgram, rewriteRefusal, rewriteProgram, programScore, moveValue, MOLT_CONDITIONS, applyForm, currentForm, damageReduction, bonusPotency, noteGrowth, molt, checkMoltTriggers };
+  return { RUNGS, rungWords, applyRung, foesWounded, unbound, stretchRefusal, menuItems, cardFor, LETTERS, HEXAGON, of, userOf, reach, outside, stretched, leashOf, shed, lentPotency, afterHit, stretch, observed, moveAllowed, strained, strain, turnStart, aimRefusal, moveRefusal, actionRefusal, responseRefusal, admission, hexagon, cardHtml, sigilText, programsOf, activeProgramId, activeProgram, rewriteRefusal, rewriteProgram, programScore, moveValue, MOLT_CONDITIONS, applyForm, currentForm, damageReduction, bonusPotency, noteGrowth, molt, checkMoltTriggers };
 });

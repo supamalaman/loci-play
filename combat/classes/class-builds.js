@@ -523,6 +523,11 @@
       first_weave: { trigger: "first classEffect setup each battle", effect: { refundAp: true, refundPhi: true, inspiration: 1 }, bound: "once; Assign the Task or Steal the Present", counter: "None: the first charge is cheap." },
       suit_brace: { trigger: "a ranged shot from 2+ tiles, once a round, while a reaction remains", effect: { damageMul: 0.65 }, bound: "one reaction a round", counter: "Spend their reaction first, or fight in contact." },
     }, "manavu-space-admin-bronze-hooded"),
+    // Aya Kisaragi (AK1, claude-aya-kisaragi-spec): her kit; Held Fire, her primary refined, has its Sentinel mode (AK2), and AK3 adds Personal. Brief until then; AK3 makes it live with her place in the pickers.
+    aya_kisaragi: B(["measuredResponse", "heldFire", "easyNow", "letMeHelp", "safePassage"], { primaryBasic: "measuredResponse", primaryRefined: "heldFire", secondaryBasic: "easyNow", secondaryRefined: "letMeHelp" }, {
+      someone_has_to_stay: { trigger: "a foe's hit takes an ally within 3 of her below a quarter of their Life Force", effect: { inspiration: 1 }, bound: "once a battle; Inspiration cap", counter: "Drop them in one blow, or fight them out of her reach." },
+      unwavering: { trigger: "preparing Held Fire (AK3)", effect: { mode: "personal", radius: 2 }, bound: "one prepared shot at a time; her one reaction", counter: "Shoot from outside the ring, or already be inside it." },
+    }, "aya-kisaragi", "brief"),
     // The Fox Strategist (FS1, claude-fox-strategist-spec 2c): passives with trigger, effect, bound and counter (the house pattern: burlesque_dancer above).
     // Sprite folder fox-strategist arrives with FS2 (the cut lands with the slice that reads it); until then the build is brief and she is randomEventOnly in content.js (Dark).
     fox_strategist: B(["assignTheTask", "delegateTheDecision", "feint", "feignedRetreat", "kitsuneGambit", "flankingOrder"], { primaryBasic: "assignTheTask", primaryRefined: "delegateTheDecision", secondaryBasic: "feint", secondaryRefined: "feignedRetreat" }, {

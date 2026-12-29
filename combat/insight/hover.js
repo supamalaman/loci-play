@@ -216,6 +216,8 @@
           return c.text;
         }));
       }
+      // WF1: what a found weakness does for your own hits, and only yours.
+      if (viewer === "player" && me && me.side !== t.side && s.rules?.foundWeakness) add("Weak to", (insight?.foundWeaknesses?.(deck, know?.revealed, (id) => !t.traitsOff?.includes(id)) || []).map((ch) => `Your ${(content?.damageTypes?.[ch]?.name || ch).split("· ").pop()} hits do ×${s.rules.foundWeakness.mul}.`));
       // A trait they came by some other way than their own deck (a form, an event, a grant) is theirs too.
       const T = insight?.data?.traits || {}, inDeck = new Set(deck.cards.filter((c) => c.kind === "trait").map((c) => c.trait));
       const granted = open ? [...new Set((t.traits || []).map((x) => (typeof x === "string" ? x : x?.id)))].filter((id) => T[id] && !inDeck.has(id) && !imitated.some((e) => e.id === id)) : [];

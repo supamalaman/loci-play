@@ -881,6 +881,13 @@
       const lowAllyUnit = liveAllies.find(t => t.lf < t.maxLF * 0.45);
       const nearestFoe = liveFoes.length ? liveFoes.reduce((m, t) => dist(s, a.x, a.y, t.x, t.y) < dist(s, a.x, a.y, m.x, m.y) ? t : m) : null;
       const moverTraits = new Set((a.traits || []).map(t => typeof t === "string" ? t : t?.id));
+      const backRank = moverTraits.has("backRank") ? rankBehind(s, a, liveAllies, liveFoes) : null;
+      // A last-resort chase must not undo the step that just put the officer behind a teammate.
+      const advance = () => {
+        const act = approach(s, a);
+        return act?.to && backRank && backRank(...act.to) > 0 ? null : act;
+      };
+      const rankHere = backRank ? backRank(a.x, a.y) : 0;
       // C13 weather-aware AI (Muse sandbox batch 11). The AI reads the same microclimate the rules use: it will not
       // hold a sunbaked tile in heat, likes shelter in wind and shade under sun, and counts the weather's real
       // multiplier on a technique when choosing between them. Off with rules.weatherAi = false (for paired sims).
@@ -909,6 +916,7 @@
       const waterHere = waterRisk(s, a, [a.x, a.y]), markedHere = H.Cards?.openRisk(s, a, [a.x, a.y]) || 0, gunCoverHere = gunCover(s, a, [a.x, a.y]), noticeHere = H.Greedigut?.markRisk(s, a, [a.x, a.y]) || 0;
       const moveValue = (to) => {
         let v = weatherAt(to) - weatherHere;
+        if (backRank) v += 3 * (rankHere - backRank(...to));
         if (summonRules?.Tandem?.moveValue) v += summonRules.Tandem.moveValue(s, a, to, { dist });
         if (ClassRuntime?.mise) v += ClassRuntime.mise.stayValue(s, a, to, classH());   // Mise en Place: do not walk off a station that is still worth something
         const fear = motivesOf(s, a).selfHealth ?? 1;   // trait motives: fear backs a hurt unit off; courage holds through pain
@@ -1170,8 +1178,18 @@
         const rite = weak && { type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) };
         if (rite && !sightBlind(s, a, rite) && apply(s, rite, { preview: true }).ok) return traceAiReturn("aiDecide:ritualWorth", rite);
       }
-      if (standoff && !best?.harm) { const press = approach(s, a); if (press) return traceAiReturn("aiDecide:L537", (press)); }   // rules.standoff: break the wait
-      if (a.aggressive && (!best || best.sc < s.rules.aggressive.pressBelow)) { const press = approach(s, a); if (press) return traceAiReturn("aiDecide:L538", (press)); }   // rules.aggressive
+      if (standoff && !best?.harm) { const press = advance(); if (press) return traceAiReturn("aiDecide:L537", (press)); }   // rules.standoff: break the wait
+      if (a.aggressive && (!best || best.sc < s.rules.aggressive.pressBelow)) { const press = advance(); if (press) return traceAiReturn("aiDecide:L538", (press)); }   // rules.aggressive
+      // Treasure Dig TD3 (T12) readiness: computed before the chant so the chant can yield to the ground.
+      // A unit mid-rite is not a digger now: it seals and spends first (AR1 untouched). Reachable gold needs
+      // no gate here: the Gold Fever lean outscores digging whenever a walk to a pickup pays, so the ground
+      // only wins when no walk does; standing on a find is left to the claim.
+      const digger = a.character === "treasure_hunter" || hasTrait(a, "greedy") || hasTrait(a, "collector");
+      const digFinish = (u) => Object.values(s.actors).some((t) => t.side !== u.side && t.side !== "bystander" && t.side !== "civilian" && !t.defeated && !t.notArrived && !H.Instinct?.hidden?.(u, t) && t.lf <= 6 && dist(s, u.x, u.y, t.x, t.y) <= 2);
+      const digUnderfoot = (s.arena?.pickups || []).some((q) => q.x === a.x && q.y === a.y);
+      const digRows = digger && !a.rite?.steps?.length && !digFinish(a) && !digUnderfoot && H.Dig?.tiles
+        ? H.Dig.tiles(s, a).map((at) => ({ type: "digGround", actor: a.id, at })).filter((c) => apply(s, c, { preview: true }).ok)
+        : [];
       // Ritual burial: ritual-minded units (the Chanter, Desert Rites) bury a body beside them unless a strong attack is on
       // offer and no foe is close enough to break the rite (muse/ritual-burial/SPEC.md: valuation lands with the build).
       if (s.rules.rite?.burial && (Spirit()?.greedOpen?.(s, a) ?? true) && (hasTrait(a, "unendingChant") || (s.rules.rite.burial.fastTraits || []).some((t) => hasTrait(a, t))) && H.corpseBeside?.(s, a)
@@ -1182,17 +1200,37 @@
       // fire only when nothing positive is on offer, cost leftover AP, and refuse any foe
       // within 2 — a chant never replaces a better attack, nor a needed walk
       // (Fairway AP R-20261223-04: a chant never costs a step; Bightline EX return).
-      const riteWordsAp = s.rules.rite?.wordsAp ?? 10;
+      // Hand Signs HS2 (T6): the computer chants signs too, priced with the body's discount (an armed
+      // body sees 5). Cheaper goes first with words winning ties; words-refused falls through to signs.
+      // No valuation here: AR2 does the choosing; this stays the same leftover-breath filler.
+      const riteChant = () => ["words", "signs"]
+        .map((section) => ({ section, ap: H.riteStepAp(s, a, section) }))
+        .sort((x, y) => x.ap - y.ap || (x.section === "words" ? -1 : 1))
+        .find(({ section, ap }) => a.tempo >= ap && apply(s, { type: "riteStep", actor: a.id, section }, { preview: true }).ok);
       const riteFoeNear = (n) => foeWithin(s, a, n);
       const riteStriker = () => availableAbilities(s, a.id).some((x) => x.affordable && H.riteDraws(ab(x.id)));
       const riteSpend = best && best.cand.type === "ability" && best.cand.ability && H.riteDraws(ab(best.cand.ability)) ? best.cand : null;
-      if ((!best || best.sc <= 0) && !a.riteAugment?.charges && riteStriker()
-        && a.tempo >= riteWordsAp && !riteFoeNear(2) && !approach(s, a)
-        && apply(s, { type: "riteStep", actor: a.id, section: "words" }, { preview: true }).ok) return traceAiReturn("aiDecide:riteWords", ({ type: "riteStep", actor: a.id, section: "words" }));
+      const chant = (!best || best.sc <= 0) && !a.riteAugment?.charges && riteStriker() && !digRows.length && !riteFoeNear(2) && !advance() && riteChant();   // the two steps are tried out last, after the cheap checks
+      if (chant) return traceAiReturn(chant.section === "words" ? "aiDecide:riteWords" : "aiDecide:riteSigns", ({ type: "riteStep", actor: a.id, section: chant.section }));
       if (a.rite?.steps?.length && !a.riteAugment?.charges && riteSpend
         && apply(s, { type: "riteComplete", actor: a.id }, { preview: true }).ok) return traceAiReturn("aiDecide:riteSeal", ({ type: "riteComplete", actor: a.id }));
       if (a.riteAugment?.charges > 0 && riteSpend && !a.riteAugment.checked?.[riteSpend.ability]
         && apply(s, { type: "riteToggle", actor: a.id, ability: riteSpend.ability }, { preview: true }).ok) return traceAiReturn("aiDecide:riteMark", ({ type: "riteToggle", actor: a.id, ability: riteSpend.ability }));
+      // Treasure Dig TD3 (T12): the Hunter — and Greedy or Collector units — work the ground when the fight
+      // leaves them alone (readiness above). Survey first when one turn holds both prices and no rumor or cache
+      // is live; then the likeliest tile. Ladder-filler with one within-2 gate for all three (Fiddlehead AP:
+      // yes to all three); no valuation, AR2 does the choosing.
+      if (digger && digRows.length && (!best || best.sc <= 0)) {
+        const entry = a.character === "treasure_hunter" && availableAbilities(s, a.id).find((x) => x.id === "survey");
+        const survey = entry?.affordable
+          && candidates(s, a.id).find((c) => c.type === "ability" && ab(c.ability)?.effect === "survey" && apply(s, c, { preview: true }).ok);
+        const rumorLive = (s.rumors || []).some((r) => r.ownerSide === a.side && r.expiresRound > s.round)
+          || (s.caches || []).some((c) => c.side === a.side && !c.proved);
+        const bothPrices = survey && entry && H.Dig?.cost && a.tempo >= (entry.m.tempoCost ?? 0) + H.Dig.cost(s, a);
+        if (bothPrices && !rumorLive) return traceAiReturn("aiDecide:digSurvey", survey);
+        const pick = digRows.map((c) => ({ c, odds: H.Dig?.odds?.(s, a, c.at[0], c.at[1]) ?? 0 })).sort((x, y) => y.odds - x.odds)[0].c;
+        return traceAiReturn("aiDecide:digGround", pick);
+      }
       { const St = s.rules.stance;   // Kenjutsu K5: take a threatened stance over a lesser attack — a scheduled heavy covering this unit names its line, otherwise an adjacent foe's grab reach means middle (grabs meet any guard; middle also covers most strikes)
         if (St?.on && !a.status?.stance && !a.status?.soothed && !a.dream && !a.summon && a.controller !== "player" && a.tempo >= (St.ap || 0)
           && (!best || best.sc <= 0)) {   // last resort only, like the idle meditation below: any positive attack outranks a guard (cactus SA4c3, courageous T20)
@@ -1232,7 +1270,7 @@
           if (pick && (worth > sc || seededChance(`${s.seed}:${a.id}:imitate:${s.round}`) < 0.5)) return traceAiReturn("aiDecide:imitateWorth", pick);
         }
       }
-      if (canMeditate && (!best || best.sc <= 0) && (Spirit()?.canAdmin(s, a) ?? true) && seededChance(`${s.seed}:${a.id}:med:${s.round}`) < MED.idleGate && !approach(s, a)
+      if (canMeditate && (!best || best.sc <= 0) && (Spirit()?.canAdmin(s, a) ?? true) && seededChance(`${s.seed}:${a.id}:med:${s.round}`) < MED.idleGate && !advance()
         && apply(s, { type: "meditate", actor: a.id }, { preview: true }).ok) return traceAiReturn("aiDecide:L559", ({ type: "meditate", actor: a.id }));
       if (!best || best.sc <= (Spirit()?.holdThreshold(s, a) || 0)) {
         const holdingExit = s.modeSetup?.mode === "escape" && a.side === "enemy" && s.modeSetup.guard?.tiles?.some(([x,y])=>Math.abs(x-a.x)+Math.abs(y-a.y)<=INTERDICT.holdWithin);   // C12: on or beside its post, it does not chase
@@ -1252,7 +1290,7 @@
           if (step) return traceAiReturn("ford-approach", step);
         }
         const armed = armUp(s, a, holdingExit); if (armed) return traceAiReturn("aiDecide:armUp", armed);
-        const app = !holdingExit && approach(s, a); if (app) return traceAiReturn("aiDecide:L570", (app));
+        const app = !holdingExit && advance(); if (app) return traceAiReturn("aiDecide:L570", (app));
         const seat = H.Interact?.sit(s, a, H); if (seat && apply(s, seat, { preview: true }).ok) return traceAiReturn("aiDecide:sit", seat);
         if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= H.guardAp(s, a) && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L571", ({ type: "guard", actor: a.id }));
         return traceAiReturn("aiDecide:L572", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id }));
@@ -1613,6 +1651,15 @@
           const cureChoices = ab(x.id)?.cureChoices;
           if (cureChoices) return Object.keys(cureChoices).map((cureChoice) => ({ opts: { cureChoice }, tg: targeting(s, id, x.id, { cureChoice }) })).filter((v) => v.tg.legal.length);
           if (x.id === "fourForces") return ["thrust", "drag", "lift", "weight"].map((force) => ({ opts: { force }, tg: targeting(s, id, x.id) })).filter((v) => v.tg.legal.length);   // the Aviator picks a force
+          if (x.id === "labyrinth") {   // C1: the outer gap faces away from the nearest foe; near an edge that gap can be off the map, so a side gap is tried next, and never the foe's own side.
+            const near = foes.length ? foes.slice().sort((p, q) => dist(s, a.x, a.y, p.x, p.y) - dist(s, a.x, a.y, q.x, q.y))[0] : null;
+            const dx = near ? a.x - near.x : 0, dy = near ? a.y - near.y : 0, wide = Math.abs(dx) >= Math.abs(dy);
+            const ew = dx >= 0 ? ["east", "west"] : ["west", "east"], ns = dy >= 0 ? ["south", "north"] : ["north", "south"];
+            const gaps = !near ? ["north"] : wide ? [ew[0], ...ns] : [ns[0], ...ew];
+            const mine = (tg) => tg.legal.some((t) => { const u = H.actorAt(s, t.at[0], t.at[1]); return u && u.side === a.side; });
+            for (const gap of gaps) { const tg = targeting(s, id, x.id, { gap }); if (mine(tg)) return [{ opts: { gap }, tg }]; }
+            return [];
+          }
           if (x.id === "ulaula") { const gears = a.birdMountain?.vows?.neverQuench ? [2, 3, 4, 5] : [2, 3, 4]; return gears.map((gear) => ({ opts: { gear }, tg: targeting(s, id, x.id) })).filter((v) => v.tg.legal.length); }   // ʻUlaʻula picks a gear (2026-10-22)
           if (x.id === "clip") return ["cover", "membrane", "wallProtection10", "thorns", "absorbOneLine"].map((fragment) => ({ opts: { fragment }, tg: targeting(s, id, x.id, { fragment }) })).filter((v) => v.tg.legal.length);
           if (x.id === "juxtapose") return (a.heldFragments || []).map((f) => ({ opts: { fragmentId: f.id }, tg: targeting(s, id, x.id, { fragmentId: f.id }) })).filter((v) => v.tg.legal.length);
@@ -3495,6 +3542,16 @@
       const safe = (o) => { if (routeCrossesKnownTrap(s, a, o.to)) return false; const r = apply(s, { type: "move", actor: a.id, to: o.to }, { preview: true }), u = r.ok && r.state.actors[a.id]; return u && !u.defeated && u.lf >= a.lf; };
       const act = H.Interact.arm(s, a, H, { walks: () => stay ? [] : moveOptions(s, a.id), left: (x, y) => walkApTo(s, { ...a, x, y }, foe), safe });
       return act && (act.type === "move" || apply(s, act, { preview: true }).ok) ? act : null;
+    }
+    // Back Rank (PP3). One tile behind the front line is enough. Deeper ground buys nothing.
+    function rankBehind(s, a, allies, foes) {
+      const line = allies.filter((u) => !u.notArrived && !u.escaped && H.Instinct.standing(u));
+      if (!line.length) return null;
+      const threats = foes.filter((t) => visibleFoe(s, a, t));
+      if (!threats.length) return null;
+      const range = (x, y) => Math.min(...threats.map((u) => dist(s, x, y, u.x, u.y)));
+      const rear = Math.min(...line.map((u) => range(u.x, u.y))) + 1;
+      return (x, y) => Math.max(0, rear - range(x, y));
     }
     function approach(s, a, toward = null) {
       if (!toward && canPursueDeep(s, a)) {   // BD2: Swimmer/water-breathing pursuer walks to nearest water tile to dive

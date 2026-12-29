@@ -174,6 +174,8 @@
       if (!tgt || !(lost > 0)) return;
       if (tgt.dance) H.FireDance?.onDamage(s, tgt);   // Fire Dance D1/D2: Flame any-hit break; Lava centre-hit break (even in preview)
       if (s.preview) return;
+      // RT4: the shared post-loss hook also sees a split hit, poison, coil, traps and bleeding.
+      if (s.tandemSigils) summonRules.Trial.afterHarm(s, tgt, log);
       const profile = concentrationProfile(s, tgt, lost);
       const { K, kMul, holdChance: p } = profile;
       const roll = (what) => {
@@ -313,6 +315,14 @@
       log(s, { kind: "spare", actor: src.id, target: tgt.id, text: `${src.name} will not be the one: ${tgt.name} is left at 1 LF.` });
       return true;
     }
+    // Benevolent Restraint (Aya Kisaragi AK1, R-20261205-96): the same seat again. It spares a foe once and gives it the chance to leave (engine/held-fire.js).
+    function restraintSpare(s, src, tgt) {
+      if (!src || src.id === tgt.id || src.side === tgt.side || tgt.kind === "asset" || !H.hasTrait(src, "benevolentRestraint") || tgt.offeredMercy) return false;
+      tgt.lf = 1; tgt.offeredMercy = true;
+      log(s, { kind: "spare", actor: src.id, target: tgt.id, text: `${src.name} will not finish it: ${tgt.name} is left at 1 LF.` });
+      H.HeldFire.mercy(s, src, tgt);
+      return true;
+    }
     // Latch Dose (hot-build cuts F2, Florence): a foe's ranged hit (a line, signal, routed or field delivery
     // from 2+ tiles; never a Strike or a contact hit, never her own side's fire) on her, or on an ally within
     // 2 of her, banks part of the LF it took as Dose (max 12): half when her field is down (a substrate stamp
@@ -377,6 +387,13 @@
         if (why) log(s, { kind: "effect", actor: u.id, tiles: [[u.x, u.y]], text: `${u.name} loses ${s.rules.stance.names[st.line]}: ${why}.` });
       }
     }
+    // The Labyrinth (Math Combat C1): a fallen caster's hedges go with them.
+    function clearMaze(s, fallen) {
+      const mine = (s.arena.objects || []).filter((o) => o.labyrinth && o.owner === fallen.id);
+      if (!mine.length) return;
+      s.arena.objects = s.arena.objects.filter((o) => !mine.includes(o));
+      log(s, { kind: "expire", actor: fallen.id, tiles: mine.map((o) => [o.x, o.y]), text: `${fallen.name}'s maze falls with them.` });
+    }
     // A crew stays tied if the captain falls, whether to a direct hit or her
     // share of one. Each new round spends a remaining turn (turns.js).
     function releaseOwnedStatuses(s, fallen) {
@@ -423,6 +440,7 @@
       // A bleed-out skips the who-may-hit gates: the wound was dealt when the bleed was applied, this only finishes it.
       if (!opts.bleedOut && (H.Tourist?.is(src) || H.Pip?.is(src)) && src.id !== tgt?.id) return 0;
       if (!opts.bleedOut && (H.PostHuman.blocked(s, src, tgt) || H.Civilian.blocked(s, src, tgt) || H.Visitors?.blocked(s, src, tgt) || H.Factions.blocked(s, src, tgt))) return 0;   // Post-Humanity, civilians, visitors — and heroes, who only fight villains
+      if (H.HeldFire?.answers(s, src, tgt, inst, potency)) return 0;   // the foe she spared attacks her: her shot goes first (engine/held-fire.js)
       let preHitHostile = null;   // Stunning Restraint: impact-time hostility for the rider, before attacked() below marks this hit
       if (!opts.bleedOut) {   // a bleed-out (stealth.js) only finishes the drain: no new attack, no standoff reset
         preHitHostile = [...(s.civilians?.hostileTo || [])];
@@ -686,8 +704,10 @@
         if (!tk.transcended && (tk.immune.length >= 2 || takeoffBonus(tgt) >= 6)) { tk.transcended = s.round; log(s, { kind: "transcend", actor: tgt.id, text: `${tgt.name} transcends: every opponent now fears it most.`, why: ["2 immunities or takeoff +6: fear aggro."] }); H.PostHuman.join(s, tgt); }
         if (tk.transcended && !tk.completed && tk.immune.length >= 4 && takeoffBonus(tgt) >= 10) { tk.completed = s.round; log(s, { kind: "effect", actor: tgt.id, text: `${tgt.name} completes its takeoff: the bonus doubles. Run.`, why: ["4 immunities and takeoff +10: the runaway bad end."] }); }
       }
-      if (src && tgt.exploited?.by === src.id && tgt.exploited.damageType === damageType) { mult *= tgt.exploited.multiplier; notes.push(`Observed weakness exploited: ${C.damageTypes[damageType]?.name || damageType} damage ×${tgt.exploited.multiplier}.`); tgt.exploited = null; }
-      else { const m = potency > 0 ? H.InsightMarks?.live(src, tgt) : null; if (m && m.damageType === damageType) { const htr = Math.min(2, tgt.perkMods?.ranks?.hardToRead || 0), mul = Math.max(1, +(m.multiplier - 0.1 * htr).toFixed(2)); mult *= mul; notes.push(`${src.name} presses the weakness it marked: ${C.damageTypes[damageType]?.name || damageType} damage ×${mul}.`); delete tgt.insightMarks[src.id]; } }   // claude-ai-insight-spec IN1/INp
+      // WF1: a weakness the hero has found pays on every matching hit of their own. Never an ally's, a summon's or a foe's: those mark (below).
+      const found = potency > 0 && src?.id === "player" && src.side !== tgt.side ? s.rules.foundWeakness : null;
+      if (found && H.insightRules?.foundWeaknesses(s.insight?.decks?.[tgt.id], s.insight?.knowledge?.player?.[tgt.id]?.revealed, (id) => H.hasTrait(tgt, id)).includes(damageType)) { mult *= found.mul; notes.push(`Known weakness: ${(C.damageTypes[damageType]?.name || damageType).split("· ").pop()} damage ×${found.mul}.`); }
+      { const m = potency > 0 ? H.InsightMarks?.live(src, tgt) : null; if (m && m.damageType === damageType) { const htr = Math.min(2, tgt.perkMods?.ranks?.hardToRead || 0), mul = Math.max(1, +(m.multiplier - 0.1 * htr).toFixed(2)); mult *= mul; notes.push(`${src.name} presses the weakness it marked: ${C.damageTypes[damageType]?.name || damageType} damage ×${mul}.`); delete tgt.insightMarks[src.id]; } }   // claude-ai-insight-spec IN1/INp
       if (src && tgt.status.tauntProtection?.source === src.id) { mult *= tgt.status.tauntProtection.multiplier; notes.push(`Taunt braces against this source: damage ×${tgt.status.tauntProtection.multiplier}.`); }
       if(tgt.status.exposed&&src?.id!==(tgt.status.exposed.by??tgt.status.exposed.owner)){mult*=1.25;notes.push(tgt.status.exposed.why||"Long View leaves its caster exposed: incoming damage ×1.25 until their next turn.");}
       if (tgt.status.teaBreach && src?.id === tgt.status.teaBreach.by && s.round <= tgt.status.teaBreach.until && inst?.ability !== "strike" && potency > 0) { potency += tgt.status.teaBreach.potencyAdd; notes.push(`Tea Breach: ${src.name}'s technique lands +${tgt.status.teaBreach.potencyAdd} potency.`); }
@@ -845,7 +865,7 @@
           dmg = shareOf.get(tgt.id);
           sharedVictims.forEach((u, i) => {
             const share = shareOf.get(u.id), beforeShare = u.lf;
-            u.lf = Math.max(AB()?.bleedFloor(s, u, abDeps()) || 0, u.lf - share); u.lastDamageType = damageType; concentrationCheck(s, u, beforeShare - u.lf); H.Instinct.painCheck(s, u, beforeShare - u.lf);
+            u.lf = Math.max(AB()?.bleedFloor(s, u, abDeps()) || 0, u.lf - share); u.lastDamageType = damageType; concentrationCheck(s, u, beforeShare - u.lf); H.Instinct.painCheck(s, u, beforeShare - u.lf); H.Interact?.eggHit(s, u, beforeShare - u.lf, H);
             if (src?.id && src.id !== u.id && beforeShare > u.lf) u.lastHit = { by: src.id, round: s.round };   // C6 retaliation: remember who hurt you
             if (potency > 0 && beforeShare > u.lf) u.ego = Math.min(1, Math.max(0, (u.ego ?? 0.5) - (mult >= 0.99 ? 0.12 : 0.03)));   // C7 ego
             H.steadyNerve?.(s, u);
@@ -972,7 +992,7 @@
       if (tookFor && !s.preview && src && ClassRuntime?.arctic?.mayInspire(s, tgt, aimed)) { const c = JSON.parse(JSON.stringify(s)); c.preview = true; ClassRuntime.arctic.saved(s, tgt, aimed, hit(c, c.actors[src.id], c.actors[aimed.id], inst, potency0, why, { ...opts, noRedirect: true }), classH()); }   // the Arctic Guardian (AG1, R-20261206-09): replay the hit on the ally, on a copy, unredirected, from the potency it came in with; would it have downed the ally? (dmg may be 0: a hit her ward eats whole still saved the ally)
       if (tookFor && dmg > 0 && !s.preview) { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onProtect(s, tookFor, H); }   // admiration: the intercept ate it for a friend
       if (physicallyBlocked) H.Support.grant(s, tgt, "block", "physically blocking an incoming attack");
-      if (before > tgt.lf) { concentrationCheck(s, tgt, before - tgt.lf); H.Instinct.painCheck(s, tgt, before - tgt.lf); }   // after the damage line: a hit that gets through tests focus (a fully warded one does not)
+      if (before > tgt.lf) { concentrationCheck(s, tgt, before - tgt.lf); H.Instinct.painCheck(s, tgt, before - tgt.lf); H.Interact?.eggHit(s, tgt, before - tgt.lf, H); }   // after the damage line: a hit that gets through tests focus (a fully warded one does not)
       if (src && tgt.summon?.pact && src.id === tgt.summon.pact.owner && src.id !== tgt.id && tgt.lf < before && !tgt.defeated && s.pactActive?.line === tgt.summon.pact.line) {
         const pl = tgt.summon.pact.line; s.pactActive = null; tgt.defeated = true; tgt.defeatedBy = src.id;
         (s.pactCodes ||= []).push({ type: "pactBreach", line: pl, kind: "friendly-fire" });
@@ -988,7 +1008,8 @@
         const L = typeof module === "object" && module.exports ? require("../investor/ledger.js") : globalThis.ConceptCombatInvestorLedger;
         L.closeLedger(s, tgt, { ...H, log }, `${tgt.name} is destroyed.`, "destroyed");
       }
-      if (tgt.lf <= 0 && !tgt.defeated && !gentleSpare(s, src, tgt) && !doNoHarmSpare(s, src, tgt, before) && !H.States?.beforeDefeat(s, tgt, classH()) && !H.transmigrate?.(s, tgt) && !TandemAnswer()?.keepUp(s, tgt) && !(!opts.bleedOut && TandemAnswer()?.offer(s, tgt, src, log))) {   // the Tamer wakes in his vessel   // Bonds: The Retinue Rises   // Martial Artist: zenkai survival (Mala, 2026-10-22)
+      const lethal = tgt.lf <= 0 && !tgt.defeated;
+      if (lethal && !gentleSpare(s, src, tgt) && !doNoHarmSpare(s, src, tgt, before) && !restraintSpare(s, src, tgt) && !H.States?.beforeDefeat(s, tgt, classH()) && !H.transmigrate?.(s, tgt) && !TandemAnswer()?.keepUp(s, tgt) && !(!opts.bleedOut && TandemAnswer()?.offer(s, tgt, src, log))) {   // the Tamer wakes in his vessel   // Bonds: The Retinue Rises   // Martial Artist: zenkai survival (Mala, 2026-10-22)
         tgt.defeated = true; delete tgt.status.playingDead; tgt.defeatedBy = opts.label !== "Burial" && src && src.id !== tgt.id ? src.id : null; for (const e of (H.Sealing?.onSealerDown?.(s, tgt) || [])) log(s, { kind: "seal", actor: e.foe, text: e.text });   // the killer, for the corpse (ritual burial; revenge later)   // W2.3: a dead sealer's binds drop
         if (civilianHarm) civilianHarm.killed = true;
         if (tgt.defeatedBy && !s.preview && s.actors[tgt.defeatedBy]?.side === "player" && (tgt.traits || []).some((t) => (t?.id || t) === "divine") && !(s.cls ||= {}).divineFell) { s.cls.divineFell = true; H.Rep?.addRep(s, "divinity", -5, `${tgt.name} was of the gods.`); }   // Divine DV1: the gods watch, once a battle
@@ -1024,10 +1045,14 @@
         if (tgt.summon?.order) { tgt.summon.order = null; tgt.summon.holdPosition = false; log(s, { kind: "summonOrder", actor: tgt.id, text: `${tgt.name}'s committed ultimate is cancelled because the summon fell before its next turn.` }); }
         if (tgt.dream?.key) recordMirrorEvent(s, { kind: "dream", monster: tgt.dream.key, via: "defeat" });
         s.barriers = s.barriers.filter((b) => b.owner !== tgt.id);
+        clearMaze(s, tgt);   // C1: the caster's defeat clears its maze
         releaseOwnedStatuses(s, tgt);
         for (const ev of s.scheduled.filter((e) => e.owner === tgt.id)) log(s, { kind: "cancel", text: `${tgt.name}'s pending ${ev.inst.name} is cancelled (its owner fell).` });
         s.scheduled = s.scheduled.filter((e) => e.owner !== tgt.id);
         checkOutcome(s);
+      } else if (lethal && s.tandemSigils) {
+        // RT4: a spare or transmigration may leave a survivor after the loss check. An offered Answer is still undecided.
+        summonRules.Trial.afterHarm(s, tgt, log);
       }
       if (tgt.defeated && src && tgt.kind !== "asset") H.fruitKilled?.(s, src, tgt, inst);   // Sinkerfruit (respec S1b): a kill the engine let stand, with the borrowed move
       if (src && tgt && src.id !== tgt.id && s.actors[src.id]) H.mysteryAttacked?.(s, tgt, src, before - tgt.lf);   // MCR-02: springs only after the damage/survival/defeat decision is final (defeated victims don't spring)
@@ -1037,6 +1062,7 @@
         { const OD = typeof module === "object" && module.exports ? require("../spirit/orders.js") : globalThis.ConceptCombatOrders; OD?.onDeath(s, u, H); }
         lootDrop(s, null, u);   // killerless death: ground delivery only
         s.barriers = s.barriers.filter(b => b.owner !== u.id);
+        clearMaze(s, u);   // C1: the shared-burden dead lose their mazes too
         releaseOwnedStatuses(s, u);
       }
       // Exposed detonates a mark early at half strength (Muse-2 interactions): the opening spends the threshold before it matures.

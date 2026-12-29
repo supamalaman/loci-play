@@ -116,6 +116,8 @@
           if (a.defeated) break;
           if (!H.Kaipo?.is(a)) provokeOpportunity(s, a, prev, [x, y]);   // nobody swings at Kaipo
           if (a.defeated) break;
+          H.HeldFire?.crossed(s, a, prev, from);   // Held Fire's watched tile: read at every step, so walking through it counts
+          if (a.defeated) break;
         }
         if (!a.defeated && gate?.has(key(a.x, a.y))) log(s, { kind: "status", actor: gate.get(key(a.x, a.y)).id, target: a.id, text: `Gate Stands: ${a.name} walks up to ${gate.get(key(a.x, a.y)).name} and stops.`, why: ["A walk that steps next to the Tofu Warden ends there."] });
         delete a.waterRunning;   // True Super Speed: the run is over; wherever it ended, water counts again
@@ -138,10 +140,11 @@
             hit(s,hunter,a,{ability:"feignedRetreat",name:"Feigned Retreat",concept:"deception",delivery:"contact",damageType:"albedo",tier:"refined"},ambush.potency,["The opponent ended a move closer during the ambush window."]);
           }
         }
+        H.HeldFire?.entered(s,a,from);   // Aya's mercy watch and Safe Passage (engine/held-fire.js)
         if(!a.defeated&&ClassRuntime?.arctic)ClassRuntime.arctic.lineEnd(s,a,classH());   // the Arctic Guardian's frost line (AG1): the end of a walk inside it takes the bite
         if(!a.defeated&&!H.Kaipo?.is(a)&&a.side!=="bystander")for(const watcher of Object.values(s.actors)){   // Overwatch (Muse-2): a foe stepping from outside to inside the watched ring eats the snapshot
           const ow=watcher.status.overwatch;
-          if(!ow||ow.expiresAt<=watcher.ownerTurns||watcher.defeated||watcher.side===a.side||watcher.id===a.id||H.Christmas?.holds(s,watcher,a))continue;
+          if(!ow||ow.source||ow.expiresAt<=watcher.ownerTurns||watcher.defeated||watcher.side===a.side||watcher.id===a.id||H.Christmas?.holds(s,watcher,a))continue;
           if(dist(s,from[0],from[1],watcher.x,watcher.y)<=ow.range||dist(s,a.x,a.y,watcher.x,watcher.y)>ow.range)continue;
           const conc=a.status.concealed; if(conc&&(conc.until==null||conc.until>=a.ownerTurns))continue;   // concealed: never seen entering
           if(!hasSight(s,watcher.x,watcher.y,a.x,a.y))continue;   // walls still hide the approach
@@ -151,7 +154,7 @@
         }
         if (ClassRuntime?.moved && !s.preview) ClassRuntime.moved(s, a, from, traversed, classH());   // Ranger: the route just walked is a readable trail
         if (a.character === "odysseus") a.walked = [...new Set([...(a.walked || []), ...traversed.map(([x,y]) => key(x,y))])];
-        log(s, { kind: "move", actor: a.id, path: traversed, cost: spent, text: `${a.name} moves ${spent} move point${spent === 1 ? "" : "s"} to (${a.x},${a.y}).` });
+        log(s, { kind: "move", actor: a.id, path: traversed, cost: spent, text: a.defeated ? `${a.name} got as far as (${a.x},${a.y}) before falling.` : `${a.name} moves ${spent} move point${spent === 1 ? "" : "s"} to (${a.x},${a.y}).` });
         if (!a.defeated) H.consumeDirective(s, a, [a.x, a.y], !!(dirOpen && !dirObeys));   // directives (machine P2): obeyed or defied, the move spends it
         if (!a.defeated) H.refundMove(s, a, route);   // movement money (machine P1): a completed walk pays refunds
         if (a.status.heldTones && a.walkedThisTurn > (C.concepts.solfeggio?.tones.moveBreak ?? 2)) {   // Solfeggio: moving breaks the hold
@@ -181,6 +184,7 @@
         a.x = tx; a.y = ty; a.moved = true; a.movedRound = s.round; delete a.status.sampleTray; if (!s.preview) ClassRuntime?.mise?.moved(s, a, classH());
         applyFall(s, a, a, fromHeight, heightAt(s, tx, ty), true, "jumping"); applyEntryEffects(s, a, a, tx, ty, "enters", from);
         if (!a.defeated) provokeOpportunity(s, a, from, [tx, ty]);
+        H.HeldFire?.crossed(s, a, from, from); H.HeldFire?.entered(s, a, from);
         if (!a.defeated && ClassRuntime?.arctic) ClassRuntime.arctic.lineEnd(s, a, classH());   // AG1 (T3b): a jump that lands inside the frost line is bitten too
         log(s, { kind: "jump", actor: a.id, path: [from, [tx, ty]], text: `${a.name} jumps down ${drop} levels to (${tx},${ty}).` });
       },
@@ -199,6 +203,7 @@
         log(s, { kind: "climb", actor: a.id, path: [from, [tx, ty]], text: `${a.name} climbs ${rise} levels to (${tx},${ty}); the climb uses the main action.` });
         applyEntryEffects(s, a, a, tx, ty, "enters", from);
         if (!a.defeated) provokeOpportunity(s, a, from, [tx, ty]);
+        H.HeldFire?.crossed(s, a, from, from); H.HeldFire?.entered(s, a, from);
         if (!a.defeated && ClassRuntime?.arctic) ClassRuntime.arctic.lineEnd(s, a, classH());   // AG1: a climb that ends inside the frost line is bitten too
       },
       disengage(s, a) {   // provisional 15 AP: the rest of this turn, leaving a reach draws no opportunity attack

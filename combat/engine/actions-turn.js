@@ -89,7 +89,7 @@
         const multiplier = 1 - reduction; a.guardUsedThisTurn = true;
         if (H.tenantRent?.(s, a)) return;   // Exile tenancy: the first Guard of the battle is her keep: paid, and no guard forms (engine/tenancy.js)
         a.status.guard = { label: "Guard", owner: a.id, expiresAt: a.ownerTurns + 1, multiplier };
-        if (a.status.overwatch) { a.status.overwatch = null; log(s, { kind: "effect", actor: a.id, text: `${a.name} drops the watch to guard.` }); }   // Overwatch (Muse-2): guarding ends the watch
+        if (H.HeldFire.handsFull(a)) { a.status.overwatch = null; log(s, { kind: "effect", actor: a.id, text: `${a.name} drops the watch to guard.` }); }   // Overwatch (Muse-2): guarding ends the watch
         log(s, { kind: "act", actor: a.id, text: `${a.name} guards: ${Math.round(reduction * 100)}% incoming LF reduction (×${multiplier.toFixed(2)}), scaling with tempo remaining, until their next turn start.` });
         if (Bonds) Bonds.afterGuard(s, a, classH());   // Bonds: Always by Your Side
         hermitCharge(s, a, "guard");   // Blocking
@@ -105,7 +105,7 @@
         if (Vows) { const no = Vows.gate(s, a, "guard", null, act, { log }); if (no) return no; }
         const spendError = spendTempo(s, a, St.ap, name); if (spendError) return spendError;
         a.status.stance = { label: name, owner: a.id, line: act.line, sinceRound: s.round, at: [a.x, a.y] };
-        if (a.status.overwatch) { a.status.overwatch = null; log(s, { kind: "effect", actor: a.id, text: `${a.name} drops the watch to take a stance.` }); }
+        if (H.HeldFire.handsFull(a)) { a.status.overwatch = null; log(s, { kind: "effect", actor: a.id, text: `${a.name} drops the watch to take a stance.` }); }
         log(s, { kind: "act", actor: a.id, ability: "stance", tiles: [[a.x, a.y]], text: `${a.name} takes ${name}, the ${act.line} guard.`, why: [`Attacks that come in ${act.line} do half damage for as long as the stance lasts. Being grabbed, thrown or routed ends it.`] });
       },
       // Invisible Strings (Magenta MS2): hold the charges back or let them slip blows (free), and cut a string from beside what it holds.

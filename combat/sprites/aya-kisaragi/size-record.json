@@ -1,0 +1,306 @@
+{
+ "footprint_tiles": 1,
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    162,
+    284
+   ],
+   "opaque_box": [
+    4,
+    7,
+    158,
+    276
+   ],
+   "opaque_h": 269,
+   "foot": [
+    81.0,
+    276
+   ],
+   "sha256": "295e070ca10a132529d00464939ca4f44a7cee3f5a6d3306bc9bcaccab34d3be"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    218,
+    315
+   ],
+   "opaque_box": [
+    4,
+    4,
+    201,
+    310
+   ],
+   "opaque_h": 306,
+   "foot": [
+    109.0,
+    310
+   ],
+   "sha256": "411ca284db9f1519272fcf0bc07a2f8cb4573bf4fbce9df56b68068542a2d235"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    296,
+    300
+   ],
+   "opaque_box": [
+    8,
+    4,
+    292,
+    295
+   ],
+   "opaque_h": 291,
+   "foot": [
+    148.0,
+    295
+   ],
+   "sha256": "a9ba4961a99878f9c41882e6d35a07dcc15aebb4f3f9779c2d4a4d1c3bc60f2e"
+  },
+  "cast.png": {
+   "pixel_size": [
+    296,
+    300
+   ],
+   "opaque_box": [
+    8,
+    4,
+    292,
+    295
+   ],
+   "opaque_h": 291,
+   "foot": [
+    148.0,
+    295
+   ],
+   "sha256": "a9ba4961a99878f9c41882e6d35a07dcc15aebb4f3f9779c2d4a4d1c3bc60f2e"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    175,
+    293
+   ],
+   "opaque_box": [
+    6,
+    4,
+    171,
+    284
+   ],
+   "opaque_h": 280,
+   "foot": [
+    87.5,
+    284
+   ],
+   "sha256": "3157bb56a496630083765e680f6fc3bd011bc7e743142f119dcfe0cb1045b200"
+  },
+  "face-angry.png": {
+   "pixel_size": [
+    261,
+    296
+   ],
+   "opaque_box": [
+    4,
+    4,
+    257,
+    292
+   ],
+   "opaque_h": 288,
+   "foot": [
+    130.5,
+    292
+   ],
+   "sha256": "7d808dc4f2dbbf1f1c139e98e4e8d594a4f4bb02bcb4b71a4201549f0cb7182d"
+  },
+  "face-happy.png": {
+   "pixel_size": [
+    260,
+    297
+   ],
+   "opaque_box": [
+    4,
+    4,
+    256,
+    293
+   ],
+   "opaque_h": 289,
+   "foot": [
+    130.0,
+    293
+   ],
+   "sha256": "f2c2a22f3fe1b30b30fd27cbcb196e00486ba641bb662e2879a53602b7c2ac00"
+  },
+  "face-neutral.png": {
+   "pixel_size": [
+    325,
+    333
+   ],
+   "opaque_box": [
+    4,
+    4,
+    321,
+    329
+   ],
+   "opaque_h": 325,
+   "foot": [
+    162.5,
+    329
+   ],
+   "sha256": "1453259553ead425d6b72f29094b7a9a76fa6dbd0aeede1f432268345694adf4"
+  },
+  "face-sad.png": {
+   "pixel_size": [
+    237,
+    293
+   ],
+   "opaque_box": [
+    4,
+    4,
+    233,
+    289
+   ],
+   "opaque_h": 285,
+   "foot": [
+    118.5,
+    289
+   ],
+   "sha256": "f4abdee8b94c3eabee0a2078cb2487295ce65f7b477638aa6e5a21d9de4feb1a"
+  },
+  "face-surprised.png": {
+   "pixel_size": [
+    274,
+    295
+   ],
+   "opaque_box": [
+    4,
+    4,
+    270,
+    291
+   ],
+   "opaque_h": 287,
+   "foot": [
+    137.0,
+    291
+   ],
+   "sha256": "02031f8c1dd75f751cf14aba341496d716c98636254934dd9aa0641b1ddb9fb9"
+  },
+  "idle.png": {
+   "pixel_size": [
+    120,
+    312
+   ],
+   "opaque_box": [
+    5,
+    4,
+    116,
+    305
+   ],
+   "opaque_h": 301,
+   "foot": [
+    60.0,
+    305
+   ],
+   "sha256": "28d88bc9fbb2d4fdc2d4ee188f98c86b80f504879c06f166dbbb41e948202a72"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    153,
+    268
+   ],
+   "opaque_box": [
+    4,
+    4,
+    147,
+    260
+   ],
+   "opaque_h": 256,
+   "foot": [
+    76.5,
+    260
+   ],
+   "sha256": "c75aa3c2101fb72804efb85573e1e212aa4e1b7401642bfa72aae7e895849d43"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    180,
+    187
+   ],
+   "opaque_box": [
+    4,
+    6,
+    175,
+    177
+   ],
+   "opaque_h": 171,
+   "foot": [
+    90.0,
+    177
+   ],
+   "sha256": "eb63030918243face8de33cd56cfbe4fb8b6daa29c150cd928e9df14ef857dcb"
+  },
+  "punch.png": {
+   "pixel_size": [
+    245,
+    302
+   ],
+   "opaque_box": [
+    4,
+    5,
+    240,
+    295
+   ],
+   "opaque_h": 290,
+   "foot": [
+    122.5,
+    295
+   ],
+   "sha256": "8272af1f04ba4d91bf559e17c62ee9ba871365a507e7afbec691bde060301cf4"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    298,
+    314
+   ],
+   "opaque_box": [
+    6,
+    9,
+    294,
+    309
+   ],
+   "opaque_h": 300,
+   "foot": [
+    149.0,
+    309
+   ],
+   "sha256": "b839dee4e663cfe837f5e16affdc410c447f87f95faddced89bc5ba6f3cf8798"
+  },
+  "walk.png": {
+   "pixel_size": [
+    165,
+    309
+   ],
+   "opaque_box": [
+    4,
+    5,
+    161,
+    305
+   ],
+   "opaque_h": 300,
+   "foot": [
+    82.5,
+    305
+   ],
+   "sha256": "eac1d131ff41fcb72724417dfb6c8e162e4b294a40c28f730a8d0ea0ac661a81"
+  }
+ },
+ "size_class": "person",
+ "source": "Silver-Haired RPG Gunner Sprite Sheet.png (Downloads, 2026-12-05)",
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  112,
+  304
+ ],
+ "foot_point": [
+  60,
+  308
+ ],
+ "note": "Gunner, person class, one tile, world_height 1.0 (provisional until the AP places her)."
+}

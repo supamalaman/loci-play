@@ -694,8 +694,8 @@
 .cc-pack-item small { display:block; }
 .cc-pack-item button { padding:6px 10px; }
 #ccPackKaipo img { object-fit:contain; image-rendering:pixelated; }
-#ccKaipoComes { min-width:56px; min-height:40px; }
-#ccKaipoComes[aria-checked="true"] { border-color:#e9c46a; }
+#ccKaipoComes, #ccEggComes { min-width:56px; min-height:40px; }
+#ccKaipoComes[aria-checked="true"], #ccEggComes[aria-checked="true"] { border-color:#e9c46a; }
 .cc-setting-up .cc-graph { z-index:9; width:min(740px,96%); }
 
 /* Attack cinema: a temporary in-window popup; Fast keeps the map presentation. */
@@ -831,6 +831,11 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 
 /* Gaia's regard (account/gaia-bond.js) */
 .cc-gaia-regard { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid #2f4a3a; border-radius: 8px; background: #14201a; }
+.cc-bird-name p, #ccBirdNamed, #ccSheetEgg p { display:flex; align-items:center; gap:10px; margin:0; } /* IX3: the egg and the bird */
+.cc-bird-name .cc-item-icon, #ccBirdNamed .cc-item-icon { width:56px; height:56px; flex-basis:56px; }
+#ccBirdName { flex:1 1 auto; min-width:0; min-height:40px; padding:0 10px; font:inherit; color:#f3efe2; background:#0d1511; border:1px solid #3f6350; border-radius:6px; }
+#ccNameBird { flex:none; width:auto; min-height:40px; padding:0 14px; border:1px solid #e9c46a; border-radius:6px; }
+#ccBirdNamed { font-weight:700; margin:8px 0; }
 .cc-gaia-regard h3 { margin: 0 0 6px; color: #a8d8b0; }
 .cc-gaia-regard ul { margin: 6px 0 0; padding-left: 18px; }
 /* The Monster Bank (Seed Bank SB4) */

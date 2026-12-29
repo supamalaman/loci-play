@@ -433,9 +433,9 @@
       }
     }
   }
+  const pinned = (a) => (a.status?.vestPinned?.until >= a.ownerTurns ? "Pinned: a foe her law holds inside the Binding Vestment cannot move until their next turn ends." : null);
   function beforeMove(s, a) {
-    const pin = a.status?.vestPinned;
-    if (pin && pin.until >= a.ownerTurns) return "Pinned: a foe her law holds inside the Binding Vestment cannot move until their next turn ends.";
+    const pin = pinned(a); if (pin) return pin;
     const x = a.status?.exiled;
     if (x && x.until >= a.ownerTurns) return "Exiled: you crossed the gate as an Outlaw and lose your move until your next turn ends.";
     return null;
@@ -624,5 +624,5 @@
     return null;
   }
 
-  return { warrantRange, contemptOn, contemptSlow, justiceFor, actBegins, actRefused, settleJustice, isDivine, binds, MORTAL_LAW_BINDS, named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, commandments, pickDelivery, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw, onBearerFelled };
+  return { pinned, warrantRange, contemptOn, contemptSlow, justiceFor, actBegins, actRefused, settleJustice, isDivine, binds, MORTAL_LAW_BINDS, named, vesselBy, markVessel, faithful, person, vestmentMul, choirOption, choirSustain, vestments, LAW, IDS, taxes, price, beforeAbility, target, resolve, moved, beforeMove, afterHit, turnStart, aiValue, statutes, commandments, pickDelivery, gates, outlawBy, guilty, breaches, isMagistrate, isLawgiver, evidence, proven, debrief, foundEvidence, fileObjectEvidence, foundObjectEvidence, setOutlaw, onBearerFelled };
 });

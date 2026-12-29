@@ -122,7 +122,7 @@
             if (dc.object) log(s, { kind: "act", actor: a.id, tiles: [[tx, ty]], text: `${a.name} strikes the ${what}, investing ${push}% of a turn for ${roundFn(s)(force)} potency.`, why: ["Anything on the map can be broken.", ...restWhy] });
             else log(s, { kind: "act", actor: a.id, tiles: [[tx, ty]], text: dc.tower ? `${a.name} strikes the ${dc.o.name || dc.o.type} carrying ${dc.owner.name}'s drone tower, investing ${push}% of a turn for ${roundFn(s)(force)} potency.` : `${a.name} strikes ${dc.owner.name}'s data center, investing ${push}% of a turn for ${roundFn(s)(force)} potency.`,
               why: [dc.tower ? "A Strike can hit an object that carries a drone tower: break the anchor and the tower falls." : "A data center is an object a Strike can hit.", ...(dc.agi ? [`${dc.agi.name} runs on it.`] : []), ...restWhy] });
-            H.strikeObject(s, a, dc.o, force, blade0?.damageType || "nigredo");
+            H.strikeObject(s, a, dc.o, force, blade0?.damageType || "nigredo", !!blade0?.destructive);
             ClassRuntime?.magenta?.string?.(s, a, (s.arena.objects || []).find((o) => o.id === dc.o.id), classH(), true);   // Invisible Strings: a thing can be strung too
             if (dc.o.sealedGate) sealedNext()?.syncGates?.(s);
             s.lastClashRound = s.round; return;

@@ -102,6 +102,7 @@
     const here = s.actors[id];
     const guardAction = { type: "guard", actor: id };
     const endAction = { type: "end", actor: id };
+    const terminal = s.arena.terminal && E.actionOptions(s, id, "interact").find((r) => r.act.type === "jackIn" && !r.off);
     const line = heldLine(E, s, id);
     return {
       kind: "turn",
@@ -110,6 +111,7 @@
       distance: foe ? E.geometry.dist(s, here.x, here.y, foe.x, foe.y) : 0,
       line,
       abilities: abilityEntries(E, s, id).filter((a) => !line?.due || a.id === line.id),   // a Freestyle line is delivered or dropped before anything else (actions.js)
+      ...(terminal ? { jackIn: { action: terminal.act, apCost: terminal.price } } : {}),
       advance: gapMove(E, s, id, foe, "near"),
       withdraw: gapMove(E, s, id, foe, "far"),
       guard: accepted(E, s, guardAction) ? { action: guardAction, apCost: E.guardAp?.(s, id) ?? s.rules.actionCosts.guard } : null,

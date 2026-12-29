@@ -11,7 +11,7 @@
     stun: { name: "Stunned", text: "S", color: "#f08c83", icon: "stun", help: "Removes action points at the next turn start, then clears. It does not skip the whole turn." },
     poison: { name: "Poison", text: "☠", color: "#a6d85c", icon: "poison", help: "Loses LF and action points at each turn start. Clears after its remaining ticks; poison alone cannot finish a unit." },
     burning: { name: "Burning", text: "B", color: "#f4a261", icon: "burn", help: "Fire damage at turn start while burning. No fixed duration is recorded." },
-    wrapped: { name: "Wrapped", text: "W", color: "#c9b27c", icon: "stun", help: "Binding Wraps: cannot move on its next turn." },
+    wrapped: { name: "Wrapped", text: "W", color: "#c9b27c", icon: "stun", help: "Binding Wraps: from its next turn it cannot move or dodge, for one turn." },
     infected: { name: "Infected", text: "I", color: "#d85c7a", icon: "bleed", help: "Loses 3 LF per infection tick. Healing clears the infection." },
     seedLodge: { name: "Lodged seeds", text: "✿", color: "#a6d85c", icon: "regrow", help: "Each lodged seed sprouts for damage at the next turn start, then clears." },
     propagule: { name: "Propagule", text: "🌱", color: "#7cc96b", icon: "regrow", help: "A viviparous propagule ripens over two of the mangrove's turns, then drops into nearby shallow water or dry ground as a young mangrove." },
@@ -21,16 +21,16 @@
     parry: { name: "Rebound armed", text: "R", color: "#f4a261", help: "Can catch an eligible incoming delivery. Remains hidden from enemies until disclosed." },
     membrane: { name: "Membrane", text: "M", color: "#8fb3ff", help: "A selective membrane affects eligible deliveries until it expires or ruptures." },
     recovery: { name: "Recovery", help: "Treatment advances at the patient's turn start. Damage interrupts it unless treatment is held through one disturbance." },
-    entangled: { name: "Entangled", help: "Tangled growth: movement reduced while it holds." }, rooted: { name: "Rooted", help: "Movement is unavailable while the binding holds." },
+    entangled: { name: "Entangled", help: "Tangled growth: movement reduced while it holds. With no movement left, no dodge either." }, rooted: { name: "Rooted", help: "No moving and no dodging while the binding holds." },
     stagger: { name: "Staggered", help: "Knocked off stride by a fall: −1 movement while it lasts." }, silenced: { name: "Silenced", help: "That harm channel is refused until your next turn — and no singing." }, choked: { name: "Choked" },
     nigariSlow: { name: "Slowed (nigari)", help: "The Tofu Archer's first shot set like curd: −1 movement until the end of your next turn." },
     reagentSlow: { name: "Slowed (reagent)", help: "A Marine Chemist's Reagent Beam caught you on wet ground: −1 movement until the end of your next turn." },
     sampleTray: { name: "Smells the tofu", help: "The Tofu Yokai's tray: while you stay next to it and until you walk, jump or climb, your next attack must include it (through the end of your next turn)." },
     slowStart: { name: "Slow start", help: "Slow off the mark: movement halved while it lasts." },
-    slimed: { name: "Slimed", help: "Slimed: movement halved; every action costs half again as much." }, grounded: { name: "Grounded", help: "Wet wings: a grounded flyer walks until dry." }, held: { name: "Held", help: "No listed freedoms while the hold lasts. Get out of its reach (or a gaze's sight), hit a clinch or chain holder with Resonance, or wait it out." },
+    slimed: { name: "Slimed", help: "Slimed: movement halved; every action costs half again as much." }, grounded: { name: "Grounded", help: "Wet wings: a grounded flyer walks until dry." }, held: { name: "Held", help: "No listed freedoms while the hold lasts, and no dodge if it takes your movement. Get out of its reach (or a gaze's sight), hit a clinch or chain holder with Resonance, or wait it out." },
     takeRoot: { name: "Rooted", help: "Roots down: forced movement refused while it holds." }, counterHold: { name: "Counter Hold", help: "Holding the clinch: the first dodged contact attack is answered." }, hometown: { name: "Hometown Decision", help: "The town answers: every enemy that damages it is answered." },
     scramble: { name: "Scrambling", help: "Hurt and running: +2 movement and swing-free steps until your next turn." },
-    moveAdd: { name: "Movement boosted", help: "Stride lengthened: movement increased while it lasts." }, rangeBuff: { name: "Range enhanced", help: "Eyes up: line techniques reach farther." }, hyphalNet: { name: "Netted", help: "Caught in a Hyphal Net: it cannot walk on its next turn. Jumps and pushes still move it." }, lockMove: { name: "Movement locked", help: "Pinned: no movement until your next turn." },
+    moveAdd: { name: "Movement boosted", help: "Stride lengthened: movement increased while it lasts." }, rangeBuff: { name: "Range enhanced", help: "Eyes up: line techniques reach farther." }, hyphalNet: { name: "Netted", help: "Caught in a Hyphal Net: it cannot walk on its next turn. Jumps and pushes still move it." }, lockMove: { name: "Movement locked", help: "Pinned: no movement and no dodge until your next turn." },
     sharedBurden: { name: "Shared burden", help: "Incoming damage is shared with other protected group members." },
     lawsProtection: { name: "The King's Law", help: "Reduces incoming damage while the protection holds." },
     rememberedThreats: { name: "Remembered threats", help: "Resists damage channels already used in this encounter." },
@@ -52,7 +52,7 @@
     overwatch: { name: "Overwatch", help: "Watching: the first foe to step in range eats a snapshot. No Guard or dodge while watching." },
     cushion: { name: "Cushioned", help: "Someone is ready to catch you: Nigredo hits softened while uses last." },
     cyphPocket: { name: "Pocketed bar", help: "A pocketed bar: perform it at full strength with no second fee." },
-    detained: { name: "Detained", help: "Detained: no actions until the hold ends." },
+    detained: { name: "Detained", help: "Detained: no actions and no dodge until the hold ends." },
     crownEntranced: { name: "Entranced", help: "Entranced: you cannot attack until the hold ends. Moving, Guard and support stay open." },
     warpRun: { name: "Alcubierre Run", help: "A straight line is named and cannot be changed. The caster lands at the start of their next turn; the three tiles beyond take a Bow Shock. Shoving or defeating the caster first collapses it." },
     domeHarmonic: { name: "Dome Harmonic", help: "Each foe's first attack on her each round misses (an echo pops; no tile is placed). Area and field still find her." },
@@ -75,7 +75,7 @@
     onePossession: { name: "One Possession", help: "Damage focused on its one mark." },
     order: { name: "Under orders", help: "A standing order names one target: attacks there hit harder, everything else obeys the obsolete plan." },
     quarry: { name: "Marked quarry", help: "Marked as quarry: the hunter's shots land harder on you." },
-    petrified: { name: "Petrified", help: "Turned to stone: immune to all damage, but cannot act or move." },
+    petrified: { name: "Petrified", help: "Turned to stone: immune to all damage, but cannot act, move or dodge." },
     marked: { name: "Marked", help: "Marked by a gaze: the gazer's sight-line techniques are armed on you." },
     verse: { name: "Held verse", help: "A drawn line, already paid for: deliver it or discard it." },
     woozy: { name: "Woozy", text: "~", color: "#c9b3e8", help: "Surgery anaesthetic: fewer action points at each turn start and ability damage reduced, until it wears off." },
@@ -103,6 +103,7 @@
       if (key === "outlaw" && finite(value.until) && value.until < (a.ownerTurns || 0)) continue;
       if (key === "contempt" && !lawRules()?.contemptOn(a)) continue;
       const row = { key, ...def, detail: "", help: def.help || "", count: null };
+      if (key === "overwatch" && value.source === "heldFire") Object.assign(row, { name: value.label, help: value.tiles ? `One shot (${value.potency}) waits on ${value.tiles.map((q) => `(${q[0]},${q[1]})`).join(" and ")}: it fires at the first foe they can see who chooses to step there. A foe seen late takes less. Moving gives it up. Guard and dodge stay open.` : `One shot (${value.potency}) waits for ${value.foes?.length > 1 ? "the foes they spared" : "the foe they spared"}: it fires if that foe attacks them from within ${value.range}, or steps within ${value.radius}. Moving gives it up. Guard and dodge stay open. A foe seen late takes less.` });   // Aya Kisaragi AK1
       if (key === "poison") {
         if (finite(value.turnsLeft)) { row.count = value.turnsLeft; row.detail = plural(value.turnsLeft, "turn") + " left"; }
         if (finite(value.lf) && finite(value.apLoss)) row.help += ` Each tick: −${value.lf} LF, −${value.apLoss} AP.`;
@@ -122,7 +123,7 @@
       if (key === "scramble") row.detail = `+${value.amount} move`;
       if (["moveAdd", "rangeBuff", "routeBudget"].includes(key) && finite(value.amount)) row.detail = value.amount < 0 ? `−${-value.amount} move` : `+${value.amount}`;
       if (key === "moveAdd" && finite(value.amount) && value.amount < 0) { row.name = "Movement slowed"; row.help = "Heavy steps: movement reduced while it lasts."; row.kind = "limit"; }
-      if (key === "held" && value.gaze) row.help = "No listed freedoms while the gaze holds. Break the sight line (berm, wall, smoke, a reflection) or wait it out.";
+      if (key === "held" && value.gaze) row.help = "No listed freedoms while the gaze holds, and no dodge if it takes your movement. Break the sight line (berm, wall, smoke, a reflection) or wait it out.";
       if (key === "entangled" && finite(value.lostMove)) row.detail = `−${value.lostMove} move`;
       if (key === "silenced" && value.channel) row.detail = String(value.channel);
       if (key === "held" && Array.isArray(value.freedoms)) row.detail = `${who(value.by) || "held"}: no ${value.freedoms.join(" / ")}`;

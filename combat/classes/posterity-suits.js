@@ -121,6 +121,8 @@
           a.longtermismFund = (a.longtermismFund || 0) + take;
           say(`${a.name} steals ${take} Life Force through the orgonite weave. The fund holds ${a.longtermismFund}.`,
             ["The lance reaches the present at range: adjacency is not required."]);
+          // The theft is harm before the lance hits. The shot can spend the new ward.
+          if (s.tandemSigils) H.afterHarm(s, tgt, H.log);
         }
       } else if (tgt?.status?.guard) say(`${tgt.name}'s guard covers the present. The lance still fires.`);
       H.Longtermism?.invest(s, a);

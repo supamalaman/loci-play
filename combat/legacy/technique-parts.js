@@ -18,6 +18,7 @@
   var DELIVERY_RANK = { self: 0, contact: 0, placed: 1, line: 1, signal: 1, routed: 2, field: 2, composite: 2 };
 
   var PARTS = {
+    measuredResponse: { riders: ["class:ayaMeasured"] }, heldFire: { riders: ["class:heldFire"] }, easyNow: { riders: ["class:ayaWard"] }, letMeHelp: { riders: ["class:ayaWard"] }, safePassage: { riders: ["class:ayaPassage", "announced"] },   // Aya Kisaragi AK1; heldFire AK2
     barbedGift: { riders: [] },   // the Christmas fight, CVD1
     tinPunch: { riders: [] },   // a Wind-Up Toy, CVD1t
     nightmareBeforeChristmas: { riders: ["fear", "dread"], mechanics: ["burningPaper"] },
@@ -3469,7 +3470,9 @@
     makeDo: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
     leanSeason: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
     premeditation: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
-    wasteNothing: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}}
+    wasteNothing: {riders:["class:greek_hero"],requires:{pairs:[["stoicism","austerity"]]}},
+    // Math Combat C1 (claude-math-combat-spec): two nested hedge rings, raised for three of the caster's turns
+    labyrinth: {riders:["labyrinth","lingering"]}
   });
   TECHNIQUE_IDS = Object.keys(PARTS).sort();
   const clone = x => x == null ? null : JSON.parse(JSON.stringify(x));

@@ -56,7 +56,7 @@
     function quickGuard(s, d, inst, truth = false) {
       const R = SA(s), a = s.actors[inst.owner];
       if (!R || !a || inst.bypassGuard || inst.convene || inst.grab || inst.limb) return null;
-      if (!(d.reaction > 0) || d.status.overwatch?.expiresAt > d.ownerTurns || !isTarget(s, d, inst)) return null;
+      if (!(d.reaction > 0) || H.HeldFire.handsFull(d) || !isTarget(s, d, inst)) return null;
       if (H.Stealth?.concealed(a) || !H.hasSight(s, d.x, d.y, a.x, a.y)) return null;
       if (shownDelivery(s, d, inst, truth) !== inst.delivery) return null;   // a believed lie: they brace for nothing, once (openReactionWindow says so and they learn)
       return { kind: "guard", quick: true, multiplier: R.guard };
@@ -410,8 +410,9 @@
       const out = responseOptionsAll(s, d, inst), T = H.summonRules?.Tandem;
       return T?.of(d) ? out.filter((o) => !T.responseRefusal(s, d, o, dist)) : out;
     }
+    const noDodge = (s, d) => { const held = H.dodgeHold(s, d); return held ? `No dodge. ${held}` : null; };
     function gradeDodgeOptions(s, d, inst) {
-      if (!d || d.defeated || d.reaction <= 0 || d.soulless || d.husk || d.awakened || H.Instinct.lying(d) || (H.Injury?.gradeOf(d, "head") || 0) === 2 || d.status?.buried || d.status?.overwatch?.expiresAt > d.ownerTurns || grappled(s, d)) return [];
+      if (!d || d.defeated || d.reaction <= 0 || d.soulless || d.husk || d.awakened || H.Instinct.lying(d) || (H.Injury?.gradeOf(d, "head") || 0) === 2 || d.status?.buried || H.HeldFire.handsFull(d) || H.dodgeHold(s, d)) return [];
       const cost = H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, inst.owner));
       if (d.id === currentId(s) ? (s.gradeClosingTempo ?? d.tempo) < cost : !hasAgility(d, s) && (d.tempoDebt || 0) + cost > s.rules.maxTempoDebt) return [];
       const reach = H.Injury.dodgeReach(s, d), pathsHere = paths(s, d.x, d.y, reach, "move"), raised = new Set(inst.raised.map(([x,y]) => key(x,y)));
@@ -504,13 +505,13 @@
       if (unannounced && !nothingSudden(s, d, inst)) { const quick = quickGuard(s, d, inst); if (quick && (s.pending?.inst !== inst || braceSaves(s, d, inst))) return [quick, ...reactive]; }
       if (s.pending?.reactive && !nothingSudden(s, d, inst)) return reactive;   // unannounced: only a reactive technique answers it (a blurred speedster answers it in full: SS2)
       if (d.reaction <= 0 && !freeRead) return [];
-      const watching = d.status.overwatch?.expiresAt > d.ownerTurns;   // Overwatch (Muse-2): the held reaction is spent — no guard, no dodge (reactive techniques still answer)
+      const watching = H.HeldFire.handsFull(d);   // Overwatch (Muse-2): the held reaction is spent — no guard, no dodge (reactive techniques still answer)
       const opts = watching || inst.convene ? [] : [{ kind: "guard", ...(stanceCovers(s, d, inst) ? { covered: d.status.stance.label } : {}) }];
       if (!watching && inst.ability === "arrest" && !d.status?.kneeling && (!H.Dispatch || H.Dispatch.wantsTrial(s, d))) opts.push({ kind: "kneel" });   // answer cuffs by kneeling: claim trial (only while the docket is open; loop 1a17c856419)
       const P = paths(s, d.x, d.y, H.Injury.dodgeReach(s, d), "move");
       const area = new Set((s.pending?.announcedTiles || inst.announcedTiles || inst.tiles).map((t) => key(t[0], t[1])));
       const dodgeAp = Math.ceil(H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, inst.owner)) * (H.slimedCostMul ? H.slimedCostMul(s, d) : 1));   // C15: Restless dodges for less; GDP taxes dodges off the star's attacks; slime prices the dodge but holds do not (loop#1a250f6c82c)
-      const canPayDodge = !grappled(s, d) && (d.id === currentId(s) ? d.tempo >= dodgeAp : hasAgility(d, s) || (d.tempoDebt || 0) + dodgeAp <= s.rules.maxTempoDebt);   // Grapple: a held unit cannot dodge; godly agility: debt-free off-turn
+      const held = H.dodgeHold(s, d), canPayDodge = !held && (d.id === currentId(s) ? d.tempo >= dodgeAp : hasAgility(d, s) || (d.tempoDebt || 0) + dodgeAp <= s.rules.maxTempoDebt);   // a hold on the body stops the dodge and the throw (R-20261227-58); godly agility: debt-free off-turn
       const atk = s.actors[inst.owner];
       if (!watching && canPayDodge) for (const [k, n] of P.dist) if (n > 0) {
         const [x, y] = k.split(",").map(Number);
@@ -519,7 +520,7 @@
       }
       if (inst.convene) return opts;
       const throwAp = Math.ceil(H.Injury.dodgeCost(s, d, H.speedDodge(s, d, 50 * starReactionTax(s, d, inst.owner))) * (H.slimedCostMul ? H.slimedCostMul(s, d) : 1));   // a dodge-throw is a dodge: maimed legs double it too, and a blurred speedster's is as free as their dodge; slime prices the throw but holds do not (loop#1a250f6c82c)
-      const canPayThrow = hasReflexes(d) && !grappled(s, d) && atk && !atk.defeated && (d.id === currentId(s) ? d.tempo >= throwAp : (d.tempoDebt || 0) + throwAp <= s.rules.maxTempoDebt);
+      const canPayThrow = hasReflexes(d) && !held && atk && !atk.defeated && (d.id === currentId(s) ? d.tempo >= throwAp : (d.tempoDebt || 0) + throwAp <= s.rules.maxTempoDebt);
       if (!watching && canPayThrow && !H.Presence?.aimRefusal(d, atk)) for (const [k, n] of P.dist) if (n > 0) { const [x, y] = k.split(",").map(Number); const safe = !area.has(k);
         if ((safe || !freeRead) && dist(s, x, y, atk.x, atk.y) <= 6) opts.push({ kind: "dodgeThrow", to: [x, y], safe, apCost: throwAp }); }
       return opts.concat(reactive);
@@ -539,7 +540,7 @@
       const message = inst.deception ? `I can only reach ${inst.claimedRange} tiles.` : d.announce || `Here comes ${inst.name}.`;
       log(s, { kind: "announce", actor: a.id, tiles: announcedTiles, text: inst.audienceOnly ? `${a.name} performs ${inst.name} for an audience.` : `${a.name} ${["ANNOUNCES", "ANNOUNCES", "EXPLAINS", "SHOWS EVERYTHING OF"][inst.revelation || 1]} ${inst.name}: “${message}”`,
         why: [inst.audienceOnly ? "Only the named target receives the technique. Each visible audience member may spend a reaction to look away before the signal affects them." : inst.deception ? `Declared reach: ${inst.claimedRange} tiles. The amber envelope marks the announced threat area.` : inst.cardRip ? "A hidden card, torn open by an Observe: announced like an attack but with no power boost, and the Observer may answer it." : `${d.tier === "ultimate" || inst.tier === "ultimate" || inst.summonUltimateOrder ? "Announced ultimate" : "Announced attack"} ×${inst.revelationMul ?? s.rules.announceMultiplier}${(inst.revelation || 1) > 1 ? ` (${s.rules.revelation.names[inst.revelation]}: the more you give away, the harder it hits, and the more a reader can use)` : ""} (applied once). Committed area and cost are fixed now.`,
-          ...defenders.map((t) => inst.directHit ? `${t.name} cannot answer it: too unpredictable (direct hit).` : t.status.overwatch?.expiresAt > t.ownerTurns ? `${t.name} holds Overwatch: no Guard or dodge while watching.` : t.freeReactionVs === a.id ? `${t.name} read the tell: the reaction is free; dodging still costs ${apWords(Math.ceil(H.Injury.dodgeCost(s, t, dodgeCostFor(s, t, a.id)) * (H.slimedCostMul ? H.slimedCostMul(s, t) : 1)), "")}.` : t.reaction > 0 ? `${t.name} may respond: Guard, or dodge up to ${H.Injury.dodgeReach(s, t)} tiles for ${apWords(Math.ceil(H.Injury.dodgeCost(s, t, dodgeCostFor(s, t, a.id)) * (H.slimedCostMul ? H.slimedCostMul(s, t) : 1)), " (owed next turn if responding off-turn)")}.${hasReflexes(t) ? ` Insane Reflexes: a dodge-throw (${apWords(Math.ceil(H.Injury.dodgeCost(s, t, H.speedDodge(s, t, 50 * starReactionTax(s, t, a.id))) * (H.slimedCostMul ? H.slimedCostMul(s, t) : 1)), "")}, land within 6 of the attacker) also answers.` : ""}` : `${t.name} has no reaction left this round: no response.`)] });
+          ...defenders.map((t) => inst.directHit ? `${t.name} cannot answer it: too unpredictable (direct hit).` : H.HeldFire.handsFull(t) ? `${t.name} holds Overwatch: no Guard or dodge while watching.` : H.dodgeHold(s, t) && (t.reaction > 0 || t.freeReactionVs === a.id) ? `${t.name} may respond with Guard, but not a dodge. ${H.dodgeHold(s, t)}` : t.freeReactionVs === a.id ? `${t.name} read the tell: the reaction is free; dodging still costs ${apWords(Math.ceil(H.Injury.dodgeCost(s, t, dodgeCostFor(s, t, a.id)) * (H.slimedCostMul ? H.slimedCostMul(s, t) : 1)), "")}.` : t.reaction > 0 ? `${t.name} may respond: Guard, or dodge up to ${H.Injury.dodgeReach(s, t)} tiles for ${apWords(Math.ceil(H.Injury.dodgeCost(s, t, dodgeCostFor(s, t, a.id)) * (H.slimedCostMul ? H.slimedCostMul(s, t) : 1)), " (owed next turn if responding off-turn)")}.${hasReflexes(t) ? ` Insane Reflexes: a dodge-throw (${apWords(Math.ceil(H.Injury.dodgeCost(s, t, H.speedDodge(s, t, 50 * starReactionTax(s, t, a.id))) * (H.slimedCostMul ? H.slimedCostMul(s, t) : 1)), "")}, land within 6 of the attacker) also answers.` : ""}` : `${t.name} has no reaction left this round: no response.`)] });
       const drAnn = (s.dreamRecent ||= {}); drAnn.announcements = (drAnn.announcements || 0) + 1;   // ambient dreams hear announcements
       skipUnable(s);
     }
@@ -591,7 +592,7 @@
         log(s, { kind: "respond", actor: id, text: `${d.name} braces (Guard${freeRead ? ", free reaction" : ", reaction spent"}).` });
       } else if (act.response === "reposition") {
         const opt = responseOptions(s, d, p.inst).find((o) => o.kind === "reposition" && o.to[0] === (act.to || [])[0] && o.to[1] === act.to[1]);
-        if (!opt) return `Dodge costs ${Math.ceil(H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, p.attacker)) * (H.slimedCostMul ? H.slimedCostMul(s, d) : 1))} AP and must be reachable within ${H.Injury.dodgeReach(s, d)} tiles; its debt limit must also allow it.`;
+        if (!opt) return noDodge(s, d) || `Dodge costs ${Math.ceil(H.Injury.dodgeCost(s, d, dodgeCostFor(s, d, p.attacker)) * (H.slimedCostMul ? H.slimedCostMul(s, d) : 1))} AP and must be reachable within ${H.Injury.dodgeReach(s, d)} tiles; its debt limit must also allow it.`;
         const dodgeAp = opt.apCost;
         const spendsNow = d.id === currentId(s);
         if (spendsNow) { const available = p.inst.gradeCollapse ? (s.gradeClosingTempo ?? d.tempo) : d.tempo; if (available < dodgeAp) return `Dodge needs ${dodgeAp} AP on this turn (have ${available}).`; if (p.inst.gradeCollapse && s.gradeClosingTempo != null) { s.gradeClosingTempo -= dodgeAp; if (d._heldAtEnd != null) { d._heldAtEnd = Math.max(0, d._heldAtEnd - dodgeAp); d.bankedTempo = Math.max(0, (d.bankedTempo || 0) - dodgeAp); } } else d.tempo -= dodgeAp; d.tempoSpent = (d.tempoSpent || 0) + dodgeAp; }
@@ -605,7 +606,7 @@
       } else if (act.response === "dodgeThrow") {
         { const no = H.Presence?.aimRefusal(d, s.actors[p.inst.owner]); if (no) return no; }
         const opt = responseOptions(s, d, p.inst).find((o) => o.kind === "dodgeThrow" && o.to[0] === (act.to || [])[0] && o.to[1] === act.to[1]);
-        if (!opt) return "A dodge-throw needs Insane Reflexes, the attacker within 6 of where you land, and 50 AP (debt limit included).";
+        if (!opt) return noDodge(s, d) || "A dodge-throw needs Insane Reflexes, the attacker within 6 of where you land, and 50 AP (debt limit included).";
         const spendsNow = d.id === currentId(s), throwAp = opt.apCost ?? 50;
         if (spendsNow) { if (d.tempo < throwAp) return `A dodge-throw needs ${throwAp} AP on this turn.`; d.tempo -= throwAp; d.tempoSpent = (d.tempoSpent || 0) + throwAp; }
         else if (!hasAgility(d, s)) d.tempoDebt = (d.tempoDebt || 0) + throwAp;   // godly agility: the debt never lands

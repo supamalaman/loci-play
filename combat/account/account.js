@@ -1048,12 +1048,16 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   const ALLYSHIP_STEPS = [20, 40, 60, 75];   // chapters open at the first three, the ending at the last
   const ALLYSHIP_BAND = 10;   // percent: the top two bars this close open the hidden ending
   const ALLYSHIP_BESIDE = 5;   // battles that pay between two scenes
+  // AS2b, R-20261224-33. The same two paths govern grants, the save and both views at Camp.
+  function allyshipAllowsLove(id) { return id !== "arantxa" && id !== "archivist"; }
   function normalizeAllyship(raw) {
     const out = {}, num = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
     for (const [id, r] of Object.entries(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {})) {
       if (!allyId(id) || !r || typeof r !== "object" || Array.isArray(r)) continue;
-      out[id] = { love: num(r.love), friendship: num(r.friendship), competition: num(r.competition), beside: Math.min(ALLYSHIP_BESIDE, Math.floor(num(r.beside))),
-        ending: r.ending === "hidden" || Object.values(ALLYSHIP_PATH).includes(r.ending) ? r.ending : null };
+      const allowLove = allyshipAllowsLove(id);
+      const ending = !allowLove && r.ending === "romance" ? null : r.ending;
+      out[id] = { love: allowLove ? num(r.love) : 0, friendship: num(r.friendship), competition: num(r.competition), beside: Math.min(ALLYSHIP_BESIDE, Math.floor(num(r.beside))),
+        ending: ending === "hidden" || Object.values(ALLYSHIP_PATH).includes(ending) ? ending : null };
     }
     return out;
   }
@@ -1071,25 +1075,40 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     if (!allyId(id)) throw new Error("allyship: need a canonical character id");
     if (!ALLYSHIP_BARS.includes(primary) || !ALLYSHIP_BARS.includes(secondary) || primary === secondary) throw new Error(`allyship: a scene fills two different bars (got ${primary} and ${secondary})`);
     if (![main, second].every((n) => Number.isFinite(n) && n > 0)) throw new Error("allyship: both amounts must be numbers above zero");
+    // A shared choice still pays both amounts. Keep the allowed slot and put the other path in Love's place.
+    if (!allyshipAllowsLove(id)) {
+      if (primary === "love") primary = secondary === "friendship" ? "competition" : "friendship";
+      else if (secondary === "love") secondary = primary === "friendship" ? "competition" : "friendship";
+    }
     const all = normalizeAllyship(account?.allyship), was = all[id] || { love: 0, friendship: 0, competition: 0, beside: 0, ending: null };
     const record = { ...was, [primary]: was[primary] + main, [secondary]: was[secondary] + second, beside: 0 };
     record.ending = allyshipEnding(record);   // kept from here on: later points never change how a story ended
     const crossed = ALLYSHIP_STEPS.slice(allyshipStep(was), allyshipStep(record));
-    const campCalls = normalizeCampCalls([...normalizeCampCalls(account?.campCalls), ...crossed.map((step) => ({ id, step }))]);
-    return { account: { ...account, allyship: { ...all, [id]: record }, campCalls }, record, crossed };
+    const allyship = { ...all, [id]: record };
+    const campCalls = normalizeCampCalls([...normalizeCampCalls(account?.campCalls, all), ...crossed.map((step) => ({ id, step }))], allyship);
+    return { account: { ...account, allyship, campCalls }, record, crossed };
   }
   // Allyship AS2 (R-20261222-72): "<name> would like to speak with you at camp". Every step crossed waits here in the order it was
   // crossed, for as long as it takes. One is shown at a time: the oldest from someone who is at camp (the ally list), so a story that
   // begins before its character joins you cannot hold up the rest.
-  function normalizeCampCalls(raw) {
+  function normalizeCampCalls(raw, allyship) {
     const seen = new Set();
-    return (Array.isArray(raw) ? raw : []).filter((c) => c && allyId(c.id) && ALLYSHIP_STEPS.includes(c.step) && !seen.has(`${c.id}:${c.step}`) && seen.add(`${c.id}:${c.step}`)).map(({ id, step }) => ({ id, step }));
+    return (Array.isArray(raw) ? raw : []).filter((c) => {
+      if (!c || !allyId(c.id) || !ALLYSHIP_STEPS.includes(c.step)) return false;
+      // A call earned only by a removed Love score must not take the place of a later, earned call.
+      const row = allyship?.[c.id];
+      if (!allyshipAllowsLove(c.id) && !(row?.friendship >= c.step || row?.competition >= c.step)) return false;
+      const key = `${c.id}:${c.step}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).map(({ id, step }) => ({ id, step }));
   }
-  function campCall(account) { const { list } = normalizeAllies(account?.allies); return normalizeCampCalls(account?.campCalls).find((c) => Object.hasOwn(list, c.id)) || null; }
+  function campCall(account) { const { list } = normalizeAllies(account?.allies); return normalizeCampCalls(account?.campCalls, account?.allyship).find((c) => Object.hasOwn(list, c.id)) || null; }
   // The scene for the call on show was played: it is taken off, and the next one waiting takes its place.
   function answerCampCall(account) {
     const call = campCall(account); if (!call) return account;
-    return { ...account, campCalls: normalizeCampCalls(account.campCalls).filter((c) => c.id !== call.id || c.step !== call.step) };
+    return { ...account, campCalls: normalizeCampCalls(account.campCalls, account.allyship).filter((c) => c.id !== call.id || c.step !== call.step) };
   }
   // A battle fought together: 1 friendship and 1 competition, only once a story has begun, and never onto a step.
   function besideAllyship(raw, foughtBeside) {
@@ -1190,6 +1209,9 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     // Paladin re-spec (2026-10-31, PALADIN.md): a saved victory over the Paladin carries the old pair; its kit now lives on Solfeggio + Strategic Commitment,
     // so the Warden's echo of it would lose every new card. Re-slot the saved pair; nothing else in the entry changes.
     { const v = d.victories?.paladin; if (v && migratePaladinPair(v) !== v) d.victories = { ...d.victories, paladin: migratePaladinPair(v) }; }
+    // Interact IX3: the egg and the bird (interact/interact.js settleEgg). An old save has neither; a damaged one is dropped.
+    if (!(Number.isInteger(a.egg?.left) && a.egg.left > 0)) delete d.egg; else d.egg = { left: a.egg.left, packed: a.egg.packed !== false };
+    if (!a.bird || typeof a.bird !== "object") delete d.bird; else { d.bird = { ...a.bird, name: typeof a.bird.name === "string" && a.bird.name.trim() ? a.bird.name : null }; delete d.egg; }
     d.sageDream = a.sageDream && typeof a.sageDream.battles === "number" ? { battles: a.sageDream.battles, pvWins: a.sageDream.pvWins || 0 } : { battles: 0, pvWins: 0 };   // W5.3: the Sage's dream ladder
     { const obj = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {}; d.exiles = obj(a.exiles); d.crewRep = obj(a.crewRep); d.crewRepWhy = obj(a.crewRepWhy); }   // Exile T0a: an old save has neither; both default to empty
     { const BL = BondLedger(); d.bonds = BL ? BL.normalize(a.bonds) : (a.bonds && typeof a.bonds === "object" && !Array.isArray(a.bonds) ? a.bonds : {}); }   // Bonds B1: an old save has none and loads with {}
@@ -1205,7 +1227,7 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     d.gotAway = normalizeGotAway(a.gotAway);   // TM3: an old save has none and loads empty
     d.allies = normalizeAllies(a.allies);   // AL1: an old save has no list and loads empty
     d.allyship = normalizeAllyship(a.allyship);   // Allyship AS1: an old save has none and loads empty
-    d.campCalls = normalizeCampCalls(a.campCalls);   // Allyship AS2: the same
+    d.campCalls = normalizeCampCalls(a.campCalls, d.allyship);   // Allyship AS2: the same
     return indexAllies(d);
   }
   // Fold the UI's earlier localStorage profile ({ xp, level, ... }) into a new account.
@@ -1222,5 +1244,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { earlyMantles, clearEarlyMantle, gotAwayIn, recordGotAway, campCall, answerCampCall, ALLYSHIP_STEPS, indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, sasquatchHome, openSasquatchBead, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly, grantAllyship, allyshipStep, allyshipEnding };
+  return { allyshipAllowsLove, earlyMantles, clearEarlyMantle, gotAwayIn, recordGotAway, campCall, answerCampCall, ALLYSHIP_STEPS, indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, sasquatchHome, openSasquatchBead, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly, grantAllyship, allyshipStep, allyshipEnding };
 });

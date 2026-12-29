@@ -905,6 +905,19 @@
         for(const [x,y] of ring)if(!barrierAt(s,x,y))s.barriers.push({id:"b"+(++s.seq),owner:a.id,x,y,concept:"berm",protection:0,duration:inst.duration||2,expiresAt:a.ownerTurns+(inst.duration||2),passable:false,blocksMove:true,blocksRoute:true,blocksSight:true,coverFraction:0,heightDelta:1});
         log(s,{kind:"effect",actor:a.id,tiles:ring,text:`Earthen Room rises around (${cx},${cy}); the ${inst.gap||"north"} gap remains open.`,why:["The ring blocks movement, routes and sight except at its committed gap; field deliveries pass over it."]});return;
       }
+      if(inst.effect==="labyrinth"){   // C1 The Labyrinth: two nested vegetation-hedge rings (R-20261221-07), never a closed maze.
+        const [cx,cy]=inst.aim,gap=inst.gap||"north",opp={north:"south",east:"west",south:"north",west:"east"}[gap]||"south";
+        const dur=inst.duration||3,tiles=[],full=(inst.area?.radii||[3,1]).reduce((n,r)=>n+8*r-1,0);   /* the hedges a maze has on clear ground: 30 */
+        for(const [x,y] of inst.tiles){
+          if(!inside(s,x,y)||unitAt(s,x,y)||barrierAt(s,x,y)||tileAt(s,x,y).blocksMove)continue;   // a skipped tile is a hole in the hedge
+          if((s.arena.objects||[]).some(o=>o.x===x&&o.y===y&&o.blocksMove))continue;   // a second Labyrinth never seals the first: its hedges stand. A hedge goes in front of a low plant on its tile, so a blow aimed there meets the hedge
+          s.arena.objects.unshift({id:"maze"+(++s.seq),kind:"plant",type:"labyrinthHedge",form:"hedge",name:"Labyrinth hedge",x,y,hp:8,maxHp:8,
+            tags:["plant","structure"],blocksMove:true,moveCost:0,sightHeight:1,cover:0.25,material:"plant",owner:a.id,labyrinth:true,duration:dur,expiresAt:a.ownerTurns+dur,protected:false,trait:null,status:{}});
+          tiles.push([x,y]);
+        }
+        log(s,{kind:"effect",actor:a.id,tiles,text:`${a.name} folds the garden into a maze around (${cx},${cy}); the ${gap} gap stands open without, the ${opp} gap within.`,
+          why:[...mazeWalk(s,cx,cy,gap),...(tiles.length<full?[`${full-tiles.length} of ${full} hedges did not grow: those tiles are off the map or already taken.`]:[]),"On a flat board each hedge buys about one step. The manuscript behind family 380 claims shapes in many dimensions where a few walls make walks longer than any power of their wall count; Lean's scope records it; review unchecked."]});return;
+      }
       if(inst.effect==="crownRaise"){
         let removed=0;const radius=inst.area.radius||3;
         for(let y=0;y<s.arena.h;y++)for(let x=0;x<s.arena.w;x++)if(dist(s,a.x,a.y,x,y)<=radius){const ch=s.arena.map[y][x],obj=s.arena.objects?.find(o=>o.x===x&&o.y===y);
@@ -1381,18 +1394,33 @@
     function engineArena(arena) {
       return { ...arena, height: (arena.height || []).map((row) => typeof row === "string" ? Array.from(row, Number) : row) };
     }
+    // C1 The Labyrinth: the walk to the tile beside the middle, counted on the board as it now stands (units ignored), from the tile
+    // six off on the side facing away from the outer gap, or the nearest one to it that is open ground.
+    function mazeWalk(s, cx, cy, gap) {
+      const [gx, gy] = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] }[gap] || [0, -1];
+      const open = (x, y) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !barrierAt(s, x, y) && !(s.arena.objects || []).some((o) => o.x === x && o.y === y && o.blocksMove);
+      const off = [6, 5, 4].find((n) => open(cx - gx * n, cy - gy * n));
+      if (!off) return [];
+      const from = [cx - gx * off, cy - gy * off], steps = new Map([[from.join(), 0]]), queue = [from];
+      for (let i = 0; i < queue.length; i++) {
+        const [x, y] = queue[i], n = steps.get(x + "," + y);
+        if (Math.abs(x - cx) + Math.abs(y - cy) === 1) return [`From (${from[0]},${from[1]}), ${off - 1} steps away in a straight line, the walk in is now ${n}.`];
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + "," + (y + dy); if (!steps.has(k) && open(x + dx, y + dy)) { steps.set(k, n + 1); queue.push([x + dx, y + dy]); } }
+      }
+      return [`From (${from[0]},${from[1]}) there is no way in on foot.`];
+    }
     // A Strike on one object (actions.js strike hits anything on the map). ClassRuntime.objectDamagePlan splits
     // the hit first (spans, shores, load paths, stood-beside safety): one plan, then each share lands through the
     // same path a lone hit always took. The vegetation module does the damage and says what happened; without it
     // (an engine wired with no terrain) the hit is applied plainly.
-    function strikeObject(s, source, obj, potency, damageType = "nigredo") {
+    function strikeObject(s, source, obj, potency, damageType = "nigredo", destructive = false) {   // C1: destructive comes from the attack itself; the vegetation module doubles it on built things
       const plan = ClassRuntime?.objectDamagePlan ? ClassRuntime.objectDamagePlan(s, source, obj, potency, damageType, classH()) : null;
       const jobs = plan?.hits?.length ? plan.hits : [{ id: obj.id, potency }];
       for (const n of plan?.notes || []) log(s, { kind: "effect", actor: source.id, text: n.text, why: n.why || [] });
       if (vegetation) {
         let arena = moduleArena(s.arena); const events = [];
         for (const j of jobs) { if (!arena.objects.some((p) => p.id === j.id)) continue;
-          const r = vegetation.attackObject(arena, j.id, j.potency, { from: [source.x, source.y], channel: damageType, damageMul: source.passives?.objectDamageMul || 1 });
+          const r = vegetation.attackObject(arena, j.id, j.potency, { from: [source.x, source.y], channel: damageType, damageMul: source.passives?.objectDamageMul || 1, destructive });
           arena = r.arena; events.push(...r.events); }
         s.arena = engineArena(arena); applyTerrainEvents(s, source, events);
       } else {
@@ -1643,7 +1671,7 @@
       if (t.defeated || t.side === "bystander") return;   // a passer-by is nobody's target (CC1 rework 4)
       for (const watcher of Object.values(s.actors)) {
         const ow = watcher.status.overwatch;
-        if (!ow || ow.expiresAt <= watcher.ownerTurns || watcher.defeated || watcher.side === t.side || watcher.id === t.id || H.Christmas?.holds(s, watcher, t)) continue;
+        if (!ow || ow.source || ow.expiresAt <= watcher.ownerTurns || watcher.defeated || watcher.side === t.side || watcher.id === t.id || H.Christmas?.holds(s, watcher, t)) continue;
         if (dist(s, fx, fy, watcher.x, watcher.y) <= ow.range || dist(s, t.x, t.y, watcher.x, watcher.y) > ow.range) continue;
         const conc = t.status.concealed; if (conc && (conc.until == null || conc.until >= t.ownerTurns)) continue;
         watcher.status.overwatch = null; watcher.tempoDebt = (watcher.tempoDebt || 0) + ow.owed;

@@ -167,13 +167,18 @@
     const t = heroOf(s), n = p.step + 1, start = s.arena.spawns?.enemy?.[0] || [s.arena.w - 1 - t.x, t.y];   // from their own side of the map: seated beside the player, 1 runner in 16 got away
     const used = state(s).usedNames ||= [], named = step.branch === "police" ? pickNames(s, H) : [];
     used.push(...named);
-    const sent = Roster.send(s, H, { branch: step.branch, reason: "questioning", target: t.id, side: "enemy", near: start,
+    // PP3: a lone arrival could give away the last win, and using the last free tile would bar flight.
+    const together = step.branch === "antiDreamUnit";
+    const exitFor = (spots, edge) => H.modeRules.pursuitExit(H.moduleArena(s.arena), [t.x, t.y], spots, step.exitAt, s.seed + n, edge);
+    let way;
+    const sent = Roster.send(s, H, { branch: step.branch, reason: "questioning", target: t.id, side: "enemy", near: start, together,
+      canPlace: together ? (spots, edge) => { way = exitFor(spots, edge); return !!way; } : null,
       seats: step.seats.map((q, i) => ({ who: q.who, id: `pursuit-${n + 1}-${i + 1}`, name: q.name || named[i], life: q.life, role: "pursuit", sprite: q.sprite, gun: q.gun,
         with: { forceTarget: null, forceTargetUntil: 0, ...(q.kit || {}) } })) });   // they came for one person and fight whoever stands with them; and they walk in ready to answer
     if (!sent.length) { H.log(s, { kind: "dispatch", text: "The call goes out, but no unit can reach the scene." }); return; }   // the step is still owed: they try again next round, and nobody has beaten them
     if (s.round === 1) for (const a of sent) H.rollIn?.(s, a.id);   // here before anybody has acted, so they roll like everybody else; a later squad joins the end
     Object.assign(p, { step: n, since: s.round, opens: s.round + 1 });
-    const way = H.modeRules.pursuitExit(H.moduleArena(s.arena), [t.x, t.y], sent.map((a) => [a.x, a.y]), step.exitAt, s.seed + n, Roster.openEdge(s, H));
+    if (!together) way = exitFor(sent.map((a) => [a.x, a.y]), Roster.openEdge(s, H));
     s.modeSetup.exits = way ? [way] : [];
     H.log(s, { kind: "dispatch", beat: "arrive", target: t.id, tiles: sent.map((a) => [a.x, a.y]), text: Roster.cameFor(s, H, sent.map((a) => a.id), t.id, "questioning") });
     if (way) H.log(s, { kind: "objective", tiles: [way], text: "The way out is marked. Running wins nothing and leaves a warrant." });

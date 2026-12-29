@@ -28,6 +28,7 @@
 })(typeof self !== "undefined" ? self : this, function (SD) {
   const Cardbook = () => (typeof module === "object" && module.exports ? require("../account/cardbook.js") : (typeof self !== "undefined" ? self.ConceptCombatCardbook : null)) || null;
   const trialOf = (id) => (SD.summons[id] && SD.summons[id].tandem && SD.summons[id].tandem.trial) || null;
+  const sigilOf = (id) => trialOf(id) && SD.summons[id].tandem.sigil;
   const ids = () => Object.keys(SD.summons).filter((id) => trialOf(id));
   const NONE = { status: "none", owed: 0, since: 0, free: false, pending: false };
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -84,7 +85,7 @@
     if (r.status === "passed") { label = "Passed"; canBegin = false; reason = `${row.name} already has its room.`;
       detail = `${row.name} has its room in your palace: call it from your summons. ${r.free ? "Its first call is free." : "Its free first call is spent: it now costs the usual summon call."}${row.tandem.ladder ? ` Its rung: ${r.rung || "practiced"}.` : ""}`; }
     else if (r.status === "answered") { label = "Answered"; canBegin = false; reason = `${row.name} answered your need and is gone for good: its Trial cannot be taken again.`;   // Tandem T5b (R-20261122-14)
-      detail = `${row.name} answered once, when a blow should have ended you. Its place in this wing stands empty, and it will not come again.`; }
+      detail = `${row.name} answered once, when a blow should have ended you. Its shrine holds its legendary tarot card.`; }
     else if (r.status === "failed") { label = "Failed"; canBegin = wait <= 0;
       reason = canBegin ? "" : `The Trial opens again after ${plural(wait, "more battle")}.`;
       detail = `${r.left ? `You left the ${bound(T) ? "Trial" : "ordeal"} before it ended, which counts as a ${bound(T) ? "fail" : "fall"}. ` : ""}${owedText}${canBegin ? "You may try again now." : reason}`; }
@@ -111,7 +112,9 @@
     const rungs = {};   // Tandem T6: an owned tandem with a ladder arrives at the rung it has climbed to (practiced, the Trial pass's rung, is not sent: Tandem.applyRung reads the account's list)
     for (const id of ids()) { const r = recordOf(account, id); if (r.status === "passed" && SD.summons[id].tandem.ladder && (r.rung === "clean" || r.rung === "perfect")) rungs[id] = r.rung; }
     const hasRungs = Object.keys(rungs).length > 0;
-    return owed.length || free.length || hasForms || hasRungs ? { owed, free, ...(hasForms ? { forms } : {}), ...(hasRungs ? { rungs } : {}) } : null;
+    // RT4: answered is the whole record, including on accounts saved before Sigils existed.
+    const sigils = ids().filter((id) => sigilOf(id) && recordOf(account, id).status === "answered");
+    return owed.length || free.length || hasForms || hasRungs || sigils.length ? { owed, free, ...(sigils.length ? { sigils } : {}), ...(hasForms ? { forms } : {}), ...(hasRungs ? { rungs } : {}) } : null;
   }
   // Right after a real battle is created: the price that battle took is no longer owed (so it is taken once, even if the battle is
   // then abandoned), a Trial left unfinished becomes the fail it is, and a Trial that just began is marked pending.
@@ -205,11 +208,35 @@
   }
 
   // ── the engine side ──
+  // RT4: battle state only. The next hit can use the ward, never the loss that earned it.
+  function afterHarm(s, unit, log) {
+    if (s.tandemSigils?.instar !== "ready" || s.preview || unit !== s.actors.player || unit.defeated || !(unit.lf > 0) || s.answerOffer?.user === unit.id) return;
+    // R-20261228-07: spending LF cannot set it off, but the next harm can, even below half.
+    if (!(unit.lf < unit.maxLF / 2)) return;
+    s.tandemSigils.instar = "spent";
+    const { name, ward } = sigilOf("instar"), kept = (unit.status.ward?.protection || 0) >= ward;
+    if (!kept) unit.status.ward = { label: "Ward", owner: unit.id, expiresAt: unit.ownerTurns + 1, protection: ward };
+    log(s, { kind: "tandem", actor: unit.id, sigil: "instar", text: kept
+      ? `${name} stirs below half LF. Your ward already protects you for at least ${ward}.`
+      : `${name} gives you a ward of ${ward} until your next turn.` });
+  }
   // E.create's start hook (engine/factions.js scenarioCivilians, before the first turn): take what a failed Trial is owed, note
   // which first calls are free, and stand the unbound tandem on the field when this battle is a Trial.
   function battleStart(s, opts, H) {
     const P = s.actors.player, T = opts && opts.tandems;
     if (T && P) {
+      if (T.sigils?.length && !s.tandemSigils) {
+        s.tandemSigils = {};
+        for (const id of new Set(T.sigils)) {
+          const sigil = sigilOf(id);
+          if (!sigil) continue;
+          s.tandemSigils[id] = sigil.ward ? "ready" : "active";
+          if (!sigil.maxLF) continue;
+          P.maxLF += sigil.maxLF;
+          P.lf += sigil.maxLF;
+          H.log(s, { kind: "tandem", actor: P.id, sigil: id, text: `${sigil.name} adds ${sigil.maxLF} LF. You begin with ${P.lf}/${P.maxLF} LF.` });
+        }
+      }
       for (const o of T.owed || []) {
         const row = SD.summons[o.id]; if (!row) continue;
         if (o.call) { takeCall(s, o, row, H); continue; }   // Tandem T5a: a call price
@@ -218,6 +245,7 @@
         (s.tandemCodes ||= []).push({ type: "owedPaid", id: o.id, lf: paid });
         H.log(s, { kind: "tandem", actor: "player", owed: paid, text: `${row.name}'s failed Trial takes its price: ${P.name} starts ${paid} LF down (${P.lf}/${P.maxLF}).`,
           why: ["A failed Trial wounds once, at the start of the next battle. It was stated before the Trial began."] });
+        if (paid > 0) afterHarm(s, P, H.log);
       }
       s.tandemFree = (T.free || []).filter((id) => trialOf(id));
       if (T.rungs) s.tandemRungs = Object.fromEntries(Object.entries(T.rungs).filter(([id, r]) => trialOf(id) && SD.summons[id].tandem.ladder && ["practiced", "clean", "perfect"].includes(r)));   // Tandem T6: read by every summon call (Tandem.applyRung)
@@ -319,5 +347,5 @@
     return null;
   }
 
-  return { trialOf, ids, recordOf, view, list, battleOpts, started, settle, growth, spendNow, battleStart, place, keep, freeCall, spendFree, pricedCalls, profile, nextCall, options };
+  return { trialOf, ids, recordOf, view, list, battleOpts, started, settle, growth, spendNow, battleStart, afterHarm, place, keep, freeCall, spendFree, pricedCalls, profile, nextCall, options };
 });

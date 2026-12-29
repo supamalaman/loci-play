@@ -17,7 +17,7 @@
       talkCost, talkedTooFast } = K;
     const Propagule = () => (typeof module === "object" && module.exports ? (() => { try { return require("../terrain/propagule.js"); } catch { return null; } })() : globalThis.ConceptCombatPropagule) || null;   // Vivipary (VV1)
     // Insight for information enemies (claude-ai-insight-spec IN1): an AI-run unit's Exploit is a mark of its own on the target,
-    // `target.insightMarks[markerId]`, so it never touches the player's one `exploited` slot. INFO: the traits that live by what they learn.
+    // `target.insightMarks[markerId]`. The player never marks: a weakness they found pays by itself (damage.js, rules.foundWeakness). INFO: the traits that live by what they learn.
     const INFO = ["scout", "discernment", "truthSeeker"];
     // Where a moss would take root (Communion L5): its own tile, then the nearest open ones within seedReach, seedTiles in all. Nothing is changed
     // here: { ok, tiles } or { ok: false, error }, so a commune that could not root is refused before it is paid for.
@@ -434,7 +434,7 @@
         const obj = (s.arena.objects || []).find(o => o.id === act.object);
         const active = Object.values(s.actors).filter(x => x.communed && !x.defeated && x.communed.owner === a.id).length;
         const can = Communion.canCommune({ obj, familiarity: obj ? book.familiarity[obj.id] || 0 : 0, active, closed: !!(obj && book.closed[obj.id]),
-          ap: a.tempo, pf: a.pf + communeDiscount(a), dist: obj ? dist(s, a.x, a.y, obj.x, obj.y) : 99 });
+          ap: a.tempo, pf: a.pf, less: communeDiscount(a), dist: obj ? dist(s, a.x, a.y, obj.x, obj.y) : 99 });
         if (!can.ok) return can.reason;
         const prof = can.profile;
         if (!prof.field && actorAt(s, obj.x, obj.y)) return "Someone is standing in that plant.";
@@ -535,7 +535,7 @@
         const active = Object.values(s.actors).filter(x => x.awakened && !x.defeated && x.awakened.owner === a.id).length;
         const disc = communeDiscount(a, "structure");
         const can = Tsukumogami.canCommune({ obj, familiarity: obj ? book.familiarity[wreckKey(obj)] || 0 : 0, active,
-          ap: a.tempo, pf: a.pf + disc, dist: obj ? dist(s, a.x, a.y, obj.x, obj.y) : 99, animist: hasTrait(a, "animist") });
+          ap: a.tempo, pf: a.pf, less: disc, dist: obj ? dist(s, a.x, a.y, obj.x, obj.y) : 99, animist: hasTrait(a, "animist") });
         if (!can.ok) return can.reason;
         if (actorAt(s, obj.x, obj.y)) return `Someone is standing in that ${can.profile.common}.`;
         if (!standFootprint(s, obj, can.profile.size)) return "It has no room to stand.";
@@ -618,7 +618,6 @@
           else if (effect.kind === "truce") { target.truceUntil = s.round + effect.rounds; target.truceWith = a.id; }
           else if (effect.kind === "forceTarget" || effect.kind === "taunt") { target.forceTarget = a.id; target.forceTargetUntil = s.round + (effect.duration || 1); if (effect.guardMulVsTarget) target.status.tauntProtection = { label: "Taunt brace", owner: target.id, source: a.id, multiplier: effect.guardMulVsTarget, expiresAt: target.ownerTurns + 1 }; }
           else if (effect.kind === "mustGuardAlly" || effect.kind === "threatenAlly") { const ally = Object.values(s.actors).find(v => v.side === target.side && v.id !== target.id && !v.defeated); if (ally) target.protectAlly = ally.id; }
-          else if (effect.kind === "nextChannelHitMul" || effect.kind === "exploitWeakness") { const weak = deck.cards.find(o => o.kind === "weakness" && know.revealed.includes(o.id)); if (weak) target.exploited = { by: a.id, damageType: weak.channel, multiplier: effect.multiplier || 1.5 }; }
           else if (effect.kind === "freeReactionVs" || effect.kind === "readTell") a.freeReactionVs = target.id;
           if (effect.kind === "readTell") { const dr = (s.dreamRecent ||= {}); dr.tells = (dr.tells || 0) + 1; }   // ambient dreams notice read tells
           else if (effect.kind === "omen") { target.omen = { multiplier: effect.potencyMul || 0.9, expiresAfterOwnerTurn: target.ownerTurns + (effect.duration || 1) }; target.omenApLoss = effect.apLoss || 0.5; }

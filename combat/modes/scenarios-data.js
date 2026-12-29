@@ -20,6 +20,8 @@
 //   foes.look: { classId: { name?, sprite? } }         the drawn foe's name and sprite folder for this scenario (The Vocation: the maid's Vocational form, R-20261115-63)
 //   foes.lf: { classId: n }                           that drawn foe's maximum LF in place of the shared share (LF_BY_COUNT); the others keep the share (Big Game: the giant, R-20261123-43)
 //   foes.build: { classId: configId }                  that drawn foe fights in the named config of its class: no config roll, no wheelhouse swap (Out of the Shadow: her chains are the lesson)
+//   foes.charge: { classId: n }                        with foes.build: that foe opens the battle with n ultimate charge (The Maze Garden: the full bar is the lesson)
+//   foesOpen: true                                     the first foe acts first (The Maze Garden: the maze has to rise before the player can close in)
 //   foes.tool: itemId | { classId: itemId }            Gun system GU3: that foe wears the tool item (its passives fold in at battle start, conditions.js relicPassives); a string arms every foe the scenario names or draws (not foes kept from the random roll)
 //   companion: { character, lf?, at? }                one AI ally beside the player (random-ally-1), placed by the scenario; `lf` starts it below its maximum (Tandem T5a); without `lf` it starts full (Big Game); `at: [x, y]` puts it on that tile instead (Across the Field, C3t)
 //   houses: "always"                                    rules.houses.chance becomes { default: 1 } for this battle
@@ -646,8 +648,8 @@
       text: {
         open: "One Oni, a boss, and the Mosaic lent to you for this battle: call it from your summons and keep it out. A tandem you own can answer once ever, in a battle that matters: when a blow would end you, it holds you on the brink and offers its two needs. The Mosaic's are Hold and End it. Here it only teaches: the lend ends with the battle, and your own tandems are untouched.",
         mid: { when: { round: 3 }, text: "If the Oni's blow would end you, the Mosaic waits on your word. Hold keeps you standing and unharmed for the rest of the round. End it downs the Oni once it is under a quarter of its life. Whichever need you name, the tandem is gone; asking nothing keeps it, and the blow falls." },
-        result: { player: "The Oni is down. Had the Mosaic answered, a tandem you own would now be gone for good. Had you met him on the astral plane instead, you would have met him and not a stand-in: a boss keeps his true form there.", enemy: "The Oni wins. Next time keep the Mosaic out, so it can answer.",
-          none: "The rounds run out with the Oni still standing." } } },
+        result: { player: "The Oni is down. This Mosaic was on loan. When your own Answers, its room becomes a shrine with its tarot card and the Sigil of the Mosaic. Had you met him on the astral plane instead, you would have met him and not a stand-in: a boss keeps his true form there.", enemy: "The Oni wins. Only your own Mosaic can leave a shrine with its tarot card and the Sigil of the Mosaic. This one was on loan.",
+          none: "The rounds run out with the Oni still standing. This Mosaic was on loan. When your own Answers, its shrine holds its tarot card and the Sigil of the Mosaic." } } },
     theGlassHall: { id: "theGlassHall", name: "The Glass Hall", minTier: 2, weight: 1,   // Tandem T6 bound place (R-20261122-15, R-20261122-66): a named-rule scenario authored from an existing arena (the Ice Court, whose sheet cracks and gives way) and the classic objective, no engine. The Mosaic is lent; three different foes, so the clean rung's condition is on the board. The named rule is the Mosaic's own third fragment (strain sheds every tile).
       arenas: ["iceCourt"],
       foes: { fixed: ["soldier", "kickboxer", "student"], at: [[6, 2], [6, 4], [7, 3]] },
@@ -1257,7 +1259,7 @@
         result: { player: "The soldier is down. The bench doesn't mind the wait.", enemy: "You are down. A short rest helps most when nobody can reach you.",
           none: "The rounds run out. You could both use the bench." } } },
     // The police pursuit (muse-police-pursuit-spec PP1; Mala, R-20261219-32). `foes.door`: nobody stands opposite until the law's door seats a step's squad.
-    // `steps`: branch and seats (law/roster.js), each squad's own `clock` in rounds, and how far off the way out is marked. PP2 and PP3 add the next two.
+    // `steps`: branch and seats (law/roster.js), each squad's own `clock` in rounds, and how far off the way out is marked. The ordinary exits stay open through the last pair.
     broughtIn: { id: "broughtIn", name: "Wanted for Questioning", minTier: 2, weight: 1,
       arenas: "any", foes: { door: true }, noExtraFoes: true,
       objective: { kind: "pursuit", steps: [
@@ -1265,6 +1267,8 @@
         { branch: "military", clock: 12, exitAt: 10, seats: [   // PP2, R-20261223-125, R-20261224-03: 60 life each, and one of the Soldier's two kits each
           { who: "soldier", name: "Special Operations Officer", life: 60, sprite: "special-ops-officer", gun: { name: "Service rifle", kind: "assault", range: 5, cap: 6 }, kit: { primary: "inertia", secondary: "barrier" } },   // the rifle is in the picture, so it is in the game (R-20261213-49)
           { who: "heavy_soldier", life: 60, kit: { primary: "threshold", secondary: "inertia" } }] },
+        { branch: "antiDreamUnit", clock: 12, exitAt: 10, seats: [   // PP3: only clearing this pair wins
+          { who: "navy_officer", life: 40 }, { who: "tech_fighter", life: 40 }] },
       ] },
       text: {
         open: "The police want you for questioning. You can fight them, you can give yourself up (it's under Talk) and let a court hear it, or you can run. The way out is marked. Running wins nothing and leaves a warrant.",
@@ -1327,6 +1331,20 @@
         mid: { when: { round: 2 }, text: "Trust and respect count when an ally weighs an offer. A tie keeps your ally with you." },
         result: { player: "You won the fight on the court.", enemy: "The other side took the court.",
           none: "The court falls quiet without a winner." } } },
+    // The Maze Garden (C1t; claude-math-combat-spec C1). Teaching The Labyrinth's counter: the Hedge Witch opens with a full ultimate bar,
+    // out of reach, and folds the maze around themself. A hedge has 8 LF, so a Strike of 35 effort or a level line of 8 opens a way.
+    // Appended last so the other records keep their index order; shard p holds it (termination-shards.mjs).
+    mazeGarden: { id: "mazeGarden", name: "The Maze Garden", minTier: 2, weight: 1, foesOpen: true,
+      arenas: ["tilesetCourt"], phase: "day", weather: "sunny", quiet: true,
+      startAt: [2, 4],
+      foes: { fixed: ["hedge_witch"], at: [[9, 4]], build: { hedge_witch: "hedge_witch-1" }, charge: { hedge_witch: 100 } },
+      clear: [[2, 4], [9, 4]],
+      objective: { kind: "classic" },
+      text: {
+        open: "The Hedge Witch keeps a garden that folds. When the hedges rise, the way in is never on your side, and it is a long walk. You don't have to take it. A hedge is only a hedge: hit it hard, or shoot it down.",
+        mid: { when: { round: 2 }, text: "An ordinary Strike only bends a hedge. Put 35 effort behind it and the hedge breaks. A strong shot across level ground breaks one too. Open the hedge in front of you and walk through." },
+        result: { player: "The Hedge Witch is down, and the garden lies flat again.", enemy: "The garden keeps its shape. Next time, go through the hedge.",
+          none: "The hedges fall, and nobody has won." } } },
   };
 
   return { SCENARIOS, LAW };

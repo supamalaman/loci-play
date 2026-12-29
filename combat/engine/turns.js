@@ -213,6 +213,13 @@
       }
       s.order = order;
     }
+    // C1 The Labyrinth: hedges expire on their caster's own turn (expire below), so a caster who left the fight alive would leave them standing for good.
+    function clearLostMazes(s) {
+      const lost = (s.arena.objects || []).filter((o) => o.labyrinth && (!s.actors[o.owner] || (s.actors[o.owner].defeated && !s.actors[o.owner].notArrived)));   // notArrived: shrunk to a marble (engine/invasion.js), and coming back
+      if (!lost.length) return;
+      s.arena.objects = s.arena.objects.filter((o) => !lost.includes(o));
+      for (const id of new Set(lost.map((o) => o.owner))) log(s, { kind: "expire", actor: id, tiles: lost.filter((o) => o.owner === id).map((o) => [o.x, o.y]), text: `${s.actors[id]?.name || "The caster"}'s maze falls: its caster is out of the fight.` });
+    }
     function beginRound(s) {
       ClassRuntime?.magenta?.roundEnd?.(s, H);   // Invisible Strings: a string stretched past its reach snaps as the round ends
       s.round += 1;
@@ -247,7 +254,7 @@
       for (const a of Object.values(s.actors)) if ((H.Injury?.gradeOf(a, "head") || 0) === 2 && a.reaction > 0) { a.reaction = 0; log(s, { kind: "injury", actor: a.id, text: `${a.name} is too dazed to answer anything this round (maimed head: no reactions).` }); }
       for (const a of Object.values(s.actors)) if (a.status?.grappled && a.status.grappled.untilRound < s.round) { a.status.grappled = null; log(s, { kind: "expire", actor: a.id, text: `${a.name} breaks free of the hold.` }); }
       for (const a of Object.values(s.actors)) if (a.status?.whatIf && a.status.whatIf.untilRound < s.round) { a.status.whatIf = null; log(s, { kind: "expire", actor: a.id, text: `The draft settles: ${a.name}'s kit is fixed again.` }); }
-      if (s.terrainEffects?.length) s.terrainEffects = s.terrainEffects.filter((e) => e.expiresRound == null || s.round < e.expiresRound);
+      if (s.terrainEffects?.length) s.terrainEffects = s.terrainEffects.filter((e) => e.expiresRound == null || s.round < e.expiresRound); clearLostMazes(s);
       log(s, { kind: "phase", text: `Round ${s.round}. Reactions reset (${s.rules.reactionsPerRound} each).` });
       for (const a of Object.values(s.actors)) if (isMonster(a) && a.defeated) { const r = EM.startOfRound(a); if (!r.m.defeated) { Object.assign(a, r.m); for (const ev of r.events) log(s, { ...ev, kind: "monsterRule", tiles: [[a.x, a.y]] }); } }
       for (const a of Object.values(s.actors)) if (a.notArrived && a.arrivesRound <= s.round) {
@@ -448,6 +455,7 @@
         a.status.territory = null;
         log(s, { kind: "expire", actor: a.id, text: `${a.name}'s hoard ward releases the ground.` });
       }
+      H.HeldFire?.expire(s, a);
       if (a.status.overwatch && a.status.overwatch.expiresAt <= a.ownerTurns) {   // Overwatch (Muse-2): an unanswered watch expires audibly — the held reaction stays spent
         a.status.overwatch = null;
         log(s, { kind: "expire", actor: a.id, text: `${a.name}'s Overwatch goes unanswered; nobody stepped inside.` });
@@ -497,7 +505,11 @@
             else if (a.status.ward.flow) a.status.ward.protection = F.ward ?? 3;
           } } }
       H.Inspiration?.hardship(s, a);   // Never Give Up (ledgers.js): hardship inspires
-      if (ClassRuntime) ClassRuntime.turnStart(s, a, classH());   // ClassRuntime: upkeep, visited tiles, fulcrum
+      if (ClassRuntime) {   // upkeep, visited tiles, fulcrum and status bleeding
+        const hooks = classH();
+        if (s.tandemSigils) hooks.onBleed = H.summonRules.Trial.afterHarm;
+        ClassRuntime.turnStart(s, a, hooks);
+      }
       H.States?.turnStart(s, a);   // States: clocks, adjacency breakers, turn triggers
       if(a.office&&s.round>a.office.until){a.office=null;log(s,{kind:"expire",actor:a.id,text:`${a.name}'s office expires; its permissions end.`});}
       if(a.committed?.expiresAt<=a.ownerTurns){a.committed=null;log(s,{kind:"expire",actor:a.id,text:`${a.name}'s Burn the Boats commitment ends.`});}
@@ -793,6 +805,9 @@
         log(s, { kind: "expire", actor: a.id, text: (b.concept === "foldCrossing" || b.concept === "foldPanel") ? `${a.name}'s ${label} at (${b.x},${b.y}) unfolds (its ${b.duration} owner turns are up); everyone stays where they stand.` : `${a.name}'s ${label} at (${b.x},${b.y}) expires (its ${b.duration} owner turns are up).` });
       }
       s.barriers = s.barriers.filter((b) => !expiring.includes(b));
+      const expHedges = (s.arena.objects || []).filter((o) => o.labyrinth && o.owner === a.id && o.expiresAt <= n);   // C1: hedge objects expire on the caster's clock, like barriers
+      if (expHedges.length) log(s, { kind: "expire", actor: a.id, tiles: expHedges.map((o) => [o.x, o.y]), text: `${a.name}'s maze falls: its last ${expHedges.length === 1 ? "hedge is" : `${expHedges.length} hedges are`} gone (its ${expHedges[0].duration || 3} owner turns are up).` });
+      s.arena.objects = (s.arena.objects || []).filter((o) => !expHedges.includes(o));
       s.treeBraces=(s.treeBraces||[]).filter(b=>b.expiresAt>n||b.owner!==a.id);
       for (const b of expiring.filter((b) => b.heightDelta)) for (const actor of Object.values(s.actors).filter((x) => !x.defeated && x.x === b.x && x.y === b.y))
         applyFall(s, actor, actor, b.heightDelta, 0, true, "the earthwork settles");

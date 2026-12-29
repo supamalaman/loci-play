@@ -801,6 +801,12 @@
       rules: { ba_line: ["Everyone on the line. Nobody goes over"], ba_hurt: ["Still here."] },
       events: { encounter: ["#ba_line#."], attack: ["Plant your feet."], hurt: ["#ba_hurt#"], rethink: ["Take up the slack."], defeat: ["Let the rope go."] },
       faces: { encounter: "happy", attack: "angry", hurt: "angry", rethink: "surprised", defeat: "sad" } },
+    aya_kisaragi: { name: "Aya Kisaragi", voice: "Soft, unhurried, and never raised; small ordinary sentences. She asks before she warns, and warns before she acts.",   // AK1. Her lines are Mala's own (claude/plans/aya-story-art/AYA-DOSSIER.md XII; the spec's AYA-AMENDMENT.md 19)
+      rules: { ak_line: ["Stop there, please."], ak_calm: ["One thing at a time."] },
+      events: { encounter: ["#ak_line#", "I don't know you well enough to take that chance."], attack: ["Enough."], hurt: ["I'm alright."], low_lf: ["Just a little longer."], reveal: ["Give me a moment. Something isn't right."],
+        ultimate: ["You can be angry with me later. Right now, I need you to live."], ally_down: ["I should have been there."], rethink: ["#ak_calm#"], victory: ["Is everyone alright?"], defeat: ["Please... look after them."],
+        spare: ["You can still walk away."], spareKept: ["Good."], spareWasted: ["I asked you."] },
+      faces: { encounter: "sweet-smile", attack: "focused", hurt: "quiet-concern", low_lf: "protective-resolve", reveal: "assessing", ultimate: "protective-resolve", ally_down: "sad", rethink: "assessing", victory: "relieved", defeat: "tenderness-released", spare: "quiet-concern", spareKept: "relieved", spareWasted: "controlled-anger" } },   // burst-of-laughter is for a win among people she trusts (R-20261205-97): never a plain event
     fox_strategist: { name: "The Fox Strategist", voice: "Quiet, amused, always a move ahead; she speaks to her pieces, rarely to you, and never raises her voice.",   // FS1: the roster voice invariant (dialogue.test); faces come with FS2's art
       rules: { fx_line: ["Everyone, that one."], fx_hurt: ["You hit a fox. Which one, though?"] },
       events: { encounter: ["Everyone, that one."], attack: ["Now, while it looks away."], hurt: ["You hit a fox. Which one, though?"], rethink: ["New order. Same board."], defeat: ["Well played. Keep the pieces safe."] } },
@@ -1017,7 +1023,8 @@
   // player); omitted it merges both variants, so old callers keep working.
   // S3: events only a speaker's own lines voice (no shared lines, no signature fallback), kept out of `events` so the every-speaker
   // tests do not demand them: a flight (Surpanakha) and a kin arrival (the deer, the mendicant).
-  const ownEvents = ["flee", "appear"];
+  // Aya Kisaragi's three (AK1): she spares someone, they take the chance, they waste it.
+  const ownEvents = ["flee", "appear", "spare", "spareKept", "spareWasted"];
   const ownOf = (sp, guise, e) => { const g = guise ? sp?.guises?.[guise] : null; let own = g ? g.events?.[e] : sp?.events?.[e]; if (own && !Array.isArray(own)) own = [...(own.ally || []), ...(own.foe || [])]; return own || []; };
   function spec(id, side, guise = null) {
     const sp = speakers[id];

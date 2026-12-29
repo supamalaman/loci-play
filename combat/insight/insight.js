@@ -279,6 +279,11 @@
     return { know: k2, cognitive: cog, revealed, unlocked, lines, points: total };
   }
 
+  // The harms this viewer knows the subject takes badly (WF1): from a weakness card, or a critical weakness trait the subject still `holds`.
+  function foundWeaknesses(deck, revealedIds = [], holds = () => true) {
+    const harm = (o) => o.kind === "weakness" ? o.channel : o.kind === "trait" && SUPER_WEAKNESSES[0].includes(o.trait) && holds(o.trait) ? o.trait.slice("weakTo".length).toLowerCase() : null;
+    return [...new Set((deck?.cards || []).filter((o) => revealedIds.includes(o.id)).map(harm).filter(Boolean))];
+  }
   function actionsUnlockedBy(deck, revealedIds) {
     const out = new Set();
     for (const o of deck.cards) if (revealedIds.includes(o.id)) for (const a of o.unlocks || []) out.add(a);
@@ -442,5 +447,5 @@
     return !(I.gate || []).some((k) => holdsTrait(listener, k));
   }
 
-  return { ideaOdds, ideaCarrier, ideaEligible, geniusLearns, GENIUS, superDraw, createSelf, johari, observeSelfCost, observeSelf, selfTellDifficultyAdd, traitWeight, profileTraitIds, imitable, dynamicsOf, publicProfileTraits, relationshipBetweenCharacters, combatModsForTraits, buildDeck, spawnKnowledge, observe, investigate, seesSpirits, actionsFor, resolveAction, persuasiveAdd, emptyCognitive, familiarity, recordNotice, summarize, afraidNow, frightenChance, alliesNear, kindKey, keyLive, data: ID };
+  return { ideaOdds, ideaCarrier, ideaEligible, geniusLearns, GENIUS, superDraw, createSelf, johari, observeSelfCost, observeSelf, selfTellDifficultyAdd, traitWeight, profileTraitIds, imitable, dynamicsOf, publicProfileTraits, relationshipBetweenCharacters, combatModsForTraits, buildDeck, spawnKnowledge, foundWeaknesses, observe, investigate, seesSpirits, actionsFor, resolveAction, persuasiveAdd, emptyCognitive, familiarity, recordNotice, summarize, afraidNow, frightenChance, alliesNear, kindKey, keyLive, data: ID };
 });

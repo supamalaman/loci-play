@@ -5,6 +5,9 @@
 //   s.interact.used[id][thing]  the round it was used
 //   s.interact.rest[id]         AP owed at that fighter's next own turn
 //   s.interact.shield[id]       they took the stand's shield (guardCut)
+//   s.interact.took             the round you took an egg from the nest; settleEgg puts it on the account after the battle
+//   s.interact.egg              the egg in your pack this battle: {} or { broke: round }
+// The account keeps egg { left, packed }, bird { name }, nestLuck and eggSeen (the last battle settled, so none counts twice).
 // The stand's weapon is the one exception: it joins passives.strikePotencyAdd, where a worn weapon is, so every reader counts it. Summons start with none.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./interact-data.js"));
@@ -22,7 +25,7 @@
   function inReach(s, a, H) {
     if (!may(a) || a.defeated) return [];
     const tiles = new Set(H.footprint(a).flatMap(([x, y]) => D.REACH.map(([dx, dy]) => `${x + dx},${y + dy}`)));
-    return (s.arena.objects || []).filter((o) => tiles.has(`${o.x},${o.y}`) && kindOf(o) && !o.role && !o.dead && o.hp > 0
+    return (s.arena.objects || []).filter((o) => tiles.has(`${o.x},${o.y}`) && kindOf(o) && (!D.THINGS[kindOf(o)].you || a.id === "player") && !o.role && !o.dead && o.hp > 0
       && Math.abs(H.heightAt(s, o.x, o.y) - H.heightAt(s, a.x, a.y)) <= D.CLIMB && H.dreamSame(s, a.x, a.y, o.x, o.y));
   }
 
@@ -35,6 +38,8 @@
       if (g?.label === "Guard" && !g.damageType) a.status.guard = { ...g, multiplier: 1 - guardCut(s, a.id, 1 - (g.multiplier ?? s.rules.guardMultiplier)) };
     },
   };
+
+  handlers.takeEgg = (s) => { (s.interact ||= {}).took = s.round; };
 
   // Returns why not, or nothing when it is done. Every refusal comes before the AP is spent.
   function use(s, a, act, H) {
@@ -104,9 +109,15 @@
 
   // One ordinary random battle in six has a stand on it. It is added to a finished map, on a roll of its own, so no map drawn from a seed changes.
   // Gives back the options it was given, untouched, when the roll says no or no tile will do.
-  function placeStand(opts, seed, { V, G, hash }) {
-    const S = D.STAND, arena = opts?.arenaData, you = opts?.participants?.find((p) => p.id === "player")?.at;
-    if (!arena?.map || !you || hash(seed, "weapon-stand") >= S.chance) return opts;
+  const placeStand = (opts, seed, tools) => place(opts, seed, D.STAND, "weapon-stand", D.STAND.chance, tools);
+  // The nest, in the same battles. Nothing breaks, burns or wakes it, and you can walk over it.
+  function placeNest(opts, seed, account, tools) {
+    if (account?.egg || account?.bird || !(opts?.arenaData?.objects || []).some((o) => o.kind === "plant" && o.form === "tree" && !o.dead)) return opts;
+    return place(opts, seed, D.NEST, "forest-nest", account?.nestLuck ? D.NEST.lucky : D.NEST.chance, tools, { artSize: D.NEST.artSize, indestructible: true });
+  }
+  function place(opts, seed, S, key, chance, { V, G, hash }, over = {}) {
+    const arena = opts?.arenaData, you = opts?.participants?.find((p) => p.id === "player")?.at;
+    if (!arena?.map || !you || hash(seed, key) >= chance) return opts;
     const objects = arena.objects || [], far = ([x, y], [u, v]) => Math.max(Math.abs(x - u), Math.abs(y - v));
     const stood = [...opts.participants.filter((p) => p.at).map((p) => p.at), ...(arena.spawns?.player || []), ...(arena.spawns?.enemy || [])];
     const built = new Set((arena.structures || []).flatMap((st) => (st.tiles || []).map((t) => `${t.x},${t.y}`)));
@@ -116,14 +127,45 @@
     arena.map.forEach((row, y) => [...row].forEach((_, x) => {
       const d = far([x, y], you); if (d < S.near[0] || d > S.near[1] || !clear(x, y) || stood.some((p) => far(p, [x, y]) < 2)) return;
       const beside = D.REACH.slice(1).filter(([dx, dy]) => clear(x + dx, y + dy) && Math.abs(level(x + dx, y + dy) - level(x, y)) <= D.CLIMB);
-      if (beside.length > 1) tiles.push([hash(seed, `weapon-stand:${x},${y}`), x, y]);
+      if (beside.length > 1) tiles.push([hash(seed, `${key}:${x},${y}`), x, y]);
     }));
     for (const [, x, y] of tiles.sort((a, b) => a[0] - b[0])) {
-      const trial = { ...arena, objects: [...objects, V.makeObject(S.type, x, y, n)] };
+      const trial = { ...arena, objects: [...objects, { ...V.makeObject(S.type, x, y, n), ...over }] };
       if (faults(trial).every((e) => before.has(e))) return { ...opts, arenaData: trial };
     }
     return opts;
   }
 
-  return { inReach, use, rows, rested, sit, arm, guardCut, placeStand, data: D };
+  // ── the egg ──
+  const EGG = D.EGG, more = (n) => (n === 1 ? EGG.one : fill(EGG.more, { n })), eggLine = (egg) => fill(EGG.line, { n: more(egg.left) });
+  // Battle start: a packed egg holds one of your slots.
+  function carryEgg(s, opts) {
+    const you = s.actors.player; if (!opts.egg || !you) return;
+    (s.interact ||= {}).egg = {}; you.inventoryCapacity = Math.max(0, (you.inventoryCapacity || 0) - 1);
+  }
+  // After a blow lands on you: one that took enough of your maximum LF breaks the egg, and its slot is free again.
+  function eggHit(s, tgt, dealt, H) {
+    const egg = s.interact?.egg; if (!egg || s.preview || egg.broke != null || tgt?.id !== "player" || dealt < (tgt.maxLF || 1) * EGG.breakShare) return;
+    egg.broke = s.round; tgt.inventoryCapacity = (tgt.inventoryCapacity || 0) + 1;
+    H.log(s, { kind: "item", actor: tgt.id, text: EGG.broke });
+  }
+  // After a real battle, once: what it did to the egg. A fall is a fall even if somebody raised you.
+  function settleEgg(account, s, receiptId) {
+    const it = s?.interact, same = { account, lines: [] };
+    if (!it || (it.took == null && !it.egg) || !receiptId || account.eggSeen === receiptId) return same;
+    const next = { ...account, eggSeen: receiptId }, done = (line, change = {}) => ({ account: { ...next, ...change }, lines: [line] });
+    if (it.took != null) return account.egg || account.bird ? same : { account: { ...next, egg: { left: EGG.battles, packed: true } }, lines: [EGG.took, eggLine({ left: EGG.battles })] };
+    if (!account.egg) return same;
+    if (it.egg.broke != null) return done(EGG.broke, { egg: null, nestLuck: true });
+    const you = s.actors?.player, left = account.egg.left - 1;   // `you` is missing while a film or a banquet has you elsewhere (director/pocket.js): that is no fall
+    if (you?.defeated || (s.log || []).some((e) => e.kind === "defeat" && e.target === "player")) return done(fill(EGG.fell, { n: more(account.egg.left) }));
+    return left > 0 ? done(eggLine({ left }), { egg: { ...account.egg, left } }) : done(EGG.hatched, { egg: null, bird: { name: null } });
+  }
+  // The name you give it, once. An empty box keeps "the grey bird".
+  function nameBird(account, raw) {
+    const name = String(raw ?? "").trim(); if (!account.bird || account.bird.name != null) return { ok: false, error: EGG.noBird };
+    return name.length > EGG.nameMax ? { ok: false, error: fill(EGG.tooLong, { n: EGG.nameMax }) } : { ok: true, account: { ...account, bird: { ...account.bird, name: name || EGG.bird } } };
+  }
+
+  return { inReach, use, rows, rested, sit, arm, guardCut, placeStand, placeNest, carryEgg, eggHit, settleEgg, eggLine, nameBird, data: D };
 });

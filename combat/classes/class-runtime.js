@@ -32,6 +32,7 @@
     mma_fighter: ["leverage", "constraint"], kickboxer: ["timing", "leverage"], odysseus: ["strategic_commitment", "pathway"], president: ["legitimacy", "strategic_commitment"], triumvirate_hero: ["cooperative_principle", "load_distribution"], detective: ["inference", "selectivity"], maid: ["selectivity", "extraction"], paladin: ["solfeggio", "strategic_commitment"],
     big_game_hunter: ["discovery", "indexing"], treasure_hunter: ["discovery", "extraction"], hypebeast: ["diffusion", "deception"], anime_duelist: ["strategic_commitment", "deception"], snail_knight: ["inertia", "interposition"], duck_goliath: ["threshold", "constraint"], mma_fighter_alternate: ["antifragility", "settlement"], arctic_guardian: ["interposition", "threshold"], ranger: ["pathway", "inference"], tech_billionaire: ["adjacency", "dependency"], oil_billionaire: ["extraction", "diffusion"], doctor: ["succession", "inference"], animalTamer: ["resonance", "transmigration"], modern_artist: ["hardware", "software"], cyph: ["lyricism", "selectivity"], general: ["delegation", "timing"], bastet: ["focus", "elasticity"], ninja: ["stealth", "threshold"], police_officer: ["legitimacy", "constraint"], thief: ["stealth", "deception"], monkey_king: ["deception", "leverage"], hanuman: ["aeronautics", "elasticity"], jambavan: ["indexing", "delegation"], rama: ["strategic_commitment", "focus"], lakshmana: ["boundary", "interposition"], sita: ["imagination", "preservation"], hypnotist: ["focus", "imagination"], florence_oloo: ["diffusion", "innovation"], chitinous_archbishop: ["laws_of_gods_of_men", "transmigration"], chitin_bishop: ["glamour", "focus"], shardback: ["gradingDrainage", "thorn"], eldritch: ["cipher", "discovery"], ravana: ["extraction", "delegation"], kumbhakarna: ["inertia", "timing"], indrajit: ["deception", "constraint"], mandodari: ["inference", "harmony"], surpanakha: ["glamour", "plasticity"], jatayu: ["interposition", "timing"], director: ["boundary", "delegation"], mangaka: ["collage", "innovation"], aviator_hero: ["aeronautics", "inertia"], jiang_qing: ["glamour", "legitimacy"], starfarer: ["settlement", "sightline"], pioneer: ["sightline", "boundary"], martial_artist: ["bird_mountain", "adaptation"], memorialist: ["preservation", "longtermism"], hot_pot_berserker: ["antifragility", "hospitality"], chef: ["mise_en_place", "hospitality"], seedkeeper: ["longtermism", "succession"], ferryman: ["pathway", "reciprocal_obligation"], pearl_diver: ["swale", "stealth"], bear_anchor: ["swale", "inertia"], teal_eel: ["boundary", "preservation"], remora_adventurer: ["leverage", "extraction"], orgonite_trooper: ["longtermism", "hardware"], leviathan_suit: ["longtermism", "cybernetic_ecology"], scale_firmware: ["imagination", "hardware"], white_jacket_gunner: ["software", "longtermism"], bronze_admin: ["delegation", "longtermism"], horned_suit: ["imagination", "delegation"], shaman: ["threshold", "hospitality"], magenta_trickster: ["deception", "elasticity"], clown: ["folding", "collage"], burlesque_dancer: ["tension", "glamour"], greek_hero: ["stoicism", "austerity"], dark_elf_warrior: ["stealth", "constraint"], fox_strategist: ["delegation", "deception"],
     marine_chemist: ["swale", "homology"],   // MC1
+    aya_kisaragi: ["restraint", "preservation"],   // AK1
     the_investor: ["compound_interest", "charity"] };
 
   // Content overrides. kind = runtime handler for "classEffect"; extra = damage-path extras keyed by ability id.
@@ -55,6 +56,9 @@
     showstopper: X("dancerShowstopper", {target:"self",range:0}),
     shieldCheck: D({target:"enemy",delivery:"contact",range:1}), catsLeap: X("gladLeap", {target:"enemy",range:4}), measuredCut: D({target:"enemy",delivery:"contact",range:1}), theSandDecides: D({target:"enemy",delivery:"line",range:2}),   // the Gladiatrix GL1
     torchSong: X("dancerTorchSong", {target:"self",range:0}),
+    measuredResponse: D({ target: "enemy", range: 5, kind: "ayaMeasured", harmed: 2 }), easyNow: X("ayaWard", { target: "ally", range: 3, tempoCost: 20 }), letMeHelp: X("ayaWard", { target: "ally", range: 2, tempoCost: 30, draw: true }),   // Aya Kisaragi AK1
+    heldFire: X("heldFire", { target: "tile", range: 5, overwatch: true }),   // AK2: Sentinel (engine/held-fire.js)
+    safePassage: X("ayaPassage", { target: "self", range: 0, radius: 4, ward: 10, reach: 3 }),
     // Greek Hero GH2 (cursor-stoicism-greek-hero-spec): Stoicism stances — one slot, no stack (needs stoicNoStance).
     premeditation: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }), amorFati: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }), innerCitadel: X("stoicism", { target: "self", range: 0, needs: "stoicNoStance" }),
     makeDo: X("austerity", { target: "self", range: 0 }), wasteNothing: X("austerity", { target: "self", range: 0 }),
@@ -441,7 +445,9 @@
   const PALADIN_TRAITS = ["consecrated", "faithful", "compassionate", "zealous"];
   const ensurePaladinTraits = (a) => { if (!a || !holdsPaladin(a) || a.character === "paladin") return; for (const id of PALADIN_TRAITS) if (!(a.traits || []).some((t) => (typeof t === "string" ? t : t?.id) === id)) (a.traits ||= []).push(id); };
   const PALADIN_KIT = new Set(["smite", "layOnHands", "swear", "keepFaith", "hymnOfTheOath"]);   // the five cards; Solfeggio's own techniques and Interposition's stay out of a front-liner's hands (PALADIN.md section 1)
-  const available = (a, def, id) => id !== "raiseDataCenter" && (!holdsPaladin(a) || PALADIN_KIT.has(id)) && id !== "stepBetween" && (id !== "paperRoute" || !st(a).paperBurn) && (id !== "takeUpTheCraft" || (a.exposure?.craft === "offered" && !a.exposure.lied)) && (id !== "passAClass" || canPass(a)) && (id !== "makeTheCase" || hasT(a, "robotSympathizer")) && (id !== "acceptTerms" || !!a.status?.platformOffer) &&  (a.character !== "maid" || MAID_KIT.has(id))
+  const holdsAya = (a) => !!a && (a.character === "aya_kisaragi" || pairIs(a, "restraint", "preservation"));
+  const NOT_AYAS = new Set(["protectiveSleeve", "repairRecord", "livingArchive"]);   // the Archivist's half of Preservation: at the same price the Sleeve beats Easy Now at everything, so she would never say it
+  const available = (a, def, id) => !(NOT_AYAS.has(id) && holdsAya(a)) && id !== "raiseDataCenter" && (!holdsPaladin(a) || PALADIN_KIT.has(id)) && id !== "stepBetween" && (id !== "paperRoute" || !st(a).paperBurn) && (id !== "takeUpTheCraft" || (a.exposure?.craft === "offered" && !a.exposure.lied)) && (id !== "passAClass" || canPass(a)) && (id !== "makeTheCase" || hasT(a, "robotSympathizer")) && (id !== "acceptTerms" || !!a.status?.platformOffer) &&  (a.character !== "maid" || MAID_KIT.has(id))
     && (!ARCHITECT_KIT.has(id) || a.character === "architect")
     && (a.character !== "starfarer" || STARFARER_KIT.has(id))
     && (a.character !== "actor" || a.role || def.tier !== "ultimate" || id === "genreDefiningPerformance")   // GDP replaces his own ult; borrowed role ults still play
@@ -662,7 +668,11 @@
   // Called after a walked move (actions.js). A trail is kept only if an opponent could see either end of it.
   // The Prepared Workspace (Maid) and Mise en Place discounts, called from engine.js manifest(). One preparation discount per action:
   // a Maid's maintained tile wins, and then no station is spent.
-  function prepared(s, a, m, abilityId, target, Maid) {
+  function prepared(s, a, m, abilityId, target, Maid, HeldFire) {
+    if (wire[abilityId]?.overwatch && HeldFire?.composed(a)) {   // Composure (Aya AK2): a prepared shot costs less, whoever prepares it
+      const K = s.rules.heldFire.composure, ap = Math.max(K.floor, m.tempoCost - K.ap);
+      if (ap < m.tempoCost) { m.notes.push(`Composure: −${m.tempoCost - ap} AP on a prepared shot.`); m.tempoCost = ap; }
+    }
     if (abilityId === "warrant" && Law.warrantRange) {
       const reach = Law.warrantRange(a);
       if (reach > (m.range || 0)) { m.range = reach; m.notes.push(`Long Arm: Warrant reaches ${reach} tiles.`); }
@@ -816,6 +826,7 @@
     const corr = Homology ? Homology.strikeBonus(s, src, tgt, inst) : 0;   // Homology: the Correspondence mark, once
     if (corr) hp = { potency: (hp ? hp.potency : potency) + corr, why: [...(hp?.why || []), `Correspondence: +${corr} potency on the marked fighter.`] };
     { const mc = Marine.beforeStrike(s, src, tgt, inst, corr, mark, H); if (mc) hp = { potency: (hp ? hp.potency : potency) + mc.add, why: [...(hp?.why || []), mc.why] }; }   // Marine Chemist MC1
+    if (inst?.ability === "measuredResponse" && S(s).harmed?.[src?.id === tgt?.id ? null : tgt?.id]?.includes(src.side)) hp = { potency: (hp ? hp.potency : potency) + wire.measuredResponse.harmed, why: [...(hp?.why || []), `Measured Response: +${wire.measuredResponse.harmed}, because ${tgt.name} has already hurt her side.`] };   // Aya Kisaragi AK1
     const eye = trophyEyeOf(s, src, tgt);
     if (src?.trophyEyePending) src.trophyEyePending = null;   // a mark left by a blow that never landed (intercepted, escaped) does not carry to this one
     if (eye) { src.trophyEyePending = tgt.id; hp = { potency: (hp ? hp.potency : potency) + eye.effect.potencyAdd, why: [...(hp?.why || []), `Trophy Eye: +${eye.effect.potencyAdd} potency (bigger game).`] }; }
@@ -1663,15 +1674,21 @@
   function beforeMove(s, a, H) {
     { const x = Clown.beforeMove(s, a); if (x) return x; }   // Clown SA4a: Prone and Folded Away skip move
     { const x = Law.beforeMove(s, a); if (x) return x; }   // Exile's Gate
+    { const x = bodyHeld(s, a, H); if (x) return x; }
+    if (active(st(a).halted, a)) return "Halted: hold still until the order lapses.";
+    const v = st(a).vow;
+    if (active(v, a) && v.restriction === "noMove") return "Your Binding Term forbids moving (break it and you're stunned).";
+    return null;
+  }
+  // The part of that which is a hold on the body, not an order or a promise: it stops a dodge too (engine/conditions.js dodgeHold, R-20261227-58).
+  function bodyHeld(s, a, H) {
+    { const x = Law.pinned(a); if (x) return x; }
     if (active(st(a).petrified, a)) return "Petrified: stone cannot move.";   // stone subsumes any hold underneath it
     const h = st(a).held, holder = h && s.actors[h.by];
     if (active(h, a) && h.freedoms.includes("move") && holder && !holder.defeated && (h.gaze || holdReaches(s, a, H)))
       return h.gaze ? `${holder.name}'s gaze holds you in place (break the sight line: berm, wall, smoke, or a reflection).` : `${holder.name}'s hold keeps you from moving (hit them with Resonance, shove them out of its reach of ${h.reach ?? 1}, or wait it out).`;
     if (active(st(a).detained, a)) return "Detained: no moving until the hold ends.";
     if (active(st(a).cuffed, a)) return "Cuffed: no moving until the cuffs come off.";
-    if (active(st(a).halted, a)) return "Halted: hold still until the order lapses.";
-    const v = st(a).vow;
-    if (active(v, a) && v.restriction === "noMove") return "Your Binding Term forbids moving (break it and you're stunned).";
     return null;
   }
 
@@ -2065,6 +2082,16 @@
     }
     if (w.kind === "diveDrown") {   // Pearl Diver: burst one of her own basins in reach
       if (!diverBasins(s, a).some((b) => b.x === tx && b.y === ty)) return fail("Burst one of your own basins.");
+      return { ok: true, tiles: [[tx, ty]], targets: [] };
+    }
+    if (w.kind === "heldFire") {   // Aya Kisaragi AK2: one tile of open ground she can see
+      if (!(a.reaction > 0)) return fail("No reaction remains for this intervention.");
+      if (tx === a.x && ty === a.y) return fail("Choose a tile other than your own.");
+      if (H.dist(s, a.x, a.y, tx, ty) > m.range) return fail(`Out of range (${m.range}).`);
+      if (!H.hasSight(s, a.x, a.y, tx, ty)) return fail("No line of sight to that tile.");
+      const there = H.actorAt(s, tx, ty), wall = H.barrierAt(s, tx, ty);
+      if (there && !(there.side !== a.side && active(there.status?.concealed, there))) return fail(`${there.name} already stands there: watch ground somebody has yet to step on.`);
+      if (H.tileAt(s, tx, ty).blocksMove || (wall && !wall.passable)) return fail("Nobody can step onto that tile.");
       return { ok: true, tiles: [[tx, ty]], targets: [] };
     }
     if (w.kind === "seedCache" || w.kind === "seedBloom") {   // Seedkeeper: bury under open ground or allies, never foes; capped per kind
@@ -2872,6 +2899,24 @@
         say(`${a.name} covers everyone within ${w.radius}${w.mul < 1 ? ` (intercepted hits ×${w.mul})` : ""}.`, ["Redirecting a consequence doesn't erase it."]); break;
       // The Arctic Guardian (AG1, claude-arctic-guardian-spec 2a/2d/2e): both merges are Hold the Line's guardArea at radius 2 for one round (skips blasts);
       // Winter Wolf then draws the frost line (1 Inspiration, if she has it, widens it to 3 and is spent), Hearthkeeper wards each ally it covers for 10.
+      // Aya Kisaragi (AK1): Easy Now and Let Me Help ward one ally, and the second draws them to her side. A bigger ward stays, as with every ward but the plain ones.
+      case "ayaWard": if (tgt) {
+        const far = H.dist(s, a.x, a.y, tgt.x, tgt.y), spot = w.draw && far > 1 && [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [a.x + dx, a.y + dy])
+          .find(([x, y]) => H.inside(s, x, y) && H.dist(s, x, y, tgt.x, tgt.y) === 1 && !H.tileAt(s, x, y).blocksMove && !H.barrierAt(s, x, y) && !H.actorAt(s, x, y));
+        const came = !!spot && H.carry(s, a, tgt, spot[0], spot[1], { distance: 1 }), n = Math.round(inst.potency * (inst.mult || 1)), bigger = (tgt.status?.ward?.protection || 0) >= n;
+        if (!bigger) st(tgt).ward = { label: inst.name, owner: tgt.id, protection: n, expiresAt: tgt.ownerTurns + 1 };
+        say(`${a.name} ${came ? `brings ${tgt.name} to her side` : `steadies ${tgt.name}`}: ${bigger ? "the ward they hold is bigger, and it stays" : `a ward of ${n}`}.`, ["It lasts until their next turn."]);
+      } break;
+      case "heldFire": {   // AK2: Sentinel. The cast is the technique, so it charges here; the shot, whenever it comes, charges nothing
+        const n = Math.round(inst.potency * (inst.mult || 1)); H.HeldFire.prepare(s, a, [tx, ty], n); H.markServed?.();
+        say(`${a.name} holds their fire on (${tx},${ty}).`, [`Until ${a.name}'s next turn, the first foe they can see who chooses to step onto that tile is shot (${n}). It spends their reaction then. Moving gives it up.`]);
+      } break;
+      case "ayaPassage": {
+        const covers = near(s, a, w.radius, H, "ally"), n = Math.round(w.ward * (inst.mult || 1));
+        for (const u of covers) if ((u.status?.ward?.protection || 0) < n) st(u).ward = { label: "Safe Passage", owner: a.id, protection: n, expiresAt: a.ownerTurns + 1 };
+        H.HeldFire.passage(s, a, { covers: covers.map((u) => u.id), reach: w.reach, potency: inst.potency });
+        say(`Safe Passage: ${a.name} covers ${covers.length === 1 ? "herself" : `${covers.length} people`} with a ward of ${n}, and watches the ground within ${w.reach} of them.`, ["Until her next turn, each foe she can see who steps that close takes one shot."]);
+      } break;
       case "winterWolf": case "hearthkeeper": {
         const wide = w.kind === "winterWolf" && (a.inspiration || 0) >= 1, r = wide ? 3 : w.radius;
         if (wide) a.inspiration -= 1;
@@ -3906,10 +3951,21 @@
     if (tgt?.status?.cushion?.by && dealt > 0) C.stored[tgt.status.cushion.by] = Math.min(30, (C.stored[tgt.status.cushion.by] || 0) + Math.round(dealt));
     if (src && inst?.ability === "piston" && !src.defeated) addPressure(s, src, 1, H);   // Piston works the boiler: +1 pressure on a landing hit
     const sh = C.shareFrom; C.shareFrom = null;
-    if (sh && dealt > 0) for (const id of sh.members) { const u = H.actor(s, id); if (!u || u.defeated || id === sh.tgt) continue; const part = Math.min(sh.cap, dealt); u.lf = Math.max((typeof module === "object" && module.exports ? (() => { try { return require("../animated-body/animated-body.js"); } catch { return null; } })() : globalThis.ConceptCombatAnimatedBody)?.bleedFloor?.(s, u) || 0, u.lf - part); H.log(s, { kind: "effect", actor: u.id, text: `${u.name} carries ${part} of the shared load.` }); if (u.lf <= 0) H.defeat?.(s, u); }
+    if (sh && dealt > 0) for (const id of sh.members) {
+      const u = H.actor(s, id);
+      if (!u || u.defeated || id === sh.tgt) continue;
+      const part = Math.min(sh.cap, dealt), before = u.lf;
+      u.lf = Math.max((typeof module === "object" && module.exports ? (() => { try { return require("../animated-body/animated-body.js"); } catch { return null; } })() : globalThis.ConceptCombatAnimatedBody)?.bleedFloor?.(s, u) || 0, u.lf - part);
+      H.log(s, { kind: "effect", actor: u.id, text: `${u.name} carries ${part} of the shared load.` });
+      if (u.lf < before && s.tandemSigils) H.afterHarm(s, u, H.log);
+      if (u.lf <= 0) H.defeat?.(s, u);
+    }
     if (sh && dealt > 0) for (const id of sh.members) { const u = H.actor(s, id), L = u?.status?.loadShare;   // one-shot shares (Shore Up) spend themselves on the load
       if (u && L && L.uses != null && --L.uses <= 0) { u.status.loadShare = null; H.log(s, { kind: "effect", actor: u.id, text: `${u.name}'s bracing is spent.` }); } }
     // Never strike first, broken in the open: the first strike was the oathbreaker's. Any oathbound unit, any battle.
+    if (tgt && src && dealt > 0 && src.side !== tgt.side) { const h = (C.harmed ||= {}), had = (h[src.id] ||= []); if (!had.includes(tgt.side)) had.push(tgt.side); }   // who has taken Life Force from which side (Measured Response; AK4's vow reads it too)
+    if (tgt && src && dealt > 0 && src.side !== tgt.side && tgt.lf > 0 && tgt.lf < tgt.maxLF / 4 && tgt.lf + dealt >= tgt.maxLF / 4)   // Someone Has To Stay (Aya Kisaragi): once a battle, an ally near her is suddenly in danger
+      for (const u of live(s)) if (holdsAya(u) && u.side === tgt.side && u.id !== tgt.id && !u.someoneStayed && H.dist(s, u.x, u.y, tgt.x, tgt.y) <= 3) { u.someoneStayed = true; H.inspire(s, u, 1, `${tgt.name} is badly hurt, and someone has to stay.`); }
     if (dealt > 0) C.firstBlood = true;   // "never strike first" was removed in the Paladin re-spec: a 1 vs 1 Smite broke its own oath
     for (const u of live(s)) { const o = u.status?.oath; if (!o || o.broken) continue; const w = wardOf(s, u);   // protect: the ward hurt below the line
       if (!w) { if (o.merge) { o.merge = false; H.log(s, { kind: "effect", actor: u.id, text: `${u.name}'s ward has fallen: Oath of the Shield ends with no one to shield.` }); } continue; }
@@ -4055,6 +4111,7 @@
     Esker.turnStart(s, a, H);
     Performers.turnStart(s,a,H);
     const bled = Stealth.turnStart(s,a,H);
+    if (bled > 0) H.onBleed?.(s, a, H.log);   // RT4: the status drain is separate from injury bleedTick
     if (bled > 0 && a.status?.recovery && !a.defeated) disturb(s, a, H);   // ward ruling (Muse-2): internal damage is still damage — a bleed disturbs recovery
     Police.turnStart(s,a,H);
     Law.turnStart(s,a,H);
@@ -4406,6 +4463,15 @@
       case "guard": case "cushion": return tgt && !tgt.status?.intercept && !tgt.status?.cushion && threatened(tgt) ? 3 + (tgt.lf < tgt.maxLF / 2 ? 2 : 0) : 0;
       // The Arctic Guardian (AG1, spec 2f): the guardArea value (2.5 + 1.5 per threatened ally covered; 0 with none), plus 2 per foe within 4 of her for
       // Winter Wolf (the line has someone to bite) or 1 per hurt ally covered for Hearthkeeper. Winter Wolf's radius is 3 when she holds the Inspiration to widen it.
+      // Aya Kisaragi (AK1). A ward is worth what it adds over the one they hold, to somebody a foe can reach. Safe Passage: each person covered and threatened, and each foe near enough to walk into it.
+      case "ayaWard": { if (!tgt || !threatened(tgt)) return 0; const add = (H.C.abilities[cand.ability].potency || 0) - (tgt.status?.ward?.protection || 0);
+        return add <= 0 ? 0 : add * 0.4 + (tgt.lf < tgt.maxLF / 2 ? 2 : 0) + (w.draw && H.dist(s, a.x, a.y, tgt.x, tgt.y) > 1 ? 0.5 : 0); }
+      // Held Fire (AK2): worth it when a foe she can't shoot yet has this tile on its way to her or a friend; nothing when one is already in range, or nobody is coming. AK5 weighs the rest.
+      case "heldFire": { const K = s.rules?.heldFire || H.C.rules.heldFire, [x, y] = cand.target || []; if (x == null || active(T.overwatch, a) || foes.some((f) => H.dist(s, a.x, a.y, f.x, f.y) <= K.range && H.hasSight(s, a.x, a.y, f.x, f.y))) return 0;
+        const onWay = foes.some((f) => { const d = H.dist(s, f.x, f.y, x, y); return d > 0 && d <= K.ai.near && [a, ...allies].some((u) => d + H.dist(s, x, y, u.x, u.y) === H.dist(s, f.x, f.y, u.x, u.y)); });
+        return onWay ? K.ai.value + (H.HeldFire.composed(a) ? K.ai.composure : 0) : 0; }
+      case "ayaPassage": { const mine = near(s, a, w.radius, H, "ally"), n = mine.filter((u) => threatened(u) && (u.status?.ward?.protection || 0) < w.ward).length; if (!n) return 0;
+        return 3 * n + 3 * foes.filter((f) => { const d = Math.min(...mine.map((u) => H.dist(s, u.x, u.y, f.x, f.y))); return d > w.reach && d <= w.reach + 4; }).length; }
       case "winterWolf": case "hearthkeeper": { const r = w.kind === "winterWolf" && (a.inspiration || 0) >= 1 ? 3 : (w.radius || 2), inR = allies.filter((u) => u.id !== a.id && H.dist(s, a.x, a.y, u.x, u.y) <= r);
         const n = inR.filter((u) => threatened(u) && !u.status?.intercept && !u.status?.loadShare).length; if (!n) return 0;
         return 2.5 + 1.5 * n + (w.kind === "winterWolf" ? 2 * foes.filter((f) => H.dist(s, a.x, a.y, f.x, f.y) <= 4).length : inR.filter((u) => u.lf < u.maxLF).length); }
@@ -4653,8 +4719,20 @@
     }
   }
 
+  // C1 The Labyrinth: any Boundary holder with a full bar, a class or not, folds the maze around itself or a living ally, once,
+  // while the nearest foe still needs two moves or more to get there. The gap is chosen with the candidate (engine/ai.js).
+  // A fighter with a merge ultimate of its own pair (the Director's Set the Scene) keeps the bar for that.
+  function mazeValue(s, a, cand, H) {
+    if (!Array.isArray(cand.target)) return 0;
+    const [x, y] = cand.target, mid = H.actorAt(s, x, y), foes = live(s).filter((u) => u.side !== a.side);
+    if (!mid || mid.defeated || mid.side !== a.side || !foes.length) return 0;
+    if ((s.arena.objects || []).some((o) => o.labyrinth && o.owner === a.id)) return 0;
+    if (H.abilitiesOf(a).some((id) => { const d = H.ability(id); return d?.merge && d.tier === "ultimate"; })) return 0;
+    return Math.min(...foes.map((f) => H.dist(s, x, y, f.x, f.y))) < 2 * (s.rules.moveBudget ?? 4) ? 0 : 12;
+  }
   // AI for the SHARED existing abilities a class leans on (the generic scorer only sees damage).
   function aiValueShared(s, a, cand, effect, H) {
+    if (effect === "labyrinth") return mazeValue(s, a, cand, H);
     if (cand.ability === "runeGuard") return Duck.aiValue(s, a, cand, duckH(H));   // Duck Goliath HG2: a rune is only worth a ward when he is hurt and crowded
     { const gv = Glad.cutValue(s, a, cand, { ...H, pounceSpot }); if (gv != null) return gv; }   // GL1b: she waits for the third lamp
     if (!CLASS_PAIRS[a.character]) return null;
@@ -4726,7 +4804,7 @@
     return !forced && flies(t);
   }
 
-  const CLASS_NAMES = { marine_chemist: "Marine Chemist", gladiatrix: "Gladiatrix", greek_hero: "Greek Hero", auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", mma_fighter_alternate: "MMA Fighter Alternate", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
+  const CLASS_NAMES = { aya_kisaragi: "Aya Kisaragi", marine_chemist: "Marine Chemist", gladiatrix: "Gladiatrix", greek_hero: "Greek Hero", auditor_goblin: "Auditor Goblin", shaman: "Shaman", magenta_trickster: "Magenta Trickster", clown: "Clown", burlesque_dancer: "Burlesque Dancer", mma_fighter_alternate: "MMA Fighter Alternate", big_game_hunter: "Big Game Hunter", agent_swarm: "Agent Swarm", rapper:"Rapper", musician:"Musician", bard:"Bard", jazz_musician:"Jazz Musician", knight: "Knight", pharaoh: "Pharaoh", daedalus: "Daedalus", samurai: "Samurai", gemini: "Gemini", wizard: "Wizard", jujutsu_sorcerer: "Jujutsu Sorcerer",
     super_hero: "Super Hero", esker: "Esker", super_heroine: "Super Heroine", super_villain: "Super Villain", defective_machine: "Defective Machine", teleporter: "Teleporter", clockwork: "Clockwork",
     magistrate: "Magistrate", duck_goliath: "Duck Goliath", arctic_guardian: "The Arctic Guardian", mutant_boar: "Mutant Boar", triumvirate_hero: "African Triumvirate Hero", boarman: "Boarman", animalTamer: "Animal Tamer", anime_protagonist: "Anime Protagonist", mma_fighter: "MMA Fighter", kickboxer: "Kickboxer", hypebeast: "Hypebeast", anime_duelist: "Anime Duelist", snail_knight: "Snail Knight", treasure_hunter: "Treasure Hunter", ranger: "Ranger", tech_billionaire: "Tech Billionaire", oil_billionaire: "Oil Billionaire", doctor: "Doctor", odysseus: "Odysseus", president: "President", detective: "Detective", modern_artist: "Modern Artist", cyph: "Cyph", maid: "Maid", general: "General", bastet: "Bastet", ninja: "Ninja", police_officer: "Arresting Officer", thief: "Thief", monkey_king: "Monkey King", hanuman: "Hanuman", jambavan: "Jambavan", rama: "Rama", lakshmana: "Lakshmana", sita: "Sita", hypnotist: "The Hypnotist", florence_oloo: "Florence Oloo", chitinous_archbishop: "Chitinous Archbishop", chitin_bishop: "Chitin Bishop", shardback: "Shardback", eldritch: "Eldritch Intruder", ravana: "Ravana", kumbhakarna: "Kumbhakarna", indrajit: "Indrajit", mandodari: "Mandodari", surpanakha: "Surpanakha", jatayu: "Jatayu", director: "Director", actor: "Actor", barbarian: "Barbarian", paladin: "Paladin", rogue: "Rogue", hooded_cyber_rogue: "Cyber Punk Rogue", medusa: "Medusa", cleric: "Cleric", steam_walker: "Steam Walker", ornithopter: "Ornithopter", engineer: "Engineer", origamist: "Origamist", mangaka: "Mangaka", aviator_hero: "Aviator Hero", jiang_qing: "Jiang Qing", starfarer: "Starfarer", pioneer: "Pioneer", martial_artist: "Ascending Martial Artist", memorialist: "Memorialist", hot_pot_berserker: "Hot Pot Berserker", chef: "Chef", seedkeeper: "Seedkeeper", ferryman: "Ferryman", pearl_diver: "Pearl Diver", bear_anchor: "The Bear, Anchor", orgonite_trooper: "Orgonite Trooper", leviathan_suit: "Leviathan Suit", scale_firmware: "Scale Firmware", white_jacket_gunner: "White-Jacket Gunner", bronze_admin: "Bronze Administrator", horned_suit: "Horned Suit", teal_eel: "Teal Eel", remora_adventurer: "Remora Adventurer", dark_elf_warrior: "The Dark Elf Warrior", fox_strategist: "The Fox Strategist", the_investor: "The Investor" };
   // ── The Emissary's memory (docs/emissary.md, "What it remembers") ──
@@ -4895,5 +4973,5 @@
     },
   };
   function seesThrough(o, b) { return Stealth.seesThroughBarrier(null, o, b); }   // Night-Sighted (DE1): engine.js hasSight asks here
-  return { coverOnLine, holdReaches, seesThrough, holyOf, canFundGift, austerity: Austerity, designBuild: DesignBuild, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, gladiatrix: Glad, duckGoliath: Duck, marine: Marine, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterStillOf, hunterWatched, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
+  return { bodyHeld, coverOnLine, holdReaches, seesThrough, holyOf, canFundGift, austerity: Austerity, designBuild: DesignBuild, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, gladiatrix: Glad, duckGoliath: Duck, marine: Marine, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterStillOf, hunterWatched, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
 });

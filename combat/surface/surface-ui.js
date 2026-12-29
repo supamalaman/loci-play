@@ -58,8 +58,6 @@
   }
 
   const distanceLine = (d) => (d <= 1 ? "side by side" : `${d} tiles apart`);
-  // A question with a panel of its own shows that panel in the menu, words and buttons both (html, wire and sometimes detail: what each choice does).
-  const questionPanel = (asks) => ({ banquet: globalThis.ConceptCombatBanquetPanel, answer: globalThis.ConceptCombatTandemAnswerPanel })[asks];
   const OPEN_ASK = "Open the map? You can't come back to this view in this battle.";
   // While a scene, a narration or the foe holds the fight: the foe's name when it is the foe deciding, else a plain wait.
   const busyLine = (s, d, id) => (s.outcome ? "" : d && d.actor !== id && s.actors[d.actor] ? `${s.actors[d.actor].name} is acting…` : "…");
@@ -192,7 +190,9 @@
     const plate = (u) => ({ id: u.id, name: u.name, side: u.side, lf: u.lf, maxLF: globalThis.ConceptCombatInjury?.capOf(s, u) ?? u.maxLF, pf: u.pf, maxPF: u.maxPF, ap: d && d.kind === "turn" && d.actor === u.id ? u.tempo : null, apMax: d && d.kind === "turn" && d.actor === u.id ? u.tempoCapacity : null,   // AP shows on the plate of the unit whose turn it is (off its turn it read "AP 0/100": tempoCapacity is not reset; Ratline AD note on S2)
      
       statuses: Object.keys(u.status || {}).filter((k) => u.status[k]), defeated: !!u.defeated });
-    const surface = !s.outcome && !busy && d && d.actor === id ? (d.kind === "mind" || d.kind === "bout" ? { kind: d.kind } : SF.surfaceFor(E, s, id)) : null;
+    // A player still answers their own verdict while steering their soul (ui.js isAi and courtView).
+    const answering = d?.kind === "judgment" && me.soulOf === "player" ? "player" : id;
+    const surface = !s.outcome && !busy && d && d.actor === answering ? (d.kind === "mind" || d.kind === "bout" ? { kind: d.kind } : SF.surfaceFor(E, s, answering)) : null;
     if (surface?.kind === "response") surface.cards = E.availableAbilities(s, id).map((a) => ({ id: a.id, name: a.m.name, apCost: a.m.tempoCost, pfCost: a.m.cost }));   // FS2: the ability cards stay in place under the answers
     const near = surface?.kind === "turn" && surface.foe ? surface.distance : foes.length ? Math.min(...foes.map((f) => E.geometry.dist(s, me.x, me.y, f.x, f.y))) : 0;
     const distance = foes.length ? distanceLine(near) : "";
@@ -289,6 +289,29 @@
       return "";
     };
 
+    // A verdict can interrupt a response. The same sentences and prices appear here as in the courtroom.
+    const verdicts = (s) => globalThis.ConceptCombatCourtroomUI.judgmentActions(s.trial.t);
+    const judgmentPanel = {
+      html(s) {
+        return '<div class="cc-title">Guilty verdict</div>' + verdicts(s).map((a) =>
+          btn(`data-verdict="${a.move}"`, esc(a.name), `<small>${esc(a.price)}</small>`)).join("");
+      },
+      wire(q, s, answer) {
+        const trial = s.trial, actor = trial.accusedId;
+        q.querySelectorAll("[data-verdict]").forEach((b) => {
+          b.onclick = () => {
+            if (suppressTarget === b) { suppressTarget = null; return; }
+            const now = deps.state();
+            if (!el.contains(b) || now?.trial !== trial || !trial.awaitingJudgment) return;
+            const d = deps.E.decider(now);
+            if (d?.kind === "judgment" && d.actor === actor) answer({ type: "trialJudgment", actor, move: b.dataset.verdict });
+          };
+        });
+      },
+    };
+    // A question with a panel of its own shows that panel in the menu, words and buttons both (html, wire and sometimes detail: what each choice does).
+    const questionPanel = (asks) => ({ judgment: judgmentPanel, banquet: globalThis.ConceptCombatBanquetPanel, answer: globalThis.ConceptCombatTandemAnswerPanel })[asks];
+
     function menuHtml(v) {
       const m = v.surface;
       if (asking) return `<div class="cc-surface-ask" role="alertdialog" aria-label="Open the map"><p>${esc(v.ask)}</p>
@@ -324,6 +347,7 @@
       return `${rowHtml(m.abilities)}${m.line?.options.length ? `<div class="cc-surface-list" data-held-line>${m.line.options.map((o, i) => btn(`data-surface="line" data-i="${i}"`, esc(o.label), o.note ? `<small>${esc(o.note)}</small>` : "")).join("")}</div>` : ""}
         <div class="cc-surface-list cc-surface-moves">
         ${m.advance ? btn('data-surface="advance"', "Advance", apText(m.advance.apCost)) : ""}${m.withdraw ? btn('data-surface="withdraw"', "Withdraw", apText(m.withdraw.apCost)) : ""}
+        ${m.jackIn ? btn('data-surface="jackIn"', "Jack In", apText(m.jackIn.apCost)) : ""}
         ${m.guard ? btn('data-surface="guard"', "Guard", apText(m.guard.apCost)) : ""}${m.end ? btn('data-surface="end"', "End turn") : ""}${open}</div>`;
     }
 
@@ -476,14 +500,14 @@
       suppressTarget = null;
     }
 
-    function openDetail(a) {
+    function openDetail(a, title = "Ability") {
       closeDetail();
       const sheet = document.createElement("aside");
       sheet.className = "cc-surface-detail";
       sheet.setAttribute("role", "dialog");
-      sheet.setAttribute("aria-label", "Ability");
-      const help = abilityHelp(a.id);
-      sheet.innerHTML = `<h2>Ability</h2><h3>${esc(a.name)}</h3>
+      sheet.setAttribute("aria-label", title);
+      const help = a.id ? abilityHelp(a.id) : a.help;
+      sheet.innerHTML = `<h2>${esc(title)}</h2><h3>${esc(a.id ? a.name : a.label)}</h3>
         <div class="cc-surface-detail-meta"><span>${a.apCost == null ? "" : `${a.apCost} AP`}</span><span>${esc(a.signifier || "")}</span></div>
         <p data-detail-help>${esc(help || a.signifier || "")}</p>
         <button type="button" data-surface-detail="close">Close</button>`;
@@ -500,8 +524,8 @@
         log.dataset.fm2Log = "1";
         log.addEventListener("click", () => log.classList.toggle("is-open"));
       }
-      // Long-press (500 ms) on an ability opens the detail sheet; move >10 px cancels; tap still acts.
-      el.querySelectorAll('[data-surface="ability"]').forEach((b) => {
+      // Long-press (500 ms) opens the detail sheet; move >10 px cancels; tap still acts.
+      el.querySelectorAll('[data-surface="ability"], [data-verdict]').forEach((b) => {
         b.onpointerdown = (ev) => {
           if (ev.button != null && ev.button !== 0) return;
           clearPress();
@@ -513,9 +537,16 @@
             const s = deps.state();
             if (!s) return;
             const fresh = viewFor(deps.E, s, deps.controlledId(s), { busy: deps.busy() });
-            const a = fresh.surface?.abilities?.find((x) => x.id === abilityId);
-            if (!a) return;
-            openDetail(a);
+            if (!el.contains(b)) return;
+            if (b.dataset.verdict) {
+              if (fresh.surface?.asks !== "judgment") return;
+              const option = verdicts(s).find((a) => a.move === b.dataset.verdict);
+              if (option) openDetail(option, "Guilty verdict");
+            } else {
+              const a = fresh.surface?.abilities?.find((x) => x.id === abilityId);
+              if (!a) return;
+              openDetail(a);
+            }
             suppressTarget = b;
           }, LONG_MS);
         };
@@ -560,6 +591,7 @@
       else if (what === "line") action = m.line?.options[+b.dataset.i]?.action;
       else if (what === "advance") action = m.advance?.action;
       else if (what === "withdraw") action = m.withdraw?.action;
+      else if (what === "jackIn") action = m.jackIn?.action;
       else if (what === "guard") action = m.guard?.action;
       else if (what === "end") action = m.end?.action;
       else if (what === "r-guard") action = m.guard?.action;

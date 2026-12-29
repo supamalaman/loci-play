@@ -1185,11 +1185,12 @@
     function beforeDefeat(s, u, CH) {
       if (H.Pip?.is(u) && (u.lf || 0) <= 0 && !u.defeated && !u.pip?.carriedHome) { H.Pip.carryHome(s, u, H.pipH(), null); return true; }   // CC1: a bled-out ward is carried home like a struck-down one, through the same survival funnel as the hit gate
       if (H.TitanSlayer?.falling(u)) return true;   // already coming apart: the rest of this blow finds nobody else to fell
-      if (Survive().first(s, u, [H.TitanSlayer?.survivor, H.Bonds?.survivor, H.ClassRuntime?.Martial?.survivor, stillStanding], CH)) return true;
-      let saved = false;
-      each(u, (st, def) => { if (saved) return;
+      let saved = Survive().first(s, u, [H.TitanSlayer?.survivor, H.Bonds?.survivor, H.ClassRuntime?.Martial?.survivor, stillStanding], CH);
+      if (!saved) each(u, (st, def) => { if (saved) return;
         (def.triggers || []).forEach((t, i) => { if (saved || t.on !== "lethal") return;
           saved = Survive().survive(s, u, { id: `state:${def.id}:${i}`, holds: () => u.states?.[def.id] === st, then: () => fire(s, u, st, def, "lethal", {}) }, CH); }); });
+      // RT4: this is also where a trap or bleeding can leave its victim alive at 1 LF.
+      if (saved && s.tandemSigils) H.summonRules.Trial.afterHarm(s, u, log);
       return saved || !!H.Dispatch?.holdForCourt(s, H, u);   // the police pursuit (PP4), after anything of their own that keeps them up
     }
     // Healing of n or more at once ends a state with { healed: n } (Sanjeevani raising a felled Lakshmana).

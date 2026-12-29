@@ -17,7 +17,7 @@
   const PRIORITY = { last_words: 11, idle: 1, observe: 5, placement: 7, firstAccrual: 6, ledgerMatured: 8, liquidation: 7, destroyed: 8,
     helpingHand: 6, directedGiving: 6, helpEnemy: 7, theLongHold: 8, marginOfSafety: 8, anonymousBenefactor: 8, giveUntilItMatters: 8,
     quote: 9, defeat: 10, victory: 10, encounter: 9, summoned: 9, dismissed: 9, ordered: 9, appear: 9, named: 9, unnamed: 8, fade: 9, ally_hurt: 6, ultimate: 8, rethink: 7, ally_down: 7, low_lf: 7, player_correct: 7, player_wrong: 7,
-    fall: 6, terrain: 6, reveal: 5, parried: 5, slammed: 5, hurt: 4, hit: 3, climb: 3, attack: 2, dream_opened: 7, supernatural: 7, authority_attacked: 8, dispatched: 9, adapt: 6, transcend: 9, swear: 8, flee: 9 };
+    fall: 6, terrain: 6, reveal: 5, parried: 5, slammed: 5, hurt: 4, hit: 3, climb: 3, attack: 2, dream_opened: 7, supernatural: 7, authority_attacked: 8, dispatched: 9, adapt: 6, transcend: 9, swear: 8, flee: 9, spare: 9, spareKept: 9, spareWasted: 9 };
   // Cutscene events: any undefeated battlefield speaker with its OWN lines for the event
   // speaks, friend or foe (speakers.js side variants), one speaker per event.
   const CUTSCENE = new Set(["dream_opened", "supernatural", "authority_attacked", "dispatched"]);
@@ -121,6 +121,8 @@
         case "announce": add(e.actor, "ultimate"); ctx.lastActor = e.actor; break;
         case "flee": add(e.actor, "flee"); break;                       // S3: a flight (engine/conditions.js fleeBattle); silent for speakers with no flee lines
         case "hire": if (e.arrived) add(e.actor, "appear"); break;      // S3: a kin arrival (engine/hires.js), the deer or the mendicant; silent without own appear lines
+        case "mercy": add(e.actor, e.kept ? "spareKept" : "spare"); break;   // Aya Kisaragi's mercy (engine/held-fire.js); silent for a carrier with no lines of their own
+        case "trigger": if (e.mercy) add(e.actor, "spareWasted"); break;
         case "reveal": add(e.actor, "reveal"); break;
         case "parley":
           if (e.offer !== "joinAlly") break;

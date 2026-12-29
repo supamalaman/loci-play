@@ -477,11 +477,11 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
       const nx = u.x + sx * push, ny = u.y + sy * push;
       const there = unitAt(w, nx, ny);
       if ((walkable(w, nx, ny) || u.waterOnly) && (!there || (big(u) && there.id === u.id)) && !wildAt(w, nx, ny)) {
-        if (big(u) && !(u.waterOnly ? lies(w, u, nx, ny) : footFits(w, u, nx, ny))) text = `${text} ${u.id} braces: its whole body would not fit at (${nx},${ny}).`;
+        if (big(u) && !(u.waterOnly ? lies(w, u, nx, ny) : footFits(w, u, nx, ny))) text = `${text} ${u.name || u.id} braces: its whole body would not fit at (${nx},${ny}).`;
         else { u.x = nx; u.y = ny; pushTo = [nx, ny]; }
       }
     }
-    events.push({ kind: "wildHit", actor: sourceId, target: u.id, from: from.slice(), damage: dmg, channel, push: pushTo, ...(pushTo ? { stood } : {}), sourceKind, ...(W.monsters[sourceKind] ? { monster: W.monsters[sourceKind].name } : {}), text: `${text} ${u.id} takes ${dmg}${pushTo ? ` and is pushed to (${pushTo.join(",")})` : ""}.`.trim() });
+    events.push({ kind: "wildHit", actor: sourceId, target: u.id, from: from.slice(), damage: dmg, channel, push: pushTo, ...(pushTo ? { stood } : {}), sourceKind, ...(W.monsters[sourceKind] ? { monster: W.monsters[sourceKind].name } : {}), text: (pushTo ? `${text} ${u.name || u.id} is pushed to (${pushTo.join(",")}).` : text.replace(/:$/, ".")).trim() });   // no amount here: `damage` is before protection, and the engine's own hit line says what was lost
   }
 
   // Prey within fear range of something that eats it moves away, as far as its move allows; cornered (no step farther away), it acts as usual.
@@ -858,7 +858,7 @@ const TERRAIN = typeof module === "object" && module.exports ? (process.env.LOCI
     for (const k of Object.keys(m.tiles)) {
       const [x, y] = P(k), u = unitAt(w, x, y);
       // a stronger hold (Overgrowth 99, Esker's ridge) is never overwritten by the vine
-      if (u) { u.status = u.status || {}; const held = u.status.entangled, heldCut = typeof held === "number" ? held : held?.lostMove || 0; if (heldCut < def.entangle.lostMove) u.status.entangled = def.entangle.lostMove; events.push({ kind: "entangle", target: u.id, at: [x, y], text: `${u.id} is tangled in creeper: −${def.entangle.lostMove} move next turn.` }); }
+      if (u) { u.status = u.status || {}; const held = u.status.entangled, heldCut = typeof held === "number" ? held : held?.lostMove || 0; if (heldCut < def.entangle.lostMove) u.status.entangled = def.entangle.lostMove; events.push({ kind: "entangle", target: u.id, at: [x, y], text: `${u.name || u.id} is tangled in creeper: −${def.entangle.lostMove} move next turn.` }); }
       const o = objAt(w, x, y); if (o && o.material === "plant" && !o.protected) { const r = VR.damageObject(w.arena, o.id, def.smother, {}); w.arena = r.arena; events.push(...r.events); }
     }
     const opts = frontier(w, m).filter((f) => roll(w, m.id, "grow:" + K(...f.at)) < f.chance).slice(0, W.fields.creeper.spread.perRound);

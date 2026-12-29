@@ -120,11 +120,12 @@
     }
     return best || foeSpot(arena, ctx, taken, null);
   }
-  // Hostages in the middle of the hall (SC12): walkable tiles nearest the map centre, skipping taken ones.
+  // Hostages in the middle of the hall (SC12): walkable tiles nearest the map centre, skipping taken ones. Dry ground first: water counts as
+  // walkable, a shopper can't swim, and Oculus Court's centre is a pool (loop 1a2bf499d49).
   function middleSpots(arena, ctx, n, taken) {
     const map = arena.map || [], h = map.length, w = (map[0] || "").length, mx = (w - 1) / 2, my = (h - 1) / 2, found = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (walkable(arena, ctx, x, y) && !taken.has(K(x, y))) found.push([x, y, Math.abs(x - mx) + Math.abs(y - my)]);
-    found.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (walkable(arena, ctx, x, y) && !taken.has(K(x, y))) found.push([x, y, Math.abs(x - mx) + Math.abs(y - my), ctx.G?.terrain?.[map[y][x]]?.tags?.includes("water") ? 1 : 0]);
+    found.sort((a, b) => a[3] - b[3] || a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
     return found.slice(0, n).map(([x, y]) => [x, y]);
   }
   // Put every participant on the arena the way engine.js randomEncounterOptions does: player on the first player spawn,
@@ -430,7 +431,8 @@
   // foes.build (Out of the Shadow): the named config of that class, fixed for this battle: no config roll and no wheelhouse swap (engine.js eventLoadout).
   const buildOf = (S, character, ctx) => {
     const cfg = (ctx.characters?.[character]?.configs || []).find((c) => c.id === S.foes?.build?.[character]);
-    return cfg ? { eventLoadout: { primary: cfg.primary, secondary: cfg.secondary, reserve: (cfg.reserve || []).slice() } } : {};
+    const charge = S.foes?.charge?.[character];   // foes.charge (The Maze Garden): that foe opens with this much ultimate charge
+    return cfg ? { eventLoadout: { primary: cfg.primary, secondary: cfg.secondary, reserve: (cfg.reserve || []).slice(), ...(charge ? { ultimateCharge: charge } : {}) } } : {};
   };
   // Living tiles L7: a scenario lays seeded ground (`fields`) for one of its fighters, the way seedField does in play: owner and side
   // kept, full tiles, none in water, on a wall or off the map. A field with no tile left is not laid.
@@ -695,6 +697,10 @@
       spec.openingOffer = foes[0].id;
       out = { ...out, startingActor: spec.openingOffer, fixedInitiative: true, noEnemyDecks: true,
         scenario: { ...out.scenario, theyOpen: true } };
+    }
+    if (S.foesOpen && foes[0]) {   // The Maze Garden: the first foe acts first, before the player can close the distance the lesson needs
+      spec.foesOpen = true;
+      out = { ...out, startingActor: foes[0].id, fixedInitiative: true, scenario: { ...out.scenario, theyOpen: true } };
     }
     const rules = { ...(out.rules || {}), scenario: spec };
     if (S.houses === "always" && ctx.rules?.houses) rules.houses = { ...ctx.rules.houses, chance: { default: 1 } };

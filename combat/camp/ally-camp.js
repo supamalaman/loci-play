@@ -26,7 +26,7 @@
   function barsOf(account, id) {
     if (KEEPSAKE.has(id) || id === SASQUATCH) return null;
     const r = account?.allyship?.[id];
-    return BARS.map(([key, label, colour]) => ({ key, label, colour, value: r?.[key] || 0, part: Math.min(1, (r?.[key] || 0) / FULL) }));
+    return BARS.filter(([key]) => key !== "love" || A.allyshipAllowsLove(id)).map(([key, label, colour]) => ({ key, label, colour, value: r?.[key] || 0, part: Math.min(1, (r?.[key] || 0) / FULL) }));
   }
   function storyStep(account, id, stories = STORIES) {
     const row = Object.hasOwn(stories, id) ? stories[id] : null;

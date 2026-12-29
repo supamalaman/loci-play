@@ -38,8 +38,8 @@
   function html(account) {
     const raven = (account.unlocked || []).includes("raven") ? `<section class="cc-hall-offer" data-trial-chamber="raven">
       <div class="cc-pick-stage"><img src="combat/sprites/raven/idle.png" alt="" width="48" style="image-rendering:pixelated"></div>
-      <div><h3>The Raven’s Choice <small class="cc-good">Already tamed</small></h3>
-      <p>The Raven is already in your Palace. Its branch choice is not yet open.</p></div>
+      <div><h3>The Raven <small class="cc-good">Already tamed</small></h3>
+      <p>The Raven is already in your Palace.</p></div>
     </section>` : "";
     return `<div class="cc-card cc-room-of-trials" role="dialog" aria-label="${title}">
       <header><h2>${title}</h2><button type="button" data-room-back>Back to character sheet</button></header>

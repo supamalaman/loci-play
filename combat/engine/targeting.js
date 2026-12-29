@@ -50,6 +50,18 @@
         for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if((dx||dy)&&!(dx===gap[0]&&dy===gap[1])&&inside(s,tx+dx,ty+dy)&&!tileAt(s,tx+dx,ty+dy).blocksMove)out.push([tx+dx,ty+dy]);
         return out;
       }
+      if (shp === "perimeter") {   // C1 The Labyrinth: tiles at Chebyshev distance exactly r, minus one gap tile at that radius.
+        const dirs = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };   // Nested rings alternate: the first ring takes the chosen gap, later rings the opposite side.
+        const first = dirs[m.gap] || dirs.north, opp = [-first[0], -first[1]], out = [];
+        for (const [i, r] of (m.area.radii || [m.area.radius || 1]).entries()) {
+          const g = i === 0 ? first : opp;
+          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || (dx === g[0] * r && dy === g[1] * r)) continue;
+            if (inside(s, tx + dx, ty + dy) && !tileAt(s, tx + dx, ty + dy).blocksMove) out.push([tx + dx, ty + dy]);
+          }
+        }
+        return out;
+      }
       return [[tx, ty]];
     }
     function effectiveRange(s, a, m, x, y) {
@@ -90,7 +102,7 @@
       try {
         if (tx != null && actorAt(s, tx, ty)?.status?.buried && m.target !== "tile" && m.target !== "self") return { ok: false, error: "That unit is buried and cannot be targeted." };
         { const leash = H.summonRules?.Tandem?.aimRefusal(s, a, tx, ty, dist); if (leash) return { ok: false, error: leash }; }   // Tandem T1: a tandem aims only within its leash, and not at all while strained
-        if (tx != null && (m.delivery === "line" || m.delivery === "routed")) {
+        if (tx != null && (m.delivery === "line" || m.delivery === "routed") && ab(m.ability)?.classKind !== "heldFire") {   // Held Fire aims at ground: a refusal here would give away who hides on it
           const occ = actorAt(s, tx, ty);
           if (!m.scribedEffects?.some(e=>e.key==="reveal") && occ && !occ.defeated && Stealth?.concealed(occ) && !Stealth?.markerEats(s, occ) && !ClassRuntime?.Martial?.seesHidden?.(a) && !(hasTrait?.(a, "gyoEyes") && dist(s, a.x, a.y, occ.x, occ.y) <= 3) && !(hasTrait?.(a, "nightSighted") && H.isNight?.(s) && dist(s, a.x, a.y, occ.x, occ.y) <= 3))
             return { ok: false, error: `${occ.name} cannot be seen (Concealed).` };
@@ -397,12 +409,26 @@
         if (!hasSight(s, a.x, a.y, tx, ty)) return fail("No line of sight to that tile: opaque terrain blocks the direct view.");
         return { ok: true, tiles: [[tx, ty]] };
       }
-      if(["checkDam","rainGarden","fence","contourBerm","bermRing"].includes(m.effect)){
+      if(["checkDam","rainGarden","fence","contourBerm","bermRing","labyrinth"].includes(m.effect)){
         const range=effectiveRange(s,a,m,tx,ty);
         if(dist(s,a.x,a.y,tx,ty)>range)return fail(`Out of placement range (${range}).`);
-        if((m.effect!=="bermRing"&&occ)||tileAt(s,tx,ty).blocksMove||barrierAt(s,tx,ty))return fail("This terrain effect needs clear ground.");
+        if((m.effect!=="bermRing"&&m.effect!=="labyrinth"&&occ)||tileAt(s,tx,ty).blocksMove||barrierAt(s,tx,ty))return fail("This terrain effect needs clear ground.");
         if(!hasSight(s,a.x,a.y,tx,ty))return fail("No line of sight to that tile.");
-        return {ok:true,tiles:areaTiles(s,a,{...m,gap:action.gap},tx,ty)};
+        const tiles=areaTiles(s,a,{...m,gap:action.gap},tx,ty);
+        if(m.effect==="labyrinth"){   // C1: the maze is never closed. After placement every standing unit must still reach outside the outer ring.
+          const placed=new Set(tiles.filter(([x,y])=>!actorAt(s,x,y)&&!barrierAt(s,x,y)&&!(s.arena.objects||[]).some(o=>o.x===x&&o.y===y&&o.blocksMove)).map(([x,y])=>x+","+y));
+          const open=(x,y)=>inside(s,x,y)&&!placed.has(x+","+y)&&!tileAt(s,x,y).blocksMove&&!barrierAt(s,x,y)&&!(s.arena.objects||[]).some(o=>o.x===x&&o.y===y&&o.blocksMove);
+          for(const u of Object.values(s.actors)){
+            if(u.defeated||u.notArrived)continue;
+            const seen=new Set([u.x+","+u.y]),q=[[u.x,u.y]];
+            let out=Math.max(Math.abs(u.x-tx),Math.abs(u.y-ty))>3;
+            while(q.length&&!out){const[x,y]=q.pop();for(const[dx,dy]of DIRS){const nx=x+dx,ny=y+dy,k=nx+","+ny;
+              if(seen.has(k)||!open(nx,ny))continue;seen.add(k);
+              if(Math.max(Math.abs(nx-tx),Math.abs(ny-ty))>3){out=true;break;}q.push([nx,ny]);}}
+            if(!out)return fail(`${u.name} would have no route out of the maze.`);
+          }
+        }
+        return {ok:true,tiles};
       }
       if (m.target === "ally") {
         if (!occ || occ.side !== a.side) return fail("Choose an ally (or yourself).");

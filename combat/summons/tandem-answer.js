@@ -18,7 +18,7 @@
 //   shielded(s, u)                  → true while u waits on its answer, or holds (Hold) this round: hit() takes nothing
 //   keepUp(s, u)                    → a held user that a finishing step drops to 0 stays at 1 LF (true when it did)
 //   options(s)                      → the offered needs with their legal targets, for the menu and the AI
-//   choose(s, a, act, D)            → null, or the refusal. act: { need: id | "fall", target? }. D: { log, hit, spot, gone }
+//   choose(s, a, act, D)            → null, or the refusal. act: { need: id | "fall", target? }. D: { log, hit, spot, gone, afterAnswer? }
 //   aiChoice(s, u)                  → the AI's action (it always answers: End it when a foe is low enough, else Hold, else the rest)
 //   turn(s)                         → One more turn: "start" when the extra turn begins now (engine/true-forms.js advance)
 // The account side: choose writes s.tandemCodes { type: "answered", id }; tandem-trial.js spendNow saves it at once (ui.js runs it
@@ -48,10 +48,11 @@
       : k === "boss" ? Object.values((s && s.actors) || {}).some((t) => t && t.boss && foeOf(u, t)) : false));
   }
   // The words for a card: "Its Answer comes in a boss fight or a Trial: Hold, or End it."
-  function cardLine(block) {
+  function cardLine(block, lent = false) {
     if (!block) return "";
     const where = (block.matters || []).map((k) => MATTERS[k]).filter(Boolean).join(" or ");
     const what = (block.needs || []).map((n) => NEEDS[n] && NEEDS[n].name).filter(Boolean).join(", or ");
+    if (lent) return `This tandem is on loan. In ${where}, it can answer one need when a blow would drop you to 0 LF. Choose ${what}. Its Answer ends the loan.`;
     return `Once ever, while it is out in ${where}, when a blow would drop you to 0 LF, it can answer one need: ${what}. Then it is gone for good.`;
   }
   const owns = (s, u, t) => u.id !== "player" || (s.unlockedSummons || []).includes(t.summon.key) || s.answerTeach === t.summon.key;
@@ -68,7 +69,8 @@
     s.answerOffer = { user: u.id, tandem: t.id, key: t.summon.key, needs, by: src && src.id !== u.id ? src.id : null, round: s.round };
     writeLog(s, { kind: "tandemAnswer", actor: t.id, target: u.id, offer: true, tiles: [[u.x, u.y]],
       text: `${u.name} should have fallen. ${t.name} holds them at 1 LF and waits: name the need, or let the blow fall.`,
-      why: [`The Answer, once ever: ${needs.map((n) => NEEDS[n].name).join(" or ")}. Whichever need is named, ${t.name} is gone for good; asking nothing keeps it, and the blow falls.`] }, log);
+      why: [(u.lentSummons || []).includes(t.summon.key) ? cardLine(blockOf(t), true)
+        : `The Answer, once ever: ${needs.map((n) => NEEDS[n].name).join(" or ")}. Whichever need is named, ${t.name} is gone for good; asking nothing keeps it, and the blow falls.`] }, log);
     return true;
   }
   const holding = (s, u) => !!(u && u.status && u.status.answerHold && u.status.answerHold.round === s.round);
@@ -106,16 +108,19 @@
     let at = null;
     if (need === "reach") { at = D.spot(s, u, tgt); if (!at) return `There is no free tile near ${tgt.name}.`; }
     s.answerOffer = null;
-    const why = [`The Answer, once ever: ${n.text}`];
+    if (D.afterAnswer) D.afterAnswer(s, u, D.log);   // RT4: only accepting the offer makes this a save at 1 LF
+    const lentAnswer = (u.lentSummons || []).includes(o.key);
+    const why = [lentAnswer ? `This loan ends with the Answer. ${n.text}` : `The Answer, once ever: ${n.text}`];
     if (need === "hold") { (u.status ||= {}).answerHold = { round: s.round }; writeLog(s, { kind: "tandemAnswer", actor: t.id, target: u.id, need, text: `"Hold." ${t.name} answers: ${u.name} stands at 1 LF, and nothing harms them this round.`, why }, D.log); }
     else if (need === "moreTurn") { s.answerTurn = { actor: u.id, pending: true }; writeLog(s, { kind: "tandemAnswer", actor: t.id, target: u.id, need, text: `"One more turn." ${t.name} answers: when this turn ends, ${u.name} takes another.`, why }, D.log); }
     else if (need === "reach") { const from = [u.x, u.y]; u.x = at[0]; u.y = at[1]; writeLog(s, { kind: "tandemAnswer", actor: t.id, target: u.id, need, tiles: [from, at], text: `"Reach them." ${t.name} answers: it carries ${u.name} to ${tgt.name}.`, why }, D.log); }
     else if (need === "end") { writeLog(s, { kind: "tandemAnswer", actor: t.id, target: tgt.id, need, text: `"End it." ${t.name} answers: one blow for ${tgt.name}.`, why }, D.log);
       tgt.lf = 0; D.hit(s, t, tgt, null, 0, [`${t.name}'s Answer: one blow ends it.`], { label: "End it", bleedOut: true }); }
     if (t && standing(t)) { t.defeated = true; t.escaped = true; t.noXp = true; t.tempo = 0; t.leaveReason = "answered"; if (D.gone) D.gone(s, t); }
-    (s.tandemCodes ||= []).push({ type: "answered", id: o.key, need, round: s.round, ...(s.answerTeach === o.key && u.id === "player" && (u.lentSummons || []).includes(o.key) ? { lent: true } : {}) });
-    writeLog(s, { kind: "tandemAnswer", actor: o.tandem, target: u.id, gone: true, text: `${t ? t.name : "The tandem"} is gone. It will not come again.` }, D.log);
-    const card = t && t.summon && t.summon.tandem && t.summon.tandem.card, lentAnswer = s.tandemCodes[s.tandemCodes.length - 1].lent;
+    // RT4: other fighters may answer too. Only the player's own Answer can close a Palace room.
+    if (u.id === "player") (s.tandemCodes ||= []).push({ type: "answered", id: o.key, need, round: s.round, ...(lentAnswer ? { lent: true } : {}) });
+    writeLog(s, { kind: "tandemAnswer", actor: o.tandem, target: u.id, gone: true, text: lentAnswer ? `${t.name} ends its loan. Your Palace stays as it was.` : `${t ? t.name : "The tandem"} is gone. It will not come again.` }, D.log);
+    const card = u.id === "player" && t?.summon?.tandem?.card;
     if (card && !lentAnswer) writeLog(s, { kind: "tandemAnswer", actor: o.tandem, target: u.id, card, text: `You reach down. A card lies where it stood: ${cardName(card)}.` }, D.log);   // Tandem T5c
     return null;
   }

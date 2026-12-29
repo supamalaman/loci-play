@@ -1,0 +1,294 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "poses": {
+  "block.png": {
+   "sha256": "702521bb8eb221589b01781b2b304317f8d4dabcd2d774f2b6a1019e520103b4",
+   "pixel_size": [
+    239,
+    395
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    235,
+    391
+   ],
+   "foot_point_px": [
+    119.5,
+    391
+   ]
+  },
+  "cast-def.png": {
+   "sha256": "a4b8ac256355fd645ca27d7a8d3252943c69f1ad9ccf96293a92dedc8091f6f0",
+   "pixel_size": [
+    157,
+    418
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    153,
+    414
+   ],
+   "foot_point_px": [
+    78.5,
+    414
+   ]
+  },
+  "cast-off.png": {
+   "sha256": "bd93b7cabe760b666f87bea44d731a3d6533431fded371901c14986c946b5371",
+   "pixel_size": [
+    309,
+    408
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    305,
+    404
+   ],
+   "foot_point_px": [
+    154.5,
+    404
+   ]
+  },
+  "cast.png": {
+   "sha256": "bd93b7cabe760b666f87bea44d731a3d6533431fded371901c14986c946b5371",
+   "pixel_size": [
+    309,
+    408
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    305,
+    404
+   ],
+   "foot_point_px": [
+    154.5,
+    404
+   ]
+  },
+  "dodge.png": {
+   "sha256": "183593ba2264bcaaa481fdbb6eccd794fe79aac3f302330ffe63bd412b00fd11",
+   "pixel_size": [
+    234,
+    391
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    230,
+    387
+   ],
+   "foot_point_px": [
+    117.0,
+    387
+   ]
+  },
+  "idle.png": {
+   "sha256": "4e3e5af142c3ff6841552cfbeed812e12f0bb50223c51d1aa16ee52f9a5af96a",
+   "pixel_size": [
+    149,
+    416
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    145,
+    412
+   ],
+   "foot_point_px": [
+    74.5,
+    412
+   ]
+  },
+  "knockback.png": {
+   "sha256": "2093934906e318d17b6007e0d4e34a9e9411278cb92ca663e638487ff3b842c2",
+   "pixel_size": [
+    233,
+    393
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    229,
+    389
+   ],
+   "foot_point_px": [
+    116.5,
+    389
+   ]
+  },
+  "knocked-out.png": {
+   "sha256": "13ade8cc0fa1ca3f258cc2385b5f918cbbb1a20b22ed12c6a945e717c9e9cc00",
+   "pixel_size": [
+    212,
+    291
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    208,
+    287
+   ],
+   "foot_point_px": [
+    106.0,
+    287
+   ]
+  },
+  "face-angry.png": {
+   "sha256": "c1169c21fb678c91f8dbd6cae244e1ef8dd7525783a5d7a8f78596e0cacef39a",
+   "pixel_size": [
+    279,
+    346
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    275,
+    342
+   ],
+   "foot_point_px": [
+    139.5,
+    342
+   ]
+  },
+  "face-happy.png": {
+   "sha256": "7df08a173652ee7865aaa6d1abc29236f080139ded13ec1e3d6f7f80efc13516",
+   "pixel_size": [
+    276,
+    345
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    272,
+    341
+   ],
+   "foot_point_px": [
+    138.0,
+    341
+   ]
+  },
+  "face-neutral.png": {
+   "sha256": "35659f129e0d2f31650699c20e4528325e2f235117c62ab73b9cd703572b6f85",
+   "pixel_size": [
+    279,
+    346
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    275,
+    342
+   ],
+   "foot_point_px": [
+    139.5,
+    342
+   ]
+  },
+  "face-sad.png": {
+   "sha256": "8c411e7588ef9c88cfd0f25643d4a1ebd4655327f90ce665a6e6efa6dcac6210",
+   "pixel_size": [
+    278,
+    345
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    274,
+    341
+   ],
+   "foot_point_px": [
+    139.0,
+    341
+   ]
+  },
+  "face-surprised.png": {
+   "sha256": "62f9b900ccc562c58b896c9aa02b774bb48714b9808134c2a17be441f4371af3",
+   "pixel_size": [
+    276,
+    345
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    272,
+    341
+   ],
+   "foot_point_px": [
+    138.0,
+    341
+   ]
+  },
+  "punch.png": {
+   "sha256": "1d5e06915707e8f83dc4f3b8c143f2c0fd6d97be5be82548c4a38f783e93a22e",
+   "pixel_size": [
+    292,
+    393
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    288,
+    389
+   ],
+   "foot_point_px": [
+    146.0,
+    389
+   ]
+  },
+  "ultimate.png": {
+   "sha256": "0ec16ee5ea108f0a141ad9129cec95aa54dbb2d9da297632e3069eea4a0c4d29",
+   "pixel_size": [
+    324,
+    417
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    320,
+    413
+   ],
+   "foot_point_px": [
+    162.0,
+    413
+   ]
+  },
+  "walk.png": {
+   "sha256": "6e699badef6f5c78fd79869293b1b5e5dcb8cc71938d3d5bc529d77fafc06811",
+   "pixel_size": [
+    190,
+    417
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    186,
+    413
+   ],
+   "foot_point_px": [
+    95.0,
+    413
+   ]
+  }
+ },
+ "source": "source/Gemini_Generated_Image_f49d6e92a83c84c9.jpeg",
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  141,
+  408
+ ],
+ "foot_point": [
+  74,
+  412
+ ],
+ "note": "measured from each file after the recut; world height provisional"
+}

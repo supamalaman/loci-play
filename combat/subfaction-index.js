@@ -5,7 +5,7 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ConceptCombatSubfactions = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const HIDDEN = new Set(["control", "sage", "navy_officer", "tech_fighter", "heavy_soldier"]);   // AP-01: SAGE.md invisibility — tagged like Control, off the wall like Control. The pursuit's two leaders (PP5) come onto it with PP3; its Heavy Soldier (PP2) stays off, like the Soldier's other kits.
+  const HIDDEN = new Set(["control", "sage", "heavy_soldier", "aya_kisaragi"]);   // The Heavy Soldier stays off the wall like the Soldier's other kits. PP3 brings both final opponents onto it. Aya Kisaragi joins the wall with AK3.
 
   function subtitle(ch) {
     if (ch.randomEventOnly) return "Event only";
