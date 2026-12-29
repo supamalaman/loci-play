@@ -110,12 +110,13 @@
 
   function liveView(s, actorId, cost, portrait) {
     const tr = s?.trial, t = tr?.t;
-    if (!t || t.form !== "courtroom" || (s.phase !== "action" && !(s.phase === "over" && tr.over))) return null;
+    if (!t || t.form !== "courtroom" || (s.phase !== "action" && !tr.awaitingJudgment && !(s.phase === "over" && tr.over))) return null;   // a guilty verdict asks in any phase: it can come in while an attack waits for an answer
     const side = tr.accusedId === actorId ? "defense" : tr.invokerId === actorId ? "prosecution" : null;
     if (!side) return null;
     const queued = side === "defense" ? tr.queuedDefense : tr.queued;
     const active = t.counts.find((count) => count.status === "open");
-    const judging = !!tr.awaitingJudgment && tr.accusedId === actorId;   // M2b (1.3): the verdict screen offers the two buttons
+    const unanswered = !!tr.awaitingJudgment && tr.accusedId === actorId;
+    const judging = unanswered && s.phase !== "over";   // M2b (1.3): the verdict screen offers the two buttons, while there is still a battle to answer in
     const actions = judging ? [
       { move: "accept", label: `Accept judgment: ${sentenceSummary(t)}`, help: "The sentences stand. The charged entries are absolved, and your standing with the law rises (up to clean)." },
       { move: "fight", label: "Fight your way out: the charges stay, you are wanted, and the law remembers.", help: "No sentence now — but the charges stay open, a resistedJudgment entry follows you, and your standing falls. Caught later, the sentences apply after all." },
@@ -128,10 +129,11 @@
     });
     const verdict = tr.over && t.verdicts ? {
       counts: t.verdicts.counts.map((v) => ({ count: t.counts.find((c) => c.id === v.count)?.label || v.count, verdict: v.verdict })),
-      sentences: (t.verdicts.sentences || []).map((sentence) => sentence.text).filter(Boolean),
+      sentences: unanswered && !judging ? [] : (t.verdicts.sentences || []).map((sentence) => sentence.text).filter(Boolean),   // none was carried out
     } : null;
     const swordPossible = t.magistrate && t.counts.some((k) => k.status !== "struck" && k.status !== "absolved" && k.status !== "restituted" && (k.severity ?? 1) >= (TR.SEV?.serious ?? 2));
-    const note = !t.over && swordPossible && t.pleaOpen && side === "defense" ? "Death is on the table. A plea takes it off." : "";   // M2b (1.2): the warning shows only when the Sword is possible
+    const note = unanswered && !judging ? "The battle ended before you answered. The court counts that as fighting your way out." :   // account/record.js settles it so
+      !t.over && swordPossible && t.pleaOpen && side === "defense" ? "Death is on the table. A plea takes it off." : "";   // M2b (1.2): the warning shows only when the Sword is possible
     return { t, playerSide: side, actingSide: queued ? side : null, actors: s.actors, portrait, actions, type: judging ? "trialJudgment" : side === "defense" ? "trialDefend" : "trialPlay", queued: moves[queued]?.[0], verdict, note, judgment: judging || undefined };
   }
 

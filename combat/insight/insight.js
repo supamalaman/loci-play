@@ -76,7 +76,7 @@
     }
     // One value and one bodily quirk (insight-data.js valueSpawn, biologySpawn): a single draw each.
     // Spirit is drawn last (below), after belief settles, so contemplatives and full believers roll hotter.
-    if ((subject.kind || "character") === "character") for (const [key, table] of [["value", ID.valueSpawn], ["biology", ID.biologySpawn], ["temper", ID.temperSpawn], ["focus", ID.focusSpawn]]) {
+    if ((subject.kind || "character") === "character") for (const [key, table] of [["value", ID.valueSpawn], ["biology", ID.biologySpawn], ["temper", ID.temperSpawn], ["focus", ID.focusSpawn], ["mind", ID.habitSpawn]]) {
       if (!table?.length || profile.traits.some((t) => table.some(([id]) => id === t))) continue;
       let cursor = roll(seed, `${subject.key}:spawn:${key}`);
       for (const [t, p] of table) { if (cursor < p) { profile = { ...profile, traits: [...profile.traits, t] }; break; } cursor -= p; }

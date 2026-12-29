@@ -76,6 +76,11 @@
 .cc-surface-answer button { border-color: var(--pn-accent); }
 @media (max-width: 1000px) { .cc-surface-figure.is-big { --art: 160px; } }
 @media (max-height: 760px) and (min-width: 651px) { .cc-surface-figure.is-big { --art: 160px; } }
+@media (max-height: 760px) and (min-width: 651px) { .cc-surface:has([data-held-line] > :nth-child(3), [data-question]) .cc-surface-figure.is-big { --art: 104px; } }   /* a row more to choose from: the fighters make room, so every button stays in view */
+@media (max-height: 760px) and (min-width: 651px) {   /* and the written lines keep to one row: a long name wraps inside its own button */
+  .cc-surface-list[data-held-line]:has(> :nth-child(3)) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); justify-content: start; }
+  .cc-surface-list[data-held-line]:has(> :nth-child(3)) button { padding-inline: 10px; }
+}
 @media (max-width: 650px) { .cc-surface-figure.is-big { --art: 140px; } }
 /* Forum's small map (surface-map.js): in the stage's top right corner, beside the foe's card, and large while the player picks where to stand. */
 .cc-surface-stage:has(> .cc-surface-map) .cc-surface-plates { grid-row: 1; padding-right: 148px; }   /* the foe's card moves over */
@@ -116,6 +121,7 @@
   overflow-wrap: anywhere; cursor: pointer; transition: transform .12s ease, border-color .12s; }
 .cc-surface-list button:hover:not(:disabled), .cc-surface-open:hover, .cc-surface-ask button:hover { border-color: var(--pn-accent); transform: translateY(-1px); }
 .cc-surface-list button:focus-visible, .cc-surface-open:focus-visible, .cc-surface-ask button:focus-visible { outline: 2px solid var(--pn-focus); outline-offset: 2px; }
+.cc-surface-parts [data-parts-ask] { flex-basis: 100%; grid-column: 1 / -1; margin: 0; }
 .cc-surface-list button:disabled { opacity: .55; cursor: default; }
 .cc-surface-list small, .cc-surface-open small { font-weight: 400; font-size: max(var(--pn-text-floor), calc(11px * var(--pn-text-step))); color: var(--pn-muted); }
 .cc-surface-sig { font-weight: 600 !important; }
@@ -161,6 +167,13 @@
 .cc-surface-ask .is-go { background: var(--accent); border-color: var(--accent); color: #1c1a21; }
 .cc-surface-wait { margin: 0; color: var(--pn-muted); }
 .cc-surface-hint { margin: 0; padding: 8px 12px; border-radius: 10px; border-left: 3px solid var(--pn-accent); background: #e9c46a14; font-size: max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); }   /* S3: the first Forum fight's one hint */
+/* A question that isn't a turn (a meal, an Answer): its own panel's words and buttons, in the menu. */
+.cc-surface-question { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px 18px; align-items: start; }
+.cc-surface-question:not(:has(.cc-surface-terms)) { grid-template-columns: minmax(0, 1fr); }
+.cc-surface-deck .cc-surface-question > .cc-surface-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.cc-surface-question .cc-title { color: var(--pn-accent); font-weight: 700; }
+.cc-surface-question p { margin: 4px 0; }
+@media (max-width: 650px) { .cc-surface-question { grid-template-columns: minmax(0, 1fr); } }
 @media (max-height: 480px) {   /* a phone on its side: every row of the map in view */
   .cc-surface-map-big { padding: 8px 12px; gap: 4px; }
   .cc-surface-map-scroll { padding-top: 10px; }

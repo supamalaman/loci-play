@@ -206,6 +206,27 @@
       },
       orb: null,
     },
+    // Cosmos (claude-invasion-event-spec IV1): the planetary thief of the Invasion's opening (invasion/encounter.js), never on the
+    // rush. His marble is engine/invasion.js. He is a man's size, so a shove moves him. Numbers: first guesses for the sims.
+    cosmos: {
+      name: "Cosmos", kind: "cosmos", crew: "cosmic", movable: true, shakenNotBroken: true, size: { w: 1, h: 1 }, lf: 260, concepts: ["extraction", "folding"],
+      look: "A tall figure of purple starlight in a dark coat, with a planet for a belly and rings round him.",
+      teaches: "To take a thing whole, first make it small. Startle the hand and it opens.",
+      pocket: { rounds: 2, startle: 15, below: 0.75, range: 5 },
+      abilities: {
+        thrownRock: A({ name: "Thrown Rock", delivery: "line", range: 5, potency: 12, channel: "nigredo", cost: 0, tempoCost: 25,
+          mechanism: "He flings a piece of the asteroid at one foe in a line, then drifts a tile away from them.",
+          counter: "Put a rock between you, or stay out of his line." }),
+        ringSpin: A({ name: "Ring Spin", delivery: "field", centered: true, area: { shape: "radius", radius: 2, inner: 1 }, potency: 14, channel: "rubedo", cost: 0, tempoCost: 35,
+          mechanism: "His rings spin out and strike everyone exactly 2 tiles from him.",
+          counter: "Stand right beside him, or 3 tiles off. The rings pass over whoever is close." }),
+        pocketPlanet: A({ name: "Pocket Planet", delivery: "line", range: 5, potency: 6, channel: "albedo", cost: 0, tempoCost: 45, announce: "Pocket Planet!",
+          mechanism: "He shrinks one foe to a marble and keeps them out of the fight for 2 rounds. He holds one at a time, and never the last one standing on a side.",
+          counter: "It is announced: break his line before it lands. One hit of 15 or more makes him drop the marble." }),
+      },
+      enragedUnlocks: {},   // no new move at a quarter of his life, only the rage every boss has
+      orb: null,
+    },
     tallyman: {
       name: "The Tallyman", kind: "tallyman", omega: true, size: { w: 1, h: 1 }, lf: 320, concepts: ["reciprocal_obligation", "extraction", "leverage", "credit"],   // credit last: his exclusive (Mala, 2026-10-20); a boss's first two concepts are its playable primary/secondary
       look: "A lean, smiling clerk in a long coat sewn from ledger pages; a split hazel tally stick for a staff.",
@@ -682,6 +703,7 @@
                 restored:  { sheet: `${ART}/bosses/gaia-boss.png`, idle: `${ART}/bosses/gaia-idle-cutout.png`, runtimeFolder: "gaia-accord", note: "The Living Accord: moss, water-blue, normal size." } } },
       worldGoddess: { poses: "form", sheet: "combat/sprites/world-goddess", note: "Ascended Gaia. Eleven poses plus heads. Not on the Boss Rush (rush: false)." },
       christmasVillain: { sheet: "~/loci-orbit/ready-to-review/grok-christmas-pair-cut", poses: "boss", runtimeFolder: "christmas-villain", note: "Single poses, cut from Mala's sheets; drawn over two tiles by two." },
+      cosmos: { sheet: "combat/sprites/cosmos", poses: "boss", runtimeFolder: "cosmos", note: "Cut from his own sheet; the Invasion's opening (claude-invasion-event-spec IV1)." },
       sealednext: { sheet: "~/loci-orbit/grok/secret-warrior-r2/assets/sealednext-sheet.png", poses: "boss", runtimeFolder: "sealednext", note: "Draft sheet in the room. Faces right except recoils left. Solid #000000 ground." },
     },
     forms: {

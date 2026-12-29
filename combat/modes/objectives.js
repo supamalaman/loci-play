@@ -8,6 +8,7 @@
 // `snap.round > deadline` the battle ends with `onDeadline` ("win" or "lose"), so a side that never understands the objective still ends the fight.
 //
 //   survive   win at the clock; early when `clear` is set and no enemy-side unit and no rift-spawned dream monster stands; with `hero` set, lose the moment the hero is down.
+//             With `machine` (a character id, Built for Giants), the clock is a win once no such fighter stands; the win says so if its pilot was lifted out
 //             With `molt` ({ tandem, form }, Tandem T5a, the Answer Trial): win the moment the player's summon `molt.tandem` stands in
 //             that form; lose when it falls or leaves the field, when no foe is left before it, or at the clock
 //   hold      win at the clock if a player unit stands in the zone and no enemy does; or at any time when no enemy stands; lose at the clock
@@ -79,7 +80,9 @@
         if (over) return lose(`It had not reached Form ${o.molt.form} by round ${deadline}.`);
         return null;
       }
-      if (o.clear && !enemyStanding(snap) && !riftStanding(snap)) return win("cleared", "Nothing is left to wait out.");
+      const lifted = o.machine && snap.units.some((u) => u.side === "enemy" && u.escaped && u.leaveReason === "lifted out");
+      if (o.clear && !enemyStanding(snap) && !riftStanding(snap)) return lifted ? win("gotAway", "The machine is down. Its pilot got away.") : win("cleared", "Nothing is left to wait out.");
+      if (over && o.machine && !snap.units.some((u) => u.character === o.machine && alive(u))) return win("machine", `The machine was down by round ${deadline}.`);   // Built for Giants: the lesson was to break it (R-20261227-09)
       if (over) return o.onDeadline === "lose" ? lose(`Not clear by round ${deadline}.`) : win("clock", `Survived to round ${deadline}.`);
       return null;
     }

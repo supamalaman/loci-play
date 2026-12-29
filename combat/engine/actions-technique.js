@@ -174,7 +174,7 @@
         const hush = m.ability === "quietInstruction" && a.side !== "player" && !act.reveal;
         const taxedBase = wholeCureTurn ? m.tempoCost : (tempoBillOf() + detailTax) * starTax;
         if (!internal?.prepaid && !freeFirst && a.tempo < taxedBase && !extraTempo) return `${m.name} needs ${taxedBase} action points (have ${a.tempo}): ×${starTax} to target the star; choose overclock to borrow against a future turn.`;
-        if (!internal?.prepaid && !freeFirst) { const tempoError = spendTempo(s, a, taxedBase + extraTempo, hush ? "a quiet word" : m.name, !wholeCureTurn, wholeCureTurn); if (tempoError) return tempoError; H.adhdPaid?.(s, a, act.ability); }   // prepaid set intents (Muse W2.5, MY-02 internal): paid at set time
+        if (!internal?.prepaid && !freeFirst) { const tempoError = spendTempo(s, a, taxedBase + extraTempo, hush ? "a quiet word" : m.name, !wholeCureTurn, wholeCureTurn); if (tempoError) return tempoError; H.adhdPaid?.(s, a, act.ability); H.biasPaid?.(a, m); }   // prepaid set intents (Muse W2.5, MY-02 internal): paid at set time
         else if (!internal?.prepaid && freeFirst && extraTempo) { const tempoError = spendTempo(s, a, extraTempo, m.name, true); if (tempoError) return tempoError; }   // free-first covers the ability's own cost, never an overclock chosen on top: the debt still lands (triage 2026-11-04)
         if (Vows && act.ability === "audition" && act.vow?.boon) Vows.swear(s, a, "role", act.vow, { log });   // sworn before the part is taken, read at play
         if (barsTooFast(s, a, act.ability)) { log(s, { kind: "act", actor: a.id, fizzled: true, text: `${a.name} spits ${m.name} too fast and it goes past everyone.`, why: ["Speed-Talker: his attacks are talk, at half the action points, and they land 85% as often."] }); return; }
@@ -348,6 +348,7 @@
         }
         if (act.announce && !sequelFilm) {
           if (!deception && !d.flatAnnounce && act.ability !== "feint") inst.mult *= inst.revelationMul = s.rules.revelation?.mults?.[inst.revelation] ?? s.rules.announceMultiplier;   // Revelation tiers (Muse W1.1): Name ×1.4, Explain ×1.65, Show it all ×2   // an orb ultimate is a flat 100 (docs/orbs.md): a Guard leaves 50. Feint discounts instead of buffing (Mala's Feint ruling).
+          if ((!internal?.prepaid || internal.chosen) && H.sealsExit(s, a, inst)) return `${m.name} would close the Tourist's only way out. Aim it somewhere else.`;   // a sprung card can't be taken back here: it fizzles as it lands (window.js)
           return openResponseWindow(s, a, inst, d);
         }
         if (a.character === "actor" && hasDeception(a) && d.target === "enemy" && d.area.shape === "single" && d.timing !== "delayed") {

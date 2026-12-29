@@ -39,7 +39,7 @@
       if (!freeFirst && a.pf < m.cost) return `Needs ${m.cost} ΦF to set (have ${a.pf}).`;
       if (m.lfPrice && a.lf <= m.lfPrice) return `${m.name} costs ${m.lfPrice} LF: you need more than that left (have ${a.lf}).`;
       const n0 = s.log.length;
-      if (!freeFirst) { const spend = spendTempo(s, a, m.tempoCost + detailTax, "Set face-down"); if (spend) return spend; }
+      if (!freeFirst) { const spend = spendTempo(s, a, m.tempoCost + detailTax, "Set face-down"); if (spend) return spend; H.biasPaid?.(a, m); }
       for (const e of s.log.slice(n0)) if (e.kind === "tempo") e.text = `${a.name} spends action points on Set face-down.`;   // MCR-05: the set's spend prints no cost or remainder (redacted here; engine.js is at its size cap)
       if (!freeFirst) { a.pf -= m.cost; H.signsSpent(s, a, m, true); }   // Hand Signs HS1: spent quietly, so a card stays a secret
       if (m.lfPrice) { a.lf -= m.lfPrice; log(s, { kind: "act", actor: a.id, text: `${a.name} pays ${m.lfPrice} LF for ${m.name} (${a.lf}/${a.maxLF}).`, why: ["A technique's LF price is paid on set, after the set is legal; the reveal is prepaid and pays no second LF. Free-first skips AP and ΦF, never LF."] }); }
@@ -55,7 +55,7 @@
     // Fire one card through the normal ability dispatch (prepaid rides the internal
     // 4th arg; announce forced T1+). Holds (stays down) when the fire path
     // refuses. Returns an error string or null (fired).
-    function fireCard(s, card, targetOverride, why, ctx) {
+    function fireCard(s, card, targetOverride, why, ctx, chosen = false) {
       if (s.outcome) return "The battle is over.";   // a sprung plan never reopens a response window once the battle is decided (1.3.600 try 2: a winning blast that also hit a third-side setter left phase "response" with no decider)
       const a = s.actors[card.unitId];
       const mine = lists(s)[card.side] || [];
@@ -73,7 +73,7 @@
       if (outer) (s.pendingStack ||= []).push(outer);
       const unstack = () => { if (outer && s.pendingStack?.at(-1) === outer) s.pendingStack.pop(); };
       const act = { type: "ability", actor: a.id, ability: card.ability, target: targetOverride ?? card.target ?? undefined, announce: true, revelation: 1 };
-      let err = H.handlers.ability(s, a, act, { prepaid: true, phiPaid: card.phiPaid });
+      let err = H.handlers.ability(s, a, act, { prepaid: true, phiPaid: card.phiPaid, chosen });   // chosen: revealed by hand, so it can still be refused
       // Widening vows WV1 (R-20261201-68): a card refused for want of the gate its technique's widen record names (a fulcrum) fires read
       // broadly instead: the set keeps its prepaid cost and bar, the setter pays only the +pfAdd now, the shot lands at the record's power.
       if (err && ab(card.ability)?.widen?.idle === "gate" && H.ClassRuntime?.wire?.[card.ability]?.needs === ab(card.ability).widen.from && H.ClassRuntime.needsMet(s, a, H.ClassRuntime.wire[card.ability], H.classH()) !== true) { const again = H.handlers.ability(s, a, { ...act, widen: true }, { prepaid: true, phiPaid: card.phiPaid }); if (!again) err = null; }
@@ -111,7 +111,7 @@
     function mysteryReveal(s, a, target, why = "revealed by hand", exchange = null) {
       const card = oldest(s, a.side, a.id, "manual");
       if (!card) return "No manual face-down card to reveal.";
-      const err = fireCard(s, card, target, why);
+      const err = fireCard(s, card, target, why, undefined, true);
       if (!err && exchange && s.actors[exchange]) a.heldExchange = { victim: exchange, turn: a.ownerTurns };
       if (err) { log(s, { kind: "mystery", actor: a.id, text: `${a.name}'s set card holds.`, why: ["The table sees a count, never contents — the setter reads why privately."] }); return `The card holds: ${err}`; }
       return null;

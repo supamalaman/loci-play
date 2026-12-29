@@ -2,9 +2,9 @@
 // The civilian is the story identity. The mantle still supplies the class and the battle rules.
 // R-20261225-94, -95: one name pool for everyone. An alternate portrait is still the same person.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.ConceptCombatMantle = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(() => require("../content.js").characters);
+  else root.ConceptCombatMantle = factory(() => root.ConceptCombatContent?.characters || {});
+})(typeof self !== "undefined" ? self : this, function (characters) {
   const PEOPLE = [
     { id: "civilian-1", art: "civilian-1", look: "Grey beard, faded aloha shirt" },
     { id: "civilian-2", art: "civilian-2", look: "Hoodie and headphones" },
@@ -46,7 +46,29 @@
     const late = OPEN_LAST.indexOf(id), at = late >= 0 ? OPENING_ORDER.length + late : OPENING_ORDER.indexOf(id);
     return FIRST_LEVEL + Math.floor((at < 0 ? OPENING_ORDER.length : at) / PER_LEVEL);
   }
-  const isOpen = (id, level) => opensAt(id) <= (Number(level) || 1);
+  // The story picker and the Skills pane use the same playable cast. A new class
+  // gets opensAt's fallback level even before the ladder has a row for it.
+  function roster() {
+    return Object.entries(characters())
+      .filter(([id, ch]) => id === "warden" || (!ch.randomEventOnly && ch.configs?.length))
+      .sort(([a, x], [b, y]) => a === "warden" ? -1 : b === "warden" ? 1 : (x.name || a).localeCompare(y.name || b));
+  }
+  function needsVictory(id, account) {
+    const count = account?.victories?.monkey_king?.count;
+    return id === "monkey_king" && !(Number.isInteger(count) && count > 0);
+  }
+  function isOpen(id, level, account) {
+    // R-20261227-63: this last mantle needs both accomplishments, even with Early Mantle.
+    if (id === "monkey_king") return !needsVictory(id, account) && opensAt(id) <= (Number(level) || 1);
+    return opensAt(id) <= (Number(level) || 1)
+      || (account?.perks?.earlyMantle === 1 && account.perkChoices?.earlyMantle === id);
+  }
+  const openAt = (level, account) => roster().map(([id]) => id).filter((id) => isOpen(id, level, account));
+  function earlyChoices(account) {
+    return roster().filter(([id]) => id !== "monkey_king" && opensAt(id) > (account?.level || 1))
+      .map(([id, ch]) => ({ id, name: ch.name || id, level: opensAt(id) }));
+  }
+  const rackSize = (account) => 1 + Math.min(2, Math.max(0, Math.floor(Number(account?.perks?.mantleRack) || 0)));
   const person = (id) => PEOPLE.find((p) => p.id === id) || null;
   function artFor(id, choice) {
     const p = person(id);
@@ -75,5 +97,5 @@
     return "";
   }
   const takesUp = (who, className, name) => `${cleanName(name) || who?.name || "A civilian"} takes up the ${String(className).replace(/^The |,.*$/g, "")} mantle`;
-  return { PEOPLE, STARTERS, OPENING_ORDER, OPEN_LAST, opensAt, isOpen, NAME_LIMIT, person, artFor, dress, cleanName, rollName, takesUp };
+  return { PEOPLE, STARTERS, OPENING_ORDER, OPEN_LAST, opensAt, isOpen, openAt, roster, needsVictory, earlyChoices, rackSize, NAME_LIMIT, person, artFor, dress, cleanName, rollName, takesUp };
 });

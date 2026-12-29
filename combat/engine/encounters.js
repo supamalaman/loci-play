@@ -8,7 +8,59 @@
   const { C, key, terrainData, mapgen, vegetation, modeRules, bossRules, RandomEvents, Visitors, clone } = H;
   const HSQD = typeof module === "object" && module.exports ? require("../modes/hit-squad-data.js") : (typeof self !== "undefined" ? self : this).ConceptCombatHitSquad || null;   // HS4: the live roster (the factions pattern below)
   const HSBD = typeof module === "object" && module.exports ? require("../bosses/boss-data.js") : (typeof self !== "undefined" ? self : this).ConceptCombatBossData || null;   // HS4: the Tallyman's boss stats, wired or not
+  // The picker and duel must agree even when an NPC has several kits and its secondary can change.
+  function actorKit(a, ch, opts) {
+    let selectedConfig = null;
+    // Reinforcements skip random configuration rolls, but still need their default playable kit.
+    if (!ch.primary && ch.configs?.length) { selectedConfig = ch.configs[0]; ch = { ...ch, ...clone(selectedConfig) }; }
+
+    if (opts.randomizeNPCs && a.id !== "player" && !a.eventActor && ch.side !== "player" && ch.configs?.length) {
+      let h = 2166136261;
+      for (const char of `${opts.seed ?? 0}:${a.id}`) h = Math.imul(h ^ char.charCodeAt(0), 16777619) >>> 0;
+      selectedConfig = ch.configs[h % ch.configs.length];
+      ch = { ...ch, ...selectedConfig, name: ch.name, sprite: ch.sprite, ai: ch.ai, side: a.side || ch.side };
+    }
+    if (a.eventLoadout) ch = { ...ch, ...a.eventLoadout, name: a.name || ch.name, sprite: a.sprite || ch.sprite, side: a.side || ch.side };
+    return { ch, selectedConfig };
+  }
+  function settledPair(seed, slot, character) {
+    const a = { ...slot, character };
+    const { ch } = actorKit(a, C.characters[character], { seed, randomizeNPCs: true });
+    const held = { primary: ch.primary, secondary: ch.secondary };
+    // Settle the real wheelhouse roll into a disposable pair. It uses only rules, seed and this slot.
+    H.wheelhouseSettle?.({ rules: C.rules, seed, actors: { [a.id]: held } }, a, ch);
+    return held;
+  }
+  // R4: arrivals are on the field before the round's Spirit roles are cached. Ask who led the existing crew.
+  function reinforcementCall(s, event) {
+    const hero = s.actors.player;
+    if (!event.respectWeighted || event.forced || event.tofuPack || !event.characters?.length || !(hero?.passives?.bossRespect > 0)
+        || hero.side !== "player" || hero.defeated || hero.notArrived || !(hero.lf > 0)) return null;
+    const wave = new Set(event.actorIds || []);
+    if (![...wave].some((id) => {
+      const u = s.actors[id];
+      return u?.side === "enemy" && !u.defeated && !u.notArrived && u.lf > 0;
+    })) return null;
+    const Spirit = typeof module === "object" && module.exports ? require("../spirit/spirit.js") : globalThis.ConceptCombatSpirit;
+    const prior = { ...s, actors: Object.fromEntries(Object.entries(s.actors).filter(([id]) => !wave.has(id))) };
+    const roles = Spirit?.assignRoles(prior, "enemy", H);
+    const leader = roles && Object.values(prior.actors).find((u) => roles[u.id] === "leader");
+    if (!leader || !(leader.lf > 0) || Spirit.recognizedMain(prior, leader, H) !== hero) return null;
+    return `${leader.name} calls for reinforcements against ${hero.name}.`;
+  }
   function randomEncounterOptions(seed, playerLoadout = {}, terrainChoice = "random", eventContext = {}) {
+    // R3 and R4 cannot buy or lose a Hit Squad fight by changing the round-one ally.
+    // Only a possible meeting needs the old draw. Its team, if any, keeps that whole setup.
+    const teamRoll = HSQD?.ROSTER && eventContext.allowTeamMeeting !== false && typeof eventContext.accountLevel === "number"
+      && eventContext.accountLevel >= 30 && ((seed ^ 0x85ebca6b) >>> 0) % 25 === 0;
+    const rank = eventContext.allowRespectCounters === true ? eventContext.respectLevel || 0 : 0;
+    if (teamRoll && rank > 0) {
+      const plain = rollEncounter(seed, playerLoadout, terrainChoice, eventContext, 0, true);
+      if (plain.theme?.id === "scenario-hitSquadTeam") return plain;
+    }
+    return rollEncounter(seed, playerLoadout, terrainChoice, eventContext, rank, teamRoll && !(rank > 0));
+  }
+  function rollEncounter(seed, playerLoadout, terrainChoice, eventContext, rank, teamRoll) {
     let state = (seed >>> 0) || 0x6d2b79f5;
     const next = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state; };
     const roster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== "police_officer" && id !== eventContext.mainCharacter && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs)).map(([id]) => id);   // police never spawn in randomized raids: they respond to harm done
@@ -29,6 +81,10 @@
     for (let i = 0; i < count; i++) participants.push(count === 1 && i === 0 && ((seed ^ 0x7a11e9) >>> 0) % 6 === 0 && bossRules?.data?.bosses?.tallyman ? { id: "random-foe-1", character: "boss-tallyman", boss: "tallyman", side: "enemy", at: spots[0], size: { ...bossRules.data.bosses.tallyman.size }, maxLF: bossRules.data.bosses.tallyman.lf, startingLF: bossRules.data.bosses.tallyman.lf } : { id: `random-foe-${i + 1}`, character: roster[i], side: "enemy", at: spots[i], maxLF });   // the Tallyman walks the roads (Mala, 2026-10-19): rare 1v1, independent hash, no stream moves
     if (count === 1) H.cartoonFoe(seed, participants[1]);   // snail K1 (factions.js)
     if (count === 1 && !(eventContext.accountLevel < 15)) H.hitSquadFoe(seed, participants[1]);   // hit squad waits for level 15 (loop 1a297793175): an unknown level keeps the old roll, and the gate draws nothing so no seed stream moves
+    const fits = (id, side) => !H.Factions || H.Factions.fits(C.rules, id, side);
+    if (rank > 0) RandomEvents?.applyRespectCounters(C, seed, participants, roster, eventContext.mainCharacter,
+      playerLoadout, rank, (id, slot) => settledPair(seed >>> 0, slot, id), fits);
+    const reserved = rank > 0 ? new Set(participants.map((p) => p.character)) : null;
     let arenaData = null;
     if (mapgen && terrainData) {
       if (terrainChoice === "random" || terrainChoice === "generated" || !terrainChoice) arenaData = mapgen.generate({ seed: (seed + 0x9e3779b9) >>> 0 });
@@ -42,7 +98,7 @@
     const scenario = everything ? {
       // Escape and Assassinate are archived (modes.js); the six-way roll is kept so seeds still spread the same way.
       objective: ["classic", "classic", "survive", "totalVictory", "escape", "assassinate"].map((id) => modeRules?.modes?.[id]?.archived ? "classic" : id)[roll(6)],
-      ally: H.Factions.startingAlly(eventContext, roster.slice(count), participants, roll, allyNote),
+      ally: H.Factions.startingAlly(eventContext, roster.slice(count), participants, roll, allyNote, reserved),
       theyOpen: roll(100) < 35,
       terrain: terrainChoice === "random" ? `${String(arenaData?.name || arenaData?.archetype || "Open").split(" · ")[0]} (generated)` : (terrainData?.arenas?.[terrainChoice]?.name || terrainChoice),
     } : null;
@@ -56,7 +112,8 @@
     }
     const met = RandomEvents?.knownAllies(C, eventContext, participants);   // S3c: people you fought beside or talked down
     const reinforcements = roster.filter((id) => !participants.slice(1).some((p) => p.character === id) && (!H.Factions || H.Factions.fits(C.rules, id, participants.filter((p) => p.side === "enemy").map((p) => p.character))));   // feud: never beside a feuding crew
-    const [favored, foeFavored] = RandomEvents?.favorsBySide?.(C, eventContext.mainCharacter, participants) || [[], []], eventSchedule = RandomEvents?.create(seed, { allies: [...met.allies, ...favored].filter((id) => !H.Factions || H.Factions.fits(C.rules, id, [eventContext.mainCharacter, ...participants.filter((p) => p.side === "player").map((p) => p.character)])), favored, known: met.known, foeFavored, opponents: participants.slice(1).map(p => p.character), fits: (id, side) => !H.Factions || H.Factions.fits(C.rules, id, side), roster: reinforcements, archivistStart: eventContext.mainCharacter === "archivist" || participants.some(p => p.character === "archivist" && p.side === "player") })?.filter(e=>e.type!=="ally"||e.character!==eventContext.mainCharacter) || [];   // The Errand (random-events.js)
+    const [favored, foeFavored] = RandomEvents?.favorsBySide?.(C, eventContext.mainCharacter, participants) || [[], []], eventSchedule = RandomEvents?.create(seed, { allies: [...met.allies, ...favored].filter((id) => !H.Factions || H.Factions.fits(C.rules, id, [eventContext.mainCharacter, ...participants.filter((p) => p.side === "player").map((p) => p.character)])), favored, known: met.known, foeFavored, opponents: participants.slice(1).map(p => p.character), fits, roster: reinforcements,
+      respectLevel: rank, occupied: rank > 0 ? [eventContext.mainCharacter, ...participants.map((p) => p.character)] : [], archivistStart: eventContext.mainCharacter === "archivist" || participants.some(p => p.character === "archivist" && p.side === "player") })?.filter(e=>e.type!=="ally"||e.character!==eventContext.mainCharacter) || [];   // The Errand (random-events.js)
     participants.push(...eventParticipantsFor(eventSchedule, participants, arenaData));
     const startPhase = roll(100) < 50 ? "night" : "day";   // rules.time: a random encounter rolls where the clock starts
     const out = { encounter: "randomEncounter", startPhase, ...(C.characters[eventContext.mainCharacter] ? {mainCharacter:eventContext.mainCharacter} : {}), seed: seed >>> 0, randomizeNPCs: true, randomEventSchedule: eventSchedule,
@@ -71,10 +128,9 @@
     // one roll in twenty-five fields the squad instead of the rolled foes — team
     // size follows her side capped at five, on its own hash so no stream moves.
     // The opening names the live roster version and tape (hit-squad-data.js).
-    if (HSQD && HSQD.ROSTER && eventContext.allowTeamMeeting !== false && typeof eventContext.accountLevel === "number" && eventContext.accountLevel >= 30) {
+    if (teamRoll) {
       const hsSide = participants.filter(HSQD.onPlayerSideAtStart).length;
-      const hsHash = ((seed ^ 0x85ebca6b) >>> 0) % 25;
-      if (hsSide > 1 && !participants.some((p) => p.boss) && hsHash === 0) {
+      if (hsSide > 1 && !participants.some((p) => p.boss)) {
         const hsTeam = HSQD.ROSTER.members.slice(0, Math.min(HSQD.ROSTER.members.length, HSQD.squadFieldable(hsSide)));
         const hsEs = (arenaData && arenaData.spawns && arenaData.spawns.enemy) || [];
         const hsSpots = [[7, 0], [7, 2], [7, 4], [6, 1], [6, 3]];
@@ -144,5 +200,5 @@
     return eventParticipants;
   }
 
-  return { randomEncounterOptions, eventParticipantsFor };
+  return { randomEncounterOptions, eventParticipantsFor, actorKit, reinforcementCall };
 });

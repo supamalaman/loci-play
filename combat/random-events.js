@@ -1,9 +1,9 @@
 "use strict";
 // Seeded event table for ordinary random missions. Story vignettes opt out.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.ConceptCombatRandomEvents = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./graph/graph-data.js"));
+  else root.ConceptCombatRandomEvents = factory(root.ConceptCombatGraphData);
+})(typeof self !== "undefined" ? self : this, function (graph) {
   const checkpoints = [
     { id: "opening", round: 1, label: "Opening" },
     { id: "midpoint", round: 5, label: "Midpoint" },
@@ -67,11 +67,44 @@
   // arrives (or from the opening, if she starts beside the player), "Enemy reinforcements" is weighted up (16 → 40).
   const ARCHIVIST_REINFORCEMENT_WEIGHT = 40;
   const KNOWN_PER_RANK = 10;   // Familiar Faces
-  const weightsFor = (archivistHere, profile = null) => {
+  // Respect R3. Plain openings opt in. An edge in both sources is one reason to seat one fighter.
+  // content.js copies just the representation subset of graph-data.js. A wildcard is a delivery rule.
+  function applyRespectCounters(C, seed, seats, roster, main, kit, level, settledPair, fits) {
+    if (!(level > 0)) return;
+    const targets = new Set([kit.primary, kit.secondary].filter((id) => id && id !== "*"));
+    const sources = new Set();
+    for (const edges of [C.opposition, graph?.opposition]) for (const edge of edges || []) {
+      if ((edge.status === "known" || edge.status === "live") && edge.type !== "none" && edge.type !== "unknown"
+          && edge.source && edge.source !== "*" && targets.has(edge.target)) sources.add(edge.source);
+    }
+    if (!sources.size) return;
+    const limit = level >= 3 ? 2 : 1;
+    let selected = 0;
+    for (const slot of seats) {
+      if (selected >= limit) break;
+      if (slot.side !== "enemy" || !/^random-foe-/.test(slot.id) || slot.boss || slot.hitSquad || C.rules?.cartoons?.rareFoe?.[slot.character]) continue;
+      if (hash(seed, `respect-counter:${slot.id}`) >= 0.08 * level) continue;
+      const others = seats.filter((p) => p !== slot);
+      const enemies = others.filter((p) => p.side === "enemy").map((p) => p.character);
+      const reserved = new Set([main, ...others.map((p) => p.character)]);
+      const pool = roster.filter((id) => {
+        if (reserved.has(id) || !fits(id, enemies)) return false;
+        const held = settledPair(id, slot);
+        return sources.has(held.primary) || sources.has(held.secondary);
+      });
+      if (!pool.length) continue;
+      slot.character = pool[Math.floor(hash(seed, `respect-counter-pick:${slot.id}`) * pool.length)];
+      selected++;
+    }
+  }
+  const weightsFor = (archivistHere, profile = null, respectLevel = 0) => {
     const base = profile?.weights ? table.map((row) => ({ ...row, weight: profile.weights[row.id] ?? row.weight })) : table;
-    return archivistHere
+    const weights = archivistHere
       ? base.map((row) => row.id === "reinforcements" ? { ...row, weight: Math.max(row.weight, ARCHIVIST_REINFORCEMENT_WEIGHT) } : row)
       : base;
+    // R4 changes only this weight. Preserve the fractional weight through the draw.
+    if (!(respectLevel > 0)) return weights;
+    return weights.map((row) => row.id === "reinforcements" ? { ...row, weight: row.weight * (1 + 0.1 * respectLevel) } : row);
   };
   // The Errand (Jambavan, 2026-10-24): a character's allyFavors draws those allies to its own side. favorsBySide returns
   // [player side, enemy side]: the player side is the main character and any seated player unit; the enemy side, the foes.
@@ -155,25 +188,31 @@
   // type is (same hash tags), then the spec's own fields win (a fixed duration, monster count or weatherId). With neither option the
   // function is the one it always was (tests/random-events.test.mjs and the seeded GUARDs pin that).
   const AUTHORED_KEEP = ["id", "round", "label", "resolved", "type"];
-  function create(seed, { allies = ["arantxa"], opponents = [], roster = [], archivistStart = false, mode = null, favored = [], known = null, foeFavored = [], fits = null, force = null, checkpoints: authored = null } = {}) {
+  function create(seed, { allies = ["arantxa"], opponents = [], roster = [], archivistStart = false, mode = null, favored = [], known = null, foeFavored = [], fits = null, force = null, checkpoints: authored = null, respectLevel = 0, occupied = [] } = {}) {
     let archivistHere = !!archivistStart;   // she can only ever arrive once
     const arrived = [];   // every earlier wave stands on the enemy side too, so fits() sees them (seed 6: Kumbhakarna, then Rama a wave later)
     const profile = profileFor(mode);
+    // Keep a counter out of both arrival pools, including the two allies added below.
+    // Only the new ordinary roll reserves these seats. Rank zero follows the old draws exactly.
+    const seated = occupied.length ? new Set(occupied) : null, arrivingAllies = [];
     const events = (authored || profile?.checkpoints || checkpoints).map((point) => {
       const raised = archivistHere;
       const forced = force && force[point.id] && Object.prototype.hasOwnProperty.call(labels, force[point.id].type) ? force[point.id] : null;   // an unknown type is ignored, never half-built
-      const type = forced ? forced.type : pick(hash(seed, `event:${point.id}`), weightsFor(raised, profile)).id;
+      const type = forced ? forced.type : pick(hash(seed, `event:${point.id}`), weightsFor(raised, profile, respectLevel)).id;
       const event = { ...point, type, resolved: false };
       if (forced) event.forced = true;
       if (profile) event.profile = mode;
       if (type === "reinforcements" && raised) event.archivistRaisedOdds = true;
       if (type === "ally") {
-        const allyPool = [...new Set(["arantxa", "archivist", ...allies].filter(Boolean))].filter((id) => !(id === "archivist" && archivistHere));
+        const allyPool = [...new Set(["arantxa", "archivist", ...allies].filter(Boolean))].filter((id) => !(id === "archivist" && archivistHere) && !seated?.has(id)
+          && (!seated || !fits || fits(id, arrivingAllies)));
+        if (!allyPool.length) return null;
         const weightedAllies = allyPool.map((id) => ({ id, weight: (favored.includes(id) ? 8 : ["arantxa","archivist"].includes(id) ? 4 : 1) + (known?.ids.includes(id) ? known.add : 0) }));   // favored: the main character's allyFavors (Jambavan for Hanuman)
         event.character = pick(hash(seed, `ally:${point.id}`), weightedAllies).id;
+        if (seated) { seated.add(event.character); arrivingAllies.push(event.character); }
         if (event.character === "archivist") archivistHere = true;
       } else if (type === "reinforcements") {
-        const pool = roster.filter((id) => id!=="archivist" && !opponents.includes(id));
+        const pool = roster.filter((id) => id!=="archivist" && !opponents.includes(id) && !seated?.has(id));
         // Ordinarily one or two arrive; the Archivist's presence draws a larger force: two or three.
         const count = (raised ? 2 : 1) + (profile?.reinforcementAdd || 0) + Math.floor(hash(seed, `reinforcement-count:${point.id}`) * 2);
         if (profile?.aggressive) event.aggressive = true;
@@ -188,7 +227,18 @@
           const fav = foeFavored.filter((id) => candidates.includes(id)), drawn = fav.length ? [...candidates, ...fav.flatMap((id) => Array(candidates.length).fill(id))] : candidates;
           event.characters.push(drawn[Math.floor(hash(seed, `reinforcement:${point.id}:${i}`) * drawn.length) % drawn.length]);
         }
-        arrived.push(...event.characters);
+        // The Archer can turn up in foughtBeside. Reserve the actual pack before later ally draws.
+        // Unadjusted rolls keep the original feud list, just as when conversion ran after the schedule.
+        const drawnWave = event.characters;
+        if (!profile && point.id === "opening" && !forced && !raised && hash(seed, "tofu-pack:fire") < TOFU_PACK_Q) {
+          event.characters = tofuPackMembers(seed);
+          event.tofuPack = true;
+        } else if (respectLevel > 0 && !forced && event.characters.length) {
+          // A scenario may retain an unweighted wave even when its player has Respect.
+          event.respectWeighted = true;
+        }
+        arrived.push(...(seated ? event.characters : drawnWave));
+        if (seated) for (const id of event.characters) seated.add(id);
       } else if (type === "supervillain") {
         event.heroRound = point.round + 1 + Math.floor(hash(seed, `hero-delay:${point.id}`) * 3);
         event.heroes = hash(seed, `heroine:${point.id}`) < 0.35 ? ["superHero", "superHeroine"] : ["superHero"];
@@ -206,19 +256,11 @@
       }
       if (forced) for (const [k, v] of Object.entries(forced)) if (!AUTHORED_KEEP.includes(k)) event[k] = v;
       return event;
-    });
-    if (!profile) {   // the tofu pack converts reinforcement openings (default encounters only)
-      const opening = events.find((e) => e.id === "opening");
-      if (opening?.type === "reinforcements" && !opening.forced && !opening.archivistRaisedOdds && hash(seed, "tofu-pack:fire") < TOFU_PACK_Q) {
-        opening.characters = tofuPackMembers(seed);
-        opening.tofuPack = true;   // marks the converted opening (the Archivist's group-size test and any future reader skip packs)
-        arrived.push(...opening.characters);
-      }
-    }
+    }).filter(Boolean);
     return events;
   }
   const labels = Object.fromEntries(table.map((e) => [e.id, e.label]));
   const labelFor = (e) => (e.type === "reinforcements" && e.aggressive && profiles[e.profile]?.labels?.reinforcements) || labels[e.type];
   const forecast = (schedule) => `Mission event forecast: ${schedule.map((e) => `${e.label} · ${labelFor(e)}`).join("; ")}. Later events occur only if the encounter is still active.`;
-  return { checkpoints, table, profiles, profileFor, create, favorsBySide, favoredAlly, welcomeNote, standingFor, knownAllies, ARCHIVIST_REINFORCEMENT_WEIGHT, forecast, labels, hash };
+  return { checkpoints, table, profiles, profileFor, weightsFor, applyRespectCounters, create, favorsBySide, favoredAlly, welcomeNote, standingFor, knownAllies, ARCHIVIST_REINFORCEMENT_WEIGHT, forecast, labels, hash };
 });

@@ -146,6 +146,7 @@
     renderEngine: X("artistEngine", {target:"enemy",range:5}),
     batchRender: X("artistBatch", {target:"enemy",range:5}),
     compileTheCanvas: X("artistCompile", {target:"enemy",range:6}),
+    stillHunt: X("hunterStill", { target: "enemy", range: 5, tempoCost: 25 }),   // Big Game Hunter H4: her Discovery + Focus blend's own technique (spec section 14)
     apex: X("hunterApex", {target:"enemy",range:1}),   // Big Game Hunter merge (spec H3b section 9): her finisher on the adjacent Quarry
     plantedFeet: X("hunterPlant", { target: "self", range: 0, cost: 0, tempoCost: 0 }),   // H3c: held only while she is Charged with Inspiration to spend (syncPlanted keeps it in `learned`)
     orgoniteLance: X("suitLance", {target:"enemy",range:4}),
@@ -424,6 +425,7 @@
   (PAIRS["novikovGuarantee"] ||= []).push(["teleology", "retrocausality"]);   // teleology/retro merge (orbit prototype; holders pending)
   for (const id of ["collapsePanel", "paperBurnout"]) (PAIRS[id] ||= []).push(["adjacency", "tension"]);
   (PAIRS.theFutureArrives ||= []).push(["longtermism", "stealth"]);   // the Cyber Punk Rogue's arrival ult, outside his four slots; the Seedkeeper's kit holds it too
+  (PAIRS.stillHunt ||= []).push(["discovery", "focus"]);   // the Big Game Hunter's wheelhouse blend (H4, spec section 14): Still Hunt is the blend's own technique, not her main pair's
   (PAIRS.hearthkeeper ||= []).push(["interposition", "preservation"]);   // the Arctic Guardian's wheelhouse blend (AG1, spec 2e): Hearthkeeper is the blend's merge, not her main pair's
   (PAIRS.cutOut ||= []).push(["collage", "innovation"]);   // the Mangaka's vow form of Clip, outside the four slots   // origamist pair extras outside the four slots (vow hooks)
   const pairsFor = (id) => ["consonance","lullaby","chorus","freestyle","writtenVerse","headlineVerse","riff","vanish","smokeVeil","rackAndLabel","parallelPrep","standIn","nameThePeril","surrogateWard","comparativeAnatomy"].includes(id)?null:PAIRS[id] || null;   // the Chef's kit lists Mise en Place's two shared techniques, which stay open to whoever equips the concept; Substitution (S1) is the same door, and so is Homology's Comparative Anatomy (the Field Botanist held it before the Marine Chemist, MC1)
@@ -722,13 +724,22 @@
     return t && !t.defeated && t.side !== a.side ? t : null;
   };
   // Index Entry always (re)names; an Observe only fills the vacancy (spec 6: only Index Entry moves it). Previews stamp nothing.
-  const hunterIndexed = (s, a, u) => { if (!s?.preview && isHunter(a) && u && !u.defeated && u.side !== a.side) a.hunterQuarry = { id: u.id }; };
+  const hunterIndexed = (s, a, u) => { if (!s?.preview && isHunter(a) && u && !u.defeated && u.side !== a.side) { if (a.status?.stillHunt && a.status.stillHunt.quarry !== u.id) a.status.stillHunt = null; a.hunterQuarry = { id: u.id }; } };   // H4: turning to another foe ends a Still Hunt for good
   const hunterObserved = (s, a, t) => { if (!s?.preview && isHunter(a) && t && !t.defeated && t.side !== a.side && !hunterQuarryOf(s, a)) a.hunterQuarry = { id: t.id }; };
   // How much of her side's catalogue names this foe: the count Cross Reference itself uses (resolve.js archivistReference).
   const hunterKnownCount = (s, a, u) => {
     const viewer = a.side === "player" && !s.rules?.evenSides ? "player" : a.id;
     return s.insight?.knowledge?.[viewer]?.[u.id]?.revealed?.length || s.insight?.decks?.[u.id]?.cards.filter((c) => c.open).length || 0;
   };
+  // Still Hunt (merge spec H4, section 14): her Discovery + Focus merge fixes the Quarry for her next two turns. A status on her
+  // ({ label, owner, quarry, side, since, expiresAt }), validated on read like Charged: a fallen or side-changed Hunter, a fallen
+  // Quarry, or another foe named since all read as none. Stealth.bloodTrailRefusal reads the same record for the Conceal bar.
+  const hunterStillOf = (s, a) => {
+    const h = a?.status?.stillHunt;
+    return h && h.side === a.side && h.expiresAt > (a.ownerTurns || 0) && hunterQuarryOf(s, a)?.id === h.quarry ? h : null;   // hunterQuarryOf reads a fallen Hunter or Quarry as none
+  };
+  // Each of her turns the Quarry has stayed fixed is one more known observation for Apex (max rules.bigGameHunter.stillHunt.knownMax).
+  const hunterWatched = (s, a, u) => { const h = hunterStillOf(s, a); return h && u?.id === h.quarry ? Math.min(BGH(s).stillHunt?.knownMax ?? 2, Math.max(0, (a.ownerTurns || 0) - h.since)) : 0; };
   // Blood Trail (spec 5): Cross Reference on the Quarry bars ITS Conceal until her next turn. The mark sits on the
   // target in her owner-turns; Stealth.beforeAbility and the heist/dive gates read it through Stealth.bloodTrailRefusal.
   const hunterBloodTrail = (s, a, u) => { if (!s?.preview && isHunter(a) && u && hunterQuarryOf(s, a)?.id === u.id) (u.status ||= {}).bloodTrail = { by: a.id, until: a.ownerTurns + 1 }; };
@@ -743,11 +754,21 @@
   };
   // damage.js targetInteractions, after any catch (whole or rushed). Only her Read the Charge, only from her Quarry; previews arm nothing.
   const hunterParried = (s, tgt, src, p, H) => {
-    if (s?.preview || p?.ability !== "readTheCharge" || !isHunter(tgt) || tgt.defeated || !src || hunterQuarryOf(s, tgt)?.id !== src.id || tgt.status.charged) return;
+    if (s?.preview || p?.ability !== "readTheCharge" || !isHunter(tgt) || tgt.defeated || !src || hunterQuarryOf(s, tgt)?.id !== src.id || hunterChargedOf(s, tgt)) return;   // a Charge on a foe she no longer hunts is dead, and the new one takes its place
     const K = CHARGE(H);
     tgt.status.charged = { label: "Charged", owner: tgt.id, quarry: src.id, side: tgt.side, expiresAt: (tgt.ownerTurns || 0) + K.turns + 1 };
     H?.log?.(s, { kind: "effect", actor: tgt.id, target: src.id, text: `${tgt.name} reads ${src.name}'s charge: Charged. Her next blow on ${src.name} lands x${K.mul}.`,
       why: [`Read the Charge caught her Quarry: her next Strike or Cross Reference on ${src.name} deals x${K.mul}, then it is spent. An enemy that moves her knocks it loose; it ends after her second turn.`] });
+  };
+  // Still Hunt's payoff (H4; R-20261227-52): as her second fixed turn begins she is Charged on the Quarry, the same status a
+  // catch arms, with the same counter (move her). Once a hunt, since the hunt ends with that turn; a Charge she already holds is left as it is.
+  const hunterStillTurn = (s, a, H) => {
+    const h = hunterStillOf(s, a), K = CHARGE(H); if (!h || s.preview || (a.ownerTurns || 0) - h.since < (BGH(s).stillHunt?.turns ?? 2)) return;
+    if (hunterChargedOf(s, a)) return;
+    const q = s.actors[h.quarry];
+    a.status.charged = { label: "Charged", owner: a.id, quarry: h.quarry, side: a.side, expiresAt: (a.ownerTurns || 0) + K.turns + 1 }; syncPlanted(s, a);
+    H?.log?.(s, { kind: "effect", actor: a.id, target: h.quarry, text: `${a.name} has watched ${q.name} long enough: Charged. Her next blow on ${q.name} lands x${K.mul}.`,
+      why: [`Still Hunt, second turn: her next Strike, Cross Reference or Apex on ${q.name} deals x${K.mul}, then it is spent. An enemy that moves her knocks it loose.`] });
   };
   // An enemy's forced move (knock's place, the Fulcrum Throw, Plot Twist, Undertow) or a water current (R-20261127-06) knocks Charged loose; her own moves and an ally's never call this.
   const hunterForcedMove = (s, mover, unit, H, hazardLabel = null) => {
@@ -803,7 +824,9 @@
     return r ? { ...r, why: [...hp.why, ...(r.why || [])] } : { potency: hp.potency, inst, why: hp.why };
   }
   // The share of a ranged shot that cover on its line takes: the best single piece between the two tiles. The damage rule below and the AI's step scorer (gunCover, engine/ai.js) both read it.
-  const coverOnLine = (s, from, to, H) => Math.max(0, ...H.line(from[0], from[1], to[0], to[1]).slice(1, -1).map(([x, y]) => Math.max(H.tileAt(s, x, y).cover || 0, H.barrierAt(s, x, y)?.coverFraction || 0)));
+  const coverAt = (s, x, y, H) => Math.max(H.tileAt(s, x, y).cover || 0, H.barrierAt(s, x, y)?.coverFraction || 0);
+  const coverOnLine = (s, from, to, H, skip = null) => Math.max(0, ...H.line(from[0], from[1], to[0], to[1]).slice(1, -1).filter(([x, y]) => !skip || x !== skip[0] || y !== skip[1]).map(([x, y]) => coverAt(s, x, y, H)));
+  const besideCover = (s, from, tgt, H) => H.line(from[0], from[1], tgt.x, tgt.y).slice(1, -1).find(([x, y]) => { const c = coverAt(s, x, y, H); return c > 0 && c < 1 && H.dist(s, x, y, tgt.x, tgt.y) === 1; }) || null;
   function beforeStrikeCore(s, src, tgt, inst, potency, H) {
     const st_ = Stealth.beforeStrike(s, src, tgt, inst, potency, H);
     if (st_) { inst = st_.inst; potency = st_.potency; }
@@ -815,7 +838,9 @@
     if (q && single) { potency += R.markAdd; why.push(`Hunter's Mark: +${R.markAdd} potency on the quarry.`); }
     if (A.ambushEdge && A.ambushEdge.until >= src.ownerTurns) { potency += A.ambushEdge.add; A.ambushEdge = null; why.push(`Headed off: +${R.ambushAdd} potency.`); }
     if (inst.ability === "strike" && (inst.gunShot || hasBow(s, src)) && H.dist(s, src.x, src.y, tgt.x, tgt.y) > 1 && !ignore) {   // a bow Strike or a gun shot (Gun system GU1, Decision 5)
-      const cover = coverOnLine(s, [src.x, src.y], [tgt.x, tgt.y], H);
+      const still = hunterStillOf(s, src)?.quarry === tgt.id, open = still ? besideCover(s, [src.x, src.y], tgt, H) : null;   // Still Hunt (Big Game Hunter H4): one partial cover beside the fixed Quarry does not count
+      const cover = coverOnLine(s, [src.x, src.y], [tgt.x, tgt.y], H, open);
+      if (open) why.push("Still Hunt: the cover beside the Quarry hides nothing from her.");
       if (cover > 0) { potency *= 1 - Math.min(1, cover); why.push(`Cover on the line takes ${Math.round(Math.min(1, cover) * 100)}% off the ${inst.gunShot ? "shot" : "arrow"}.`); }
     }
     if (st_) why.unshift(...st_.why);
@@ -1906,6 +1931,12 @@
     if(w.kind==="artistCalibrate" && active(a.status?.artistCalibration,a))return fail("A calibration is already prepared.");
     if(w.kind==="artistCompile" && !active(a.status?.artistBuffer,a))return fail("Compile the Canvas needs an active raster program.");
     if(w.kind==="artistBatch" && !active(a.status?.artistBuffer,a))return fail("Batch Render needs an active raster program.");
+    if (w.kind === "hunterStill") {   // Big Game Hunter H4: one enemy in sight within range (the shared range and sight gates run first); it becomes the Quarry
+      const occ = H.actorAt(s, tx, ty);
+      if (!occ || occ.defeated || occ.side === a.side) return fail("Still Hunt fixes one enemy she can see.");
+      if (hunterStillOf(s, a)?.quarry === occ.id) return fail(`${occ.name} is already fixed: the hunt holds until her second turn ends.`);
+      return { ok: true, tiles: [[occ.x, occ.y]], targets: [occ.id] };
+    }
     if (w.kind === "hunterApex") {   // Big Game Hunter merge (spec H3b section 9): the living Quarry, adjacent, both concepts on
       const q = hunterQuarryOf(s, a);
       if (!q) return fail("Apex needs a living Quarry: name one with Index Entry first.");
@@ -2591,12 +2622,19 @@
         c.planted = true; syncPlanted(s, a);
         say(`${a.name} plants her feet: the Charge holds against any shove, throw or swap until she spends it or it lapses.`); break;
       }
+      case "hunterStill": {   // Big Game Hunter H4 (spec section 14): names the Quarry and fixes it for her next two turns
+        if (!isHunter(a) || !tgt || tgt.defeated || tgt.side === a.side) { say(`${a.name}'s Still Hunt finds nothing to hold.`); break; }
+        const K = BGH(s).stillHunt || { turns: 2 };
+        hunterIndexed(s, a, tgt);
+        if (!s.preview) st(a).stillHunt = { label: "Still Hunt", owner: a.id, quarry: tgt.id, side: a.side, since: a.ownerTurns || 0, expiresAt: (a.ownerTurns || 0) + K.turns + 1 };
+        say(`${a.name} goes still and fixes ${tgt.name}: it cannot vanish until her second turn from now ends.`, ["While the hunt lasts, each of her turns it stays fixed counts as one more known observation for Apex (max 2).", `As her second turn begins she is Charged: her next blow on ${tgt.name} deals x${CHARGE(H).mul}. Move her to knock it loose.`, "She watches one foe. The rest are free to move on her."]); break;
+      }
       case "hunterApex": {   // Big Game Hunter merge (spec H3b section 9): 10 +10% per known observation, no cap; a surviving Quarry cannot Conceal (the H2 Blood Trail mark). Trophy Eye per spec 3a (any damaging hit: Strike, Cross Reference, Apex), evaluated like beforeStrike and the Cross call site; the spend rides hit()'s shared afterHit.
         const q = hunterQuarryOf(s, a);
         if (!tgt || tgt.defeated || !q || tgt.id !== q.id) { say(`${a.name}'s Apex finds no quarry: the marked foe is gone.`); break; }
-        const known = hunterKnownCount(s, a, q);
+        const seen = hunterWatched(s, a, q), known = hunterKnownCount(s, a, q) + seen;   // H4: the turns Still Hunt watched count here
         let pot = Math.round(inst.potency * (1 + known * 0.1) * (inst.mult || 1));
-        const why = [`Apex: 10 base, ${known} known observation${known === 1 ? "" : "s"} (+${known * 10}%, no cap).`];
+        const why = [`Apex: 10 base, ${known} known observation${known === 1 ? "" : "s"} (+${known * 10}%, no cap).`]; if (seen) why.push(`Still Hunt: ${seen} of those from watching.`);
         if (a?.trophyEyePending) a.trophyEyePending = null;   // a mark left by a blow that never landed does not carry to this one
         const ch = hunterChargedOf(s, a);   // H3c: Charged x1.5 on the blow, before Trophy Eye's flat add (spec section 9); the charge is spent
         if (ch && ch.quarry === q.id) { pot = Math.round(pot * CHARGE(H).mul); why.push(`Charged: x${CHARGE(H).mul} on her Quarry; the charge is spent.`); if (!s.preview) { a.status.charged = null; syncPlanted(s, a); } }
@@ -4004,6 +4042,7 @@
   function turnStart(s, a, H) {
     Arctic.markFires(s, a, H);   // Wolf Shield's mark (AG1): the Trip Threshold strike lands at the start of the shooter's next turn
     warpRunLand(s, a, H);   // Warp Metric WM3: a committed Run lands first, so its exotic debt is paid in this same turn start
+    hunterStillTurn(s, a, H);   // Big Game Hunter H4: the second watched turn arms her Charge
     Stoicism.turnStart(s, a, H);   // Greek Hero GH2: stance expiry
     turnStartGuests(s, a, H);   // Shaman guests: Raven pulse; leave if host is gone
     Auditor.turnStart(s,a);
@@ -4344,9 +4383,12 @@
     const T = st(a), threatened = (u) => foes.some((f) => H.dist(s, u.x, u.y, f.x, f.y) <= 5);
     const tgt = cand.target && H.actorAt(s, cand.target[0], cand.target[1]);
     switch (w.kind) {
+      case "hunterStill": { const K = BGH(s).ai;   // H4: worth it on a foe she can reach while it is fixed, more on one that could vanish
+        if (!tgt || tgt.side === a.side || hunterStillOf(s, a) || H.dist(s, a.x, a.y, tgt.x, tgt.y) > (K.stillHuntNear ?? 4)) return 0;
+        return (K.stillHunt ?? 8) + ((H.abilitiesOf?.(tgt) || []).some((id) => Stealth.CONCEALERS?.has(id)) ? (K.stillHuntVanish ?? 3) : 0); }
       case "hunterApex": { const c = hunterChargedOf(s, a), q = hunterQuarryOf(s, a);   // H3c: priced only while Charged with the Quarry adjacent (rules.bigGameHunter.ai); uncharged it stays unpriced as in H3b
         if (!c || !q || c.quarry !== q.id || tgt?.id !== q.id || H.dist(s, a.x, a.y, q.x, q.y) > 1) return 0;
-        const blow = Math.round(Math.round((H.C?.abilities?.apex?.potency ?? 10) * (1 + hunterKnownCount(s, a, q) * 0.1)) * CHARGE(H).mul) + (trophyEyeOf(s, a, q)?.effect?.potencyAdd || 0);   // the handler's own numbers (case "hunterApex" above)
+        const blow = Math.round(Math.round((H.C?.abilities?.apex?.potency ?? 10) * (1 + (hunterKnownCount(s, a, q) + hunterWatched(s, a, q)) * 0.1)) * CHARGE(H).mul) + (trophyEyeOf(s, a, q)?.effect?.potencyAdd || 0);   // the handler's own numbers (case "hunterApex" above)
         return blow + BGH(s).ai.apexCharged; }   // a class technique's value is its whole AI price (ai.js classEffect branch): the blow, plus the row's +8
       case "hunterPlant": return canPlant(s, a) && moverNear(s, a, BGH(s).ai.plantedNear, H) ? BGH(s).ai.plantedFeet : 0;   // H3c: hold the Charge when someone can move her
       case "artistDeploy": return artistTool(s,a,H) ? 0 : nearestFoe<=7 ? 3 : 0;
@@ -4853,5 +4895,5 @@
     },
   };
   function seesThrough(o, b) { return Stealth.seesThroughBarrier(null, o, b); }   // Night-Sighted (DE1): engine.js hasSight asks here
-  return { coverOnLine, holdReaches, seesThrough, holyOf, canFundGift, austerity: Austerity, designBuild: DesignBuild, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, gladiatrix: Glad, duckGoliath: Duck, marine: Marine, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
+  return { coverOnLine, holdReaches, seesThrough, holyOf, canFundGift, austerity: Austerity, designBuild: DesignBuild, stoicism: Stoicism, arctic: Arctic, fox: Fox, auditor: Auditor, magenta: Magenta, clown: Clown, dancer: Dancer, mma: Mma, gladiatrix: Glad, duckGoliath: Duck, marine: Marine, graniteFlat: Mma.graniteFlat, settleMight: Mma.settleMight, pratfallFlat: Clown.pratfallFlat, price, law: Law, ma: Ma, shardback: Shardback, eldritch: Eldritch, turnCost, aeroForce, AERO, dropFragment, pasteStolen, stolenPasteEnds, aiVeto, cartOf, emissaryKit, EMISSARY_MEMORY_CAP, performers:Performers, stealth:Stealth, actor:Actor, builds: CB, Martial, Teleology, mise: Mise, chef: chefHooks, homology: Homology, prepared, CLASS_NAMES, moveMods, flies, onEntry, FLIGHT, sightHeightBonus, aiValue, aiValueShared, wire, pairsFor, isRanger, hasBow, signed, openingRead, moved, trailOf, interceptOf, beforeStrike, bowBlocked, quarryOf, STUDY, isStudent, rankOf, DOCTOR, triage, ROBOT, isRobot, caseOdds, OIL, slickAt, priceOf, PLATFORM, isPlatformOwner, centerOf, centerFell, syncCenter, centers, towersOf, strikeable, towerFire, relayOrigins, relayFor, sampleCircuits, circuitOf, platformOf, linkOf, isHype, believes, hypeOf, turnBudget, observed, CLERIC, pledgeOf, pledgeKept, congregationApplies, available, beforeAbility, beforeMove, target, resolve, redirect, damageMods, afterHit, spendTrophyEye, resistKnock, turnStart, roundEnd, CLASS_PAIRS, ROGUE, isRogue, isEngineer, isStructure, gradeResisted, steerShove, objectDamagePlan, attend, attendantPulse, commonGroundOff, commonGroundSpend, purposeMoveOff, purposeMoveSpend, coopApOff, coopMark, purposeWatch, purposeSkips, referentFollow, noMoreTrim, turnStep, hunterBloodTrail, hunterIndexed, hunterStillOf, hunterWatched, hunterKnownCount, hunterObserved, hunterQuarryOf, hunterChargedOf, hunterCatalogued, hunterForcedMove, hunterParried, trophyEyeOf, stripEdge, needsMet, widenSkips, stoicUnforced: (a, s) => (s ? Stoicism.live(s, a) : Stoicism.of(a))?.kind === "innerCitadel", stoicCompel: Stoicism.onCompel, stoicResisted: Stoicism.stoicResisted };
 });

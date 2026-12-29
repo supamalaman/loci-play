@@ -137,6 +137,7 @@
         const entr = !a._entrFlip && a.status?.entranced && (a.status.entranced.until == null || a.status.entranced.until >= a.ownerTurns);
         const seenSide = entr ? (a.side === "player" ? "enemy" : "player") : !a._entrFlip && H.States?.anySide(a) ? null : a.side;   // Cure: a loosed unit sees no side at all
         if (!t || ((t.side === seenSide) && !ClassRuntime?.magenta?.betrayLegal?.(s, a, t)) || H.Instinct.hidden(a, t)) return "Strike needs an adjacent opponent.";   // Magenta (R-20261124-15): unique biggest-threat ally
+        { const no = H.TitanSlayer?.unseen(s, a, t); if (no) return no; }   // the Mech's pilot, hiding
         if (Parley && !t.wild) { const no = Parley.blocks(s, a, t); if (no) return no; }   // Parley
         if (!shot && reachDist(tx, ty) > strikeRange(s, a)) return strikeRange(s, a) > 1 ? `Strike reaches ${strikeRange(s, a)} tiles.` : "Strike reaches only adjacent tiles.";   // a shot was ranged by gunShot
         if (!shot && !t.wild && ClassRuntime?.bowBlocked?.(s, a, t, classH())) return "The bow needs a clear line of sight.";
@@ -159,7 +160,7 @@
           const pts = H.line(a.x, a.y, tx, ty), stop = H.lineStop(s, a, pts), wall = stop >= 0 ? barrierAt(s, pts[stop][0], pts[stop][1]) : null;
           if (stop >= 0) { if (wall) log(s, { kind: "negate", actor: a.id, target: t.id, tiles: [pts[stop]], text: `The ${wall.name || "barrier"} stops the shot.`, why: [`An enemy barrier stops a gun shot; the shot is spent (${shot.shots} left).`] }); return; }
         }
-        if (act.aim) { s.aimN = (s.aimN || 0) + 1; if (seededChance(`${s.seed}:aim:${a.id}:${t.id}:${s.aimN}`) < (s.rules.injury?.aimMiss ?? 0.15)) { log(s, { kind: "miss", actor: a.id, target: t.id, cause: "aimed-wide", text: `${a.name} aims for the ${act.aim} and misses clean.` }); ClassRuntime?.dancer?.flourish?.(s, t, a, classH()); return; } }
+        if (act.aim) { s.aimN = (s.aimN || 0) + 1; if (!H.TitanSlayer?.sure(a) && seededChance(`${s.seed}:aim:${a.id}:${t.id}:${s.aimN}`) < (s.rules.injury?.aimMiss ?? 0.15)) { log(s, { kind: "miss", actor: a.id, target: t.id, cause: "aimed-wide", text: `${a.name} aims for the ${act.aim} and misses clean.` }); ClassRuntime?.dancer?.flourish?.(s, t, a, classH()); return; } }
         if (barsTooFast(s, a, "strike")) { log(s, { kind: "act", actor: a.id, target: t.id, fizzled: true, text: `${a.name} talks too fast and the jab goes past ${t.name}.`, why: ["Speed-Talker: his attacks are talk, at half the action points, and they land 85% as often."] }); ClassRuntime?.dancer?.flourish?.(s, t, a, classH()); return; }
         if (free) { a.freeStrikeTurn = a.ownerTurns; log(s, { kind: "freeStrike", actor: a.id, target: t.id, text: `${a.name} strikes from the hold: ${free} action points of it cost nothing.`, why: ["Grappler: the first Strike each turn on a held opponent is free up to a balanced strike."] }); }
         if (!s.preview) ClassRuntime?.magenta?.announceHunt?.(s, a, t, classH());   // Magenta (R-20261124-17): next-mark cutscene names who he goes for

@@ -23,8 +23,8 @@
       terms(s, a, act) {   // Parley: come to terms with someone standing down
         if (!Parley) return "Parley is unavailable.";
         const t = s.actors[act.target], why = Parley.canTerms(s, a, t); if (why) return why;
-        const spend = spendTempo(s, a, Parley.rules.termsCost, "Come to terms"); if (spend) return spend;
-        Parley.comeToTerms(s, a, t, { log });
+        const had = a.tempo, spend = spendTempo(s, a, Parley.rules.termsCost, "Come to terms"); if (spend) return spend;
+        if (Parley.comeToTerms(s, a, t, { log })) H.redeemed(s, a, t, had - a.tempo);
       },
       talkDown(s, a, act) { return H.Christmas ? H.Christmas.talk(s, a, act.line) || undefined : "There is nobody here to talk down."; },   // the Christmas Villain's daughter, once he has fallen first (engine/christmas.js)
       tallySettle(s, a) {   // the ledger boss: pay AP now against the account (engine/tally.js)

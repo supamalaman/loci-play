@@ -4,7 +4,7 @@
 //   makeBoss(id, { at })                → boss actor (wild side, 2×2 footprint unless Gaia, boss abilities)
 //   footprint(actor)                    → tiles it occupies (any of them can be targeted)
 //   afterDamage(actor, {bossRush})      → { actor, events }  applies ENRAGED at 25% LF (once): mods, unlocks, Gaia grows
-//   displacementBlocked(actor)          → true for massive bosses (shoves don't move them)
+//   displacementBlocked(actor)          → true for massive bosses (shoves don't move them; a row with movable: true is moved)
 //   dropOrb(bossActor)                  → orb item id on defeat
 //   transform(player, orbId, { round }) → { player, events }   one-time humanoid boss form for 3 turns (orb consumed)
 //   endOfTurnForms(player)              → counts the form down and reverts it
@@ -50,7 +50,7 @@
     }
     return { actor: next, events };
   }
-  const displacementBlocked = (a) => !!(a.massive && R.massive.immuneToDisplacement);
+  const displacementBlocked = (a) => !!(a.massive && R.massive.immuneToDisplacement && !BD.bosses[a.boss]?.movable);
   const damageTakenMul = (a) => a.conditions?.enraged?.damageTakenMul ?? 1;
   // A boss's standing resistance (Mala, 2026-10-31: the Oni is ridiculously resistant; only piercing hurts him): a flat damage multiplier from the boss data, skipped by a piercing blow.
   const flatResist = (a) => (a.boss && BD.bosses[a.boss]?.flatResist) || null;

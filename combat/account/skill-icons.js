@@ -68,6 +68,8 @@
     floeBreaker: ["M4 9l5-4.5h7L20.5 9v6L16 19.5H8L3.5 15z", "M12.5 4.5L10.5 9l3.5 3-3 3 1.5 4.5M14 12l6.5 1"],
     seaLegs: [c(12, 5, 2), "M12 7v13.5M8 10.5h8", "M4 13.5c0 4.5 3.5 7 8 7s8-2.5 8-7M2.5 15.5L4 13l2.5 1.5M21.5 15.5L20 13l-2.5 1.5"],
     widenedPalace: ["M3 10L12 3.5 21 10zM2.5 20.5h19", "M5 10v10.5M19 10v10.5M9.5 20.5V16a2.5 2.5 0 0 1 5 0v4.5"],
+    mantleRack: ["M3 20V5h18v15M2 20h3m14 0h3M8 5v3l-2 2v6h4v-6L8 8m8-3v3l-2 2v6h4v-6l-2-2"],
+    earlyMantle: ["M9 3a3 3 0 0 0 6 0l4 3 2 14H3L5 6zM12 11v6m-3-3 3-3 3 3"],
     paragonsSeat: ["M3.5 18.5L3 7l5 4.5L12 4.5l4 7L21 7l-.5 11.5z", "M4 21.5h16", dot(12, 14.5, 1.4)],
   };
   const draw = (p) => Array.isArray(p) ? `<path d="${p[0]}" fill="currentColor" stroke="none"/>` : `<path d="${p}"/>`;

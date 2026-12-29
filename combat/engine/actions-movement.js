@@ -15,12 +15,18 @@
       strikeTarget, syncPickup, tileAt, unitAt, vegetation } = H;
     const { Orders, applyTerrainEvents, climbCost, climbOptions, engineArena, footOpen, grappled, isKraken, jumpCost, moduleArena, moveCost,
       moveRefusal, movementTempoCost, provokeOpportunity, sized, waterAt } = K;
+    // Running off the map is moving on your own feet (R-20261219-59), so whatever holds a body holds a routed one at the edge too. A
+    // promise to stand still is not a hold: a sworn Rooted (vows/vows.js) is not asked, and a Binding Term (class-runtime.js) is set
+    // aside. The computer asks this before it runs (engine/ai.js reads it as H.fleeHold), or it would try the same step all turn.
+    const fleeHold = H.fleeHold = (s, a) => (H.Cryptobiosphere?.netted(a) ? `${a.name} is caught in a Hyphal Net and cannot walk this turn.` : H.bodyHold(s, a) || H.States?.refusesKind(s, a, "move")
+      || ClassRuntime?.beforeMove(s, { ...a, status: { ...a.status, vow: null } }, classH()) || null);
     const family = {
       fleeBattle(s, a) {   // C8: only a routed unit standing on the edge of the map
         if (!a.routed) return "Only a routed unit flees.";
         if (s.film) return "The set is enclosed: there is nowhere to run.";   // Mala, 2026-10-19: no exits but CUT, ruin, or the twelfth take
         if (!onEdge(s, a)) return "It has not reached the edge of the map.";
         if (a.soulOf) { const err = H.returnSoul(s, a, "flee"); if (err) return err; if (!s.outcome && currentId(s) === a.id) endTurn(s); return; }   // a soul that breaks does not leave the battle: it wakes in its body
+        { const held = fleeHold(s, a); if (held) return held; }   // held, rooted or wrapped: the edge is one step too far
         fleeBattle(s, a); H.deepDeathCheck?.(s); for (const e of (Sealing?.onSealerDown?.(s, a) || [])) log(s, { kind: "seal", actor: e.foe, text: e.text }); if (!s.outcome && currentId(s) === a.id) endTurn(s);   // W2.3: a fled sealer's binds drop; BD1: fleeing opener closes deep map
       },
       // Sunken Ruins BD1 (R-20261111-31, -32, -37): battle dive into a sealed underwater pocket, and surfacing at the rope.

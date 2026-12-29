@@ -81,7 +81,7 @@
   // EP-01: what awakening adds on top of the base line, in words that match passives(). Empower numbers are TOTALS (Mala, 2026-11-01):
   // an awakened piece uses item.empower.passive INSTEAD of the base for every key it names, and keeps the base for the rest, so
   // "more" is total minus base and can be negative (emp below base reads "less"). One entry per key of item.empower.passive.
-  const EMP_ADD = { maxLFAdd: "max LF", pfRegenAdd: "ΦF regen", lineRangeAdd: "line range", strikeRangeAdd: "strike range", strikePotencyAdd: "strike potency", glamourAdd: "glamour", startingUltimateCharge: "% starting ultimate charge", knockbackResist: "shove resist", questionHint: "question hint" };
+  const EMP_ADD = { maxLFAdd: "max LF", pfRegenAdd: "ΦF regen", lineRangeAdd: "line range", strikeRangeAdd: "strike range", strikePotencyAdd: "strike potency", glamourAdd: "glamour", startingUltimateCharge: "% starting ultimate charge", knockbackResist: "shove resist", questionHint: "question hint", studiedAssetLF: "studied asset LF" };
   const EMP_MUL = { seedsMul: "Seeds earned", xpMul: "XP", objectDamageMul: "damage to objects", groundDamageMul: "ground damage", moveCostMul: "movement cost", fallDamageMul: "fall damage", climbCostMul: "climb cost" };
   const sgn = (n) => `${n >= 0 ? "+" : "−"}${Math.abs(n)}`;
   const pct = (m) => sgn(Math.round((m - 1) * 1000) / 10) + "%";
@@ -441,6 +441,35 @@
     return { account, bead };
   }
 
+  // Grant one gear row: new gear joins owned at full durability; a duplicate mends the worn piece to full
+  // (rules.durability.duplicateRepairs; an enshrined piece is frozen, so its duplicate refunds instead); a full
+  // duplicate refunds at rarity sell like any duplicate (AP-01 round 2 (3): ascension isn't duplicable). Shared by
+  // the battle-award loop below and the kiln's assembleRig (claude-rigs-spec RG2; crafting.js calls back here),
+  // so a rig you assemble repairs exactly as a duplicate drop does. Lines are the award loop's own, unchanged.
+  function grantGear(a, id) {
+    const it = typeof id === "string" && Object.hasOwn(I.equipment, id) && I.equipment[id];
+    if (!it) return { ok: false, account: a, lines: [], battleCues: [], reason: "Unknown gear." };
+    a = withBags(a);
+    const lines = [], battleCues = [];
+    if (a.gear.owned.includes(id)) {
+      if (I.rules.durability.duplicateRepairs && a.gear.durability[id] < maxDurability(id, a) && !enshrined(a, id)) {   // an enshrined piece is frozen: its duplicate takes the refund path
+        const dupBefore = a.gear.durability[id], dupMax = maxDurability(id, a);
+        a = { ...a, gear: { ...a.gear, durability: { ...a.gear.durability, [id]: dupMax } } };
+        lines.push(`${it.name} (duplicate): your worn one is fully repaired`);
+        { const crossedUp = stateCrossed(id, dupBefore, dupMax, dupMax); if (crossedUp) lines.push(crossedUp); }   // J2: a duplicate's mend is a restoration moment too (merge, 1.3.460)
+        { const logged = logCare(a, id, { dupMends: 1 }); a = logged.account; for (const m of logged.reached) lines.push(`${it.name} is ${m} now.`); if (logged.animist) lines.push(logged.animist); }   // JK-01: the mend counts (JC2, restored from comment)
+        if (JK) { const jk = JK.check(a, id); a = jk.account; lines.push(...jk.events.map((e) => e.saga)); battleCues.push(...JK.cues(jk.events, a.trackMixes)); }
+        return { ok: true, account: a, lines, battleCues, repaired: true };
+      }
+      const refund = I.rarities[it.rarity].sell; a = { ...a, seeds: a.seeds + refund };   // AP-01 round 2 (3): the duplicate is a fresh base copy — ascension isn't duplicable
+      lines.push(`${it.name} (duplicate) → +${refund} Seeds`);
+      return { ok: true, account: a, lines, battleCues, converted: refund };
+    }
+    a = { ...a, gear: { ...a.gear, owned: [...a.gear.owned, id], durability: { ...a.gear.durability, [id]: maxDurability(id, a) } } };
+    lines.push(`New gear: ${it.name} (${rarityOf(a, id)}, lasts ${maxDurability(id, a)} battles)`);
+    return { ok: true, account: a, lines, battleCues };
+  }
+
   function finishBattle(account, result, { seed = 0, biome = null, stakes = null } = {}) {
     const pass = passives(account);
     const xpResult = A.awardBattle(account, result, { xpMul: pass.xpMul ?? 1 });
@@ -551,23 +580,13 @@
     if (dug.bead) lines.push(`Dug up a bead holding ${dug.bead.name}. It is in your bead list.`);
     for (const d of drops) {
       const it = catalog(d.kind)[d.id];
-      if (d.kind === "equipment" && a.gear.owned.includes(d.id)) {
-        if (I.rules.durability.duplicateRepairs && a.gear.durability[d.id] < maxDurability(d.id, a) && !enshrined(a, d.id)) {   // an enshrined piece is frozen: its duplicate takes the refund path
-          const dupBefore = a.gear.durability[d.id], dupMax = maxDurability(d.id, a);
-          a = { ...a, gear: { ...a.gear, durability: { ...a.gear.durability, [d.id]: dupMax } } };
-          lines.push(`${it.name} (duplicate): your worn one is fully repaired`); d.repaired = true;
-          { const crossedUp = stateCrossed(d.id, dupBefore, dupMax, dupMax); if (crossedUp) lines.push(crossedUp); }   // J2: a duplicate's mend is a restoration moment too (merge, 1.3.460)
-          { const logged = logCare(a, d.id, { dupMends: 1 }); a = logged.account; for (const m of logged.reached) lines.push(`${it.name} is ${m} now.`); if (logged.animist) lines.push(logged.animist); }   // JK-01: the mend counts (JC2, restored from comment)
-          if (JK) { const jk = JK.check(a, d.id); a = jk.account; lines.push(...jk.events.map((e) => e.saga)); battleCues.push(...JK.cues(jk.events, a.trackMixes)); }
-        } else {
-          const refund = I.rarities[it.rarity].sell; a = { ...a, seeds: a.seeds + refund };   // AP-01 round 2 (3): the duplicate is a fresh base copy — ascension isn't duplicable
-          lines.push(`${it.name} (duplicate) → +${refund} Seeds`); d.converted = refund;
-        }
+      if (d.kind === "equipment") {
+        const g = grantGear(a, d.id); a = g.account;
+        lines.push(...g.lines); battleCues.push(...g.battleCues);
+        if (g.repaired) d.repaired = true;
+        if (g.converted != null) d.converted = g.converted;
       } else if (d.kind === "mask") {
         a = { ...a, masks: { ...a.masks, owned: [...a.masks.owned, d.id] } }; lines.push(`New mask: ${it.name} (${it.rarity})`);
-      } else if (d.kind === "equipment") {
-        a = { ...a, gear: { ...a.gear, owned: [...a.gear.owned, d.id], durability: { ...a.gear.durability, [d.id]: maxDurability(d.id, a) } } };
-        lines.push(`New gear: ${it.name} (${rarityOf(a, d.id)}, lasts ${maxDurability(d.id, a)} battles)`);
       } else {
         const r = addToStash(a, d.id, 1, d.dug);   // a buried keepsake waits for its owner to sell it, even in a full bag
         if (r.added) { a = r.a; lines.push(`${d.dug ? "Dug up" : "Found"}: ${it.name}`); }
@@ -891,5 +910,5 @@
     return { ok: true, account: out, id, mended: owned, lines };
   }
 
-  return { catalog, finishBattle, grantCampaignItem, bankFeathers, featherCapeState, sewFeatherCape, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, backpackOf, digCarried, digAndSave, mirrorPack, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, canCherish, cherishAll, tendAllQuote, tendAllAt, empowerLines, data: I };
+  return { catalog, finishBattle, grantGear, grantCampaignItem, bankFeathers, featherCapeState, sewFeatherCape, castOrgoniteCharm, rollDrops, seedsFor, shopStock, hallStock, hallPrice, hallMult, buy, sell, sellConsumable, trashConsumable, equip, unequip, passives, setSpeaking, speakingLines, soulStrip, museumQualifies, enshrine, withdraw, enshrined, MUSEUM_PLINTHS, battleSlots, stashLimit, packForBattle, backpackOf, digCarried, digAndSave, mirrorPack, useCarried, repair, repairService, buyMix, maxDurability, withBags, tend, tendAll, cherish, careOf, canCherish, cherishAll, tendAllQuote, tendAllAt, empowerLines, data: I };
 });

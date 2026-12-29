@@ -226,6 +226,9 @@
     if (a?.speedState === "blur") out.push({ key: "blur", name: "Blur", text: null, color: null, icon: null, count: null, detail: a.secondBeat?.ap > 0 ? "second beat to come" : a.beatNo === 1 ? "second beat" : "",   // SS4 (engine/turns.js splitBeat, beatTurn)
       help: `Half-price steps, and water does not slow them.${a.secondBeat?.ap > 0 ? ` ${a.secondBeat.ap} action points wait in the second beat, before their next turn.` : a.beatNo === 1 ? " This is the second beat: half a turn, no turn-start upkeep." : ""}` });
     if (a?.speedState === "friction") out.push({ key: "friction", name: "Friction", text: null, color: null, icon: null, count: null, detail: "", help: "Slowed: no blur until it ends." });
+    // OH1: standing on the ground an Orgonite tower covers (orgonite.js inField). `pip` draws it on the board as a small gold diamond.
+    const OG = globalThis.ConceptCombatOrgonite || (typeof module === "object" && module.exports ? require("./orgonite/orgonite.js") : null);
+    if (OG && state?.arena && !a?.defeated && OG.inField(state.arena.objects, a.x, a.y)) out.push({ key: "orgoniteField", name: OG.COPY.standing, text: "◆", pip: true, color: "#ffd76a", icon: null, count: null, detail: "", help: OG.COPY.standingHelp });
     // Ritual feedback (Muse-2's RITUAL_FEEDBACK.md, built by Lantern 2026-10-19): the chant rides the marker rail with its
     // turns left, and a creature held by someone's chant says so. Capture rituals keep a.ritual, not a status.
     if (a?.ritual) out.push({ key: "chant", name: "Chanting", text: "✦", color: "#e8c85a", icon: null, count: finite(a.ritual.turnsLeft) ? a.ritual.turnsLeft : null,
@@ -241,6 +244,8 @@
         detail: bleed ? `bleed ${bleed}` : "steady", help: `${effect}. MEND downgrades, TEND steadies the bleeding.` });
     }
     const lamps = (globalThis.ConceptCombatGladiatrix || (typeof module === "object" && module.exports ? (() => { try { return require("./classes/gladiatrix.js"); } catch { return null; } })() : null))?.lamps(a);   // the Gladiatrix GL1
+    if (a?.radio && !a.defeated) out.push({ key: "radio", kind: "ready", name: "Calling a lift", text: null, color: "#e9c46a", icon: null, count: a.radio.left, detail: a.radio.left > 0 ? a.radio.left === 1 ? "until his next turn" : `${a.radio.left} of his turns left` : "waiting to be freed",
+      help: "His team lifts him out as his turn starts. Beat him, come to terms with him or maim his arms to stop it; he can't be lifted out while someone is holding him." });   // the Mech's pilot (engine/titan-slayer.js)
     if (a?.form?.worn && !a.defeated) out.push({ key: "colossus", name: a.form.name, text: null, color: "#a6d85c", icon: null, count: null,
       detail: `worn · ${["head", "arms", "legs", "torso"].filter((z) => a.injuries?.[z]?.g).map((z) => `${z} ${a.injuries[z].g === 2 ? "maimed" : "wounded"}`).join(", ") || "every part whole"}`,   // the Somatic Colossus (engine/colossus.js)
       help: "A body grown around this fighter, two tiles by two. Two of its four parts maimed break it, and cost 20 AP off the next turn; it also ends if they let it go, fall, or run out of room for it. Wounds land on it, one a round at most, and go when it goes; the fighter's own wait underneath. A blast that covers more of it hurts it more." });
@@ -262,12 +267,12 @@
     for (const row of out) row.kind ||= kindOf(row);
     return out;
   }
-  function marks(a, { showParry = false, wardAsNumber = false, actors = null } = {}) {   // actors: lets a held creature show its "Held" mark
-    return rows(a, { showParry, actors }).filter(r => r.text || r.lamps || (wardAsNumber && r.key === "ward")).flatMap(r => {
+  function marks(a, { showParry = false, wardAsNumber = false, actors = null, state = null } = {}) {   // actors: lets a held creature show its "Held" mark; state: where the fighter stands
+    return rows(a, { showParry, actors, state }).filter(r => r.text || r.lamps || (wardAsNumber && r.key === "ward")).flatMap(r => {
       if (r.lamps) return r.lamps;
       if (r.key === "ward") return { text: String(a.status.ward.protection), color: "#e9c46a", name: r.name };
       return { text: r.key === "poison" && r.count != null ? `☠${r.count}` : r.text, color: r.color,
-        ...(r.icon ? { icon: r.icon } : {}), ...(r.count != null ? { count: r.count } : {}), name: r.name };
+        ...(r.icon ? { icon: r.icon } : {}), ...(r.count != null ? { count: r.count } : {}), ...(r.pip ? { pip: true } : {}), name: r.name };
     });
   }
   const escape = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));

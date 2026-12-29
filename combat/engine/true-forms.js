@@ -69,6 +69,7 @@
     function runTrueFormTechnique(s, a) {
       const occupied = (x, y) => !!actorAt(s, x, y) || (s.wild || []).some(u => u.form === "unit" && H.coversTile(u, x, y));
       const snapshot = { ...summonSnapshot(s), seed: s.seed, playerTarget: s.playerTarget || null, fields: s.trueFormFields || [],
+        unseen: Object.values(s.actors).filter((u) => H.TitanSlayer?.unseen(s, a, u)).map((u) => u.id),   // the Mech's pilot, hiding: never picked, though a blast still catches him
         isFree: (x, y) => inside(s, x, y) && !tileAt(s, x, y).blocksMove && !barrierAt(s, x, y) && !occupied(x, y) && !H.waterAt(s, x, y),
         hiddenCards: insightRules ? Object.fromEntries(Object.values(s.actors).map(u => { const deck = s.insight?.decks?.[u.id], known = s.insight?.knowledge?.[a.summon.owner]?.[u.id]?.revealed || []; return [u.id, deck ? deck.cards.filter(c => !c.open && !known.includes(c.id)).length : 0]; })) : {} };
       const result = summonRules.trueFormTechnique(snapshot, a);
@@ -170,6 +171,7 @@
       for (const ev of closed.events) log(s, { ...ev, kind: "dreamSpace" });
       for (const id of closed.fades) if (s.actors[id]) { s.actors[id].defeated = true; spiritGone(s, s.actors[id]); }
       closeDreamSummons(s, field); closeDreamTreeants(s, field);
+      a = s.actors[a.id] || a; // loop#1a28de9ed6c: the close logs can witness-replace the caster mid-handler, so clear the current body, not the stale one
       if (a.aura?.imbued) a.aura = null; // consume the folded aura without another turn-start pulse
       checkOutcome(s); // called dream threats may have faded after an announced response
     }
@@ -408,7 +410,7 @@
     // Ambient appearances (reachability fix): once per round at round end, the round's
     // recent events (s.dreamRecent, consumed here) may surface one dream monster.
     function resolveDreamAppearances(s) {
-      if (!dreamSpaceRules?.checkAppear || s.outcome || s.christmas) {   // the Christmas fight has a fixed line-up (R-20261219-43)
+      if (!dreamSpaceRules?.checkAppear || s.outcome || s.christmas || s.invasion) {   // the Christmas fight (R-20261219-43) and the Invasion's have a fixed line-up
         s.dreamRecent = {}; return; }
       const snap = { seed: s.seed, round: s.round, mode: s.mode || "classic", arena: moduleArena(s.arena),
         units: Object.values(s.actors), wild: [...(s.wild || []), ...Object.values(s.actors).filter((a) => a.dream)],
@@ -663,6 +665,7 @@
     function checkOutcome(s) {
       H.Parley?.pruneOffers?.(s);
       H.Kaipo?.settle(s);   // first: whatever put him at 0 LF, he is asleep
+      H.Invasion?.settle(s);   // IV1: whoever is in the marble comes back before their side is judged fallen
       H.Dispatch?.pursuitSettle(s, H);   // the police pursuit (PP4): a fall, an arrest or a lost argument opens the trial before anything reads it as a loss
       const fighters = Object.values(s.actors).filter((u) => !H.Kaipo?.is(u));   // who can hold a side up: never Kaipo
       // Ingredient totems: a host that falls loses its totem at once, so a revive never brings it back (Fathom AD batch 5).
@@ -759,7 +762,7 @@
         const subdueEnd = (subduedOut.length > 0 || bothOut) && !nonLethal;
         const how = sides.player && !bothOut ? howWon(s) : null;
         s.outcome = { winner: bothOut ? "none" : sides.player ? "player" : "enemy", round: s.round, ...(how ? { how } : {}),
-          ...(nonLethal ? { nonLethal: true, surrendered: surrendered.map(a => a.id), reason: persuaded ? "Enemy Persuaded." : "All opponents stand down." } : subdueEnd ? { nonLethal: true, subdued: Object.values(s.actors).filter(subduedUnit).map((a) => a.id), reason: "Subdued, not killed." } : nobodyDied && sides.player ? { nonLethal: true, reason: Object.values(s.actors).some((a) => a.side === "enemy" && !a.defeated && a.status?.sealedBeast) ? "Sealed, not killed." : "Knocked out, not killed." } : {}), ...(persuaded ? { persuaded: true } : {}) };
+          ...(nonLethal ? { nonLethal: true, surrendered: surrendered.map(a => a.id), reason: persuaded ? "Enemy Persuaded." : "All opponents stand down." } : subdueEnd ? { nonLethal: true, subdued: Object.values(s.actors).filter(subduedUnit).map((a) => a.id), reason: "Subdued, not killed." } : nobodyDied && sides.player ? { nonLethal: true, reason: Object.values(s.actors).some((a) => a.side === "enemy" && !a.defeated && a.status?.sealedBeast) ? "Sealed, not killed." : H.TitanSlayer?.away(s) || "Knocked out, not killed." } : {}), ...(persuaded ? { persuaded: true } : {}) };
         s.phase = "over";
         const defeated = Object.values(s.actors).filter((a) => a.side === (sides.player ? "enemy" : "player") && !surrendered.includes(a));
         const names = defeated.map((a) => a.name);
@@ -775,6 +778,7 @@
             : nonLethal ? surrendered.length === 1 ? `Non-lethal victory: ${surrendered[0].name} stands down.` : "Non-lethal victory: all remaining opponents stand down."
             : sealedOut.length && sealedOut.length === standingOut.length && defeated.every((a) => a.status?.sealedBeast || a.escaped) ? (sealedOut.length === 1 ? `Victory: ${sealedOut[0].name} is sealed in a vessel.` : "Victory: the last opponents are sealed in vessels.")
             : nobodyDied && defeated.some(a => a.knockedOut) ? (names.length === 1 ? `Non-lethal victory: ${names[0]} is knocked out.` : "Non-lethal victory: the opponents are knocked out, not killed.")
+            : H.TitanSlayer?.away(s) ? `Victory: the field is yours. ${H.TitanSlayer.away(s)}`
             : names.length === 1 ? `Victory: ${names[0]} is defeated.` : "Victory: all opponents are defeated."
           : huskOnly ? (standingOut.length === 1 ? `Defeat: ${standingOut[0].name} is an empty husk.` : "Defeat: the party is left as empty husks.")
             : names.length === 1 ? `Defeat: ${names[0]} falls.` : "Defeat: the whole party falls.";

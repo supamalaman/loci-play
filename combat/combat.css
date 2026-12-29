@@ -775,6 +775,23 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-ui-locks { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 3px; }
 .cc-ui-lock { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px dashed #6f6a80; border-radius: 6px; color: #9a93a8; font: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) ui-monospace, Menlo, monospace; }
 .cc-unitinfo.cc-unitinfo-left { right: auto; left: 10px; }
+/* A friend's sheet (R-20261227-55): each technique is one row with its price, opened for what it does. */
+.cc-ui-side.cc-ui-at { border-color: #5fa98a; color: #a9e0c8; }
+.cc-ui-tech { border-bottom: 1px solid #2f2b3a; }
+.cc-ui-tech summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; list-style: none; }
+.cc-ui-tech summary::-webkit-details-marker { display: none; }
+.cc-ui-tech summary b { position: relative; padding-left: 1em; font-weight: 600; }
+.cc-ui-tech summary b::before { content: "▸"; position: absolute; left: 0; color: #9a93a8; }
+.cc-ui-tech[open] summary b::before { content: "▾"; }
+.cc-ui-tech summary span { flex: none; color: #aeb3d6; font-size: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))); font-variant-numeric: tabular-nums; }
+.cc-ui-tech summary:focus-visible { outline: 2px solid #e9c46a; outline-offset: 1px; }
+.cc-ui-tech p { margin: 0 0 6px 1em; }
+@media (pointer: coarse) { .cc-ui-tech summary { min-height: 44px; } }
+.cc-camp-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-camp-foot button, .cc-camp-sheet [data-camp-back] { min-height: 44px; }
+.cc-camp-sheet figure { position: sticky; top: 0; align-self: start; }
+.cc-camp-sheet .cc-ui-head h3 { outline: none; font-size: 1.4em; }
+.cc-camp-sheet [data-camp-back] { margin-top: 14px; }
 /* Character Studio: an optional pose slot showing its fallback art */
 .st-strip button.st-fallback img { opacity: .55; }
 .st-strip button.st-fallback span { color: #9a93a8; font-style: italic; }
@@ -1018,7 +1035,7 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-places-head .cc-camp-notice { order:3; margin:0; padding:6px 14px; }
 .cc-places-head:has(> .cc-camp-notice) { flex-wrap:wrap; }
 .cc-places-head:has(> .cc-camp-notice) .cc-keeper { min-width:min(calc(620px * var(--pn-text-step)), 60%); }
-@media (max-width:620px) { .cc-camp-talk .cc-card { grid-template-columns:1fr; } .cc-camp-talk figure { width:auto; } .cc-camp-talk figure img { max-height:120px; } }
+@media (max-width:620px) { .cc-camp-talk .cc-card { grid-template-columns:1fr; } .cc-camp-talk figure { width:auto; } .cc-camp-talk figure img { max-height:120px; } .cc-camp-sheet figure { position:static; } }
 /* The town as one screen (town/town-screen.js; R-20261213-107, -120): two rows of four buildings that always fill the host. The art takes
    the height left over once the words have theirs, and the screen scrolls only in a window too small for both rows. The height stops at the window: at
    Largest text in a short one the game's own panel runs past it (100dvh less the panel's 14px above and below). */
@@ -1178,7 +1195,7 @@ no backdrop, no focus move; a click or any key dismisses it, else it leaves afte
 .cc-skills .cc-skill-quiet, .cc-skill-take button { padding:7px 12px; border:1px solid var(--edge); border-radius:8px; background:none; color:var(--pn-text, #f3eee2); font-size:max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); cursor:pointer; }
 .cc-skills .cc-skill-quiet:hover, .cc-skill-take button:hover { border-color:var(--lit); }
 .cc-skill-take { display:flex; flex-wrap:wrap; gap:8px; padding:12px; border:1px solid var(--lit); border-radius:10px; font-size:max(var(--pn-text-floor), calc(14px * var(--pn-text-step))); line-height:1.45; } .cc-skill-take p { flex:1 0 100%; margin:0 0 2px; } .cc-skill-take button { flex:1 0 auto; }
-.cc-skills select[data-seat-pick] { margin:4px 0 0; padding:8px; border-color:var(--edge); border-radius:8px; background:var(--pn-ground, #1b1a20); color:var(--pn-text, #f3eee2); font:inherit; }
+.cc-skills select[data-seat-pick], .cc-skills select[data-mantle-pick] { max-width:100%; margin:4px 0 0; padding:8px; border-color:var(--edge); border-radius:8px; background:var(--pn-ground, #1b1a20); color:var(--pn-text, #f3eee2); font:inherit; }
 .cc-skills-tree { position:relative; border-left:1px solid var(--edge); display:flex; flex-direction:column; background:radial-gradient(#ffffff0b 1px, transparent 1.4px) 0 0 / 22px 22px; }
 .cc-skill-lines { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; } .cc-skill-lines line { stroke:var(--edge); stroke-width:4; } .cc-skill-lines line.is-lit { stroke:var(--lit); }
 .cc-skill-band { position:relative; flex:1 0 auto; display:flex; border-bottom:1px solid var(--edge); } .cc-skill-band:last-child { border-bottom:0; }

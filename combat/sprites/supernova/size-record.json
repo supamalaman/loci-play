@@ -1,0 +1,294 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "codex-invasion-art-sheets/sheets/supernova.png (Stormfinch Fast BD, built-in generation, R-20261220-25)",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    190,
+    252
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    186,
+    248
+   ],
+   "foot_point_px": [
+    95.0,
+    248
+   ],
+   "sha256": "d240b1bd3ed98b34ec133ba409e7ece840620db38cb9a304e2ebf7ae9a130b78"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    124,
+    302
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    120,
+    298
+   ],
+   "foot_point_px": [
+    62.0,
+    298
+   ],
+   "sha256": "6d0ced66cbdf25d498aa86d21451cb5fca105f29c86fb2a324247fe5ee5f959f"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    206,
+    301
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    202,
+    297
+   ],
+   "foot_point_px": [
+    103.0,
+    297
+   ],
+   "sha256": "b63de7df87c3010386f0227454a4b36fc2606f7152660917d3a6b2663da3fd4c"
+  },
+  "cast.png": {
+   "pixel_size": [
+    206,
+    301
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    202,
+    297
+   ],
+   "foot_point_px": [
+    103.0,
+    297
+   ],
+   "sha256": "b63de7df87c3010386f0227454a4b36fc2606f7152660917d3a6b2663da3fd4c"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    215,
+    261
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    211,
+    257
+   ],
+   "foot_point_px": [
+    107.5,
+    257
+   ],
+   "sha256": "4c05109e653f188246e4c391b8422afe512b2b1bdb384810ca11b0baa087ffc7"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    228,
+    293
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    224,
+    289
+   ],
+   "foot_point_px": [
+    114.0,
+    289
+   ],
+   "sha256": "695f6a2cd786085f6e0103fd6ced60b75f5bcf50ce5efcd654796512cc615663"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    237,
+    293
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    233,
+    289
+   ],
+   "foot_point_px": [
+    118.5,
+    289
+   ],
+   "sha256": "9f0595b410125fc1b75b03e591a9354082cb66dd6330d90eaff30403d760e55b"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    246,
+    295
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    242,
+    291
+   ],
+   "foot_point_px": [
+    123.0,
+    291
+   ],
+   "sha256": "8109eb4b79e57fa8cc7580b6cdb892627f2ce63fadf3a57a424fe0b3153a9703"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    254,
+    294
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    250,
+    290
+   ],
+   "foot_point_px": [
+    127.0,
+    290
+   ],
+   "sha256": "3436033c4fab4bfb061a9322077f0941afaf1f8e2b5bc2b8d2685ab1130b77ee"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    240,
+    294
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    236,
+    290
+   ],
+   "foot_point_px": [
+    120.0,
+    290
+   ],
+   "sha256": "b7d62f38078ec3dbdc58f013e55df6bf88a69af947a7df78efec99990ac98f65"
+  },
+  "idle.png": {
+   "pixel_size": [
+    141,
+    296
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    137,
+    292
+   ],
+   "foot_point_px": [
+    70.5,
+    292
+   ],
+   "sha256": "7e8d8df8e2bf8c1413c08804872779e148faa0f35fc3911a3496789191b76428"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    208,
+    295
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    204,
+    291
+   ],
+   "foot_point_px": [
+    104.0,
+    291
+   ],
+   "sha256": "75a86add06ea6167d3eb8186b8d9809328ba7a8b4dda609b6b8e043e0b2e17b2"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    235,
+    160
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    231,
+    156
+   ],
+   "foot_point_px": [
+    117.5,
+    156
+   ],
+   "sha256": "ee57f75a310fb82c2cbdbb82479ba65bcf850a12356a2641747a7067beddb600"
+  },
+  "punch.png": {
+   "pixel_size": [
+    286,
+    278
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    282,
+    274
+   ],
+   "foot_point_px": [
+    143.0,
+    274
+   ],
+   "sha256": "ce09431c28b4f9668e68d1f3319333d5f43cb2c1bb497eab9a2ce5170b513115"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    152,
+    290
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    148,
+    286
+   ],
+   "foot_point_px": [
+    76.0,
+    286
+   ],
+   "sha256": "56a13b6fd74c04e01a4271fee464ae32db3fa1f76f0652eaa6710c0d5d74a943"
+  },
+  "walk.png": {
+   "pixel_size": [
+    190,
+    295
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    186,
+    291
+   ],
+   "foot_point_px": [
+    95.0,
+    291
+   ],
+   "sha256": "de19c42bd219afaafd4df1f8806d9514c511bd5bdc47df0078b8ba6c8bfefda1"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  133,
+  288
+ ],
+ "foot_point": [
+  70,
+  292
+ ],
+ "note": "IV1 Supernova; alpha rebuilt from the sheet by rekey (T=16), Graver CU"
+}

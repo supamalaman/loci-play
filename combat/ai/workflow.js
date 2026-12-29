@@ -29,6 +29,7 @@
     sparesThePieces: { protect: 1.0, support: 0.6 },   // the Fox Strategist (FS1): she keeps her pieces whole; the order filter itself is in classes/class-runtime.js fitMates
     stewardship: { support: 1.2, prepare: 0.6 },   // Help now while keeping something in reserve. Move scoring belongs to IV5.
     steward: { protect: 1.0, prepare: 0.6 }, dreamer: { summon: 1.2, prepare: 0.8 }, truthSeeker: { understand: 1.8, exploit: 0.6 }, charitable: { support: 1.8, hoard: -1.5 }, loyalCustomer: { support: 0.8, protect: 0.4 },   // Interaction perks S1c TV6: a regular stands by its vendors and allies (traits.test goal weights)
+    existentialSolidarity: { protect: 1.0, persistence: 0.8 }, redemptiveResolve: { pressure: -0.5, understand: 0.8 }, protectiveAttachment: { protect: 1.4, support: 0.4 },   // Somatic Colossus T4
     fairDealer: { pressure: -0.6, support: 0.6, understand: 0.8 },   // Interaction perks S2 TV5: prefers Talk/seal over a kill on a listed head (traits.test goal weights)
     traditionalist: { persistence: 1.0, prepare: 0.5, understand: -0.5 }, craftsmansMindset: { prepare: 1.4, persistence: 1.2, pressure: -0.3 }, robotSympathizer: { understand: 0.8, pressure: -0.2 }, robotHater: { pressure: 0.8, understand: -0.4 }, ambitious: { pressure: 1.2, exploit: 0.8, support: -0.5 },
     animalLover: { support: 0.6, pressure: -0.3 }, animalHater: { pressure: 0.5, support: -0.3 }, petFighting: { summon: 1.5, pressure: 0.3 },

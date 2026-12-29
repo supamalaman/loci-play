@@ -691,6 +691,11 @@
     // Spec 3.3: tier 1 gets two more rounds, tier 3 one fewer (floor 5); never past the 14-round ceiling objectives.js enforces.
     if (objective.deadline != null && !objective.exact) objective.deadline = Math.min(14, tier <= 1 ? objective.deadline + 2 : tier >= 3 ? Math.max(5, objective.deadline - 1) : objective.deadline);
     const spec = { id: S.id, name: S.name, tier, objective };
+    if (S.openingOffer && foes[0]) {   // O5: let the speaker open before a card, a summon or an attack can change the odds.
+      spec.openingOffer = foes[0].id;
+      out = { ...out, startingActor: spec.openingOffer, fixedInitiative: true, noEnemyDecks: true,
+        scenario: { ...out.scenario, theyOpen: true } };
+    }
     const rules = { ...(out.rules || {}), scenario: spec };
     if (S.houses === "always" && ctx.rules?.houses) rules.houses = { ...ctx.rules.houses, chance: { default: 1 } };
     // AI inner dialogue ID1: a scenario's aiLedger merges one key deep over C.rules.aiLedger (engine replaces the whole object).

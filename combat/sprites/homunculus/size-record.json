@@ -1,0 +1,230 @@
+{
+ "size_class": "person",
+ "world_height": 0.9,
+ "minimum_pixel_size_px": 96,
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "Alchemical Homunculus Pixel Art Sprite Sheet.png (source/homunculus-sheet.png)",
+ "note": "The Alchemical Homunculus (summons-data.js homunculus, Tandem T3). world_height 0.9 person-scale per R-20261127-01 (Mala). Portraits are head-and-shoulders crops, size class portrait.",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    256,
+    244
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    252,
+    240
+   ],
+   "sha256": "1a922309dbc36e51dad6c5161f5431f6a0df106bc899a339b1801329b59a1e23"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    196,
+    278
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    192,
+    274
+   ],
+   "sha256": "084e66f42422c1adc62b04479a714da2f1a0670d3d554202d4074411dc25d793"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    263,
+    270
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    259,
+    266
+   ],
+   "sha256": "6b3ee072f2a6336fe1f4f0fa4375b9778a3cd6486e67cfd5b0421f0238027e4b"
+  },
+  "cast.png": {
+   "pixel_size": [
+    263,
+    270
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    259,
+    266
+   ],
+   "sha256": "6b3ee072f2a6336fe1f4f0fa4375b9778a3cd6486e67cfd5b0421f0238027e4b"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    246,
+    226
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    242,
+    222
+   ],
+   "sha256": "74ab1ec1bd3a76cf03ed3d8f40811ec29a3d22149f9d6de04188d1b6e97ba987"
+  },
+  "idle.png": {
+   "pixel_size": [
+    167,
+    268
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    163,
+    264
+   ],
+   "sha256": "ef094b38f1a5cce19c479130a617575434972b2dda2227fb062061ab63c63351"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    198,
+    235
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    194,
+    231
+   ],
+   "sha256": "6035dd8ca289a807ac25fe4e8953b50f74a4e813cd8877422e43a59f32152e5b"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    264,
+    125
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    260,
+    121
+   ],
+   "sha256": "bfd30b44ac6528d20095b116373567d55848023883fb46b7cb84f84c023f6979"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    275,
+    279
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    271,
+    275
+   ],
+   "sha256": "b8a94ff26a07f48bc3ef2bb5c3f95b4c9f370a31b9e81861728b4ebfc0a49fce"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    277,
+    279
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    273,
+    275
+   ],
+   "sha256": "8fbc3706ddaaf726cb60ccea3c5092607b838936309acf42712025a556fd4185"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    287,
+    279
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    283,
+    275
+   ],
+   "sha256": "24ad94e6a2881c445f275f522cf0e7b657e98141039da75c3d368b9cca82b117"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    264,
+    275
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    260,
+    271
+   ],
+   "sha256": "8baa841558151691f878aea4f756d5e535890ff312a0709803621f266013fd9b"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    299,
+    279
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    295,
+    275
+   ],
+   "sha256": "e767d976762407deeade46c09e0abe0e2d75f15a719fdb3f3a4eb9fa7e44ae57"
+  },
+  "punch.png": {
+   "pixel_size": [
+    297,
+    221
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    293,
+    217
+   ],
+   "sha256": "fca9595eaf46ba9205f75418f657bdedd7aa8771ee1d8781dff7630a532da36c"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    299,
+    282
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    295,
+    278
+   ],
+   "sha256": "bebb7b09f8d076fe7b998f5c08fe3746c04453cb73d89751bc6e03b753c4a433"
+  },
+  "walk.png": {
+   "pixel_size": [
+    244,
+    266
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    240,
+    262
+   ],
+   "sha256": "ff527fe2b41d007ba3027950cce94fcd018b5cca3178dc05778537b0929b8c2a"
+  }
+ },
+ "idle_alpha_size_px": [
+  159,
+  260
+ ],
+ "foot_point": [
+  83,
+  264
+ ]
+}

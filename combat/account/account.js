@@ -53,6 +53,10 @@
       musedUpon: { name: "Mused Upon", per: 1, cap: 3, text: "+1 Inspiration each level, per point." },
       groundskeeper: { name: "Groundskeeper", cap: 3, text: "Gain 1 affinity chit on purchase, per point. Spent chits stay spent." },
       goodLoser: { name: "Good Loser", per: 0.05, cap: 4, text: "Keep +5% of combat XP on losses, per point." },
+      mantleRack: { name: "Mantle Rack", cap: 2, requiresDeed: { id: "storyScenes", n: 3 },
+        text: "Carry one more mantle (2 at rank 1, 3 at rank 2). Between story scenes, switch which you wear." },
+      earlyMantle: { name: "Early Mantle", cap: 1, requiresDeed: { id: "storyScenes", n: 6 }, choice: "mantle",
+        text: "Open one story mantle of your choice before its level." },
       paragonsSeat: { name: "Paragon's Seat", cap: 1, requiresLevel: 20, choice: "summon", text: "Name any summon in your order, no matter its level." },   // the lock line prints "Unlocks at 20."; the text no longer repeats it (AP-01)
       // Interaction perks S1a (claude-interaction-perks-RTB): social + Hall. Texts pinned to PERKS.md Text table.
       warmReception: { name: "Warm Reception", cap: 3, requiresDeed: { id: "persuaded", n: 2 },
@@ -223,6 +227,7 @@
     if (unlockOrder === "random") order = [...order.filter((id) => !benefitOrder.find((b) => b.id === id)?.starter).sort((a, b) => hash(`${seed}:${a}`) - hash(`${seed}:${b}`)), ...order.filter((id) => benefitOrder.find((b) => b.id === id)?.starter)];   // a starter has no level slot: it stays last, outside the shuffle (Raven K2)
 const account = { version: VERSION, name, created, record: CourtRecord.normalize(), xp: 0, level: 1, unlockOrder, order, unlocked: [], tandems: {}, battles: 0, wins: 0, history: [], foughtBeside: [], talkedDown: [], studiedOpponents: [], pipNotebookGiven: false, forms: [], perks: {}, perkPoints: 0, perkStack: [], titles: [], perkLog: [], discoveries: 0, beadSwallows: {}, stakeEscrow: null, beastSummons: [], pendingDogs: [], sasquatch: null, ownedNodes: [], affinityChits: 0, namedMerges: {}, mergeLedger: [], tutorCycle: { cycle: -1, drills: 0, paid: 0 }, fame: 0, fameXp: 0, fameBy: {}, fameSeen: {}, fameIntro: false, buskCycle: { cycle: -1, busked: 0 }, marks: [], nodeStyles: {}, rewriteLog: [], schoolKeys: [], deaths: [], graduations: [], teachRights: [], declines: {}, gaps: [], rematch: {}, stillSeals: 0, sealed: null, stars: [], heirloom: null, gatelessCount: 0, doses: [], burn: 0, dopedBouts: [], headlineOwned: false, inspiration: 0, sagas: { active: null, past: [] } , tolls: [], debts: [], parts: { common: 0, uncommon: 0, rare: 0 }, orgonite: 0, feathers: 0, vessels: { shard: 0, bead: 0, orb: 0 }, pens: [], market: null, deeds: {}, deedMemory: {}, contracts: { pacts: {}, active: null, blacklist: {}, standing: {}, log: [] } , seenSystems: {}, fruitStudyNotes: { plant: {}, structure: {} }, bonds: {}, refinements: { hospitality: { tech: 0, ult: 0, capstone: false, unlocked: false } }, vesper: { chapters: { invitation: null, revue: null, lastName: null }, parleyLost: false } };   // W6.1: Workshop wallet + tree   // Observe teaches O3: first-look system notes, one per kind   // Perfect Recall S6c: Locusfruit study notes by type   // vessel economy: kiln/stall ledgers (market normalizes on read)   // Vesper Vale arrival (muse-vesper-arrival-spec MK1): three-chapter hook records; the ledger is never loot, only records are written
     account.stakesLedger = []; account.stakeCooldowns = {}; account.justWon = {};   // W1.5: ante ledger + cooldowns, beside the account core
+    account.relicGrants = [];   // Investor IV6: relics given once (investor/ledger.js gift)
     account.sageDream = { battles: 0, pvWins: 0 };   // W5.3: the Sage's dream ladder persists across demonstrations
     account.cases = Casebook() ? Casebook().normalize() : { open: {}, closed: [], convicted: {} };   // Investigate I5a: open cases against enemy classes (account/casebook.js)
     account.dive = DiveRules() ? DiveRules().normalize() : { read: {}, taken: {}, dives: 0, band: 1, opened: [1] };   // Sunken ruins R1: the Pond dive's record (dive/dive.js)
@@ -235,6 +240,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     account.souls = normalizeSouls();
     account.allies = { list: {} };   // AL1 (R-20261217-33): permanent-ally list keyed by canonical character id
     account.allyship = {};   // Allyship AS1: story bars by the same ids; a character's first scene opens the record, never recruitment
+    account.gotAway = {};   // TM3: foes lifted out of a battle alive
     account.campCalls = [];   // Allyship AS2: steps crossed and not yet talked over at camp, oldest first
     if (choose || rules.familiarTokens) account.familiars = { tokens: tokensEarnedAt(1), picks: [], lastPick: null, done: false };   // a new account chooses its first familiar (S2 draws the scene)
     if (choose) account.familiarLoadout = { ids: null };   // S5: a new account is the only capped one (ids null = not chosen yet: the first 3 owned)
@@ -392,6 +398,12 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   // ── Levels value: spend, strip, read (W3.6) ──
   // One perk point per level; spends stack so loss strips LIFO. Titles are history: earned titles stay
   // even when levels fall (rank you can cite). Lost levels re-earn by XP only — no buyback, no XP debt.
+  // Only the Skills pane and purchase validation need to enumerate story choices.
+  function earlyMantles(account) {
+    const M = typeof module === "object" && module.exports ? require("../story/mantle.js") : self.ConceptCombatMantle;
+    return M.earlyChoices(account);
+  }
+  const clearEarlyMantle = (account) => CourtRecord.clearEarlyMantle(account);
   function spendPerk(account, line, when = null, choice = null) {
     const menu = rules.perkMenu[line];
     if (!menu) return { error: "No such perk line." };
@@ -405,11 +417,14 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     }
     const gate = deedGate(account, line);
     if (gate) return { error: `Needs ${gate.need} ${gate.text} (you have ${gate.have}).` };
+    if (line === "earlyMantle" && !earlyMantles(account).some((m) => m.id === choice))
+      return { error: "Choose a story mantle that is still waiting for its level." };
     const perks = { ...(account.perks || {}), [line]: (account.perks?.[line] || 0) + 1 };
     const entry = { t: when || new Date().toISOString(), kind: "spend", line, ...(choice ? { choice } : {}) };
     const next = { ...account, perks, perkPoints: account.perkPoints - cost, perkStack: [...(account.perkStack || []), line], perkLog: [...(account.perkLog || []), entry] };
     if (line === "groundskeeper") next.affinityChits = (next.affinityChits || 0) + 1;   // granted on buy; spent chits stay spent through strips
     if (line === "paragonsSeat") next.seatPick = choice;
+    if (line === "earlyMantle") next.perkChoices = { ...account.perkChoices, earlyMantle: choice };
     next.unlocked = unlocksUpTo(next, next.level || 1);   // the seat grant lands immediately (a no-op for old lines)
     return { account: next };
   }
@@ -437,7 +452,8 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
       while (excess > 0 && picks.length) { const id = picks.pop(); stripped.push({ kind: "familiar", id }); entry.took = stripped; excess--; }
       familiars = { ...familiars, tokens, picks, lastPick: familiars.lastPick && picks.includes(familiars.lastPick.id) ? familiars.lastPick : null };
     }
-    const next = { ...account, xp, level, perks, perkPoints: points, perkStack: stack, seatPick, ...(familiars ? { familiars } : {}),
+    const retained = perks.earlyMantle ? account : clearEarlyMantle(account);
+    const next = { ...retained, xp, level, perks, perkPoints: points, perkStack: stack, seatPick, ...(familiars ? { familiars } : {}),
       unlocked: unlocksUpTo({ ...account, perks, seatPick, familiars }, level), perkLog: [...(account.perkLog || []), entry] };
     return { account: next, stripped };
   }
@@ -504,6 +520,7 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
   // encounters write none (Decision 6, recommended). Per-foe memory (Mala, 2026-10-30, D11): the first persuaded/sealed
   // deed against a character pays 1, the second 0.5, the third and later 0 (fractions count toward gates; shown floored).
   const DEED_TEXT = {
+    storyScenes: "completed story scenes",
     matStands: "rounds ended on your own moss",   // L3p
     persuaded: "foes persuaded", sealed: "foes sealed", storm: "wins in rain or squall", sun: "wins under clear sun or heat",
     nightWins: "wins at night", nightReveal: "foes brought out of hiding by night", mended: "MENDs", salvaged: "SALVAGEs", cooked: "meals cooked", communed: "plants communed", boardJobs: "Board jobs done",
@@ -767,6 +784,23 @@ const account = { version: VERSION, name, created, record: CourtRecord.normalize
     }
     const names = [...new Set(beaten.map((b) => b.classId))].filter((id) => fresh.includes(id)).map((id) => ledger[id].name);
     return { account: { ...account, victories: ledger }, fresh, lines: names.length ? [`Victory recorded: ${names.join(", ")}`] : [] };
+  }
+  // Who got away (claude-titan-slayer-mech-spec TM3; R-20261226-98): a foe lifted out of a real battle alive, so that he can come back. One entry per class:
+  // { name, count, first, last, evidence: { mode, encounter, round, seed, receipt } }. Never from a test, practice, a battle played by the computer, or the
+  // lesson that brings the Mech itself (its objective names the machine). Nothing reads it back yet; the rival spec will.
+  const gotAwayIn = (state) => Object.values(state?.actors || {}).filter((u) => u.side !== "player" && u.escaped && u.leaveReason === "lifted out").map((u) => ({ classId: u.character, name: u.name }));
+  function recordGotAway(account, state, { test = false, practice = false } = {}, when = null) {
+    const gone = gotAwayIn(state); if (!account || !state?.outcome || !gone.length) return { account, lines: [] };
+    const lines = gone.map((g) => `${g.name} got away.`); if (test || practice || state.rules?.scenario?.objective?.machine) return { account, lines };
+    const stamp = when || new Date().toISOString(), book = { ...normalizeGotAway(account.gotAway) }, receipt = state.receiptId || null;
+    for (const g of gone) { const had = book[g.classId]; if (had && receipt && had.evidence.receipt === receipt) continue;   // the same result settled twice
+      book[g.classId] = { name: g.name, count: (had?.count || 0) + 1, first: had?.first || stamp, last: stamp, evidence: { mode: state.mode || null, encounter: state.encounter || null, round: state.round ?? null, seed: state.seed ?? null, receipt } }; }
+    return { account: { ...account, gotAway: book }, lines };
+  }
+  function normalizeGotAway(raw) {
+    const out = {}; if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    for (const [id, v] of Object.entries(raw)) if (v && typeof v === "object" && Number.isInteger(v.count) && v.count > 0) out[id] = { name: String(v.name || id), count: v.count, first: v.first || null, last: v.last || null, evidence: v.evidence && typeof v.evidence === "object" ? { ...v.evidence } : {} };
+    return out;
   }
   const victoriesOf = (account) => Object.entries(account?.victories || {}).map(([classId, v]) => ({ classId, ...v })).sort((a, b) => (a.name < b.name ? -1 : 1));
 
@@ -1162,11 +1196,13 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     { const BK = BankRules(); if (BK) d.bank = BK.normalizeBank(a.bank); }   // Seed Bank SB1: an old save has no bank and loads an empty one
     { const DR = DiveRules(); d.dive = DR ? DR.normalize(a.dive) : { read: {}, taken: {}, dives: 0, band: 1, opened: [1] }; }   // Sunken ruins R1: an old save has no dive record and loads an empty one
     { const ST = StoryRules(); if (ST) d.story = ST.normalize(a.story); }   // Story door ST1: an old save starts every campaign at its first scene; a broken part loads as its default
+    d.relicGrants = Array.isArray(a.relicGrants) ? [...new Set(a.relicGrants.filter((id) => typeof id === "string" && id))] : [];   // Investor IV6: an old save has been given none
     d.cases = Casebook() ? Casebook().normalize(a.cases) : (a.cases && typeof a.cases === "object" ? a.cases : { open: {}, closed: [], convicted: {} });   // Investigate I5a: an old save has none and loads empty
     d.fence = normalizeFence(a.fence);   // Green Fence F0: absent means defaults
     d.sasquatch = normalizeSasquatch(a.sasquatch, d.wildFriends);   // SQ4A: persistent Sasquatch individual + wildFriends.sasquatch migration
     if ((a.beadSwallows?.sasquatch || 0) > 0 || (d.beastSummons || []).some((b) => b?.key === "sasquatch")) { const h = bringSasquatchHome(d); d.wildFriends = h.wildFriends; d.sasquatch = h.sasquatch; }   // R-20261225-68: a bead swallowed before the ruling counts as opened
     { const m = migrateAccountSouls(d); d.soulSeed = m.soulSeed; d.souls = m.souls; }   // Item Souls IS0: idempotent backfill for owned Care 150+ gear
+    d.gotAway = normalizeGotAway(a.gotAway);   // TM3: an old save has none and loads empty
     d.allies = normalizeAllies(a.allies);   // AL1: an old save has no list and loads empty
     d.allyship = normalizeAllyship(a.allyship);   // Allyship AS1: an old save has none and loads empty
     d.campCalls = normalizeCampCalls(a.campCalls);   // Allyship AS2: the same
@@ -1186,5 +1222,5 @@ stakesLedger: Array.isArray(a.stakesLedger) ? a.stakesLedger : [], stakeCooldown
     return out;
   }
 
-  return { campCall, answerCampCall, ALLYSHIP_STEPS, indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, sasquatchHome, openSasquatchBead, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly, grantAllyship, allyshipStep, allyshipEnding };
+  return { earlyMantles, clearEarlyMantle, gotAwayIn, recordGotAway, campCall, answerCampCall, ALLYSHIP_STEPS, indexAllies, panelAllies, SOUL_RULES, slotCountForDraw, slotDraw, normalizeSouls, ensureItemSlotRoll, migrateAccountSouls, migratePaladinPair, friendsOf, friendsMadeIn, addFriends, normalizeSasquatch, settleSasquatch, sasquatchHome, openSasquatchBead, normalizeFence, learnedFormsOf, learnForms, formsTaughtIn, beaten, orbsOf, addOrbs, spendOrb, orbsWonIn, secretsOf, addSecret, formsOf, addForms, beatenIn, recordVictories, emissaryMet, recordEmissary, victoriesOf, cleanTandems, tandemsPassed, VERSION, rules, settleCourt, benefitOrder, createAccount, awardBattle, pendingDogsOf, petDogsFrom, namePendingDog, awardLearning, battleXp, unlockedSummons, loadoutOf, setLoadout, nextUnlock, unlocksUpTo, familiarGates, familiarWhy, familiarDeeds, dreamGates, tokensEarnedAt, migrateFamiliars, buyFamiliar, returnLastPick, serialize, deserialize, readSave, fromLegacyProfile, levelFor, spendPerk, stripLevels, perkMods, titlesOf, deedsFrom, noteDeeds, noteDeed, deedGate, studiedIn, recordStudied, pipStatus, claimPipNotebook, recordTea, teaSealsIn, normalizeVesper, vesperChaptersOf, vesperChapterOpen, completeVesperChapter, grantAlly, grantAllyship, allyshipStep, allyshipEnding };
 });

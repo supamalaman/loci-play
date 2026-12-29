@@ -94,6 +94,7 @@
     if (lock && (account.level || 1) < lock) return `${k.name} unlocks at level ${lock}.`;
     const deed = k.requires.deed, gate = k.perk ? Account().deedGate(account, id) : deed && nat(account.deeds?.[deed.id]) < deed.n ? { need: deed.n, text: deed.text || deed.id, have: nat(account.deeds?.[deed.id]) } : null;
     if (gate) return `Needs ${gate.need} ${gate.text} (you have ${gate.have}).`;
+    if (k.choice === "mantle" && !Account().earlyMantles(account).length) return "Every mantle you can open early is already open.";
     if (k.choice === "summon" && Account().unlocksUpTo(account, account.level || 1).length >= account.order.length) return "Every summon is already yours.";
     const due = price(account, treeId, id, { trees }).account, points = (n) => `point${n === 1 ? "" : "s"}`;
     if (due > (general ? accountPoints(account) : 0)) {
@@ -123,7 +124,8 @@
   function without(account, id, n) {
     const perks = { ...account.perks, [id]: Math.max(0, rankOf(account, id) - n) }, perkStack = [...(account.perkStack || [])];
     for (let i = 0; i < n; i++) { const at = perkStack.lastIndexOf(id); if (at >= 0) perkStack.splice(at, 1); }
-    const next = { ...account, perks, perkStack, ...(id === "paragonsSeat" && !perks[id] ? { seatPick: undefined } : {}) };
+    const retained = id === "earlyMantle" && !perks[id] ? Account().clearEarlyMantle(account) : account;
+    const next = { ...retained, perks, perkStack, ...(id === "paragonsSeat" && !perks[id] ? { seatPick: undefined } : {}) };
     return { ...next, unlocked: Account().unlocksUpTo(next, next.level || 1) };
   }
 

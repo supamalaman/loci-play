@@ -58,6 +58,7 @@
         s.dreamSpace = null;
         for (const ev of closed.events) log(s, { ...ev, kind: "dreamSpace" });
         H.closeDreamSummons(s, field); H.closeDreamTreeants?.(s, field);
+        a = s.actors[a.id] || a;   // loop#1a28de9ed6c: the close logs can witness-replace the caster mid-handler, so clear the current body, not the stale one
         if (a.aura?.imbued) a.aura = null;   // the aura folded into the dream goes with it (the clock's close drops it at the next turn start)
         log(s, { kind: "dreamSpace", actor: a.id, text: `${a.name} wakes on purpose: ${a.ultimateCharge ?? 0}% of the bar is left.`, why: ["Waking is free. The bar keeps what the dream had not used."] });
       },
@@ -190,6 +191,7 @@
           target = Object.values(s.actors).find(u => !u.defeated && u.side !== a.side && H.coversTile(u, x, y))   // any tile of a big foe
             || (s.wild || []).find(u => u.form === "unit" && !u.defeated && H.coversTile(u, x, y));
           if (!target) return "Choose a living opponent as the committed target.";
+          { const no = H.TitanSlayer?.unseen(s, a, target); if (no) return no; }   // the Mech's pilot, hiding
         }
         const snapshot = { ...summonSnapshot(s), playerTarget: target?.id || null };
         const result = summonRules.orderUltimate(a, summon, snapshot, { ultimateChargeMax: s.rules.ultimateChargeMax, announceMultiplier: s.rules.announceMultiplier });
@@ -444,6 +446,7 @@
         s.dreamSpace = null;
         for (const ev of closed.events) log(s, { ...ev, kind: "dreamSpace" });
         H.closeDreamSummons(s, field); H.closeDreamTreeants?.(s, field);
+        a = s.actors[a.id] || a;   // loop#1a28de9ed6c: the close logs can witness-replace the caster mid-handler, so clear the current body, not the stale one
         if (a.aura?.imbued) a.aura = null;
         log(s, { kind: "summonMaxForm", actor: a.id, target: t.id, tiles: footprint(t), text: `${a.name} channels MAX: ${result.text}`,
           why: ["The dream is consumed: it closes as if the clock ran out.", "MAX is permanent for this stay — double turns, the MAX technique, a new ultimate — and it never sinks back."] });

@@ -164,6 +164,7 @@
     // All actual falls share the defeat event, including traps and bleeding.
     // A living departure may set defeated too, but is not an ally falling.
     function allyFell(s, u) {
+      if (nonSummonActor(u)) H.fellInSight?.(s, u);   // Existential Solidarity (Colossus T4): any side's ally
       if (s.preview || !nonSummonActor(u) || !u.defeated || u.side !== "player" || u.id === "player") return;
       applyValuedDeed(s, H.Factions.standingKey(u), "allyFell", `${u.name} fell at your side.`);
     }

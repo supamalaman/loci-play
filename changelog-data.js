@@ -3,6 +3,123 @@
   root.LociChangelog = {
   "entries": [
     {
+      "version": "1.3.622",
+      "date": "2026-12-28",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "a fleeing foe you are holding at the edge of the map can no longer run away",
+          "shelf": "claude-handspike-flee-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Invasion. A thief has stolen a planet. Fight Cosmos at the edge of the galaxy with Supernova and young Malaman beside you",
+          "shelf": "claude-handspike-invasion-build"
+        },
+        {
+          "kind": "changed",
+          "text": "other fighters only try to bind a hurt animal if they would know how, and never when they could finish you instead",
+          "shelf": "claude-handspike-ritual-build"
+        },
+        {
+          "kind": "new",
+          "text": "Click an ally in battle to see their stats, techniques and traits. At Camp, choose Their sheet while you talk.",
+          "shelf": "claude-handspike-sheet-build"
+        },
+        {
+          "kind": "new",
+          "text": "Four new psychology traits to find and copy: they change what a first Observe, technique or Swap costs or gives.",
+          "shelf": "claude-jackstaff-colossus-t3-build"
+        },
+        {
+          "kind": "new",
+          "text": "Three new values to find and copy: they answer a fallen ally, peace with a foe you hurt, and a hurt ally beside you.",
+          "shelf": "claude-jackstaff-colossus-t4-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "A battle no longer freezes when a technique or rising water would trap the Tourist.",
+          "shelf": "claude-jackstaff-exit-build"
+        },
+        {
+          "kind": "new",
+          "text": "In the Forum you can now build Photomontage, Recombine and the other put-together techniques, one short question at a time",
+          "shelf": "claude-ringbolt-fs4b-build"
+        },
+        {
+          "kind": "new",
+          "text": "The Big Game Hunter can take Focus instead of Indexing. Still Hunt pins one foe in sight, then her next blow lands harder.",
+          "shelf": "claude-ringbolt-h4-build"
+        },
+        {
+          "kind": "new",
+          "text": "Break the Titan-Slayer Mech and its pilot climbs out, hides and radios for a lift. Find him before the soldiers do.",
+          "shelf": "claude-ringbolt-tm3-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "In the Forum, you can now answer the Chef's meal without opening the map",
+          "shelf": "claude-trysail-forum-build"
+        },
+        {
+          "kind": "art",
+          "text": "the Alchemical Homunculus now has its own look and five faces in battle",
+          "shelf": "claude-trysail-homunculus-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "A guilty verdict that arrives during an attack now shows its two answers, so the battle can go on",
+          "shelf": "claude-trysail-verdict-build"
+        },
+        {
+          "kind": "fixed",
+          "text": "If a battle ends before you answer a guilty verdict, the court no longer shows two buttons that do nothing",
+          "shelf": "claude-yardarm-dead-buttons-build"
+        },
+        {
+          "kind": "new",
+          "text": "Win a battle against The Investor, or beside him, and he leaves you his ledger. It makes a well-studied first asset sturdier",
+          "shelf": "claude-yardarm-iv6-build"
+        },
+        {
+          "kind": "changed",
+          "text": "The ground an Orgonite tower covers now shows as one gold area, before you plant it too, and marks who stands in it",
+          "shelf": "claude-yardarm-oh1-build"
+        },
+        {
+          "kind": "new",
+          "text": "In The Offer, the Super Villain asks your wounded ally to change sides. Watch who stays.",
+          "shelf": "codex-hawsewing-o5-build"
+        },
+        {
+          "kind": "new",
+          "text": "Carry up to three mantles in Story Mode and switch between scenes. Each mantle remembers its concepts.",
+          "shelf": "codex-tropicbird-eb3p-build"
+        },
+        {
+          "kind": "changed",
+          "text": "In random encounters you may face counters. Enemy reinforcements can become more likely.",
+          "shelf": "grok-fame-rc-build"
+        },
+        {
+          "kind": "new",
+          "text": "Using Channel MAX now ends Charged Ring when the dream closes, even if the caster gains evidence from the summon.",
+          "shelf": "muse-channel-max-build"
+        },
+        {
+          "kind": "new",
+          "text": "Defeat a White-Jacket Gunner for a chance at the isotope rifle. Equip it to shoot through wards up to seven tiles away.",
+          "shelf": "muse-gs2-build"
+        },
+        {
+          "kind": "new",
+          "text": "Assemble a rig or mend a worn one at the Ledger House kiln. Withdraw a displayed rig from the Museum before repairing it.",
+          "shelf": "muse-mainsail-rg2-build"
+        }
+      ],
+      "behindTheScenes": 2
+    },
+    {
       "version": "1.3.621",
       "date": "2026-12-28",
       "items": [
@@ -170,108 +287,6 @@
         }
       ],
       "behindTheScenes": 1
-    },
-    {
-      "version": "1.3.619",
-      "date": "2026-12-27",
-      "items": [
-        {
-          "kind": "new",
-          "text": "the Drift Ice arena opens under a pale arctic sky.",
-          "shelf": "claude-drift-ice-di1b-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Forum fights play out on the stage, in front of painted places that change with the time of day.",
-          "shelf": "claude-forum-stage-fs2-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "Nine more fighters slide much less to one side when they punch or block.",
-          "shelf": "claude-punch-speck-trims"
-        },
-        {
-          "kind": "new",
-          "text": "Detention Park opens: a sunken garden whose lawn floods when it rains.",
-          "shelf": "claude-ringbolt-detention-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "The Bronze Administrator's and the Horned Suit's faces no longer show a scrap of frame along the bottom.",
-          "shelf": "claude-ringbolt-faces-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "On Drift Ice, fire, moss and thorns go into the sea with the ice they stood on.",
-          "shelf": "claude-ringbolt-ice-fire-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "When the computer plays your fighter, it counts Moving Target before running from Greedigut's Notice.",
-          "shelf": "claude-ringbolt-moving-target-build"
-        },
-        {
-          "kind": "new",
-          "text": "Your four skill trees now level up from what you do, and each level gives a point to spend in that tree.",
-          "shelf": "claude-ringbolt-st3-build"
-        },
-        {
-          "kind": "changed",
-          "text": "Sumo Match is now a duel of picks. Charge beats Grip, Grip beats Sidestep, Sidestep beats Charge.",
-          "shelf": "claude-ringbolt-tr2-build"
-        },
-        {
-          "kind": "fixed",
-          "text": "The Samurai no longer slides to one side when they punch.",
-          "shelf": "claude-samurai-punch-trim"
-        },
-        {
-          "kind": "fixed",
-          "text": "Finished studies of the World Goddess's and Christmas Villain's moves can now be taken apart for parts.",
-          "shelf": "claude-sheerleg-bossarts-build"
-        },
-        {
-          "kind": "new",
-          "text": "A crew that thinks badly enough of you holds a grudge: its people care more about hurting you. The Crews wall says who.",
-          "shelf": "claude-sheerleg-cs4-build"
-        },
-        {
-          "kind": "changed",
-          "text": "When a foe casts Morton's Fork on you, you pick what to lose: ΦF or one of your benefits.",
-          "shelf": "claude-sheerleg-fr3-build"
-        },
-        {
-          "kind": "new",
-          "text": "The Magenta Trickster is a Thrill Seeker: the more you hurt him, the bolder he gets and the longer his turns.",
-          "shelf": "claude-sheerleg-ms1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Beat the police in Wanted for Questioning and the military comes: a Special Operations Officer and a Heavy Soldier.",
-          "shelf": "claude-sheerleg-pp2-build"
-        },
-        {
-          "kind": "changed",
-          "text": "A fighter facing Duck Goliath can throw him onto open ground to put out his glowing stones.",
-          "shelf": "claude-sprint-hg2b-build"
-        },
-        {
-          "kind": "new",
-          "text": "the Marine Chemist. Swear a vow, let a swale drink the shot, and spend what you learn.",
-          "shelf": "claude-tompion-mc1-build"
-        },
-        {
-          "kind": "new",
-          "text": "Second Shovelful, a Field skill. Once a battle, you can dig again on a tile you dug and missed.",
-          "shelf": "gemini-crossjack-td2p-build"
-        },
-        {
-          "kind": "art",
-          "text": "Twelve painted Forum places, day dusk and night, with ground under the fighters.",
-          "shelf": "grok-forum-backdrops-art"
-        }
-      ],
-      "behindTheScenes": 7
     }
   ]
 };

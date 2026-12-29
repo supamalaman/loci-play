@@ -146,6 +146,10 @@
     // Concentration (Mala, 2026-10-17; engine/damage.js concentrationCheck): an enemy hit that costs LF makes a focused unit
     // roll to hold, once per hit, at K / (K + LF lost): 2 → 83%, 6 → 63%, 11 → 48%, 17 → 37%, 29 → 26%. Rituals roll at any LF;
     // a dreamer only at or below the dream's collapse line (dreamspace.js collapseIfCasterBelow).
+    // Somatic Colossus T3: Enemy Literacy, Inherited Bias, Crisis Lucidity, Counterfactual Rigidity (insight-data.js has the words).
+    mindTraits: { literacy: { percent: 20, foes: 3 }, bias: { ap: 5 }, lucidity: { below: 25, ap: 10 }, rigidity: { ap: 10, inspiration: 1 } },
+    // Somatic Colossus T4: Existential Solidarity, Redemptive Resolve, Protective Attachment.
+    valueTraits: { solidarity: { inspiration: 1 }, redemption: { ap: 5 }, attachment: { below: 30, ap: 5 } },
     concentration: { k: 10,
       // Perfect Concentration (docs/concentration-traits.md): a rare gift. Trait kMul (insight-data.js) scales K for everyone.
       perfect: { dreamLine: 0.15, drainLess: 5, ritualSteps: 1, tauntShrug: 0.5, fearMul: 0.5, stunMul: 0.5, meditateGain: 35, withContemplative: 40, observePoints: 1, holdRounds: 1 },
@@ -330,7 +334,7 @@
     // center. Rolled per battle: `chance` by arena id (default otherwise). Buy it, bank action points in it, collect a
     // dividend by standing beside it at round start. A marketplace (Mala, 2026-10-15): the larger stake owns it, so the
     // other side can out-invest you, or break it (every stake is lost). Numbers are a first cut for the sim.
-    houses: { chance: { default: 0.3, warfareField: 0.5, oculusCourt: 0.5, gardenCourt: 0.45, canalGarden: 0.4, punchbowlRim: 0.2, quarryLedge: 0.2, loiTerraces: 0.25 },
+    houses: { chance: { default: 0.3, warfareField: 0.5, oculusCourt: 0.5, gardenCourt: 0.45, canalGarden: 0.4, punchbowlRim: 0.2, quarryLedge: 0.2, loiTerraces: 0.25, asteroidRest: 0 },
       sprites: ["house-cottage", "house-manor", "house-rowhouse", "house-suburban", "textile-block/house-textile-block"], hp: 30, cover: 0.5, price: 40,
       stakeCap: 200, dividend: { base: 6, growth: 3, growthTurns: 4, bankPer: 25, cap: 26 },
       // AI: buy when the dividend over `horizon` rounds beats the price; `apValue` turns action points into score; a unit
@@ -377,7 +381,7 @@
     // breakAt parts maimed end it, and breakDebt AP comes off the wearer's next turn. aim is what the computer thinks an aimed Strike's wound is worth, in LF:
     // on a whole part, on a wounded one, and on the one that breaks it.
     colossus: { name: "Somatic Colossus", sprite: "somatic-colossus", ap: 35, pf: 6, bar: 60, minLf: 20, reach: 2, strikeAdd: 4, moves: 2, moveAdd: 5, hide: 2, breakAt: 2, breakDebt: 20, aim: { whole: 4, wounded: 8, last: 12 } },
-    titanSlayer: { walk: 2, shotAp: 60, giantMul: 2, limbWounds: 2, slowTo: 0.5 },   // the Titan-Slayer Mech (engine/titan-slayer.js): tiles it walks up when it has nobody to shoot
+    titanSlayer: { walk: 2, shotAp: 60, giantMul: 2, limbWounds: 2, slowTo: 0.5, liftTurns: 1 },   // the Titan-Slayer Mech (engine/titan-slayer.js): tiles it walks up when it has nobody to shoot; liftTurns: his own turns from the call to the lift; 1 gives everyone else one turn to stop it (Mala, R-20261227-26)
     injury: { overflowShare: 0.25, aimAp: 10, aimMiss: 0.15, armsWoundedMult: 0.8, legsWoundedMove: 1, legsMaimedDodgeTiles: 1, legsMaimedDodgeMult: 2, headWoundedObserveAp: 10, bleedWounded: 1, bleedMaimed: 2, routMaimWeight: 1, torsoWoundedCut: 0.1, torsoMaimedCut: 0.25 },   // body-part injuries (Mala, 2026-10-27; torso 2026-12-23, R-20261223-29: a hurt torso cuts maximum LF by 10%, maimed 25%): overflow wounds at 25% maxLF; called Strike aims +10 AP/−15%; rout +5% per maimed zone while routMaimWeight is on
     // Grapple (Mala, 2026-10-11; numbers are Claude's): a Strike-menu hold on an adjacent opponent. A roll, no damage. On
     // success the target cannot move, jump, climb or dodge for the rest of this round and all of the next, and loses apCut AP.
@@ -451,7 +455,7 @@
     // her Quarry with at least `known` known observations cashes +1 Inspiration (the ledger's cash: once a round, at the cap nothing),
     // with `line`. ai: what her AI scores (damage scale, class-runtime aiValue): Apex while Charged with the Quarry adjacent, and
     // Planted Feet while Charged with an enemy that can move her (a knockback, pull or swap technique) within `plantedNear`.
-    bigGameHunter: { catalogued: { known: 3, line: "Catalogued." }, ai: { apexCharged: 8, plantedFeet: 4, plantedNear: 3 } },
+    bigGameHunter: { catalogued: { known: 3, line: "Catalogued." }, stillHunt: { turns: 2, knownMax: 2 }, ai: { apexCharged: 8, plantedFeet: 4, plantedNear: 3, stillHunt: 8, stillHuntVanish: 3, stillHuntNear: 4 } },   // stillHunt (H4): how many of her turns the Quarry stays fixed, and the most watched turns that count as known observations
     // Dig (TD2, claude-treasure-dig-spec; R-20261205-67, -68, -71): anyone turns over the ground under them or beside them, each tile once a battle.
     // base: the chance to find something; hunter: the Treasure Hunter's; observed: added when the digger's side Observed the place this battle, or a
     // cache rumor of theirs marks the tile; cap: the most a roll can reach. A cache Verify has proved is certain. shovelSpawn: how often he starts
@@ -1134,6 +1138,44 @@
       cost: 8, range: 2, potency: 12, effect: "damage", oncePerTurn: true, formRider: { fear: true, dread: true },
       reveal: "The Nightmare Before Christmas hits everyone within 2 for 12 potency, except her father and the toys. Anyone it hits may lose their nerve and run, the more hurt the likelier; the fearless never do. Burning paper settles on up to 4 open tiles nearby; stepping onto one deals 4. Once a turn.",
       prompt: "Why is a broken treat more frightening than an ordinary threat?",
+    },
+    // The Invasion's two allies (claude-invasion-event-spec IV1): event only. What the numbers below don't say is engine/invasion.js.
+    energyBlast: {
+      name: "Energy Blast", tier: "basic", identity: "malaman_teen", concepts: ["diffusion"], delivery: "line", target: "enemy",
+      area: { shape: "single" }, mechanism: "Light thrown by someone who has not learned to aim it small.",
+      cost: 5, range: 4, potency: 9, effect: "damage", spill: 4,
+      reveal: "Energy Blast deals 9 potency to one foe up to 4 tiles away in a line, and 4 to everyone standing beside them, friends too.",
+      prompt: "Why does a wave that has nowhere to go reach the people beside its target?",
+    },
+    energyShield: {
+      name: "Energy Shield", tier: "basic", identity: "malaman_teen", concepts: ["barrier"], delivery: "self", target: "self",
+      area: { shape: "single" }, mechanism: "The same light, held still.",
+      cost: 4, range: 0, potency: 0, effect: "invasion", protection: 8,
+      reveal: "Energy Shield gives him a ward of 8 until his next turn.",
+      prompt: "What does a barrier have to give up to stay where it is?",
+    },
+    smokeStep: {
+      name: "Smoke Step", tier: "refined", identity: "malaman_teen", concepts: ["diffusion"], delivery: "field", target: "tile",
+      area: { shape: "single" }, mechanism: "Here, then a puff of smoke, then not here.",
+      cost: 5, range: 2, potency: 0, effect: "invasion",
+      reveal: "Smoke Step moves him to an open tile up to 2 away. The smoke he leaves blocks sight until his next turn.",
+      prompt: "Why does scattering something make it harder to find than hiding it?",
+    },
+    stopRightThere: {
+      name: "Stop!", tier: "basic", identity: "supernova", concepts: ["resonance"], delivery: "line", target: "enemy",
+      area: { shape: "single" }, mechanism: "Both palms up, and the light goes off by itself.",
+      cost: 5, range: 2, potency: 6, effect: "damage", knockback: 2,
+      reveal: "Stop! deals 6 potency to one foe up to 2 tiles away and shoves them 2 tiles.",
+      prompt: "Why can a small push at the right moment move something much heavier?",
+    },
+    // Supernova's ultimate in this fight (Gannet AP, R-20261227-25). The one Mala approved, where he falls (R-20261220-48), is kept for a later fight:
+    // to swap it, change this row and his `learned` list.
+    theBigOne: {
+      name: "The Big One", tier: "ultimate", identity: "supernova", concepts: ["resonance"], delivery: "field", target: "tile",
+      area: { shape: "line", length: 6 }, mechanism: "One full wind-up, and everything he has.",
+      cost: 14, range: 6, potency: 16, effect: "damage", announce: "The Big One!",
+      reveal: "The Big One deals 16 potency to everyone in a line 6 tiles long, friends too. It is announced.",
+      prompt: "Why does energy built up slowly do more than the same energy let out as it comes?",
     },
     // A Wind-Up Toy's one attack (CVD1t, engine/christmas-toys.js): it rides learned, and a toy has nothing else.
     tinPunch: {
@@ -1897,7 +1939,7 @@
   // until her next turn; as a reaction the window marks it rushed (rules.reactiveDefense.rushed) and a perfect answer catches
   // all. Caught from her Quarry it arms Charged (class-runtime.js hunterParried): x`charged.mul` on her next Strike or
   // Cross Reference against the Quarry, lost to an enemy's forced move, gone after `charged.turns` of her owner turns.
-  abilities.readTheCharge = { name: "Read the Charge", tier: "refined", concepts: ["discovery", "indexing"], pairOnly: true, pairs: [["discovery", "indexing"]],
+  abilities.readTheCharge = { name: "Read the Charge", tier: "refined", concepts: ["discovery", "indexing"], pairOnly: true, pairs: [["discovery", "indexing"], ["discovery", "focus"]],   // she keeps it on her Focus blend (R-20261227-57)
     delivery: "self", target: "self", cost: 2, tempoCost: 20, range: 0, potency: 0, effect: "parry", parry: { catches: ["line"], reflectFraction: 0 },
     effectCategory: "conditional", reactive: true, expiry: "ownerNextTurnStart", charged: { mul: 1.5, turns: 2 },
     mechanism: "Set the greatsword as a shield: the next line attack on you is caught. Primed on your turn it catches all of it; as a reaction it catches half (a perfect answer, all). If the attacker is your Quarry, you are Charged: your next Strike or Cross Reference on the Quarry deals x1.5.",
@@ -2153,11 +2195,9 @@
         { id: "sieve-view", label: "Sightline + Selectivity", primary: "sightline", secondary: "selectivity", reserve: [], lens: {} },
       ] },
     // The Titan-Slayer Mech and the pilot inside it (claude-titan-slayer-mech-spec; engine/titan-slayer.js). The Mech has a gun and no concepts, so no techniques
-    // it would never use. The pilot fights with the Soldier's kit. Neither is drawn into a roster: a lesson, or word of a Colossus, brings them.
+    // it would never use. The pilot has a pistol, two traits of his own and a radio. Neither is drawn into a roster: a lesson, or word of a Colossus, brings them.
     titan_mech: { name: "Titan-Slayer Mech", side: "enemy", sprite: "giant-mech", level: 1, xp: 0, randomEventOnly: true, ai: "titan_mech", maxLF: 300, size: { w: 2, h: 2 }, traits: ["dutiful", "orgoniteDrilled"] },
-    titan_pilot: { name: "Mech Pilot", side: "enemy", sprite: "mech-pilot", level: 1, xp: 0, randomEventOnly: true, ai: "titan_pilot", maxLF: 24, traits: ["dutiful", "orgoniteDrilled"],
-      conceptPool: ["inertia", "barrier", "threshold"], configs: [{ id: "titan_pilot-1", label: "Inertia + Barrier", primary: "inertia", secondary: "barrier", reserve: ["threshold"], lens: {} },
-        { id: "titan_pilot-2", label: "Barrier + Threshold", primary: "barrier", secondary: "threshold", reserve: ["inertia"], lens: {} }] },   // out of the machine it is always the first of these (engine/titan-slayer.js settle)
+    titan_pilot: { name: "Mech Pilot", side: "enemy", sprite: "mech-pilot", level: 1, xp: 0, randomEventOnly: true, ai: "titan_pilot", maxLF: 60, traits: ["dutiful", "orgoniteDrilled", "crackShot", "sereTraining"] },
     // Tofu trio (Muse Berry BD hot-build, 2026-10-29): a yokai-anchored enemy pack. Spawn linkage in
     // random-events.js (tofuPack); art in sprites/tofu-{yokai,archer,warden}/ (registered 2026-11-08). Names provisional for Mala.
     tofu_yokai: { name: "Tofu Yokai", side: "enemy", sprite: "tofu-yokai", level: 1, xp: 0, randomEventOnly: true,
@@ -2189,6 +2229,13 @@
         { id: "maricha-deer", label: "Deception + Plasticity", primary: "deception", secondary: "plasticity", reserve: [], lens: {} },
         { id: "maricha-gold", label: "Deception + Glamour", primary: "deception", secondary: "glamour", reserve: [], lens: {} },
       ] },
+    // The Invasion's two allies (IV1). Young Malaman's seat is this event's own (R-20261227-20): claude-malaman-story-spec ST2 replaces the row.
+    malaman_teen: { name: "Malaman", side: "player", sprite: "malaman-teen", level: 1, xp: 0, randomEventOnly: true, maxLF: 60,
+      primary: "diffusion", secondary: "barrier", reserve: [], lens: { diffusion: "balanced", barrier: "balanced" }, traits: ["superDurability"],
+      conceptPool: ["diffusion", "barrier"], learned: ["energyBlast", "energyShield", "smokeStep"] },
+    supernova: { name: "Supernova", side: "player", sprite: "supernova", level: 1, xp: 0, randomEventOnly: true, maxLF: 100, ultimateCharge: 50,
+      primary: "resonance", secondary: "boundary", reserve: [], lens: { resonance: "balanced", boundary: "balanced" }, traits: ["superDurability"],
+      conceptPool: ["resonance", "boundary"], learned: ["stopRightThere", "theBigOne"] },
     // The Christmas Villain's daughter (muse-christmas-villains-daughter-spec CVD1): not a boss, so she can be talked to (insight/parley.js refuses bosses). She comes with her father and no other way.
     christmas_daughter: { name: "The Christmas Villain's Daughter", side: "enemy", sprite: "christmas-villains-daughter", level: 1, xp: 0, randomEventOnly: true,
       primary: "deception", secondary: "reciprocal_obligation", reserve: [], lens: { deception: "balanced", reciprocal_obligation: "balanced" }, traits: ["dutiful", "protective", "toymaker"],
@@ -2658,7 +2705,7 @@
     auditor_goblin: "civic", architect: "civic", cleric: "civic", doctor: "civic", engineer: "civic", fbi_agent: "civic", titan_mech: "civic", titan_pilot: "civic", mason: "civic", pioneer: "civic", planner: "civic", police_officer: "civic", policeOfficer: "civic", surveyor: "civic", tactical_operative: "civic", yogaInstructor: "civic",
     arborist: "green", fieldBotanist: "green", gardener: "green", pathfinder: "green", rainkeeper: "green",
     cyanotype_artist: "ink", mangaka: "ink", modern_artist: "ink", origamist: "ink",
-    anime_protagonist: "cosmic", arantxa: "cosmic", astronaut: "cosmic", starfarer: "cosmic", teleporter: "cosmic", visitor_grey: "cosmic", visitor_scientist: "cosmic", visitor_ship: "cosmic",
+    anime_protagonist: "cosmic", arantxa: "cosmic", malaman_teen: "cosmic", supernova: "cosmic", astronaut: "cosmic", starfarer: "cosmic", teleporter: "cosmic", visitor_grey: "cosmic", visitor_scientist: "cosmic", visitor_ship: "cosmic",
     the_investor: "money", oil_billionaire: "money", student: "money", tech_billionaire: "money",
     super_hero: "masks", super_heroine: "masks", super_villain: "masks", telekinetic_hero: "masks", vesper: "masks",   // Vesper Vale MK1 (muse-vesper-arrival-spec): Masks seat; T-C1 pins it
     deepsea_warrior: "wake", sailor: "wake", ferryman: "wake", pearl_diver: "wake", bear_anchor: "wake", teal_eel: "wake", remora_adventurer: "wake", mech_jellyfish: "wake", kraken: "wake",   // R5: dive-only guardians; wake with the other sea bodies
@@ -3038,6 +3085,11 @@
     if (characters.treasure_hunter) Object.assign(characters.treasure_hunter, { wheelhouse: "pathway", wheelhouseEnabled: true, reserve: ["pathway"], conceptPool: ["discovery", "extraction", "pathway"],
       configs: [{ id: "treasure_hunter-1", label: "Discovery + Extraction", primary: "discovery", secondary: "extraction", reserve: ["pathway"], lens: {} },
         { id: "treasure_hunter-path", label: "Discovery + Alternate Pathway", primary: "discovery", secondary: "pathway", reserve: ["extraction"], lens: {} }] });
+    // The Big Game Hunter's wheelhouse blend (H4, claude-big-game-hunter-merge-spec section 14): Discovery + Focus holds Still Hunt. The player reaches it with the reserve
+    // swap or the second config. A computer Hunter never spawns with it or swaps to it (R-20261227-57; engine/wheelhouse.js keepMain): in 16 test fights it left her standing in 1, her main pair in 9.
+    if (characters.big_game_hunter) Object.assign(characters.big_game_hunter, { wheelhouse: "focus", wheelhouseEnabled: false, wheelhousePlayerOnly: true, reserve: ["focus"], conceptPool: ["discovery", "indexing", "focus"],
+      configs: [{ id: "big_game_hunter-1", label: "Discovery + Indexing", primary: "discovery", secondary: "indexing", reserve: ["focus"], lens: {} },
+        { id: "big_game_hunter-still", label: "Discovery + Focus", primary: "discovery", secondary: "focus", reserve: ["indexing"], lens: {} }] });
     // The Fox Strategist (FS1, claude-fox-strategist-spec 2b/2e): Keen Senses, Ambitious, Spares the Pieces; wheelhouse Alternate Pathway (the blend Delegation + Pathway holds
     // Flanking Order). Dark until FS2 lands her sprites and teaching scenario: randomEventOnly keeps her off every roster and picker (FS2 removes it), and no event names her yet.
     if (characters.fox_strategist) Object.assign(characters.fox_strategist, { randomEventOnly: true, traits: ["keenSenses", "ambitious", "sparesThePieces"], wheelhouse: "pathway", wheelhouseEnabled: true, reserve: ["pathway"],

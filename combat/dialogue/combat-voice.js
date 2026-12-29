@@ -122,6 +122,9 @@
         case "flee": add(e.actor, "flee"); break;                       // S3: a flight (engine/conditions.js fleeBattle); silent for speakers with no flee lines
         case "hire": if (e.arrived) add(e.actor, "appear"); break;      // S3: a kin arrival (engine/hires.js), the deer or the mendicant; silent without own appear lines
         case "reveal": add(e.actor, "reveal"); break;
+        case "parley":
+          if (e.offer !== "joinAlly") break;
+          // Fall through. Only the invitation carries a quote. The reply describes the ally's choice.
         case "quote": { const a = A(e.actor); if (canSpeak(a) && e.quote && (e.last || !a.defeated)) out.push({ actor: e.actor, event: e.last ? "last_words" : "quote" }); break; }   // a line the engine wrote (Never Give Up): spoken as written, allies too
         case "damage": {
           const t = A(e.target);

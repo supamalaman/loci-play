@@ -72,7 +72,8 @@
   function playsOn(s, t) {
     // The neutral sim has no implicit human side. An explicit controller
     // still carries their allies, whichever side names the setup uses.
-    return (!s.rules?.evenSides && t.side === "player") || Object.values(s.actors).some(u => u.side === t.side && u.controller === "player");
+    // A boss whose row says shakenNotBroken fights on too: standing down for good left a battle nobody could finish (R-20261227-31).
+    return !!t.shakenNotBroken || (!s.rules?.evenSides && t.side === "player") || Object.values(s.actors).some(u => u.side === t.side && u.controller === "player");
   }
   // Keep these alongside willpower. Cleansing a removable status must not
   // cancel the recovery at turn end or strip the two safe rounds.
@@ -119,7 +120,7 @@
   }
   // Share the target preview with the order, including shine with no sight.
   function displayAim(s, a, t, geometry) {
-    const no = aimRefusal(a, t) || (geometry.dist(s, a.x, a.y, t.x, t.y) > 6 ? "Display needs them within 6." : null);
+    const no = aimRefusal(a, t) || geometry.TitanSlayer?.unseen(s, a, t) || (geometry.dist(s, a.x, a.y, t.x, t.y) > 6 ? "Display needs them within 6." : null);
     const sight = !no && geometry.hasSight(s, a.x, a.y, t.x, t.y);
     const remaining = Math.max(0, (t.willpower ?? 10) - (protectedWill(s, t) ? 1 : 0));
     return { no, sight, loss: sight ? Math.min(displayPressure(a, t), remaining) : 0 };

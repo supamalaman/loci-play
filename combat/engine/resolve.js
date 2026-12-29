@@ -110,7 +110,7 @@
       H.States?.paradoxRecord?.(s, a, inst);
       const beforeDream = s.dreamSpace?.region ? clone(s) : null;
       H.Christmas?.before(s,a,inst);   // CVD1 (engine/christmas.js)
-      try { return resolveDreamAbility(s,a,inst,areaHooks); } finally { if(beforeDream) keepDreamPositions(s,beforeDream); Performers?.afterTechnique(s,a,inst,classH()); ClassRuntime?.shardback?.shardRainBerms?.(s,a,inst,H,log); if(!s.preview) ClassRuntime?.attendantPulse?.(s,a,inst,classH()); H.Tally?.afterResolve(s,a,inst); H.GaiaMoves?.after(s,a,inst); H.Christmas?.after(s,a,inst); if(!s.preview) H.Longtermism?.afterTechnique(s,a,inst); }
+      try { return resolveDreamAbility(s,a,inst,areaHooks); } finally { if(beforeDream) keepDreamPositions(s,beforeDream); Performers?.afterTechnique(s,a,inst,classH()); ClassRuntime?.shardback?.shardRainBerms?.(s,a,inst,H,log); if(!s.preview) ClassRuntime?.attendantPulse?.(s,a,inst,classH()); H.Tally?.afterResolve(s,a,inst); H.GaiaMoves?.after(s,a,inst); H.Christmas?.after(s,a,inst); H.Invasion?.after(s,a,inst); if(!s.preview) H.Longtermism?.afterTechnique(s,a,inst); }
     }
     function resolveScribedEffects(s,a,inst){
       let recipients=(inst.targets||[]).map(id=>s.actors[id]||(s.wild||[]).find(w=>w.id===id)).filter(t=>t&&!t.defeated&&(t.side!==a.side||inst.target==="ally")&&(inst.delivery==="line"||!H.Instinct.hidden(a,t)));   // a committed single-target hit passes over a lying foe
@@ -1195,6 +1195,7 @@
       if (inst.effect === "tenant") { H.tenantResolve?.(s, a, inst); return; }   // Exile tenancy: a lent power (engine/tenancy.js)
       if (inst.effect === "fruit") { H.fruitResolve?.(s, a, inst); return; }   // Sinkerfruit techniques (engine/fruit.js)
       if (ClassRuntime && inst.effect === "classEffect") { ClassRuntime.resolve(s, a, inst, {...classH(),pactLeave:H.pactLeave,Factions:H.Factions,Parley:H.Parley,Inspiration:H.Inspiration,markServed:H.markServed,chargeNow:H.chargeNow,markSpent:H.markSpent,plantName:(o)=>vegetation?.label(o)}); return; }   // ClassRuntime
+      if (inst.effect === "invasion") { H.Invasion?.resolve(s, a, inst); return; }   // young Malaman's shield and step (engine/invasion.js)
       if (inst.effect === "hexScreen") {   // the Cyborg form's ward (docs/brain-chip.md): replaced, never added to
         const reach = ab(inst.ability).radius || 1, held = Object.values(s.actors).filter((u) => !u.defeated && !u.status?.buried && u.side === a.side && dist(s, a.x, a.y, u.x, u.y) <= reach);
         for (const u of held) u.status.ward = { label: "Hex Screen", owner: a.id, protection: inst.protection, expiresAt: a.ownerTurns + 1 };

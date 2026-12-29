@@ -111,7 +111,9 @@
  // (only her Cross Reference writes it): smokeVeil/blackout grant cover without vanishing, so they stay open.
  const CONCEALERS=new Set(['vanish','decoy','emptyPockets','perfectHeist','vanishingCut']);
  function bloodTrailed(s,a){const bt=a?.status?.bloodTrail;if(!bt)return null;const h=s?.actors?.[bt.by];return h&&!h.defeated&&h.ownerTurns<bt.until?h:null;}
- function bloodTrailRefusal(s,a){const h=bloodTrailed(s,a);return h?`Blood Trail: ${a.name} cannot vanish until ${h.name} takes another turn.`:null;}
+ // Still Hunt (Big Game Hunter H4): the same bar for as long as she keeps this foe fixed. The record sits on her (class-runtime hunterStillOf); naming another foe or the turn sweep takes it off her.
+ function stillHunted(s,a){return Object.values(s?.actors||{}).find(h=>{const k=h.status?.stillHunt;return k&&k.quarry===a?.id&&!h.defeated&&h.side===k.side&&h.side!==a.side;})||null;}
+ function bloodTrailRefusal(s,a){const w=stillHunted(s,a);if(w)return `Still Hunt: ${a.name} cannot vanish while ${w.name} keeps watch.`;const h=bloodTrailed(s,a);return h?`Blood Trail: ${a.name} cannot vanish until ${h.name} takes another turn.`:null;}
  function beforeAbility(s,a,m){
   const id=m.id||m.ability;if(!IDS.has(id))return null;
   if(id==='genjutsu'&&(a.inspiration||0)<3)return "Genjutsu needs 3 Inspiration (the whole purse).";
@@ -322,5 +324,5 @@
    return take>=need?9:5+4*(take/need);}
   return null;
  }
- return {IDS,concealed,noteReveal,putOnMask,takeOffMask,unrecognized,cover,entranced,isNinja,hasTrait,seesThroughBarrier,beforeAbility,target,resolve,beforeStrike,afterHit,redirect,turnStart,endTurn,aiValue,decoysOf,liveDecoy,markerEats,bloodTrailRefusal};
+ return {IDS,CONCEALERS,concealed,noteReveal,putOnMask,takeOffMask,unrecognized,cover,entranced,isNinja,hasTrait,seesThroughBarrier,beforeAbility,target,resolve,beforeStrike,afterHit,redirect,turnStart,endTurn,aiValue,decoysOf,liveDecoy,markerEats,bloodTrailRefusal};
 });

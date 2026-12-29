@@ -6,7 +6,7 @@
 //
 //   STORIES[id] = { opens(account), next(account) }   a character spec adds its own row. `opens` reads the flag that spec plants; a row
 //                 without one stays shut. `next` gives { text, answers: [{ text, fills: [main bar, second bar] }] }, or null.
-//   mount(host, ctx)   ctx = { account(), setAccount(a), person(id) -> { name, sprite, scale }, Town, back(), plays, stories? }
+//   mount(host, ctx)   ctx = { account(), setAccount(a), person(id) -> { name, sprite, scale }, sheet?(id) -> html, Town, back(), plays, stories? }
 //   current()          the open visit, or null (the page test drives it)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("../account/account.js"));
@@ -111,14 +111,25 @@
       panel.innerHTML = `<div class="cc-card"><figure><img src="combat/sprites/${esc(npc.sprite)}.png" alt=""></figure><div><h2 tabindex="-1">${esc(npc.name)}</h2>${asked ? `<p class="cc-camp-asked">Would like to speak with you</p>` : ""}
         ${barsHtml(npc.id)}
         ${step ? `<p class="cc-camp-line">${esc(step.text)}</p><div class="cc-camp-answers">${step.answers.map((a, i) => `<button type="button" data-answer="${i}">${esc(a.text)}</button>`).join("")}</div>` : waiting ? "" : `<p class="cc-muted">${npc.id === SASQUATCH ? "He stands near the fire and watches you. He is home." : "Nothing new to talk about yet."}</p>`}
-        <button type="button" data-camp-back>Back (Esc)</button></div></div>`;
+        <div class="cc-camp-foot">${ctx.sheet ? `<button type="button" data-camp-sheet>Their sheet</button>` : ""}<button type="button" data-camp-back>Back (Esc)</button></div></div></div>`;
       inner.appendChild(panel);
       panel.querySelector("[data-camp-back]").onclick = () => closeTalk(true);
       panel.querySelectorAll("[data-answer]").forEach((b) => { b.onclick = () => {
         const [main, second] = step.answers[Number(b.dataset.answer)].fills;
         ctx.setAccount(A.grantAllyship(ctx.account(), npc.id, main, second).account); openTalk(npc);
       }; });
+      const door = panel.querySelector("[data-camp-sheet]"); if (door) door.onclick = () => openSheet(npc);
       panel.querySelector("h2").focus();
+    }
+    // Everything about them, on one page (R-20261227-55). Back, or Esc, returns to the talk it was opened from.
+    function openSheet(npc) {
+      if (ended || !panel) return;
+      const back = panel.back; panel.remove(); panel = document.createElement("div"); panel.className = "cc-camp-talk cc-camp-sheet"; panel.back = back; panel.dataset.sheet = npc.id;
+      panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", `${npc.name}'s sheet`);
+      panel.up = () => { openTalk(npc); panel.querySelector("[data-camp-sheet]")?.focus(); };
+      panel.innerHTML = `<div class="cc-card"><figure><img src="combat/sprites/${esc(npc.sprite)}.png" alt=""></figure><div>${ctx.sheet(npc.id)}<button type="button" data-camp-back>Back to ${esc(npc.name)} (Esc)</button></div></div>`;
+      inner.appendChild(panel); panel.querySelector("[data-camp-back]").onclick = panel.up;
+      const h = panel.querySelector("h3"); if (h) { h.tabIndex = -1; h.focus(); }
     }
     // His bead, opened here: the press spends it, writes his record and saves, then the camp is drawn again with him in it.
     const holds = () => ctx.plays !== false && !A.sasquatchHome(ctx.account()) && (ctx.account().beads || []).some((b) => b?.kind === SASQUATCH);
@@ -138,7 +149,7 @@
       panel.querySelector("h2").focus();
     }
     function greet(line) { openTalk(people.find((p) => p.id === SASQUATCH)); const said = panel?.querySelector(".cc-muted"); if (said) { said.className = "cc-camp-line"; said.textContent = line; } }
-    const onKey = (e) => { if (panel && e.key === "Escape") { e.preventDefault(); closeTalk(true); } };
+    const onKey = (e) => { if (panel && e.key === "Escape") { e.preventDefault(); if (panel.up) panel.up(); else closeTalk(true); } };
     function stop() { if (ended) return; ended = true; closeTalk(false); town.destroy(); removeEventListener("keydown", onKey); open = null; }
     const leave = () => { stop(); ctx.back(); };
 

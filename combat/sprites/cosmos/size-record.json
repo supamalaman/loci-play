@@ -1,0 +1,294 @@
+{
+ "size_class": "person",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "pad": "4px transparent",
+ "source": "codex-invasion-art-sheets/sheets/cosmos.png (Stormfinch Fast BD, built-in generation, R-20261220-20)",
+ "poses": {
+  "block.png": {
+   "pixel_size": [
+    232,
+    267
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    228,
+    263
+   ],
+   "foot_point_px": [
+    116.0,
+    263
+   ],
+   "sha256": "c5edcf0ff5659dbe9ef91114ec04ccefb4c2aded7b043c5d944cdd7e8ad35390"
+  },
+  "cast-def.png": {
+   "pixel_size": [
+    189,
+    319
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    185,
+    315
+   ],
+   "foot_point_px": [
+    94.5,
+    315
+   ],
+   "sha256": "94d50a03a89ee01a12b50695cb0628d87e8e708731988773710b3f5d15821bf6"
+  },
+  "cast-off.png": {
+   "pixel_size": [
+    253,
+    313
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    249,
+    309
+   ],
+   "foot_point_px": [
+    126.5,
+    309
+   ],
+   "sha256": "7daf89ab3263e36960f7fc66cc4601ecbae0cda9a1349dfd7cb73651e3043610"
+  },
+  "cast.png": {
+   "pixel_size": [
+    253,
+    313
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    249,
+    309
+   ],
+   "foot_point_px": [
+    126.5,
+    309
+   ],
+   "sha256": "7daf89ab3263e36960f7fc66cc4601ecbae0cda9a1349dfd7cb73651e3043610"
+  },
+  "dodge.png": {
+   "pixel_size": [
+    238,
+    288
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    234,
+    284
+   ],
+   "foot_point_px": [
+    119.0,
+    284
+   ],
+   "sha256": "fd26e9b2f2ea267de0dc862b3dc0db6588e88b4e8aafe8de55226a724709c3a0"
+  },
+  "portrait-neutral.png": {
+   "pixel_size": [
+    284,
+    303
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    280,
+    299
+   ],
+   "foot_point_px": [
+    142.0,
+    299
+   ],
+   "sha256": "4dfb02626ceb4356d5723752c252265cec5b9b791ebcbcf8e766c5fca13dc9cd"
+  },
+  "portrait-happy.png": {
+   "pixel_size": [
+    279,
+    303
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    275,
+    299
+   ],
+   "foot_point_px": [
+    139.5,
+    299
+   ],
+   "sha256": "c7677bcdce911eb0e0ba6e0361c9c4ceee20ec399d3e79bb59e0475d08306ca4"
+  },
+  "portrait-angry.png": {
+   "pixel_size": [
+    276,
+    305
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    272,
+    301
+   ],
+   "foot_point_px": [
+    138.0,
+    301
+   ],
+   "sha256": "8bcf33f3de4c7345b23c9db0ad4012d19932bdc666b7c636fbd571f9304f2149"
+  },
+  "portrait-sad.png": {
+   "pixel_size": [
+    280,
+    303
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    276,
+    299
+   ],
+   "foot_point_px": [
+    140.0,
+    299
+   ],
+   "sha256": "ee6186418d10a0ba7694874c318f8c8eb6bb26cd07cccdfc4a4a122a20246100"
+  },
+  "portrait-surprised.png": {
+   "pixel_size": [
+    285,
+    303
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    281,
+    299
+   ],
+   "foot_point_px": [
+    142.5,
+    299
+   ],
+   "sha256": "5cf6a2d400024b6115dc09949ba3be4bc625707ca5e641b62838418bce62d41d"
+  },
+  "idle.png": {
+   "pixel_size": [
+    201,
+    311
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    197,
+    307
+   ],
+   "foot_point_px": [
+    100.5,
+    307
+   ],
+   "sha256": "587ca3bc2c223910d78ee2682b241e096f9e625c0d23a89b4916c374a0ea996b"
+  },
+  "knockback.png": {
+   "pixel_size": [
+    231,
+    306
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    227,
+    302
+   ],
+   "foot_point_px": [
+    115.5,
+    302
+   ],
+   "sha256": "a2f452ff73cb8b89683d3ad877d9123a47e7688b34ec27e9263ac6248f46dafc"
+  },
+  "knocked-out.png": {
+   "pixel_size": [
+    257,
+    184
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    253,
+    180
+   ],
+   "foot_point_px": [
+    128.5,
+    180
+   ],
+   "sha256": "2880ca2673336504e7413dd8b8ce755d55a945e2f848166d556682e4aecb2f21"
+  },
+  "punch.png": {
+   "pixel_size": [
+    270,
+    285
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    266,
+    281
+   ],
+   "foot_point_px": [
+    135.0,
+    281
+   ],
+   "sha256": "3c8db3a84ac214cf62b70ee3fe1ad322ff89fe4523279070b38c441921e75f86"
+  },
+  "ultimate.png": {
+   "pixel_size": [
+    235,
+    310
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    231,
+    306
+   ],
+   "foot_point_px": [
+    117.5,
+    306
+   ],
+   "sha256": "ef7cbd7a149b1c5b57a4468dd1928e3327d5417a1aa6d79911b4af2aaca87515"
+  },
+  "walk.png": {
+   "pixel_size": [
+    242,
+    310
+   ],
+   "alpha_bounds": [
+    4,
+    4,
+    238,
+    306
+   ],
+   "foot_point_px": [
+    121.0,
+    306
+   ],
+   "sha256": "951de15e904f24761c61e733029a8027293892e600ac67a775b8a36190389655"
+  }
+ },
+ "world_height": 1.0,
+ "minimum_pixel_size_px": 96,
+ "idle_alpha_size_px": [
+  193,
+  303
+ ],
+ "foot_point": [
+  100,
+  307
+ ],
+ "note": "Cut by Gouge CU 2026-12-20: Stormfinch's boxes, alpha rebuilt from the sheet with Burin's rekey (navy rule); class and world_height from the source shelf's scale.json"
+}

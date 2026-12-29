@@ -5,9 +5,9 @@
 // answers only; applies nothing and mutates nothing it reads. Every offered
 // action passes the engine's preview, so a signifier never lies.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.ConceptCombatSurface = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(() => require("./surface-parts.js"));
+  else root.ConceptCombatSurface = factory(() => root.ConceptCombatSurfaceParts);
+})(typeof self !== "undefined" ? self : this, function (built) {
   const liveUnitAt = (s, x, y) => Object.values(s.actors).find((u) => !u.defeated && u.x === x && u.y === y) || null;
   const foesOf = (s, id) => Object.values(s.actors).filter((u) => u.id !== id && u.side !== s.actors[id].side && u.side !== "bystander" && !u.defeated);   // a bystander is never the foe (the engine's rule: ai.js, hires.js)
   const nearestFoe = (E, s, id) => foesOf(s, id)
@@ -29,16 +29,17 @@
   }
 
   const refusal = (E, s, action) => { try { return E.preview(s, action).error || ""; } catch (_) { return ""; } };   // the engine's own words for a no
-  // Built from parts the player chooses, a choice Forum can't show yet: Photomontage, Prototype, Recombine and Final Chapter (FS4b), and
-  // the Chef's two plans that need more than one tile.
-  const PARTS = "Not in Forum", PARTS_WHY = "It asks you to choose its parts, and Forum can't show that choice.", PLANS = new Set(["parallelPrep", "everythingInItsPlace"]);
-  // `ground: false` leaves out the ground check, for a caller that only wants to know whom he could hit.
+  // `ground: false` leaves out the ground check and the parts check, for a caller that only wants to know whom he could hit.
   function abilityEntries(E, s, id, { ground = true } = {}) {
     const out = [];
     for (const ability of E.availableAbilities(s, id)) {
       const entry = { id: ability.id, name: ability.m.name, apCost: ability.m.tempoCost, pfCost: ability.m.cost, signifier: null, targets: [] };
       if (!ability.affordable) { entry.signifier = "Can't pay"; out.push(entry); continue; }
-      if (ability.m.target === "composite" || PLANS.has(ability.id)) { entry.signifier = PARTS; entry.why = PARTS_WHY; out.push(entry); continue; }
+      if (built().uses(ability.id)) {   // put together by the player first (surface-parts.js)
+        const can = ground ? built().ready(E, s, id, ability.id) : { ok: false, why: "" };
+        entry.parts = can.ok; entry.signifier = can.ok ? "Ready" : can.why ? "Not now" : "Out of range"; if (can.why) entry.why = can.why;
+        out.push(entry); continue;
+      }
       if (ability.m.target === "tile") {   // aimed at the ground: the large map asks where (surface-map.js)
         const spot = ground ? aimChoices(E, s, id, ability.id, true) : [];
         entry.ground = spot.length > 0; entry.signifier = entry.ground ? "Ready" : spot.why ? "Not now" : "Out of range"; if (spot.why) entry.why = spot.why;
@@ -111,7 +112,7 @@
       abilities: abilityEntries(E, s, id).filter((a) => !line?.due || a.id === line.id),   // a Freestyle line is delivered or dropped before anything else (actions.js)
       advance: gapMove(E, s, id, foe, "near"),
       withdraw: gapMove(E, s, id, foe, "far"),
-      guard: accepted(E, s, guardAction) ? { action: guardAction, apCost: s.rules.actionCosts.guard } : null,
+      guard: accepted(E, s, guardAction) ? { action: guardAction, apCost: E.guardAp?.(s, id) ?? s.rules.actionCosts.guard } : null,
       end: line?.due ? null : { action: endAction },
     };
   }
@@ -135,8 +136,9 @@
   function surfaceFor(E, s, id) {
     const d = E.decider(s);
     if (!d || d.actor !== id) return null;
-    return d.kind === "response" ? responsesFor(E, s, id) : menuFor(E, s, id);
+    if (d.kind === "response") return responsesFor(E, s, id);
+    return d.kind === "turn" ? menuFor(E, s, id) : { kind: "question", asks: d.kind, actor: id };   // a meal, an Answer, a verdict: the engine takes its answer and nothing else, so no turn is offered
   }
 
-  return { menuFor, responsesFor, surfaceFor, abilitiesFor: abilityEntries, aimChoices, PARTS };
+  return { menuFor, responsesFor, surfaceFor, abilitiesFor: abilityEntries, aimChoices };
 });

@@ -1590,6 +1590,51 @@
     function adhdPaid(s, a, abilityId) {
       if (hasTrait(a, "adhd")) a.adhdChain = a.adhdChain?.ability === abilityId ? { ability: abilityId, n: a.adhdChain.n + 1 } : { ability: abilityId, n: 1 };
     }
+    // ── Four habits of mind (Somatic Colossus T3; rules.mindTraits). Each allowance is once a battle and is used up only by the act that commits. ──
+    // Inherited Bias: the first basic or refined technique is cheaper, the first later one by another delivery dearer. Priced in manifest() like
+    // ADHD, so the menu, the computer and the payment agree; m.bias says which allowance this quote uses. An answer in a window never counts.
+    function biasPrice(s, a, m) {
+      const R = s.rules.mindTraits?.bias, b = a?.inheritedBias;
+      if (!R || !hasTrait(a, "inheritedBias") || !(m.tempoCost > 0) || !["basic", "refined"].includes(m.tier) || m.timing === "reaction" || m.cureWholeTurn || s.phase === "response") return;   // a cure that takes the whole turn has no price to move
+      if (!b) { m.tempoCost = Math.max(0, m.tempoCost - R.ap); m.bias = "first"; m.notes.push(`Inherited Bias: the first method comes easily, −${R.ap} AP.`); }
+      else if (!b.switched && b.delivery !== m.delivery) { m.tempoCost += R.ap; m.bias = "switch"; m.notes.push(`Inherited Bias: the first change of method, +${R.ap} AP.`); }
+    }
+    function biasPaid(a, m) { if (m.bias === "first") a.inheritedBias = { delivery: m.delivery }; else if (m.bias === "switch") a.inheritedBias.switched = true; }
+    // Crisis Lucidity: what a badly hurt fighter's first Observe of a character saves.
+    const lucidOff = (s, a) => { const R = s.rules.mindTraits?.lucidity; return R && hasTrait(a, "crisisLucidity") && !a.crisisLucidityUsed && a.lf < R.below ? R.ap : 0; };
+    // Enemy Literacy: the extra insight points this look at `t` would earn on top of `points`; 0 for anyone who is not an enemy, a foe read before, or a fourth foe.
+    function literacyPoints(s, a, t, points) {
+      const R = s.rules.mindTraits?.literacy, read = a.literateReads || [];
+      return R && hasTrait(a, "enemyLiteracy") && H.stanceFor(s, a, t) === "enemy" && read.length < R.foes && !read.includes(t.id) ? Math.ceil(points * R.percent / 100) : 0;
+    }
+    // Counterfactual Rigidity: the first Swap costs more. The AP a Swap asks before any hold or slime multiplies it.
+    const rigidNow = (s, a) => !!s.rules.mindTraits?.rigidity && hasTrait(a, "counterfactualRigidity") && !a.rigidityUsed;
+    const swapAp = (s, a) => (s.rules.actionCosts.swap || 25) + (rigidNow(s, a) ? s.rules.mindTraits.rigidity.ap : 0);
+    function rigidPaid(s, a) {
+      if (!rigidNow(s, a)) return;
+      a.rigidityUsed = true; H.Inspiration.gain(s, a, s.rules.mindTraits.rigidity.inspiration, "Counterfactual Rigidity: a hard change of mind, once a battle.");
+    }
+    // ── Three values (Somatic Colossus T4; rules.valueTraits), each once a battle. ──
+    // Existential Solidarity: every fall reaches this from ledgers.js allyFell. Whoever sees a real ally fall gains Inspiration; a summon, a companion, a clone or an unseen fall gives none.
+    function fellInSight(s, u) {
+      const R = s.rules.valueTraits?.solidarity;
+      if (!R || s.preview || !u?.defeated || u.companion || u.clone) return;
+      for (const a of Object.values(s.actors)) {
+        if (a.id === u.id || a.side !== u.side || a.defeated || a.notArrived || a.solidarityUsed || !hasTrait(a, "existentialSolidarity") || H.Instinct.hidden(a, u) || !H.hasSight(s, a.x, a.y, u.x, u.y)) continue;
+        a.solidarityUsed = true; H.Inspiration.gain(s, a, R.inspiration, `Existential Solidarity: ${a.name} saw ${u.name} fall. Once a battle.`);
+      }
+    }
+    // Redemptive Resolve: terms reached with someone this fighter has taken LF from give back part of the AP just paid. The log says who hurt whom.
+    function redeemed(s, a, t, paid) {
+      const R = s.rules.valueTraits?.redemption;
+      if (!R || !(paid > 0) || a.redemptionUsed || !hasTrait(a, "redemptiveResolve") || a.side === t.side || !s.log.some((e) => e.kind === "damage" && e.actor === a.id && e.target === t.id && (e.lfLost ?? e.amount) > 0)) return;
+      const back = Math.min(R.ap, paid); a.redemptionUsed = true; a.tempo += back;
+      log(s, { kind: "effect", actor: a.id, target: t.id, text: `${a.name} makes peace with someone they hurt: ${back} AP comes back.`, why: ["Redemptive Resolve: once a battle."] });
+    }
+    // Protective Attachment: a Guard beside a badly hurt ally is cheaper. guardAp is the price a Guard asks before any hold or slime multiplies it.
+    const attached = (s, a) => { const R = s.rules.valueTraits?.attachment;
+      return !!R && !a.attachmentUsed && hasTrait(a, "protectiveAttachment") && Object.values(s.actors).some((u) => u.id !== a.id && u.side === a.side && !u.defeated && !u.notArrived && !u.escaped && u.lf > 0 && u.lf < R.below && H.dist(s, a.x, a.y, u.x, u.y) <= 1); };
+    const guardAp = (s, a) => Math.max(0, s.rules.actionCosts.guard - (attached(s, a) ? s.rules.valueTraits.attachment.ap : 0));
     // Contagious ideas (insight-data.js contagiousIdeas; Muse's chassis). spreadIdea exposes one listener to one idea from a
     // carrier: one seeded roll; success gives the idea (faith: a sermon, one point on the belief evidence track); failure
     // gives the anti-trait antiChance of the time, else nothing; either way that listener has heard it this battle.
@@ -1999,6 +2044,7 @@
       const eq = H.accountItems?.equipment || {}, out = { ...base };
       for (const [id, it] of Object.entries(eq)) {
         if ((skip || []).includes(id) || (id !== tool && !(character && (it.carriedBy || []).includes(character)))) continue;
+        if (it.carriedOnly && id !== tool) continue;   // GS2 (muse-gun-respec-spec; R-20261225-50): a carried-only relic arms nobody by carriage; worn as gear (tool) it still folds
         for (const [k, v] of Object.entries(it.passive || {})) {
           if (typeof v === "number") out[k] = typeof out[k] === "number" ? (/Mul$/.test(k) ? out[k] * v : out[k] + v) : v;
           else if (v && typeof v === "object" && !Array.isArray(v)) { const o = { ...(out[k] || {}) }; for (const [kk, vv] of Object.entries(v)) o[kk] = typeof vv === "number" && typeof o[kk] === "number" ? (/Mul$/.test(k) ? o[kk] * vv : o[kk] + vv) : vv; out[k] = o; }
@@ -2022,7 +2068,7 @@
       return { gun: { item: g.name, shots: cap, cap, range: g.range, ...(p.gun?.cap > 0 ? {} : { drawn: true, ...(g.near ? { near: true } : {}), ...(g.braces ? { braces: true } : {}), ...(g.add ? { add: g.add } : {}) }) } };
     };
     const gunRange = (s, a) => { const g = a?.gun; if (!g) return 0; const frac = H.soulFrac?.(a) ?? 1; const base = frac >= 1 ? g.range : Math.max(1, Math.round(g.range * frac)); const add = H.dreamSpaceRules?.lightRangeAdd?.(s.dreamSpace, a) || 0; return add < 0 ? Math.max(1, base + add) : base + add; };   // Gun system GU1: the worn gun's range alone, cut by Soul as Strike reach is
-    return { steadyNerve, thrillAp, riteStepAp, riteStepRefusal, signSpeed, signSpeedAp, signsSpent, floesOf, floePlan, driftFloes, refreshFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, releaseOrphanedChants, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,
+    return { fellInSight, redeemed, attached, guardAp, biasPrice, biasPaid, lucidOff, literacyPoints, swapAp, rigidPaid, steadyNerve, thrillAp, riteStepAp, riteStepRefusal, signSpeed, signSpeedAp, signsSpent, floesOf, floePlan, driftFloes, refreshFloes, afterDrift, Law, slowCut, gunMagazine, gunRange, carryBackpack, friction, blur, speedDodge, speedReach, waterRunner, wetEnd, movePaths, gateStops, gateRefusal, trayTurnEnd, trayBinder, trayRefusal, traySpend, hideUp, hideSpend, singleFoeTechnique, speedSync, relicPassives, OWN_MOVE_ACTIONS, breakHoldsApart, settleHolds, pressSubmission, submissionRound, submitFoe, slipFree, canCommitSubmission, dragStruggle, waterState, isFord, isSwimmer, refreshWaterDrowning, waterRecovery, updateWater, previewFlood, advanceWater, waterAgenda, queueWaterSurge, previewCurrent, waterTelegraphs, fishRound, fishNear, carryLegacy, carryBeasts, legacyPrice, journalOptions, nameRandomFoes, assignEnemyLoci, corpseSweep, corpseBeside, burialAp, lastRites, graveWard, formCtx, carryLearnedForms, spawnFormLarva, formsTurnStartFor, formsAfterAction, spreadIdea, spreadByTalk, adhdPrice, adhdPaid, heldCostMul, slimedLive, slimedCostMul, coatSlimed, cleanseSlimed, costMul, breakCost, callCompanion, cornerAdvice, adviceMul, companionTick, strikeRange, grappleCost, freeStrike, grappled, grappleChance, knownEnemyTraps, chanted, releaseOrphanedChants, endRitual, ritualTick, finishRitualsOnWin, riteDiscount, endRite, riteTick, grantSacrifice, beadBeast, beastTick, applyPoison, poisonTick, coilTick, wakeTally, recordWake, fearless, fearCheck, visageGaze, heroFell, onEdge, adjustMoveCost, consumeMoveMods, refundMove, eatShock, staggerTurns, tangleCut, moveFloor, relocationHold, bodyHold, ownFeetHold, digLocked, DIG_LOCK_TEXT, entangle,
       edgeDistance, fleeBattle, isMonster, monsterCtx, monsterApply, monsterOf, monsterPotency, communeHpMul, communeWhy, monsterRider, monsterTurnStart, monsterTurnEnd, monsterRelease, mindlessAct, arrivalBlocked, hasTrait, deathDoorOdds, communeDiscount, tryDeathDoor, performerTestOptions,
       focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions,
       directiveLive, directiveDestOpen, consumeDirective, tilesOccupiedIn, pairWithin,

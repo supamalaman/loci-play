@@ -15,6 +15,7 @@
     { id: "secret", name: "Secret Warrior", note: "A sealed fight", has: (g) => !!g.ConceptCombatUI?.featuredSecret,
       done: (g, a) => !!a && !!g.ConceptCombatAccount?.secretsOf?.(a).includes(g.ConceptCombatUI.featuredSecret.ENCOUNTER) },   // beaten: nothing new until the next one ships (Mala, 2026-10-29)
     { id: "bossRush", name: "Boss Rush", note: "Omega threats, one after another", art: "frogan/idle", has: (g) => !!g.ConceptCombatBossRush },
+    { id: "invasion", name: "The Invasion", note: "A thief at the edge of the galaxy", art: "supernova/idle", has: (g) => !!g.ConceptCombatInvasion },
     { id: "christmas", name: "Christmas Event", note: "The Christmas Villain and his daughter", art: "christmas-villain/face-neutral", has: (g) => !!g.ConceptCombatChristmas },
     { id: "cataclysm", name: "Protect Pip", note: "Guard him on his research trip", art: "pip/portrait-neutral", has: (g) => !!g.ConceptCombatCataclysm },
     { id: "story", name: "Malaman's story", note: "Read it scene by scene", art: "malaman-teen/idle", has: (g) => !!g.ConceptCombatStoryUI },

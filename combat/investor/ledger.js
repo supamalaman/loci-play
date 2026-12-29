@@ -122,7 +122,8 @@
     const longHold = !!opts.longHold || !!(a.vows || []).some((v) => v.boon === "theLongHold" && (v.on === "investment" || v.on === "technique"));
     const margin = !!opts.marginOfSafety || !!(a.vows || []).some((v) => v.boon === "marginOfSafety" && (v.on === "investment" || v.on === "technique"));
     const patient = Math.max(0, Math.floor(a.perkMods?.ranks?.patientCapital || a.perks?.patientCapital || 0));
-    const lf = (margin ? MARGIN_LF : BASE_LF) + 2 * patient;
+    const studied = a.studiedArmed || 0; if (studied) a.studiedArmed = 0;   // IV6: armStudied
+    const lf = (margin ? MARGIN_LF : BASE_LF) + 2 * patient + studied;
     const capital = longHold ? LONG_HOLD_START : START_CAPITAL;
     a.ledgerOriginations = (a.ledgerOriginations || 0) + 1;
     const id = `ledger-${a.id}-${a.ledgerOriginations}`;
@@ -145,7 +146,7 @@
     if (s.rules?.scenario?.objective?.snowball && a.id === (s.modeSetup?.hero || "player") && !s.preview)
       a.snowball = { book: id, grew: false, spent: false };
     H?.log?.(s, { kind: "ledger", event: "placement", actor: a.id, target: id, capital, tiles: [[x, y]], text: `${a.name} plants an Investment Ledger at (${x},${y}) with ${capital} capital (${lf} LF).`,
-      why: ["One active ledger; two originations a battle. Capital is not ΦF."] });
+      why: ["One active ledger; two originations a battle. Capital is not ΦF.", ...(studied ? [`Studied first: +${studied} LF.`] : [])] });
     return ledger;
   }
 
@@ -229,8 +230,27 @@
     return null;
   }
 
+  // The Compounding Ledger (IV6, an item): its bearer finishes a foe's Observe card before their first asset, and that asset is sturdier.
+  // Armed at most once a battle: after the first asset there is no "first" left. It needs an asset to pay, so a bearer who cannot make one gets nothing.
+  function armStudied(s, a, H) {
+    const add = a.passives?.studiedAssetLF || 0; if (!add || a.studiedArmed || a.ledgerOriginations) return;
+    a.studiedArmed = add;
+    if ([a.primary, a.secondary].includes("compound_interest")) H?.log?.(s, { kind: "ledger", actor: a.id, text: `${a.name} has done the reading: the first Compounding Asset gains ${add} LF.` });
+  }
+
+  // R-20261206-80: the first win in a battle The Investor fought in, on any side, leaves the player his Compounding Ledger.
+  // relicGrants (account.js) remembers it, so a sold one never comes back. A test, autoplay or practice battle gives nothing.
+  function gift(account, state, Loot = null, { test = false, practice = false } = {}) {
+    const none = { account, granted: false, lines: [] }, id = "compoundingLedger", had = Array.isArray(account?.relicGrants) ? account.relicGrants : [];
+    if (test || practice || !Loot || state?.outcome?.winner !== "player" || had.includes(id)) return none;
+    if (!Object.values(state.actors || {}).some((u) => u?.character === "the_investor" && !u.notArrived)) return none;
+    const g = Loot.grantCampaignItem(account, id); if (!g.ok) return none;
+    return { account: { ...g.account, relicGrants: [...had, id] }, granted: !g.alreadyOwned, lines: g.alreadyOwned ? [] : [`The Investor leaves you his ledger. New gear: ${g.name}.`] };
+  }
+
   function onObserveComplete(s, a, t, H) {
     if (!s || s.preview || !a || !t || t.side === a.side || t.side === "bystander" || t.side === "civilian" || t.category === "bystander") return false;
+    armStudied(s, a, H);
     if (a.character !== "the_investor" || a.circleOfCompetenceUsed) return false;
     const builds = typeof module === "object" && module.exports ? require("../classes/class-builds.js") : globalThis.ConceptCombatClassBuilds;
     const bonus = builds?.builds?.[a.character]?.passives?.circle_of_competence?.effect?.liquidationPotency ?? 2;
@@ -379,7 +399,7 @@
     card, CAPITAL_CAP, OPERATIONAL_RANGE, CONTEST_RANGE, BASE_LF, MARGIN_LF, START_CAPITAL, LONG_HOLD_START,
     LIQUIDATION_BASE, LIQUIDATION_CAP, CRITICAL_NEED, CRITICAL_PER_CAP, ACCRUALS, EXPIRE_AT_OWNER_TURN,
     isAsset, ledgerOf, makeLedger, closeLedger, spentWell, ownerTurnStart, onOwnerDefeated, onSideChange,
-    refuse, resolveSeed, resolveLiquidation, resolveCriticalMass, onObserveComplete, onHit, accrueOnce, advanceAccrualNow, applyConstraint,
+    refuse, resolveSeed, resolveLiquidation, resolveCriticalMass, gift, onObserveComplete, onHit, accrueOnce, advanceAccrualNow, applyConstraint,
     productive, contested, spendCapitalGate,
   };
 });

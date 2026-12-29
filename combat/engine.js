@@ -39,7 +39,7 @@
   else root.ConceptCombat = factory(Observation, Tourist, root.ConceptCombatPip, root.ConceptCombatPostures, root.ConceptCombatPresident, Sight, Belief, GraphLive, ClassRuntime, root.ConceptCombatDirector, RandomEvents, Climate, Auras, Parley, Bonds, Vows, MaidSystems, Workflow, UtilityAI, Communion, Traps, Tsukumogami, Imitation, EmergentIdeas, EnemySummons, MindDuel, root.ConceptCombatConversion, root.ConceptCombatCourtroom, root.ConceptCombatDispatch, root.ConceptCombatPresence, root.ConceptCombatDebt, root.ConceptCombatSealing, root.ConceptCombatVisitors, (root.ConceptCombatBuild && root.ConceptCombatBuild.version) || "dev");
 })(typeof self !== "undefined" ? self : this, function (Observation = null, Tourist = null, Pip = null, Postures = null, President = null, Sight = null, Belief = null, GraphLive = null, ClassRuntime = null, Director = null, RandomEvents = null, Climate = null, Auras = null, Parley = null, Bonds = null, Vows = null, MaidSystems = null, Workflow = null, UtilityAI = null, Communion = null, Traps = null, Tsukumogami = null, Imitation = null, EmergentIdeas = null, EnemySummons = null, MindDuel = null, Conversion = null, Courtroom = null, Dispatch = null, Presence = null, Debt = null, Sealing = null, Visitors = null, BUILD = "dev") {
   // The engine's parts, in install order (web/combat/engine/). Node requires them; the pages load them as scripts first.
-  const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","christmas","christmas-toys","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","gaia-moves","kaiju-moves","dragon-moves","anime-orbit","instinct","injury","colossus","titan-slayer","cards","wheelhouse","encounters"].map((name) => typeof module === "object" && module.exports
+  const ENGINE_PARTS = ["charge","civilians","fast-clone","ledgers","conditions","turns","true-forms","damage","targeting","actions","resolve","window","queries","ai","focus-plans","kaiba","kaipo","land","houses","tamer","tally","christmas","christmas-toys","invasion","hires","factions","longtermism","living-map","contracts","astral","states","ante","mystery","hyper","fruit","tenancy","greedigut","cryptobiosphere","gaia-moves","kaiju-moves","dragon-moves","anime-orbit","instinct","injury","colossus","titan-slayer","cards","wheelhouse","encounters"].map((name) => typeof module === "object" && module.exports
     ? require("./engine/" + name + ".js") : globalThis.ConceptCombatEngineParts[name.replace(/-([a-z])/g, (_m, ch) => ch.toUpperCase())]), Affinity = typeof module === "object" && module.exports ? require("./vows/affinity.js") : globalThis.ConceptCombatAffinity, VK = typeof module === "object" && module.exports ? require("./vows/vowkit.js") : globalThis.CombatVowKit;   // W4.5-6: vow-drive audit + declaration kit
 
 
@@ -147,7 +147,7 @@
       const roster = Object.entries(C.characters).filter(([id, ch]) => id !== "warden" && id !== eventContext.mainCharacter && !ch.permanentAlly && !ch.randomEventOnly && !ch.playerOnly && Array.isArray(ch.configs) && ch.configs.length && !taken.has(id)).map(([id]) => id);
       const met = RandomEvents?.knownAllies(C, eventContext, base);
       const schedule = RandomEvents?.create(seed, { mode: "warfare", known: met.known, allies: met.allies.filter((id) => !H.Factions || H.Factions.fits(C.rules, id, base.filter(p => p.side === "player").map(p => p.character))), opponents: base.filter(p => p.side === "enemy").map(p => p.character), fits: (id, side) => !H.Factions || H.Factions.fits(C.rules, id, side), roster,
-        archivistStart: eventContext.mainCharacter === "archivist" })?.filter(e => e.type !== "ally" || (e.character !== eventContext.mainCharacter && !taken.has(e.character))) || [];
+        archivistStart: eventContext.mainCharacter === "archivist", respectLevel: eventContext.respectLevel || 0 })?.filter(e => e.type !== "ally" || (e.character !== eventContext.mainCharacter && !taken.has(e.character))) || [];
       return { randomEventSchedule: schedule, participants: [...base, ...eventParticipantsFor(schedule, base, arenaData)] };
     }
 
@@ -220,7 +220,7 @@
     const CRAFT = C.concepts.craftsmanship?.craft || null, CRAFT_OWN = new Set(["measureTwice", "honedEdge", "masterwork"]);
     // C17 shade rest and C18 capture ritual + beads (Muse sandbox batches 17, 19a, 19b). Muse's numbers.
     const SHADE = { ap: 10, weather: ["heat", "sunny"], ...(C.rules.shadeRest || {}) };
-    const RITUAL = { ap: 30, range: 4, turns: 2, weakBelow: 0.4, beadAp: 20, beadLfMul: 0.5, beadTurns: 3, aiStart: 0.6, aiRelease: 0.4, ...(C.rules.ritual || {}) };
+    const RITUAL = { ap: 30, range: 4, turns: 2, weakBelow: 0.4, beadAp: 20, beadLfMul: 0.5, beadTurns: 3, aiStart: 0.6, aiRelease: 0.4, aiWorth: 12, aiFoeWithin: 2, ...(C.rules.ritual || {}) };
     const REVEAL = { demonstratedAt: 2, observeBonus: 1, ...(C.rules.reveal || {}) };   // C10
     const INTERDICT = { holdWithin: 2, trapWithin: 3, ...(C.rules.interdict || {}) };   // C12 escape interdict
     // ── Traps (terrain/traps.js; Muse batches 8 and 12, C9 and C14; C26: triggers are positional).
@@ -314,6 +314,7 @@
         seq: 0, log: [], outcome: null, learning: [], stats: { edges: {}, abilityUses: {}, multiHits: 0 },
         ...(opts.faceToFace ? { faceToFace: true } : {}),   // a Forum fight until its map is opened: nobody can point at bare ground, so no line that needs it is drawn (borrowPool)
         ...(opts.christmas ? { christmas: { villainFellFirst: null } } : {}),   // CVD1
+        ...(opts.invasion ? { invasion: {} } : {}),   // IV1: the Invasion's fight (invasion/encounter.js)
       };
       if (pickupRules && opts.pickups !== false) {   // pickups:false: a field with none (Forum, R-20261111-04)
         // Scripted vignette arenas can omit map-generator spawn metadata. Pickups
@@ -337,17 +338,9 @@
         const a = original.id === "player" && C.characters[opts.mainCharacter] && !opts.keepPlayerCharacter ? {...original,character:opts.mainCharacter,side:"player"} : {...original};
         let ch = { ...C.characters[a.character], ...((opts.loadouts || {})[a.id] || {}) };
         if (opts.keepPlayerCharacter && original.id === "player") { const { primary, secondary, reserve, lens, ...carried } = (opts.loadouts || {})[a.id] || {}; ch = { ...C.characters[a.character], ...carried }; }   // themed battles: you fight AS the listed class, in its kit
-        let selectedConfig = null;
-        // Reinforcements skip random configuration rolls, but still need their default playable kit.
-        if (!ch.primary && ch.configs?.length) { selectedConfig = ch.configs[0]; ch = { ...ch, ...clone(selectedConfig) }; }
-
-        if (opts.randomizeNPCs && a.id !== "player" && !a.eventActor && ch.side !== "player" && ch.configs?.length) {
-          let h = 2166136261;
-          for (const char of `${opts.seed ?? 0}:${a.id}`) h = Math.imul(h ^ char.charCodeAt(0), 16777619) >>> 0;
-          selectedConfig = ch.configs[h % ch.configs.length];
-          ch = { ...ch, ...selectedConfig, name: ch.name, sprite: ch.sprite, ai: ch.ai, side: a.side || ch.side };
-        }
-        if (a.eventLoadout) ch = { ...ch, ...a.eventLoadout, name: a.name || ch.name, sprite: a.sprite || ch.sprite, side: a.side || ch.side };
+        const kit = H.actorKit(a, ch, opts);
+        const selectedConfig = kit.selectedConfig;
+        ch = kit.ch;
         if(ch.permanentAlly)a.side="player";
         const at = (opts.positions || {})[a.id] || a.at;
         const level = ch.level || 1;
@@ -365,7 +358,7 @@
         s.actors[a.id] = {
           id: a.id, character: a.character, ...(fixed ? { fixedIdentity: true } : {}), permanentAlly:!!ch.permanentAlly, name: a.name || ch.name, side: a.side || ch.side, sprite: a.sprite || ((a.side || ch.side) === "player" && typeof opts.spritePackages?.[a.character] === "string" && (ch.variants || [ch.sprite]).includes(opts.spritePackages[a.character]) ? opts.spritePackages[a.character] : null) || H.actorLook(s, a, ch, opts.seed) || allyLook(a, ch, opts.seed) || ch.sprite, ai: ch.ai || null,
           posture: ch.posture || Workflow?.postureFor(runtimeTraits) || "aggressive", selectedConfig, traits: runtimeTraits,
-          boss: a.boss || null, ...(a.hitSquad ? { hitSquad: a.hitSquad } : {}), size: a.size || ch.size || null, massive: !!a.boss, conditions: a.boss ? {} : undefined, titles: (a.titles || ch.titles || []).slice(), ...(a.orbit ? { orbit: a.orbit } : {}),   // W9.5: authored holders carry their titles in
+          boss: a.boss || null, ...(a.hitSquad ? { hitSquad: a.hitSquad } : {}), size: a.size || ch.size || null, massive: !!a.boss, ...(bossRules?.data?.bosses?.[a.boss]?.shakenNotBroken ? { shakenNotBroken: true } : {}), conditions: a.boss ? {} : undefined, titles: (a.titles || ch.titles || []).slice(), ...(a.orbit ? { orbit: a.orbit } : {}),   // W9.5: authored holders carry their titles in
           abilities: a.boss ? Object.keys(bossRules?.data?.bosses?.[a.boss]?.abilities || {}) : [],
           bossAbilityIds: a.boss ? (ch.bossAbilityIds || []).slice() : [],   // base kit only; enraged unlocks land via afterDamage
           aiAbilities: a.aiAbilities || ch.aiAbilities || null,
@@ -536,7 +529,7 @@
         });
         s.nightWildIds = [];
       }
-      if (nightfall && wildRules?.randomEventWave && s.arena?.map && !s.christmas) {
+      if (nightfall && wildRules?.randomEventWave && s.arena?.map && !s.christmas && !s.invasion) {
         const result = wildRules.randomEventWave(wildSnapshot(s), T.spawnCount, `${s.seed}:night`);
         if (result) { saveWildWorld(s, result.world); for (const ev of result.events) {
           const m = s.wild.find((w) => w.id === ev.id); if (m) { m.night = true; s.nightWildIds.push(m.id); }
@@ -942,7 +935,7 @@
       if(a.status?.verse?.id===abilityId && a.status.verse.until>=a.ownerTurns){m.cost=0;m.verse=true;if(a.status.verse.freeAp)m.tempoCost=0;m.notes.push("Borrowed verse: original prerequisites and counters; ΦF already paid.");}
       if (a.exposure?.longCut && abilityId === s.rules.exposure?.cut?.ability) { m.range += s.rules.exposure.cut.reach; m.notes.push(`The long cut: reach +${s.rules.exposure.cut.reach}. It leaves you open until your next turn.`); }   // Exposure, sample 9
       if (abilityId === "focus" && H.FocusPlans?.free(s,a)) { m.cost=0; m.tempoCost=0; m.freeFocus=true; m.notes.push("Free Fix Attention: eliminate this opponent to renew the allowance."); } H.adhdPrice?.(s, a, abilityId, m); ClassRuntime?.price(s, a, abilityId, m, options); H.legacyPrice?.(s, a, abilityId, m);
-      { const ra = m.revelation > 1 ? s.rules.revelation?.apAdd?.[m.revelation] || 0 : 0; if (ra) { m.tempoCost += ra; m.notes.push(`${s.rules.revelation.names[m.revelation]}: +${ra} AP to give that much away (Revelation).`); } } H.Contracts?.decorate(s,a,m);if(m.effect==="cure")H.States.cureBill(a,m); Vows?.applyCast(s, a, m, d, options); H.signSpeed?.(s, a, abilityId, m); return m;   // Revelation AP (Mala, 2026-10-26: depth costs AP until readers exist)
+      { const ra = m.revelation > 1 ? s.rules.revelation?.apAdd?.[m.revelation] || 0 : 0; if (ra) { m.tempoCost += ra; m.notes.push(`${s.rules.revelation.names[m.revelation]}: +${ra} AP to give that much away (Revelation).`); } } H.Contracts?.decorate(s,a,m);if(m.effect==="cure")H.States.cureBill(a,m); Vows?.applyCast(s, a, m, d, options); H.signSpeed?.(s, a, abilityId, m); H.biasPrice?.(s, a, m); return m;   // Revelation AP (Mala, 2026-10-26: depth costs AP until readers exist)
     }
     const ownerOfConcept = (a, concept) => concept === a.primary ? "primary" : concept === a.secondary ? "secondary" : null;
 
@@ -1083,7 +1076,7 @@
           log(s, { kind: "randomEvent", actor: ally?.id, text: `${name} is coming to help.` });
           if (event.character === "arantxa") log(s, { kind: "dialogue", actor: ally?.id, text: `Arantxa: “I’m here. Tell me where you need me.”` });
         } else if (event.type === "reinforcements") {
-          log(s, { kind: "randomEvent", text: `${event.aggressive ? "Aggressive enemy" : "Enemy"} reinforcements arrive${event.characters?.length ? `: ${event.characters.map(id => C.characters[id]?.name || id).join(" and ")}` : ""}.${event.archivistRaisedOdds ? " Word of the Archivist's records has reached them." : ""}` });
+          log(s, { kind: "randomEvent", text: H.reinforcementCall(s, event) || `${event.aggressive ? "Aggressive enemy" : "Enemy"} reinforcements arrive${event.characters?.length ? `: ${event.characters.map(id => C.characters[id]?.name || id).join(" and ")}` : ""}.${event.archivistRaisedOdds ? " Word of the Archivist's records has reached them." : ""}` });
         } else if (event.type === "supervillain") {
           const delay = event.heroRound - event.round;
           log(s, { kind: "randomEvent", text: `The Super Villain arrives and attacks everyone. A ${event.heroes.length > 1 ? "Super Hero and Super Heroine" : "Super Hero"} will arrive in ${delay} round${delay === 1 ? "" : "s"} to challenge the villain.` });
@@ -1128,7 +1121,7 @@
       H.releaseOrphanedChants(s);   // C18: a chant with no living channeler holds nothing
       const w = wildSnapshot(s);
       if (modeRules && s.modeSetup) w.allowAppearances = modeRules.appearancesAllowed(s.modeSetup, { round: s.round, units: w.units, wild: w.wild });
-      if (s.christmas) w.allowAppearances = false;   // the Christmas fight has a fixed line-up (R-20261219-43): nothing wanders in
+      if (s.christmas || s.invasion) w.allowAppearances = false;   // the Christmas fight has a fixed line-up (R-20261219-43), and so has the Invasion's: nothing wanders in
       const before = s.wild, result = wildRules.environmentPhase(w); saveWildWorld(s, result.world);
       for (const ev of result.events) {
         if (ev.kind === "waterSurge" && H.queueWaterSurge(s, ev.tiles, ev.volume, ev.text)) continue;
@@ -1280,7 +1273,7 @@
       knownEnemyTraps: (s, id) => knownEnemyTraps(s, s.actors[id]).map(t => ({ x: t.x, y: t.y, potency: t.potency })),
       fearCheck: (s, tgtId, srcId) => fearCheck(s, s.actors[tgtId], s.actors[srcId]),
       aiCandidates: (s, id) => H.candidates(s, id), toyOption: (s, id) => H.ChristmasToys.option(s, s.actors[id]), beastSpot: (s, id, creature) => H.beastSpot(s, s.actors[id], creature), dispatchArrive: (s) => { const r = Dispatch.arrive(s, H); H.checkOutcome(s); return r; }, dispatchTrigger: (s, id, opts) => Dispatch.trigger(s, H, id, opts),
-      heldCostMul: (s, id) => H.heldCostMul(s, s.actors[id]), costMul: (s, id) => H.costMul(s, s.actors[id]), slimedCostMul: (s, id) => H.slimedCostMul(s, s.actors[id]), cleanseSlimed: (s, id) => H.cleanseSlimed(s, s.actors[id]), breakCost: (s, id) => H.breakCost(s, s.actors[id]), strongGrip: (s, id) => H.strongGrip(s, s.actors[id]), climbCost: (s, id) => H.climbCost(s, s.actors[id]), jumpCost: (s, id) => H.jumpCost(s, s.actors[id]), reportCheck: (s, id) => H.reportCheck(s, s.actors[id]), roundsToFlip: (s) => { let n = 1; while (n < 99 && phaseAt(s, s.round + n) === phaseAt(s, s.round)) n++; return n; }, phaseAt: (s, round) => phaseAt(s, round), isNight, dreamOpening: (s, openLess) => dreamOpening(s, openLess), testAdvanceTime: (s) => { advanceTime(s); return s; }, floePlan: (s) => H.floePlan(s), afterDrift: (s, id, goal) => H.afterDrift(s, s.actors[id], s.actors[goal]), talkCost: (s, id, action, base) => H.talkCost(s.actors[id], action, base), mindset: (s, id) => mindset(s.actors[id]), craftMax: (s, id) => craftMax(s.actors[id]),
+      heldCostMul: (s, id) => H.heldCostMul(s, s.actors[id]), costMul: (s, id) => H.costMul(s, s.actors[id]), slimedCostMul: (s, id) => H.slimedCostMul(s, s.actors[id]), cleanseSlimed: (s, id) => H.cleanseSlimed(s, s.actors[id]), breakCost: (s, id) => H.breakCost(s, s.actors[id]), strongGrip: (s, id) => H.strongGrip(s, s.actors[id]), climbCost: (s, id) => H.climbCost(s, s.actors[id]), jumpCost: (s, id) => H.jumpCost(s, s.actors[id]), lucidOff: (s, id) => H.lucidOff(s, s.actors[id]), guardAp: (s, id) => H.guardAp(s, s.actors[id]), swapAp: (s, id) => H.swapAp(s, s.actors[id]), reportCheck: (s, id) => H.reportCheck(s, s.actors[id]), roundsToFlip: (s) => { let n = 1; while (n < 99 && phaseAt(s, s.round + n) === phaseAt(s, s.round)) n++; return n; }, phaseAt: (s, round) => phaseAt(s, round), isNight, dreamOpening: (s, openLess) => dreamOpening(s, openLess), testAdvanceTime: (s) => { advanceTime(s); return s; }, floePlan: (s) => H.floePlan(s), afterDrift: (s, id, goal) => H.afterDrift(s, s.actors[id], s.actors[goal]), talkCost: (s, id, action, base) => H.talkCost(s.actors[id], action, base), mindset: (s, id) => mindset(s.actors[id]), craftMax: (s, id) => craftMax(s.actors[id]),
       testTurnStart: (s, id) => { const a = s.actors[id]; H.cornerAdvice(s, a); const ally = H.callCompanion(s, a); H.squeeze(s, a); return ally; },
       strikeRange: (s, id) => H.strikeRange(s, s.actors[id]), grappleCost: (s, id) => H.grappleCost(s, s.actors[id]),
       freeStrike: (s, id, targetId, effort) => H.freeStrike(s, s.actors[id], s.actors[targetId], effort),
@@ -1308,7 +1301,7 @@
       aiFailure, aiSnapshot, stallPreview, deathDoorOdds, proficientSummonerTestOptions: () => H.proficientSummonerTestOptions(), summonProfile, summonReadiness, dreamReadiness: (s, id, key, unlocked) => H.dreamReadiness(s, id, key, unlocked), summonQuestionHints: H.summonQuestionHints, emergentIdeas: (s, id) => EmergentIdeas?.active(s.actors[id]) || [], performerTestOptions, focusedDreamTestOptions, devPlaygroundOptions, themedBattleOptions, meleeTestOptions, summonTrueFormTestOptions, archivistTestOptions, fullCourtPressOptions,
       markTrace: (s, id) => H.States.markTrace(s, id),
       stringRows: (s, id) => ClassRuntime?.magenta?.rows(s, s.actors[id], H) || [],   // Magenta MS3: his strings in the menu, refused for the engine's own reasons
-      geometry: { line, ...H.bodies, hasSight: (s, ...p) => hasSight(s, ...p), paths: (s, ...p) => paths(s, ...p), dist: (s, ...p) => dist(s, ...p), tileAt: (s, x, y) => tileAt(s, x, y), surfaceAt: (s, x, y) => surfaceAt(s, x, y), barrierAt: (s, x, y) => barrierAt(s, x, y), actorAt: (s, x, y) => actorAt(s, x, y), heightAt: (s, x, y) => heightAt(s, x, y), observedAbilities: (s, id) => (s.observedAbilities?.[id] || []).filter(aid => ab(aid)?.tier !== "ultimate").map(aid => ({ id: aid, name: ab(aid).name, concepts: ab(aid).concepts })) },
+      geometry: { TitanSlayer: H.TitanSlayer, line, ...H.bodies, hasSight: (s, ...p) => hasSight(s, ...p), paths: (s, ...p) => paths(s, ...p), dist: (s, ...p) => dist(s, ...p), tileAt: (s, x, y) => tileAt(s, x, y), surfaceAt: (s, x, y) => surfaceAt(s, x, y), barrierAt: (s, x, y) => barrierAt(s, x, y), actorAt: (s, x, y) => actorAt(s, x, y), heightAt: (s, x, y) => heightAt(s, x, y), observedAbilities: (s, id) => (s.observedAbilities?.[id] || []).filter(aid => ab(aid)?.tier !== "ultimate").map(aid => ({ id: aid, name: ab(aid).name, concepts: ab(aid).concepts })) },
       lensOf: (s, id, c) => lensOf(s.actors[id], c), compositionEdge: (s, id) => compositionEdge(s.actors[id]), content: C, stance: (s, v, t) => H.stanceFor(s, s.actors[v], s.actors[t]), hostileSides: (s, t) => H.hostileSidesFor(s, s.actors[t]),
       astral: { regionOf: (s, x, y) => H.astralRegionOf(s, x, y), sameRegion: (s, ax, ay, bx, by) => H.astralSameRegion(s, ax, ay, bx, by), ruinsReadRows: (s, a) => H.ruinsReadRows(s, a), ruinsTakeRows: (s, a) => H.ruinsTakeRows(s, a), ruinsResult: (s) => H.ruinsResult(s) }, applyRevealEffect: (s, id) => applyRevealEffect(s, s.actors[id]) };   // astral pocket queries + reveal effects, for tests; BD3 ruins rows + ledger
   }

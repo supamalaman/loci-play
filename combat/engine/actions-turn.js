@@ -80,8 +80,9 @@
         if (a.guardUsedThisTurn) return "Guard is already set for this turn.";
         if (a.meditateNoGuard === a.ownerTurns) return "You cannot Guard in a turn spent meditating.";
         if (Vows) { const no = Vows.gate(s, a, "guard", null, act, { log }); if (no) return no; }   // Vows: Open Guard; breakVow elects the breach
-        const cost = s.rules.actionCosts.guard, before = a.tempo;
+        const cost = H.guardAp(s, a), before = a.tempo, near = H.attached(s, a);
         const spendError = spendTempo(s, a, cost, "Guard"); if (spendError) return spendError;
+        if (near) { a.attachmentUsed = true; log(s, { kind: "effect", actor: a.id, text: `${a.name} guards beside a badly hurt ally: ${s.rules.actionCosts.guard - cost} AP less.`, why: ["Protective Attachment: once a battle, beside an ally below 30 LF."] }); }
         const fraction = before / Math.max(1, a.tempoCapacity);
         const bare = Math.max(s.rules.guardReduction.min, Math.min(s.rules.guardReduction.max, s.rules.guardReduction.min + (s.rules.guardReduction.max - s.rules.guardReduction.min) * fraction));
         const reduction = H.Interact ? H.Interact.guardCut(s, a.id, bare) : bare;   // IX2: the weapon stand's shield

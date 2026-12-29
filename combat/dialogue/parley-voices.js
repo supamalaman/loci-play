@@ -13,6 +13,7 @@
 //     win (you took the exchange) lose (you lost it) clash (talked over each other) shrug (the argument aimed
 //     at YOU was turned aside by your own nature: spoken by the defender, only when its cause was read) backfire (your scorn rebounded) steady (your kindness steadied you) yield (you gave ground)
 //     listen (they gave ground to you) bothYield
+//   offer:  { join }                                 an invitation to a player's ally
 //   end:    { won, lost, tie }                       closing lines when the argument ends
 // Rule: no digits, no battle state, no trait names. A test pins every entry.
 (function (root, factory) {
@@ -89,6 +90,7 @@
       end: { won: ["Go home, {o}. Nobody else needs to be hurt.", "It is over. Let us leave it here."], lost: ["You win this one. Somebody else carries on.", "I will not be the reason they get hurt."], tie: ["Draw. We keep standing."] },
     },
     super_villain: {
+      offer: { join: ["Come work for me. I'll put the keys in your hands.", "Why guard their door when you could own it? Join me."] },
       open: { debate: ["Whatever you lean on passes through my hands, {o}.", "Let me show you what you are really defending."], empathize: ["Come now, {o}. We can be reasonable.", "I have no quarrel with you. Yet."], insult: ["How quaint, {o}.", "You do not even know what you hold."], concede: ["Go on. I enjoy a proposal.", "Speak, {o}. Everyone does, eventually."] },
       topic: { debate: ["You overlooked something, {o}: {t}.", "Follow the thread to its source: {t}."], empathize: ["Even I see it, {o}: {t}.", "Let us be civilized: {t}."], insult: ["How predictable: {t}.", "Pitiful, {o}: {t}."] },
       win: ["Inconvenient for you. Not for me.", "You see where the choke point is."], lose: ["A setback. Nothing more.", "A flaw in the plan. I will find the next one."], clash: ["A stalemate is only a pause."], shrug: ["That will not reach me, {o}."], backfire: ["I gave away more than I meant to."], steady: ["Composure. It is the cheapest weapon."], yield: ["I will hear your terms. Briefly."], listen: ["Good. Now you are negotiating."], bothYield: ["A truce. Everything has a price."],

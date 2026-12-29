@@ -5,6 +5,10 @@
 //
 //   knownCard(s, targetId, { viewer, content, insight, monsters }) → { title, subtitle, sections: [{ label, items: [text] }], hidden, hint }
 //   html(card, esc)                                                  → HTML string for the tooltip
+//   friend(s, me, t, stance)                                         → is this one of yours? Then nothing about them needs Observing
+//                                                                      first (R-20261227-55): knownCard shows the whole sheet, with
+//                                                                      techniques(id) and gear(unit) from the caller for their rows
+//   campCard(E, id, opts)                                            → the same sheet for the Camp, where there is no battle
 //   windowHtml(card, esc)                                            → HTML for the click-to-open unit window (same knowledge,
 //                                                                      laid out as a panel: bars, sections, locked rows, intent slot)
 (function (root, factory) {
@@ -15,6 +19,8 @@
   const TROW = { psychology: "Psychological", biology: "Biological", values: "Values", spiritual: "Spiritual" };
 
 
+  const ORDER = ["Condition", "Concepts", "Techniques", ...Object.values(TROW), "Traits", "Carries", "Gun"];   // a friend's sheet, top to bottom
+
   function sideLabel(t, viewerSide, stance) {
     if (t.kind === "dreamMonster" || t.dream) return "dream";
     if (t.side === "wild") return "wild";
@@ -23,6 +29,39 @@
     return t.side === viewerSide ? "ally" : "enemy";
   }
   const sideName = (side) => side === "player" ? "your side" : side === "enemy" ? "the opposing side" : `the ${side} side`;
+
+  // Someone who is really on your side (R-20261227-55). A foe bought, taken, turned for a round or playing along goes back to being one, so they
+  // keep the ordinary card, and so does anyone who stands with you but would not call you a friend. What a fully Observed card
+  // leaves out (whatever lies deeper than looking) stays out here too.
+  const friend = (s, me, t, stance = null) => !!me && !!t && t.id !== me.id && t.side === me.side && t.side !== "wild" && t.side !== "bystander" && t.category !== "bystander"
+    && stance !== "enemy" && stance !== "neutral" && !t.boughtOut && !t.acquired && !t._entrFlip && !t.convertServeUntil && !t.dream?.imaginaryFriend;
+
+  // A friend's techniques and gear, for knownCard. The price is the engine's own quote, so the sheet says what a cast costs; gear is
+  // the items a character always carries (`carriedBy`, the list relicPassives reads) and what is in their pack.
+  function kitOf(E, s, content, items = null) {
+    const cname = (c) => content?.concepts?.[c]?.name || c;
+    const techniques = (id) => (E.availableAbilities(s, id, { answers: true }) || []).map(({ id: aid, m }) => {
+      const d = content.abilities[aid] || {}, reach = d.reachText || (m.delivery === "routed" ? `route ≤ ${m.routeBudget}` : m.range ? `range ${m.range}` : "self");
+      return { id: aid, name: m.name, price: [`${m.tempoCost} AP`, `${m.cost} ΦF`, m.lfPrice ? `${m.lfPrice} LF` : null].filter(Boolean).join(" · "), text: d.mechanism || "",
+        facts: [cname(m.concept), m.tier, reach, d.areaText || (m.area?.shape && m.area.shape !== "single" ? "hits an area" : null), m.potency ? `potency ${+m.potency.toFixed(2)}` : null].filter(Boolean).join(" · ") };
+    });
+    const line = (it) => it && `${it.name}${it.text ? `: ${it.text}` : ""}`;
+    const gear = (u) => [...Object.values(items?.equipment || {}).filter((it) => !it.carriedOnly && (it.carriedBy || []).includes(u.character)), ...(u.inventory || []).map((id) => items?.consumables?.[id])].map(line).filter(Boolean);
+    return { techniques, gear };
+  }
+
+  // Goodest Boy is a companion action (engine/kaipo.js), outside the ordinary ability list.
+  // At Camp use his everyday kit. On the board read what he actually has on.
+  function kaipoSections(def, worn, spent = false) {
+    if (!def) return [];
+    const row = { id: "goodestBoy", name: "Goodest Boy", price: spent ? "Used this battle" : "Once a battle",
+      text: `When a friend is under half LF, every friend he can reach recovers up to ${def.goodestHeal} LF and loses one fear.`,
+      facts: `Ready after he ends ${def.goodestTurns} turns within ${def.goodestWithin} tiles of a friend.` };
+    const clothing = worn.map((id) => ({ kaipoHarness: "Harness", kaipoTag: "Tag" })[id]).filter(Boolean);
+    const sections = [{ label: "Techniques", items: [row.name], rows: [row] }];
+    if (clothing.length) sections.push({ label: "Wears", items: clothing });
+    return sections;
+  }
 
   // A wild animal on the field (s.wild, not an actor): everything here is public (Muse, Mala asked 2026-10-15: wilds need
   // cards like people). Its numbers come from wild/monsters-data.js; its intent is the telegraph everyone can see.
@@ -40,7 +79,7 @@
   // The most LF a body can hold now: a hurt torso lowers it (engine/injury.js capOf).
   const loadInjury = () => require("../engine/injury.js");   // node only, on first use; the page has the global by then
   const capLF = (s, t) => (typeof module === "object" && module.exports ? loadInjury().pure : globalThis.ConceptCombatInjury)?.capOf(s, t) || t.maxLF;
-  function knownCard(s, targetId, { viewer = "player", content = null, insight = null, monsters = null, wild = null, stance = null, hostileSides = null, parley = null, markTrace = null } = {}) {
+  function knownCard(s, targetId, { viewer = "player", content = null, insight = null, monsters = null, wild = null, stance = null, hostileSides = null, parley = null, markTrace = null, techniques = null, gear = null } = {}) {
     const t = s.actors?.[targetId];
     if (!t) { const m = (s.wild || []).find((w) => w.id === targetId && w.form === "unit"); return m ? wildCard(s, m, wild, content) : null; }
     const me = s.actors?.[viewer], sections = [], add = (label, items) => { items = items.filter(Boolean); if (items.length) sections.push({ label, items }); };
@@ -50,6 +89,8 @@
     }
     const ab = (id) => content?.abilities?.[id];
     const cname = (c) => content?.concepts?.[c]?.name || c;
+
+    const open = friend(s, me, t, stance);   // one of yours: the whole sheet
 
     // Public: what anyone on the field can see.
     const vitals = [`LF ${t.lf}/${capLF(s, t)}`];
@@ -85,8 +126,8 @@
         || [t.primary, t.secondary, ...(t.reserve || [])].some((c) => a.concepts?.includes(c));
     });
     const disclosed = s.disclosures?.[t.id] || {};
-    add("Techniques seen", seen.map((id) => `${ab(id).name} (${cname(ab(id).concepts?.[0])}, ${ab(id).delivery})${disclosed[id] ? " · revealed" : ""}`));
-    const usedConcepts = [...new Set(seen.flatMap((id) => ab(id).concepts || []))];
+    if (!open) add("Techniques seen", seen.map((id) => `${ab(id).name} (${cname(ab(id).concepts?.[0])}, ${ab(id).delivery})${disclosed[id] ? " · revealed" : ""}`));
+    const usedConcepts = open ? [...new Set([t.primary, t.secondary, ...(t.reserve || [])].filter(Boolean))] : [...new Set(seen.flatMap((id) => ab(id).concepts || []))];
     if (usedConcepts.length) add("Concepts", [usedConcepts.map(cname).join(", ")]);
 
     // Persuasion: what moves this unit's talk chance, part by part (FAME.md E1; loop 1a19d25e688). Each part
@@ -95,7 +136,7 @@
     if (parley?.persuasionBreakdown) {
       const bd = parley.persuasionBreakdown(t);
       if (bd.parts.length) {
-        const isSelf = t.id === viewer;
+        const isSelf = t.id === viewer || open;
         const rknow = s.insight?.knowledge?.[viewer]?.[t.id];
         const rdeck = (s.insight?.decks?.[t.id]?.cards || []).filter((c) => rknow?.revealed?.includes(c.id) || (!rknow && c.open));
         const knownTraits = new Set([...rdeck.filter((c) => c.kind === "trait").map((c) => c.trait), ...(s.imitated || []).filter((e) => e.actor === t.id).map((e) => e.trait)]);
@@ -159,8 +200,9 @@
       hidden = self.filter((tr) => !tr.known).length;
     } else if (deck) {
       const seer = insight?.seesSpirits ? insight.seesSpirits(me) : false;
-      const visible = deck.cards.filter((c) => !c.spiritual || seer);
-      const revealed = visible.filter((c) => know?.revealed?.includes(c.id) || (!know && c.open));
+      const visible = deck.cards.filter((c) => !c.spiritual || seer || open);   // a soul trait: a seer notices one, and a friend has told you (Gannet AP, 1a2bb7b1a75)
+      const noticed = visible.filter((c) => know?.revealed?.includes(c.id) || (!know && c.open));
+      const revealed = open ? visible.filter((c) => !c.deep || noticed.includes(c)) : noticed;
       hidden = visible.length - revealed.length;
       onlyDeep = hidden > 0 && visible.every((c) => c.deep || revealed.includes(c));
       for (const kind of Object.keys(KIND)) {
@@ -174,11 +216,20 @@
           return c.text;
         }));
       }
-      traitRows([...revealed.filter((c) => c.kind === "trait").map((c) => ({ id: c.trait, text: c.text + peeledTag(c.trait) })), ...imitated]);
+      // A trait they came by some other way than their own deck (a form, an event, a grant) is theirs too.
+      const T = insight?.data?.traits || {}, inDeck = new Set(deck.cards.filter((c) => c.kind === "trait").map((c) => c.trait));
+      const granted = open ? [...new Set((t.traits || []).map((x) => (typeof x === "string" ? x : x?.id)))].filter((id) => T[id] && !inDeck.has(id) && !imitated.some((e) => e.id === id)) : [];
+      traitRows([...revealed.filter((c) => c.kind === "trait").map((c) => ({ id: c.trait, text: c.text + peeledTag(c.trait) })), ...granted.map((id) => ({ id, text: `${T[id].name}: ${T[id].text}${peeledTag(id)}` })), ...imitated]);
       const receipts=Object.entries(s.findings?.holders?.[viewer]||{}).filter(([id,r])=>r.method==="report"&&s.findings.facts[id]?.subject===t.id);
       if(receipts.length)add("Sources",[...new Set(receipts.map(([,r])=>`Reported by ${s.actors[r.via]?.name||r.via}`))]);
-      const unlocks = [...new Set(revealed.flatMap((c) => c.unlocks || []))].map((a) => insight?.data?.actions?.[a]?.name || a);
+      const unlocks = [...new Set(noticed.flatMap((c) => c.unlocks || []))].map((a) => insight?.data?.actions?.[a]?.name || a);
       if (unlocks.length) add("You can", unlocks);
+    }
+    if (open) {
+      const rows = techniques?.(t.id) || [];
+      if (rows.length) sections.push({ label: "Techniques", items: [rows.map((r) => r.name).join(", ")], rows });
+      if (t.companion?.key === "kaipo") sections.push(...kaipoSections(content?.rules?.companions?.kaipo, Object.values(t.worn || {}), s.kaipo?.fired));
+      add("Carries", gear?.(t) || []);
     }
     // Marks other units hold on this one (claude-ai-insight-spec IN1): who, which harm, and whether it counts yet.
     add("Marked", Object.entries(t.insightMarks || {}).filter(([id]) => s.actors?.[id] && !s.actors[id].defeated && s.actors[id].side !== t.side).map(([id, m]) => {
@@ -188,15 +239,41 @@
     if (t.revealedIntent) add("Likely next", [t.revealedIntent]);
     if (t.order && s && s.round <= t.order.until) add("Under orders", [`${t.order.role[0].toUpperCase() + t.order.role.slice(1)}${t.order.focus && s.actors?.[t.order.focus] ? ` ▸ ${s.actors[t.order.focus].name}` : ""} (from ${s.actors?.[t.order.by]?.name || "the field"}, ${t.order.until - s.round + 1} rounds left)`]);
 
+    if (open) { const at = (x) => (ORDER.includes(x.label) ? ORDER.indexOf(x.label) : ORDER.length); sections.sort((a, b) => at(a) - at(b)); }   // who they are first; what a fight adds comes after
     const side = me ? sideLabel(t, me.side, stance) : t.side;
     if (side === "neutral") add("Hostile toward", [(hostileSides || []).map(sideName).join(", ") || "no one"]);
-    const hint = self ? (hidden > 0 ? `${hidden} thing${hidden === 1 ? "" : "s"} about yourself you don't know yet. Observe Self to learn more.` : "You know yourself.") : deck && hidden > 0 ? `${hidden} thing${hidden === 1 ? "" : "s"} you haven't noticed yet${know?.progress ? ` · ${know.progress} insight carried over` : ""}. ${onlyDeep ? "There is more here than looking will show." : "Observe to learn more."}`
+    const hint = self ? (hidden > 0 ? `${hidden} thing${hidden === 1 ? "" : "s"} about yourself you don't know yet. Observe Self to learn more.` : "You know yourself.") : open ? (onlyDeep ? "There is more to them than looking will show." : "") : deck && hidden > 0 ? `${hidden} thing${hidden === 1 ? "" : "s"} you haven't noticed yet${know?.progress ? ` · ${know.progress} insight carried over` : ""}. ${onlyDeep ? "There is more here than looking will show." : "Observe to learn more."}`
       : deck ? "You've noticed everything there is to notice." : "";
     // Structured public vitals for the unit window's bars. Everything here is already public above.
     const vitalsData = { lf: t.lf, maxLF: capLF(s, t), pf: t.pf ?? null, maxPF: t.maxPF ?? null,
       ultimate: t.ultimateCharge != null && t.id !== viewer && t.side !== "bystander" ? Math.round(t.ultimateCharge) : null };
-    return { title: t.name, subtitle: side, sections, hidden, hint,
-      id: t.id, statuses: statusRows, otherConditions: otherConds, vitals: vitalsData, defeated: !!t.defeated, intent: t.revealedIntent || (self && t.controller !== "ai" ? "Yours to decide." : null), noticed: deck ? deck.cards.length - hidden : 0, hasDeck: !!deck };
+    return { title: t.name, subtitle: side, sections, hidden: open ? 0 : hidden, hint, ...(open ? { open } : {}),
+      id: t.id, statuses: statusRows, otherConditions: otherConds, vitals: vitalsData, defeated: !!t.defeated, intent: t.revealedIntent || (self && t.controller !== "ai" || open && t.controller === "player" ? "Yours to decide." : open ? "Theirs to decide, on their turn." : null), noticed: deck ? deck.cards.length - hidden : 0, hasDeck: !!deck };
+  }
+
+  const LOOKS = 16;   // seatings compared, to tell what is always theirs (1.6 ms each)
+  // The Camp's sheet. They are seated in a battle nobody plays, so their life, techniques and gear come from the same place as in
+  // a real one. A battle also deals each character a few traits that day; `fixedIdentity` seats them with only their own.
+  function campCard(E, id, { content, insight, wild = null, items = null, ...opts } = {}) {
+    const ch = content?.characters?.[id];
+    if (!ch) {
+      const w = wild?.[id], c = content?.rules?.companions?.[id], cname = (x) => content?.concepts?.[x]?.name || x;
+      if (w) return { title: w.name, subtitle: "at home", camp: true, open: true, id, statuses: [], otherConditions: [], hidden: 0, hint: "", vitals: {}, sections: wildCard({}, { kind: id, lf: null }, wild, content).sections.filter((x) => x.label === "What it is") };
+      return c ? { title: c.name, subtitle: "ally", camp: true, open: true, id, statuses: [], otherConditions: [], hidden: 0, hint: "", vitals: { lf: c.lf, maxLF: c.lf }, sections: [c.primary, c.secondary].some(Boolean) ? [{ label: "Concepts", items: [[c.primary, c.secondary].filter(Boolean).map(cname).join(", ")] }] : id === "kaipo" ? [{ label: "At your side", items: ["Rest near him and he curls up beside you."] }, ...kaipoSections(c, c.worn || [])] : [] } : null;
+    }
+    const own = [...new Set([...(insight?.data?.profiles?.[id]?.traits || []), ...(ch.traits || [])])];
+    const seat = (seed) => E.create({ encounter: "firstWall", seed, startingActor: "player", arenaData: { name: "The Camp", map: Array(7).fill("..........."), objects: [] },
+      participants: [{ id: "player", character: "warden", side: "player", at: [1, 3] }, { id: "ally", character: id, side: "player", at: [3, 3], fixedIdentity: true, traits: own }, { id: "foe", character: "soldier", side: "enemy", at: [9, 3] }] });
+    const s = seat(1), card = knownCard(s, "ally", { ...opts, ...kitOf(E, s, content, items), viewer: "player", content, insight, stance: "ally" });
+    // A few come with a third concept in place of the second, battle by battle: both are theirs, and what only some battles see says
+    // so. A technique from outside their own concepts is that day's gift, like a dealt trait, and is not listed.
+    const looks = Array.from({ length: LOOKS }, (_, i) => kitOf(E, seat(i + 1), content, items).techniques("ally")), all = [...new Map(looks.flat().map((r) => [r.id, r])).values()];
+    const always = (r) => looks.every((d) => d.some((x) => x.id === r.id)), theirs = (r) => (content.abilities[r.id]?.concepts || []).some((c) => [ch.primary, ch.secondary, ...(ch.reserve || []), ...(ch.conceptPool || []), s.actors.ally.primary, s.actors.ally.secondary, ...s.actors.ally.reserve].includes(c));
+    const mine = card.sections.find((x) => x.rows), gift = all.some((r) => !always(r) && !theirs(r));
+    if (mine) mine.rows = all.filter((r) => always(r) || theirs(r)).map((r) => (always(r) ? r : { ...r, facts: `${r.facts} · in some battles` }));
+    card.sections = card.sections.filter((x) => x.label !== "Persuasion");   // talk odds are for a battle, and nobody's bond is ever read off a number here
+    const hint = own.length ? "A battle can bring out a few more traits than these." : "No trait is always with them. Each battle brings out a few.";
+    return { ...card, camp: true, hint: [card.hint, hint, gift ? "Some battles also lend them a technique that is not theirs to keep." : null].filter(Boolean).join(" "), vitals: { ...card.vitals, ultimate: null }, statuses: [], otherConditions: [] };
   }
 
   // The unit window (Mala, 2026-10-10): click a unit to keep what you know about it on screen. It shows exactly what
@@ -208,26 +285,32 @@
     const bar = (label, cls, n, d) => d ? `<div class="cc-ui-bar"><span class="cc-ui-lbl">${label}</span><span class="cc-ui-track"><i class="${cls}" style="width:${pct(n, d)}%"></i></span><span class="cc-ui-num">${esc(n)}/${esc(d)}</span></div>` : "";
     // Public statuses have their own rows; retain forms and other conditions without repeating the bars.
     const sections = card.sections.map((sec) => sec.label === "Condition" ? { label: "Condition", items: (card.otherConditions || []) } : sec)
-      .filter((sec) => sec.label !== "Likely next" && sec.items.length);
+      .filter((sec) => sec.label !== "Likely next" && sec.items.length && !(card.camp && sec.label === "Condition"));
     const locked = card.hidden > 0 ? `<div class="cc-ui-sec cc-ui-locked"><span class="cc-ui-label">Not yet noticed</span><div class="cc-ui-locks">${
       Array.from({ length: Math.min(card.hidden, 6) }, () => `<span class="cc-ui-lock" aria-hidden="true">?</span>`).join("")}${
       card.hidden > 6 ? `<span class="cc-ui-more">+${card.hidden - 6}</span>` : ""}</div><div class="cc-ui-hint">${esc(card.hint)}</div></div>`
-      : card.hasDeck ? `<div class="cc-ui-sec"><div class="cc-ui-hint">${esc(card.hint)}</div></div>` : "";
-    return `<header class="cc-ui-head"><div><h3>${esc(card.title)}</h3><span class="cc-ui-side cc-ui-${esc(card.subtitle)}">${esc(card.subtitle)}${card.defeated ? " · defeated" : ""}</span></div>` +
-      `<button type="button" class="cc-ui-close" data-unitinfo-close aria-label="Close unit window" title="Close (Esc)">×</button></header>` +
+      : card.hasDeck && card.hint ? `<div class="cc-ui-sec"><div class="cc-ui-hint">${esc(card.hint)}</div></div>` : "";
+    return `<header class="cc-ui-head"><div><h3>${esc(card.title)}</h3><span class="cc-ui-side cc-ui-${esc(card.subtitle)}">${esc(card.subtitle)}${card.defeated ? " · defeated" : ""}</span></div>` + (card.camp ? "" :
+      `<button type="button" class="cc-ui-close" data-unitinfo-close aria-label="Close unit window" title="Close (Esc)">×</button>`) + `</header>` +
       `<div class="cc-ui-vitals">${bar("LF", "lf", v.lf, v.maxLF)}${bar("ΦF", "pf", v.pf, v.maxPF)}${v.ultimate != null ? bar("ULT", "ult", v.ultimate, 100) : ""}</div>` +
       Status.html(card.statuses, esc, card.id) +
-      `<div class="cc-ui-sec cc-ui-intent"><span class="cc-ui-label">Intent</span><div>${card.intent ? esc(card.intent) : `<span class="cc-ui-unknown">Not known. Observe or read a tell to learn what it will do.</span>`}</div></div>` +
-      sections.map((sec) => `<div class="cc-ui-sec"><span class="cc-ui-label">${esc(sec.label)}</span>${sec.items.map((i) => `<div>${esc(i)}</div>`).join("")}</div>`).join("") +
+      (card.camp ? "" : `<div class="cc-ui-sec cc-ui-intent"><span class="cc-ui-label">Intent</span><div>${card.intent ? esc(card.intent) : `<span class="cc-ui-unknown">Not known. Observe or read a tell to learn what it will do.</span>`}</div></div>`) +
+      sections.map((sec) => `<div class="cc-ui-sec"><span class="cc-ui-label">${esc(sec.label)}</span>${sec.rows ? sec.rows.map((r) => techRow(r, esc)).join("") : sec.items.map((i) => `<div>${esc(i)}</div>`).join("")}</div>`).join("") +
       locked;
   }
 
+  // One technique: its name and price, and what it does when opened, in the words your own command panel uses.
+  const techRow = (r, esc) => `<details class="cc-ui-tech" data-tech="${esc(r.id)}"><summary><b>${esc(r.name)}</b><span>${esc(r.price)}</span></summary><p>${esc(r.text)}</p><p class="cc-ui-hint">${esc(r.facts)}</p></details>`;
+
   function html(card, esc = (x) => String(x)) {
     if (!card) return "";
+    // A friend's tip stays short: names here, and the whole sheet a click away.
+    if (card.open) { const brief = new Set(["Condition", "Concepts", "Techniques", ...Object.values(TROW), "Traits", "Marked", "Likely next", "Under orders"]), traits = new Set([...Object.values(TROW), "Traits"]);
+      card = { ...card, hint: "Click them for their whole sheet.", sections: card.sections.filter((x) => brief.has(x.label)).map((x) => (traits.has(x.label) ? { ...x, items: [x.items.map((i) => i.split(":")[0]).join(", ")] } : x)) }; }
     return `<div class="cc-hovercard"><b>${esc(card.title)}</b> <span class="cc-muted">· ${esc(card.subtitle)}</span>` +
       card.sections.map((sec) => `<div class="cc-hc-sec"><span class="cc-hc-label">${esc(sec.label)}</span>${sec.items.map((i) => `<div>${esc(i)}</div>`).join("")}</div>`).join("") +
       (card.hint ? `<div class="cc-muted cc-hc-hint">${esc(card.hint)}</div>` : "") + `</div>`;
   }
 
-  return { knownCard, html, windowHtml };
+  return { knownCard, html, windowHtml, friend, kitOf, campCard };
 });

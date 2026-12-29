@@ -161,6 +161,11 @@
     // How well a tile answers the foes' guns, 0 to 1, averaged over the guns in view: the cover on each line, or 1 beside the
     // shooter, who cannot Shoot there. A tile out of range or out of sight scores 0, so hiding or running never pays and the
     // fight still closes. The shots left are not read: a foe's magazine is not the AI's to know.
+    // A foe this unit can see within n tiles: close enough to break a chant.
+    const foeWithin = (s, a, n) => Object.values(s.actors).some((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "civilian" && u.side !== "bystander" && !H.Tourist?.is(u) && !H.Instinct.hidden(a, u) && dist(s, a.x, a.y, u.x, u.y) <= n);
+    // Who would know a wild creature can be bound (R-20261213-89): the traits, a familiar-keeper's kit, or the ritual concept.
+    const knowsRituals = (s, a) => ["animist", "thinVeil", "masterSummoner", "superstitious", "devoutBeliever", "fullBeliever", "beastTamer", "understandingGaia"].some((t) => hasTrait(a, t))
+      || a.primary === "ritual" || a.secondary === "ritual" || (summonRules?.callsPalace?.(a) ?? false);
     const gunCover = (s, a, at) => {
       const guns = Object.values(s.actors).filter((t) => t.gun && !t.defeated && !t.notArrived && t.side !== a.side && t.side !== "bystander" && !H.Instinct.hidden(a, t));
       if (!guns.length) return 0;
@@ -528,6 +533,11 @@
       const a = s.actors[dc.actor];
       if (dc.kind === "response" && s.pending?.inst.limb) return traceAiReturn("aiDecide:limbShot", H.TitanSlayer.answer(s, a));
       if (dc.kind === "turn" && H.TitanSlayer?.is(a)) return traceAiReturn("aiDecide:titanSlayer", H.TitanSlayer.decide(s, a, { apply, moveOptions, foes: (st, u) => Object.values(st.actors).filter((t) => visibleFoe(st, u, t) && !(t.truceWith === u.id && t.truceUntil >= st.round)) }));   // the Mech's whole turn, before any ordinary step
+      if (dc.kind === "turn" && Object.values(s.actors).some((u) => H.TitanSlayer?.piloting(u) && !u.defeated)) {   // the Mech's pilot is out (TM3): his own turn, or somebody looking for him
+        const h = { apply, moveOptions, foes: (st, u) => Object.values(st.actors).filter((t) => visibleFoe(st, u, t) && !(t.truceWith === u.id && t.truceUntil >= st.round)) }, turn = H.TitanSlayer.piloting(a) ? H.TitanSlayer.pilotTurn(s, a, h) : null, look = H.TitanSlayer.piloting(a) ? null : H.TitanSlayer.hunt(s, a, h);
+        if (turn) return traceAiReturn("aiDecide:titanPilot", turn);
+        if (look) return traceAiReturn("aiDecide:pilotHunt", look);
+      }
       if (dc.kind === "turn" && a.status?.buried) return traceAiReturn("aiDecide:digOut", { type: "digOut", actor: a.id });
       if (dc.kind === "turn" && a.tempo >= 4) { const buriedAlly = Object.values(s.actors).find(u => u.id !== a.id && u.side === a.side && !u.defeated && u.status?.buried && dist(s,a.x,a.y,u.x,u.y) <= 1); if (buriedAlly) return traceAiReturn("aiDecide:digOutAlly", { type: "digOut", actor: a.id, target: buriedAlly.id }); }
       if (dc.kind === "turn" && s.themedBattle === "undercut" && s.round <= 2) {
@@ -574,7 +584,7 @@
       if (H.Tourist?.is(a)) return traceAiReturn("aiDecide:L213", (H.Tourist.decide(s,a,H.touristH())));
       if (H.Kaiba?.is(a)) return traceAiReturn("aiDecide:L214", (H.Kaiba.decide(s, a, { moveOptions, apply, dist })));
       if (dc.kind === "turn" && H.Hires) { const h = H.Hires.aiAction(s, a); if (h && apply(s, h, { preview: true }).ok && !sightBlind(s, a, h)) return traceAiReturn("aiDecide:L215", (h)); if (a.hired?.kind === "mediator") return traceAiReturn("aiDecide:L215", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id })); }   // contracts in hand; a mediator never fights
-      if (dc.kind !== "response" && H.Visitors?.is(a)) { const v = H.Visitors.advise(s, a, { moveOptions, apply, dist, RITUAL, chanted, log, Rites: H.Rites }); if (v) return traceAiReturn("aiDecide:L216", (v)); }   // visitors: mission first, war only if started (null falls through to ordinary AI)
+      if (dc.kind !== "response" && H.Visitors?.is(a)) { const v = H.Visitors.advise(s, a, { guardAp: H.guardAp, moveOptions, apply, dist, RITUAL, chanted, log, Rites: H.Rites }); if (v) return traceAiReturn("aiDecide:L216", (v)); }   // visitors: mission first, war only if started (null falls through to ordinary AI)
       if (dc.kind === "turn" && a.hitSquad === "grey") {
         const g = H.hitSquadAdvise(s, a, apply);
         if (g) return traceAiReturn("aiDecide:hitSquad", (g));
@@ -651,7 +661,7 @@
       }
       // C18: a channeler plants their feet: guard if able, otherwise bank the turn. Never move, never strike.
       if (H.Rites.capture(a)) {
-        if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L263", ({ type: "guard", actor: a.id }));
+        if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= H.guardAp(s, a) && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L263", ({ type: "guard", actor: a.id }));
         return traceAiReturn("aiDecide:L264", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id }));
       }
       // Insight for information enemies (claude-ai-insight-spec IN1): before anything else, mark the nearest foe in sight whose weakness it
@@ -690,7 +700,7 @@
       // On a film set it cannot leave at all: the set is enclosed, so it cowers or ends (Mala, 2026-10-19).
       if (a.routed) {
         if (!s.film) {
-          if (onEdge(s, a)) return traceAiReturn("aiDecide:L283", ({ type: "fleeBattle", actor: a.id }));
+          if (onEdge(s, a) && (a.soulOf || !H.fleeHold(s, a))) return traceAiReturn("aiDecide:L283", ({ type: "fleeBattle", actor: a.id }));
           const best = moveOptions(s, a.id).sort((p, q) => edgeDistance(s, p.to) - edgeDistance(s, q.to) || p.tempoCost - q.tempoCost)[0];
           if (best && edgeDistance(s, best.to) < edgeDistance(s, [a.x, a.y]) && apply(s, { type: "move", actor: a.id, to: best.to }, { preview: true }).ok) return traceAiReturn("aiDecide:L285", ({ type: "move", actor: a.id, to: best.to }));
           const over = ledgeToward(s, a, (at) => edgeDistance(s, at)); if (over) return traceAiReturn("aiDecide:routedLedge", over);
@@ -741,8 +751,8 @@
           }
         }
       }
-      // C18: a bead in hand is released (always, unless a Collector holds it); a weakened wild monster within 4 is
-      // worth a ritual to someone who would know they can (coin-flip step 1, loop 1a2727ef642; R-20261213-89). The old
+      // C18: a bead in hand is released (always, unless a Collector holds it; coin-flip step 1, loop 1a2727ef642;
+      // R-20261213-89). A capture ritual is weighed after the scorer instead (R-20261227-42). The old
       // fixed odds stay behind s.rules.coinFlip1 === false (the paired sim's baseline); close calls keep no seed tie-break.
       const step1 = s.rules.coinFlip1 !== false;
       if (!a.dream && !a.summon && !a.communed && !a.beast && a.controller !== "player" && s.rules.ritualAi !== false) {
@@ -760,13 +770,8 @@
         if (a.tempo >= RITUAL.ap) {
           const weak = (s.wild || []).find(m => m.form === "unit" && m.lf < m.maxLF * RITUAL.weakBelow && !chanted(s, m.id) && dist(s, a.x, a.y, ...H.nearTile(m, a.x, a.y)) <= RITUAL.range);
           const focusMul = Object.entries(ledgerOn(s, a, "traitActs")?.ritualStart || {}).reduce((m, [k, v]) => hasTrait(a, k) ? m * v : m, 1);   // trait acts: the focused chant more readily, the scattered less
-          // R-20261213-89: only someone who would know they can — the traits, a summoner's or ritual kit, or a ritual
-          // already seen in this battle. A summoner's kit is a familiar-keeper (callsPalace); "ritual" rides the
-          // primary/secondary for the day the concept lands. focusMul read the old chance; the gate replaces it.
-          const knowsRituals = ["animist", "thinVeil", "masterSummoner", "superstitious", "devoutBeliever", "fullBeliever", "beastTamer", "understandingGaia"].some((t) => hasTrait(a, t))
-            || a.primary === "ritual" || a.secondary === "ritual" || (summonRules?.callsPalace?.(a) ?? false)
-            || (s.log || []).some((e) => e.kind === "ritual");
-          if (weak && ((step1 && knowsRituals) || (!step1 && (sightKeen(s, a, { type: "ritual" }) > 0 || seededChance(`${s.seed}:${a.id}:rit:${s.round}`) < RITUAL.aiStart * focusMul))) && apply(s, { type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }, { preview: true }).ok && !sightBlind(s, a, { type: "ritual" })) return traceAiReturn("aiDecide:L343", ({ type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }));
+          // The old odds only (s.rules.coinFlip1 === false). The live choice is made after the scorer, at knowsRituals below (R-20261227-42).
+          if (!step1 && weak && (sightKeen(s, a, { type: "ritual" }) > 0 || seededChance(`${s.seed}:${a.id}:rit:${s.round}`) < RITUAL.aiStart * focusMul) && apply(s, { type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }, { preview: true }).ok && !sightBlind(s, a, { type: "ritual" })) return traceAiReturn("aiDecide:L343", ({ type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) }));
         }
       }
       // C9/C14: a trapper sets one where foes are coming, never near another; a spotted one is disarmed by someone
@@ -801,7 +806,7 @@
       if (dc.kind === "turn" && ClassRuntime?.mise) { const mr = ClassRuntime.mise.aiRenew(s, a, classH()) || ClassRuntime.mise.aiPrepare(s, a, classH()); if (mr && apply(s, mr, { preview: true }).ok) return traceAiReturn("aiDecide:mise", (mr)); }   // Mise en Place: a holder keeps a fading station fresh, bounded (mise/mise.js aiRenew)
       if (dc.kind === "turn" && ClassRuntime?.homology) { const ha = ClassRuntime.homology.aiAct(s, a, classH()); if (ha && apply(s, ha, { preview: true }).ok) return traceAiReturn("aiDecide:homology", (ha)); }   // Homology: a fighter with the comparative trait compares what it has witnessed, then prepares an ally (graph/homology-rules.js aiAct)
       // A loan is a scored alternative. Other special actions and legacy fights keep priority.
-      const special = H.Greedigut?.aiAction(s, a) || H.Cryptobiosphere?.aiAction(s, a) || H.GaiaMoves?.aiAction(s, a) || H.KaijuMoves?.aiAction(s, a) || H.DragonMoves?.aiAction(s, a) || H.Christmas?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a));
+      const special = H.Greedigut?.aiAction(s, a) || H.Cryptobiosphere?.aiAction(s, a) || H.GaiaMoves?.aiAction(s, a) || H.KaijuMoves?.aiAction(s, a) || H.DragonMoves?.aiAction(s, a) || H.Christmas?.aiAction(s, a) || H.Invasion?.aiAction(s, a) || H.Tally?.aiAction(s, a) || H.Tally?.aiAnswer(s, a) || (a.actionsThisTurn > 0 && H.Tally?.aiSettle(s, a));
       const termWorth = special && H.Tally?.termWorth(s, special);
       if (special && !termWorth) return traceAiReturn("aiDecide:L371", special);
       let immediateRemoval = null;
@@ -810,7 +815,7 @@
         if (talk) return traceAiReturn("aiDecide:L375", (talk));
       }
       if ((a.standDownUntil && a.standDownUntil >= s.round) || a.persuaded) {   // Parley: persuaded units are out of the fight
-        if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L378", ({ type: "guard", actor: a.id }));
+        if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= H.guardAp(s, a) && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L378", ({ type: "guard", actor: a.id }));
         return traceAiReturn("aiDecide:L379", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id }));
       }
       if(a.pendingOrder){const ord=a.pendingOrder,forced=ord.target||Object.values(s.actors).find(t=>!t.defeated && !H.Tourist?.is(t) && !H.Pip?.is(t)&&t.side!==a.side);const at=Array.isArray(forced)?forced:forced?[forced.x,forced.y]:null;const available=availableAbilities(s,a.id).find(x=>x.id===ord.abilityId&&x.affordable);if(available&&at&&a.tempo>=available.m.tempoCost&&a.pf>=available.m.cost){const act={type:"ability",actor:a.id,ability:ord.abilityId,target:at,orderPotencyMul:ord.potencyMul};if(apply(s,act,{preview:true}).ok)return traceAiReturn("aiDecide:L381", (act));}return traceAiReturn("aiDecide:L381", ({type:"declineOrder",actor:a.id}));}
@@ -1152,6 +1157,19 @@
         }
         if (off) return traceAiReturn("aiDecide:offTheMark", ({ ...stepAct(a, off.to), reason: { text: "Greedigut's Notice lands on that tile; this one is clear of it." } }));
       }
+      // A capture ritual on a weakened wild monster within reach (R-20261227-42, amending R-20261213-89). Only someone who would
+      // know they can: a listed trait, or a summoner's or ritual kit. Seeing one done teaches nothing, and an awakened structure
+      // never starts one. It is weighed like any other move, so a better one wins and a blow that finishes a foe always does;
+      // nobody starts one with a foe close enough to break it, and a side holds one capture at a time. Nor alone: with no
+      // friend standing to keep a foe busy, 71 of 81 were broken (Gannet AP, 1a2bb6a59ce). The bar is RITUAL.aiWorth.
+      if (step1 && !a.dream && !a.summon && !a.communed && !a.beast && !a.awakened && a.controller !== "player" && s.rules.ritualAi !== false && a.tempo >= RITUAL.ap
+        && !bestRemoval && (!best || best.sc < RITUAL.aiWorth) && knowsRituals(s, a) && !foeWithin(s, a, RITUAL.aiFoeWithin)
+        && !Object.values(s.actors).some((u) => !u.defeated && u.side === a.side && H.Rites.capture(u))
+        && Object.values(s.actors).some((u) => u.id !== a.id && u.side === a.side && !u.notArrived && !u.escaped && !((u.standDownUntil || 0) >= s.round) && H.Instinct.standing(u))) {
+        const weak = (s.wild || []).find((m) => m.form === "unit" && m.lf < m.maxLF * RITUAL.weakBelow && !chanted(s, m.id) && dist(s, a.x, a.y, ...H.nearTile(m, a.x, a.y)) <= RITUAL.range);
+        const rite = weak && { type: "ritual", actor: a.id, at: H.nearTile(weak, a.x, a.y) };
+        if (rite && !sightBlind(s, a, rite) && apply(s, rite, { preview: true }).ok) return traceAiReturn("aiDecide:ritualWorth", rite);
+      }
       if (standoff && !best?.harm) { const press = approach(s, a); if (press) return traceAiReturn("aiDecide:L537", (press)); }   // rules.standoff: break the wait
       if (a.aggressive && (!best || best.sc < s.rules.aggressive.pressBelow)) { const press = approach(s, a); if (press) return traceAiReturn("aiDecide:L538", (press)); }   // rules.aggressive
       // Ritual burial: ritual-minded units (the Chanter, Desert Rites) bury a body beside them unless a strong attack is on
@@ -1165,7 +1183,7 @@
       // within 2 — a chant never replaces a better attack, nor a needed walk
       // (Fairway AP R-20261223-04: a chant never costs a step; Bightline EX return).
       const riteWordsAp = s.rules.rite?.wordsAp ?? 10;
-      const riteFoeNear = (n) => Object.values(s.actors).some((u) => !u.defeated && !u.notArrived && u.side !== a.side && u.side !== "civilian" && u.side !== "bystander" && !H.Tourist?.is(u) && !H.Instinct.hidden(a, u) && dist(s, a.x, a.y, u.x, u.y) <= n);
+      const riteFoeNear = (n) => foeWithin(s, a, n);
       const riteStriker = () => availableAbilities(s, a.id).some((x) => x.affordable && H.riteDraws(ab(x.id)));
       const riteSpend = best && best.cand.type === "ability" && best.cand.ability && H.riteDraws(ab(best.cand.ability)) ? best.cand : null;
       if ((!best || best.sc <= 0) && !a.riteAugment?.charges && riteStriker()
@@ -1236,7 +1254,7 @@
         const armed = armUp(s, a, holdingExit); if (armed) return traceAiReturn("aiDecide:armUp", armed);
         const app = !holdingExit && approach(s, a); if (app) return traceAiReturn("aiDecide:L570", (app));
         const seat = H.Interact?.sit(s, a, H); if (seat && apply(s, seat, { preview: true }).ok) return traceAiReturn("aiDecide:sit", seat);
-        if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L571", ({ type: "guard", actor: a.id }));
+        if (!a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= H.guardAp(s, a) && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard")) return traceAiReturn("aiDecide:L571", ({ type: "guard", actor: a.id }));
         return traceAiReturn("aiDecide:L572", ({ type: a.tempo > 0 ? "stall" : "end", actor: a.id }));
       }
       if (aiTrace && aiTraceDepth === 1) aiTrace.chosenPlan = { to: best.to, action: structuredClone(best.cand), value: best.sc };
@@ -1435,7 +1453,7 @@
       if (a.status?.buried) return [{ type: "digOut", actor: id }];
       if((a.learned||[]).some(id=>ab(id)?.contract))for(const x of availableAbilities(s,id)){const c=x.contract;if(c?.next?.kind==="invoke"&&!c.spent&&a.tempo>=10)out.push({type:"contractSpeak",actor:id,ability:x.id,words:c.next.words});if(c?.canPrepare&&a.tempo>=20)out.push({type:"contractPrepare",actor:id,ability:x.id});}
       if (dreamerCan(s, a)) out.push({ type: "dreamSpace", actor: id, light: pickDreamLight(s, a) });
-      if (!a.pendingSwap && Array.isArray(a.reserve) && a.reserve.length && a.tempo >= Math.round((s.rules.actionCosts.swap || 25) * H.costMul(s, a))) {
+      if (!a.pendingSwap && Array.isArray(a.reserve) && a.reserve.length && a.tempo >= Math.round(H.swapAp(s, a) * H.costMul(s, a))) {
         for (const concept of new Set(a.reserve)) if (concept && concept !== a.secondary) out.push({ type: "swap", actor: id, concept });
       }
       out.push(...totemWakes(s, a));   // ingredient totems T2: an Animist or Kitchen Animism holder may wake an ingredient (scored from need)
@@ -1723,7 +1741,7 @@
       }
       if (((a.maxPF > 0 && a.pf < 6) || H.snapBackReady(s, a) || (hasTrait(a, "hypertrophicRegeneration") && a.lf < a.maxLF)) && !H.canRecover(s, a)) out.push({ type: "recover", actor: id });   // Animated Body AB1a: the shared predicate; Snap Back / Hypertrophic makes Recover worth a turn even at full ΦF
       // AI inner dialogue ID1: when the switch covers this side, Guard is a scored defense candidate (same gates as the stall fallback). Shipped off: no change.
-      if (innerFor(s, a) && !a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= s.rules.actionCosts.guard && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard"))
+      if (innerFor(s, a) && !a.guardUsedThisTurn && a.meditateNoGuard !== a.ownerTurns && a.tempo >= H.guardAp(s, a) && !(Vows && Vows.refuses(s, a, "guard")) && !H.States?.refusesKind(s, a, "guard"))
         out.push({ type: "guard", actor: id });
       if (!a.status?.overwatch && (a.reaction ?? 0) > 0 && !a.aggressive && !a.summon && a.tempo >= (s.rules.overwatch?.ap ?? 10)) out.push({ type: "overwatch", actor: id });   // Overwatch (Muse-2)
       if (a.disengageTurn !== a.ownerTurns && a.lf <= (s.rules.opportunity?.potency ?? 6) && a.tempo >= (s.rules.opportunity?.disengageAp ?? 15)
@@ -2830,7 +2848,7 @@
           const left = (after.state.arena.objects || []).find((p) => p.id === o.id)?.hp ?? 0; return (o.hp - left) * R.aggro + (left <= 0 ? R.fall.lf : 0); } }
       if (cand.type === "swap") {   // KF1: swap to reserve when ready secondary kit is spent, counting next-turn focus/cost/cooldown, lost secondary, and ended barriers
         if (a.pendingSwap || !a.reserve?.includes(cand.concept)) return 0;
-        const ap = Math.round((s.rules.actionCosts.swap || 25) * H.costMul(s, a));
+        const ap = Math.round(H.swapAp(s, a) * H.costMul(s, a));
         if (a.tempo < ap) return 0;
         const costs = s.rules.actionCosts || {}, left = a.tempo - ap;
         // KF1 rework 2 (Bightline return): a hurt fighter keeps guard money when the swap would spend it.

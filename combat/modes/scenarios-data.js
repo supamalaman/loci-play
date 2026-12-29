@@ -1200,7 +1200,7 @@
       text: {
         open: "You have five rounds. Use Seed Capital on a free tile and stay within three tiles. Keep foes away until the ledger grows, then hit a foe with Liquidation or spend its capital helping an ally. If both students fall before your investment pays off, you lose the lesson.",
         mid: { when: { round: 2 }, text: "The students close in on even rounds and give you space on odd rounds. A foe beside the ledger can stop its growth. Look for a clear line from the ledger to your target." },
-        result: { player: "You kept the investment safe until it grew and put the capital to work.",
+        result: { player: "You kept the investment safe until it grew and put the capital to work. The first time you win a battle beside The Investor or against him, he leaves you his own ledger. Equip it, finish studying a foe before you invest, and your first asset is harder to break.",
           enemy: "The lesson slipped away. Keep the ledger close and spend after it grows.",
           none: "Time ran out before the investment paid off." } } },
     // The Gladiatrix's lesson (claude-gladiatrix-spec GL1). Last on purpose: the termination split counts scenarios by position.
@@ -1308,12 +1308,25 @@
       companion: { character: "soldier", at: [1, 5] },
       lendForm: "colossus", lendGear: { id: "borrowed-bar", passive: { startingUltimateCharge: 100 } },
       quiet: true,
-      objective: { kind: "survive", deadline: 14, onDeadline: "lose", exact: true, clear: true },
+      objective: { kind: "survive", deadline: 14, onDeadline: "lose", exact: true, clear: true, machine: "titan_mech" },
       text: {
-        open: "Somebody built a machine for fighting giants, and you are about to be one. Open Gear and grow the Somatic Colossus. The Titan-Slayer Mech's shots do double to a giant, and once a turn it fires at your arms or legs. A clean hit ruins that limb and halves your next turn, and two ruined limbs break the body. It has four shots. When they run out it braces to reload, and hits on it do a quarter more until its next turn. Two Anti-Dream Agents walk in with it. Beat all three by round 14.",
+        open: "Somebody built a machine for fighting giants, and you are about to be one. Open Gear and grow the Somatic Colossus. The Titan-Slayer Mech's shots do double to a giant, and once a turn it fires at your arms or legs. A clean hit ruins that limb and halves your next turn, and two ruined limbs break the body. It has four shots. When they run out it braces to reload, and hits on it do a quarter more until its next turn. Two Anti-Dream Agents walk in with it. Break the machine by round 14. When it goes down its pilot climbs out, calls for a lift, shoots and hides. His team is close, so you get one turn to stop him: stand beside him or Observe him to find him.",
         mid: { when: { round: 2 }, text: "Count its shots. It says so when it has one volley left: be close when it braces. Save your reaction for the limb shot: a dodge to a green tile gets clear, and a Guard leaves only a wound. With no reaction left and no Guard up, you take the shot whole. Let the big body go and it stops aiming at your limbs." },
-        result: { player: "The machine is scrap, and whoever was inside is out of the fight. Giants have enemies now. It helps to know how they reload.", enemy: "The machine is still standing. It was built for exactly this.",
+        result: { player: "The machine is scrap, and whoever was inside is out of the fight. Giants have enemies now. It helps to know how they reload.",
+          ways: { machine: "The machine is scrap, and that was the job. Giants have enemies now. It helps to know how they reload.", gotAway: "The machine is scrap. Its pilot got away: soldiers lifted him out before you could stop them. He has seen what you can become." }, enemy: "The machine is still standing. It was built for exactly this.",
           none: "Nobody is left to call it." } } },
+    offerLesson: { id: "offerLesson", name: "The Offer", minTier: 2, weight: 1, openingOffer: true,   // O5: an invitation to a wounded ally
+      arenas: ["tilesetCourt"], phase: "day", weather: "sunny", quiet: true,
+      startAt: [2, 4], companion: { character: "soldier", at: [3, 4], lf: 6 },
+      foes: { fixed: ["super_villain", "student", "student", "student"], at: [[6, 4], [8, 3], [9, 4], [8, 5]],
+        traits: { super_villain: ["talkative", "persuasive", "greedy"] } },
+      clear: [[2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [8, 3], [9, 4], [8, 5]],
+      objective: { kind: "classic" },
+      text: {
+        open: "Four against two. Your wounded soldier is close enough to hear the Super Villain. Listen for an invitation. The soldier gets to answer.",
+        mid: { when: { round: 2 }, text: "Trust and respect count when an ally weighs an offer. A tie keeps your ally with you." },
+        result: { player: "You won the fight on the court.", enemy: "The other side took the court.",
+          none: "The court falls quiet without a winner." } } },
   };
 
   return { SCENARIOS, LAW };

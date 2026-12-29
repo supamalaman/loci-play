@@ -799,6 +799,7 @@
       { const spiritTotem = opts.label !== "Burial" && dmg > 0 && Object.values(s.actors).find((u) => !u.defeated && u.companion?.guest && u.companion.key === "spirit_totem" && u.side === tgt.side && H.dist(s, u.x, u.y, tgt.x, tgt.y) <= 2);   // Spirit Totem (SH2): allies within 2 take 2 less, never below 1 (Napa's rule, read off the unit; stacks with Napa)
         if (spiritTotem && dmg > 1) { const cut = Math.min(2, dmg - 1); dmg -= cut; notes.push(`${spiritTotem.name}: −${cut} (it stands over ${tgt.name}).`); } }
       if (dmg > 0 && src && H.Christmas?.holds(s, src, tgt)) { dmg = 0; notes.push(H.Christmas.family(src, tgt) ? (src.toy || tgt.toy ? "The toys and the family that made them never hurt each other." : "Father and daughter never hurt each other.") : `${src.name} will not hurt her.`); }
+      if (dmg > 0 && opts.label !== "Burial" && H.Invasion?.unmarked(s, tgt)) { dmg = 0; notes.push(`Not a mark on him. ${tgt.name} looks at his arm, surprised.`); }   // IV1: the first hit on Supernova each battle
       const christmasDebt = tgt.status?.christmasDebt || null;
       const invoice = christmasDebt && opts.label !== "Burial" && dmg > 0 ? H.Christmas?.collect(s, tgt, inst, notes) : null;
       if (invoice) dmg += invoice.add;
@@ -886,6 +887,7 @@
       if (tgt.lf === 0 && before > 0 && H.RivalAims?.merciful?.(s, src, tgt)) { tgt.lf = 1; log(s, { kind: "spare", actor: src.id, target: tgt.id, text: `Beaten, not broken: ${tgt.name} stands at 1 LF.` }); }   // Rival Aims RA2: a fired mercy floors the bound side's hits at 1 LF (modes/rival-aims.js merciful)
       if (tgt.lf === 0 && summonRules?.Tandem?.unbound(tgt)) { tgt.lf = 1; notes.push("Unbound: it cannot be killed, only endured."); }   // Tandem T2c: the ordeal's tandem (summons/tandem-trial.js)
       if (invoice?.spared) H.Christmas.spare(tgt, invoice.gold ? dmg : before - tgt.lf, notes);
+      H.Invasion?.struck(s, tgt, before - tgt.lf);   // IV1: one hard hit startles Cosmos
       if (dmg > 0) H.Tourist?.hurt(s,tgt,dmg,H.touristH());
       if (dmg > 0) H.Pip?.hurt(s,tgt,dmg,H.pipH(),src);
       if(before>tgt.lf) tgt.pain={v:Math.min(1,(tgt.pain?.v||0)*Math.pow(0.5,Math.max(0,s.round-(tgt.pain?.round||s.round)))+(before-tgt.lf)/(tgt.maxLF||30)),round:s.round};
@@ -921,7 +923,7 @@
           log(s, { kind: "adapt", actor: tgt.id, text: `${tgt.name} learns the shape of that: ${C.damageTypes[damageType]?.name || damageType} damage to it is now ×${+next.toFixed(2)}.` });
         }
       }
-      if (potency > 0 && before > tgt.lf && mult >= 0.99) fearCheck(s, tgt, src);   // C8: a clean hit on someone already cowed may rout them
+      if (potency > 0 && before > tgt.lf && mult >= 0.99 && !H.TitanSlayer?.steady(tgt)) fearCheck(s, tgt, src);   // C8: a clean hit on someone already cowed may rout them
       if (tgt.boss && bossRules && tgt.lf > 0) {
         const enraged = bossRules.afterDamage(tgt, { bossRush: !!s.bossRush }); Object.assign(tgt, enraged.actor);
         for (const id of enraged.events.flatMap(ev => ev.unlocked || []).map(k => `boss_${tgt.boss}_${k}`)) if (!tgt.bossAbilityIds.includes(id)) tgt.bossAbilityIds.push(id);

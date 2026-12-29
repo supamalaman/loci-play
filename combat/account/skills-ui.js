@@ -64,12 +64,23 @@
     const have = T.rankOf(account, k.id), state = stateOf(account, tree, k, trees), due = T.price(account, tree.id, k.id, { trees }), asks = needs(account, tree, k), no = T.refusal(account, tree.id, k.id, { trees });
     const held = k.choice === "summon" ? A.unlocksUpTo(account, account.level || 1) : [];
     const pick = k.choice === "summon" && state === "open" ? `<label>Summon <select data-seat-pick>${account.order.filter((x) => !held.includes(x)).map((x) => `<option value="${esc(x)}">${esc(nameOf(x))} · level ${A.rules.unlockLevels[account.order.indexOf(x)]}</option>`).join("")}</select></label>` : "";
+    let mantle = "";
+    if (k.choice === "mantle") {
+      const choices = A.earlyMantles(account);
+      if (state === "open") mantle = `<label>Open early <select data-mantle-pick required>
+        <option value="">Choose a mantle…</option>${choices.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} · level ${m.level}</option>`).join("")}</select></label>
+        <p class="cc-muted">The Monkey King still needs level 78 and a victory.</p>`;
+      if (have) {
+        const id = account.perkChoices?.earlyMantle, name = choices.find((m) => m.id === id)?.name;
+        mantle = name ? `<p class="cc-muted">Open early · ${esc(name)}</p>` : `<p class="cc-muted">You’ve reached this mantle’s level.</p>`;
+      }
+    }
     const why = no && state !== "full" && !asks.some(([, met]) => !met) ? `<p class="cc-skill-no">${esc(no)}</p>` : "";
     // A general tree's tier holds back its own points, never the skill: account points still pay.
     const tier = tree.kind === "general" && state !== "full" && !T.tierOpen(account, tree, k) ? `<p class="cc-muted">Account points only, until ${esc(tree.name)} level ${tree.tiers[k.tier]}.</p>` : "";
     return `<div class="cc-skill-pane" id="ccSkillPane"><header><i class="cc-skill-face">${Icons.svg(k.id)}</i><div><h3>${esc(k.name)}</h3><p class="cc-skill-kind">${k.kind === "active" ? "Active" : "Passive"} skill · rank ${have} of ${k.cap}</p></div></header>
       ${asks.length ? `<dl><dt>Requires</dt>${asks.map(([words, met]) => `<dd class="${met ? "is-met" : "is-unmet"}">${esc(words)}</dd>`).join("")}</dl>` : ""}
-      <p class="cc-skill-text">${esc(k.text)}</p>${pick}${tier}${why}
+      <p class="cc-skill-text">${esc(k.text)}</p>${pick}${mantle}${tier}${why}
       ${state === "full" ? `<p class="cc-skill-done">${k.cap > 1 ? "Every rank learned" : "Learned"}</p>` : `<button type="button" class="cc-skill-buy" data-learn="${esc(k.id)}"${state === "open" ? "" : " disabled"}>${have ? `Raise to rank ${have + 1}` : "Learn"}<small>${state === "open" ? both(due.tree, due.account, tree) : `${k.cost} point${k.cost === 1 ? "" : "s"}`}</small></button>`}
       ${note ? `<p class="cc-skill-note">${esc(note)}</p>` : ""}</div>`;
   }
@@ -105,7 +116,7 @@
     const go = (id) => { Object.assign(at, { tree: id, skill: first(id), taking: false, note: "" }); draw(`[data-tree="${id}"]`); };
     const pick = (id) => { Object.assign(at, { skill: id, taking: false, note: "" }); draw(`[data-skill="${id}"]`); };
     const learn = () => {
-      const r = T.buy(ctx.account(), at.tree, at.skill, { trees, choice: host.querySelector("[data-seat-pick]")?.value || null });
+      const r = T.buy(ctx.account(), at.tree, at.skill, { trees, choice: host.querySelector("[data-seat-pick], [data-mantle-pick]")?.value || null });
       if (r.account) ctx.setAccount(r.account);
       at.note = r.error || `${trees[at.tree].skills.find((k) => k.id === at.skill).name}: rank ${T.rankOf(r.account, at.skill)}.`;
       draw(`[data-learn]:not(:disabled)`, `[data-skill="${at.skill}"]`);
@@ -123,6 +134,12 @@
       said.textContent = at.note; stage.innerHTML = html(ctx.account(), trees, at);
       const el = host.querySelector(".cc-skills"), on = (sel, fn) => host.querySelectorAll(sel).forEach((b) => { b.onclick = () => fn(b); });
       el.scrollTop = scroll;
+      const choice = host.querySelector("[data-mantle-pick]");
+      if (choice) {
+        const learnButton = host.querySelector("[data-learn]");
+        learnButton.disabled = true;
+        choice.onchange = () => { learnButton.disabled = !choice.value; };
+      }
       on("[data-tree]", (b) => go(b.dataset.tree)); on("[data-skill]", (b) => pick(b.dataset.skill)); on("[data-learn]", learn); on("[data-take]", (b) => take(b.dataset.take)); on("#ccSkillsBack", () => ctx.back());
       el.onkeydown = (e) => {   // the screen keeps its own keys, so the battle under it never hears them
         e.stopPropagation(); if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("select")) return;

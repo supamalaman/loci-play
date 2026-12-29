@@ -28,7 +28,7 @@
       if (shp === "radius") {
         const out = [];
         for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
-          const [bx, by] = m.area.body ? nearTile(a, x, y) : [a.x, a.y], d = dist(s, bx, by, x, y); if (d > 0 && d <= m.area.radius) out.push([x, y]);   // body: measured from every tile of a wide caster (Late Fees)
+          const [bx, by] = m.area.body ? nearTile(a, x, y) : [a.x, a.y], d = dist(s, bx, by, x, y); if (d > (m.area.inner || 0) && d <= m.area.radius) out.push([x, y]);   // body: measured from every tile of a wide caster (Late Fees)
         }
         return out;
       }
@@ -95,6 +95,7 @@
           if (!m.scribedEffects?.some(e=>e.key==="reveal") && occ && !occ.defeated && Stealth?.concealed(occ) && !Stealth?.markerEats(s, occ) && !ClassRuntime?.Martial?.seesHidden?.(a) && !(hasTrait?.(a, "gyoEyes") && dist(s, a.x, a.y, occ.x, occ.y) <= 3) && !(hasTrait?.(a, "nightSighted") && H.isNight?.(s) && dist(s, a.x, a.y, occ.x, occ.y) <= 3))
             return { ok: false, error: `${occ.name} cannot be seen (Concealed).` };
         }
+        if (tx != null && !["self", "ally", "tile"].includes(m.target) && (m.area?.shape || "single") === "single") { const no = H.TitanSlayer?.unseen(s, a, actorAt(s, tx, ty)); if (no) return { ok: false, error: no }; }   // the Mech's pilot, hiding: no single-target technique, however it travels
         if (m.effect === "markTrace") return H.States.traceTarget(s, a, m, [tx, ty]);
         // Big units (Mala, 2026-10-27: "they can be targeted from any tile theyre standing on"): a single-target technique
         // aimed at any tile of a multi-tile unit aims at that unit's best tile — in reach and in sight first, then the

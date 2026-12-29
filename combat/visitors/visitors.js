@@ -153,7 +153,7 @@
  }
  const hold=(s,a,H)=>{   // the ship never leaves its landing tile; a watching agent plants its feet
   const g={type:"guard",actor:a.id};   // a state that refuses Guard (Lured) is asked first: the rules would reject it (Gunwale BD, 2026-11-14, F1 sweep: SC09 seed 41)
-  if(!a.guardUsedThisTurn&&a.tempo>=s.rules.actionCosts.guard&&H.apply(s,g,{preview:true}).ok)return g;
+  if(!a.guardUsedThisTurn&&a.tempo>=H.guardAp(s,a)&&H.apply(s,g,{preview:true}).ok)return g;
   return {type:a.tempo>0?"stall":"end",actor:a.id};
  };
  // Turn decisions for the crew. Null falls through to ordinary AI (a hostile grey fights; atWar bounds it).

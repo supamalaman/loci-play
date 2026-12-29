@@ -66,6 +66,7 @@
   const TOWN = root.ConceptCombatTown || null;   // town/town.js: the walker, for the Pond and the Mind Palace
   const PLACES = root.ConceptCombatTownScreen || null;   // town/town-screen.js: the town as one screen, the main menu (docs/town-hub.md)
   const XM = root.ConceptCombatChristmas || null;   // christmas/encounter.js: the Christmas Villain and his daughter, behind their own button (R-20261220-14)
+  const XI = root.ConceptCombatInvasion || null;   // invasion/encounter.js: the Invasion's opening, on the Events menu (claude-invasion-event-spec IV1)
   const XC = root.ConceptCombatCataclysm || null;   // cataclysm/encounter.js: Protect Pip, behind its own button (muse-cartoon-cataclysm-spec#CC1)
   const MP = root.ConceptCombatMiniPlayer || null;   // cutscenes/mini-player.js: Cryptobiosphere rise popup (R-20261223-112)
   const SW = root.ConceptCombatSecretWarrior || null;   // modes/secret-warrior.js: the Tallyman's own fight (revealed 2026-10-20)
@@ -1370,7 +1371,7 @@
       U.focusPanel = id; showSetup(); };   // a panel of the setup card, alone (Mala, 2026-10-27: "all three of these open the same window")
     const ROOMS = {
       scenarios: () => panel("scenarios"), custom: () => { U.setupEncounter = "rosterScrimmage"; panel("scenarios"); }, threat: () => panel("threat"), character: () => panel("character"),
-      random: () => openRandomPack(), secret: () => startSafely({ encounter: featuredSecret.ENCOUNTER, opener: "player" }), bossRush: () => startBossRush(), christmas: () => startChristmas(), cataclysm: () => startCataclysm(),   // the events (events/events.js) start here from every door
+      random: () => openRandomPack(), secret: () => startSafely({ encounter: featuredSecret.ENCOUNTER, opener: "player" }), bossRush: () => startBossRush(), christmas: () => startChristmas(), invasion: () => startInvasion(), cataclysm: () => startCataclysm(),   // the events (events/events.js) start here from every door
       board: () => showBoard(), dive: () => showDive("town", startSafely), square: () => showBusk("town"), story: (back) => showStory(back), school: () => showSchool("town"),   // Sunken ruins R5: the dive gets startSafely for its guardian
       courthouse: () => showCourthouse(), codex: () => showCodex(), sheet: () => showSheet("town"), camp: () => showAllyCamp(), palace: () => showPalace("town"), save: () => openSaveFile(),
       account: () => showAccount(), hall: () => showHall(), workshop: () => showWorkshopHub("town"), lab: () => showLab(), museum: () => showMuseum(),
@@ -1512,13 +1513,15 @@
     }   // Mind Palace MP1: walk the hall, talk to the residents, leave by the gate (codex-mind-palace-visit-spec)
     // Allyship AS2 (muse-allyship-spec): the camp, and the one line that says who is waiting there (R-20261222-72).
     const allyPerson = (id) => { const ch = C.characters[id] || C.rules.companions?.[id] || W?.data.monsters[id], sprite = (C.characters[id] ? chosenSprite(id) : ch?.sprite) || id; return { name: ch?.name || id, sprite, scale: mapScale(sprite, ch?.size) }; };   // a companion wears its own art, never its id; the Sasquatch is a wild creature. scale: their size on the battle map (R-20261227-10)
+    // Their whole sheet, for the Camp (R-20261227-55): the card a click shows in battle, from the same code. It never mentions a bond.
+    const allySheet = (id) => { const HC = root.ConceptCombatHover; return HC?.campCard ? HC.windowHtml(HC.campCard(E, id, { content: C, insight: INS, wild: W?.data?.monsters, items: Loot?.data, parley: PY }), esc) : ""; };
     function campNotice() {
       const UI = root.ConceptCombatAllyCamp, call = UI && !testBattle() && !U.practiceBattle ? UI.called(U.account) : null;
       return call ? `<button type="button" class="cc-camp-notice" data-camp-notice>${esc(UI.callLine(allyPerson(call.id).name))}</button>` : "";
     }
     function showAllyCamp(to = {}) {
       const ov = $("ccOverlay"), UI = root.ConceptCombatAllyCamp; U.mode = "town"; stopAi(); host.classList.add("cc-setting-up"); ov.hidden = false; ov.classList.add("cc-town-host");
-      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, person: allyPerson, Town: TOWN, walker: townWalker(), plays: !testBattle(), bead: to.bead === true, back: () => showTown() });
+      UI.mount(ov, { account: () => U.account, setAccount: (a) => { U.account = a; saveAccount(); }, person: allyPerson, sheet: allySheet, Town: TOWN, walker: townWalker(), plays: !testBattle(), bead: to.bead === true, back: () => showTown() });
     }
     function showDive(from = "town", start) {
       const ov = $("ccOverlay"), UI = root.ConceptCombatDiveUI; U.mode = "town"; stopAi(); ov.hidden = false;
@@ -2579,6 +2582,11 @@
       }).join("");
       return `<section class="cc-gaia-regard cc-pacts"><h3>Summon pacts · ${Object.keys(store.pacts).length}/${PC.PACT.cap}</h3>${rows}<p class="cc-muted">Sign once, call mid-battle from the Summons menu — no question, full bond. Dismiss cleanly to build standing (every 5 clean calls: 10% off, max 30%). Catch your own summon in an area attack that damages terrain and the pact breaks: blacklisted, marked, re-sign at double Seeds.</p></section>`;
     }
+    const rigCost = (r) => [
+      ...Object.entries(r.parts).map(([k, n]) => `${n} ${k} parts`),
+      ...Object.entries(r.vessels || {}).map(([k, n]) => `${n} ${SL?.VESSEL_NAME?.[k] || k}`),
+      `${r.fee} Seeds`
+    ].join(" + ");
     function kilnBoard() {
       if (!KR) return "";
       const p = U.account.parts || {}, v = U.account.vessels || {};
@@ -2593,8 +2601,24 @@
       const charmRow = ch ? `<li><b>Orgonite charm</b> <small>${ch.orgonite} orgonite + ${ch.fee} Seeds</small> <button type="button" class="cc-item" data-kiln-charm="1" ${gotC.max < 1 ? "disabled" : ""} title="${esc(OG ? OG.COPY.charmHelp : "")}">Cast orgonite charm</button>${gotC.max < 1 ? ` <span class="cc-muted">short: ${esc(gotC.short)}</span>` : ""}</li>` : "";
       const cape = KR.CAPE, capeNow = cape ? Loot.featherCapeState(U.account) : null, held = U.account.feathers || 0;
       const capeWhy = capeNow ? { owned: "you own one, in good repair", inMuseum: "yours rests in the Museum", feathers: `short: ${cape.feathers - held} more feather${cape.feathers - held === 1 ? "" : "s"}`, seeds: "short: seeds" }[capeNow.short] : "";
-      const capeRow = cape && (held > 0 || capeNow.owned) ? `<li><b>Feather cape</b> <small>${cape.feathers} feathers + ${cape.fee} Seeds · stash ${held}</small> <button type="button" class="cc-item" data-kiln-cape="1" ${capeNow.short ? "disabled" : ""} title="${esc(Loot.data.equipment[cape.id].text)} Feathers come from ducks, chickens and moa that fall in battle.">${capeNow.owned ? "Mend" : "Sew"} feather cape</button>${capeWhy ? ` <span class="cc-muted">${esc(capeWhy)}</span>` : ""}</li>` : "";   // loop 1a222d1b1a1
-      return `<section class="cc-gaia-regard cc-kiln" data-counter="kiln"><h3>Kiln · parts ${p.common || 0}c/${p.uncommon || 0}u/${p.rare || 0}r</h3><ul>${rows}${orgRow}${charmRow}${capeRow}</ul>${flux ? `<p class="cc-muted">Flux on: each firing spends 1 orgonite instead of its Seeds fee (${og} left).</p>` : ""}<p class="cc-muted">Parts come from battlefield salvage and the field shop. Firing is exact — no luck, just ledger.</p></section>`;
+      const capeRow = cape && (held > 0 || capeNow.owned) ? `<li><b>Feather cape</b> <small>${cape.feathers} feathers + ${cape.fee} Seeds · stash ${held}</small> <button type="button" class="cc-item" data-kiln-cape="1" ${capeNow.short ? "disabled" : ""} title="${esc(Loot.data.equipment[cape.id].text)} Feathers come from ducks, chickens and moa that fall in battle.">${capeNow.owned ? "Mend" : "Sew"} feather cape</button>${capeWhy ? ` <span class="cc-muted">${esc(capeWhy)}</span>` : ""}</li>` : "";
+      // Keep the tier prices in sight without making the player scroll past every card to reach the stall.
+      const rigs = Object.entries(Loot.data.equipment).filter(([, g]) => g.kind === "rig");
+      const rigSection = Object.entries(KR.RIGS || {}).map(([tier, recipe]) => {
+        const ids = rigs.filter(([id]) => KR.rigTier(id) === tier);
+        if (!ids.length) return "";
+        const cost = esc(rigCost(recipe));
+        const cards = ids.map(([id, gear]) => {
+          const got = KR.rigAssemblable(U.account, id);
+          const verb = got.mend ? "Mend rig" : "Assemble a rig";
+          const why = got.reason ? ` <span class="cc-muted">${esc(got.reason)}</span>` : "";
+          return `<li><div class="cc-item-with-icon">${itemIcon(id, gear.name)}<div><b>${esc(gear.name)}</b> <small>${esc(gear.rarity)} · ${esc(gear.text)}</small></div></div>
+            <button type="button" class="cc-item" data-kiln-assemble="${esc(id)}" ${got.max ? "" : "disabled"} aria-label="${verb} · ${esc(gear.name)} · ${cost}">${verb} · ${cost}</button>${why}</li>`;
+        }).join("");
+        const name = tier[0].toUpperCase() + tier.slice(1);
+        return `<li><details data-kiln-rigs="${tier}" ${U.kilnRigOpen?.[tier] ? "open" : ""}><summary><b>Assemble a rig · ${name}</b> <small>${cost}</small></summary><ul>${cards}</ul></details></li>`;
+      }).join("");
+      return `<section class="cc-gaia-regard cc-kiln" data-counter="kiln"><h3>Kiln · parts ${p.common || 0}c/${p.uncommon || 0}u/${p.rare || 0}r</h3><ul>${rows}${orgRow}${charmRow}${capeRow}${rigSection}</ul>${flux ? `<p class="cc-muted">Flux on: each vessel firing spends 1 orgonite instead of its Seeds fee (${og} left).</p>` : ""}<p class="cc-muted">Parts come from battlefield salvage and the field shop. Firing is exact — no luck, just ledger.</p></section>`;
     }
     function stallBoard() {
       if (!MK || !SL) return "";
@@ -2899,6 +2923,17 @@
         if (!r.ok) { U.keeperCounter = "kiln"; mountKeeper(ov, "ledgerHouse", { ...ledgerCounterFacts(), counter: "kiln" }); root.ConceptCombatKeeperUI?.say(/^(orgonite|seeds|owned)$/.test(String(r.short)) ? "refuse" : "err"); return flashTip(r.reason || r.short); }
         U.keeperCounter = "kiln"; redo({ ...r, lines: ["Cast 1 × orgonite charm."] }); root.ConceptCombatKeeperUI?.say("buy"); });
       ov.querySelectorAll("[data-kiln-cape]").forEach(b => b.onclick = () => redo(Loot.sewFeatherCape(U.account), ["kiln", "buy", "refuse"]));
+      ov.querySelectorAll("[data-kiln-rigs]").forEach(group => {
+        group.ontoggle = () => { (U.kilnRigOpen ||= {})[group.dataset.kilnRigs] = group.open; };
+      });
+      ov.querySelectorAll("[data-kiln-assemble]").forEach(b => b.onclick = () => {
+        const id = b.dataset.kilnAssemble, r = KR.assembleRig(U.account, id);
+        if (r.ok) {
+          const verb = r.granted.repaired ? "Mended" : "Assembled";
+          r.lines = [`${verb} ${Loot.data.equipment[id].name} · ${rigCost(r.recipe)}.`, ...r.granted.lines];
+        }
+        redo(r, ["kiln", "buy", "refuse"]);
+      });
       ov.querySelectorAll("[data-kiln-flux]").forEach(b => b.onclick = () => { U.kilnFlux = !U.kilnFlux; U.keeperCounter = "kiln"; showAccount(); });
       ov.querySelectorAll("[data-stall-orgonite]").forEach(b => b.onclick = () => redo(MK.sellOrgonite(U.account, b.dataset.stallOrgonite, Math.random(), stallTalk()), ["stall", "buy", "refuse"]));   // Kaikeyi (S3)
       ov.querySelectorAll("[data-stall-charm]").forEach(b => b.onclick = () => redo(MK.sellOrgoniteCharm(U.account, b.dataset.stallCharm, Math.random(), stallTalk()), ["stall", "buy", "refuse"]));
@@ -3326,7 +3361,9 @@
     // the encounter (loop 1a2191921bd). Returns null when the encounter is not a scenario id.
     function scenarioForcedOpts(E, SCN, buildBase, scn, encounter, seed, opener) {
       if (!encounter || !SCN || !SCN.SCENARIOS || !SCN.SCENARIOS[encounter] || typeof SCN.apply !== "function") return null;
-      return { ...SCN.apply(buildBase(), encounter, seed, scn), startingActor: opener || "player" };
+      const fight = SCN.apply(buildBase(), encounter, seed, scn);
+      if (fight?.rules?.scenario?.openingOffer) return fight;   // keep the lesson's speaker when autostart defaults to the player
+      return { ...fight, startingActor: opener || "player" };
     }
     function start(o) {
       root.ConceptCombatCartoon?.clearCache?.();   // AB1b: a new fight drops disposable cartoon textures
@@ -3342,7 +3379,7 @@
       const privateMode = secretModeFor(encounter);
       const escape = encounter === "escapeShip";
       const squadFight = encounter === "hitSquadTeam" && !o?.randomEncounter;
-      const gameMode = encounter === "warfare" ? "warfare" : encounter === XC?.ENCOUNTER ? "scenario" : squadFight || encounter === "bossRush" || encounter === XM?.ENCOUNTER || encounter === "secretWarrior" || privateMode ? "classic" : escape ? "escape" : ov.querySelector("#ccGameMode")?.value || "classic";
+      const gameMode = encounter === "warfare" ? "warfare" : encounter === XC?.ENCOUNTER ? "scenario" : squadFight || encounter === "bossRush" || encounter === XM?.ENCOUNTER || encounter === XI?.ENCOUNTER || encounter === "secretWarrior" || privateMode ? "classic" : escape ? "escape" : ov.querySelector("#ccGameMode")?.value || "classic";
       if (opts.onEncounterChange) opts.onEncounterChange(encounter);
       const preset = o && typeof o.loadout === "string" ? LOADOUTS[o.loadout] : null;
       const created = preset ? { ...U.character, ...preset } : U.character;
@@ -3364,6 +3401,7 @@
         passives: Loot?.passives(U.account) || {}, ...cardsLoadout() };
       const rush = encounter === "bossRush" && BR;
       const christmas = !!XM && encounter === XM.ENCOUNTER;   // the Christmas Event: only its own button starts it, as often as the player likes (R-20261220-14, -15)
+      const invasion = !!XI && encounter === XI.ENCOUNTER, staged = christmas ? XM : invasion ? XI : null;   // staged: an event with its own cast and ground
       const sealedMode = encounter === "secretWarrior" ? SW : privateMode;
       const sealed = sealedMode?.battleOptions({ seed: (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0,
         ...(sealedMode === SW && SW ? { ally: ov.querySelector("#ccRushAlly")?.value || null } : {})
@@ -3371,7 +3409,7 @@
       // Boss rush: Continue fighting carries the run on; anything else starts a new one with a fresh seed.
       if (rush && !o?.rushContinue) U.rushAlly = ov.querySelector("#ccRushAlly")?.value ?? U.rushAlly ?? "";   // the ally is chosen once per run
       if (rush) { U.rush = o?.rushContinue && U.rush && U.rush.index < U.rush.ids.length ? U.rush : BR.begin((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0, { ally: U.rushAlly || null }); U.rushOutcome = null; }
-      let seed = sealed ? sealed.seed : rush ? BR.battleOptions(U.rush).seed : squadFight || rosterMode || christmas || encounter === "warfare" || escape || (o && o.randomEncounter) ? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) : 0;
+      let seed = sealed ? sealed.seed : rush ? BR.battleOptions(U.rush).seed : squadFight || rosterMode || staged || encounter === "warfare" || escape || (o && o.randomEncounter) ? ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) : 0;
       const terrainPicker = ov.querySelector("#ccTerrain");
       const terrainChoice = (terrainPicker || {}).value || "random";
       const practice = !!o?.setupOpts?.focusedDreamTest;
@@ -3388,27 +3426,29 @@
       }) : undefined;
       const presetParticipants = encounter === "warfare" ? C.encounters.warfare.actors : escape ? C.encounters.escapeShip.actors : sealed ? sealed.participants : rush ? BR.battleOptions(U.rush).participants : participants;
       const knownPeople = () => ({ foughtBeside: U.account.foughtBeside || [], talkedDown: U.account.talkedDown || [], familiarFaces: U.account.perks?.familiarFaces || 0 });   // random-events.js knownAllies
-      const scnCtx = () => ({ ...knownPeople(), wins: U.account.wins || 0, recent: SCN ? SCN.recentTags(U.account.history) : [], lastArena: (U.account.history || []).slice(-1)[0]?.arena || null, board: acceptedPosting(), forceChain: !!o?.workTheJob, G, V, Climate, rules: C.rules, characters: C.characters, subfactions: C.subfactions, mainCharacter: mainClass(), RandomEvents: root.ConceptCombatRandomEvents, eventParticipantsFor: E.eventParticipantsFor, W, Pickups: root.ConceptCombatPickups, encounters: C.encounters, warfareEventOptions: E.warfareEventOptions, foughtBeside: U.account.foughtBeside || [] });
+      // R-c: the account writer puts the distinct-boss rank on this loadout. A rolled base may still become a theme or scenario.
+      const respectLevel = playerLoadout.passives?.bossRespect || 0;
+      const scnCtx = () => ({ ...knownPeople(), wins: U.account.wins || 0, recent: SCN ? SCN.recentTags(U.account.history) : [], lastArena: (U.account.history || []).slice(-1)[0]?.arena || null, board: acceptedPosting(), forceChain: !!o?.workTheJob, G, V, Climate, rules: C.rules, characters: C.characters, subfactions: C.subfactions, mainCharacter: mainClass(), RandomEvents: root.ConceptCombatRandomEvents, eventParticipantsFor: E.eventParticipantsFor, W, Pickups: root.ConceptCombatPickups, encounters: C.encounters, warfareEventOptions: (drawSeed, ctx) => E.warfareEventOptions(drawSeed, { ...ctx, respectLevel }), foughtBeside: U.account.foughtBeside || [] });
       const chosen = o && o.randomEncounter ? (SCN ? SCN.choose(seed, scnCtx()) : { kind: THB?.roll(seed) ? "theme" : "plain", id: THB?.roll(seed) || null }) : null;   // one draw per battle: theme (one in three, R-20261126-05), scenario, or plain
       const themeRoll = chosen?.kind === "theme" ? chosen.id : null;   // themed battles: the roll keeps the hero side, terrain and weather
       U.theme = null; U.themeMidShown = false; U.dispatchPlayed = false; U.filmsShown = {};
       U.villainOffered = false; U.villainFailed = false; U.villainLogAt = 0; U.villainHold = false;
       U.miniLogAt = 0; retireMini();
-      const rolled = (drawSeed = seed) => { const b = E.randomEncounterOptions(drawSeed, playerLoadout, terrainChoice, { ...knownPeople(), everything: squadFight || !!o?.everything, mainCharacter:mainClass(), crewRep: { ...(U.account.crewRep || {}) }, accountLevel: U.account?.level, allowTeamMeeting: chosen?.kind === "plain" }); return SCN ? SCN.prepare(b, drawSeed, scnCtx()) : b; };   // prepare: the map used last battle is skipped once; crewRep: the save's standing weighs the starting ally (CS3); R-20261220-33: singles at 15, teams only on plain rolls at 30
-      U.setupOpts = christmas ? { ...XM.battleOptions({ seed, main: mainClass() }), loadouts: { player: playerLoadout }, ...(G ? { arenaData: V ? V.populate(G.designed(XM.ARENA), { seed }) : G.designed(XM.ARENA) } : {}) } : o && o.randomEncounter ? (o.tandemTrial ? SM.Trial.options(o.tandemTrial, seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : o.emissaryTrial ? root.ConceptCombatRoomOfTrials.emissaryBattleOptions(seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : themeRoll ? THB.apply(rolled(), themeRoll, seed) : chosen?.kind === "scenario" ? SCN.apply(rolled(), chosen.id, seed, { ...scnCtx(), tier: chosen.tier }) : rolled())
+      const rolled = (drawSeed = seed) => { const b = E.randomEncounterOptions(drawSeed, playerLoadout, terrainChoice, { ...knownPeople(), everything: squadFight || !!o?.everything, mainCharacter:mainClass(), crewRep: { ...(U.account.crewRep || {}) }, accountLevel: U.account?.level, allowTeamMeeting: chosen?.kind === "plain", allowRespectCounters: chosen?.kind === "plain", respectLevel }); return SCN ? SCN.prepare(b, drawSeed, scnCtx()) : b; };   // prepare: the map used last battle is skipped once; crewRep: the save's standing weighs the starting ally (CS3); R-20261220-33: singles at 15, teams only on plain rolls at 30
+      U.setupOpts = staged ? { ...staged.battleOptions({ seed, main: mainClass() }), loadouts: { player: playerLoadout }, ...(G ? { arenaData: V && !invasion ? V.populate(G.designed(staged.ARENA), { seed }) : G.designed(staged.ARENA) } : {}) }   /* nothing grows on the asteroid */ : o && o.randomEncounter ? (o.tandemTrial ? SM.Trial.options(o.tandemTrial, seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : o.emissaryTrial ? root.ConceptCombatRoomOfTrials.emissaryBattleOptions(seed, { E, Scenarios: SCN, ctx: scnCtx(), loadout: playerLoadout, mainCharacter: mainClass() }) : themeRoll ? THB.apply(rolled(), themeRoll, seed) : chosen?.kind === "scenario" ? SCN.apply(rolled(), chosen.id, seed, { ...scnCtx(), tier: chosen.tier }) : rolled())
         : squadFight ? SCN.drawTeam(rolled, seed, scnCtx())
         : scenarioForcedOpts(E, SCN, rolled, scnCtx(), encounter, seed, opener) || { encounter, startingActor: opener, seed, randomizeNPCs: rosterMode || encounter === "warfare", participants: presetParticipants || undefined, loadouts: { player: playerLoadout }, ...(warfareWild ? { initialWild: warfareWild } : {}), ...(resolvedArena ? { arenaData: resolvedArena } : {}) };
       if (encounter === XC?.ENCOUNTER && U.setupOpts) U.setupOpts.encounter = encounter;   // Protect Pip: the battle carries its encounter (the scenario apply keeps the rolled base's randomEncounter, which blinds the film and replay buttons)
       if (squadFight) seed = U.setupOpts.seed;
       if (o && o.tandemTrial && !U.setupOpts) throw new Error("The Trial could not be set up on this seed. Try again.");   // Tandem T2c: Trial.options found no seed the scenario takes (startSafely restores the account)
       if (o && o.emissaryTrial && !U.setupOpts) throw new Error("The chamber could not be set up on this seed. Try again.");   // RT1b: emissaryBattleOptions found no seed the scenario takes (same restore)
-      if (encounter === "warfare" && !(o && o.randomEncounter)) Object.assign(U.setupOpts, E.warfareEventOptions(seed, { ...knownPeople(), mainCharacter: mainClass() }));   // scaled-up events, aggressive reinforcements
+      if (encounter === "warfare" && !(o && o.randomEncounter)) Object.assign(U.setupOpts, E.warfareEventOptions(seed, { ...knownPeople(), mainCharacter: mainClass(), respectLevel }));   // scaled-up events, aggressive reinforcements
       U.setupOpts.mode = (o && o.randomEncounter && U.setupOpts.mode) || gameMode;
       if (!squadFight && U.setupOpts.theme?.id === "scenario-hitSquadTeam") opts.onEncounterChange?.("hitSquadTeam");
       U.theme = U.setupOpts.theme || null;   // themed battle: Arantxa narrates its open, mid-fight and result beats
       if (rush) { const r = BR.battleOptions(U.rush); Object.assign(U.setupOpts, { bossRush: true, title: r.title, startingActor: r.startingActor }); }
       // IX2: one plain random battle in six has a weapon stand. A theme, a scenario, the Team Fight, a trial or a caller's own setup has a plan of its own.
-      if (chosen?.kind === "plain" && !U.theme && !christmas && !squadFight && !o.tandemTrial && !o.emissaryTrial && !o.setupOpts && V && G && IX) U.setupOpts = IX.placeStand(U.setupOpts, seed, { V, G, hash: root.ConceptCombatRandomEvents.hash });
+      if (chosen?.kind === "plain" && !U.theme && !staged && !squadFight && !o.tandemTrial && !o.emissaryTrial && !o.setupOpts && V && G && IX) U.setupOpts = IX.placeStand(U.setupOpts, seed, { V, G, hash: root.ConceptCombatRandomEvents.hash });
       if (sealed) {
         const { title, startingActor, sealedFight, encounterRuntime, rules } = sealed;
         Object.assign(U.setupOpts, { title, startingActor, ...(sealedFight ? { sealedFight } : {}),
@@ -3445,7 +3485,7 @@
       U.setupOpts.beads = (U.account.beads || []).map((b) => ({ ...b })); U.setupOpts.beastSummons = (U.account.beastSummons || []).map((b) => ({ ...b })); U.setupOpts.fruit = root.ConceptCombatFruit?.battleOpts(U.account) || null;   // beads kept from earlier battles; fixed at the start so a resumed battle replays the same
       U.setupOpts.tenant = U.setupOpts.tenant?.borrowed ? U.setupOpts.tenant : practice || U.wasTestBattle ? null : root.ConceptCombatTenancy?.battleOpts(U.account)?.tenant || null;   // Exile tenancy (T0a): the main tenant rides into every real battle
       if (root.ConceptCombatFruit?.RULES.respec) U.setupOpts.fruitWorld = { held: root.ConceptCombatFruit.battleOpts(U.account)?.id || null }; else delete U.setupOpts.fruitWorld;   // respec S4c: the anime orbit knows the feat model is on and which fruit you hold
-      { const enc = !practice && !christmas && root.ConceptCombatFruit ? root.ConceptCombatFruit.encounterFor(U.account, { seed }) : { hunter: null, rival: null }; if (U.setupOpts.rules?.sumo?.picks) enc.hunter = enc.rival = null;   /* TR2: nobody else walks into a pick bout */ U.setupOpts.hunter = enc.hunter; if (enc.rival && o && o.randomEncounter && !testBattle()) U.setupOpts.rival = enc.rival; else delete U.setupOpts.rival; }   // a rival eater only in a real random battle (not story, practice, test or autoplay)   // OP1 §6: a posted head draws a hunter, ~1 real battle in 8 (practice draws none)
+      { const enc = !practice && !staged && root.ConceptCombatFruit ? root.ConceptCombatFruit.encounterFor(U.account, { seed }) : { hunter: null, rival: null }; if (U.setupOpts.rules?.sumo?.picks) enc.hunter = enc.rival = null;   /* TR2: nobody else walks into a pick bout */ U.setupOpts.hunter = enc.hunter; if (enc.rival && o && o.randomEncounter && !testBattle()) U.setupOpts.rival = enc.rival; else delete U.setupOpts.rival; }   // a rival eater only in a real random battle (not story, practice, test or autoplay)   // OP1 §6: a posted head draws a hunter, ~1 real battle in 8 (practice draws none)
       { const ids = Object.keys(U.account.allies?.list || {}); if (ids.length) U.setupOpts.earnedAllies = ids; else delete U.setupOpts.earnedAllies; }   // AL2: who no foe can turn (engine/kaipo.js)
       U.setupOpts.orderCarry = root.ConceptCombatOrders && !practice ? root.ConceptCombatOrders.carryOpts(U.account) : null;   // talk orders: trust rides whole, respect rides halved
       U.setupOpts.crewRep = U.setupOpts.seedCrewRep || (practice || testBattle() ? null : { ...(U.account.crewRep || {}) });   // Reputation R1b (muse-reputation-ledger-spec, R-20261130-39): the save's crew standing rides into a real battle (engine/ledgers.js carryOrder seeds s.crewRep); a scenario seed (Word Travels, CS3) rides instead
@@ -3457,7 +3497,7 @@
         const worst = practice || testBattle() ? null : root.ConceptCombatCourtRecord?.priors(U.account.record)[0] || null;
         const second = law <= -3 && worst ? root.ConceptCombatCourtRecord?.priors(U.account.record, 2)[1] || null : null;
         U.setupOpts.courtPrior = worst || law ? { ...(worst || {}), law, ...(second ? { second } : {}) } : null;
-        const Rec = root.ConceptCombatCourtRecord, own = !o?.randomEncounter || o.setupOpts || christmas || squadFight || o.tandemTrial || o.emissaryTrial;   // LI4: a battle with a plan of its own gets no visit
+        const Rec = root.ConceptCombatCourtRecord, own = !o?.randomEncounter || o.setupOpts || staged || squadFight || o.tandemTrial || o.emissaryTrial;   // LI4: a battle with a plan of its own gets no visit
         const warrant = practice || testBattle() || own ? null : Rec?.fbiVisit(U.account, { seed, kind: chosen?.kind, theme: themeRoll });
         if (warrant) {   // the FBI comes, and the court hears that charge first
           const other = second && [worst, second].find((e) => e.id !== warrant.id);
@@ -3539,7 +3579,7 @@
       // Disheartened (R-20261128-04): dropLoading and openNarration both clear narrationHold, so the popup
       // waits until after those, then holds pump until OK.
       const beginFight = () => {
-        if (christmasFilm("arrive", beginFight) || cataclysmFilm("arrive", beginFight) || christmasSpeech(beginFight)) return;
+        if (christmasFilm("arrive", beginFight) || invasionFilm("arrive", beginFight) || cataclysmFilm("arrive", beginFight) || christmasSpeech(beginFight) || invasionSpeech(beginFight)) return;
         const afterPopup = () => offerVillainSpeech(() => pump());
         if (U.disheartenedPopup) {
           const text = U.disheartenedPopup; U.disheartenedPopup = null;
@@ -3577,7 +3617,11 @@
         sprite: (unit) => popupSprite(unit, "idle"), flip: (key, right) => shouldFlipSprite(key, right),
         pose: stagePose, skip: () => closeAttackPopup(),
         scale: stageScale,
-        openMap: () => { surfaceUI = null; U.surface = false; delete U.s.faceToFace; render(); }, teach: !!U.forumTeach };
+        openMap: () => {
+          const a = { type: "openMap", actor: controlledId(U.s) }, was = U.s, r = E.apply(was, a);
+          if (r.ok) { U.s = r.state; U.actions.push(a); if (TP && U.tapeRec) TP.noteAction(U.tapeRec, was, a); store.set(LAST_KEY, { setup: U.setupOpts, actions: U.actions }); }   // recorded, so a replay opens it too
+          surfaceUI = null; U.surface = false; render();
+        }, teach: !!U.forumTeach };
     }
     // Forum (FORUM.md section 5): one foe on open ground, the surface showing. o.seed, o.setupOpts and o.teach are for tests and later arenas.
     // The answer panel's words for an attack nobody announced: there is no dodge to offer, except to a fighter nothing is sudden for (SA1).
@@ -3741,7 +3785,7 @@
         popup.querySelectorAll(".cc-duel-art[data-key]").forEach(img=>{const isAttacker=!!img.closest(".attacker");img.style.transform=`scaleX(${shouldFlipSprite(img.dataset.key,isAttacker)?-1:1})`;});
         return;
       }
-      popup.innerHTML=`<section class="cc-duel ${scene.melee?"melee":"ranged"}"><header><div><small>${scene.melee?"MELEE":"RANGED"}</small><h2>${esc(scene.name)}</h2></div><button type="button" id="ccAttackSkip" title="Skip this attack animation (Escape)">Skip ›</button></header><div class="cc-duel-stage">${fighter(scene.source,"attacker",actorPose,scene.ability)}<div class="cc-duel-flight" aria-hidden="true"><span>✦</span></div><div class="cc-duel-targets">${scene.targets.slice(0,3).map(t=>fighter(t.before,t.stoneBroke?"defender has-stone":"defender").replace(/<\/div>$/,t.stoneBroke?`${STONE_BREAK}</div>`:"</div>")).join("")}</div></div><div class="cc-duel-results" aria-live="polite">${scene.targets.map(t=>`<span${t.warded?' class="is-warded"':""}>${esc(t.before.name)} ${t.warded?`<b class="cc-ward-took">WARD −${Math.round(t.warded)}</b> · `:""}${t.stoneBroke?`<b class="cc-stone-took">Runestone broke</b> · `:""}<b>${t.amount>0?`−${Math.round(t.amount)} LF`:"No damage"}</b> · ${Math.round(t.before.lf)} → ${Math.round(t.after.lf)}${t.wardBroke?" · Ward broken":""}${t.after.defeated?" · Down":""}</span>`).join("")}</div></section>`;
+      popup.innerHTML=`<section class="cc-duel ${scene.melee?"melee":"ranged"}"><header><div><small>${scene.melee?"MELEE":"RANGED"}</small><h2>${esc(scene.name)}</h2></div><button type="button" id="ccAttackSkip" title="Skip this attack animation (Escape)">Skip ›</button></header><div class="cc-duel-stage">${fighter(scene.source,"attacker",actorPose,scene.ability)}<div class="cc-duel-flight" aria-hidden="true"><span>✦</span></div><div class="cc-duel-targets">${scene.targets.slice(0,3).map(t=>fighter(t.before,t.stoneBroke?"defender has-stone":"defender").replace(/<\/div>$/,t.stoneBroke?`${STONE_BREAK}</div>`:"</div>")).join("")}</div></div><div class="cc-duel-results" aria-live="polite">${scene.targets.map(t=>`<span${t.warded?' class="is-warded"':""}>${esc(t.before.name)} ${t.warded?`<b class="cc-ward-took">WARD −${Math.round(t.warded)}</b> · `:""}${t.stoneBroke?`<b class="cc-stone-took">Runestone broke</b> · `:""}<b>${t.amount>0?`−${Math.round(t.amount)} LF`:"No damage"}</b> · ${Math.round(t.before.lf)} → ${Math.round(t.after.lf)}${t.wardBroke?" · Ward broken":""}${t.after.pocketed?" · Shrunk to a marble":t.after.defeated?" · Down":""}</span>`).join("")}</div></section>`;
       $("ccAttackSkip").onclick=closeAttackPopup;
       popup.querySelectorAll(".cc-duel-art[data-key]").forEach(img=>{const isAttacker=!!img.closest(".attacker");img.style.transform=`scaleX(${shouldFlipSprite(img.dataset.key,isAttacker)?-1:1})`;});
     }
@@ -3785,8 +3829,8 @@
         // A Warden can choose Guard in the response window. It was absent in
         // the snapshot before the reply but already reduced the incoming hit.
         const guarding = t.after.status?.guard && isWardenSkin(duelSprite(t.before), t.before);
-        const pose = POSES ? POSES.hitPose({ defeated:t.after.defeated, status:t.before.status, guarding, warded:t.warded||(t.stoneBroke?1:0), amount:t.amount })
-          : t.after.defeated ? "knocked-out" : "block";
+        const pose = POSES ? POSES.hitPose({ defeated:t.after.defeated && !t.after.pocketed, status:t.before.status, guarding, warded:t.warded||(t.stoneBroke?1:0), amount:t.amount })
+          : t.after.defeated && !t.after.pocketed ? "knocked-out" : "block";
         setPose(img, t.before, phase >= 850 ? pose : "idle");
       });
       // Every pose shares idle's pixel scale; horizontal knockout art must stay low.
@@ -4862,7 +4906,7 @@
         if (ch === "=") { g.strokeStyle = "#c7bca966"; g.lineWidth = 2; g.beginPath(); g.moveTo(px + 3, py + th * .75); g.lineTo(px + tw - 3, py + th * .75); g.stroke(); }
         const f = o.fill.get(k([x, y])); if (f) { g.fillStyle = f; roundRect(px + 2, py + 2, tw - 4, th - 4, 5); g.fill(); }
         if (o.ring.has(k([x, y]))) { g.strokeStyle = "#ffe08a"; g.lineWidth = 2.5; roundRect(px + 4, py + 4, tw - 8, th - 8, 4); g.stroke(); }
-        if (pillar && !(root.FX3 && FX3.holds(x, y))) drawPillar(px, py, tw, th, palette);
+        if (pillar && !(root.FX3 && FX3.holds(x, y))) { if (s.arena.pillarArt && worldSprite("objects", s.arena.pillarArt)) drawMapObject({ type: s.arena.pillarArt, x, y }, px, py, tw, th, palette); else drawPillar(px, py, tw, th, palette); }   // an arena may name an object's picture for its pillars (the asteroid's boulders); looks only
         if (ch === "T") drawTree(px, py, tw, th, 0);
         if (ch === "h") drawHedge(px, py, tw, th, 0);
       }
@@ -4886,9 +4930,9 @@
         const look = GF.veil(s);
         if (look) GF.paintTerrain(g, look, s.arena, tileXY, geo, performance.now(), cam ? onGround : null);
       }
-      if (OG) for (let y = 0; y < s.arena.h; y++) for (let x = 0; x < s.arena.w; x++) {
-        if (!OG.inField(s.arena.objects, x, y) || unseen(x, y)) continue;
-        onGround(x, y, (px, py) => { g.strokeStyle = "rgba(196, 163, 90, .55)"; g.lineWidth = 2; roundRect(px + 3, py + 3, geo.tw - 6, geo.th - 6, 5); g.stroke(); });
+      if (OG) {
+        drawOrgoniteGround(OG.ground(s.arena, (x, y) => !unseen(x, y)), 1);
+        const site = orgoniteSite(); if (site) drawOrgoniteGround(OG.ground(s.arena, (x, y) => !unseen(x, y), site), .6);
       }
       root.ConceptCombatEncounterRuntime?.drawLanes?.(s, { g, onGround, tw, th, threats: E.cards?.openThreats?.(s) || [] });
       for (const object of (s.arena.objects || []).slice().sort((a, b) => a.y - b.y || a.x - b.x)) {
@@ -5102,7 +5146,7 @@
       // unburied; burial removes the corpse and the grave mark takes over. Escaped, dismissed and
       // never-arrived units leave no corpse, so they still vanish.
       const unburied = new Set((s.corpses || []).map((c) => c.of));
-      const actors = Object.values(s.actors).filter((a) => !a.defeated || a.id === "player" || unburied.has(a.id) || asleepKaipo(a)).sort((p, q) => p.y - q.y);
+      const actors = Object.values(s.actors).filter((a) => !a.defeated || (a.id === "player" && !a.pocketed) || unburied.has(a.id) || asleepKaipo(a)).sort((p, q) => p.y - q.y);
       const cur = E.decider(s);
       if (!cam) drawAuras(s, unseen);
       for(const a of actors.filter(a=>a.category==="bystander"&&a.tourist&&!a.escaped)){const [x,y]=a.tourist.exit;onGround(x,y,(px,py)=>{g.save();g.strokeStyle="#f0ca68";g.lineWidth=3;g.strokeRect(px+3,py+3,tw-6,th-6);g.fillStyle="#f0ca68";g.font="bold 11px sans-serif";g.fillText("EXIT",px+5,py+15);g.restore();});}
@@ -5201,6 +5245,24 @@
         roundRect(x, y, width, height, 8); g.fill(); g.stroke(); g.fillStyle = cue.text === "Dodged" ? "#a8f0cf" : "#fff0c8";
         g.fillText(cue.text, x + width / 2, y + height / 2); g.restore();
       }
+    }
+    // OH1: the ground an Orgonite tower covers is one steady gold wash with one line round it. A dark line under the gold keeps the edge readable on
+    // pale stone and on grass, for eyes that don't tell the colours apart too. The tile being picked for a tower shows what it would cover, fainter.
+    const orgoniteSite = () => { const at = U.mode === "target" && U.sel?.plantOrgonite && (U.hover || U.cursor); return at && U.sel.tg.legal.some((l) => k(l.at) === k(at)) ? at : null; };
+    function drawOrgoniteGround(tiles, strength) {
+      for (const { x, y, sides } of tiles) onGround(x, y, (px, py) => {
+        const { tw, th } = geo, inset = 3.5;
+        g.save(); g.globalAlpha = strength; g.fillStyle = "rgba(255, 205, 70, .32)"; g.fillRect(px, py, tw, th);
+        for (const [color, width] of [["#241a06", 7], ["#ffd76a", 3]]) {
+          g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+          for (const [dx, dy] of sides) {
+            if (dx) { const ex = dx > 0 ? px + tw - inset : px + inset; g.moveTo(ex, py); g.lineTo(ex, py + th); }
+            else { const ey = dy > 0 ? py + th - inset : py + inset; g.moveTo(px, ey); g.lineTo(px + tw, ey); }
+          }
+          g.stroke();
+        }
+        g.restore();
+      });
     }
     function drawDreamTerrain() {
       const phase = performance.now() / 1400;
@@ -5440,7 +5502,7 @@
       g.strokeStyle = "#1c1a21"; g.lineWidth = 2; glyph(a.primary, cx, cy - h * .3, tw * .11);
       g.restore();
       // statuses (an unrevealed enemy-side parry would be hidden; the player's own is always shown)
-      const icons = statusMarks(a, { showParry: a.side === "player" || !!U.s.disclosures[a.id].rebound, actors: U.s.actors });
+      const icons = statusMarks(a, { showParry: a.side === "player" || !!U.s.disclosures[a.id].rebound, actors: U.s.actors, state: U.s });
       // A ward is drawn as what it is: a gold ring round the unit and a shield plate with the protection left.
       if (a.status.ward && !a.defeated) {
         const n = String(a.status.ward.protection), pulse = .72 + Math.sin(performance.now() / 320) * .18;
@@ -5475,10 +5537,11 @@
         if (img) { const side = tw * .24; g.save(); g.imageSmoothingEnabled = false; g.drawImage(img, x - side / 2, y - side / 2, side, side * img.naturalHeight / img.naturalWidth); g.restore();
           if (m.count) { g.fillStyle = "#1c1a21"; g.beginPath(); g.arc(x + side * .38, y + side * .34, tw * .055, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = `800 ${Math.round(tw * .085)}px ui-monospace, Menlo`; g.textAlign = "center"; g.fillText(String(m.count), x + side * .38, y + side * .34 + tw * .03); }
           return; }
+        if (m.pip) { const r = tw * .075; g.fillStyle = m.color; g.strokeStyle = "#241a06"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - r * 1.3); g.lineTo(x + r, y); g.lineTo(x, y + r * 1.3); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke(); return; }   // OH1
         g.fillStyle = m.color; g.beginPath(); g.arc(x, y, tw * .1, 0, 7); g.fill(); g.fillStyle = "#1c1a21"; g.font = `800 ${Math.round(tw * .12)}px ui-monospace, Menlo`; g.textAlign = "center"; g.fillText(m.text, x, y + tw * .045); });
     }
     function drawActorOverlays(a, active, cx, cy, h, tw, th) {
-      const icons = statusMarks(a, { showParry: a.side === "player" || !!U.s.disclosures[a.id].rebound, wardAsNumber: true, actors: U.s.actors });
+      const icons = statusMarks(a, { showParry: a.side === "player" || !!U.s.disclosures[a.id].rebound, wardAsNumber: true, actors: U.s.actors, state: U.s });
       drawStatusMarks(icons, cx, cy - h * 1.02, tw);
       if (a.defeated) return;
       if (a.totem) { const ti = totemImage(a.totem.sprite); if (ti) { const th2 = h * .5, tw2 = th2 * ti.naturalWidth / ti.naturalHeight; g.drawImage(ti, cx + tw * .42 - tw2 / 2, cy + th * .2 - th2, tw2, th2); } }   // the totem stands beside its host: drawn, never a unit
@@ -5876,6 +5939,15 @@
       if (liveCourt?.open) renderPanel("courtroom", () => liveCourt.update());
       renderPanel("party", renderParty);
       renderPanel("unit window", renderUnitInfo);
+      // Every action clears U.hover, and the targeting keys can move it. A still pointer
+      // needs the current public card at its own position, even when a friend turns.
+      renderPanel("hover card", () => {
+        const tip = $("ccTip");
+        if (!tip || tip.hidden || !tip.querySelector(".cc-hovercard")) return;   // leave flash messages alone
+        const at = U.tipPointer && tileFromEvent(U.tipPointer);
+        tip.innerHTML = tipFor(at);
+        if (!at) tip.hidden = true;
+      });
       renderPanel("mind duel", renderMindDuel);
       if (sumoWindow) renderPanel("sumo match", () => sumoWindow.sync(U.s));
       if (U.surface) renderPanel("surface", () => surfaceUI.render());   // Forum S2
@@ -5897,7 +5969,9 @@
       const HC = root.ConceptCombatHover, t = U.unitInfo && (U.s?.actors?.[U.unitInfo] || (U.s?.wild || []).find((m) => m.id === U.unitInfo && m.lf > 0));
       const visible = t && !t.notArrived && HC?.windowHtml && !unseen(t.x, t.y);
       if (!visible) { panel.hidden = true; panel.innerHTML = ""; if (U.unitInfo && (!t || t.notArrived)) U.unitInfo = null; return; }
-      root.ConceptCombatStatus.replace(panel, HC.windowHtml(HC.knownCard(U.s, t.id, { viewer: "player", content: C, insight: INS, monsters: root.ConceptCombatEnemyDreams, wild: W?.data?.monsters, parley: PY, stance: E.stance(U.s, "player", t.id), hostileSides: E.hostileSides(U.s, t.id), markTrace: E.markTrace(U.s, "player") }), esc));
+      const techs = new Set([...panel.querySelectorAll(".cc-ui-tech[open]")].map((d) => d.dataset.tech)), sameUnit = panel.dataset.unit === t.id, top = panel.scrollTop;
+      root.ConceptCombatStatus.replace(panel, HC.windowHtml(HC.knownCard(U.s, t.id, { ...HC.kitOf(E, U.s, C, Loot?.data), viewer: "player", content: C, insight: INS, monsters: root.ConceptCombatEnemyDreams, wild: W?.data?.monsters, parley: PY, stance: E.stance(U.s, "player", t.id), hostileSides: E.hostileSides(U.s, t.id), markTrace: E.markTrace(U.s, "player") }), esc));
+      panel.dataset.unit = t.id; if (sameUnit) { panel.querySelectorAll(".cc-ui-tech").forEach((d) => { d.open = techs.has(d.dataset.tech); }); }   // a friend's sheet keeps what you opened while the battle goes on
       if ((t.sprite || "").startsWith("tsukumogami")) { const face = faceFile(SPRITE_DIR[t.sprite] || t.sprite, "neutral"); if (face) panel.insertAdjacentHTML("afterbegin", `<img class="cc-unit-face" src="${face}" alt="">`); }   // the house looks back
       if (t.id === "player" && !t.soulOf) panel.insertAdjacentHTML("beforeend", gearLine());
       if (FM?.respectTier && t.passives?.bossRespect > 0) panel.insertAdjacentHTML("beforeend", `<div class="cc-muted cc-gear-line"><b>Respect</b> ${t.passives.bossRespect} (${esc(FM.respectTier(t.passives.bossRespect))})</div>`);   // Respect (FAME.md 12.6): public, like LF
@@ -5917,6 +5991,7 @@
       // Dock on the side away from the unit so the window never covers what it describes.
       panel.classList.toggle("cc-unitinfo-left", centre(t.x, t.y)[0] > cv.getBoundingClientRect().width / 2);
       panel.querySelector("[data-unitinfo-close]").onclick = () => openUnitInfo(null);
+      panel.scrollTop = sameUnit ? top : 0;
     }
     function openUnitInfo(id) {
       U.unitInfo = id && id !== U.unitInfo ? id : null;      // clicking the same unit again closes it
@@ -6093,7 +6168,7 @@
                 help: `Be one class you have beaten as well as the Warden for ${M.turns} of your turns. Your own secondary concept is set aside while it lasts. ${M.options.length} class${M.options.length === 1 ? "" : "es"} beaten so far.` }]; })(),
         ...Object.values(s.actors).filter(u => u.id !== p.id && u.side === p.side && !u.defeated && u.status?.buried && E.geometry.dist(s,p.x,p.y,u.x,u.y) <= 1).map(u => ({id:`digOut:${u.id}`,label:`Dig Out ${u.name} · 4 AP`,off:p.tempo<4,why:"Free the adjacent ally."})),
         ...(p.status?.drowning ? [{id:"recoverWater",label:`${E.recoverWater(s,controlledId(s))?.label} (${E.recoverWater(s,controlledId(s))?.cost} AP)`,off:!E.recoverWater(s,controlledId(s))?.allowed || p.tempo<(E.recoverWater(s,controlledId(s))?.cost||20),why:"Drowning continues until you recover or leave water. This uses your turn's action points."}] : []),
-        { id: "guard", ap: U.s.rules.actionCosts.guard, label: `Guard (${U.s.rules.actionCosts.guard} AP)${root.ConceptCombatVows?.refuses(U.s, p, "guard") ? " · sworn off" : ""}${p.tenant?.rentDue && p.tenant.hostId === p.id ? " · her keep" : ""}`, off: p.guardUsedThisTurn || p.tempo < U.s.rules.actionCosts.guard,   // Vows: Open Guard stays labelled; choose() still sends guard so confirmVow can fire
+        { id: "guard", ap: E.guardAp(U.s, p.id), label: `Guard (${E.guardAp(U.s, p.id)} AP)${root.ConceptCombatVows?.refuses(U.s, p, "guard") ? " · sworn off" : ""}${p.tenant?.rentDue && p.tenant.hostId === p.id ? " · her keep" : ""}`, off: p.guardUsedThisTurn || p.tempo < E.guardAp(U.s, p.id),   // Vows: Open Guard stays labelled; choose() still sends guard so confirmVow can fire
           why: `Cuts incoming LF damage by ${Math.round((IX?.guardCut(s, p.id, s.rules.guardReduction.min) ?? s.rules.guardReduction.min) * 100)}% to ${Math.round((IX?.guardCut(s, p.id, s.rules.guardReduction.max) ?? s.rules.guardReduction.max) * 100)}%, more the more AP you still hold when you set it, until your next turn starts.${p.guardUsedThisTurn ? " Already set this turn." : ""}` },   // Vows: Open Guard
         ...(() => { const cost = U.s.rules.actionCosts.shove, near = [[p.x + 1, p.y], [p.x - 1, p.y], [p.x, p.y + 1], [p.x, p.y - 1]].some(([x, y]) => { const u = E.geometry.actorAt(U.s, x, y); return u && shoveHostile(u) && !u.defeated; });
           const spent = p.shoveTurn === p.ownerTurns, short = p.tempo < cost;
@@ -6235,8 +6310,8 @@
           const sun = photo && root.ConceptCombatEnemyMonsters?.sunlit?.(p.x, p.y, E.monsterCtx?.(s)) ? 2 : 0;   // the same check the engine makes in recover
           return [{ id: "recover", ap, label: snapOnly ? (snap && !hyperHeal ? `Snap Back (straighten one injury · ${ap} AP)` : `Recover (+4 LF · ${ap} AP)`) : `Recover (+${amt + sun} ΦF${lfText} · ${ap} AP)`, off: !!no,
             why: snapOnly ? (snap && !hyperHeal ? `Once a battle, Recover at full ΦF straightens one injury grade for ${ap} AP and restores 0 ΦF. Not on two of your turns in a row.` : `Hypertrophic Regeneration: Recover at full ΦF heals 4 LF for ${ap} AP. Not on two of your turns in a row.`) : `Restore ${amt + sun} ΦF${hyperHeal ? " and 4 LF" : ""} for ${ap} AP. Not on two of your turns in a row.${sun ? " 2 of the ΦF comes from the sun (Phototrophic Recovery)." : photo ? " Standing in the sun would add 2 ΦF (Phototrophic Recovery)." : ""}${no === "ΦF is already full." ? " Your ΦF is already full." : no ? ` ${no}` : snap ? " Snap Back: this Recover also straightens one injury grade." : ""}` }]; })(),
-        { id: "swap", ap: U.s.rules.actionCosts.swap, label: `Swap secondary ▸ (${U.s.rules.actionCosts.swap} AP)`, off: p.tempo < U.s.rules.actionCosts.swap || !!p.pendingSwap || !p.reserve.length,
-          why: `Costs ${U.s.rules.actionCosts.swap} AP. Your secondary goes to reserve now; the one you pick works from your next turn start.${!p.reserve.length ? " Nothing is in reserve." : p.pendingSwap ? " A swap is already pending." : ""}` },
+        { id: "swap", ap: E.swapAp(U.s, p.id), label: `Swap secondary ▸ (${E.swapAp(U.s, p.id)} AP)`, off: p.tempo < E.swapAp(U.s, p.id) || !!p.pendingSwap || !p.reserve.length,
+          why: `Costs ${E.swapAp(U.s, p.id)} AP. Your secondary goes to reserve now; the one you pick works from your next turn start.${!p.reserve.length ? " Nothing is in reserve." : p.pendingSwap ? " A swap is already pending." : ""}` },
         ...(()=>{const nap=E.stallPreview(s,p.id);return [{id:"stall",label:nap.healed ? `Cat Nap · bank ${nap.banked} AP` : `End turn · bank ${nap.banked} AP`,off:false,why:p.traits?.includes("catNap") ? "Cat Nap spends 5 bankable AP per LF restored, up to 8 LF. Remaining AP carries into your next turn; at full LF, all bankable AP is saved." : "Ends your turn. Unspent action points carry into your next turn, up to the bank cap. Use concept techniques to build ULT." + (()=>{const odds=E.deathDoorOdds?.(s,p.id,nap.banked)||0;return odds?` The gamble: if you fall before then, ${Math.round(odds*100)}% that a summon answers at death's door.`:"";})()}];})(),
       ];
     }
@@ -6272,7 +6347,8 @@
     function itemHeldMul() { return E.costMul(U.s, controlledId(U.s)) || 1; }
     function itemCost(id) { return Math.round(itemAp(id) * itemHeldMul()); }
     function maskLess(p) { return Loot.data.masks[p?.status?.mask?.id]?.effect?.survey || 0; }   // MSK1: the engine takes the same off (actions-observe.js maskLess)
-    function observeAp(p, effort = U.observeInvest) { return Math.max(0, effort - maskLess(p)); }
+    function swapAp(p) { return E.swapAp(U.s, p.id); }   // Counterfactual Rigidity (T3): the first Swap is dearer
+    function observeAp(p, effort = U.observeInvest) { return Math.max(0, effort - maskLess(p) - E.lucidOff(U.s, p.id)); }   // Crisis Lucidity (T3): a badly hurt fighter's first Observe
     // TD2: Dig's own words, read from its numbers (rules.dig in content.js)
     function canSaveDig(s) {
       return !U.practiceBattle && !U.wasTestBattle && !testBattle() && !s.testBattle && !s.devPlayground && !s.focusedDreamTest
@@ -6307,7 +6383,7 @@
         { id: "lens", ap: U.s.rules.actionCosts.utility, label: `Lens ▸ (${U.s.rules.actionCosts.utility} AP)`, off: p.tempo < U.s.rules.actionCosts.utility,
           why: `Pick a lens profile for each of your concepts. Costs ${U.s.rules.actionCosts.utility} AP; committed effects keep the lens they were cast with.` },   // Lens rides under Techniques (Mala, 2026-10-20)
         ...(PR ? Object.values(s.actors).filter((u) => u.side === "enemy" && !u.defeated).map((u) => {
-          const no = PR.aimRefusal(p, u);
+          const no = PR.aimRefusal(p, u) || E.geometry.TitanSlayer?.unseen(s, p, u);
           return { id: `deathVision:${u.id}`, label: `Death-vision ▸ ${u.name} · heavy WP + dread`, off: !!no || p.tempo < PR.RULES.deathVisionAp || (p.pf || 0) < PR.RULES.deathVisionPf, why: no || "Heavy willpower + dread; zero LF. The far stronger are immune." };
         }) : []),
         ...(VT ? Object.values(s.actors).filter((u) => !u.defeated && u.kind !== "asset" && u.side === p.side && ((u.lf ?? 0) < (capLF(s, u) ?? 0) || bodyZones().some((z) => (u.injuries?.[z]?.g || 0) > 0))).flatMap((u) => {
@@ -6480,7 +6556,7 @@
         }
         return out;
       }
-      if (U.menu === "swap") return p.reserve.map((c) => ({ id: c, label: `Equip ${C.concepts[c].name}`, why: `Costs ${U.s.rules.actionCosts.swap} AP. ${C.concepts[c].name} replaces your secondary from your next turn start.` }));
+      if (U.menu === "swap") return p.reserve.map((c) => ({ id: c, label: `Equip ${C.concepts[c].name}`, why: `Costs ${E.swapAp(U.s, p.id)} AP. ${C.concepts[c].name} replaces your secondary from your next turn start.` }));
       return [];
     }
     function courtView() {
@@ -6518,7 +6594,7 @@
     function renderCommands() {
       const s = U.s, el = $("ccCmd");
       if (s.outcome) {
-        el.innerHTML = `<div class="cc-title">Battle over</div>${TP && U.lastTapeId ? '<button type="button" class="cc-item" data-open-tape>Open Tape ▸</button>' : ""}${s.trial?.over && courtView() ? '<button type="button" class="cc-item" data-court-command>Trial verdict ▸</button>' : ""}${(s.mirror?.resolvable || []).map(trait => `<button type="button" class="cc-item" data-trauma="${esc(trait)}">Work through: ${esc(MIR?.data?.traumas?.[trait]?.becomes?.name || trait)}</button>`).join("")}${rushButtons(s) ?? abductionButtons(s) ?? christmasButtons(s) ?? cataclysmButtons(s) ?? `<button type="button" class="cc-item" data-cmd="again">Play again</button><button type="button" class="cc-item" data-cmd="exit">← Library</button>`}${abductionButtons(s) ? `<button type="button" class="cc-item" data-cmd="exit">← Library (stay taken)</button>` : ""}`;
+        el.innerHTML = `<div class="cc-title">Battle over</div>${TP && U.lastTapeId ? '<button type="button" class="cc-item" data-open-tape>Open Tape ▸</button>' : ""}${s.trial?.over && courtView() ? '<button type="button" class="cc-item" data-court-command>Trial verdict ▸</button>' : ""}${(s.mirror?.resolvable || []).map(trait => `<button type="button" class="cc-item" data-trauma="${esc(trait)}">Work through: ${esc(MIR?.data?.traumas?.[trait]?.becomes?.name || trait)}</button>`).join("")}${rushButtons(s) ?? abductionButtons(s) ?? christmasButtons(s) ?? invasionButtons(s) ?? cataclysmButtons(s) ?? `<button type="button" class="cc-item" data-cmd="again">Play again</button><button type="button" class="cc-item" data-cmd="exit">← Library</button>`}${abductionButtons(s) ? `<button type="button" class="cc-item" data-cmd="exit">← Library (stay taken)</button>` : ""}`;
         bindCmd(el); el.querySelector("[data-open-tape]")?.addEventListener("click", () => openTapes(U.lastTapeId)); el.querySelector("[data-court-command]")?.addEventListener("click", openCourt); el.querySelectorAll("[data-trauma]").forEach(b => b.onclick = () => act({ type: "resolveTrauma", actor: "player", trait: b.dataset.trauma })); return;
       }
       if (U.mode === "wait") { el.innerHTML = `<div class="cc-title">Opponents act…</div><div class="cc-muted">Watch the log for what each edge did.</div>`; return; }
@@ -6758,6 +6834,7 @@
         if (b.dataset.cmd === "back") return back();
         if (b.dataset.cmd === "again") return showSetup();
         if (b.dataset.cmd === "christmas") return startChristmas();
+        if (b.dataset.cmd === "invasion") return startInvasion();
         if (b.dataset.cmd === "cataclysm") return startCataclysm();
         if (b.dataset.cmd === "rushNext") return startSafely({ encounter: "bossRush", rushContinue: true });
         if (b.dataset.cmd === "escapeShip") return startSafely({ encounter: "escapeShip", opener: "player" });
@@ -7628,6 +7705,7 @@
       if (U.mode === "target" && U.sel?.summonUltimateOrder) { const summon = s.actors[U.sel.summonUltimateOrder], ult = SM.activeUltimate(summon); el.innerHTML = `<div class="cc-title">Commit target · ${esc(ult.name)}</div><p class="cc-muted">Choose the opponent who will be at the centre of ${esc(summon.name)}'s ultimate. The centre and area are locked now; the target can defend before it fires on ${esc(summon.name)}'s next turn. Ordering costs 20 AP and your full ULT bar.</p>`; return; }
       if (U.mode === "target" && U.sel?.summon) { el.innerHTML = `<div class="cc-title">Place ${esc(SM.data.summons[U.sel.summon]?.name || "summon")}</div><p class="cc-muted">Choose an open, walkable tile within ${SM.data.rules.appearsWithin} tiles of you. The ringed tiles are valid arrival points. Escape cancels placement.</p>`; return; }
       if (U.mode === "target" && U.sel?.card != null) { const row = E.cards.options(s, controlledId(s))[U.sel.card]; el.innerHTML = `<div class="cc-title">${esc(row?.name || "Card")}</div><p>${esc(row?.text || "")}</p><p class="cc-muted">Choose a ringed target. A card costs no AP and no ΦF; one card a turn, each card once a battle. Escape cancels.</p>`; return; }   // Battle Cards (C1)
+      if (U.mode === "target" && U.sel?.plantOrgonite) { el.innerHTML = `<div class="cc-title">${esc(OG.COPY.plant)}</div><p>${esc(OG.COPY.help)}</p>`; return; }   // OH1
       if (U.mode === "target" && U.sel?.dig) { el.innerHTML = digPanel(s, p); return; }   // TD2
       if (U.mode === "target" && U.sel?.item) { el.innerHTML = `<div class="cc-title">${esc(Loot.data.consumables[U.sel.item]?.name || W?.data.items[U.sel.item]?.name || U.sel.item)}</div><p>${esc(itemHelpFor(U.sel.item, p.tempo).effect)}</p><p class="cc-muted">${esc(itemHelpFor(U.sel.item, p.tempo).detail)}</p><p>Carrying: ${(p.inventory || []).length}/${p.inventoryCapacity || 2}</p>`; return; }
       if (!id) {
@@ -7670,7 +7748,7 @@
           return;
         }
         if (U.menu === "lens") { const l = subItems()[U.menuIndex]; el.innerHTML = l ? `<div class="cc-title">${esc(l.label)}</div><p>${esc(l.pr.trade)}</p><p class="cc-muted">${l.pr.proficiency > p.proficiency ? `Needs lens proficiency ${l.pr.proficiency} (you have ${p.proficiency}).` : `Costs ${s.rules.actionCosts.utility} AP. Committed effects keep the lens they were cast with.`}</p>` : ""; return; }
-        if (U.menu === "swap") { el.innerHTML = `<div class="cc-title">Swap secondary</div><p class="cc-muted">Costs ${s.rules.actionCosts.swap} AP. Your current secondary goes to reserve now and its dependent effects end. The new one works from your next turn start, so you have no secondary until then.</p>`; return; }
+        if (U.menu === "swap") { el.innerHTML = `<div class="cc-title">Swap secondary</div><p class="cc-muted">Costs ${swapAp(p)} AP. Your current secondary goes to reserve now and its dependent effects end. The new one works from your next turn start, so you have no secondary until then.</p>`; return; }
         const lens = [p.primary, p.secondary].filter(Boolean).map((c) => { const l = E.lensOf(s, "player", c); return `${C.concepts[c].name}: <b>${esc(l.name)}</b> <span class="cc-muted">${esc(l.trade)}</span>`; }).join("<br>");
         const comp = E.compositionEdge(s, controlledId(s));
         el.innerHTML = `<div class="cc-title">${esc(p.name)}</div>
@@ -7794,7 +7872,7 @@
         const sec = !enemy || k2.secondary ? (a.secondary ? C.concepts[a.secondary]?.name || a.secondary : "—") : "???";
         const known = enemy ? Object.keys(k2.abilities || {}).map((id) => C.abilities[id]?.name || id) : null;
         const lens = !enemy || k2.lens ? Object.entries(a.lens || {}).filter(([c]) => c === a.primary || c === a.secondary).map(([c, l]) => (C.concepts[c]?.lens?.profiles[l] || C.concepts[c]?.lens?.profiles[C.concepts[c]?.lens?.default])?.name || "default").join("/") : "?";
-        return `<div class="cc-member ${a.defeated && !(a.companion?.key === "kaipo" && a.knockedOut) ? "down" : ""} ${E.decider(s) && E.decider(s).actor === a.id ? "active" : ""}">
+        return `<div class="cc-member ${a.defeated && !a.pocketed && !(a.companion?.key === "kaipo" && a.knockedOut) ? "down" : ""} ${E.decider(s) && E.decider(s).actor === a.id ? "active" : ""}">
           <div class="cc-mname"><b style="color:${SPRITE[a.sprite] || "#e5e7eb"}">${esc(a.name)}</b><span class="cc-muted">${a.kind === "asset" ? "Investment" : `${esc(C.concepts[a.primary]?.name || (a.notArrived ? "Arriving" : "No concept"))} + ${esc(sec)} · lens ${esc(lens)}`}</span>
             <span class="cc-react" title="Reaction this round">${a.reaction ? "●" : "○"}</span></div>
           ${wantedLine(a)}
@@ -7805,7 +7883,7 @@
           ${!enemy ? E.emergentIdeas(s,a.id).map(idea=>`<div class="cc-muted">Emergent idea · ${esc(idea.name)} · ${E.summonProfile(s,a.id).apCost} AP per call · ${E.summonProfile(s,a.id).maxActive} at a time · ${idea.effects.wardProtection} ward/turn</div>`).join("") : ""}
           ${root.ConceptCombatStatus.html(root.ConceptCombatStatus.rows(a, { showParry: !enemy || !!s.disclosures?.[a.id]?.rebound, showAmbush: !enemy, actors: s.actors, content: C, state: s }), esc, a.id)}
           ${a.status.ward?.emergentIdea ? `<div class="cc-muted">${esc(a.status.ward.label)} · ${a.status.ward.protection} remaining</div>` : ""}
-          ${a.notArrived ? `<div class="cc-muted">Arrives round ${a.arrivesRound}</div>` : ""}
+          ${a.notArrived ? `<div class="cc-muted">${a.pocketed ? "Shrunk to a marble until round" : "Arrives round"} ${a.arrivesRound}</div>` : ""}
           ${(() => { const line = CardsUI && E.cards ? CardsUI.unitLine(E.cards.viewFor(s, controlledId(s), a.id)) : ""; return line ? `<div class="cc-muted cc-cards-line">${esc(line)}</div>` : ""; })()}
           ${a.companion?.key === "kaipo" ? `<div class="cc-muted">${a.knockedOut ? "Asleep. He wakes after the battle." : "Rest near him and he curls up beside you."}</div>` : a.companion ? `<div class="cc-muted">In ${esc(s.actors[a.companion.owner]?.name || "their fighter")}'s corner · leaves in ${a.companion.turnsLeft} turn${a.companion.turnsLeft === 1 ? "" : "s"}</div>` : ""}
           ${a.summon ? `<div class="cc-muted">${a.summon.unbound ? "Unbound · the Trial's tandem" : a.summon.untimed ? "Ally · no turn limit" : `Ally · returns in ${a.summon.turnsLeft} turns`}${a.summon.trueForm ? ` · True Form: ×${a.summon.trueFormPotencyMul} technique potency · +${SM?.data.summons[a.summon.key]?.trueForm?.pfRegenAdd || 0} ΦF regen` : ""}</div>${a.summon.trueForm ? trueFormSummary(a) : ""}${a.summon.tandem && SM?.Tandem ? SM.Tandem.cardFor(s, a, esc) + (SM.Tandem.strained(a) ? `<div class="cc-bad">Strained: move and guard only this turn.</div>` : "") : ""}` : ""}
@@ -7999,6 +8077,7 @@
           U.reward.lines.push(...cs.lines);
           if (boardCard) U.reward.lines.push(`Contract paid in kind: ${CardsLoot.cardName(boardCard)}.`);
         }
+        if (root.ConceptCombatInvestorLedger) { const gift = root.ConceptCombatInvestorLedger.gift(U.account, U.s, Loot, { test: testBattle() || !!U.testSnapshot, practice: !!U.practiceBattle }); U.account = gift.account; U.reward.lines.push(...gift.lines); }   // Investor IV6: his ledger, once
         if (!testBattle()) U.account = root.ConceptCombatKeeperMemory?.noteBattle(U.account, { encounter: U.s.encounter, winner: U.s.outcome.winner }) || U.account;   // Rama remembers the Town Hall encounter you lost (npc/keepers.js rematch)
         if (U.packedVessels && SL && U.s.vessels) { SL.returnPouch(U.account.vessels || (U.account.vessels = { shard: 0, bead: 0, orb: 0 }), U.s.vessels); U.packedVessels = false; }   // vessel economy: unspent pouch vessels go home (packed battles only; thin-air pouches dissolve)
         if (root.ConceptCombatFruit && !testBattle() && !U.practiceBattle) { const hp = U.s.actors[U.s.modeSetup?.hero || "player"], ff = root.ConceptCombatFruit.settleFeats(U.account, { feats: U.s.fruitFeats || [], shapes: U.s.fruitShapes || [], won: U.s.outcome.winner === "player", shaped: !!(hp?.status?.hideShape && hp.status.hideShape.expiresAt > hp.ownerTurns), drained: !!U.s.fruitDrained, struck: !!U.s.fruitStruck }); U.account = ff.account; U.reward.lines.push(...ff.lines); }   // Sinkerfruit respec S1a: feats count in real battles only (off unless FR.RULES.respec)
@@ -8026,7 +8105,9 @@
         // (focusedDreamTest above); a battle the AI played for you, or a labelled test or playground, does not count either.
         const court = A.settleCourt(U.account, U.s, { test: testBattle(), practice: U.practiceBattle });
         U.account = court.account; U.reward.lines.push(...court.lines);
+        if (XI && !testBattle() && !U.practiceBattle) { const now = new Date(), two = (n) => String(n).padStart(2, "0"); U.account = XI.settle(U.account, U.s, `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`); }   // IV1: the trial record, once
         if (XM && !testBattle() && !U.practiceBattle) { const now = new Date(), two = (n) => String(n).padStart(2, "0"); U.account = XM.recruit(U.account, U.s, `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`); U.account = A.indexAllies(U.account); }   // CVD2: the one dated record; AL2 enters it in the ally list
+        { const g = A.recordGotAway(U.account, U.s, { test: testBattle(), practice: !!U.practiceBattle }); U.account = g.account; U.reward.lines.push(...g.lines); }   // TM3: the Mech's pilot, lifted out
         if (!testBattle()) {   // one definition of a test battle (1.3.458 audit)
           const won = A.recordVictories(U.account, A.beatenIn(U.s, C.characters), { mode: U.s.mode, encounter: U.s.encounter, round: U.s.round, seed: U.s.seed });
           U.account = won.account; U.reward.lines.push(...won.lines);
@@ -8149,6 +8230,12 @@
       startSafely({ encounter: XM.ENCOUNTER, opener: "player" });
     }
     const christmasButtons = (s) => XM && s.encounter === XM.ENCOUNTER && !testBattle() ? `<button type="button" class="cc-item" data-cmd="christmas">Play the Christmas Event again</button><button type="button" class="cc-item" data-cmd="menu">Back to the main menu</button>` : null;
+    // The Invasion (invasion/encounter.js): one way in for the Events menu and for playing it again.
+    function startInvasion() {
+      if (!U.packDraftDirty) U.packSelection = packPreference().ids;   // again from the result: the menu, which fills the pack from the last one, was never drawn
+      startSafely({ encounter: XI.ENCOUNTER, opener: "player" });
+    }
+    const invasionButtons = (s) => XI && s.encounter === XI.ENCOUNTER && !testBattle() ? `<button type="button" class="cc-item" data-cmd="invasion">Play the Invasion again</button><button type="button" class="cc-item" data-cmd="menu">Back to the main menu</button>` : null;
     // The Cartoon Cataclysm (cataclysm/encounter.js): one way in for its button, for playing it again, and for Redux.
     function startCataclysm() {
       if (!U.packDraftDirty) U.packSelection = packPreference().ids;   // again from the result: the menu, which fills the pack from the last one, was never drawn
@@ -8324,6 +8411,7 @@
       const height = E.geometry.heightAt(s, ...t);
       parts.push(`Height ${height} · move cost ${tile.moveCost}${tile.cover ? ` · ${Math.round(tile.cover * 100)}% cover` : ""}${tile.hazard ? ` · ${tile.hazard} LF entry hazard` : ""}${tile.tpz ? " · TPZ protected" : ""}`);
       if (height === -1) parts.push("Water runs here");
+      if (OG?.inField(s.arena.objects, t[0], t[1])) parts.push(OG.COPY.here + (OG.liveTowers(s.arena.objects).some((o) => o.x === t[0] && o.y === t[1]) ? ` ${OG.COPY.field}` : ""));   // OH1
       if (Climate && s.weatherState) {
         const placeKey = s.placeObservation?.key, deck = placeKey && s.insight?.decks?.[placeKey], know = placeKey && s.insight?.knowledge?.player?.[placeKey];
         const grants = deck && know ? Climate.grantsFrom(deck, know) : {};
@@ -8348,7 +8436,7 @@
       // Hover card (insight/hover.js): public condition + everything you've seen or Observed about this unit.
       const HC = root.ConceptCombatHover;
       const wildHere = !a && (s.wild || []).find((m) => m.form === "unit" && m.lf > 0 && E.geometry.coversTile(m, t[0], t[1]));   // wild animals card too (Muse, 2026-10-15)
-      const card = (a || wildHere) && HC ? HC.html(HC.knownCard(s, (a || wildHere).id, { viewer: "player", content: C, insight: INS, monsters: root.ConceptCombatEnemyDreams, wild: W?.data?.monsters, parley: PY, stance: a ? E.stance(s, "player", a.id) : null, hostileSides: a ? E.hostileSides(s, a.id) : null, markTrace: E.markTrace(s, "player") }), esc) : "";
+      const card = (a || wildHere) && HC ? HC.html(HC.knownCard(s, (a || wildHere).id, { ...HC.kitOf(E, s, C, Loot?.data), viewer: "player", content: C, insight: INS, monsters: root.ConceptCombatEnemyDreams, wild: W?.data?.monsters, parley: PY, stance: a ? E.stance(s, "player", a.id) : null, hostileSides: a ? E.hostileSides(s, a.id) : null, markTrace: E.markTrace(s, "player") }), esc) : "";
       if (a && !card) parts.push(`${a.name} · LF ${a.lf}/${capLF(U.s, a)} · ΦF ${a.pf}`);
       if (AU) for (const o of Object.values(s.actors)) if (o.aura && !o.defeated && (o.aura.imbued || E.geometry.dist(s, o.x, o.y, ...t) <= AU.rules.radius + (o.aura.radiusAdd || 0))) {   // Auras: rings are visible, so public
         const pr = AU.profileFor(o.aura.concept); parts.push(`◌ Inside ${o.name}'s ${pr.name} (stage ${o.aura.stage}/4) · ${pr.text}`);
@@ -8371,8 +8459,9 @@
         if (!pan.queued) { pan.queued = true; requestAnimationFrame(() => { pan.queued = false; if (pan.drag || pan.moved) { layout(); draw(); } }); }   // one rebuild a frame: iso cameras cost
         return;
       }
+      U.tipPointer = { clientX: ev.clientX, clientY: ev.clientY };
       const t = tileFromEvent(ev); if (!U.hover || !t || k(t) !== k(U.hover)) setHover(t, ev); else { const tip = $("ccTip"); const r = cv.getBoundingClientRect(); tip.style.left = (ev.clientX - r.left + 14) + "px"; tip.style.top = (ev.clientY - r.top + 14) + "px"; } });
-    cv.addEventListener("mouseleave", () => { pan.drag = false; setHover(null); });
+    cv.addEventListener("mouseleave", () => { pan.drag = false; U.tipPointer = null; setHover(null); });
     const pan = { drag: false, moved: false, mx0: 0, my0: 0, x0: 0, y0: 0 };
     cv.addEventListener("mousedown", (ev) => { if (ev.button === 0 && U.s) { pan.drag = true; pan.moved = false; pan.mx0 = ev.clientX; pan.my0 = ev.clientY; pan.x0 = U.panX; pan.y0 = U.panY; } });
     const endPan = () => { pan.drag = false; };
@@ -8541,6 +8630,7 @@
     const christmasFilm = (when, resume) => playFilm(XM?.filmFor(U.s, when), resume);
     // The Christmas Epilogue (R-20261222-18): on a talked-down win her film plays from her panel's Continue, after the settle already saved the win. Resume pumps into finish(), which skips the settle and the already-shown film and draws the results. The test-battle and practice gates live here, next to recruit's.
     const christmasEpilogue = (resume) => XM && !testBattle() && !U.practiceBattle ? playFilm(XM.filmFor(U.s, "after"), resume) : false;
+    const invasionFilm = (when, resume) => playFilm(XI?.filmFor(U.s, when), resume);
     const cataclysmFilm = (when, resume) => playFilm(XC?.filmFor(U.s, when), resume);
     // The Christmas Villain's three lines, once to a save, over the waiting battle (christmas/encounter.js). True while they are shown.
     function retireTalkCard() {   // any talk in U.talkCard: his arrival, Talk Her Down, the police call
@@ -8563,13 +8653,27 @@
       }, XM.speechLines?.(U.account), talkStage({ you: U.s.actors.player, him: Object.values(U.s.actors).find((u) => u.boss === XM.BOSS) }));
       return true;
     }
+    // The Invasion: Malaman asks and Supernova joins, once to a save (invasion/encounter.js). True while they are speaking.
+    function invasionSpeech(resume) {
+      retireTalkCard();
+      const arena = talkPlace(), of = (c) => Object.values(U.s.actors).find((u) => u.character === c);
+      if (!XI || !arena || testBattle() || U.practiceBattle || !XI.speaks(U.account, U.s)) return false;
+      const side = host.querySelector(".cc-side");
+      U.narrationHold = true; if (side) side.inert = true;
+      U.talkCard = XI.mount(arena.ownerDocument, arena, () => {
+        U.talkCard = null; U.narrationHold = false; if (side) side.inert = false;
+        U.account = XI.hear(U.account); saveAccount();
+        resume();
+      }, talkStage({ you: U.s.actors.player, malaman: of("malaman_teen"), supernova: of("supernova") }));
+      return true;
+    }
     // Where a talk opens: over the board, or in the Forum, which hides the board, over the two fighters.
     const talkPlace = () => U.surface ? host.querySelector(".cc-main") : $("ccCanvas")?.parentElement;
     // Who stands on either side of the talk box, and how it moves and sounds here (dialogue/talk-box.js). The faces are the bubbles' own.
     function talkStage(who) {
       // you stand on the left and the others on the right; a head cut from a sprite is turned to look across at who it talks to (a drawn face looks out at the player)
       const part = (u, left) => ({ name: u?.name, head: () => { const h = u ? bubbleHead(u, "neutral") : null; return h?.body ? { ...h, flip: root.ConceptCombatUiSprites.shouldFlipSprite(h.body, left) } : h; } });
-      const sideOf = { you: "ally", him: "enemy", her: "enemy" };
+      const sideOf = { you: "ally", him: "enemy", her: "enemy", malaman: "ally", supernova: "ally" };
       return { open: TALK && ((doc, parent, o) => TALK.mount(doc, parent, { ...o, heard: (k, name, text) => hear(name, text, sideOf[k]) })), ...Object.fromEntries(Object.entries(who).map(([k, u]) => [k, part(u, k === "you")])), reducedMotion: !U.fullAnimation || !!root.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
         blip: (name) => { const loud = TALK.volume(root.localStorage); if (loud) blip(TALK.pitchFor(name), loud); } };
     }

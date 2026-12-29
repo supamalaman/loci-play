@@ -3611,5 +3611,67 @@
       "maxDepth": 3,
       "rainDepth": 3
     }
+  },
+  "asteroidRest": {
+    "schemaVersion": 1,
+    "id": "asteroidRest",
+    "name": "The Asteroid",
+    "archetype": "rim",
+    "setPiece": true,
+    "sky": "night",
+    "pillarArt": "boulder",
+    "map": [
+      "..#.......#..",
+      ".............",
+      "....../......",
+      ".#.........#.",
+      ".............",
+      ".#.........#.",
+      "....../......",
+      ".............",
+      "..#.......#.."
+    ],
+    "height": [
+      "1111111111111",
+      "1111111111111",
+      "1111000001111",
+      "1111000001111",
+      "1111000001111",
+      "1111000001111",
+      "1111000001111",
+      "1111111111111",
+      "1111111111111"
+    ],
+    "spawns": {
+      "player": [
+        [
+          1,
+          4
+        ]
+      ],
+      "enemy": [
+        [
+          11,
+          4
+        ]
+      ]
+    },
+    "note": "The Invasion's opening (claude-invasion-event-spec IV1): a small bare asteroid with one crater. Rocks at the edges stop shots. A set piece: only the event uses it.",
+    "visual": {
+      "style": "isometric",
+      "seed": 43,
+      "lighting": "day",
+      "dressing": "none",
+      "palette": {
+        "stone": "#77707e",
+        "soil": "#4a4352",
+        "turf": "#6a6472",
+        "water": "#4d5a78",
+        "wall": "#554e5e",
+        "ramp": "#827a8a"
+      },
+      "features": [],
+      "surroundings": []
+    }
   }
 };});

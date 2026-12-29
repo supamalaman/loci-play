@@ -62,7 +62,7 @@
   function settle(s) {
     for (const a of Object.values(s.actors)) {
       if (!worn(a)) continue;
-      if (a.defeated) { a.form.fell = true; continue; }
+      if (a.defeated) { if (!a.pocketed) a.form.fell = true; continue; }   // held in Cosmos's marble is out of play, not fallen (engine/invasion.js)
       if (a.form.fell) { end(s, a, `${a.name} gets up without the ${R(s).name}.`); continue; }
       if (H.Injury.maimedCount(a) >= R(s).breakAt) {
         const debt = R(s).breakDebt; a.tempoDebt = (a.tempoDebt || 0) + debt;

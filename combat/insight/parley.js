@@ -324,6 +324,7 @@
   // distraction or Mind Duel still uses the ordinary talk cooldown.
   // letGo and joinYou are a winning foe's own words, and Mala's (R-20261224-44, R-20261224-48): don't reword them. pass is a losing foe who wants to get by.
   const OFFER_LINES = {
+    joinAlly: ["Join our side."],
     pass: ["Stand aside and I take what I came for. Nobody else gets hurt."],
     letGo: ["Last chance to flee.", "Leave. Come back when you're stronger.", "You don't have to fall here. Rise. Run.", "Fly away little bird."],
     parted: "You stand aside. {foe} takes what it came for.",
@@ -333,7 +334,8 @@
   };
   const offerLine = (id, u) => OFFER_LINES[id].replace("{foe}", () => name(u));
   // One of the foe's lines, by the battle, the foe and the round: roll() is a hash, so nothing is drawn from the battle and a replay says the same.
-  const spokenOffer = (s, id, u) => `${name(u)}: ${OFFER_LINES[id][Math.floor(roll(s.seed, `offerLine:${id}:${u.id}:${s.round}`) * OFFER_LINES[id].length)]}`;
+  const pickOffer = (s, id, u, lines = OFFER_LINES[id]) => lines[Math.floor(roll(s.seed, `offerLine:${id}:${u.id}:${s.round}`) * lines.length)];
+  const spokenOffer = (s, id, u) => `${name(u)}: ${pickOffer(s, id, u)}`;
   const objective = s => s.rules?.scenario?.objective?.kind;
   const pursuing = (s, npc) => npc.side === "enemy" && !!objective(s) && objective(s) !== "classic";
   const mayPass = (s, npc) => npc.side === "villain" || pursuing(s, npc);
@@ -441,6 +443,8 @@
     if (!t) return null;
     const { floor, want } = talkWant(s, npc, preacher);
     if (!want) return null;
+    // The Offer stages one attempt, after all the usual ally checks. The answer is still the ally's.
+    if (s.round === 1 && t === ally && npc.id === s.rules?.scenario?.openingOffer) return t;
     const draw = roll(s.seed, `wantTalk:${npc.id}:${s.round}`);
     // Keep every old talker roll. Extra openings yield to a ready combat commitment.
     if (draw >= want || (draw >= floor && committed?.(s, npc))) return null;
@@ -466,8 +470,11 @@
     P(s).lastTalk[npc.id] = s.round;
     if (kind === "joinAlly") {
       recordOffer(s, npc, "joinAlly");
-      const askLine = `${name(npc)} turns to ${name(t)}: "Join our side."`;
-      H.log(s, { kind: "parley", actor: npc.id, target: t.id, speaker: npc.id, recipient: t.id, line: askLine, offer: "joinAlly", text: askLine });
+      // O5 uses the same speaker lookup as a mind duel. A voice may supply just one kind of line.
+      const own = H.MindDuel?.voiceOf?.(s, npc.id)?.offer?.join;
+      const invitation = pickOffer(s, "joinAlly", npc, own?.length ? own : OFFER_LINES.joinAlly);
+      const askLine = `${name(npc)} turns to ${name(t)}: "${invitation}"`;
+      H.log(s, { kind: "parley", actor: npc.id, target: t.id, speaker: npc.id, recipient: t.id, line: askLine, quote: invitation, offer: "joinAlly", text: askLine });
       if (weighJoinAlly(s, npc, t, H)) {
         if (H.applyAllegiance) H.applyAllegiance(s, t, npc.side);
         else t.side = npc.side;

@@ -32,7 +32,7 @@
 
   function create(seed = 1) {
     return { schemaVersion: SCHEMA, campaign: CAMPAIGN, seed: seed >>> 0, status: "active", sceneIndex: 0,
-      playerCharacter: null, playerLoadout: null, person: null, personName: null, personArt: null, look: "own", mantles: [], playerLF: 100, recognition: "unresolved", houseCase: null, hearingCase: null,
+      playerCharacter: null, playerLoadout: null, person: null, personName: null, personArt: null, look: "own", mantles: [], mantleLoadouts: {}, playerLF: 100, recognition: "unresolved", houseCase: null, hearingCase: null,
       current: { scene: SCENES[0], stance: null, interval: null, baseLF: 100, setup: null, completed: false }, records: [] };
   }
   function validState(s) {
@@ -53,20 +53,56 @@
     s.personName = s.person && Mantle.cleanName(s.personName) || null;
     s.personArt = Mantle.artFor(s.person, s.personArt);
     if (s.look !== "own" && s.look !== "class") s.look = s.playerCharacter ? "class" : "own";
-    if (!Array.isArray(s.mantles)) s.mantles = s.playerCharacter ? [s.playerCharacter] : [];
+    // Older campaigns only stored the worn pair. Preserve that pair, even if
+    // the account has since lost a level or a perk.
+    const old = Array.isArray(s.mantles) ? s.mantles : [];
+    s.mantles = [...new Set(old.filter((id) => typeof id === "string" && id))].slice(0, 3);
+    if (s.playerCharacter && !s.mantles.includes(s.playerCharacter)) s.mantles = [s.playerCharacter, ...s.mantles.slice(0, 2)];
+    const pairs = s.mantleLoadouts || {};
+    s.mantleLoadouts = {};
+    for (const id of s.mantles) {
+      const pair = id === s.playerCharacter ? s.playerLoadout : Object.hasOwn(pairs, id) && pairs[id];
+      if (pair && typeof pair.primary === "string" && pair.primary.trim() && (!pair.secondary || typeof pair.secondary === "string") && pair.primary !== pair.secondary)
+        s.mantleLoadouts[id] = { primary: pair.primary, secondary: pair.secondary || null };
+    }
   }
   // The Paladin re-spec (2026-10-31): a campaign loadout that still names the old Paladin pair is re-slotted on load (account.js migratePaladinPair).
   function deserialize(raw) {
     try { const s = JSON.parse(raw); if (validState(s)) { if (!Object.hasOwn(s, "playerCharacter")) s.playerCharacter = "warden"; if (!Object.hasOwn(s, "playerLoadout")) s.playerLoadout = null; if (s.playerLoadout?.primary === "interposition" && s.playerLoadout?.secondary === "strategic_commitment") s.playerLoadout = { ...s.playerLoadout, primary: "solfeggio" }; fillMantle(s); return { ok: true, state: s }; } return fail("Unsupported or invalid campaign save."); }
     catch { return fail("Campaign save is not valid JSON."); }
   }
-  // `level` is the account's: a class that opens later is refused here too, so an edited page can't skip the wait. The one you already wear always stays (EB3).
-  function setPlayerCharacter(state, character, { level = Infinity } = {}) {
+  // The same lock guards a first pick and an addition to the rack. A skill
+  // refund never deletes a saved mantle. Its slot waits for the rank to return.
+  function betweenScenes(s) {
+    return s?.status === "active" && s.records.length > 0 && !s.current.completed && (!s.current.setup || s.current.preview === true);
+  }
+  function setPlayerCharacter(state, character, { account, level = account ? account.level || 1 : Infinity } = {}) {
     if (!validState(state) || state.status !== "active") return fail("No active campaign.");
     if (typeof character !== "string" || !character.trim()) return fail("Choose a player character.");
-    if (state.records.length && character !== (state.playerCharacter || "warden")) return fail("Your mantle is fixed once the campaign begins.");
-    if (character !== state.playerCharacter && !Mantle.isOpen(character, level)) return fail(`This mantle opens at level ${Mantle.opensAt(character)}.`);
-    const s = clone(state); s.playerCharacter = character; s.mantles = [character]; return { ok: true, state: s };
+    const s = clone(state);
+    fillMantle(s);
+    if (character === s.playerCharacter) return { ok: true, state: s };
+    const size = Mantle.rackSize(account), slot = s.mantles.indexOf(character);
+    if (s.records.length && size === 1) return fail("Your mantle is fixed once the campaign begins.");
+    if (s.current.setup && !s.current.preview) return fail("Switch mantles between scenes.");
+    if (s.records.length && !betweenScenes(s)) return fail("Switch mantles between scenes.");
+    if (!s.records.length || slot < 0) {
+      if (!Mantle.roster().some(([id]) => id === character)) return fail("Choose a story mantle.");
+      if (!Mantle.isOpen(character, level, account)) {
+        if (level < Mantle.opensAt(character)) return fail(`This mantle opens at level ${Mantle.opensAt(character)}.`);
+        return fail("Beat the Monkey King to open");
+      }
+    }
+    if (!s.records.length) {
+      s.mantles = [character];
+      s.mantleLoadouts = {};
+    } else if (slot < 0) {
+      if (s.mantles.length >= size) return fail("Your Mantle Rack is full.");
+      s.mantles.push(character);
+    } else if (slot >= size) return fail("Recover that Mantle Rack rank to wear this mantle.");
+    s.playerCharacter = character;
+    s.playerLoadout = Object.hasOwn(s.mantleLoadouts, character) ? clone(s.mantleLoadouts[character]) : null;
+    return { ok: true, state: s };
   }
   // Older callers can still choose just a person. The new picker supplies the full identity.
   function setPerson(state, id, identity) {
@@ -94,17 +130,23 @@
     const primary = loadout?.primary, secondary = loadout?.secondary || null;
     if (typeof primary !== "string" || !primary.trim() || (secondary !== null && typeof secondary !== "string") || secondary === primary)
       return fail("Choose a primary concept and a different secondary concept.");
-    const s = clone(state); s.playerLoadout = { primary, secondary }; return { ok: true, state: s };
+    const s = clone(state);
+    s.playerLoadout = { primary, secondary };
+    s.mantleLoadouts = { ...s.mantleLoadouts, [s.playerCharacter]: { primary, secondary } };
+    return { ok: true, state: s };
   }
   function setStance(state, stance) {
     if (!validState(state) || state.status !== "active") return fail("No active campaign.");
     if (!STANCES[state.current.scene].includes(stance)) return fail(`Unknown stance for ${state.current.scene}.`);
     const s = clone(state); s.current.stance = stance; return { ok: true, state: s };
   }
-  function setInterval(state, interval) {
+  function setInterval(state, interval, { preview = false } = {}) {
     if (!validState(state) || state.status !== "active" || !INTERVALS.includes(interval)) return fail("Choose a valid interval in an active campaign.");
-    if (state.current.interval === interval && state.current.setup) return { ok: true, state: clone(state), setup: clone(state.current.setup) };
     const s = clone(state);
+    // Reviewing the verdict is preparation. It cannot undo a real launch.
+    if (preview && (!s.current.setup || s.current.preview)) s.current.preview = true;
+    else delete s.current.preview;
+    if (s.current.interval === interval && s.current.setup) return { ok: true, state: s, setup: clone(s.current.setup) };
     const baseLF = s.current.baseLF ?? s.playerLF;
     const heal = interval === "long" ? 100 : interval === "short" ? Math.min(100, baseLF + 25) : baseLF;
     const enemyOpeningAP = interval === "long" ? 125 : interval === "short" ? 100 : 75;
@@ -293,5 +335,5 @@
       transfer: clone(HEARING_TRANSFER), transferQuestion: HEARING_TRANSFER.question };
   }
 
-  return { SCHEMA, CAMPAIGN, SCENES, STANCES, INTERVALS, HEARING_TRANSFER, create, validState, serialize, deserialize, randomBuild, setPlayerCharacter, setPerson, setPlayerLoadout, setLook, setStance, setInterval, finishScene, verdictFor, courtyardOutcome, quietHouseArena, courtyardArena };
+  return { SCHEMA, CAMPAIGN, SCENES, STANCES, INTERVALS, HEARING_TRANSFER, betweenScenes, create, validState, serialize, deserialize, randomBuild, setPlayerCharacter, setPerson, setPlayerLoadout, setLook, setStance, setInterval, finishScene, verdictFor, courtyardOutcome, quietHouseArena, courtyardArena };
 });

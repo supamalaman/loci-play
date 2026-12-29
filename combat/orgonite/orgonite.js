@@ -29,12 +29,17 @@
     dreamDrainAdd: 10,
   };
   const REACT = { trait: "orgoniteDrilled", puck: 1, debt: 20, lance: "orgoniteLance" };   // Ground the Dream (S1) and the Lance that answers when no tower can drop (S2), below
+  const FIELD = "Its r=2 field (5×5, two tiles in any direction including diagonals) stops Dream Space from opening, stops dream monsters from surfacing, hits dream monsters ×1.25 inside the field, grounds Slip Bubble and Carry the Bubble when either end of the leap is in the field, and costs any summon on a turn limit 1 extra turn at turn end (overrides a frozen Dream Space clock; two fields still cost 1 extra, not 2). One tower per side. Neutral: it grounds your own dream, summons and leaps too.";
   const COPY = {
     plant: "Plant orgonite",
     refusal: "Orgonite grounds the dream here.",
     leapRefusal: "The orgonite field grounds the leap here.",
     groundedLeap: "Grounded the Leap: orgonite planted against a sworn teleporter.",
-    help: "Plant orgonite · 40 AP · 1 puck. Raises a 24 HP tower on an adjacent open tile. Its r=2 field (5×5, two tiles in any direction including diagonals) stops Dream Space from opening, stops dream monsters from surfacing, hits dream monsters ×1.25 inside the field, grounds Slip Bubble and Carry the Bubble when either end of the leap is in the field, and costs any summon 1 extra turn at turn end (overrides a frozen Dream Space clock; two fields still cost 1 extra, not 2). One tower per side. Neutral: it grounds your own dream, summons and leaps too.",
+    help: `Plant orgonite · 40 AP · 1 puck. Raises a 24 HP tower on an adjacent open tile. ${FIELD}`,
+    here: "Orgonite field: dreams are grounded here.",
+    standing: "In an Orgonite field",
+    standingHelp: `No Dream Space opens from here. A dream monster standing here takes ×${RULES.damageMul}, and a summon on a turn limit loses ${RULES.extraSummonTicks} more at each turn end.`,
+    field: FIELD,
     thin: "stay thins in the orgonite field",
     charm: "Orgonite charm",
     groundWhy: `Orgonite Drilled: a reaction, ${REACT.puck} puck, ${REACT.debt} AP owed next turn.`,
@@ -51,6 +56,15 @@
   }
   function inField(objects, x, y) {
     return liveTowers(objects).some((o) => cheb(o.x, o.y, x, y) <= RULES.radius);
+  }
+  // OH1: the ground a field covers, for drawing it. Every seen tile inside, each with the sides that face ground outside, so two fields that touch
+  // have one outline. The arena's rim counts as outside. `site` asks the same about a tower that isn't planted yet.
+  function ground(arena, seen = () => true, site = null) {
+    const towers = site ? [{ type: "orgonite", hp: RULES.hp, x: site[0], y: site[1] }] : liveTowers(arena.objects), out = [];
+    const inside = (x, y) => x >= 0 && y >= 0 && x < arena.w && y < arena.h && inField(towers, x, y);
+    if (towers.length) for (let y = 0; y < arena.h; y++) for (let x = 0; x < arena.w; x++)
+      if (inside(x, y) && seen(x, y)) out.push({ x, y, sides: [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([dx, dy]) => !inside(x + dx, y + dy)) });
+    return out;
   }
   // OT1 (gemini-orgonite-anti-teleport-spec): either end of a voluntary leap inside a live tower's r=2 field is refused (both sides).
   function teleportBlocked(s, from, to) {
@@ -228,5 +242,5 @@
     return null;
   }
 
-  return { RULES, CHARM, COPY, REACT, drilled, armDrilled, groundTheDream, lanceTheDream, liveTowers, inField, teleportBlocked, relocatedHitMul, extraTicks, dreamDamageMul, charmDamageMul, charmChoice, plantError, plantSites, makeTower };
+  return { RULES, CHARM, COPY, REACT, drilled, armDrilled, groundTheDream, lanceTheDream, liveTowers, inField, ground, teleportBlocked, relocatedHitMul, extraTicks, dreamDamageMul, charmDamageMul, charmChoice, plantError, plantSites, makeTower };
 });

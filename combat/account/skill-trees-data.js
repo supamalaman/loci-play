@@ -26,7 +26,7 @@
       novice: ["warmReception", "nameRecognition", "bargainHall", "crowdWork", "cheerfulGiver", "cleanBooks", "curator"],
       adept: ["familiarFaces", "mercyLedger", "bindersContract", "surgeonsRapport", "patientCapital"], expert: ["cycleBreaker"] } },
     field: { name: "Field", kind: "general", track: "Mending, salvage, cooking, communing, and wins in rain, clear sun, heat or at night, all outside boss fights; and Board jobs", deeds: ["mended", "salvaged", "cooked", "communed", "storm", "sun", "nightWins", "boardJobs"], perks: {
-      novice: ["groundskeeper", "packrat", "handholds", "goodCompany", "weatherwise", "sunDiscipline", "fieldMedicsHabit", "hearthCook", "salvagersEye", "secondShovelful"],
+      novice: ["groundskeeper", "packrat", "handholds", "goodCompany", "weatherwise", "sunDiscipline", "fieldMedicsHabit", "hearthCook", "salvagersEye", "secondShovelful", "mantleRack", "earlyMantle"],
       adept: ["kilnHands", "huntersLicense", "nightShift", "keeperOfHeirlooms", "wardOfTheWild", "nurseryHand", "mossbond", "breakwaterMason", "floeBreaker", "seaLegs"],
       expert: ["widenedPalace", "paragonsSeat"] } },
   };

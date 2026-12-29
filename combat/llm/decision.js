@@ -58,7 +58,8 @@
       for (const row of rows) if (!row.off) offer(row.act, row.label);
     }
     const unit = state.actors[actorId];
-    if (unit?.tempo >= state.rules.actionCosts.guard && !unit.guardUsedThisTurn) offer({ type: "guard", actor: actorId }, `Guard · ${state.rules.actionCosts.guard} AP`);
+    const guardAp = unit ? E.guardAp?.(state, actorId) ?? state.rules.actionCosts.guard : Infinity;
+    if (unit?.tempo >= guardAp && !unit.guardUsedThisTurn) offer({ type: "guard", actor: actorId }, `Guard · ${guardAp} AP`);
     if (unit?.tempo > 0) offer({ type: "stall", actor: actorId }, `Stall and bank up to ${Math.min(unit.tempo, state.rules.maxBankedActionPoints)} AP`);
     offer({ type: "end", actor: actorId }, "End turn");
     return legal;

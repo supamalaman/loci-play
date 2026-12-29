@@ -72,6 +72,14 @@
       alleged: open.filter(e => e.real === false), closed };
   }
 
+  // A refund, lost level or court penalty releases the choice with its rank.
+  function clearEarlyMantle(account) {
+    if (!Object.hasOwn(account.perkChoices || {}, "earlyMantle")) return account;
+    const perkChoices = { ...account.perkChoices };
+    delete perkChoices.earlyMantle;
+    return { ...account, perkChoices };
+  }
+
   // The court and the Codex serve exactly the same jail. Level loss is
   // paid first. Extra feats come off the remaining stack without a refund.
   function serveJail(account, jailed, { stripLevels, unlocksUpTo, perkMenu }, date) {
@@ -89,6 +97,7 @@
       forgotten.push(perkMenu[perk]?.name || perk);
     }
     account = { ...account, perks, perkStack: stack, seatPick };
+    if (!perks.earlyMantle) account = clearEarlyMantle(account);
     account.unlocked = unlocksUpTo(account, account.level);
     return { account, jail, lost: before - account.level, forgotten, stripped: stripped.stripped };
   }
@@ -195,7 +204,7 @@
       }
       if (acceptedSword) {   // M2b (3.5): the erase replaces jail — it is total, served at battle end whether the Sword killed, was dodged, or was dispelled
         account = stripLevels(account, (account.level || 1) - 1, "death sentence", date).account;
-        account = { ...account, perks: {}, perkStack: [], seatPick: undefined };
+        account = clearEarlyMantle({ ...account, perks: {}, perkStack: [], seatPick: undefined });
         account.unlocked = unlocksUpTo(account, account.level);
         lines.push("Sentenced to death. Every level and every feat is gone.");
       }
@@ -244,5 +253,5 @@
     return { account: { ...account, record: normalize(record) }, lines };
   }
 
-  return { FBI, fledWarrant, fbiVisit, noteVisit, normalize, priors, settle, lawView, review, turnIn };
+  return { clearEarlyMantle, FBI, fledWarrant, fbiVisit, noteVisit, normalize, priors, settle, lawView, review, turnIn };
 });

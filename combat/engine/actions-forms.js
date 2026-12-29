@@ -220,11 +220,11 @@
         H.Kaipo?.rested(s, a);
       },
       swap(s, a, act) {
-        const ap = Math.round(s.rules.actionCosts.swap * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
+        const ap = Math.round(H.swapAp(s, a) * H.costMul(s, a));   // the charged price: a slimed unit pays x1.5, a held one x2 (loop#1a26cb88035)
         if (a.tempo < ap) return `Swap needs ${ap} action points.`;
         if (a.pendingSwap) return "A swap is already pending.";
         const i = a.reserve.indexOf(act.concept); if (i < 0) return "That concept isn't in reserve.";
-        const spend = spendTempo(s, a, s.rules.actionCosts.swap, "Swap secondary"); if (spend) return spend;
+        const spend = spendTempo(s, a, H.swapAp(s, a), "Swap secondary"); if (spend) return spend;
         const old = a.secondary;
         a.reserve.splice(i, 1); if (old) a.reserve.push(old);
         a.secondary = null; a.pendingSwap = act.concept;
@@ -237,6 +237,7 @@
         }
         log(s, { kind: "swap", actor: a.id, text: `${a.name} stows ${conceptName(old)} and equips ${conceptName(act.concept)}; it becomes usable at the start of their next turn.`,
           why: [`Effects that depended on ${conceptName(old)} end now. No secondary until then.`] });
+        H.rigidPaid(s, a);
       },
       embody(s, a, act) {   // Contains Multitudes (engine.js Multitudes): the Warden pays Inspiration to be one beaten class as well
         const no = H.Multitudes.refuses(s, a, act.classId); if (no) return no;

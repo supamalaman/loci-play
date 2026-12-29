@@ -320,6 +320,9 @@
     fireDance: { name: "Fire Dancer", category: "psychology", text: "Fire Dancer: trained in the Fire Dance; may open and sustain the Flame Dance paired hold with a living ally in ritual range.", difficulty: 1 },
     // Orgonite reactions S1 (claude-orgonite-reactions-spec; R-20261122-04, "we'll make orgonite drilled a trait too for use later"): a training
     // trait beside Field Botany. No character carries it yet; the six Posterity suits are drilled by crew (profiles' crew list, no trait slot).
+    // The Mech's pilot (engine/titan-slayer.js). Biology + formOnly, as the Cyborg's: nobody spawns with them and nobody can copy them.
+    crackShot: { name: "Crack Shot", text: "His aimed shot never goes wide by chance. A dodge, a Guard or a ward still answers it.", open: true, formOnly: true },
+    sereTraining: { name: "SERE Training", text: "Shoots, slips away and hides until his next turn. While he hides nobody can aim at him, though you can still call out to him. Stand beside him or Observe him to find him; an area attack still hits him. He won't panic and run until his call for a lift is stopped, though a technique that frightens still can make him.", open: true, formOnly: true },
     orgoniteDrilled: { name: "Orgonite Drilled", category: "psychology", text: "Trained on orgonite hardware: sees a dream open and grounds it on the spot (a reaction, 1 puck, 20 AP owed next turn). If no tower can drop, the Orgonite Lance answers instead, for those who carry it; that shot cannot be answered.", crewText: "Posterity crew training: sees a dream open and grounds it on the spot (a reaction, 1 puck, 20 AP owed next turn). If no tower can drop, the Orgonite Lance answers instead, for those who carry it; that shot cannot be answered.", difficulty: 1 },
     arcaneMastery: { name: "Arcane Mastery", category: "psychology", text: "Every spell carries a rider: offensive techniques curse each enemy they reach (exposed, entangled, or bleeding); support techniques bless each ally they reach (warded, membraned, or recharged).", difficulty: 3 },
     humanExperience: { name: "The Human Experience", text: "14 willpower instead of 10, and parlays land 20% better. Has lived enough to argue anything.", difficulty: 3 },
@@ -431,6 +434,15 @@
     compartmentalizedPhysiology: { name: "Compartmentalized Physiology", category: "biology", open: true, text: "First new arm or leg wound each battle is stabilised as it lands (no bleed).", difficulty: 2 },
     hypertrophicRegeneration: { name: "Hypertrophic Regeneration", category: "biology", open: true, text: "Recover costs +10 AP and also heals 4 LF (allowed at full ΦF while hurt).", difficulty: 2 },
     phototrophicRecovery: { name: "Phototrophic Recovery", category: "biology", open: true, text: "Recover gives +2 ΦF when sunlit.", difficulty: 1 },
+    // Somatic Colossus T3 (D11): four habits of mind foes roll and players imitate. Numbers: content.js rules.mindTraits; the rules: engine/conditions.js biasPrice on.
+    enemyLiteracy: { name: "Enemy Literacy", text: "Your first successful Observe of each new foe gives 20% more insight, rounded up, for up to three foes a battle.", difficulty: 2 },
+    // Somatic Colossus T4 (D11): three values foes roll and players imitate. Numbers: content.js rules.valueTraits; the rules: engine/conditions.js fellInSight on.
+    existentialSolidarity: { name: "Existential Solidarity", text: "The first time you see an ally fall each battle, you gain 1 Inspiration. Summons and companions don't count.", difficulty: 2 },
+    redemptiveResolve: { name: "Redemptive Resolve", text: "The first time each battle you come to terms with a foe you have hurt, 5 AP comes back.", difficulty: 2 },
+    protectiveAttachment: { name: "Protective Attachment", text: "Your first Guard each battle beside an ally below 30 LF costs −5 AP.", difficulty: 1 },
+    inheritedBias: { name: "Inherited Bias", text: "The first basic or refined technique you pay for each battle costs −5 AP. The first one after it with a different delivery costs +5 AP.", difficulty: 1 },
+    crisisLucidity: { name: "Crisis Lucidity", text: "Below 25 LF, the first Observe of a character you pay for each battle costs −10 AP.", difficulty: 2 },
+    counterfactualRigidity: { name: "Counterfactual Rigidity", text: "Your first Swap each battle costs +10 AP and gives 1 Inspiration.", difficulty: 1 },
   });
   const traitCategories = {
     // Swimmer is psychology, not biology (Mala, 2026-11-24, R-20261124-05: "it can be learned"): it can be imitated (a Sailor holds it),
@@ -444,7 +456,7 @@
       /* feats batch, 2026-10-27 */ "packMule", "fourArms", /* Duck Goliath, R-20261224-14 */ "giantsHeritage",
       /* prehensile tail PT1, 2026-11-12 */ "prehensileTail", /* Magenta Trickster MT1 */ "looseWrist", /* Florence F2, 2026-11-15 */ "steadyHands",
       /* tsukumogami structures, 2026-10-29 */ "heavy", "rigid", "brittle", "light",
-      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody", /* Somatic Colossus T1 */ "vestibularAcuity", "inertialAcclimation", "compartmentalizedPhysiology", "hypertrophicRegeneration", "phototrophicRecovery"],
+      /* trepanation, 2026-10-30 */ "trepanation", /* Surpanakha flee chain S1, 2026-11-09: form-only, the golden deer */ "illusory", /* the maid's Vocational form, 2026-11-15: a boss form */ "vocational", /* Chitinous Archbishop F3, 2026-11-16 */ "carapace", /* Shardback F5a, 2026-11-21 */ "stoneHide", /* Šammu nikitti SN1a, 2026-11-22 */ "juvenescentSap", /* Eldritch Intruder F6 */ "unreadableFlesh", /* Cactus Guard SA4c3, 2026-12-02 */ "spines", /* Master Summoner MS1 */ "masterSummoner", /* Cactus War SA4c4, 2026-12-03 */ "still_standing", "battle_scars", /* Snail Knight K2, 2026-12-04 */ "slimeBody", /* Somatic Colossus T1 */ "vestibularAcuity", "inertialAcclimation", "compartmentalizedPhysiology", "hypertrophicRegeneration", "phototrophicRecovery", /* the Mech's pilot, TM3 */ "crackShot", "sereTraining"],
     psychology: ["theFare", "fieldProtocol", "swimmer", "discernment", "honest", "guarded", "stubborn", "proud", "summonerPride", "fearful", "afraidOfFalling", "impatient", "curious", "greedy", "superstitious", "lonely", "skittish", "empathic", "competitive",
       "collaborative", "rivalrous", "talkative", "annoying", "agreeable", "persuasive", "imaginative", "mastery", "inSync", "genius", "fool", "speakWithAnimals", "vengeful", "gambler", "hiker", "botanist", "comparative", "longHunt", "horticultureExpertise", "tinkerer", "contemplative", "restless", "grappler", "stoner", "speedTalker", "scout",
       "greenThumb", "understandingGaia", "collector", "perfectMemory", "drunkenMonkey", "beastTamer", "mainCharacterEnergy",
@@ -456,8 +468,9 @@
       /* the respec fruit, 2026-11-01 */ "fruitbound",
       /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "entrainer", /* the Treasure Hunter, TH1 */ "goldFever", /* Florence F2, 2026-11-15 */ "clinician",
       /* Chitinous Archbishop F3, 2026-11-16 */ "liturgist", /* Shardback F5b, R-20261122-10 */ "groundKeeper", /* the Raven Messenger, K3 (re-cut of R2) */ "messenger", /* the Magistrate's bench, court M2a (1.3.572) */ "bench",
-      /* Eldritch Intruder F6 */ "hunterOfWardens", /* the Anime Duelist, AD1a */ "cardBattler", /* Fire Dance D1: a learned practice, imitable like swimmer (R-20261124-05); Breakwater IN 2026-11-26 */ "fireDance", /* Interaction perks S1c TV2 */ "haggler", /* Orgonite reactions S1 */ "orgoniteDrilled"],
-    values: ["stewardship", "citesPrecedent", "hardPlace", "believer", "devoutBeliever", "fullBeliever", "convertedDevout", "convertedBeliever", "nonBeliever", "loyal",
+      /* Eldritch Intruder F6 */ "hunterOfWardens", /* the Anime Duelist, AD1a */ "cardBattler", /* Fire Dance D1: a learned practice, imitable like swimmer (R-20261124-05); Breakwater IN 2026-11-26 */ "fireDance", /* Interaction perks S1c TV2 */ "haggler", /* Orgonite reactions S1 */ "orgoniteDrilled",
+      /* Somatic Colossus T3 */ "enemyLiteracy", "inheritedBias", "crisisLucidity", "counterfactualRigidity"],
+    values: [/* Somatic Colossus T4 */ "existentialSolidarity", "redemptiveResolve", "protectiveAttachment", "stewardship", "citesPrecedent", "hardPlace", "believer", "devoutBeliever", "fullBeliever", "convertedDevout", "convertedBeliever", "nonBeliever", "loyal",
       "robotSympathizer", "robotHater", "courageous", "brave", "neverGiveUp", "merciful", "zealous", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting", "awardWinningDirector", "humanExperience", "homestead", "markedGround", "byTheBook", "reckless", "protective",
       /* the Hypnotist, 2026-11-03 (hotbuilds W1a) */ "gentleHand", /* the Treasure Hunter, TH1 */ "findersKeepers", /* the Fox Strategist, FS1 */ "sparesThePieces", /* Florence F2, 2026-11-15 */ "doNoHarm",
       /* Eldritch Intruder F6 */ "noMasters", /* Interaction perks S1c TV6 */ "loyalCustomer", /* Interaction perks S2 TV5 */ "fairDealer"],
@@ -501,6 +514,13 @@
     findersKeepers: { counters: ["charitable", "honest"], synergies: ["greedy", "gambler", "collector"] },   // the Treasure Hunter (TH1)
     sparesThePieces: { counters: ["reckless", "vengeful"], synergies: ["protective", "merciful", "steward"] },   // the Fox Strategist (FS1)
     goldFever: { counters: ["focused"], synergies: ["greedy", "gambler", "collector"] },   // the Treasure Hunter (TH1)
+    existentialSolidarity: { counters: ["fearful"], synergies: ["dutiful", "courageous"] },
+    redemptiveResolve: { counters: ["stubborn"], synergies: ["merciful", "honorable"] },
+    protectiveAttachment: { counters: ["impatient"], synergies: ["dutiful", "merciful"] },
+    enemyLiteracy: { counters: ["impatient"], synergies: ["curious", "comparative"] },
+    inheritedBias: { counters: ["curious"], synergies: ["stubborn", "traditionalist"] },
+    crisisLucidity: { counters: ["fearful"], synergies: ["courageous", "focused"] },
+    counterfactualRigidity: { counters: ["imaginative"], synergies: ["stubborn", "truthSeeker"] },
     orgoniteDrilled: { counters: ["dreamer"], synergies: ["dutiful", "tinkerer"] },   // Orgonite reactions S1: drilled to ground the dream a dreamer would open
     cardBattler: { counters: ["scattered"], synergies: ["gambler", "believer"] },   // the Anime Duelist (AD1a): a deep, rehearsed deck
     honorable: { counters: ["greedy", "fool"], synergies: ["proud", "loyal", "honest", "courageous"] },
@@ -558,7 +578,7 @@
   const imitateDifficulty = (id) => { const t = traits[id]; return !t || t.category === "biology" || t.category === "state" || t.category === "spiritual" ? null : Math.min(5, (t.difficulty || 1) + (t.category === "values" ? 1 : 0)); };
   // One value and one bodily quirk can be rolled at spawn, each as a single draw; a profile that already states one
   // from the same list does not roll. Rates are Claude's: about one character in four carries a value, one in six a quirk.
-  const valueSpawn = ["courageous", "merciful", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting", "fairDealer"].map((t) => [t, t === "pacifist" ? 0.01 : t === "fairDealer" ? 0.02 : 0.025]);   // dreamer: Mala, 2026-10-13; fairDealer S2 TV5
+  const valueSpawn = ["courageous", "merciful", "honorable", "dutiful", "thrifty", "pacifist", "steward", "truthSeeker", "charitable", "traditionalist", "ambitious", "craftsmansMindset", "dreamer", "animalLover", "animalHater", "playfulness", "petFighting", "fairDealer", /* Somatic Colossus T4, last so that nobody who rolls an older value changes */ "existentialSolidarity", "redemptiveResolve", "protectiveAttachment"].map((t) => [t, t === "pacifist" ? 0.01 : t === "fairDealer" ? 0.02 : 0.025]);   // dreamer: Mala, 2026-10-13; fairDealer S2 TV5
   const biologySpawn = [["fleetFooted", 0.03], ["frail", 0.03], ["hardy", 0.03], ["keenSenses", 0.03], ["plantKin", 0.02], ["ironStomach", 0.02], ["survivalInstincts", 0.02], ["nightSighted", 0.01], ["dreamTouched", 0.01], ["twentyTwentyVision", 0.03], ["packMule", 0.02], ["fourArms", 0.01], ["trepanation", 0.01], ["prehensileTail", 0.02], ["moonBlood", 0.01]];   // prehensileTail: R-20261111-56; moonBlood S2 Lab (passive night heal)
 
   // Traits anyone can spawn with (Mala, 2026-10-10): rolled per character per battle, on top of the authored profile.
@@ -574,6 +594,8 @@
   // Focus (Mala, 2026-10-17; docs/concentration-traits.md): one exclusive draw, so nobody is both Focused and ADHD.
   // Perfect Concentration stays rare at 2%; authored holders (Ritual Chanter, Samurai, Jujutsu Sorcerer, Ninja, Gaia) skip it.
   const focusSpawn = [["perfectConcentration", 0.02], ["focused", 0.10], ["scattered", 0.10], ["adhd", 0.06]];
+  // Habits of mind (Somatic Colossus T3, D11): one exclusive draw of its own (label "mind"), so no older roll moves. One character in ten has one, as rare each as a value.
+  const habitSpawn = [["enemyLiteracy", 0.025], ["inheritedBias", 0.025], ["crisisLucidity", 0.025], ["counterfactualRigidity", 0.025]];
   // Belief is rolled the same way, but as ONE draw (Mala, 2026-10-10): a character spawns a believer of some
   // strength, a non-believer, or neither. Rates are lower than the Rainkeeper's own roll (always a believer:
   // 60/25/15) so a summoned dream creature stays rare. A profile that already states a belief (an authored trait or
@@ -1120,9 +1142,9 @@
     titan_mech: { traits: ["dutiful", "orgoniteDrilled"], obs: [
       { kind: "tell", text: "The barrel drops from the chest to an elbow or a knee before it fires at a giant.", difficulty: 1 },
       { kind: "realization", text: "Its shots do double to a Colossus. Four of them, then it has to brace and reload. Hits on it do a quarter more until its next turn.", difficulty: 1 } ] },
-    titan_pilot: { traits: ["dutiful", "orgoniteDrilled"], obs: [
-      { kind: "tell", text: "Keeps touching the headset, though nobody seems to be answering.", difficulty: 1 },
-      { kind: "realization", text: "Out of the machine they carry a pistol. You can talk to them now.", difficulty: 1 } ] },
+    titan_pilot: { traits: ["dutiful", "orgoniteDrilled", "crackShot", "sereTraining"], obs: [
+      { kind: "tell", text: "Keeps one hand on the radio and one eye on the nearest cover.", difficulty: 1 },
+      { kind: "realization", text: "On his first turn he radios for a lift, and it comes as his next one starts. Beat him, come to terms or maim his arms and nobody comes; hold him and they can't take him.", difficulty: 1 } ] },
     tech_fighter: { traits: ["heavyArmor", "dutiful", "steward", "orgoniteDrilled"], obs: [
       { kind: "tell", text: "The light in the chest comes up before the first shot.", difficulty: 1 },
       { kind: "weakness", channel: "nigredo", text: "The woven site on their body takes the shots first. Break it and they land, until it grows back on their turn.", difficulty: 1 } ] },
@@ -1303,5 +1325,5 @@
     ],
   };
 
-  return { survivalText, SURVIVAL, contagiousIdeas, rules, traits, temperSpawn, focusSpawn, traitCategories, traitDynamics, imitateDifficulty, valueSpawn, biologySpawn, spawnTraits, imagination, beliefSpawn, beliefTraits, spiritSpawn, spiritOdds, spiritCertain, kinds, actions, profiles, complexExtras, self };
+  return { survivalText, SURVIVAL, contagiousIdeas, rules, traits, temperSpawn, focusSpawn, habitSpawn, traitCategories, traitDynamics, imitateDifficulty, valueSpawn, biologySpawn, spawnTraits, imagination, beliefSpawn, beliefTraits, spiritSpawn, spiritOdds, spiritCertain, kinds, actions, profiles, complexExtras, self };
 });

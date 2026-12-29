@@ -89,6 +89,14 @@
     const falls = (s, t) => Object.values(t.actors).some((v) => s.actors[v.id] && !s.actors[v.id].defeated && s.actors[v.id].lf > 0 && (v.defeated || v.lf <= 0));
     const lasting = (s, t) => Object.values(t.actors).some((v) => (v.routed && !s.actors[v.id]?.routed) || (v.injuries && differs(s.actors[v.id]?.injuries, v.injuries)));   // running away and a wound: any blow this heavy may cause them, so a stranger's would too, and they are asked about by name
     const liveCopy = (s) => { const { log: history, ...rest } = s, t = H.clone(rest); t.log = history.slice(); delete t.preview; delete t.answerPreview; return t; };   // the log is only added to, so its entries are shared (as in apply)
+    // The Tourist always keeps a way out (R-20261228-13). Lands the technique on a copy: true when that would close his only way.
+    // Asked where a technique is announced (actions-technique.js) and again below as it lands, so apply's own check never refuses an answer.
+    function sealsExit(s, a, inst) {
+      const T = H.Tourist, h = T && H.touristH(); if (!T || !Object.values(s.actors).some((u) => T.is(u) && T.active(u)) || !T.exitsUsable(s, h)) return false;
+      const after = liveCopy(s); Object.assign(after, { pending: null, phase: "action" });
+      H.resolveAbility(after, after.actors[a.id], H.clone(inst));
+      return T.topologyChanged(s, after) && !T.exitsUsable(after, h);
+    }
     const stranger = (a) => ({ id: a.id, name: a.name, side: a.side, x: a.x, y: a.y, lf: a.lf, maxLF: a.maxLF, pf: 0, maxPF: a.maxPF, tempo: a.tempo, level: a.level, proficiency: a.proficiency, ownerTurns: a.ownerTurns, ego: a.ego, character: null, primary: null, secondary: null, traits: [], abilities: [], inventory: [], passives: {}, status: {}, lens: {} });
     function justLands(s, a, inst, targets) {
       const R = SA(s), size = Math.round((inst.potency || 0) * (inst.mult ?? 1)); if (!R || size > R.landsAt) return false;
@@ -687,6 +695,12 @@
         maybeEndTurn(s, a);
         return;
       }
+      if (!p.resume && !p.inst.summonUltimateOrder && !p.inst.cardRip && sealsExit(s, a, p.inst)) {   // it lands on nothing, and the turn goes on
+        log(s, { kind: "effect", actor: a.id, fizzled: true, text: `${p.inst.name} fizzles: it would have closed the Tourist's only way out.`, why: ["The Tourist always keeps a way off the map."] });
+        H.finishDreamUltimate(s, a, p.inst);
+        if (p.resumeTurnStart && !s.outcome) continueTurnStart(s); else maybeEndTurn(s, a);
+        return;
+      }
       log(s, { kind: "resolve", actor: a.id, text: `${p.inst.name} resolves on its committed tiles.` });
       if (p.inst.deception) for (const observer of Object.keys(s.knowledge)) if (s.knowledge[observer][a.id]) s.knowledge[observer][a.id].abilities[p.inst.ability] = true;
       if (p.resume) {   // a delayed effect at someone's turn start: finish it, then the rest of that turn start
@@ -734,6 +748,6 @@
       else maybeEndTurn(s, a);
     }
 
-    return { beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, lineRescuers, openReactionWindow, openGrabWindow, openForkWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow, lfRefuse, lfPay };   // lfRefuse/lfPay: the class hook's borrowPerform (engine.js) pays an echo's LF price through these too (Ajin L1b)
+    return { sealsExit, beginGradeSettle, freeGradeBurial, responseOptions, reactiveOptions, lineRescuers, openReactionWindow, openGrabWindow, openForkWindow, openResponseWindow, openCourtResponse, skipUnable, respond, closeResponseWindow, lfRefuse, lfPay };   // lfRefuse/lfPay: the class hook's borrowPerform (engine.js) pays an echo's LF price through these too (Ajin L1b)
   })();
 });

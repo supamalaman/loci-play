@@ -5,9 +5,9 @@
 // responses and the finish are the map's own. Open the map is one way for the rest of the battle (R-20261110-15).
 // The battle screen (ui.js) mounts it with one call and asks it to draw on every render (CONVENTIONS C10).
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./surface.js"), require("./surface-map.js"));
-  else root.ConceptCombatSurfaceUI = factory(root.ConceptCombatSurface, root.ConceptCombatSurfaceMap);
-})(typeof self !== "undefined" ? self : this, function (SF, SM) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./surface.js"), require("./surface-map.js"), require("./surface-parts.js"));
+  else root.ConceptCombatSurfaceUI = factory(root.ConceptCombatSurface, root.ConceptCombatSurfaceMap, root.ConceptCombatSurfaceParts);
+})(typeof self !== "undefined" ? self : this, function (SF, SM, SP) {
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   // FM2 (claude-forum-mobile-spec): phone flavor gates. Tests set data-flavor themselves.
   const LONG_MS = 500, MOVE_PX = 10;
@@ -58,6 +58,8 @@
   }
 
   const distanceLine = (d) => (d <= 1 ? "side by side" : `${d} tiles apart`);
+  // A question with a panel of its own shows that panel in the menu, words and buttons both (html, wire and sometimes detail: what each choice does).
+  const questionPanel = (asks) => ({ banquet: globalThis.ConceptCombatBanquetPanel, answer: globalThis.ConceptCombatTandemAnswerPanel })[asks];
   const OPEN_ASK = "Open the map? You can't come back to this view in this battle.";
   // While a scene, a narration or the foe holds the fight: the foe's name when it is the foe deciding, else a plain wait.
   const busyLine = (s, d, id) => (s.outcome ? "" : d && d.actor !== id && s.actors[d.actor] ? `${s.actors[d.actor].name} is acting…` : "…");
@@ -172,7 +174,7 @@
   }
 
   // FS3: the ability row. Five cards, the ones you can use first, and everything else behind one press. It counts cards, not pixels.
-  const ROW = 5, STATES = ["Ready", "Out of range", "Can't pay", "Not now", SF.PARTS];
+  const ROW = 5, STATES = ["Ready", "Out of range", "Can't pay", "Not now"];
   const isReady = (a) => a.signifier === "Ready" || a.signifier === "In range";   // "In range" is the kernel's usable targeted state
   const rankOf = (a) => (isReady(a) ? 0 : STATES.indexOf(a.signifier));
   // `keep`: the order the row last had, so the cards stay where they were while a foe's attack waits for an answer.
@@ -196,7 +198,7 @@
     const distance = foes.length ? distanceLine(near) : "";
     return {
       mine: plate(me), allies: allies.map(plate), foes: foes.map(plate), distance,
-      whose: s.outcome ? "" : surface ? (surface.kind === "response" ? "Respond" : surface.kind === "mind" ? "An argument" : surface.kind === "bout" ? "Your pick" : "Your turn") : busyLine(s, d, id),
+      whose: s.outcome ? "" : surface ? (surface.kind === "response" ? "Respond" : surface.kind === "mind" ? "An argument" : surface.kind === "bout" ? "Your pick" : surface.kind === "question" ? "Your answer" : "Your turn") : busyLine(s, d, id),
       surface, ask: OPEN_ASK,
     };
   }
@@ -213,6 +215,7 @@
     let picking = null, asking = false, shown = true;
     let sizeNow = () => 1;
     let playing = null, menuTall = 0;   // FS2: { scenes, index, still, phase } while an action plays
+    let build = null;   // FS4b: { ability, picked } while a technique is put together from its parts (surface-parts.js)
     let map = null;   // the large map while it is open: { pick, cursor } as "x,y", and { aim } with a technique's id while aiming it at the ground
     let more = false, said = null, rowOrder = null;   // FS3: the rest of the row is open; the card being read; the row's order on your last turn
     let pressTimer = null, pressOrigin = null, suppressTarget = null, detailEl = null;
@@ -234,7 +237,7 @@
     // A card: the name, its state, what it costs and the picture strip the map's panel shows. One you can't use is dim but still takes the focus, so it can be read.
     const card = (a, waits) => {
       const def = globalThis.ConceptCombatContent?.abilities?.[a.id], art = globalThis.ConceptCombatFXSprites?.stripFor(def), color = globalThis.ConceptCombatContent?.concepts?.[def?.concepts?.[0]]?.color;
-      const usable = !waits && (a.targets.length > 0 || a.ground), phone = flavorOn() && !waits;
+      const usable = !waits && (a.targets.length > 0 || a.ground || a.parts), phone = flavorOn() && !waits;
       return btn(`class="cc-surface-card${phone && isReady(a) ? " is-lit" : ""}" data-card="${esc(a.id)}"${color ? ` style="--concept:${esc(color)}"` : ""} aria-describedby="ccSurfaceSay"${usable ? "" : ' aria-disabled="true"'}${waits ? "" : ` data-surface="ability" data-ability="${esc(a.id)}" data-signifier="${esc(a.signifier)}"`}${phone ? ` data-targets="${esc(a.targets.map((t) => t.unitId).join(","))}"` : ""}`,
         `<span class="cc-surface-card-name">${esc(a.name)}</span>`,
         `<i class="cc-surface-card-art">${art ? `<img alt="" src="combat/sprites/${esc(art)}.png">` : ""}</i>${waits ? "" : `<small class="cc-surface-sig is-${esc(a.signifier.toLowerCase().replace(/[^a-z]+/g, "-"))}">${esc(a.signifier)}</small>`}<small>${esc(costText(a))}</small>`);
@@ -298,6 +301,11 @@
       if (m.horns) return `<div class="cc-surface-list cc-surface-answer" role="group" aria-label="Respond"><p class="cc-surface-wait">${esc(m.by)}: take one way out.</p>
         ${m.horns.map((h, i) => btn(`data-surface="r-horn" data-i="${i}"`, esc(globalThis.ConceptCombatHornPanel.label(h.horn)))).join("")}</div>${open}`;
       if (m.kind === "bout") return `<p class="cc-surface-wait">A Sumo Match: pick your move in its own window.</p>${open}`;
+      if (m.kind === "question") {
+        const P = questionPanel(m.asks), s = deps.state();
+        return P ? `<div class="cc-surface-question" data-question="${esc(m.asks)}"><div class="cc-surface-list">${P.html(s, { esc })}${open}</div>${P.detail ? `<div class="cc-surface-terms">${P.detail(s, { esc })}</div>` : ""}</div>`
+          : `<p class="cc-surface-wait">The fight waits for your answer. Open the map to give it.</p>${open}`;
+      }
       if (m.kind === "response") return `<div class="cc-surface-list cc-surface-answer" role="group" aria-label="Respond">
         ${m.guard ? (m.guard.quick ? btn('data-surface="r-guard"', "Quick Guard", `<small>×${m.guard.quick} damage</small>`) : btn('data-surface="r-guard"', "Guard")) : ""}${m.dodge ? btn('data-surface="r-dodge"', "Dodge", apText(m.dodge.apCost)) : ""}
         ${btn('data-surface="r-take"', "Take it")}</div>
@@ -307,6 +315,11 @@
         if (a) return `<div class="cc-surface-list"><p class="cc-surface-wait">${esc(a.name)}: on whom?</p>
           ${a.targets.map((t, i) => btn(`data-surface="target" data-i="${i}"`, esc(t.name))).join("")}${btn('data-surface="back"', "Back")}</div>${sayBox(a)}`;
         picking = null;
+      }
+      if (build) {
+        const a = m.abilities.find((x) => x.id === build.ability), ask = build.step;
+        return `<div class="cc-surface-list cc-surface-parts" role="group" aria-label="${esc(`${a.name}. ${ask.ask}`)}"><p class="cc-surface-wait" data-parts-ask aria-live="polite"><b>${esc(a.name)}</b> ${esc(ask.ask)}</p>
+          ${(ask.options || []).map((o, i) => btn(`data-surface="part" data-i="${i}"${o.action ? ' class="is-go"' : ""}`, esc(o.label), o.note ? `<small>${esc(o.note)}</small>` : "")).join("")}${btn('data-surface="part-back"', "Back")}</div>${sayBox(a)}`;
       }
       return `${rowHtml(m.abilities)}${m.line?.options.length ? `<div class="cc-surface-list" data-held-line>${m.line.options.map((o, i) => btn(`data-surface="line" data-i="${i}"`, esc(o.label), o.note ? `<small>${esc(o.note)}</small>` : "")).join("")}</div>` : ""}
         <div class="cc-surface-list cc-surface-moves">
@@ -358,7 +371,9 @@
       if (map && v.surface && !myTurn(v) && map.kind !== v.surface.kind) map = null;   // the foe's attack asks for an answer: its buttons are under the map
       if (!playing) menuTall = el.querySelector(".cc-surface-menu")?.offsetHeight || 0;
       if (!v.surface) { picking = null; asking = false; more = false; said = null; }
-      if (map?.aim && !v.surface?.abilities?.some((x) => x.id === map.aim && x.ground)) map = null;   // an aim ends with the turn, or once its technique can't be used
+      if (build && !(myTurn(v) && build.unit === id && v.surface.abilities.some((x) => x.id === build.ability && x.parts) && (build.step = SP.step(deps.E, s, id, build.ability, build.picked)))) build = null;   // it ends with the turn, or once nothing can follow
+      if (map?.part && !build?.step.choices) map = null;
+      if (map?.aim && !v.surface?.abilities?.some((x) => x.id === map.aim && (x.ground || map.part))) map = null;   // an aim ends with the turn, or once its technique can't be used
       const foe = v.foes[0] ? s.actors[v.foes[0].id] : null;
       const st = stageFor(deps.E, s, id), cast = playing ? castOf(s, sceneOf(), id) : { left: [], right: [] };
       if (playing && sceneOf().area) st.tint = { color: sceneOf().area, sides: ["left", "right"].filter((c) => cast[c].some((u) => sceneOf().targets.some((t) => t.before.id === u.id))) };
@@ -387,6 +402,7 @@
         if (redraw && hadFocus) el.querySelector('[data-surface="skip"]')?.focus({ preventScroll: true });
         measureRun(); if (redraw) figs.forEach((x) => x.classList.add("is-cut")); frame(); if (redraw) figs.forEach((x) => { x.getBoundingClientRect(); x.classList.remove("is-cut"); });
       }
+      { const q = el.querySelector("[data-question]"); if (q) questionPanel(q.dataset.question).wire(q, s, (a) => { if (!deps.busy()) act(a); }); }
       wireRow(v); wireFlavor(v); if (map) wireMap(s, id, v);
       if (flavorOn() && !playing && !map) {
         const host = document.getElementById("duelHost");
@@ -403,21 +419,21 @@
 
     // ── the map (surface-map.js): small in the corner, large while picking where to stand ──
     const myTurn = (v) => v.surface?.kind === "turn";
-    const choicesNow = (s, id, v) => (!myTurn(v) ? [] : map.aim ? SF.aimChoices(deps.E, s, id, map.aim) : SM.moveChoices(deps.E, s, id));
+    const choicesNow = (s, id, v) => (!myTurn(v) ? [] : map.part ? build?.step.choices || [] : map.aim ? SF.aimChoices(deps.E, s, id, map.aim) : SM.moveChoices(deps.E, s, id));
     function mapHtml(s, id, v) {
       const view = SM.mapView(deps.E, s, id), choices = choicesNow(s, id, v), choice = choices.find((c) => SM.keyOf(c.at) === map.pick) || null;
       if (!choice) map.pick = null;
-      const aim = map.aim && v.surface?.abilities?.find((a) => a.id === map.aim), title = aim ? `${aim.name}: where?` : "Where to stand";
-      const words = aim ? SM.aimWords(view, { choices, choice }) : SM.mapWords(view, { choices, choice, foes: choice ? SM.inRangeFrom(deps.E, s, id, choice) : [], myTurn: myTurn(v), tempo: s.actors[id].tempo });
+      const aim = map.aim && v.surface?.abilities?.find((a) => a.id === map.aim), part = map.part && build?.step, title = part ? `${aim.name}. ${part.ask}` : aim ? `${aim.name}: where?` : "Where to stand";
+      const words = part ? (choice ? part.after : part.before) : aim ? SM.aimWords(view, { choices, choice }) : SM.mapWords(view, { choices, choice, foes: choice ? SM.inRangeFrom(deps.E, s, id, choice) : [], myTurn: myTurn(v), tempo: s.actors[id].tempo });
       return `<div class="cc-surface-map-back${map.shown ? "" : " is-new"}" data-map-back><section class="cc-surface-map-big" role="dialog" aria-modal="true" aria-label="${esc(title)}">
         <h2 class="cc-surface-whose">${esc(title)}</h2>
         <div class="cc-surface-map-scroll">${SM.bigHtml(view, { choices, pick: map.pick, cursor: map.cursor, covers: aim && choice ? choice.tiles : [], sprite: (u) => deps.sprite(s.actors[u.id]) })}</div>
         <p class="cc-surface-map-words" data-map-words aria-live="polite">${esc(words)}</p>
-        <div class="cc-surface-list">${btn('data-surface="map-go"', aim ? "Use it" : "Move", aim ? `<small>${esc(costText(aim))}</small>` : choice ? apText(choice.apCost) : "", !choice)}${btn('data-surface="map-close"', "Close")}</div></section></div>`;
+        <div class="cc-surface-list">${btn('data-surface="map-go"', part ? "Put it here" : aim ? "Use it" : "Move", part ? "" : aim ? `<small>${esc(costText(aim))}</small>` : choice ? apText(choice.apCost) : "", !choice)}${btn('data-surface="map-close"', part ? "Back" : "Close")}</div></section></div>`;
     }
     const tileEl = (at) => el.querySelector(`[data-map-at="${at}"]`);
-    function showMap(s, id, aim = null) { const me = s.actors[id]; map = { pick: null, cursor: SM.keyOf([me.x, me.y]), kind: viewFor(deps.E, s, id).surface?.kind, aim }; render(); tileEl(map.cursor)?.focus(); }
-    function closeMap() { if (!map) return; const from = map.aim ? `[data-card="${map.aim}"]` : '[data-surface="map"]'; map = null; render(); el.querySelector(from)?.focus({ preventScroll: true }); }
+    function showMap(s, id, aim = null, part = false) { const me = s.actors[id]; map = { pick: null, cursor: SM.keyOf([me.x, me.y]), aim, part, kind: viewFor(deps.E, s, id).surface?.kind }; render(); tileEl(map.cursor)?.focus(); }
+    function closeMap() { if (!map) return; if (map.part) { map = null; return partBack(); } const from = map.aim ? `[data-card="${map.aim}"]` : '[data-surface="map"]'; map = null; render(); el.querySelector(from)?.focus({ preventScroll: true }); }
     // A first press picks the tile and says what it costs; a second press on it, or Move, goes.
     function pressTile(at) {
       if (!map) return;
@@ -426,7 +442,13 @@
       if (c && map.pick === at) return go(c);
       map.pick = c ? at : null; render(); tileEl(at)?.focus();
     }
-    function go(choice) { map = null; act(choice.action); }
+    function go(choice) { const part = map.part; map = null; if (part) return partPicked(choice); act(choice.action); }
+    // ── a technique put together from its parts: one question at a time, Back takes back the last answer ──
+    const partFocus = () => { const s = deps.state(), id = deps.controlledId(s); if (build?.step.choices) return showMap(s, id, build.ability, true); (el.querySelector('[data-surface="part"]') || el.querySelector("[data-card]"))?.focus({ preventScroll: true });
+      requestAnimationFrame(() => el.querySelector(".cc-surface-parts")?.scrollIntoView({ block: "nearest" })); };   // a phone's cards are below the stage: bring the new list into view, after render() has put the page back
+    const partAsk = (picked) => { build = { ...build, picked }; render(); partFocus(); };
+    function partPicked(o) { if (o.action) { build = null; return act(o.action); } partAsk([...build.picked, o.pick]); }
+    function partBack() { const from = build.ability; if (build.picked.length) return partAsk(build.picked.slice(0, -1)); build = null; render(); el.querySelector(`[data-card="${from}"]`)?.focus({ preventScroll: true }); }
     function act(action) { more = false; said = null; deps.act(action); }   // every action closes the rest of the row, so the first five are back
     function wireMap(s, id, v) {
       map.shown = true; const back = el.querySelector("[data-map-back]"), view = SM.mapView(deps.E, s, id);
@@ -523,11 +545,14 @@
       if (what === "open-yes") { asking = false; close(); return deps.openMap(); }
       if (what === "more") { more = !more; said = null; render(); return el.querySelector(`[data-row="${more ? "rest" : "five"}"] [data-surface="more"]`)?.focus({ preventScroll: true }); }
       if (what === "back") { picking = null; return render(); }
+      if (what === "part-back") return build ? partBack() : render();
+      if (what === "part") { const o = build?.step.options?.[+b.dataset.i]; return o ? partPicked(o) : render(); }
       if (!m) return;
       let action = null;
       if (what === "ability") {
         const a = m.abilities.find((x) => x.id === b.dataset.ability);
         if (a?.ground) { const s = deps.state(); return showMap(s, deps.controlledId(s), a.id); }
+        if (a?.parts) { build = { ability: a.id, unit: v.surface.actor }; return partAsk([]); }
         if (!a || !a.targets.length) return;
         if (a.targets.length > 1) { picking = a.id; return render(); }
         action = a.targets[0].action;

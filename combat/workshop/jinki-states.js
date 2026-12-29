@@ -25,7 +25,10 @@
   }
   // Mythics (single-state, no dmg forms): resto ALWAYS + dim when worn.
   // Missing dmg falls back gracefully: resto + dim, same as a mythic.
+  // One plain picture and an awakened one, no worn or restored pair (The Compounding Ledger): only awakening changes how it looks.
+  const wakes = (item) => !!item.emp && !item.dual && !item.mythic && !item.fragment;
   function spriteFor(id, dur, max, item = {}, warnAt = 1, score = 0) {
+    if (wakes(item)) return score >= 10 && dur > 0 ? `${id}-emp.png` : `${id}.png`;
     if (item.mythic || !item.dual) return `${id}.png`;
     if (dur <= 0) return `${id}-dmg.png`;   // EM1: broken beats empowered
     if (score >= 10 && !item.mythic) return item.emp ? `${id}-emp.png` : `${id}-resto.png`;   // EM1: custom art wins, else love covers wear
@@ -48,7 +51,7 @@
   }
   function stateName(dur, max, score, item = {}, warnAt = 1) {
     const state = wearState(dur, max, warnAt);
-    const emp = item.dual && !item.mythic && !item.fragment && (score || 0) >= 10 && dur > 0;   // EM1: awakened reads Empowered (sprite shows emp/resto, never dmg)
+    const emp = (item.dual || wakes(item)) && !item.mythic && !item.fragment && (score || 0) >= 10 && dur > 0;   // EM1: awakened reads Empowered (sprite shows emp/resto, never dmg)
     const base = state === "broken" ? "Broken" : emp ? "Empowered" : state === "worn" ? "Worn" : "Restored";
     const g = item.fragment && (score || 0) >= 10 ? { key: "gold", title: "Gold gleam" } : gleamFor(score);
     return g ? `${base} · ${g.title}` : base;
@@ -77,7 +80,9 @@
     const src = `combat/sprites/items/${encodeURIComponent(spriteFor(id, dur, max, item, warnAt, score))}`;
     const state = stateName(dur, max, score, item, warnAt).split(" · ")[0].toLowerCase();
     const isEmp = src.endsWith("-emp.png");
-    const fail = isEmp   // EM1: a missing -emp degrades to resto, then hides (partial art landings stay clean)
+    const fail = isEmp && wakes(item)   // it has no -resto to fall back to
+      ? `if(!this.dataset.fb){this.dataset.fb=1;this.src='combat/sprites/items/${encodeURIComponent(id)}.png'}else{this.style.display='none'}`
+      : isEmp   // EM1: a missing -emp degrades to resto, then hides (partial art landings stay clean)
       ? `if(!this.dataset.fb){this.dataset.fb=1;this.src='combat/sprites/items/${encodeURIComponent(id)}-resto.png'}else{this.style.display='none'}`
       : item.dual && !item.mythic && state !== "restored"
       ? `if(!this.dataset.fb){this.dataset.fb=1;this.src='combat/sprites/items/${encodeURIComponent(id)}-resto.png';this.classList.add('cc-state-dim')}else{this.style.display='none'}`

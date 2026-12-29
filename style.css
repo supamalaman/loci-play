@@ -84,6 +84,19 @@ code, kbd { font: max(var(--pn-text-floor), calc(12px * var(--pn-text-step))) ui
 #storyNameNote:empty { display:none; }
 #storyCharacterHint, #storyPanel p, .story-character-choice b { overflow-wrap:anywhere; }
 #storyPanel .story-character-choice:has(img) { grid-template-columns:64px minmax(0,1fr); column-gap:14px; align-items:center; }
+/* Mantle Rack: the carried set stays in sight alongside the active concepts. */
+#storyPanel .story-rack { min-width:0; margin:1em 0; padding:.8em; border:1px solid var(--pn-line-2); border-radius:.8em; background:var(--pn-ground); }
+.story-rack legend { color:var(--pn-accent); font-weight:700; padding:0 .4em; }
+.story-rack-slots, .story-rack-add { display:flex; gap:.6em; flex-wrap:wrap; }
+#storyPanel .story-rack button { margin:0; padding:.6em .8em; white-space:normal; min-width:0; }
+#storyPanel .story-rack-slots button { flex:1 1 10em; display:flex; align-items:center; gap:.7em; text-align:left; overflow-wrap:anywhere; }
+.story-rack-slots img { width:3em; height:3.5em; object-fit:contain; }
+#storyPanel .story-rack [aria-pressed="true"] { opacity:1; color:var(--pn-accent); border-color:currentColor; cursor:default; }
+.story-rack small { display:block; color:var(--pn-muted); margin-top:.4em; }
+.story-rack [aria-pressed="true"] small { color:inherit; }
+.story-rack-add { align-items:flex-end; margin:.9em 0 .5em; }
+#storyPanel .story-rack-add label { flex:1 1 15em; display:grid; min-width:0; gap:.3em; margin:0; }
+#storyPanel .story-rack-add select { width:100%; min-width:0; }
 .story-character-choice img { grid-row:1 / span 3; width:64px; height:64px; object-fit:contain; }
 @media (max-width:600px) {
   .story-name-row { grid-template-columns:minmax(0,1fr) auto; }

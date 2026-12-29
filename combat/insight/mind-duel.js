@@ -359,5 +359,5 @@
       vowOffer: inDuel && du.round === 1 && !du.picks[viewerId] && !viewer?.status?.mindVow,
       concede: du.concede?.by === viewerId ? concedeOptions(s) : null };
   }
-  return { openDuel, recordPick, swearVow, aiPick, pickConcede, concedeOptions, applyConcede, intel, knownTo, teachSide, matrixTraits, attack, resolveRound };
+  return { voiceOf, openDuel, recordPick, swearVow, aiPick, pickConcede, concedeOptions, applyConcede, intel, knownTo, teachSide, matrixTraits, attack, resolveRound };
 });

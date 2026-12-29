@@ -30,8 +30,8 @@
       crewOfChar: (id) => H.C.characters?.[id]?.subfaction || null,
       fits(rules, id, side) { return !(side || []).some((o) => Factions.feudBetween(rules, Factions.crewOfChar(id), Factions.crewOfChar(o))); },
       // Keep roster order and the caller's roll stream. The opening draw happens after the objective roll.
-      startingAlly({ mainCharacter, crewRep }, roster, participants, roll, note) {
-        const pool = ["arantxa", "archivist", ...roster].filter((id) => id !== mainCharacter && Factions.fits(H.C.rules, id, [mainCharacter]));
+      startingAlly({ mainCharacter, crewRep }, roster, participants, roll, note, reserved = null) {
+        const pool = ["arantxa", "archivist", ...roster].filter((id) => id !== mainCharacter && !reserved?.has(id) && Factions.fits(H.C.rules, id, [mainCharacter]));
         if (H.RandomEvents?.favoredAlly) return H.RandomEvents.favoredAlly(H.C, mainCharacter, pool, participants, roll, crewRep, note);
         return roll(100) < 35 ? pool[roll(pool.length)] : null;
       },
@@ -271,7 +271,7 @@
       }
       if (!R.awayRounds.includes(s.round)) return act;
       const gap = (x, y) => Math.min(...full.map((u) => K.dist(s, x, y, u.x, u.y))), clear = (x, y) => gap(x, y) > R.reach;
-      const cost = s.rules.actionCosts.guard, guard = { type: "guard", actor: a.id };
+      const cost = H.guardAp(s, a), guard = { type: "guard", actor: a.id };
       // the farthest tile out of reach that still leaves `keep` points; the cheapest of equals
       const ways = (st, keep) => { const me = st.actors[a.id];
         return K.moveOptions(st, a.id).filter((o) => clear(...o.to) && me.tempo - o.tempoCost >= keep).sort((x, y) => gap(...y.to) - gap(...x.to) || x.tempoCost - y.tempoCost)

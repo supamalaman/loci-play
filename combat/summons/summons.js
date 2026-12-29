@@ -218,7 +218,7 @@
     if(!T || !state || !me.summon.trueForm || me.defeated || (me.lf ?? 1)<=0) return idle();
     if(state.cooldown>0) return idle({...me,summon:{...me.summon,technique:{...state,cooldown:state.cooldown-1}}});
     const live=(u)=>u && !u.defeated && (u.lf ?? 1)>0 && !u.notArrived;
-    const hostiles=snap.units.filter(u=>live(u) && u.side!==me.side && !u.wild && u.category!=="bystander" && u.side!=="bystander"), inRange=hostiles.filter(u=>reach(u,me)<=T.range && !isDog(u));   // bystanders are never technique targets (Mala: summons tacked the Tourist)
+    const hostiles=snap.units.filter(u=>live(u) && u.side!==me.side && !u.wild && u.category!=="bystander" && u.side!=="bystander"), inRange=hostiles.filter(u=>reach(u,me)<=T.range && !isDog(u) && !snap.unseen?.includes(u.id));   // bystanders are never technique targets (Mala: summons tacked the Tourist)
     const allies=snap.units.filter(u=>live(u) && u.side===me.side);
     const preferred=()=>{ const pick=pickTarget({...snap,units:snap.units.filter(u=>!u.wild)},me).target; return inRange.find(u=>u.id===pick) || [...inRange].sort((a,b)=>reach(a,me)-reach(b,me) || (a.id<b.id?-1:1))[0] || null; };
     const free=(x,y)=>x>=0 && y>=0 && x<(snap.width ?? 99) && y<(snap.height ?? 99) && (!snap.isFree || snap.isFree(x,y));

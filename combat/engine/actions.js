@@ -232,6 +232,10 @@
       if (H.Tourist?.is(state.actors?.[action.actor]) && !H.Tourist.allowed.has(action.type)) return {ok:false,error:"Bystanders cannot fight or use combat powers.",state};
       if (H.Pip?.is(state.actors?.[action.actor]) && !H.Pip.allowed.has(action.type)) return {ok:false,error:"Pip studies and walks home; he does not fight.",state};
       if (state.outcome && !(action.type === "resolveTrauma" && action.actor === "player")) return { ok: false, error: "The battle is over.", state };
+      if (action.type === "openMap") {   // the Forum's map, open for the rest of the battle (R-20261110-15): an action, so a replay draws the same lines from here on. It costs nothing, is nobody's act and may come at any moment.
+        if (!state.faceToFace) return { ok: false, error: "The map is already open.", state };
+        const s = clone(state); delete s.faceToFace; return { ok: true, state: s, events: [] };
+      }
       let prediction = null;
       if (!opt.preview && UtilityAI && action.actor!=="player" && ["ability","strike","move","recover","guard","useItem"].includes(action.type)) {
         const pv=apply(state,action,{preview:true}); if(pv.ok) prediction=pv.state;
@@ -299,6 +303,7 @@
           const unit = Array.isArray(action.target) ? H.actorAt(s, action.target[0], action.target[1]) : s.actors[action.target];
           if (unit?.status?.buried) return err("That unit is buried and cannot be targeted.");
         }
+        { const no = H.TitanSlayer?.refuses(s, a, action); if (no) return err(no); }   // the Mech's pilot, hiding: no act can name him but an Observe or talk
         if(a.status?.verse?.freeAp&&action.type!=="discardVerse"&&action.type!=="callCut"&&!(action.type==="ability"&&action.ability===a.status.verse.id))return err("Deliver the Freestyle line now, or discard it; its action is already paid.");
         const contractError=H.Contracts?.before(s,a,action);if(contractError)return err(contractError);
         { const stateError = H.States?.refuses(s, a, action); if (stateError) return err(stateError); }
@@ -348,7 +353,8 @@
       H.finishRitualsOnWin?.(s);   // a win completes a capture still being chanted (conditions.js)
       for (const u of Object.values(s.actors)) if (u.dug) for (const id of Object.keys(u.dug)) { const n = Math.min(u.dug[id], (u.inventory || []).filter((x) => x === id).length); if (n > 0) u.dug[id] = n; else delete u.dug[id]; if (u.dug && !Object.keys(u.dug).length) delete u.dug; }   // Q2: a dug copy leaves the pack last, so use, drop and cook take a floor copy first (R-20261203-06)
       H.Tourist?.settle(s,H.touristH());
-      if (H.Tourist?.topologyChanged(state,s) && !H.Tourist.exitsUsable(s,H.touristH()) && H.Tourist.exitsUsable(state,H.touristH())) return err("Keep the Tourist’s assigned exit and a route to it open.");
+      // Only an act someone chose is refused: an answer or a turn's end must always go through, or the battle stops there (R-20261228-13).
+      if (!["respond","end","stall"].includes(action.type) && H.Tourist?.topologyChanged(state,s) && !H.Tourist.exitsUsable(s,H.touristH()) && H.Tourist.exitsUsable(state,H.touristH())) return err("Keep the Tourist’s assigned exit and a route to it open.");
       for(const unit of Object.values(s.actors))if(unit.permanentAlly)unit.side="player";
       // A ledger belongs to its owner's original side: a lasting side change closes it, and so does the owner's fall or exit, by any road (a hit, a ring-out, a sacrifice).
       if (!s.preview) for (const unit of Object.values(s.actors)) {
@@ -362,6 +368,7 @@
       H.settleHolds(s, H.OWN_MOVE_ACTIONS.includes(action.type) ? action.actor : null);   // forced movement of a holder or a held breaks the hold, however it happened (Mala, 2026-10-30)
       H.settleStances(s, action.actor);
       H.Christmas?.settle(s);   // who of the Christmas pair fell first (engine/christmas.js)
+      H.Invasion?.settle(s);   // a startled Cosmos drops the marble (engine/invasion.js)
       ClassRuntime?.ma?.afterAction(state, s, action, start, H.OWN_MOVE_ACTIONS, log, C.abilities);   // Ma (five concepts M1): the moved stamp, shaken stances, tripped and washed Stillness
       EmergentIdeas?.syncSummonWards(s);
       revealDreamSummons(s);

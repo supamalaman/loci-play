@@ -224,6 +224,7 @@
         if (s.outcome) return;
       }
       H.Christmas?.roundStart(s);   // the daughter's guard (engine/christmas.js)
+      H.Invasion?.roundStart(s);   // the marble cracks open (engine/invasion.js); before late arrivals are let in
       H.mysteryTick?.(s);   // Mystery (Muse W2.5): set plans age; stale ones fade unrevealed
       if (s.round === 1) H.animeOrbit?.(s);   // the anime orbit (engine/anime-orbit.js): each Anime Protagonist brings one anime kit
       if (s.round === 1 && s.actors.player && !s.spawnBase) s.spawnBase = H.clone(s.actors.player);   // what spawned bodies are built from (queries.js freshBody): the player before any battle state
@@ -359,9 +360,11 @@
     }
     function startTurn(s) {
       H.Christmas?.settle(s);   // before this turn's own bleeding or burning
+      H.Invasion?.settle(s);
       const a = s.actors[currentId(s)];
       if (s.themedBattle === "undercut" && !s.undercutTaught && !s.preview) { s.undercutTaught = true; log(s, { kind: "lesson", actor: "player", text: "Undercut: cut a trench at (4,5) across the approach. When a foe stands in it, fill beside them: the ground falls at turn end. Dodge clear, or use Dig Out to free a buried ally." }); }
       if (isBeat(s)) return beatTurn(s, a);   // True Super Speed SS4: beat 2 is not an owner turn (no upkeep, ownerTurns holds)
+      if (a && H.TitanSlayer?.lift(s, a)) { checkOutcome(s); if (!s.outcome) endTurn(s); return; }   // the Mech's pilot is lifted out: one turn after his call
       const buriedAtStart = !!a?.status?.buried;
       if (buriedAtStart) { a.ownerTurns += 1;
         if (a.ownerTurns >= a.status.buried.freeAt) H.freeGradeBurial(s, a, true);
@@ -530,6 +533,7 @@
       const banked = (bankHeld ? 0 : a.bankedTempo) + rested, debtPaid = Math.min(a.tempoDebt || 0, Math.max(0, firstBudget + banked - tallyFloor));
       a.tempoDebt = Math.max(0, (a.tempoDebt || 0) - debtPaid); a.tempo = firstBudget + banked - debtPaid; a.tempoCapacity = Math.max(1, a.tempo); if (!bankHeld) a.bankedTempo = 0;
       if (a.returnAp != null) { a.tempo = a.returnAp; a.tempoCapacity = Math.max(1, a.returnAp); a.returnAp = null; }   // Ajin R1: a reconstituted caster acts on 50 AP, not the turn income
+      H.TitanSlayer?.callIn(s, a);   // the Mech's pilot radios for a lift
       H.TitanSlayer?.slowed(s, a);   // the Limb gun's slow: half the turn's AP for a worn Colossus
       if (a.boss && a.conditions?.enraged) { const bonus=bossRules?.data?.conditions?.enraged?.mods?.apPerTurnAdd || 0; a.tempo+=bonus; a.tempoCapacity+=bonus; if(bonus)log(s,{kind:"tempo",actor:a.id,text:`Enraged force adds ${bonus} AP to ${a.name}'s turn.`}); }
       if (ClassRuntime?.turnBudget) ClassRuntime.turnBudget(s, a, classH());   // Hypebeast: aura, hype field, Cultural Moment (rules.hype)
